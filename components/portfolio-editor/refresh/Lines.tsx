@@ -5,7 +5,7 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { ThemeSwatch } from "@/components/portfolio/ThemeSwatch";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
-import { dayBefore, looksFor } from "@/lib/updates";
+import { dayBefore, frontFirst, looksFor } from "@/lib/updates";
 import { lookOf } from "../home-props";
 import { usePortfolioApi, usePortfolioData, usePortfolioState } from "../runtime";
 import { useAnswers } from "./answers";
@@ -40,7 +40,7 @@ export function RefreshLines(): ReactNode {
         <ListItem
           label={<b>{R.looks(looks.length)}</b>}
           description={R.see(looks.length)}
-          startContent={<Pictured look={looks.find((t) => t.id === "plate") ?? looks[0]!} />}
+          startContent={<Pictured look={frontFirst(looks)[0]!} />}
           endContent={opening && <Spinner size="sm" />}
           onClick={show}
         />

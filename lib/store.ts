@@ -16,7 +16,8 @@ import type { Plan } from "./entitlements";
 import { cleanPick, keptAfter, linkOfRanking, rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
 import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
-import type { RefreshNote } from "./refresh-note";
+import { withRefresh, type RefreshNote } from "./refresh-note";
+import type { Answered } from "./updates";
 import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
 import { claimOnce } from "./claim-once";
@@ -548,6 +549,12 @@ export interface Store {
    * of their exhbts' ids). The caller has checked it all against the plan and ownership.
    */
   savePortfolioLayout(userId: string, change: { layout: PortfolioLayout; featuredExhbtId: string | null; hiddenIds: string[]; order: string[] }): Promise<void>;
+  /**
+   * Stores an answer to a refresh (decision 0055) and nothing else of the page. `next` is given the note and the look as
+   * they are stored now, and says which note to store. Gives back the note the page has then: the one it had, if there is
+   * no room for another.
+   */
+  answerRefresh(userId: string, next: (stored: Answered) => RefreshNote): Promise<RefreshNote | undefined>;
   deleteExhbt(id: string, userId: string): Promise<boolean>;
   getFile(id: string): Promise<StoredFile | null>;
   /** Which of these file ids are stored records belonging to this user. The one ownership question. */
@@ -1503,6 +1510,24 @@ function supabaseStore(): Store {
       if (c.hiddenIds.length) check(await db.from("exhbts").update({ hidden_on_portfolio: true }).eq("user_id", userId).in("id", c.hiddenIds));
       await Promise.all(c.order.map((id, position) => db.from("exhbts").update({ position }).eq("id", id).eq("user_id", userId)));
     },
+    async answerRefresh(userId, next) {
+      let had: RefreshNote | undefined;
+      // Written only over what was just read, so a save that lands in between is never lost to an answer. Then it is read again.
+      for (let tries = 0; tries < 3; tries++) {
+        const row = check(await db.from("profiles").select("portfolio_layout, portfolio_theme").eq("id", userId).maybeSingle()) as Pick<ProfileRow, "portfolio_layout" | "portfolio_theme"> | null;
+        if (!row) return undefined;
+        const { layout, note } = answering(row.portfolio_layout);
+        had = note;
+        const after = next({ note, look: row.portfolio_theme });
+        const both = withRefresh(layout, after);
+        const was = JSON.stringify(row.portfolio_layout);
+        // The page goes in the request's address to be compared. One too long for that goes without the note, as one with no room does.
+        if (both === layout || encodeURIComponent(was).length > IN_AN_ADDRESS) return had;
+        const written = check(await db.from("profiles").update({ portfolio_layout: both }).eq("id", userId).eq("portfolio_layout", was).select("id")) as { id: string }[];
+        if (written.length > 0) return after;
+      }
+      return had;
+    },
     async deleteExhbt(id, userId) {
       const rows = check(await db.from("exhbts").delete().eq("id", id).eq("user_id", userId).select("id")) as { id: string }[];
       return rows.length > 0;
@@ -2309,6 +2334,10 @@ type ProfileRow = {
   contact_email?: string | null;
   created_at?: string | null;
 };
+/** The longest an arrangement can be as part of a request's address. The gateway before the database takes about 8,000 characters in all. */
+const IN_AN_ADDRESS = 6_000;
+/** A stored arrangement, with whatever else is in it, and the note as it is read. */
+const answering = (raw: unknown): { layout: object; note: RefreshNote | undefined } => ({ layout: typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {}, note: normaliseLayout(raw).refresh });
 const fromProfileRow = (r: ProfileRow): StoredProfile => ({
   userId: r.id,
   username: r.username,
@@ -2952,6 +2981,15 @@ function memoryStore(): Store {
         const e = own(id, userId);
         if (e) e.position = position;
       });
+    },
+    async answerRefresh(userId, next) {
+      const p = profile(userId);
+      const { note } = answering(p.layout);
+      const after = next({ note, look: p.themeId });
+      const both = withRefresh(p.layout, after);
+      if (both === p.layout) return note;
+      m.profiles.set(userId, { ...p, layout: structuredClone(both) });
+      return after;
     },
     async deleteExhbt(id, userId) {
       if (!own(id, userId)) return false;

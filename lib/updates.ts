@@ -1,7 +1,7 @@
 import { isLive } from "./live-page";
 import type { CustomiseState } from "./portfolio-customise";
 import { themeAmong, type PortfolioTheme } from "./portfolio-themes";
-import type { UsedNote } from "./refresh-note";
+import type { RefreshNote, UsedNote } from "./refresh-note";
 import { isNewAccount, THEMES_FROM } from "./themes-switch";
 import type { Hang } from "./tiles/hang";
 
@@ -54,26 +54,20 @@ export function updateFor(p: OfferFacts, updates: readonly Update[] = UPDATES): 
   return updates.find((u) => !isNewAccount(p.made, u.from) && !(p.answered && p.answered >= u.from) && u.parts.some((part) => gives(part, p))) ?? null;
 }
 
-/** What the offer gives way to: one thing at a time under the bar, and never in anybody's view but the owner's own. */
+/** What the offer gives way to, besides the first steps, the note about the new names and the visitor's view, which take its place in bar/FirstRun.tsx: one thing at a time under the bar. */
 export type Around = {
-  /** The first steps are showing. */
-  steps: boolean;
-  /** The note about the new names is showing. */
-  names: boolean;
   /** "Your last changes were not saved" is showing. */
-  unsaved: boolean;
+  unsaved?: boolean;
   /** They are trying a look on. */
-  trying: boolean;
-  /** They are looking at the page as a visitor. */
-  visitor: boolean;
+  trying?: boolean;
   /** They are on the page of a job link. */
-  job: boolean;
+  job?: boolean;
   /** They have pressed Use or "Not now" since the page was opened, so Undo doesn't bring the offer back. */
-  answered: boolean;
+  answered?: boolean;
 };
 
 /** The offer to draw now, of the one the server made (`PortfolioData.refresh`), or null. The loading view and the editor both ask, so they agree. */
-export function offerNow(offer: Update | null | undefined, page: CustomiseState, around: Around): Update | null {
+export function offerNow(offer: Update | null | undefined, page: CustomiseState, around: Around = {}): Update | null {
   if (!offer || Object.values(around).some(Boolean)) return null;
   // Since the page was read they may have picked a new look by hand, or answered.
   if (page.refresh && page.refresh.on >= offer.from) return null;
@@ -82,6 +76,14 @@ export function offerNow(offer: Update | null | undefined, page: CustomiseState,
 
 /** The new looks they can put on: of the ones this page was sent, those their plan has. */
 export const looksFor = (given: readonly PortfolioTheme[], locks: Readonly<Record<string, unknown>>): PortfolioTheme[] => given.filter((t) => t.set === "new" && !locks[t.look]);
+
+/** The order a refresh shows them in: the first three are nothing like each other. */
+const FRONT = ["plate", "night2", "gallery", "field", "drawing", "exhbt2", "ledger2", "logbook"];
+/** These looks, the one to show first at the front: on the offer, in the Look menu and as the view opens. */
+export const frontFirst = (looks: readonly PortfolioTheme[]): PortfolioTheme[] => {
+  const place = (t: PortfolioTheme) => (FRONT.includes(t.id) ? FRONT.indexOf(t.id) : FRONT.length);
+  return [...looks].sort((a, b) => place(a) - place(b));
+};
 
 /* ---------- What each answer makes of the page ---------- */
 
@@ -94,8 +96,6 @@ export function today(now = new Date()): string {
   return day < UPDATES[0].from ? UPDATES[0].from : day;
 }
 
-/** The projects on the page, in their order. */
-const shownIn = ({ order, hidden }: CustomiseState): string[] => order.filter((id) => !hidden.includes(id));
 /** A hang's sizes as the note keeps them: a digit each, in the order of the projects' ids. */
 const sizesIn = (hang: Hang): string => Object.keys(hang.size).sort().map((id) => hang.size[id]).join("");
 
@@ -103,9 +103,9 @@ const sizesIn = (hang: Hang): string => Object.keys(hang.size).sort().map((id) =
 function hungBy(was: CustomiseState, now: CustomiseState): Pick<UsedNote, "hung" | "star"> {
   if (was.hang || !now.hang) return {};
   const id = now.featured ? null : was.featured;
-  const shown = shownIn(was);
   // One made since the page was opened isn't in its order yet: it is drawn last.
-  return { hung: sizesIn(now.hang), ...(id ? { star: { id, at: shown.includes(id) ? shown.indexOf(id) : shown.length } } : {}) };
+  const before = id && was.order.includes(id) ? was.order.slice(0, was.order.indexOf(id)) : was.order;
+  return { hung: sizesIn(now.hang), ...(id ? { star: { id, past: before.map((k) => (was.hidden.includes(k) ? 0 : 1)).join("") } } : {}) };
 }
 
 /**
@@ -124,14 +124,20 @@ export function afterUse<S extends Page>(was: S, worn: S, on: string): S {
   return arranged(worn, { refresh: { ...note, ...hungBy(a, worn.arrangement) } });
 }
 
-/** The page with its star back, and that project back in its place, unless they have starred another or hidden it since. */
-function starBack(a: CustomiseState, { id, at }: NonNullable<UsedNote["star"]>): Partial<CustomiseState> {
-  const [first, ...rest] = shownIn(a);
-  if (a.featured || !shownIn(a).includes(id)) return {};
+/**
+ * The page with its star back, and that project back in its place. The places it was brought past are closed up again,
+ * whatever has been hidden since. A star they have given another project since stays, and so does an order of their own.
+ */
+export function starBack(a: CustomiseState, { id, past }: NonNullable<UsedNote["star"]>): Partial<CustomiseState> {
+  if (a.featured || !a.order.includes(id)) return {};
+  const star = a.hidden.includes(id) ? {} : { featured: id };
+  // The places the refresh moved something in: the ones on the page then, up to its own.
+  const places = [...past, "1"].flatMap((on, i) => (on === "1" && i < a.order.length ? [i] : []));
   // They have put another project first since: that order is theirs.
-  if (first !== id) return { featured: id };
-  rest.splice(Math.min(at, rest.length), 0, id);
-  return { featured: id, order: a.order.map((k) => (a.hidden.includes(k) ? k : rest.shift()!)) };
+  if (a.order[places[0]!] !== id) return star;
+  const order = [...a.order];
+  places.forEach((at, i) => (order[at] = i + 1 < places.length ? a.order[places[i + 1]!]! : id));
+  return { ...star, order };
 }
 
 /** What takes a page back to `look`. The tiles come down only while they are the ones the refresh hung: sizes pulled by hand since are kept. */
@@ -158,10 +164,13 @@ export function goBack<S extends Page>(s: S): S {
 export const dayBefore = ({ refresh, themeId }: CustomiseState): string | null => (refresh?.said === "used" && !isEarlier(themeId) ? refresh.on : null);
 
 /**
- * The page once they press "Not now". A page in a new look keeps its way back, which is safe while nothing is offered to one.
- * Once graphs or stories join (`gives`), it will be offered an update too, and its note will need room for a second answer.
+ * The note once they press "Not now", with what is stored of their page now. A page in a new look keeps its way back,
+ * which is safe while nothing is offered to one. Once graphs or stories join (`gives`), it will be offered an update too,
+ * and its note will need room for a second answer.
  */
-export const afterLater = <S extends Page>(s: S, on: string): S => (dayBefore(s.arrangement) ? s : arranged(s, { refresh: { on, said: "later" } }));
+export const afterLater = ({ note, look }: Answered, on: string): RefreshNote => (note?.said === "used" && look !== null && !isEarlier(look) ? note : { on, said: "later" });
+/** What an answer by itself is given of the page as it is stored (`answerRefresh`, lib/store.ts). */
+export type Answered = { note: RefreshNote | undefined; look: string | null };
 
 /* ---------- What is true for this person ---------- */
 

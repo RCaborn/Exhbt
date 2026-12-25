@@ -10,12 +10,14 @@ type Here = {
   answered: boolean;
   /** The view a look is tried on in, once it has been fetched (./open.tsx). */
   view: ReactNode;
+  /** Its parts couldn't be fetched, so the editor is as it is with the switch off. */
+  missing: boolean;
 };
 
 const atoms = new WeakMap<Runtime, Atom<Here>>();
 /** One to an editor. */
 export function hereOf(rt: Runtime): Atom<Here> {
-  const a = atoms.get(rt) ?? atom<Here>({ unsaved: false, answered: false, view: null });
+  const a = atoms.get(rt) ?? atom<Here>({ unsaved: false, answered: false, view: null, missing: false });
   atoms.set(rt, a);
   return a;
 }

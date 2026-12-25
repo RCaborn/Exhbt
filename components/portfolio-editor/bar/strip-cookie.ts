@@ -33,18 +33,26 @@ const cookieTail = () => `; Path=/; SameSite=Lax${location.protocol === "https:"
 /** What the server has been asked to send and has not yet. "Show the guide" calls its own off, so a late answer can't hide the strip again. */
 const asked: { [name in Kept]?: AbortController } = {};
 
-/**
- * Keeps what this account put away, in this browser. The page writes the cookie, so it counts at once. Then the server
- * sends the same one, because Safari drops a cookie a page wrote itself after seven days.
- */
-function keep(name: Kept, value: string, also: { update?: string } = {}): void {
+/** The page writes the cookie itself, so what they put away counts at once. */
+function write(name: Kept, value: string): void {
   try {
     document.cookie = `${name}=${encodeURIComponent(value)}${cookieTail()}; Max-Age=${KEPT_SECONDS[name]}`;
   } catch {
     // Kept for this visit only.
   }
+}
+/** Then the server sends the same one, because Safari drops a cookie a page wrote itself after seven days. Its answer, or null when there is none or it said no. */
+function ask(name: Kept, also: Record<string, string> = {}): Promise<Response | null> {
   const { signal } = (asked[name] = new AbortController());
-  void fetch("/api/portfolio/put-away", { method: "POST", body: new URLSearchParams({ name, ...also }), keepalive: true, signal }).catch(() => {});
+  return fetch("/api/portfolio/put-away", { method: "POST", body: new URLSearchParams({ name, ...also }), keepalive: true, signal }).then(
+    (r) => (r.ok ? r : null),
+    () => null,
+  );
+}
+/** Keeps what this account put away, in this browser. */
+function keep(name: Kept, value: string, also?: Record<string, string>): void {
+  write(name, value);
+  void ask(name, also);
 }
 
 /** Keeps "Hide this" for this account in this browser. */
@@ -53,8 +61,17 @@ export const writeStripHidden = (owner: string): void => keep(STRIP_COOKIE, owne
 /** Keeps that this account has closed the note about the new names. */
 export const writeNamesTold = (owner: string): void => keep(NAMES_COOKIE, owner);
 
-/** Keeps that this account has answered this update, by Use or by "Not now". The page keeps it too, for their other browsers (lib/refresh-note.ts). */
+/** Keeps that this account has answered this update. What they answered is kept with their page too, for their other browsers (lib/refresh-note.ts): a look they used goes there with the page's own save. */
 export const writeRefreshTold = (update: string, owner: string): void => keep(REFRESH_COOKIE, refreshTold(update, owner), { update });
+
+/** "Not now", on the day `on`: kept here at once, and with their page by the server, once `ready`. Whether it is on the page: not when they have used a look in another window since. */
+export async function sendRefreshLater(update: string, owner: string, on: string, ready: Promise<unknown>): Promise<boolean> {
+  write(REFRESH_COOKIE, refreshTold(update, owner));
+  await ready;
+  const answer = await ask(REFRESH_COOKIE, { update, later: on });
+  const said = (await answer?.json().catch(() => null)) as { refresh?: { said?: string } | null } | null | undefined;
+  return said?.refresh?.said === "later";
+}
 
 /**
  * What this account has put away in this browser, as its cookies say now. `update` is the refresh the page would offer,
