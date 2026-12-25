@@ -164,7 +164,7 @@ function draw(s: Scene, g: Graph): void {
     let best: NonNullable<(typeof spots)[number]> | null = null, cost = Infinity; for (const [k, l] of forms(q).entries()) { const b = s.size(l); for (let off = -60; off <= 60; off += 3) { const y = Math.max(0, (from + to) / 2 - b.h / 2 + off); if (y + b.h < from + 8 || y > to - 8 || y + b.h > head + P.h) continue; const x = Math.max(bar + (one ? 0 : 9), over(y, b.h) + 10, y < head ? s.m(side1(g, q.side), z, "b") + 16 : 0), c = x + Math.abs(off) * 0.7 + k * 14; if (x + b.w <= half && c < cost) { cost = c; best = { q, l, x, y, end: "start", bar }; } } } if (best) return best;
     if (!one) for (const l of forms(q)) { const b = s.size(l); for (let y = Math.max(from + 2, head); y + b.h <= to; y += 5) if (over(y, b.h) + 12 + b.w <= bar - 10) return { q, l, x: bar - 10, y, end: "end" as const, bar }; } return null;
   });
-  const W0 = W, H0 = s.phone ? 610 : 520, dot = s.phone ? 13 : 17; whole = V.call[0] === 0 && V.call[1] === n - 1 && T.length === 2;
+  const W0 = W, H0 = s.phone ? 610 : 520, dot = s.phone ? 13 : 17, whole = V.call[0] === 0 && V.call[1] === n - 1 && T.length === 2;
   // The numbers of the two sides whole stand over their names, and no bracket is needed.
   if (whole) { crown = big * LEAD + 2; head += crown; for (const q of T) s.write("finding", [{ text: q.big, size: big, weight: "f" }], cx + (q.side * gut) / 2, 0, q.side < 0 ? "end" : "start"); } else for (let k = 0; T.length; k++) {
     const S = stand(); if (S.every((q) => q && q.bar <= half)) { spots = S.filter((q): q is NonNullable<typeof q> => !!q); break; } if (k < 7) { W *= 0.945; P = plan(R, u, W, H0, dot, least); continue; }
