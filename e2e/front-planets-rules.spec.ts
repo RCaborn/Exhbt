@@ -57,7 +57,7 @@ test.describe("The rows", () => {
   test("a planet is told in one line, with what its noise is counted in", () => {
     const one = [...rows.found.keys()].find((i) => rows.found[i] === ONLY)!;
     expect(planetWords(rows, one).join(" ")).toMatch(/^Test planet [\d,]+\. \d\.\d Earths across, round a star with [\d,]+ parts per million of noise\. Only the per-star filter found it\.$/);
-    expect(atRest(counts)).toEqual(["12,000 made-up planets, hidden in starlight to test two filters.", "Press one."]);
+    expect(atRest(counts)).toEqual(["12,000 made-up planets, hidden in starlight to test two filters.", "Press a dot."]);
   });
 
   test("no planet lies wholly under another, so each of the 12,000 has a place to be pressed", () => {

@@ -101,4 +101,4 @@ export const planetWords = ({ noise, size, found }: Rows, i: number): readonly [
   `${size[i]!.toFixed(1)} Earths across, round a star with ${say(Math.round(noise[(i / EACH) | 0]!))} parts per million of noise. ${["Both filters", "Only the per-star filter", "Neither filter"][found[i]!]} found it.`,
 ];
 /** Before anything is pressed: what the dots are, and what to do, which is left out where nothing answers a press. */
-export const atRest = (c: Counts) => [`${say(c.planets)} made-up planets, hidden in starlight to test two filters.`, "Press one."] as const;
+export const atRest = (c: Counts) => [`${say(c.planets)} made-up planets, hidden in starlight to test two filters.`, "Press a dot."] as const;

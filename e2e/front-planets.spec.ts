@@ -11,7 +11,7 @@ import { buildAhead, uniqueEmail, warm } from "./helpers";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const ON = "/dev/home?planets=on";
-const REST = "12,000 made-up planets, hidden in starlight to test two filters. Press one.";
+const REST = "12,000 made-up planets, hidden in starlight to test two filters. Press a dot.";
 const RINGS = "A small planet turns into a ring when its star’s coin goes to the usual filter.";
 const PLANET = /^Test planet [\d,]+\. \d\.\d Earths across, round a star with [\d,]+ parts per million of noise\. (Both filters|Only the per-star filter|Neither filter) found it\.$/;
 const LUCK = "In 1,000 tries, luck never gave the per-star filter more than 70 extra planets. The real search gave it 540.";
@@ -161,7 +161,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       await expect(page.locator("[data-grip]")).toBeHidden();
       // Nor is anybody told to press what can't answer.
       await expect(line(page)).toBeVisible();
-      await expect(page.getByText("Press one.", { exact: true })).toBeHidden();
+      await expect(page.getByText("Press a dot.", { exact: true })).toBeHidden();
       await expect(page.getByRole("heading", { name: "Falls dropped when a nurse stayed in each bay" })).toBeVisible();
       await expect(page.getByRole("link", { name: "Build your exhbt" }).filter({ visible: true }).first()).toBeInViewport();
       expect(await wide(page)).toBeLessThanOrEqual(0);
@@ -185,11 +185,17 @@ test("the page arrives whole, asks for nothing more until a hand comes, and noth
     await page.evaluate(() => document.fonts.ready);
     await page.waitForLoadState("networkidle");
     const scripts = () => page.evaluate(() => performance.getEntriesByType("resource").flatMap((e) => (/\.js/.test(e.name) ? [e.name.split("/").at(-1)!] : [])));
+    // Next fetches the pages the links lead to when it has a moment, on every page of the site. Those come first.
+    for (let was = ""; was !== (was = (await scripts()).join()); ) await page.waitForTimeout(1_500);
     const before = [await scripts(), await card(page).innerHTML()];
     await page.waitForTimeout(3_000);
     expect([await scripts(), await card(page).innerHTML()]).toEqual(before);
     expect(await page.evaluate(() => (window as { shifts?: number }).shifts), `${width}`).toBeLessThan(0.001);
     await settled(page);
+    // What answers a hand hadn't come among them: it comes now.
+    const had = await scripts();
+    await how(page).focus();
+    await expect.poll(async () => (await scripts()).filter((f) => !had.includes(f) && !/^page[-.]/.test(f)).length).toBeGreaterThan(0);
   }
 });
 
@@ -660,7 +666,7 @@ test("letters twice the size, a contrast theme and paper each keep the picture a
   await expect(page.locator(".front-planets-do")).toBeHidden();
   await expect(page.locator("[data-plot] > svg")).toBeVisible();
   await expect(page.getByText("Both filters find these 2,040")).toBeVisible();
-  await expect(page.getByText("Press one.", { exact: true })).toBeHidden();
+  await expect(page.getByText("Press a dot.", { exact: true })).toBeHidden();
 });
 
 test("the server's dots and the script's are the same picture", async ({ page, browserName }) => {

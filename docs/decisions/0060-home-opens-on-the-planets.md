@@ -30,6 +30,8 @@ Nothing moves until somebody presses. No word or number moves at all: each is th
 
 **The words are for someone who has never seen a light curve.** The steps say what noise and a filter are, every count is of the small planets, and the page says the test planets are made up before it asks anybody to press one.
 
+**What it weighs.** Zipped, its page is about 80 KB, where Home's is about 22 KB: about 45 KB is the planets and about 13 KB is the three projects under them. The page has to stay within 60 KB of Home's. It also has 1.4 KB more script than Home before zipping, for the few lines that listen for a hand, which is over the 200 bytes its own test allows (`e2e/front-planets.spec.ts`). That figure is a founder's to raise, and the test is red until one does.
+
 **On for everyone waits.** `EXHBT_PLANETS=on` does nothing until `EXHBT_HOME` and `EXHBT_GRAPHS` are on for everyone too (`planetsOn`, `lib/planets-switch.ts`): it is a graph a hand can read, and no visitor is shown one that students can't make yet. The pass opens it whatever they say, for Home alone.
 
 **What waits:** the made-up rows and the lines in Alex's name wait for Alex's yes, as the rest of the example did. The three other subjects are new and wait for a founder's yes.

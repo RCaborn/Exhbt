@@ -726,6 +726,10 @@
       display: none;
     }
   }
+  /* It goes to a line of its own whole. */
+  .front-planets-press {
+    white-space: nowrap;
+  }
   /* A button with no script behind it isn't offered, nor is a press on a dot. */
   @media (scripting: none) {
     .front-planets-do,
