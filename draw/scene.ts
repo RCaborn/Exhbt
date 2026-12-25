@@ -196,8 +196,8 @@ export class Graph {
   limit(): string {
     const d = this.r.guide, v = d?.kind === "level" ? this.value(d.at) : undefined; if (!d || !v) return d?.name ?? "";
     // A sign (%, £, °C) goes with every number, and a short unit with this one: "Login time limit 250 ms".
-    const u = this.col(d.axis === "x" ? this.r.x : this.r.y[0])?.unit, t = u && (/^[%£$€°]/.test(u) || brief(u)) ? said(v.text, u) : v.text;
-    if (!d.name) return t; if (saysNumber(d.name, v.value, v.text)) return d.name;
+    const on = d.axis === "x" && this.r.form !== "marks" ? this.r.x : this.r.y[0], u = this.col(on)?.unit ?? (d.axis === "x" ? /,\s([^\s,\d]{1,4}(?: \S{1,3})?(?:\/\S{1,4})?)$/.exec(this.name(on))?.[1] : undefined), t = u && (/^[%£$€°]/.test(u) || brief(u) || /^\S{1,4}(?: \S{1,3})?\/\S{1,4}$/.test(u)) ? said(v.text, u) : v.text;
+    if (!d.name) return t; if (saysNumber(d.name, v.value, v.text)) return d.name; if (/, about$/.test(d.name)) return `${d.name} ${t}`;
     // Halfway between race 3 and race 4 there is no race 3.5 to name.
     if (d.axis === "x" && v.value % 1 === 0.5 && this.val(this.r.x!).every((q) => q === null || q % 1 === 0)) return d.name;
     // "Formula angle 45", but "Expected gain without scheme, 3": after "without", "of" or "for" the number would belong to the wrong word.

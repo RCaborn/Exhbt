@@ -104,7 +104,7 @@ function limitLine(p: Copied, words: string, slots: Slots): { guide?: Recipe["gu
   if (!x && p.rows.some((r) => r.cells.some((c) => c?.v === l.v) && (alike(r.name, l.name) >= 0.8 || speaksOf(l.name, r.name, p.rows.filter((q) => q !== r).map((q) => q.name)) >= 0.9))) return {};
   const lo = Math.min(...V), hi = Math.max(...V), span = hi - lo || Math.abs(hi) || 1, used = slots.stated.find((s) => s.value === l.v && words.includes(`{${s.id}}`)), below = l.v > 0 && hi <= 0 && CHANGE.test(p.measure), v = below ? -l.v : l.v, first = l.name.split(" ")[0]!.toLowerCase().replace(/[^a-z]/g, ""), far = used || first && new RegExp(`\\b${first}\\b`, "i").test(words) ? 4 : 1.2;
   if (v < lo - span * far || v > hi + span * far) return { said: `${cap(l.name || "The limit")}, ${limitText(p)}, isn't shown` }; const text = squash(l.text);
-  return { guide: { kind: "level", at: used?.id ?? slots.say(signed(text, l.v), l.v, text), axis: x ? "x" : "y", ...(below ? { side: "below" as const } : {}), ...(l.name ? { name: l.name } : {}) } };
+  return { guide: { kind: "level", at: used?.id ?? slots.say(signed(text, l.v), l.v, text), axis: x ? "x" : "y", ...(below ? { side: "below" as const } : {}), ...(l.name ? { name: l.about ? `${l.name}, about` : l.name } : {}) } };
 }
 /** "(\u00a31,000)" prints as the rows' own losses do: "\u2212\u00a31,000". */
 const signed = (t: string, v: number): string => (v < 0 ? t.replace(/^\((.*)\)$/, "\u2212$1") : t);
