@@ -25,6 +25,16 @@ const named = await shelves("Cookery gained most from the move to the door", ["C
 is("five shelves are drawn whether the title names one or not", !!named && !!whole);
 if (named) { const q = shades(named); is("the row the title names keeps the theme's two colours", q.filter((s) => /Cookery/.test(s.said)).map((s) => s.shade).sort().join() === "soft,strong", q); is("and the others go grey", q.filter((s) => !/Cookery/.test(s.said)).length === 8 && q.filter((s) => !/Cookery/.test(s.said)).every((s) => s.shade === "quiet"), q); }
 if (whole) { const q = shades(whole); is("where the title names no row, none goes grey", q.every((s) => s.shade !== "quiet"), q); }
+/* The model may mark one row for a note of its own under a title about them all. */
+const all5 = await shelves("All five shelves gained; Cookery gained most", ["Cookery"]); is("a title that counts every row keeps every one in colour", !!all5 && shades(all5).every((q) => q.shade !== "quiet"), all5 && shades(all5));
+const TILLS = ["Front desk", "Back desk", "Kiosk", "Shop floor"], WAIT = [[90, 60], [84, 51], [40, 66], [35, 58]], waits = `I timed queues at four tills before and after the new rota.\n\n${prose(TILLS, WAIT, ["Before", "After"])}\nBoth desks got quicker.\n`;
+const tills = (title: string, strong: string[]) => both(waits, { finding: title, kind: "pairs", measure: "Seconds in the queue", across: ["Before", "After"], rows: list(TILLS, WAIT), rowIs: "till", rowsAre: "tills", strong, title }).then((q) => q.plain);
+const halves = await tills("Queues fell at the desks but rose at the kiosk and shop floor", ["Front desk", "Back desk"]), some = await tills("Front and back desk queues fell", ["Front desk", "Back desk"]);
+is("a title in two halves, one rising and one falling, names every row", !!halves && shades(halves).every((q) => q.shade !== "quiet"), halves && shades(halves)); is("and one half on its own names only its rows", !!some && shades(some).filter((q) => q.shade === "quiet").length === 4, some && shades(some));
+
+/* ---- a step below the least that is nought itself ---- */
+const ROOMS = ["Hall", "Studio", "Library", "Office"], ECHO = [[1.62, 1.01], [1.37, 0.76], [1.2, 0.67], [0.85, 0.54]], echo = `I measured the echo in four rooms before and after hanging panels.\n\n${prose(ROOMS, ECHO, ["Before", "After"])}\nThe hall fell from 1.62 s to 1.01 s.\n`;
+const rooms = (await both(echo, { finding: "The hall kept the longest echo", kind: "pairs", measure: "Echo, s", across: ["Before", "After"], rows: list(ROOMS, ECHO), rowIs: "room", rowsAre: "rooms", strong: ["Hall"], title: "The hall kept the longest echo" })).plain; is("a scale that starts at nought isn't said to be cut", !!rooms && [340, 720].every((w) => !/not zero|above zero/.test(page(rooms, w).shown)), rooms && page(rooms, 720).shown);
 
 /* ---- a long list ---- */
 const PLACES = ["The market square in town", "A side road by the school", "The bus station at night", "A lane behind the bakery", "The path along the canal", "A bridge over the ring road", "The steps down to the beach", "A car park near the stadium", "The gate of the old mill", "A crossing by the hospital", "The corner of the park"], LUX = PLACES.map((_, i) => [40 + ((i * 7) % 11), 61 + ((i * 5) % 13)]);
