@@ -41,11 +41,10 @@ export function plain(
     named = [...slots.used],
     own = head.title === null,
     tried = noted(p, slots, others, paper, look?.note),
-    note: typeof tried = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss, gap: tried.gap } : tried,
+    note: typeof tried = own && !/\{F\d+\}/.test(tried.text ?? "") ? { miss: tried.miss } : tried,
     tested = testedLine(p, slots, paper, look?.tested),
     said = [
       ...p.leftOut,
-      ...gaps(p, paper?.text),
       ...(paper ? [...coded(p, paper).map((l) => l.map((c) => `${c.name}: ${inside(c.means, paper.text)}`).join("; ")), ...footnotes(p, paper)] : []),
       ...reading(p),
     ];
@@ -60,7 +59,6 @@ export function plain(
   if (past) strong.push(...past.names);
   recipe.title = head.title ?? ownTitle(p, paper);
   if (note.text) recipe.note = note.text;
-  if (note.gap) recipe.gap = note.gap;
   if (tested.text) recipe.tested = tested.text;
   const at = note.text ? spotOf(p) : null;
   if (at) recipe.noteOn = g.where(at, true);
@@ -356,14 +354,6 @@ const limitText = (p: Copied): string => {
 
 /* ---------------- what is said underneath ---------------- */
 
-/** A share with no part or no whole isn't drawn, and the drawing has nowhere to say so. */
-function gaps(p: Copied, text?: string): string[] {
-  if (p.kind !== "shares") return [];
-  return [0, 1].flatMap((j) => {
-    const l = p.rows.filter((r) => !r.cells[j]).map((r) => r.name);
-    return l.length ? [`No ${inside(p.across[j]!.name, text)} for ${list(l)}`] : [];
-  });
-}
 function reading(p: Copied): string[] {
   return p.rows.some((r) => r.cells.some((c) => c && c.v < 0 && /^[£$€]?\s?\(/.test(c.text)))
     ? ["Numbers in brackets are below zero", ...spreads(p)]

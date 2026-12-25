@@ -510,8 +510,7 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
           .replace(/^millimetres?$/i, "mm"),
       ) === f.y.unit,
     far = /^(?:back|last|bottom|lower|furthest|farthest)$/i.test(band?.[1] ?? "");
-  const gone = cells.filter((c) => c[2] === null).length,
-    on = arrow ? "" : wholeOf(f, m),
+  const on = arrow ? "" : wholeOf(f, m),
     rows = low(squash(told.rowsAre ?? "")),
     one = f.wells
       ? "wells"
@@ -529,9 +528,6 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
         : by > 1
           ? [`Each dot is the highest of the ${by} readings that stand side by side there, ${number(f.cells.length, 0)} in all.`]
           : []),
-      ...(gone
-        ? [`${number(gone, 0)} ${gone > 1 ? "places have" : "place has"} no reading in the file and ${gone > 1 ? "are" : "is"} left empty.`]
-        : []),
     ];
   const side = (s: Side, e: End) => ({
       [`${e}Kind`]: s.kind,

@@ -21,6 +21,7 @@ import {
   under,
   EDGE,
   LEAD,
+  plural,
 } from "../kit";
 import { leftRoom } from "../../draw/plane";
 import { plainName } from "../../num";
@@ -317,7 +318,7 @@ export const roc: Kind = {
             ? ["patient", "patients"]
             : t.rowName === "row"
               ? ["record", "records"]
-              : [t.rowName, `${t.rowName}s`];
+              : [t.rowName, plural(t.rowName, 2)];
       if (gone)
         notes.push(`${gone} ${gone === 1 ? `${word[0]} has` : `${word[1]} have`} something missing and ${gone === 1 ? "isn't" : "aren't"} counted`);
       names = { value: cap(wordsFor(v)), hit: cap(wordsFor(y)), row: word[0]!, rows: word[1]! };

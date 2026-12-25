@@ -430,8 +430,6 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
     }
     if (gaps.length) empty ??= { x: at(X[gaps[0]!]!), y: mid, r: 4 };
   });
-  // An empty box in the file is no nought: the first ring says so, once every shape has its place.
-  if (empty && words) near(s, "marks", "no reading", empty, { x: at(lo), y: 0, w: at(hi) - at(lo), h: foot }, { far: 24, prefer: [0, 1] });
   if (!words) {
     s.h = Math.ceil(tall ? tall : foot);
     answers(s, f, g, hits, first);

@@ -1,4 +1,3 @@
-import { codedPeople } from "../person";
 import { counts, drawn, layout, markSaid, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../limits";
 import { countAlone, counted } from "./counted";
@@ -9,7 +8,7 @@ import { formOf } from "../forms";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
 import { asDrawn, ownWords, type Marks } from "./look";
 import { whiskerTold } from "./whisker";
-import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, own, READINGS, sentences, typeset } from "./text";
+import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, READINGS, sentences, typeset } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -64,9 +63,7 @@ function page(
   o: Options,
 ): { html: string; drawings: Laid[]; /** How many words are in view. */ words: number } {
   const r = g.recipe,
-    seen = drawn(g),
-    blank = r.small || formOf(r.form) ? 0 : rowsOf(g).rows - seen,
-    n = r.thin?.of ?? seen,
+    n = r.thin?.of ?? drawn(g),
     drawings: Laid[] = [],
     id = o.id ?? "g";
   const at = (c: Checked, w: number, key: string, extra: Options = {}, size = w < 480 ? "phone" : w < 640 ? "mid" : "wide") => {
@@ -77,7 +74,7 @@ function page(
   let plots = widths.map((w) => at(g, w, "a")).join(""),
     brief = false,
     over1 = 0;
-  const said = [...(blank && r.form !== "few" ? [blanks(g, blank)] : []), ...(drawings.length ? drawings[drawings.length - 1].said : [])];
+  const said = [...(drawings.at(-1)?.said ?? [])];
   // The widest drawing's lines stand under every size until the script writes each its own. Where no script will and only a narrower one had no place for the caution, they say it too.
   if (!o.live && drawings.some((d) => d.said.some((t) => t.includes(CAUTION))) && !said.some((t) => t.includes(CAUTION))) said.push(CAUTION);
   // A small strip prints its ticks' numbers, so where there is room its title says what they are.
@@ -105,7 +102,7 @@ function page(
   const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
   const keeps = drawings.slice(0, widths.length).flatMap((d) => d.scene.keep),
     marks = drawings[widths.length - 1]?.scene.marked(),
-    spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map((t) => stop(formOf(r.form) ? asDrawn(t, marks, ownWords(r)) : t));
+    spelt = said.map((t) => stop(formOf(r.form) ? asDrawn(t, marks, ownWords(r)) : t));
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
   const notes = (r.notes ?? [])
       .filter((t) => !/^The line leaves out/.test(t))
@@ -114,10 +111,6 @@ function page(
     wide = drawings[widths.length - 1];
   const curt = (t: string) =>
     t
-      .replace(
-        /^.+ (?:is|are) missing for ([a-z]+(?:-[a-z]+)?|\d[\d,]*) (readings?)\.$/,
-        (_, n: string, w: string) => `${n.charAt(0).toUpperCase()}${n.slice(1)} ${w} ${n === "one" ? "is" : "are"} missing.`,
-      )
       .replace(/, as the (?:write-up|file) says/, "")
       .replace(/^The (".*?" row) is/, "$1")
       .replace(/ rows are left out/, " rows left out")
@@ -135,7 +128,6 @@ function page(
         seen1
           .map(curt)
           .map((t) => whoLeft(t, plots))
-          .map((t) => whoMissing(t, plots, r.names.row ?? ""))
           .map((t) => (thrift ? tally(t) : t))
           .map(stop)
           // One row whose own open dot says "left out" on every width isn't said to be left out twice: the line waits behind the press.
@@ -147,7 +139,7 @@ function page(
   if (thrift > 2) more.push(...[...new Set(leaner(r).map(([, had]) => had))].map((t) => `The scale in full: ${t}.`));
   if (thrift) more.push(...seen1.filter((t) => tally(curt(t)) !== curt(t)).map((t) => whoLeft(t, plots)));
   let lines = spelt.join(" ");
-  const footed = () => [blank && r.form !== "few" ? `${said[0]}.` : "", lines, ...inView].filter(Boolean).join(" ");
+  const footed = () => [lines, ...inView].filter(Boolean).join(" ");
   // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then what `fewer` takes from the lines under it.
   // A gap that could be chance is said in view whatever else has to go. Where the title says it, a sentence that only says it again waits behind the press.
   const scale = r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : "",
@@ -323,7 +315,7 @@ function page(
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? ` data-brief${over1 ? `="${over1}"` : ""}` : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${thrift ? ` data-thrift="${thrift}"` : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${doubt}${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
-<figcaption class="gx-foot">${line ? `<p data-tested>${esc(stop(cap(line)))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more
+<figcaption class="gx-foot">${line ? `<p data-tested>${esc(stop(cap(line)))}</p>` : ""}<p class="gx-told"><span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more
     .filter((t) => /[\p{L}\d]/u.test(t))
     .map((t) => `<li>${esc(stop(t))}</li>`)
     .join("")}</ul></details></figcaption>
@@ -341,16 +333,6 @@ const CODED =
         one = /^(?:ppt|subject)$/i.test(w) ? "participant" : w.toLowerCase();
       return `${n} ${n === 1 ? one : one === "child" ? "children" : `${one}s`} left out`;
     });
-/** The same for a reading that is missing: "June is missing for T6" says nothing under a picture that names nobody, so it says "for one pupil". */
-const whoMissing = (t: string, plot: string, row: string): string =>
-  t.replace(
-    /((?:is|are) missing for )([A-Za-z]{1,3}[- ]?\d{1,4}(?:(?:, | and )[A-Za-z]{1,3}[- ]?\d{1,4})*)(?=[.;]|$)/,
-    (all: string, a: string, codes: string) => {
-      const C = codes.split(/, | and /);
-      if (!codedPeople([...C, C[0]!], row) || C.some((c) => plot.includes(`>${c}<`))) return all;
-      return `${a}${C.length === 1 ? `one ${row}` : `${NUMBER[C.length] ?? C.length} ${row === "child" ? "children" : row === "person" ? "people" : `${row}s`}`}`;
-    },
-  );
 /** What a full page says of the rows that were left out: how many. Their names wait behind the press. */
 const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
   tally = (t: string): string => {
@@ -359,7 +341,7 @@ const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "ei
     const short = /^(\d[\d,]* [a-z]+)(?: with a number missing left out| left out, (?:each )?with a number missing)\.?$/i.exec(t); // A pupil or a player, by their own word.
     if (short) return `${short[1]!} left out`;
     const m = /^(.+?)(?: (row|reading|column|record|answer)s?)?(?: marked as not used)?(?: (?:is|are))? left out\.?$/i.exec(t);
-    if (!m) return /^No (?:figure|reading)s? for .*\d.*,/.test(t) ? "Some figures are missing" : t;
+    if (!m) return t;
     const lead = /^(\d[\d,]*|[a-z]+) /i.exec(`${m[1]} `)?.[1]!.toLowerCase() ?? "",
       n = /^\d/.test(lead)
         ? Number(lead.replace(/,/g, ""))
@@ -442,15 +424,6 @@ function parted(t: string, wide = 1): string {
     short = Math.min(a.length, b.length) * wide;
   if (short < long * 0.38 || long > 46 || (m[1] === "," && /^\S+(?:[ \u00a0]\S+)?[ \u00a0](?:and|or)\b/.test(b))) return kept(t);
   return [a, b].map((p) => `<span class="gx-part${long <= 27 ? " gx-part-s" : ""}">${kept(p)}</span>`).join(" ");
-}
-/** Rows with a blank in a column the graph needs, in the write-up's words: "4 swimmers have no number under 50 m time". */
-function blanks(g: Checked, n: number): string {
-  const r = g.recipe,
-    need = [...new Set([r.x, ...(r.form === "calendar" ? r.y.slice(0, 1) : r.y)])].flatMap((c) =>
-      rowsOf(g).cols.filter((q) => q.name === c && q.v?.some((v) => v === null)),
-    ),
-    name = need.map((c) => (own(r.names, c.name) || c.name).replace(/,(?!\d).*$/, "").trim());
-  return `${number(n)} ${r.names.row ? (n > 1 && r.names.rows) || plural(r.names.row, n) : n === 1 ? "row" : "rows"} ${n === 1 ? "has" : "have"} no ${need.length && need.every((c) => c.type === "date") ? "date" : need.length && need.every((c) => c.levels) ? "answer" : "number"} under ${[...new Set(name)].join(" or ")}`;
 }
 /** What is told where it can be seen: any row a reader could look for and not find, and what a mark stands for. */
 const SEEN =

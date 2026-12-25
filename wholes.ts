@@ -318,7 +318,6 @@ function worded(base: Shown, views: View[], paper: Paper | undefined, title: str
       origin: c.origin,
       ...(c.mark ? { mark: c.mark } : {}),
       ...(c.note ? { note: c.note } : {}),
-      ...(c.gap ? { gap: c.gap } : {}),
       ...(c.tested ? { tested: c.tested } : {}),
       ...(c.notes || r.notes ? { notes: [...new Set([...(r.notes ?? []), ...(c.notes ?? [])])] } : {}),
     };

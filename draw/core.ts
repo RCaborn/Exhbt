@@ -359,15 +359,6 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     if (!said.some((t) => t.includes(chance))) said.push(chance);
     s.keep.push(...said.filter((t) => t.includes(chance)));
   }
-  // On a page with too many words the list of what is missing waits behind the press.
-  if (o.thrift)
-    said.forEach((t, i) => {
-      const gap = /^No (figure|reading)s? for .+ at .+/.exec(t);
-      if (gap) {
-        more.push(t);
-        said[i] = `Some ${gap[1]}s are missing`;
-      }
-    });
   // Nobody hears the words on a picture, only its label. So where the doubt is written on it, the label says it too. As a line under the graph it is heard there.
   const laid: Laid = {
     svg: s.svg(o.upTo ?? "finding", `${speak(cut, s.marked())}${onIt ? ` ${chance}.` : ""}`),
@@ -424,7 +415,9 @@ export function speak(g: Checked, marks?: Marks): string {
   const n = r.thin?.of ?? drawn(g),
     said = counts(g, n, false, true, marks);
   if (r.form === "whole")
-    return drawable(r, rowsOf(g)) ? `${G.words(r.title)}. ${first().wholeCount(G, false, marks?.one ?? "dot")} ${first().wholeSaid(G)}` : `${G.words(r.title)}.`;
+    return drawable(r, rowsOf(g))
+      ? `${G.words(r.title)}. ${first().wholeCount(G, false, marks?.one ?? "dot")} ${first().wholeSaid(G)}`
+      : `${G.words(r.title)}.`;
   const cells = r.form === "shares" && drawable(r, rowsOf(g)) ? first().shareCells(G) : [],
     groups = new Set(cells.map((c) => c.x)).size,
     xc = G.col(r.x);
@@ -441,8 +434,15 @@ export function speak(g: Checked, marks?: Marks): string {
         ? `${number(cells.length)} shares${r.x && !xc?.levels ? `, by ${G.name(r.x).toLowerCase().replace(/,.*$/, "")}` : ` in ${number(groups)} groups`}`
         : r.form === "few"
           ? r.y.map((id) => `${own(r.names, id) ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ")
-          : `${number(n)} ${r.names.row ? (n > 1 && r.names.rows) || plural(r.names.row, n) : "rows"}`;
+          : r.names.row
+            ? `${number(n)} ${(n > 1 && r.names.rows) || plural(r.names.row, n)}`
+            : unnamed(r, n, G.col(r.by)?.levels?.length ?? 0);
   return `${G.words(r.title)}.${r.chance ? ` ${r.chance}.` : ""} ${said || `${what}.`}`;
+}
+/** How many marks there are, by what can be seen, where nothing says what each one is of: "3 lines", "8 rows". */
+function unnamed(r: Checked["recipe"], n: number, levels: number): string {
+  const [k, w] = r.small === "pair" ? [n, "line"] : r.small === "run" ? (levels > 1 ? [levels, "line"] : [n, "point"]) : [n, "row"];
+  return `${number(k)} ${plural(w, k)}${r.each && w === "row" ? `, each ${r.each === "median" ? "a median" : "an average"}` : ""}`;
 }
 /** Rows with a value on every scale the graph has. */
 export function drawn(g: Checked): number {
@@ -535,7 +535,7 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
       lines && !own
         ? `${many}${by === "kind" ? "" : ","} ${by === "kind" ? `in ${number(lines)} lines` : `one line for each ${by}`}.`
         : lines
-          ? `${number(lines)} ${rows(lines)}, one line each.`
+          ? /* "3 lines, one line each" says it twice. */ `${number(lines)} ${rows(lines)}${/^lines?$/i.test(rows(lines)) ? "" : ", one line each"}.`
           : r.small === "pair"
             ? `${many}, one line${one1}.`
             : r.small === "sides"
@@ -764,7 +764,9 @@ function shareTable(G: Graph, cap: string, data: PlotData): string {
   const r = G.r,
     xc = G.col(r.x)!,
     by = G.col(r.by),
-    cells = first().shareCells(G).sort((a, b) => a.x - b.x || a.k - b.k),
+    cells = first()
+      .shareCells(G)
+      .sort((a, b) => a.x - b.x || a.k - b.k),
     few = new Set(cells.map((c) => c.x)).size <= 8;
   const heads = [
     G.name(r.x!),

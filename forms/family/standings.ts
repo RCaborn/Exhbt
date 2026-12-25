@@ -1,6 +1,6 @@
 import { cuts } from "../../draw/place";
 import { tickSize } from "../../draw/plane";
-import { answers, cap, dots, finish, footAxis, groups, list, low, made, namesIn, number, scale, titleOf, under } from "../kit";
+import { answers, cap, dots, finish, footAxis, groups, low, made, namesIn, number, scale, titleOf, under } from "../kit";
 import {
   count,
   footSteps,
@@ -10,7 +10,6 @@ import {
   ORD,
   ran,
   runsOf,
-  stepsOf,
   stepText,
   wideOf,
   widesOf,
@@ -24,13 +23,6 @@ import type { Form, Graph, Material, Scene, Table, Vouched } from "../types";
 
 /** Where each thing finished at every step, first at the top: a league over its seasons, songs in a chart, brands by sales. A place is the file's own, or worked out from its points the way the write-up says. */
 
-/** The one step between two that aren't next to each other, written as they are: "2020\u201321" between "2019\u201320" and "2021\u201322". */
-function skipped(a: string, b: string): string {
-  const [p, q] = [a, b].map((t) => /^(\d{4})(?:([\u2013/-])(\d{2}|\d{4}))?$/.exec(t.trim()));
-  if (!p || !q || Number(q[1]) - Number(p[1]) !== 2 || !!p[2] !== !!q[2]) return "";
-  const y = Number(p[1]) + 1;
-  return p[2] ? `${y}${p[2]}${String(y + 1).slice(-p[3]!.length)}` : String(y);
-}
 const PLACED = /\b(?:finish\w*|places?|position|rank(?:ed|ing|s)?|came|table|league|chart|division)\b/i;
 /** Ranks from the values at one step, the most first. Equal ones are split by `tie`, and stay equal where that says nothing. */
 function ranks(v: readonly (number | null)[], tie?: readonly (number | null)[]): (number | null)[] {
@@ -362,23 +354,6 @@ export const standings: Kin = {
           under(s, `${r.name}\u2019s line stops after ${stepText(g, last(r).x)}.`, true);
         } else under(s, `${r.name}\u2019s line stops after ${stepText(g, last(r).x)}.`);
       }
-    // One that was away for a while has a break in its line, which nobody should have to guess at.
-    const away = R.flatMap((r) => {
-      const no = S.filter((v) => v > first(r).x && v < last(r).x && !r.pts.some((p) => p.x === v)).map((v) => stepText(g, v));
-      return no.length ? [{ r, no }] : [];
-    });
-    if (away.length && away.length < 3 && away.every((q) => q.no.length < 4))
-      for (const q of away) under(s, `${q.r.name} has no place in ${list(q.no)}.`);
-    else if (away.length) under(s, "A line breaks where there is no place to draw.");
-    // A season nobody played is a step the table hasn't got: the lines run past it, and the words say so.
-    const V = stepsOf(S.map((v) => stepText(g, v).replace(/\u2013/g, "-"))),
-      by = V && V.length > 2 ? Math.min(...V.slice(1).map((q, i) => q.v - V[i]!.v)) : 0;
-    V?.forEach((q, i) => {
-      if (!i || q.v - V[i - 1]!.v <= by) return;
-      const [p, n] = [stepText(g, S[i - 1]!), stepText(g, S[i]!)],
-        lone = by === 1 && q.v - V[i - 1]!.v === 2 ? skipped(p, n) : "";
-      under(s, lone ? `No ${lone} ${low(g.name("when"))}.` : `No ${low(g.name("when"))} between ${p} and ${n}.`);
-    });
     s.h = footAxis(s, x, footSteps(g, s, S, right - left, tickSize(s)), foot, left, right, "");
     const all = R.flatMap((r) =>
       r.pts.map((p) => ({ x: x(p.x), y: y(p.y), k: p.i, shade: isDark(g, r.name) ? ("strong" as const) : ("soft" as const) })),

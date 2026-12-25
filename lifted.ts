@@ -97,7 +97,7 @@ function clause(tested: string, title: string, about: About): { rest: string; ow
   };
 }
 /** What the graph is of, to tell the title's own gap from another: "honey against beer could be chance" is no doubt about banana. */
-function aboutOf(g: Checked): About {
+export function aboutOf(g: Checked): About {
   const r = g.recipe,
     y = r.y[0] ?? "",
     by = r.by ?? (r.small || r.form === "shares" ? r.x : undefined),
