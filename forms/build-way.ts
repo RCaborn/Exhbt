@@ -1,4 +1,5 @@
 import { against, inFull, wayOf, type Way } from "./build-read";
+import { oneOf } from "../draw/text";
 import type { Box } from "../draw/place";
 import { about, answers, beside, cap, dark, fine, finish, fitRows, groups, inside, list, low, made, plainScale, r1, say, set, short, ticks, titleOf, under, word, EDGE, LEAD, squash } from "./kit";
 import type { Copied, Form, Graph, Line, Made, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched, Around, Fault, Readout } from "./build-types";
@@ -162,7 +163,7 @@ export function tile(s: Scene, f: Form, g: Graph): void {
 
 /* ---------------- in words ---------------- */
 
-const each = (g: Graph): string => { const u = worthOf(g, { phone: false, w: 720 }), noun = set(g, "noun", ""); return `${say(u, dpFor(u), unitOf(g))}${noun ? ` ${noun}` : ""}`; };
+const each = (g: Graph): string => { const u = worthOf(g, { phone: false, w: 720 }), many = set(g, "noun", ""), noun = u === 1 && many ? oneOf(many) || many : many; return `${say(u, dpFor(u), unitOf(g))}${noun ? ` ${noun}` : ""}`; };
 export function count(g: Graph, brief: boolean): string {
   const t = thing(g), of = t && t !== "the total" ? t : ""; if (brief) return `Each stroke is ${each(g)}${of && !set(g, "noun", "") ? ` of ${of}` : ""}.`;
   return `Each stroke is ${each(g)}, pointing the way ${theOne(of)} went.`;

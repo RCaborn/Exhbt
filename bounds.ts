@@ -1,4 +1,5 @@
 import { cap } from "./laid";
+import { ABOUT } from "./copied";
 import type { Checked } from "./draw";
 import { limitThere } from "./held";
 import { about } from "./likeness";
@@ -17,5 +18,5 @@ export function bounded(g: Checked, a: { limit?: { value: string; name: string; 
   const t = m.tables.find((q) => q.id === r.table), held = r.y.flatMap((n) => { const c = g.data?.cols.find((q) => q.name === n), own = t?.cols.find((q) => q.name === n); return [{ unit: c?.unit ?? own?.unit, v: own?.num ? Array.from(own.num as ArrayLike<number>).filter((_, i) => t!.keep[i]) : (c?.v ?? []).map((v) => (v === null ? NaN : v / 10 ** (c?.dp ?? 0))) }]; }), unit = held[0]!.unit, V = held.flatMap((q) => q.v).filter((v) => Number.isFinite(v));
   const k = w.unit && unit ? unitFactor(w.unit, unit) : 1; if (V.length < 3 || !k || held.some((q) => q.unit !== unit) || limitThere(w, l.name, a.measure, unit, paper) !== null) return g;
   const v = Math.round(w.v * k * 1e6) / 1e6, lo = Math.min(...V), hi = Math.max(...V), span = hi - lo || Math.abs(hi) || 1; if (v < lo - span * 0.6 || v > hi + span * 0.6) return g;
-  const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`; return { ...g, recipe: { ...r, stated: [...r.stated, { id, text: k === 1 ? w.text.replace(/[^\d.,-]+$/, "") : String(v), value: v, ...(unit ? { unit } : {}), quote: "" }], guide: { kind: "level", at: id, axis: form === "marks" ? "x" : "y", name: cap(l.name.trim()) } } };
+  const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`; return { ...g, recipe: { ...r, stated: [...r.stated, { id, text: k === 1 ? w.text.replace(/[^\d.,-]+$/, "") : String(v), value: v, ...(unit ? { unit } : {}), quote: "" }], guide: { kind: "level", at: id, axis: form === "marks" ? "x" : "y", name: ABOUT.test(l.value) ? `${cap(l.name.trim())}, about` : cap(l.name.trim()) } } };
 }
