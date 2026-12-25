@@ -203,13 +203,13 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
 
 /* ================ 4. our own doubt, and a title that claims ================ */
 {
-  const DOUBT = "A gap this size could be chance", ask = (t: string) => `Your numbers say this gap could be chance. Is \u201c${t}\u201d still what you found?`, CHANCE = /could be chance/i;
+  const DOUBT = "A gap this size could be chance", /* Two crowds piled over one line say it in these words. */ ALIKE = "The two groups can\u2019t be told apart", ask = (t: string) => `Your numbers say this gap could be chance. Is \u201c${t}\u201d still what you found?`, CHANCE = /could be chance/i;
   /** A file of single readings, and the averages of them that the write-up gives. */
   type Study = Case & { by: string; averages: Record<string, string>; head: string; rows: (string | number)[][]; answer?: any };
   const sheet = (o: Study) => file("readings.csv", `${o.head}\n${o.rows.map((r) => r.join(",")).join("\n")}\n`), study = (o: Study) => graph([doc(o, `| ${o.by} | ${o.measure} |\n|---|---|\n${Object.entries(o.averages).map(([k, v]) => `| ${k} | ${v} |`).join("\n")}`), sheet(o)], o.answer ?? { kind: "dots", rows: Object.entries(o.averages).map(([name, v]) => ({ name, values: [v] })), ...rest(o) });
   type Got = Awaited<ReturnType<typeof graph>>;
   const on = (d: Got) => (d.every ? SIZES.map((w) => seen(d.every!, w)).join(" || ") : ""), about = (d: Got) => ({ form: d.every?.recipe.form, title: title(d.every), on: on(d), asks: d.questions, first: d.first, misses: d.misses });
-  const drawn = (what: string, d: Got) => is(`4: ${what}: every reading is drawn`, !!d.every && ["marks", "time", "cloud"].includes(d.every.recipe.form), about(d));
+  const drawn = (what: string, d: Got) => is(`4: ${what}: every reading is drawn`, !!d.every && ["marks", "time", "cloud", "piles"].includes(d.every.recipe.form), about(d));
   /** Every word in view on the page at one size. */
   const inView = (g: Checked, w: number) => clean(figure(g, [w]).html.replace(/<details[\s\S]*?<\/details>|<div class="gx-sr">[\s\S]*$/g, "").replace(/<\/(?:text|p|span|h3)>/g, " "));
   /** While the title claims the gap, each picture says once, at both sizes, that it could be chance. The title stands as it was typed, and the person is asked before anything else. */
@@ -266,7 +266,7 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
   silent("pupils by number, five jumps each", await study({ ...sheet40, strong: [], title: soft, head: "Pupil,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [101 + Math.floor(i / 5), ...r]) }));
 
   // And where there is nothing to ask.
-  const keeps = (what: string, d: Got, printed: boolean) => { drawn(what, d); is(`4 must not: ${what}: ${printed ? "the picture says it" : "the picture says nothing of it"}`, on(d).split(" || ").every((t) => t.replace(/ \| /g, " ").includes(DOUBT) === printed), about(d)); is(`4 must not: ${what}: nobody is asked about chance`, !d.questions.some((q) => /^Your numbers/.test(q)), about(d)); };
+  const keeps = (what: string, d: Got, printed: boolean) => { drawn(what, d); is(`4 must not: ${what}: ${printed ? "the picture says it" : "the picture says nothing of it"}`, on(d).split(" || ").every((t) => [DOUBT, ALIKE].some((w) => t.replace(/ \| /g, " ").includes(w)) === printed), about(d)); is(`4 must not: ${what}: nobody is asked about chance`, !d.questions.some((q) => /^Your numbers/.test(q)), about(d)); };
   keeps("a title that says there is no clear gain", await study({ ...jump, title: "No clear gain from the rubber mat", head: "Surface,Jump height (cm)", rows: plainRows }), false);
   keeps("a title that says it made no difference", await study({ ...jump, strong: [], title: "The rubber mat made no difference to jumps", head: "Surface,Jump height (cm)", rows: plainRows }), true);
   keeps("a title that says they were level", await study({ ...jump, strong: [], title: "Grass and the mat gave much the same jumps", head: "Surface,Jump height (cm)", rows: plainRows }), true);

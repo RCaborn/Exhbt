@@ -42,7 +42,7 @@ function own(t: Table, rows: Set<number>): string {
 const TIMED = /\b(?:time|day|week|month|year|hour|minute|second|date)s?\b/i;
 /** The part of the file these numbers are about, in words that follow what a row is: "93 readings from 2,400 s on". `unit` is the measure's, for a column that has none of its own. */
 export function onlySaid(b: Behind, t: Table, unit?: string): string | undefined {
-  const cs = b.only ? conditions(b.only, t.cols.map((c) => c.name)) : null; if (!cs?.length) return undefined;
+  const l = t.left.length === 1 ? t.left[0]! : undefined, cs: Condition[] | null = b.only ? conditions(b.only, t.cols.map((c) => c.name)) : /* The one reading the write-up left out, known by its size. */ l?.col && b.y.includes(l.col) ? [{ col: l.col, op: "!=", value: String(t.cols.find((q) => q.name === l.col)!.num![l.row]!) }] : null; if (!cs?.length) return undefined;
   const out = cs.map((c) => {
     const g = t.cols.find((q) => q.name === c.col); if (!g) return ""; const n = low(heading(t, g)), write = (u?: string) => withUnit(plainNumber(Number(c.value), (c.value.split(".")[1] ?? "").length), u), num = g.type === "date" ? dayText(Date.parse(c.value) / 864e5, g.grain ?? "day") : bare(c.value) ? write(g.unit) : spaced(c.value), named = g.type !== "date" && bare(c.value) ? `${n} ${num}` : num, timed = g.type === "date" || g.type === "order" || TIMED.test(g.name);
     // "interpreter = no" is the visits without one.
@@ -50,7 +50,7 @@ export function onlySaid(b: Behind, t: Table, unit?: string): string | undefined
     // A column of noughts and ones is a mark somebody made against a row, so its heading is quoted: 282 clips marked "New".
     if (c.op === "=" && /^[01]$/.test(c.value) && g.levels?.length === 2 && g.levels.every((l) => /^[01]$/.test(l))) return `${c.value === "1" ? "" : "not "}marked "${spaced(g.name)}"`;
     // One reading by its size: "without the £980 basket", or "without the height of 97 cm". A run or a week is called by its number: "without run 3".
-    if (c.op === "!=") { const u = g.unit ?? unit; return !b.y.includes(g.name) || !bare(c.value) ? `without ${named}` : /^[£$€]$/.test(u ?? "") ? `without the ${write(u)} ${n}` : `without the ${n} of ${write(u)}`; }
+    if (c.op === "!=") { const u = g.unit ?? unit ?? l?.sign; return !b.y.includes(g.name) || !bare(c.value) ? `without ${named}` : /^[£$€]$/.test(u ?? "") ? `without the ${write(u)} ${n}` : `without the ${n} of ${write(u)}`; }
     if (c.op === "=") return bare(c.value) || g.type === "date" ? `at ${named}` : `for ${num}`;
     return timed && c.op === ">=" ? `from ${num} on` : timed && c.op === "<=" ? `up to ${num}` : `with ${n} ${({ "<": "under", "<=": "up to", ">": "over", ">=": "from" } as const)[c.op]} ${num}`;
   }).filter(Boolean);
