@@ -1,3 +1,4 @@
+import { codedPeople } from "../person";
 import { counts, drawn, layout, markSaid, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "../limits";
 import { countAlone, counted } from "./counted";
@@ -134,6 +135,7 @@ function page(
         seen1
           .map(curt)
           .map((t) => whoLeft(t, plots))
+          .map((t) => whoMissing(t, plots, r.names.row ?? ""))
           .map((t) => (thrift ? tally(t) : t))
           .map(stop),
       ),
@@ -335,6 +337,16 @@ const CODED =
         one = /^(?:ppt|subject)$/i.test(w) ? "participant" : w.toLowerCase();
       return `${n} ${n === 1 ? one : one === "child" ? "children" : `${one}s`} left out`;
     });
+/** The same for a reading that is missing: "June is missing for T6" says nothing under a picture that names nobody, so it says "for one pupil". */
+const whoMissing = (t: string, plot: string, row: string): string =>
+  t.replace(
+    /((?:is|are) missing for )([A-Za-z]{1,3}[- ]?\d{1,4}(?:(?:, | and )[A-Za-z]{1,3}[- ]?\d{1,4})*)(?=[.;]|$)/,
+    (all: string, a: string, codes: string) => {
+      const C = codes.split(/, | and /);
+      if (!codedPeople([...C, C[0]!], row) || C.some((c) => plot.includes(`>${c}<`))) return all;
+      return `${a}${C.length === 1 ? `one ${row}` : `${NUMBER[C.length] ?? C.length} ${row === "child" ? "children" : row === "person" ? "people" : `${row}s`}`}`;
+    },
+  );
 /** What a full page says of the rows that were left out: how many. Their names wait behind the press. */
 const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
   tally = (t: string): string => {

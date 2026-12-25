@@ -82,7 +82,9 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     T = ticks(lo, hi, 6).filter((t) => t.v >= lo - 1e-9 && t.v <= hi + 1e-9),
     left = words ? Math.ceil(Math.max(...T.map((t) => s.m(t.text, z, "r")))) + 11 : 3,
     gap = s.phone ? 12 : 22,
-    room = s.w - EDGE - left - gap * (L.length - 1),
+    // Where two strips are the finding, the one that isn't last has room beside its bars for how much it was.
+    after: number[] = L.map((q, i) => (words && share && dark.size > 1 && dark.has(q.key) && i < L.length - 1 ? (s.phone ? 14 : 28) : 0)),
+    room = s.w - EDGE - left - gap * (L.length - 1) - after.reduce((a, b) => a + b, 0),
     // Every share is to one scale. Measures with units of their own each fill a strip as wide as the next.
     most = L.map((q) => (share ? Math.max(q.hi, 1) : 1)),
     nameW = (q: Strip) => Math.max(...q.name.split(" ").map((w) => s.m(w, z, "b"))) + 6;
@@ -205,7 +207,7 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
           : [m, ...(m === last ? [start] : [last])])
         ends.push({ q, i, at, x0, w });
     }
-    edge += w + gap;
+    edge += w + gap + after[j]!;
   });
   for (const e of ends) {
     const px = e.at(e.q.v[e.i]!),

@@ -1,3 +1,4 @@
+import { onlyNames } from "./forms/one-mark";
 import { plainName } from "./num";
 import { stepNo } from "./derive";
 import { has, type Col, type Table } from "./table";
@@ -52,6 +53,6 @@ export function ofSerial(t: Table, o: Offer): boolean {
     col = (n: string) => t.cols.find((c) => c.name === n);
   return parts.some(([k, n]) => {
     const c = typeof n === "string" ? col(n) : undefined;
-    return !!c && (MEASURE.test(k) ? namesRow(t, c) || placesRow(t, c) : ALONG.test(k) && namesRow(t, c));
+    return !!c && (MEASURE.test(k) ? namesRow(t, c) || placesRow(t, c) || onlyNames(t, c) : ALONG.test(k) && namesRow(t, c));
   });
 }

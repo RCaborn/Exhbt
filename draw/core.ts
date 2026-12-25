@@ -1,3 +1,5 @@
+import { LARGER, piled } from "./roomy";
+import { codedPeople } from "../person";
 import { captioned } from "./caption";
 import { first } from "./first";
 import type { Fact, PlotData, Recipe } from "../recipe";
@@ -42,6 +44,7 @@ export type Options = {
   upTo?: Layer;
   /** False draws no words at all, for a tile or a step in a story. */
   words?: boolean;
+  /** Set by the drawing itself while it tries a tile larger. */ roomy?: boolean;
   /** A fixed height, for a tile. Left out, the graph takes the height it needs. */
   height?: number;
   look?: Look;
@@ -366,7 +369,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
       }
     });
   // Nobody hears the words on a picture, only its label. So where the doubt is written on it, the label says it too. As a line under the graph it is heard there.
-  return {
+  const laid: Laid = {
     svg: s.svg(o.upTo ?? "finding", `${speak(cut, s.marked())}${onIt ? ` ${chance}.` : ""}`),
     width,
     height: s.h,
@@ -376,6 +379,16 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     more: [...more, ...s.asides],
     scene: s,
   };
+  // A tile whose words have no room is drawn larger and brought down to its box. Where that isn't enough its marks stand alone.
+  if (o.height && o.words !== false && !o.roomy && piled(laid.svg, width, o.height, m)) {
+    for (const k of LARGER) {
+      const more = layout(g0, width * k, { ...o, height: o.height * k, roomy: true });
+      if (!piled(more.svg, width * k, o.height * k, m))
+        return { ...more, width, height: o.height, svg: more.svg.replace(/ width="[^"]*" height="[^"]*"/, ` width="${width}" height="${o.height}"`) };
+    }
+    return layout(g0, width, { ...o, words: false });
+  }
+  return laid;
 }
 
 /** True when at least one row has a value in every column the drawing needs. */
@@ -499,7 +512,10 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
     // The line is left out where it adds nothing. Where rows were left out it says how many are drawn. Otherwise it goes for a few rows, or up to a dozen when the page already says what they are, and the points of one line, whose steps are named under it.
     // It goes too when the title gives the number itself, "13 of 16 dogs", and when the rows are steps of one scale: nobody counts percentiles.
     const things = lines || n,
-      steps = ["names", "pair", "sides"].includes(r.small) && !!stepsOf(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []);
+      levels1 = rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? [],
+      /* Rows of people by code stand without a name, so what a line is has to be said. */ nameless =
+        r.small === "pair" && codedPeople(levels1, r.names.row),
+      steps = !nameless && ["names", "pair", "sides"].includes(r.small) && !!stepsOf(levels1);
     if (
       !always &&
       spare(g) &&
@@ -507,7 +523,7 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
         steps ||
         (r.small !== "points" && saysNumber(new Graph(r, rowsOf(g)).words(r.title), things) && named(g)) ||
         (r.small === "run" && !r.by && n <= 12) ||
-        (r.small !== "points" && things <= 12 && (named(g) || labelled(g))))
+        (r.small !== "points" && things <= 12 && (named(g) || labelled(g)) && !nameless))
     )
       return short ? "" : is;
     const one1 = r.holds ? ` for each ${r.names.row}` : " each",

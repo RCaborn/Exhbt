@@ -392,8 +392,8 @@ export function strips(s: Scene, g: Graph) {
     nameOf = sets.map((q) =>
       s.words && q.name
         ? tile && side
-          ? fitRows(s, shown.get(q)!, nameW - countW - 24, bolder(q), 2)
-          : wrap(shown.get(q)!, side ? nameW - countW - 24 : s.w - 60, s.tag, bolder(q), s.m)
+          ? fitRows(s, shown.get(q)!, nameW - Math.max(countW, s.m(q.count, z, "r")) - 24, bolder(q), 2)
+          : wrap(shown.get(q)!, side ? nameW - Math.max(countW, s.m(q.count, z, "r")) - 24 : s.w - 60, s.tag, bolder(q), s.m)
         : [""],
     );
   if (tile) {
