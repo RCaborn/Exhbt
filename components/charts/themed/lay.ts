@@ -36,8 +36,10 @@ function linesIn(words: string, wide: number): number {
   for (const w of words.split(" ")) {
     const own = nameWide(w);
     if (own > wide) return 0;
-    if (x && x + nameWide(" ") + own > wide) (lines += 1), (x = own);
-    else x += (x ? nameWide(" ") : 0) + own;
+    if (x && x + nameWide(" ") + own > wide) {
+      lines += 1;
+      x = own;
+    } else x += (x ? nameWide(" ") : 0) + own;
   }
   return lines;
 }

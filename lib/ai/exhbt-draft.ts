@@ -258,9 +258,9 @@ export function draftRequest(input: DraftInput) {
   const seven = input.layouts === "seven";
   return {
     model: AI_MODEL,
-    // The model thinks before it answers: roughly 1,400 to 4,900 tokens on the eval fixtures,
-    // and up to 5,800 tokens in all. At 4,000 most drafts were cut off mid-answer (decision 0029).
-    max_tokens: 16000,
+    // The model thinks before it answers: up to 5,700 tokens, and up to 7,745 with its answer. At 4,000 most drafts
+    // were cut off mid-answer (decision 0029).
+    max_tokens: 21000,
     output_config: draftOutputConfig(seven ? "seven" : "three", input),
     system: systemFor(seven, input),
     messages: [

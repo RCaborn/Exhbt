@@ -586,8 +586,10 @@ export function alongOf(labels: readonly string[], xTitle?: string): Along {
   let at = places(v), note: string | undefined;
   if (tight(at)) {
     const times = v[0]! > 0 && v[n - 1]! > 0 ? places(v.map(Math.log)) : at, step = v[1]! / v[0]!;
-    if (tight(times)) (at = even), (note = "The points are evenly spaced across, not to scale.");
-    else {
+    if (tight(times)) {
+      at = even;
+      note = "The points are evenly spaced across, not to scale.";
+    } else {
       at = times;
       const same = v.every((x, j) => j === 0 || Math.abs(x / v[j - 1]! / step - 1) < 0.02);
       note = same && up > 0 ? `Each step across is ${fmtNumber(Number(step.toPrecision(3)))} times the one before.` : "The scale across is logarithmic.";

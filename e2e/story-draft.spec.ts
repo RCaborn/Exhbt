@@ -31,8 +31,8 @@ test.describe("What is asked for", () => {
   // The whole request as it was sent before a story existed. A change to a prompt or a shape changes these on purpose, and nothing else should.
   test("not asked for a story, the request is the one sent before, to the byte", () => {
     for (const off of [{}, { story: false }]) {
-      expect(hash(ai.draftRequest({ ...INPUT, layouts: "three", ...off }))).toBe("dfe1de479c55ab74");
-      expect(hash(ai.draftRequest({ ...INPUT, layouts: "seven", ...off }))).toBe("7f4a3d9e1904f530");
+      expect(hash(ai.draftRequest({ ...INPUT, layouts: "three", ...off }))).toBe("f833a5fb64116000");
+      expect(hash(ai.draftRequest({ ...INPUT, layouts: "seven", ...off }))).toBe("0f071c310bbb3bc4");
     }
   });
 
