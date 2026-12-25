@@ -429,14 +429,15 @@ test("letters twice the size, a contrast theme and paper each keep the picture a
 test("the server's dots and the script's are the same picture", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "The two are compared a point at a time, which needs one way of smoothing an edge.");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await open(page);
+  // Tall enough that the coins open with no scrolling.
+  await open(page, 1440, 1700);
   await page.addStyleTag({ content: ".front-sky-note, .front-sky-half, .front-sky-ring { visibility: hidden !important }" });
   const clip = await page.locator("[data-plot]").evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y + scrollY, width: r.width, height: r.height }; });
   const before = await page.screenshot({ clip });
   await luck(page).click();
   // While the coins are out the canvas has the finished picture, with the lost planets as rings.
   await expect(card(page)).toHaveAttribute("data-drawn", "");
-  await page.evaluate(() => scrollTo(0, 0));
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   const during = await page.screenshot({ clip });
   const far = await page.evaluate(async ([a, b]) => {
     const read = async (s: string) => {
@@ -486,4 +487,69 @@ test("its page sends no more script than Home does, and less than 60 KB more of 
   expect(now.script).toBeLessThanOrEqual(today.script + 200);
   expect(now.page).toBeLessThanOrEqual(today.page + 60_000);
   expect(came.reduce((a, b) => a + b, 0)).toBeLessThan(40_000);
+});
+
+test("the picture is painted with every script held back, and as soon as Home's was", async ({ page, browserName }) => {
+  test.skip(!process.env.E2E_BUILT || browserName !== "chromium", "Timed on a finished build, on a slow line that only Chrome's own tools can make.");
+  const line = await page.context().newCDPSession(page);
+  const times: Record<string, unknown> = {};
+  for (const [width, height, slow] of [[1440, 900, 1], [390, 844, 4]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const planets of ["off", "on"]) {
+      await get(page.request, "/dev/home?switch=on");
+      await get(page.request, `/dev/home?planets=${planets}`);
+      await line.send("Network.enable");
+      await line.send("Network.setCacheDisabled", { cacheDisabled: true });
+      await line.send("Network.emulateNetworkConditions", { offline: false, latency: slow === 1 ? 40 : 150, downloadThroughput: ((slow === 1 ? 10 : 1.6) * 1024 * 1024) / 8, uploadThroughput: (1024 * 1024) / 8 });
+      await line.send("Emulation.setCPUThrottlingRate", { rate: slow });
+      await page.goto("/");
+      const largest = await page.evaluate(() => new Promise<[number, string]>((done) => new PerformanceObserver((l) => { const e = l.getEntries().at(-1) as unknown as { startTime: number; element?: Element }; done([Math.round(e.startTime), e.element?.tagName ?? ""]); }).observe({ type: "largest-contentful-paint", buffered: true })));
+      times[`${width}, planets ${planets}`] = [await page.evaluate(() => Math.round(performance.getEntriesByName("first-contentful-paint")[0]!.startTime)), ...largest];
+    }
+  }
+  await line.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await line.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  console.log("first and largest paint, in milliseconds", JSON.stringify(times));
+  await page.route(/\.js(\?|$)/, () => {});
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.getByText("Only the per-star filter finds these 540")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByName("first-contentful-paint").length)).toBe(1);
+  await expect(page.locator("[data-kind=only]").first()).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+// The test tool's own click() scrolls the page until its press lands, so it can't see that something lies over a button. These press where a hand would.
+test("nothing lies over the first screen: a mouse gets each button and the graph where they stand", async ({ page }) => {
+  test.setTimeout(240_000);
+  for (const [width, height] of [[1440, 900], [1440, 760], [1280, 720], [1024, 768], [820, 1180], [390, 844]] as const) {
+    await open(page, width, height);
+    for (const y of [0, 150, 300]) {
+      await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), y);
+      const under = await page.evaluate(() => {
+        const float = document.querySelector(".front-planets-float")!.getBoundingClientRect();
+        const bar = document.querySelector(".front-bar")!.getBoundingClientRect().bottom;
+        const seen: string[] = [], lost: string[] = [];
+        for (const what of ["#front-how", "#front-luck-ask", ".front-planets-go .astryx-button", ".front-planets-float .astryx-button", ".front-sky"])
+          for (const el of document.querySelectorAll(what)) {
+            const r = el.getBoundingClientRect();
+            for (const part of [0.1, 0.5, 0.9]) {
+              const at = [r.left + r.width / 2, r.top + r.height * part] as const;
+              // Out of the window, under the header, or under the phone's own floating button: not there to be pressed.
+              if (!r.width || at[1] <= bar || at[1] >= innerHeight || (!what.includes("float") && float.height && at[1] > float.top - 20)) continue;
+              const top = document.elementFromPoint(...at);
+              (top && (el.contains(top) || top.closest(".front-sky") === el) ? seen : lost).push(`${what} under ${top?.className}`);
+            }
+          }
+        return { seen: seen.length, lost };
+      });
+      expect(under.lost, `${width} by ${height}, ${y} down`).toEqual([]);
+      expect(under.seen).toBeGreaterThan(0);
+    }
+  }
+  await open(page);
+  const at = (await how(page).boundingBox())!;
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(stop(page)).toBeVisible();
+  await expect(line(page)).toContainText("Downloaded survey light curves.");
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });
