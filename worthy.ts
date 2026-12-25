@@ -15,11 +15,11 @@ const ONE_OF = /^(?:only )?(?:one|a single|an odd|another|two) (?:\w+ )?(?:readi
 const COUNT = "(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen)", counted = (s: string): string[] => [...s.toLowerCase().matchAll(new RegExp(`\\b${COUNT} (?:\\w+ )?([a-z]{4,})`, "g"))].flatMap((m) => m[0].split(" ").slice(1).map((w) => `${m[1]} ${w.replace(/(?:es|s)$/, "")}`));
 /** Whether one line has been said by another: most of its words, or, where it says how the thing was measured, the count it turns on: "two mornings". */
 const HOW = /^(?:only |just )?(?:counted|measured|tested|timed|watched|asked|taken|recorded|surveyed|sampled|weighed|based|from|over)\b|\bonly\b/i;
-const saidBy = (s: string, by: string): boolean => { const a = [...new Set(stems(s))], b = new Set(stems(by)); return a.length > 0 && a.filter((w) => b.has(w)).length >= Math.max(1, a.length * 0.7) || HOW.test(s) && counted(s).some((c) => counted(by).includes(c)); };
+const saidBy = (s: string, by: string, least = 1): boolean => { const a = [...new Set(stems(s))], b = new Set(stems(by)); return a.length >= least && a.filter((w) => b.has(w)).length >= Math.max(1, a.length * 0.7) || HOW.test(s) && counted(s).some((c) => counted(by).includes(c)); };
 function noteOf(p: Copied): { drop?: string; aside?: string } {
   const t = p.note?.text; if (!t) return {}; if (BLANK.test(t)) return { drop: "who left an answer out is in the counts already" };
   if (ONE_OF.test(t) && MIDDLE.test(p.measure)) return { drop: "it is about one reading, and the mark is an average of several", aside: `${p.note!.on}${p.note!.at ? `, ${p.note!.at}` : ""}: ${t.charAt(0).toLowerCase()}${t.slice(1)}` };
-  if (p.tested && saidBy(t, p.tested)) return { drop: "the line about the test says it" }; if (saidBy(t, p.title) && !/\d/.test(t)) return { drop: "the title says it" }; return {};
+  if (p.tested && saidBy(t, p.tested)) return { drop: "the line about the test says it" }; if (saidBy(t, p.title, 2) && !/\d/.test(t)) return { drop: "the title says it" }; return {};
 }
 
 const YEAR = "((?:(?:week|day|month|year|term|round|session|fy|q) ?)?\\d{1,4}(?:[-\\u2013/]\\d{2})?)", SPAN = new RegExp(`\\b(?:from|between|in|over|for|of)?\\s*(?:the )?(?:(?:years?|weeks?|days?|months?|seasons?) )?${YEAR}\\s*(?:to|and|-|\\u2013|until)\\s*${YEAR}\\b`, "gi"), escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
