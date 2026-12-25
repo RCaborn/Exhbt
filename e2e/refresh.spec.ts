@@ -310,10 +310,12 @@ test.describe("Trying a new look on", () => {
     await use(page, "Field");
     await expect(said(page, "Your page has its new look.")).toBeVisible();
     await expect(page.getByText("Your new look is live.")).toHaveCount(0);
-    // Once the server has it, the same message says so, and its Undo is the same.
+    // Once the server has it, the same message says so, and nobody who had got to its Undo loses their place.
+    await undoOnTheMessage(page).focus();
     await saves.release();
     await expect(said(page, "Your new look is live.")).toBeVisible();
     expect(await toastsSeen(page)).toBe(1);
+    await expect(undoOnTheMessage(page)).toBeFocused();
     await undoOnTheMessage(page).click();
     await expect(said(page, BACK)).toBeVisible();
     await waitSaved(page);
@@ -447,12 +449,13 @@ test.describe("Trying a new look on", () => {
     await tryOn(page, "night2");
     await expect(line(page)).toHaveAttribute("aria-valuetext", "60% now, 40% Night");
 
-    // Opened with the mouse again. Tab back to it from a name that was pressed shows where the focus is.
+    // Opened with the mouse again. A name is pressed, and Tab back to the line shows where the focus is. It goes on first,
+    // because Safari's engine answers no Shift+Tab straight after a press inside a scroller that is a stop itself.
     await press(view(page), "Keep mine");
     await fromTheMenu(page);
     expect(await ring(page)).toBe("none");
     await press(pill, "All now");
-    await page.keyboard.press("Shift+Tab");
+    for (const key of ["Tab", "Shift+Tab", "Shift+Tab"]) await page.keyboard.press(key);
     await expect(line(page)).toBeFocused();
     expect(await ring(page), "Tab came back to it").toBe("solid");
   });
