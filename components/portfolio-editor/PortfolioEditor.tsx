@@ -160,7 +160,7 @@ type Visit = {
 };
 
 function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts): Visit {
-  const host: Host = { change: () => {}, changeJobs: () => {}, retry: () => {}, navigating: (to) => navigating(to), picksOf: (id, d) => picksOf(id, d) };
+  const host: Host = { change: () => {}, changeJobs: () => {}, retry: () => {}, adopted: (before, after) => adopted(before, after), navigating: (to) => navigating(to), picksOf: (id, d) => picksOf(id, d) };
   const rt = createRuntime(loaded, host, loadedJobs);
   /** What the server has said it has, for this visit alone (pending.ts's notes are the document's, and a later visit's). */
   let confirmed = loaded;
@@ -168,6 +168,18 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
   let hung = Boolean(loaded.arrangement.hang);
   /** The same, of what they answered to a refresh (lib/refresh-note.ts). */
   let noted = Boolean(loaded.arrangement.refresh);
+  /**
+   * What the server has stored of the page by another way than a save, now in the state too (the answer to a refresh,
+   * lib/store.ts's answerRefresh). Where the server had the rest already, it has this state, and nothing is sent.
+   */
+  function adopted(before: BuilderState, after: BuilderState): void {
+    if (after.arrangement.refresh) noted = true;
+    if (before !== confirmed) return;
+    confirmed = after;
+    noteSaved(after);
+    rt.stored.set({ state: after });
+    host.retry();
+  }
   /** Set once the editor has been taken off the page: from then on its state cannot change. */
   let gone = false;
   /** Set just after that, once the work of that moment is done (useBuilder's own send as the editor goes): see `save`. */
@@ -281,6 +293,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       // The server has it, as of its own clock: noted for the crash fallback and for the gate (pending.ts).
       noteSaved(state, r.savedAt);
       confirmed = state;
+      rt.stored.set({ state, kept: r.note });
       if (hang === null) hung = false;
       if (refresh === null) noted = false;
       return { ok: true, note: r.note };

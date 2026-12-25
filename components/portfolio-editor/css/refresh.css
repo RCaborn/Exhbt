@@ -27,6 +27,10 @@
     background: var(--color-ink);
     color: var(--color-surface);
   }
+  /* The name of its cross, on the white the site gives every tooltip. */
+  .pe-try-bar [role="tooltip"] {
+    color: var(--color-ink);
+  }
   .pe-try-bar p {
     flex: 1 1 auto;
     margin: 0;
@@ -47,6 +51,16 @@
   .pe-try-view:focus-visible {
     outline-offset: -3px;
     box-shadow: none;
+  }
+  /* Its ring, over the pages: the new look is drawn over the view's own. */
+  .pe-try-view:focus-visible > .pe-try-over::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--view);
+    outline: 3px solid var(--color-jade);
+    outline-offset: -3px;
+    pointer-events: none;
   }
   .pe-try-pages {
     display: grid;
@@ -189,7 +203,7 @@
   }
   .pe-try-looks > label {
     position: relative;
-    flex: 0 0 4rem;
+    flex: 0 0 var(--look, 4rem);
     text-align: center;
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-medium);
@@ -232,6 +246,9 @@
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
       gap: 1.125rem;
+      /* As wide as what is in it, for one look or for eight. */
+      width: max-content;
+      max-width: min(58.75rem, 100% - 1.25rem);
       padding: var(--spacing-3) var(--spacing-4);
     }
     .pe-try-looks {
