@@ -5,7 +5,9 @@ import { dealt, handOf, rare, type Dealt, type Hand, type Luck } from "./luck";
 import { least, mostOf, MOST, ofThemAll, oneThing, rowsIn, single, sizes } from "./luck-again";
 import { disagree, offBecause, STEPS, tooMany, tooSmall } from "./luck-told";
 import { testsSaid, type Test } from "./luck-tests";
+import { aloneOrNot, maybePractice } from "./luck-apart";
 import { sharedBy } from "./luck-shared";
+import { TIMES } from "./luck-time";
 import type { PlotData } from "./recipe";
 import { claimsGap } from "./sure";
 import { nullWords, type Sentence } from "./text";
@@ -19,7 +21,7 @@ import type { Table } from "./table";
  *  1. Every reading is in the graph's rows: no averages, no ± typed beside them, nothing thinned.
  *  2. Enough of them: 5 in each group, 6 pairs (10 where the middle change is what is measured), 8 points, 10 answers in each share, and no more than 5,000.
  *  3. The title claims the very gap, change or link that would be dealt, and nothing else.
- *  4. The readings are separate (luck-shared.ts).
+ *  4. The readings are separate: nothing speaks against it (luck-shared.ts), and the write-up gives something to show it (luck-apart.ts).
  *  5. The write-up names no design that a plain deal would get wrong (luck-shared.ts).
  *  6. The student's own test, where they give one, and the deals say the same (luck-tests.ts).
  */
@@ -60,9 +62,6 @@ function givesBoth(g: Checked, a: string, b: string): boolean {
 
 /* ---------------- what would be dealt ---------------- */
 
-/** Names of stretches of time. Two of them aren't two groups: whatever else changed went with them, and readings side by side in time are alike. */
-const TIMES =
-  /\b(?:before|after|pre|post|baseline|during|since|until|earlier|later|first|second|last|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|spring|summer|autumn|winter|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekdays?|weekends?|mornings?|afternoons?|evenings?|nights?|days?|weeks?|months?|years?|terms?|terms|q[1-4])\b|\b(?:1[5-9]|20)\d\d\b/i;
 /** A measure that runs on in time or along a way, or was set in steps. */
 const RUNS_ON =
   /\b(?:time of day|clock|date|day|week|month|year|hours? since|elapsed|order|trial|round|session|depth|distance (?:from|along|out|to)|along|height (?:up|above)|position|km out|chapters?|page)\b/i;
@@ -232,8 +231,12 @@ export function luckily(g: Checked, m: Around): Asked {
   const tests = testsSaid(g, q.names, m.sentences),
     against = tests.find((t) => !agrees(t, d));
   if (against) return { told: disagree(against, d) };
+  // Rule 4 again, asked the other way round: what the write-up gives to show that the rows are separate.
+  const alone = aloneOrNot(g, data, l, q.names, n, m);
+  if (alone) return { told: alone };
   const shown = rare(d);
-  return { luck: { ...l, shown }, ...(shown ? {} : { told: offBecause(d) }) };
+  const luck: Luck = { ...l, ...(l.way === "signs" && maybePractice(g, q.names, m) ? { practice: true } : {}), shown };
+  return { luck, ...(shown ? {} : { told: offBecause(d) }) };
 }
 /** Both of a file's graphs asked, at the very end of the making of them. What the student is told is about the one the page shows first. */
 export function askLuck<D extends { every?: Checked; plain?: Checked; show: string; luck?: string }>(d: D, m: Around): D {

@@ -1,6 +1,7 @@
 import type { Checked } from "./draw";
 import { forEach, plural } from "./draw/text";
 import { inside } from "./laid";
+import { TIMES } from "./luck-time";
 import { amount, dealt, dot, handOf, rare, type Dealt, type Hand, type Luck } from "./luck";
 
 /**
@@ -13,6 +14,7 @@ export type Says = {
   /** What the pile lies along. */ scale: string;
   /** Which way the pile's two sides lie: "Cache on lower", "Cache on higher". Left out for a link. */ sides?: [string, string];
   /** What really happened, as the marked line's name: "\u2212780 ms". */ real: string;
+  /** For the student alone, beside the switch: what the code can't see from a file, and only they know. */ check: string;
   /** What pressing dot `k` says, from 0: "Deal 417: 4 mm". */ press: (k: number) => string;
   /** For a page that makes that sentence itself, with `dot` of luck.ts. */ dp: number;
   unit: string;
@@ -29,6 +31,9 @@ const within = (t: string, r: Checked["recipe"]): string =>
       .replace(/\s*\([^()]*\)\s*$/, "")
       .split(/[,;:]\s/)[0]!
       .trim(),
+  /** "Miles (thousand)", "Rent (\u00a3000)": the number is a thousand times what the first word says, so the whole heading stays. */
+  SCALED = /\b(?:tens|hundreds?|thousands?|millions?|billions?|lakhs?)\b|(?<![\d,.])['\u2019]?000s?\b|\((?:[^()]*[^a-z()])?(?:k|m|bn|mn)\)/i,
+  full = (s: string): string => (SCALED.test(s) ? s.trim() : bare(s)),
   words = (s: string): number => s.split(/\s+/).filter(Boolean).length,
   /** "Burned" and "open" are headings and no names of a thing. */
   DONE = /^(?:\w+ed|open|shut|sold|won|lost|run|slept|spent|read|drunk|eaten|grown|seen|heard|made|held|kept)$/i,
@@ -66,7 +71,11 @@ const measureOf = (g: Checked, l: Luck): string => {
   },
   nameOf = (g: Checked, l: Luck, s: string) => (l.by ? s : (g.recipe.names[s] ?? s)).replace(/, [^,]*\((?:average|median) [^()]*\)$/, "");
 
-const count = (n: number): string => n.toLocaleString("en-GB");
+const count = (n: number): string => n.toLocaleString("en-GB"),
+  /** Before and after are the one pair a coin can't be fair to: whatever else changed in between went the same way for everybody. */
+  PASSED = "This asks only about luck. Time passed between the two as well, and that can change things by itself.",
+  /** Both readings are somebody's, and nothing says who had which one first. */
+  PRACTICE = "This asks only about luck. Practice or tiredness can change things from one go to the next as well.";
 /** How often the deals did as well, in one sentence. */
 export function found(d: Pick<Dealt, "as" | "dealt" | "every">, way: Luck["way"], as?: Luck["as"]): string {
   const n = d.dealt.length,
@@ -93,6 +102,13 @@ const inPair = (l: string[], r: Checked["recipe"]): string[] => {
 /** "Cat or dog" and "neither" go in quotation marks beside another "or". */
 const apart = (l: string[]): [string, string] =>
   (l.some((n) => /,\s|\s(?:and|or)\s/.test(n)) ? l.map((n) => `\u201c${n}\u201d`) : l) as [string, string];
+/** "By phone" and "one-page flow" go in quotation marks where the sentence would run into them. */
+const quoted = (l: string[]): string[] =>
+  l.some(
+    (n) => !n.startsWith("\u201c") && (/^(?:by|in|on|at|with|without|no|not|under|over|after|before|from|for|the|a|an)\s/i.test(n) || words(n) > 2),
+  )
+    ? l.map((n) => (n.startsWith("\u201c") ? n : `\u201c${n}\u201d`))
+    : l;
 /** What the counted ones have in common, in the graph's own word for it: "counted as \u201cwon\u201d". */
 function countedAs(g: Checked, l: Luck): string {
   const y = l.y?.[0] ?? "",
@@ -130,26 +146,25 @@ function asks(g: Checked, l: Luck, d: Dealt, h: Hand): string {
       `If the two measures had nothing to do with each other, any reading of one could have gone with any of the other. ${hand("second")}`,
     ]);
   }
+  const same = `If ${quoted([a, b]).join(" and ")} were really no different,`;
   if (l.way === "signs") {
-    const rest = `could as well have been swapped. So toss a coin for each ${one}, swap the two if it lands heads, find the ${l.as === "mean" ? "average" : "middle"} change again, and do that ${often}.`;
-    return fits([
-      `If it were all the same, ${a} or ${b}, each ${one}\u2019s two readings ${rest}`,
-      `If it were all the same which was which, each ${one}\u2019s two readings ${rest}`,
-    ]);
+    const rest = `each ${one}\u2019s two readings could as well have been swapped. To deal again, toss a coin for each ${one}, swap the two on heads and find the ${l.as === "mean" ? "average" : "middle"} change. Do that ${often}.`;
+    return fits([`${same} ${rest}`, `${same.replace("were really no", "were no")} ${rest}`, `If the two were really no different, ${rest}`]);
   }
   const what = low(short(measureOf(g, l), 5, "reading")),
-    by = low(short(g.recipe.names[l.by ?? ""] ?? "", 3, "group")),
     mids = l.as === "mean" ? "averages" : "middles",
-    rest = `So deal the ${h.way === "labels" ? count(h.a.length + h.b.length) : ""} ${many} out again into two groups of the same sizes, measure the gap between their ${mids}, and do that ${often}.`,
-    // Where the rows were copied out group by group, the groups' column has the rows' own name.
-    who = /^(?:group|condition|name)$/.test(by) || by === one ? "the group" : `the ${by}`;
+    rest = `So deal the ${h.way === "labels" ? count(h.a.length + h.b.length) : ""} ${many} out again into two groups of the same sizes, measure the gap between their ${mids}, and do that ${often}.`;
   return fits([
-    `If ${who} made no difference, any ${one}\u2019s ${what} could as well have come from either group, ${a} or ${b}. ${rest}`,
-    `If ${who} made no difference, any ${one}\u2019s ${what} could as well have come from either group. ${rest}`,
-    `If ${a} or ${b} made no difference, any ${one} could as well have been in either group. ${rest}`,
-    `If ${who} made no difference, any ${one} could as well have been in either. ${rest}`,
-    `If the group made no difference, any reading could as well have come from either. ${rest}`,
+    `${same} any ${one}\u2019s ${what} could as well have come from either group. ${rest}`,
+    `${same} any ${one} could as well have been in either group. ${rest}`,
+    `If the two groups were really no different, any ${one} could as well have been in either. ${rest}`,
+    `If the groups were really no different, any reading could as well have come from either. ${rest}`,
   ]);
+}
+/** A write-up seldom says that two rows are one person's, so the student is asked. */
+function checkOf(g: Checked, l: Luck): string {
+  const { one, many } = rowOf(g, l.way);
+  return `This takes every ${one} as separate from the rest. Switch it off if one person, place or batch is behind more than one of the ${many}${l.way === "labels" || l.way === "shares" ? ", or if one group was done all together" : ""}, or if you picked this result out of several.`;
 }
 /** All of the words, from the graph and its deals. Null where the rows no longer hold the question. */
 export function saysOf(g: Checked, l: Luck | undefined = g.recipe.luck, d?: Dealt): Says | null {
@@ -177,18 +192,24 @@ export function saysOf(g: Checked, l: Luck | undefined = g.recipe.luck, d?: Deal
     x = g.recipe.names[l.a] ?? l.a,
     y = g.recipe.names[l.b] ?? l.b,
     [xu, yu] = [l.a, l.b].map((n) => data!.cols.find((c) => c.name === n)?.unit ?? ""),
+    // What the pile is of: its unit, or the measure's own name first where it has none.
+    named =
+      !inUnit || SCALED.test(measureOf(g, l)) ? short(measureOf(g, l), 6, "") || (SCALED.test(measureOf(g, l)) ? full(measureOf(g, l)) : "") : "",
+    head = (s: string) =>
+      named ? `${SCALED.test(measureOf(g, l)) ? full(measureOf(g, l)) : named}: ${s.charAt(0).toLowerCase()}${s.slice(1)}` : `${s}${inUnit}`,
     scale = link
       ? named1
         ? "Strength of the link, from \u22121 to 1"
-        : `Slope of the line: ${low(bare(y))}${yu ? `, ${yu}` : ""}, ${slopeOf(x, xu)}`
+        : `Slope of the line: ${low(full(y))}${yu ? `, ${yu}` : ""}, ${slopeOf(x, xu)}`
       : l.way === "signs"
-        ? `${l.as === "mean" ? "Average" : "Middle"} change from ${a} to ${b}${inUnit}`
+        ? head(`${l.as === "mean" ? "Average" : "Middle"} change from ${a} to ${b}`)
         : l.way === "shares"
           ? "Gap between the two shares, percentage points"
-          : `Gap between the two groups\u2019 ${l.as === "mean" ? "averages" : "middles"}${inUnit}`;
+          : head(`Gap between the two groups\u2019 ${l.as === "mean" ? "averages" : "middles"}`);
   return {
     ask: asks(g, l, pile, h),
-    found: found(pile, l.way, l.as),
+    check: checkOf(g, l),
+    found: `${found(pile, l.way, l.as)}${l.way === "signs" && (TIMES.test(a) || TIMES.test(b)) ? ` ${PASSED}` : l.practice ? ` ${PRACTICE}` : ""}`,
     scale,
     ...(link ? {} : { sides: [`${b} lower`, `${b} higher`] as [string, string] }),
     real: amount(pile.real * times, dp, u),
@@ -200,6 +221,7 @@ export function saysOf(g: Checked, l: Luck | undefined = g.recipe.luck, d?: Deal
 }
 /** "for each 1% of private rent", "for each minute of phone in bed" would need the grammar of any heading, so where the unit isn't its own the measure is named. */
 const slopeOf = (x: string, u?: string): string => {
+  if (SCALED.test(x)) return `for each 1 more of ${low(x)}`;
   const each = forEach(1, u, false, bare(x));
   return each === "for each 1 more" ? `for each 1 more of ${low(bare(x))}` : u ? `${each} more of ${low(bare(x))}` : each;
 };

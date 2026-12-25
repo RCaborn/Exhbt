@@ -545,6 +545,7 @@ export const RecipeSchema = z.object({
       who: z.string().optional(),
       y: z.array(z.string()).max(2).optional(),
       yes: z.string().optional(),
+      practice: z.boolean().optional(),
       shown: z.boolean(),
     })
     .optional(),

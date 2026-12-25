@@ -27,6 +27,8 @@ export type Luck = {
   y?: string[];
   /** For answers in words: the one that is counted. */
   yes?: string;
+  /** For the same people measured twice, where nothing says that some of them had the second one first: the words then say that practice can change things too. */
+  practice?: boolean;
   /** Whether a reader may ask. The student's own switch: it starts on where fewer than 1 deal in 20 did as well. */
   shown: boolean;
 };

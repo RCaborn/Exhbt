@@ -25,6 +25,16 @@ const P =
   /** "95% CI \u22120.064 to \u22120.009", "interval runs from \u22120.6 to 1.9". */
   RANGE =
     /(?:\bCI\b|\binterval\b)[^.;()[\]]{0,60}?[([]?\s*([-\u2212+]?\d[\d.]*)\s?(?:[a-z%\u00b0]{1,12}\s?)?(?:to|,|;|\u2013)\s*([-\u2212+]?\d[\d.]*)/i,
+  /** "My t-test on the scores came to 0.31, well over the 0.05 line": a result with no letter p to it. */
+  UNNAMED =
+    /\b(?:t-?test|u-?test|test|anova|chi-?squared?|mann-?whitney|wilcoxon|fisher(?:['\u2019]s)?(?: exact)?|excel)\b[^.;]{0,50}?\b(?:came (?:out )?(?:to|at|as)|gave(?: me| us)?|was|is|said|returned|got)\s+(?:about |around |only )?(0?\.\d+)(?!\d)/i,
+  /** "A Mann-Whitney test on this wasn't conclusive." */
+  UNSETTLED =
+    /\b(?:test|anova|wilcoxon|mann-?whitney|chi-?squared?|p-?value)\b[^.;]{0,50}?(?:\binconclusive\b|(?:\bnot|n['\u2019]t) (?:quite |really )?(?:conclusive|enough|reach|pass|come (?:out|through)|back|support|show|find|pick|work|convinc\w+))\b/i,
+  NAMED = /\b(?:t-?test|u-?test|anova|chi|mann|wilcoxon|fisher)/i,
+  /** "The gap could easily be a coincidence." */
+  FLUKE = /\b(?:could|might|may)\b(?! not)[^.;]{0,30}?\b(?:coincidence|fluke|luck|by chance|down to chance|just chance|due to chance)\b/i,
+  LINE = /\b0?\.05\b|\b5\s?(?:%|per ?cent)|\bsignif|\bchance\b|\bluck\b|\bcut-?off\b|\b1 in 20\b/i,
   num = (s: string): number => Number(s.replace("\u2212", "-").replace(/\.$/, ""));
 /** Every test a sentence gives. */
 export function testsIn(s: string): Test[] {
@@ -40,6 +50,18 @@ export function testsIn(s: string): Test[] {
     out.push({ says: op === ">" || (op === "=" && p >= 0.05) ? "could" : "hardly", op, p, said, at: m.index + m[0].length });
   }
   if (out.length) return out;
+  const u = UNNAMED.exec(s);
+  if (u && (LINE.test(s) || (Number(u[1]) >= 0.05 && NAMED.test(u[0]))))
+    return [
+      {
+        says: Number(u[1]) >= 0.05 ? "could" : "hardly",
+        op: "=",
+        p: Number(u[1]),
+        said: u[0].replace(/\s+/g, " ").trim(),
+        at: u.index + u[0].length,
+      },
+    ];
+  if (UNSETTLED.test(s)) return [{ says: "could", said: "a test that didn\u2019t settle it" }];
   const r = RANGE.exec(s);
   if (
     r &&
@@ -97,11 +119,14 @@ export function testsSaid(g: Checked, names: string[], sentences: Sentence[]): T
       }),
     ),
     top = Math.max(0, ...hits.map((h) => h.n)),
-    best = top > 1 ? hits.filter((h) => h.n >= 0.85 * top).map((h) => h.t) : [],
+    // The only test in a write-up is of what it found, whatever words are round it.
+    best = top > 1 ? hits.filter((h) => h.n >= 0.85 * top).map((h) => h.t) : hits.length === 1 ? [hits[0]!.t] : [],
     out: Test[] = [...best];
   // The student's own words on the graph, and what the engine has already put under the title.
   const line = r.tested ? chanceSaid(fill(r.tested, r), title, about) : "";
   if (line) out.push({ says: line, said: fill(r.tested!, r) });
+  const fluke = l.find((s) => FLUKE.test(s.text));
+  if (fluke && !best.length) out.push({ says: "could", said: "that it could be chance" });
   if (r.chance || r.unclear) out.push({ says: "could", said: "that the gap could be chance" });
   // With no number anywhere, the write-up's word for it.
   if (!best.length)

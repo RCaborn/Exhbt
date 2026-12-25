@@ -11,7 +11,7 @@ import type { Col, Table } from "./table";
  * commonest mistake in student work, and "Could it be luck?" would repeat it in public. Asked of the file's columns first, then of the write-up's words. Each
  * answer is the sentence the student is told, or null where nothing speaks against it.
  */
-const NOT = "so readers aren\u2019t offered \u201cCould it be luck?\u201d";
+export const NOT = "so readers aren\u2019t offered \u201cCould it be luck?\u201d";
 
 /** Headings of the things readings are taken from: a value of one of these that comes back is one thing behind several readings. */
 const HOME =
@@ -72,7 +72,7 @@ export function sources(g: Checked, data: PlotData, l: Q, names: string[], m: Ar
   return [];
 }
 /** The column that says which of the two groups a row is in. */
-const sideOf = (t: Table, groups: string[]): Col | undefined =>
+export const sideOf = (t: Table, groups: string[]): Col | undefined =>
   t.cols.find((q) => !!q.lv && groups.every((g) => q.levels?.some((x) => x.toLowerCase() === g.toLowerCase())));
 /** A column whose values come back: one of them stands behind several rows. */
 function column(g: Checked, data: PlotData, l: Q, names: string[], tables: Table[]): string | null {
@@ -251,16 +251,18 @@ function oneEach(g: Checked, data: PlotData, l: Q, tables: Table[]): boolean {
     });
   return !!named || (l.way === "signs" && !!l.by) || data.cols.some((c) => c.name === g.recipe.by && c.levels?.length === data.rows);
 }
+/** What the write-up says of these rows: a table's cells and what others found say nothing of them. */
+export const besideTheRows = (m: Around): Around["sentences"] =>
+  m.sentences.filter(
+    (q) =>
+      q.under !== "table" &&
+      !/\b(?:references|bibliography|literature|introduction|background)\b/i.test(q.under) &&
+      !/\((?:[A-Z]\w+[^()]*,? )?(?:19|20)\d\d[a-z]?\)/.test(q.text),
+  );
 function words(g: Checked, data: PlotData, l: Q, m: Around, tables: Table[]): string | null {
   const each = oneEach(g, data, l, tables),
     n = l.way === "shares" && l.y?.length === 2 ? wholes(data, l) : l.way === "signs" && l.by ? data.rows / 2 : data.rows,
-    // A table's cells and what others found say nothing of these rows.
-    s = m.sentences.filter(
-      (q) =>
-        q.under !== "table" &&
-        !/\b(?:references|bibliography|literature|introduction|background)\b/i.test(q.under) &&
-        !/\((?:[A-Z]\w+[^()]*,? )?(?:19|20)\d\d[a-z]?\)/.test(q.text),
-    ),
+    s = besideTheRows(m),
     any = (re: RegExp) => s.some((q) => re.test(q.text));
   if (any(JOINED)) return `Your write-up says that some of the readings aren\u2019t independent of each other, ${NOT}.`;
   const how = DESIGN.filter(([re, w]) => any(re) && !(l.way === "signs" && ["repeated measures", "matching", "pairs"].includes(w))).map(([, w]) => w);
