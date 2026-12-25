@@ -11,6 +11,8 @@ export const tables = new Map<string, Row[]>();
 export const objects = new Map<string, Uint8Array>();
 /** Every statement run, as "table verb", for counting what a save costs. */
 export const calls: string[] = [];
+/** What each statement found its rows by, "column=value": all of it goes in the request's address. */
+export const askedBy: string[] = [];
 export const failing = { upload: false };
 
 /** jsonb: keys shortest first, then by their bytes, at every depth. */
@@ -46,10 +48,10 @@ class Query {
   update(v: Row) { this.verb = "update"; this.values = v; return this; }
   delete() { this.verb = "delete"; return this; }
   eq(c: string, v: unknown) {
-    // `props->>key` is one of a jsonb column's own fields, as text. A whole jsonb column is compared with JSON by its value (e2e/jsonb.ts asks a real Postgres).
+    // `props->>key` is one of a jsonb column's own fields, as text.
     const [col = "", key] = c.split("->>");
-    const same = (held: unknown) => (held && typeof held === "object" ? typeof v === "string" && JSON.stringify(jsonb(held)) === JSON.stringify(jsonb(JSON.parse(v))) : held === v);
-    this.tests.push((r) => (key === undefined ? same(r[c]) : String((r[col] as Row | null)?.[key]) === v));
+    askedBy.push(`${c}=${String(v)}`);
+    this.tests.push((r) => (key === undefined ? r[c] === v : String((r[col] as Row | null)?.[key]) === v));
     return this;
   }
   neq(c: string, v: unknown) { this.tests.push((r) => r[c] !== v); return this; }
@@ -59,7 +61,12 @@ class Query {
     this.tests.push((r) => parts.some(([, c, how, v]) => (how === "is" ? (r[c!] ?? null) === null : r[c!] != null && (r[c!] as string) <= (JSON.parse(v!) as string))));
     return this;
   }
-  is(c: string, v: unknown) { this.tests.push((r) => (r[c] ?? null) === v); return this; }
+  is(c: string, v: unknown) {
+    const [col = "", key] = c.split("->>");
+    askedBy.push(`${c}=${String(v)}`);
+    this.tests.push((r) => ((key === undefined ? r[c] : (r[col] as Row | null)?.[key]) ?? null) === v);
+    return this;
+  }
   gte(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) >= v); return this; }
   gt(c: string, v: number | string) { this.tests.push((r) => (r[c] as number | string) > v); return this; }
   in(c: string, vs: unknown[]) { this.tests.push((r) => vs.includes(r[c])); return this; }
@@ -82,8 +89,11 @@ class Query {
     if (this.verb === "update") hit.forEach((r) => Object.assign(r, jsonb(this.values)));
     if (this.verb === "delete") {
       tables.set(this.table, all.filter((r) => !hit.includes(r)));
-      // As the migrations say: a project's files go with it, and everything goes with the account.
-      if (this.table === "exhbts") for (const r of hit) tables.set("exhbt_files", (tables.get("exhbt_files") ?? []).filter((f) => f.exhbt_id !== r.id));
+      // As the migrations say: a project's files go with it, so does the star that was on it, and everything goes with the account.
+      if (this.table === "exhbts") for (const r of hit) {
+        tables.set("exhbt_files", (tables.get("exhbt_files") ?? []).filter((f) => f.exhbt_id !== r.id));
+        for (const p of tables.get("profiles") ?? []) if (p.featured_exhbt_id === r.id) p.featured_exhbt_id = null;
+      }
     }
     const { by } = this;
     if (by) hit = [...hit].sort((a, b) => (by.up ? 1 : -1) * (a[by.col]! < b[by.col]! ? -1 : a[by.col]! > b[by.col]! ? 1 : 0));

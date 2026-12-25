@@ -602,6 +602,14 @@
     flex-wrap: wrap;
     gap: var(--spacing-1) var(--spacing-2);
   }
+  /* In a picture of the card each button is there twice, and the second is the one that waits. */
+  .pe-offer-pictured {
+    display: grid;
+  }
+  .pe-offer-pictured:not([data-heard]) > :last-child,
+  .pe-offer-pictured[data-heard] > :first-child {
+    display: none;
+  }
   /* On the narrowest phones the buttons take the whole card, to stay side by side. */
   @media (width < 22rem) {
     .pe-offer-fan {

@@ -54,12 +54,6 @@ function serverPrograms(): string | null {
 export const throughRealJsonb = (values: unknown[]): RealJsonb => ask(values, (literal) => literal);
 /** How many bytes each value is by the database's own count, as its checks on a column's size see it, before anything is compressed (`ask`). */
 export const realJsonbSizes = (values: unknown[]): RealJsonb => ask(values, (literal) => `to_jsonb(pg_column_size(${literal}))`);
-/** Whether each stored value is found by the text beside it, as a request that asks for a row by what is in a jsonb column finds one (`ask`). */
-export const realJsonbFinds = (pairs: [stored: unknown, sent: string][]): RealJsonb =>
-  ask(
-    pairs.map(([stored]) => stored),
-    (literal, i) => `to_jsonb(${literal} = '${pairs[i]![1].replace(/'/g, "''")}')`,
-  );
 
 /**
  * What Postgres makes of each value, kept in a jsonb column and read back. It makes a throwaway
@@ -68,7 +62,7 @@ export const realJsonbFinds = (pairs: [stored: unknown, sent: string][]): RealJs
  * the answer is `skipped` with the reason, never an error, so a machine without Postgres still
  * passes. Postgres refuses to run as root, so as root it runs as the `postgres` user.
  */
-function ask(values: unknown[], of: (literal: string, i: number) => string): RealJsonb {
+function ask(values: unknown[], of: (literal: string) => string): RealJsonb {
   const bin = serverPrograms();
   if (!bin) return { skipped: "no PostgreSQL server programs (initdb, postgres) on this machine" };
   const root = typeof process.getuid === "function" && process.getuid() === 0;
@@ -86,7 +80,7 @@ function ask(values: unknown[], of: (literal: string, i: number) => string): Rea
     const literal = (v: unknown) => `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`;
     const sql = [
       "create table stored (id int primary key, blocks jsonb not null);",
-      ...values.map((v, i) => `insert into stored (id, blocks) values (${i}, ${of(literal(v), i)});`),
+      ...values.map((v, i) => `insert into stored (id, blocks) values (${i}, ${of(literal(v))});`),
       "select blocks from stored order by id;",
       "",
     ].join("\n");

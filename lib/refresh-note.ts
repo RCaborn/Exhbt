@@ -1,4 +1,4 @@
-import { hangFor, readHang, type Hang } from "./tiles/hang";
+import { hangFor, readHang, type Hang, type TileSize } from "./tiles/hang";
 
 /**
  * The note a page keeps of its owner's last answer to a refresh (decision 0055): put away, or used. Stored as `refresh`
@@ -22,13 +22,13 @@ export type UsedNote = {
   to: string;
   /** How their projects were hung, if they were. A refresh leaves that as it is. */
   hang?: Hang;
-  /** If they weren't, the sizes the refresh gave them: a digit each, in the order of the projects' ids. While the page's own are still these, nobody has pulled one since. */
-  hung?: string;
+  /** If they weren't, the size the refresh gave each. While the page's own are still these, nobody has pulled one since. */
+  hung?: Record<string, TileSize>;
   /**
-   * The project that had the star, and every place before its own: 1 for a project on the page, 0 for a hidden one. Hanging
-   * the projects takes the star off and brings that one past the ones on the page, to be first.
+   * The project that had the star, and the ones it was brought past to be first on the page, in their order, drafts among
+   * them. By their ids and not their places, so it finds its way back whatever has been deleted, published or taken down.
    */
-  star?: { id: string; past: string };
+  star?: { id: string; past: string[] };
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -40,11 +40,14 @@ function isDay(v: unknown): v is string {
   const at = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === v;
 }
-const readHung = (v: unknown) => (fits(v, /^[1-4]{0,40}$/) ? v : undefined);
+const isId = (v: unknown): v is string => fits(v, /^\S{1,64}$/);
+/** The most projects a note names: every one a plan allows, with room to spare. */
+const MOST = 40;
+const readHung = (v: unknown) => (isObject(v) ? readHang({ size: v })?.size : undefined);
 function readStar(v: unknown): UsedNote["star"] {
   if (!isObject(v)) return undefined;
   const { id, past } = v;
-  return fits(id, /^\S{1,64}$/) && fits(past, /^[01]{0,40}$/) ? { id, past } : undefined;
+  return isId(id) && Array.isArray(past) && past.length <= MOST && past.every(isId) ? { id, past } : undefined;
 }
 
 /**
@@ -97,8 +100,8 @@ export type Saving = {
 };
 
 /**
- * The note a save stores. One that sends none (a tab opened before there was one, or with the switch off) keeps the
- * stored one, as the aim and the hang do. `null` takes it away, which is what Undo does.
+ * The note a save stores. One that sends none keeps the stored one, as the aim and the hang do: the window hasn't changed
+ * it, or knows of none (a tab opened before there was one, or with the switch off). `null` takes it away, as Undo does.
  *
  * The look to go back to is the server's to say, never the window's. A window knows a look only as it was drawn when the
  * page was opened, and the plan or the look may have changed since. So `from` is put right here, and going back restores
@@ -113,7 +116,8 @@ export function nextRefresh(sent: RefreshNote | null | undefined, saving: Saving
   if (from === null) return stored;
   const own = new Set(ids);
   const { hang, star, ...rest } = sent;
-  return { ...rest, from, ...(hang ? { hang: hangFor(hang, own) } : {}), ...(star && own.has(star.id) ? { star } : {}) };
+  const past = star?.past.filter((id) => own.has(id)).slice(-MOST);
+  return { ...rest, from, ...(hang ? { hang: hangFor(hang, own) } : {}), ...(star && past && own.has(star.id) ? { star: { id: star.id, past } } : {}) };
 }
 
 /** The look a refresh leads back to, as it is stored ("" for none chosen), or null when nothing here can say. */

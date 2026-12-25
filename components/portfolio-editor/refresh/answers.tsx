@@ -96,19 +96,27 @@ export function useAnswers() {
     await settledSaves();
     return mine === turn && rt.ui.get().sheet !== "refresh";
   };
-  /** Says whether the server has it: `has` is asked of what it has now. Where it hasn't, it can later, after Retry or with the next change, and the words change where they are. */
+  /**
+   * Says whether the server has it: `has` is asked of what it has now. It says the page hasn't changed only when the server
+   * has said so. After a save whose answer was lost nobody knows, and it says that. The server can have it later, after
+   * Retry or with the next change, and the words change where they are.
+   */
   const tell = (has: (page: CustomiseState) => boolean, yes: string, more?: Pick<ToastOptions, "autoHideDuration" | "endContent">) => {
     unsay();
-    const landed = () => !rt.stored.get().kept && has(rt.stored.get().state.arrangement);
+    const words = () => {
+      const { state, kept, lost } = rt.stored.get();
+      return lost ? R.notKnown(rt.save.get().stale) : !kept && has(state.arrangement) ? yes : R.notChanged;
+    };
     let gone = false;
-    const put = () => show(landed() ? yes : R.notChanged, { ...more, onHide: () => (gone = true) });
+    let said = "";
+    const put = () => show((said = words()), { ...more, onHide: () => (gone = true) });
     let dismiss = put();
     let off = () => {};
-    if (!landed())
+    if (said !== yes)
       off = rt.stored.subscribe(() => {
-        if (!landed()) return;
-        off();
-        if (!gone) dismiss = put();
+        const now = words();
+        if (now === yes) off();
+        if (!gone && now !== said) dismiss = put();
       });
     last = () => {
       off();
@@ -129,7 +137,7 @@ export function useAnswers() {
   /** This browser remembers that they have answered once the server has their page as they left it, and not while it keeps the look they had. Until then a reload can still leave the look out, and the offer is there again. */
   const rememberOnceStored = (offer: Update) => {
     const off = rt.stored.subscribe(() => {
-      if (hasPending() || rt.stored.get().kept) return;
+      if (hasPending() || rt.stored.get().kept || rt.stored.get().lost) return;
       off();
       writeRefreshTold(offer.id, data.owner);
     });

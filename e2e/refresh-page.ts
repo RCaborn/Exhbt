@@ -46,6 +46,16 @@ export async function openRefresh(page: Page, fixture: PortfolioFixture, { query
 export const offer = (page: Page): Locator => page.getByRole("region", { name: "Something new", exact: true });
 /** The offer as it is drawn, by the server, the loading view or the editor. */
 export const card = (page: Page): Locator => page.locator(".pe-offer");
+/** Presses a button of the offer while it is still a picture, as a hand would: assistive technology has no button there yet. */
+export async function pressPicture(page: Page, does: "show" | "later", how: "mouse" | "tap" = "mouse") {
+  const button = card(page).locator(`[data-does="${does}"]`).filter({ visible: true });
+  const { x, y, width, height } = (await button.boundingBox())!;
+  if (how === "tap") await page.touchscreen.tap(x + width / 2, y + height / 2);
+  else await page.mouse.click(x + width / 2, y + height / 2);
+}
+/** What the picture's two buttons show: the same words, or that one is waiting. */
+export const waitingOn = (page: Page): Promise<string[]> =>
+  page.locator(".pe-offer [data-does]").evaluateAll((all) => all.filter((e) => [...e.querySelectorAll("button")].some((b) => b.getClientRects().length > 0 && b.getAttribute("aria-busy") === "true")).map((e) => (e as HTMLElement).dataset.does!));
 export const press = (within: Locator, name: string) => within.getByRole("button", { name, exact: true }).click();
 
 /** What the editor is saying, on the screen. The same words are in a line for screen readers. */

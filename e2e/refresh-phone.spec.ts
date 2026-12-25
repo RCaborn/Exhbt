@@ -2,10 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { FULL, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { tilePage } from "./fixtures/tiles/pages";
-import { buildAhead, withoutFinish } from "./helpers";
+import { buildAhead, holdBack, withoutFinish } from "./helpers";
 import { atRest, finger } from "./page-editor";
 import { expect, fresh, inWords, lowContrast, settle, stateNow, test, valueAt, waitReady, waitSaved } from "./portfolio-editor";
-import { bothDrawn, card, copy, line, lineAt, offer, openRefresh, said, showMe, view } from "./refresh-page";
+import { bothDrawn, card, copy, line, lineAt, offer, openRefresh, pressPicture, said, showMe, view, waitingOn } from "./refresh-page";
 
 /*
  * "Refresh your page" on a phone (decision 0055), on the touch project (a Pixel 7) and the iPhone: the line under a finger, what
@@ -110,6 +110,17 @@ test("by taps: the two ends of the line, a look, Use, and Undo on the message", 
   await expect(said(page, "Your old look is back.")).toBeVisible();
   expect(await stateNow(page)).toEqual(was);
   await waitSaved(page);
+});
+
+test("a tap on the offer before any of our code is here is heard, and done once it can be", async ({ page }) => {
+  await openRefresh(page, await earlierPage("rf-early"));
+  const come = await holdBack(page, /\/_next\/static\/.*\.js/);
+  await page.goto("/portfolio", { waitUntil: "commit" });
+  await expect(page.locator("[data-first-run-stand-in] .pe-offer")).toBeVisible();
+  await pressPicture(page, "show", "tap");
+  expect(await waitingOn(page)).toEqual(["show"]);
+  await come();
+  await bothDrawn(page);
 });
 
 test("Not now says where it went, and it is there: behind the three dots, in Look. The browser\u2019s Back closes it", async ({ page }) => {

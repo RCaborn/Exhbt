@@ -546,9 +546,10 @@ export interface Store {
   /**
    * Saves the customiser's arrangement in one go (decision 0014): the layout and the featured exhbt
    * on the profile, which of their exhbts are hidden, and the portfolio order (`order` is every one
-   * of their exhbts' ids). The caller has checked it all against the plan and ownership.
+   * of their exhbts' ids). The star and the order stay as they are stored when they are left out. The caller has
+   * checked it all against the plan and ownership.
    */
-  savePortfolioLayout(userId: string, change: { layout: PortfolioLayout; featuredExhbtId: string | null; hiddenIds: string[]; order: string[] }): Promise<void>;
+  savePortfolioLayout(userId: string, change: { layout: PortfolioLayout; featuredExhbtId?: string | null; hiddenIds: string[]; order?: string[] }): Promise<void>;
   /**
    * Stores an answer to a refresh (decision 0055) and nothing else of the page. `next` is given the note and the look as
    * they are stored now, and says which note to store. Gives back the note the page has then: the one it had, if there is
@@ -1503,12 +1504,12 @@ function supabaseStore(): Store {
       await Promise.all(ids.map((id, position) => db.from("exhbts").update({ position }).eq("id", id).eq("user_id", userId)));
     },
     async savePortfolioLayout(userId, c) {
-      check(await db.from("profiles").update({ portfolio_layout: c.layout, featured_exhbt_id: c.featuredExhbtId }).eq("id", userId));
+      check(await db.from("profiles").update({ portfolio_layout: marked(c.layout), ...(c.featuredExhbtId === undefined ? {} : { featured_exhbt_id: c.featuredExhbtId }) }).eq("id", userId));
       // Unhide whatever is not in the list, then hide what is (never everything at once, so a reader never sees a gap).
       const unhide = db.from("exhbts").update({ hidden_on_portfolio: false }).eq("user_id", userId).eq("hidden_on_portfolio", true);
       check(c.hiddenIds.length ? await unhide.not("id", "in", `(${c.hiddenIds.join(",")})`) : await unhide);
       if (c.hiddenIds.length) check(await db.from("exhbts").update({ hidden_on_portfolio: true }).eq("user_id", userId).in("id", c.hiddenIds));
-      await Promise.all(c.order.map((id, position) => db.from("exhbts").update({ position }).eq("id", id).eq("user_id", userId)));
+      await Promise.all((c.order ?? []).map((id, position) => db.from("exhbts").update({ position }).eq("id", id).eq("user_id", userId)));
     },
     async answerRefresh(userId, next) {
       let had: RefreshNote | undefined;
@@ -1516,14 +1517,14 @@ function supabaseStore(): Store {
       for (let tries = 0; tries < 3; tries++) {
         const row = check(await db.from("profiles").select("portfolio_layout, portfolio_theme").eq("id", userId).maybeSingle()) as Pick<ProfileRow, "portfolio_layout" | "portfolio_theme"> | null;
         if (!row) return undefined;
-        const { layout, note } = answering(row.portfolio_layout);
+        const { layout, mark, note } = answering(row.portfolio_layout);
         had = note;
         const after = next({ note, look: row.portfolio_theme });
         const both = withRefresh(layout, after);
-        const was = JSON.stringify(row.portfolio_layout);
-        // The page goes in the request's address to be compared. One too long for that goes without the note, as one with no room does.
-        if (both === layout || encodeURIComponent(was).length > IN_AN_ADDRESS) return had;
-        const written = check(await db.from("profiles").update({ portfolio_layout: both }).eq("id", userId).eq("portfolio_layout", was).select("id")) as { id: string }[];
+        if (both === layout) return had;
+        const mine = db.from("profiles").update({ portfolio_layout: marked(both) }).eq("id", userId);
+        // The mark goes in the request's address, and nothing of the page does. One nobody has written since there were marks has none.
+        const written = check(await (mark === undefined ? mine.is(MARK_AT, null) : mine.eq(MARK_AT, mark)).select("id")) as { id: string }[];
         if (written.length > 0) return after;
       }
       return had;
@@ -2336,10 +2337,18 @@ type ProfileRow = {
   contact_email?: string | null;
   created_at?: string | null;
 };
-/** The longest an arrangement can be as part of a request's address. The gateway before the database takes about 8,000 characters in all. */
-const IN_AN_ADDRESS = 6_000;
-/** A stored arrangement, with whatever else is in it, and the note as it is read. */
-const answering = (raw: unknown): { layout: object; note: RefreshNote | undefined } => ({ layout: typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {}, note: normaliseLayout(raw).refresh });
+/**
+ * A stored arrangement's mark: eight letters, new with every write of it, so an answer to a refresh can be written over
+ * the very arrangement it was made from and no other (`answerRefresh`). It is for the database alone: reading an
+ * arrangement leaves it out (normaliseLayout), so no page, visitor or editor is given it.
+ */
+const MARK_AT = "portfolio_layout->>mark";
+const marked = (layout: object): object => ({ ...layout, mark: Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => String.fromCharCode(97 + (n % 26))).join("") });
+/** A stored arrangement, with whatever else is in it, its mark, and the note as it is read. */
+const answering = (raw: unknown): { layout: object; mark: string | undefined; note: RefreshNote | undefined } => {
+  const layout: { mark?: unknown } = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+  return { layout, mark: typeof layout.mark === "string" ? layout.mark : undefined, note: normaliseLayout(raw).refresh };
+};
 const fromProfileRow = (r: ProfileRow): StoredProfile => ({
   userId: r.id,
   username: r.username,
@@ -2976,10 +2985,10 @@ function memoryStore(): Store {
       });
     },
     async savePortfolioLayout(userId, c) {
-      m.profiles.set(userId, { ...profile(userId), layout: structuredClone(c.layout), featuredExhbtId: c.featuredExhbtId });
+      m.profiles.set(userId, { ...profile(userId), layout: structuredClone(c.layout), ...(c.featuredExhbtId === undefined ? {} : { featuredExhbtId: c.featuredExhbtId }) });
       const hidden = new Set(c.hiddenIds);
       for (const e of m.exhbts.values()) if (e.userId === userId) e.hiddenOnPortfolio = hidden.has(e.id);
-      c.order.forEach((id, position) => {
+      c.order?.forEach((id, position) => {
         const e = own(id, userId);
         if (e) e.position = position;
       });

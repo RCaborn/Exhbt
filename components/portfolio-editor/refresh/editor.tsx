@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { again } from "@/components/exhbt-editor/again";
 import { useAtom } from "@/components/exhbt-editor/atom";
 import { usePortfolioData, usePortfolioUi, useRuntime } from "../runtime";
-import { hereOf, TRYING } from "./here";
+import { hereOf, onTrying } from "./here";
 import { fetchOffer, Waiting } from "./offer-lazy";
 
 /*
@@ -39,9 +39,11 @@ export function RefreshLines(): ReactNode {
 
 /** The view a new look is tried on in, while it is open (./open.tsx). */
 export function TryLooks(): ReactNode {
-  const { refresh } = usePortfolioData();
+  const data = usePortfolioData();
+  const { refresh } = data;
   const open = usePortfolioUi((u) => u.sheet === "refresh");
-  const here = hereOf(useRuntime());
+  const rt = useRuntime();
+  const here = hereOf(rt);
   const view = useAtom(here, (h) => h.view);
   // Ahead of need: the offer takes the first steps' place in one go, and the lines are there when the menu first opens.
   useEffect(() => {
@@ -49,12 +51,22 @@ export function TryLooks(): ReactNode {
     fetchParts().catch(() => here.set((h) => ({ ...h, missing: true })));
     if (refresh) void fetchOffer().catch(() => {});
   }, [refresh, here]);
+  // Loaded afresh with the view open: the browser is on its entry, and the first press of Back would do nothing.
+  const stepped = useRef(false);
   useEffect(() => {
-    // Loaded afresh with the view open: its entry is still there, and the first press of Back would do nothing.
-    const state = history.state as Record<string, unknown> | null;
-    if (!state?.[TRYING]) return;
-    history.replaceState({ ...state, [TRYING]: undefined }, "", location.href);
+    if (stepped.current || !onTrying()) return;
+    stepped.current = true;
     history.back();
   }, []);
+  // Once it has closed, its entry is the browser's Forward: that opens it again, or steps back where it can't.
+  useEffect(() => {
+    const forward = () => {
+      if (!onTrying() || rt.ui.get().sheet === "refresh") return;
+      const opened = refresh === undefined ? Promise.resolve(false) : fetchParts().then((m) => m.reopen(rt, data));
+      void opened.catch(() => false).then((yes) => yes || !onTrying() || history.back());
+    };
+    addEventListener("popstate", forward);
+    return () => removeEventListener("popstate", forward);
+  }, [rt, data, refresh]);
   return open ? view : null;
 }

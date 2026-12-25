@@ -1,9 +1,9 @@
 import { isLive } from "./live-page";
 import type { CustomiseState } from "./portfolio-customise";
 import { themeAmong, type PortfolioTheme } from "./portfolio-themes";
+import { arranged, back, goBack, passing, toFront, type Page } from "./refresh-back";
 import type { RefreshNote, UsedNote } from "./refresh-note";
 import { isNewAccount, THEMES_FROM } from "./themes-switch";
-import type { Hang } from "./tiles/hang";
 
 /**
  * "Refresh your page" (decision 0055): the updates there have been, who is offered one, and what Use, Undo, "Go back to
@@ -87,8 +87,7 @@ export const frontFirst = (looks: readonly PortfolioTheme[]): PortfolioTheme[] =
 
 /* ---------- What each answer makes of the page ---------- */
 
-type Page = { arrangement: CustomiseState };
-const arranged = <S extends Page>(s: S, now: Partial<CustomiseState>): S => ({ ...s, arrangement: { ...s.arrangement, ...now } });
+export { goBack };
 
 /** Today by the reader's own calendar, "2026-12-24". While that calendar is still behind the newest update's day it is that day, or their answer wouldn't count. */
 export function today(now = new Date()): string {
@@ -96,16 +95,12 @@ export function today(now = new Date()): string {
   return day < UPDATES[0].from ? UPDATES[0].from : day;
 }
 
-/** A hang's sizes as the note keeps them: a digit each, in the order of the projects' ids. */
-const sizesIn = (hang: Hang): string => Object.keys(hang.size).sort().map((id) => hang.size[id]).join("");
-
 /** What hanging the projects changed, for the note, when they weren't hung before: the sizes they were given and the star it took off. */
 function hungBy(was: CustomiseState, now: CustomiseState): Pick<UsedNote, "hung" | "star"> {
   if (was.hang || !now.hang) return {};
   const id = now.featured ? null : was.featured;
   // One made since the page was opened isn't in its order yet: it is drawn last.
-  const before = id && was.order.includes(id) ? was.order.slice(0, was.order.indexOf(id)) : was.order;
-  return { hung: sizesIn(now.hang), ...(id ? { star: { id, past: before.map((k) => (was.hidden.includes(k) ? 0 : 1)).join("") } } : {}) };
+  return { hung: now.hang.size, ...(id ? { star: { id, past: passing(was.order, (k) => was.hidden.includes(k), id) } } : {}) };
 }
 
 /**
@@ -121,29 +116,9 @@ export function afterUse<S extends Page>(was: S, worn: S, on: string): S {
   if (to === a.themeId) return was;
   const first = a.refresh?.said === "used" && !isEarlier(a.themeId) && a.refresh.on >= UPDATES[0].from && a.refresh.from !== to ? a.refresh : null;
   const note: UsedNote = first ? { ...first, to } : { on, said: "used", from: a.themeId, to, ...(a.hang ? { hang: a.hang } : {}) };
-  return arranged(worn, { refresh: { ...note, ...hungBy(a, worn.arrangement) } });
-}
-
-/**
- * The page with its star back, and that project back in its place. The places it was brought past are closed up again,
- * whatever has been hidden since. A star they have given another project since stays, and so does an order of their own.
- */
-export function starBack(a: CustomiseState, { id, past }: NonNullable<UsedNote["star"]>): Partial<CustomiseState> {
-  if (a.featured || !a.order.includes(id)) return {};
-  const star = a.hidden.includes(id) ? {} : { featured: id };
-  // The places the refresh moved something in: the ones on the page then, up to its own.
-  const places = [...past, "1"].flatMap((on, i) => (on === "1" && i < a.order.length ? [i] : []));
-  // They have put another project first since: that order is theirs.
-  if (a.order[places[0]!] !== id) return star;
-  const order = [...a.order];
-  places.forEach((at, i) => (order[at] = i + 1 < places.length ? a.order[places[i + 1]!]! : id));
-  return { ...star, order };
-}
-
-/** What takes a page back to `look`. The tiles come down only while they are the ones the refresh hung: sizes pulled by hand since are kept. */
-function back(a: CustomiseState, look: string, note: UsedNote | null): Partial<CustomiseState> {
-  const asHung = a.hang && note?.hung !== undefined && sizesIn(a.hang) === note.hung && Object.keys(a.hang.shows).length === 0;
-  return { themeId: look, ...(asHung ? { hang: note.hang ?? null } : {}), ...(note?.star ? starBack(a, note.star) : {}) };
+  const hung = hungBy(a, worn.arrangement);
+  // The one that had the star goes first and nothing else moves: the wall would move the others round the hidden ones.
+  return arranged(worn, { refresh: { ...note, ...hung }, ...(hung.star ? { order: toFront(a.order, hung.star) } : {}) });
 }
 
 /** The page once they press Undo on the message: as it was before that Use, note and all, with every word typed since still there. */
@@ -152,12 +127,6 @@ export function afterUndo<S extends Page>(now: S, was: S): S {
   const { themeId, hang } = was.arrangement;
   // A page that was hung already had nothing hung by this Use, whatever the note says of the first one.
   return arranged(now, { ...back(now.arrangement, themeId, refresh?.said === "used" && !hang ? refresh : null), refresh: was.arrangement.refresh ?? null });
-}
-
-/** The page once they press "Go back to it" in the Look menu, on any later day. It counts as their answer to that update, so it isn't offered again. */
-export function goBack<S extends Page>(s: S): S {
-  const { refresh } = s.arrangement;
-  return refresh?.said === "used" ? arranged(s, { ...back(s.arrangement, refresh.from, refresh), refresh: { on: refresh.on, said: "later" } }) : s;
 }
 
 /** The day "Your page before …" names in the Look menu, or null when it isn't there: nothing was refreshed, or they are back in an earlier look. */

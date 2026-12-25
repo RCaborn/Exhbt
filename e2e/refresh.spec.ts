@@ -9,7 +9,7 @@ import { tilePage } from "./fixtures/tiles/pages";
 import { buildAhead, holdBack, withoutFinish } from "./helpers";
 import { atRest } from "./page-editor";
 import { call, changeWith, choosePage, countActions, expect, fresh, HOME, inWords, lowContrast, saveState, setKind, settle, signIn, stateNow, test, textbox, typeIn, uiNow, undoLabel, waitReady, waitSaved } from "./portfolio-editor";
-import { bothDrawn, card, copy, drawn, line, lineAt, lineSeenAt, looksIn, LOOKS_OUT, offer, openRefresh, press, REFRESH_ON, said, sentToVisitor, showMe, tell, tryOn, view } from "./refresh-page";
+import { bothDrawn, card, copy, drawn, line, lineAt, lineSeenAt, looksIn, LOOKS_OUT, offer, openRefresh, press, pressPicture, REFRESH_ON, said, sentToVisitor, showMe, tell, tryOn, view, waitingOn } from "./refresh-page";
 
 /*
  * "Refresh your page" on a laptop (decision 0055): the offer under the bar, the view a new look is tried on in, what is said
@@ -193,7 +193,7 @@ test.describe("The offer", () => {
           const r = shown(sel)!.getBoundingClientRect();
           return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 2) / 2);
         };
-        return { card: at(".pe-offer"), pictures: at(".pe-offer-fan"), words: at(".pe-offer-words"), buttons: at(".pe-offer-does"), page: at("[data-portfolio-home]").slice(0, 3), says: shown(".pe-offer")!.textContent };
+        return { card: at(".pe-offer"), pictures: at(".pe-offer-fan"), words: at(".pe-offer-words"), buttons: at(".pe-offer-does"), page: at("[data-portfolio-home]").slice(0, 3), says: (shown(".pe-offer") as HTMLElement).innerText };
       });
     const was = await places();
     expect(was.card[3], "the card has its styles").toBeLessThan(120);
@@ -206,6 +206,78 @@ test.describe("The offer", () => {
     await parts();
     await expect(offer(page)).toBeVisible();
     expect(await places()).toEqual(was);
+  });
+
+  // On a slow connection the card is there for many seconds before the code behind it.
+  for (const [what, held] of [
+    ["any of our code", /\/_next\/static\/.*\.js/],
+    ["the editor", /PortfolioEditor/],
+  ] as const)
+    test(`a press on it before ${what} is here is heard, and done once it can be`, async ({ page }) => {
+      const f = await earlierPage("early");
+      await openRefresh(page, f, { wait: false });
+      await waitReady(page);
+      const comes = async () => {
+        const come = await holdBack(page, held);
+        await page.goto("/portfolio", { waitUntil: "commit" });
+        await expect(card(page).filter({ visible: true })).toHaveCount(1);
+        await expect(page.locator("[data-first-run-stand-in] .pe-offer")).toBeVisible();
+        return come;
+      };
+      let come = await comes();
+      expect(await waitingOn(page)).toEqual([]);
+      const size = await card(page).filter({ visible: true }).boundingBox();
+      await pressPicture(page, "show");
+      expect(await waitingOn(page), "the button shows that it was heard").toEqual(["show"]);
+      expect(await card(page).filter({ visible: true }).boundingBox(), "and nothing moves").toEqual(size);
+      await come();
+      await bothDrawn(page);
+      await press(view(page), "Close and keep mine");
+      await expect(view(page)).toHaveCount(0);
+      await answered(page);
+
+      // The last press is the one that counts. For somebody else, as these have answered.
+      await openRefresh(page, await earlierPage("early2"), { wait: false });
+      await waitReady(page);
+      await page.unrouteAll();
+      come = await comes();
+      await pressPicture(page, "show");
+      await pressPicture(page, "later");
+      expect(await waitingOn(page)).toEqual(["later"]);
+      await come();
+      await expect(said(page, NOT_NOW)).toBeVisible();
+      await expect(card(page)).toHaveCount(0);
+      await expect(view(page)).toHaveCount(0);
+      await answered(page);
+    });
+
+  test("a press on the picture is forgotten once they have gone to another page, and a press beside a button is none", async ({ page }) => {
+    await openRefresh(page, await earlierPage("earlygone"), { wait: false });
+    await waitReady(page);
+    const editor = await holdBack(page, /PortfolioEditor/);
+    await page.goto("/portfolio", { waitUntil: "commit" });
+    await expect(page.locator("[data-first-run-stand-in] .pe-offer")).toBeVisible();
+    const words = (await page.locator("[data-first-run-stand-in] .pe-offer-words").boundingBox())!;
+    await page.mouse.click(words.x + 20, words.y + 8);
+    expect(await waitingOn(page)).toEqual([]);
+    // Down on one and up on the other.
+    const [show, later] = await Promise.all(["show", "later"].map((d) => page.locator(`[data-first-run-stand-in] [data-does="${d}"]`).boundingBox()));
+    await page.mouse.move(show!.x + 20, show!.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(later!.x + 20, later!.y + 10);
+    await page.mouse.up();
+    expect(await waitingOn(page)).toEqual([]);
+    await pressPicture(page, "show");
+    expect(await waitingOn(page)).toEqual(["show"]);
+    await page.getByRole("link", { name: "Account", exact: true }).first().click();
+    await page.waitForURL(/\/account$/);
+    await editor();
+    await page.getByRole("link", { name: "Your exhbt", exact: true }).first().click();
+    await waitReady(page);
+    await expect(offer(page)).toBeVisible();
+    await settle(page);
+    await expect(view(page)).toHaveCount(0);
+    await expect(offer(page).getByRole("button", { name: "Show me" })).not.toHaveAttribute("aria-busy", "true");
   });
 
   test("Not now puts it away for good, here and in their other browser, and changes nothing else", async ({ page, browser, request }) => {
@@ -953,6 +1025,59 @@ test.describe("Trying a new look on", () => {
     await expect(page).toHaveURL(/\/account$/);
   });
 
+  test("the browser's Forward opens it again after any way of closing it, and one press of Back still leaves the page", async ({ page }) => {
+    await openRefresh(page, await earlierPage("forward"), { wait: false });
+    await page.goto("/account");
+    await page.goto("/portfolio");
+    await waitReady(page);
+    // Next writes its own state over the browser's entry when a save is answered, so one lands while the view is open.
+    await typeIn(page, "profile.headline", "Typed a moment ago");
+    await showMe(page);
+    await waitSaved(page);
+    await settle(page);
+    await page.goBack();
+    await expect(view(page)).toHaveCount(0);
+    for (const close of [() => page.goBack(), () => page.keyboard.press("Escape"), () => press(view(page), "Use Plate")]) {
+      await page.goForward();
+      await bothDrawn(page);
+      await close();
+      await expect(view(page)).toHaveCount(0);
+      expect(new URL(page.url()).pathname).toBe("/portfolio");
+    }
+    await waitSaved(page);
+    // With their page in the look they used, it offers the others.
+    await page.goForward();
+    await bothDrawn(page, "night2");
+    // Loaded afresh there it closes, and Forward still opens it.
+    await page.reload();
+    await waitReady(page);
+    await expect(view(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => Boolean((history.state as { exhbtTrying?: boolean } | null)?.exhbtTrying))).toBe(false);
+    await page.goForward();
+    await bothDrawn(page, "night2");
+    await page.goBack();
+    await expect(view(page)).toHaveCount(0);
+    expect(await stateNow(page)).toMatchObject({ profile: { headline: "Typed a moment ago" }, arrangement: { themeId: "plate" } });
+    await page.goBack();
+    await expect(page).toHaveURL(/\/account$/);
+  });
+
+  test("where there is nothing left to try, Forward steps back by itself, and one press of Back leaves the page", async ({ page }) => {
+    await openRefresh(page, await earlierPage("nothingleft", "exhbt", { plan: "free", look: null }), { wait: false });
+    await page.goto("/account");
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await press(offer(page), "Show me");
+    await bothDrawn(page, "exhbt2");
+    await use(page, "Exhbt");
+    await waitSaved(page);
+    await page.goForward();
+    await expect.poll(() => page.evaluate(() => Boolean((history.state as { exhbtTrying?: boolean } | null)?.exhbtTrying))).toBe(false);
+    await expect(view(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/account$/);
+  });
+
   test("words typed just before Show me are saved, and a message still showing makes way for the view", async ({ page }) => {
     await openRefresh(page, await earlierPage("justtyped"));
     await typeIn(page, "profile.headline", "Typed a moment ago");
@@ -1047,6 +1172,51 @@ test.describe("The Look menu's lines", () => {
     await expect(menu.locator(".pe-earlier").getByRole("radio").first(), "and the earlier ones where they were").toBeVisible();
     await expect(menu.locator("[data-theme-chosen]")).toBeFocused();
     await expect(menu.locator("[data-theme-chosen]")).toContainText("Bloom");
+  });
+
+  test("Try one on your page is said over what there is to try, and one line at a time divides the menu", async ({ page }) => {
+    const menu = page.locator("[data-themes-menu]");
+    const lead = menu.getByText("Try one on your page. Only you see it until you use it.");
+    const look = () => bar(page).getByRole("button", { name: "Look", exact: true }).click();
+    /** How far apart the lines across the menu are, in pixels. */
+    const between = () =>
+      menu.evaluate((el) => {
+        const at: number[] = [];
+        for (const part of el.children) {
+          const [r, s] = [part.getBoundingClientRect(), getComputedStyle(part)];
+          if (parseFloat(s.borderTopWidth)) at.push(r.top);
+          if (parseFloat(s.borderBottomWidth)) at.push(r.bottom);
+        }
+        return at.slice(1).map((y, i) => Math.round(y - at[i]!));
+      });
+    const divided = async (why: string) => expect(Math.min(...(await between())), why).toBeGreaterThan(40);
+
+    // Every new look is theirs, so the grid is empty: the earlier looks are what there is to try, and they are folded away.
+    const f = await earlierPage("menulead", "night2");
+    await openRefresh(page, f);
+    await look();
+    await expect(lines(page)).toBeVisible();
+    await expect(lead).toBeHidden();
+    await divided("a page in a new look");
+    await menu.getByText("Earlier looks", { exact: true }).click();
+    await expect(lead).toBeVisible();
+    expect((await lead.boundingBox())!.y, "over the first of them").toBeLessThan((await menu.locator(".pe-earlier").getByRole("radio").first().locator("xpath=ancestor::label").boundingBox())!.y);
+
+    // An account from after the new looks has no earlier ones.
+    await tell(page, "/dev/themes?set=on&from=2020-01-01");
+    await page.goto("/portfolio");
+    await waitReady(page);
+    await look();
+    await expect(lines(page)).toBeVisible();
+    await expect(lead).toHaveCount(0);
+    await divided("an account made since");
+
+    // On a smaller plan there is a grid, and it is over that.
+    await openRefresh(page, await earlierPage("menulead2", "studio", { plan: "premium" }));
+    await look();
+    await expect(lead).toHaveCount(1);
+    expect((await lead.boundingBox())!.y).toBeLessThan((await menu.getByRole("group", { name: "Themes" }).boundingBox())!.y);
+    await divided("a smaller plan");
   });
 
   test("a saved look their plan doesn't have is said to come back, and not once they have used another in its place", async ({ page }) => {
@@ -1227,6 +1397,71 @@ test.describe("At other sizes", () => {
       await page.setViewportSize({ width, height: 900 });
       await settle(page);
       expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${width} too, where the dock is one row`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("the looks stay where they are whichever is picked, and every name fits its button", async ({ page }) => {
+    await openRefresh(page, await earlierPage("staysput"));
+    await showMe(page);
+    const all = await view(page).locator("[data-try]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.try!));
+    for (const [width, height] of [
+      [820, 1180],
+      [1024, 768],
+      [1440, 900],
+      [1920, 1080],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const seen = new Set<string>();
+      for (const id of all) {
+        await tryOn(page, id);
+        const { at, room } = await view(page)
+          .locator("[data-refresh-dock]")
+          .evaluate((dock) => {
+            const buttons = [...dock.querySelectorAll<HTMLElement>(".pe-try-does button")];
+            const box = (e: Element) => [e.getBoundingClientRect().x, e.getBoundingClientRect().width].map((n) => Math.round(n * 2) / 2);
+            const words = document.createRange();
+            words.selectNodeContents(buttons[1]!.querySelector(".inline-flex")!);
+            const [t, b] = [words.getBoundingClientRect(), buttons[1]!.getBoundingClientRect()];
+            return { at: JSON.stringify([dock, ...dock.querySelectorAll("[data-try]"), ...buttons].map(box)), room: Math.min(t.left - b.left, b.right - t.right) };
+          });
+        seen.add(at);
+        expect(room, `the room beside the words with ${id} at ${width}`).toBeGreaterThanOrEqual(8);
+      }
+      expect(seen.size, `the places of all of it at ${width}`).toBe(1);
+    }
+  });
+
+  test("the keyboard's ring round a look is whole, in each of them and at both ends of the row", async ({ page }) => {
+    await openRefresh(page, await earlierPage("wholering"));
+    await showMe(page);
+    const many = await view(page).locator("[data-try]").count();
+    for (const [width, height] of [
+      [1440, 900],
+      [820, 1180],
+      [390, 844],
+      [844, 390],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await settle(page);
+      await view(page).getByRole("radio", { checked: true }).focus();
+      for (let i = 0; i < many; i++) {
+        await page.keyboard.press("ArrowRight");
+        const id = await view(page).getByRole("radio", { checked: true }).inputValue();
+        await bothDrawn(page, id);
+        // How far the ring is inside what the row cuts off, on each side. The row glides to it.
+        const inside = () =>
+          view(page)
+            .getByRole("radio", { checked: true })
+            .evaluate((el) => {
+              const swatch = el.nextElementSibling!;
+              const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(swatch);
+              if (outlineStyle !== "solid") return -99;
+              const by = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+              const [s, r] = [swatch.getBoundingClientRect(), el.closest("fieldset")!.getBoundingClientRect()];
+              return Math.min(s.left - by - r.left, r.right - s.right - by, s.top - by - r.top, r.bottom - s.bottom - by);
+            });
+        await expect.poll(inside, { message: `${id} at ${width}` }).toBeGreaterThanOrEqual(0);
+      }
     }
   });
 

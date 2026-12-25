@@ -19,9 +19,9 @@ import { refreshOn } from "../lib/refresh-switch";
 import type { NewJobLink } from "../lib/store";
 import { THEMES_FROM } from "../lib/themes-switch";
 import { afterLater, afterUndo, afterUse, dayBefore, dayInWords, goBack, looksFor, offerNow, reachOf, today, updateFor, UPDATES, type Around, type OfferFacts, type Update } from "../lib/updates";
-import { calls, STORES, tables } from "./graphs-stores";
+import { askedBy, calls, STORES, tables } from "./graphs-stores";
 import { reached, stylesOf, wayTo } from "./imports";
-import { realJsonbFinds, realJsonbSizes } from "./jsonb";
+import { realJsonbSizes } from "./jsonb";
 import { answerNext, jar, putNextBack, set, signIn, type Person } from "./signed-in";
 
 /* Loaded here and not imported, because an import would run before graphs-stores.ts has answered for `server-only`. */
@@ -88,10 +88,10 @@ const GOOD: [string, unknown][] = [
   ["used", USED],
   ["used, from no look chosen", { ...USED, from: "" }],
   ["used, their own tiles there already", { ...USED, hang: { size: { a: 4, b: 1 }, shows: { b: "number" } } }],
-  ["used, the tiles hung by it", { ...USED, hung: "4213" }],
-  ["used, tiles hung with no size for any", { ...USED, hung: "" }],
-  ["used, with the star it took off", { ...USED, hung: "42", star: { id: "a", past: "" } }],
-  ["used, with the star it took off from a place behind a hidden project", { ...USED, hung: "42", star: { id: "a", past: "101" } }],
+  ["used, the tiles hung by it", { ...USED, hung: { a: 4, b: 2, c: 1 } }],
+  ["used, tiles hung with no size for any", { ...USED, hung: {} }],
+  ["used, with the star it took off", { ...USED, hung: { a: 4, b: 2 }, star: { id: "a", past: [] } }],
+  ["used, with the star it took off from a place behind two others", { ...USED, hung: { a: 4, b: 2 }, star: { id: "a", past: ["b", "c"] } }],
   ["used, on a leap day", { ...USED, on: "2028-02-29" }],
 ];
 
@@ -117,8 +117,8 @@ test("anything damaged in it reads as no note, and nothing in it stops a page be
     ...[null, undefined, 7, "Plate", "a look", "x".repeat(41), "<b>", ["plate"]].flatMap((v): [string, unknown][] => [[`from ${JSON.stringify(v)}`, { ...USED, from: v }], [`to ${JSON.stringify(v)}`, { ...USED, to: v }]]),
     ["to nothing", { ...USED, to: "" }],
     ...[null, "a", [], 4].map((hang): [string, unknown] => [`hang ${JSON.stringify(hang)}`, { ...USED, hang }]),
-    ...[null, 42, "5", "0", "4 2", "1".repeat(41)].map((hung): [string, unknown] => [`hung ${JSON.stringify(hung)}`, { ...USED, hung }]),
-    ...[null, "a", { id: "a" }, { past: "1" }, { id: "", past: "1" }, { id: "a b", past: "1" }, { id: "a", past: 1 }, { id: "a", past: "12" }, { id: "a", past: "1".repeat(41) }, { id: "a", past: ["1"] }, { id: "a", at: 0 }].map((star): [string, unknown] => [`star ${JSON.stringify(star)}`, { ...USED, star }]),
+    ...[null, 42, "42", [4, 2]].map((hung): [string, unknown] => [`hung ${JSON.stringify(hung)}`, { ...USED, hung }]),
+    ...[null, "a", { id: "a" }, { past: ["b"] }, { id: "", past: ["b"] }, { id: "a b", past: ["b"] }, { id: "a", past: 1 }, { id: "a", past: "101" }, { id: "a", past: Array(41).fill("b") }, { id: "a", past: [1] }, { id: "a", past: ["b c"] }, { id: "a", at: 0 }].map((star): [string, unknown] => [`star ${JSON.stringify(star)}`, { ...USED, star }]),
   ];
   for (const [name, raw] of damaged) {
     expect(readRefresh(raw), name).toBeUndefined();
@@ -198,7 +198,7 @@ for (const which of STORES) {
       expect(before).toContain("Missed appointments");
       const { builder } = await p.open();
       // Every kind of note, with a word in it that is nowhere else.
-      for (const note of [LATER, { ...USED, from: "a-look-from-before", hung: "", hang: { size: { [p.ids[0]!]: 3 }, shows: {} }, star: { id: p.ids[0]!, past: "" } }] as RefreshNote[]) {
+      for (const note of [LATER, { ...USED, from: "a-look-from-before", hung: {}, hang: { size: { [p.ids[0]!]: 3 }, shows: {} }, star: { id: p.ids[0]!, past: [] } }] as RefreshNote[]) {
         await p.store.savePortfolioLayout(p.userId, { layout: withRefresh(normaliseLayout({ ...FULL_LAYOUT, hang: { size: {}, shows: {} } }), note), featuredExhbtId: null, hiddenIds: [], order: builder.initial.arrangement.order });
         expect(p.stored().layout).toHaveProperty("refresh");
         expect(await seen()).toBe(before);
@@ -214,8 +214,9 @@ for (const which of STORES) {
       const data = await p.open();
       const used = use(data.builder.initial, "gallery", data);
       const note = used.arrangement.refresh as UsedNote;
-      expect(note).toMatchObject({ said: "used", from: "classic", to: "gallery", star: { id: p.ids[9]!, past: "111111111" } });
-      expect(note.hung).toMatch(/^[1-4]{10}$/);
+      expect(note).toMatchObject({ said: "used", from: "classic", to: "gallery", star: { id: p.ids[9]!, past: p.ids.slice(0, 9) } });
+      expect(note.hung).toEqual(used.arrangement.hang!.size);
+      expect(Object.keys(note.hung!)).toHaveLength(10);
       expect(await p.save(used)).toMatchObject({ ok: true });
       expect(p.stored().layout!.refresh).toEqual(note);
       const next = (await p.open()).builder.initial;
@@ -238,7 +239,7 @@ for (const which of STORES) {
       // The older step builder knows nothing of it either.
       const steps = await p.open({ steps: true });
       expect("refresh" in steps || "refresh" in steps.builder.initial.arrangement).toBe(false);
-      expect(await p.save(type(steps.builder.initial, "Typed in the steps"), { steps: true })).toMatchObject({ ok: true });
+      expect(await p.save(type(steps.builder.initial, "Typed in the steps"))).toMatchObject({ ok: true });
       expect(p.stored()).toMatchObject({ look: "plate", layout: { refresh }, words: { headline: "Typed in the steps" } });
       set({ EXHBT_REFRESH: undefined });
       const off = await p.open();
@@ -251,7 +252,7 @@ for (const which of STORES) {
     });
 
     test("a damaged note is no note: the page opens, is offered the update, and its next save tidies it", async () => {
-      for (const bad of ["soon", { on: "24 December", said: "used" }, { ...USED, hung: "five" }]) {
+      for (const bad of ["soon", { on: "24 December", said: "used" }, { ...USED, hung: "42" }]) {
         const p = await page({ look: "classic", layout: { ...FULL_LAYOUT, refresh: bad } });
         const data = await p.open();
         expect(data.builder.initial.arrangement.refresh).toBeNull();
@@ -525,18 +526,45 @@ for (const which of STORES) {
         const row = tables.get("profiles")!.find((r) => r.id === p.userId)!;
         const theirs = (n: number) => ({ ...FULL_LAYOUT, aim: `Save ${n} of the other window` });
         let saved = 0;
-        const answer = (saves: number) => p.store.answerRefresh(p.userId, () => (saved < saves && (row.portfolio_layout = theirs(++saved)), SAID));
-        for (const saves of [1, 2]) {
+        // As a save writes it, with a mark of its own. The answer has read the page by then and not written it.
+        const land = () => (row.portfolio_layout = { ...theirs(++saved), mark: `savesave${saved}` });
+        const answer = (saves: number) => p.store.answerRefresh(p.userId, () => (saved < saves && land(), SAID));
+        // The page has a mark, or it was last written before there were any.
+        for (const mark of [{ mark: "abcdefgh" }, {}]) {
+          for (const saves of [1, 2]) {
+            saved = 0;
+            row.portfolio_layout = { ...theirs(0), ...mark };
+            expect(await answer(saves)).toEqual(SAID);
+            expect(p.stored().layout).toEqual({ ...theirs(saves), refresh: SAID });
+          }
+          // One lands every time: the page is theirs, and the answer goes without.
           saved = 0;
-          row.portfolio_layout = theirs(0);
-          expect(await answer(saves)).toEqual(SAID);
-          expect(row.portfolio_layout).toEqual({ ...theirs(saves), refresh: SAID });
+          row.portfolio_layout = { ...theirs(0), ...mark };
+          expect(await answer(Infinity)).toBeUndefined();
+          expect(p.stored().layout).toEqual(theirs(3));
         }
-        // One lands every time: the page is theirs, and the answer goes without.
-        saved = 0;
-        row.portfolio_layout = theirs(0);
-        expect(await answer(Infinity)).toBeUndefined();
-        expect(row.portfolio_layout).toEqual(theirs(3));
+      });
+
+      test("every write of the page gives it a new mark, and an answer is found by that alone: no word of the page is in an address", async () => {
+        // Longer than any address may be.
+        const layout = { ...FULL_LAYOUT, tiles: { ...FULL_TILES, about: { text: words(TILE_LIMITS.aboutWords, "a".repeat(150)) } } };
+        const p = await page({ look: "classic", layout });
+        expect(JSON.stringify(layout).length).toBeGreaterThan(9_000);
+        const marks: (string | undefined)[] = [p.mark()];
+        const written = async (write: () => Promise<unknown>) => (await write(), marks.push(p.mark()));
+        askedBy.length = 0;
+        for (const later of ["2026-12-26", "2026-12-27"]) await written(async () => expect(await (await send({ ...POST_LATER, later })).json()).toEqual({ refresh: { on: later, said: "later" } }));
+        expect(askedBy.filter((by) => by.startsWith("portfolio_layout"))).toEqual(["portfolio_layout->>mark=null", `portfolio_layout->>mark=${marks[1]}`]);
+        expect(Math.max(...askedBy.map((by) => by.length))).toBeLessThan(80);
+        const data = await p.open();
+        for (const headline of ["One", "Two"]) await written(() => p.save(type(data.builder.initial, headline)));
+        expect(marks[0]).toBeUndefined();
+        for (const mark of marks.slice(1)) expect(mark).toMatch(/^[a-z]{8}$/);
+        expect(new Set(marks).size).toBe(marks.length);
+        // Nobody is given it: not the editor, not another page of theirs, not a visitor.
+        const mark = p.mark()!;
+        expect(JSON.stringify([await p.open(), await p.store.getOwnPortfolioProfile(p.userId), await p.store.getPortfolioProfile(p.userId), await loadPortfolio(p.username!)])).not.toContain(mark);
+        expect(await p.store.exportUserData(p.userId)).toMatchObject({ profile: { portfolio_layout: { mark } } });
       });
     }
 
@@ -671,7 +699,7 @@ test("the longest page allowed takes its note, and a page with no room for one l
   const MOST = 16_384; // The database's own check on portfolio_layout (supabase/migrations/20261120000000_portfolio_layout.sql).
   const ids = (n: number) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
   const hangOf = (n: number) => ({ size: Object.fromEntries(ids(n).map((id) => [id, 4 as const])), shows: Object.fromEntries(ids(n).map((id) => [id, "picture" as const])) });
-  const noteOf = (n: number): UsedNote => ({ on: DAY, said: "used", from: "x".repeat(40), to: "y".repeat(40), hang: hangOf(n), hung: "4".repeat(n), star: { id: ids(n)[0]!, past: "1".repeat(n) } });
+  const noteOf = (n: number): UsedNote => ({ on: DAY, said: "used", from: "x".repeat(40), to: "y".repeat(40), hang: hangOf(n), hung: hangOf(n).size, star: { id: ids(n)[0]!, past: ids(n) } });
   const layoutOf = (n: number, about = FULL_TILES.about.text): PortfolioLayout => withHang(normaliseLayout({ ...FULL_LAYOUT, tiles: { ...FULL_TILES, about: { text: about } } }), hangOf(n));
   expect(readRefresh(noteOf(40))).toEqual(noteOf(40));
 
@@ -739,7 +767,8 @@ test("Use is one change of the page: its look, its tiles and the note, and nothi
   const used = use(was, "field", data);
   const paths = (a: BuilderState, b: BuilderState) => entryFor("x", a, b)!.steps.map((s) => s.path).sort();
   expect(paths(was, used)).toEqual(["arrangement.hang", "arrangement.refresh", "arrangement.themeId"]);
-  expect(used.arrangement.refresh).toEqual({ on: DAY, said: "used", from: "classic", to: "field", hung: [...ids].sort().map((id) => used.arrangement.hang!.size[id]).join("") });
+  expect(used.arrangement.refresh).toEqual({ on: DAY, said: "used", from: "classic", to: "field", hung: used.arrangement.hang!.size });
+  expect(Object.keys(used.arrangement.hang!.size).sort()).toEqual([...ids].sort());
   // Where they had starred a project the wall puts it first and the star comes off, as picking a new look by hand does.
   const starred = arrange(was, { featured: ids[2]! });
   expect(paths(starred, use(starred, "field", data))).toEqual(["arrangement.featured", "arrangement.hang", "arrangement.order", "arrangement.refresh", "arrangement.themeId"]);
@@ -787,8 +816,8 @@ test("a project hidden before the refresh keeps its place through all of it, wha
   const [a, b, c, d] = ids as [string, string, string, string];
   const had = arrange(was, { hidden: [b] });
   const used = use(had, "plate", data);
-  // The wall moves the ones on the page round it.
-  expect(used.arrangement).toMatchObject({ order: [d, b, a, c], hidden: [b], refresh: { star: { id: d, past: "101" } } });
+  // It goes past the hidden one with the rest, and nothing else moves.
+  expect(used.arrangement).toMatchObject({ order: [d, a, b, c], hidden: [b], refresh: { star: { id: d, past: [a, b, c] } } });
   for (const hidden of [[b], [], [a, b], [b, c], [b, d]]) {
     const now = arrange(used, { hidden });
     for (const back of [afterUndo(now, had), goBack(now)]) expect(back.arrangement, hidden.length.toString()).toMatchObject({ order: [a, b, c, d], hidden, featured: hidden.includes(d) ? null : d });
@@ -799,7 +828,7 @@ test("a project starred since the page was opened, which its order hasn't got ye
   const { data, was, ids } = await opened({ star: 3 });
   const short = arrange(was, { order: ids.slice(0, 3) });
   const used = use(short, "plate", data);
-  expect(used.arrangement).toMatchObject({ order: [ids[3], ...ids.slice(0, 3)], featured: null, refresh: { star: { id: ids[3], past: "111" } } });
+  expect(used.arrangement).toMatchObject({ order: [ids[3], ...ids.slice(0, 3)], featured: null, refresh: { star: { id: ids[3], past: ids.slice(0, 3) } } });
   for (const back of [afterUndo(used, short), goBack(used)]) expect(back.arrangement).toMatchObject({ order: ids, featured: ids[3] });
 });
 
@@ -872,24 +901,8 @@ test("what a save stores of the note: `from` is what was stored, and only their 
   const again = { ...saving, look: "exhbt2", refreshed: true, leaves: false };
   expect(nextRefresh(sent, again)).toEqual(sent);
   for (const from of ["mono", "anything-at-all", ""]) expect(nextRefresh({ ...sent, from }, again), from).toBeUndefined();
-  expect(nextRefresh({ ...sent, hang: { size: { a: 1, z: 2 }, shows: { z: "words" } }, star: { id: "z", past: "" } }, saving)).toEqual({ ...sent, from: "", hang: { size: { a: 1 }, shows: {} } });
-});
-
-test("the database finds a page by what is on it, whatever order its keys come in, and not once it has changed", () => {
-  const page = { ...FULL_LAYOUT, refresh: { ...USED, star: { id: "a", past: "101" } }, aim: "Data analyst, Jo’s “first” 100% & more" };
-  const turned = Object.fromEntries(Object.entries(page).reverse());
-  const pairs: [unknown, string][] = [
-    [page, JSON.stringify(page)],
-    [page, JSON.stringify(turned)],
-    [{}, "{}"],
-    [[1, 2], "[1,2]"],
-    [page, JSON.stringify({ ...page, aim: "Another" })],
-    [page, JSON.stringify(without(page, "refresh"))],
-    [{}, "[]"],
-  ];
-  const real = realJsonbFinds(pairs);
-  test.skip("skipped" in real, "skipped" in real ? real.skipped : "");
-  expect("values" in real && real.values).toEqual([true, true, true, true, false, false, false]);
+  expect(nextRefresh({ ...sent, hang: { size: { a: 1, z: 2 }, shows: { z: "words" } }, star: { id: "z", past: [] } }, saving)).toEqual({ ...sent, from: "", hang: { size: { a: 1 }, shows: {} } });
+  expect(nextRefresh({ ...sent, star: { id: "a", past: ["z", "b"] } }, saving)).toEqual({ ...sent, from: "", star: { id: "a", past: ["b"] } });
 });
 
 /* ---------- who is offered it ---------- */
