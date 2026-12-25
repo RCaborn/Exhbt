@@ -264,6 +264,7 @@ test.describe("Trying a new look on", () => {
       expect(await stateNow(page)).toEqual(was);
       expect(await undoLabel(page)).toBeNull();
       await waitSaved(page);
+      await expect(card(page), "they have answered it").toHaveCount(0);
     }
     await page.reload();
     await waitReady(page);
