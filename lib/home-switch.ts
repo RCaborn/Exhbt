@@ -1,3 +1,5 @@
+import { frontGraphs } from "@/lib/front/preview";
+
 /**
  * THE SWITCH for the new Home and public pages (decision 0051), and the addresses they stand at. This file is the rule and
  * nothing else: it reads no request, so the middleware can ask it and the tests run it as it ships (e2e/front-rules.spec.ts).
@@ -51,9 +53,10 @@ export const NEW_PAGES = {
 /** A project of the example. Which slugs there are is the page's to say: any other is its 404, as on today's page. */
 const EXAMPLE_PROJECT = /^\/demo\/[a-z0-9-]+$/;
 
-export function newPageAt(pathname: string): string | undefined {
+/** A project's page is one of two. The one with the graph engine's script is sent only while those graphs are on. */
+export function newPageAt(pathname: string, graphs = frontGraphs()): string | undefined {
   if (Object.hasOwn(NEW_PAGES, pathname)) return NEW_PAGES[pathname as keyof typeof NEW_PAGES];
-  return EXAMPLE_PROJECT.test(pathname) ? `/new${pathname}` : undefined;
+  return EXAMPLE_PROJECT.test(pathname) ? `/new${pathname}${graphs ? "/graph" : ""}` : undefined;
 }
 
 /**

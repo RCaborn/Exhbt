@@ -218,15 +218,16 @@ test("by keys alone: the row of looks comes before the project, and the project'
   await expect(page).toHaveURL(/\/demo\?look=drawing$/);
 });
 
-/** Every element of a project's main column: where it stands from the column's corner, how large it is and how its words are set. */
+/** Every element drawn in a project's main column, and the way back beside it: where it stands from the column's corner, how large it is and how its words are set. */
 const drawnColumn = (page: Page) =>
   page.evaluate(async () => {
     await document.fonts.ready;
     const column = document.querySelector("article[data-exhbt-page] .xp-title")!.parentElement!;
     const from = column.getBoundingClientRect();
-    return [...column.querySelectorAll("*")]
+    const back = document.querySelector("article[data-exhbt-page] .xp-card a:not(:has(img))");
+    return [...column.querySelectorAll("*"), ...(back ? [back] : [])]
       // The drawing inside a graph goes by its box, and an id in it by the graph.
-      .filter((e) => !e.closest("svg, style"))
+      .filter((e) => !e.closest("svg, style") && e.checkVisibility())
       .map((e) => {
         const b = e.getBoundingClientRect(), s = getComputedStyle(e);
         return [e.tagName, ...[b.x - from.x, b.y - from.y, b.width, b.height].map((v) => Math.round(v * 2) / 2), s.color, s.backgroundColor, s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight, s.letterSpacing].join(" ");

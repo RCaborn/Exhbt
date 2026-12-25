@@ -167,7 +167,7 @@ test("nobody can type a new page's own address, with the switch on or off", asyn
   const missing = await (await get(page.request, "/nothing-here")).text();
   for (const on of [false, true]) {
     if (on) await byHand(page, baseURL, await passFor("home"));
-    for (const path of [...Object.values(NEW_PAGES), `/new${PROJECT}`, "/new/nothing", "/%6eew", "/n%65w/pricing"]) {
+    for (const path of [...Object.values(NEW_PAGES), `/new${PROJECT}`, `/new${PROJECT}/graph`, "/new/nothing", "/%6eew", "/n%65w/pricing"]) {
       const res = await get(page.request, path);
       expect(res.status(), path).toBe(404);
       const html = await res.text();

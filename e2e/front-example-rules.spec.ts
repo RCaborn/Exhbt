@@ -108,5 +108,5 @@ test("a project stands in the column a person's own project page has", () => {
   const column = /mx-auto max-w-\[64rem\] [^"]*/;
   const theirs = column.exec(read("app/(portfolio)/p/[username]/[slug]/layout.tsx"))![0];
   expect(theirs).toContain("sm:pt-12");
-  expect(read("app/(front)/new/demo/[slug]/page.tsx")).toContain(`"${theirs}"`);
+  expect(read("components/front/ExampleProject.tsx")).toContain(`"${theirs}"`);
 });
