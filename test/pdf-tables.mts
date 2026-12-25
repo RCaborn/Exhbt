@@ -1130,6 +1130,48 @@ Hull       4         6         1
 York       2         (5)       7`,
 );
 
+/* Money going out, in brackets: a row of its own, unlike a spread under its number. */
+for (const [rule, a, b, c] of [
+  ["money out", "Sales       120       135", "Costs       (80)      (92)", "Profit      40        43"],
+  ["money out, beside money in", "Opening     10        (4)", "Out         (69)      (70)", "Closing     (4)       6"],
+  ["money out, two rows of it", "Sales       120       135", "Wages       (50)      (61)", "Rent        (30)      (31)"],
+  [
+    "money out, with its sign",
+    "Grant       \u00a34,000    \u00a34,500",
+    "Travel      (\u00a3310)    (\u00a3295)",
+    "Left        \u00a33,690    \u00a34,205",
+  ],
+] as const) {
+  const cells = (l: string) =>
+    l
+      .trim()
+      .split(/\s{2,}/)
+      .join("|");
+  await gives(rule, `|2024|2025\n${cells(a)}\n${cells(b)}\n${cells(c)}`, `\n            2024      2025\n${a}\n${b}\n${c}`);
+}
+await gives(
+  "money out, near miss: a spread under its number, beside the rest of the name",
+  "|Model 1|Model 2\nDistance from campus (km)|-4.21 (0.62)|-3.87 (0.70)\nHousemates|-2.40 (0.31)|-2.15 (0.33)\nIncome|0.12 (0.04)|0.10 (0.05)",
+  `
+                 Model 1      Model 2
+Distance from    -4.21        -3.87
+^campus (km)      (0.62)       (0.70)
+Housemates       -2.40        -2.15
+^                 (0.31)       (0.33)
+Income           0.12         0.10
+^                 (0.04)       (0.05)`,
+);
+await gives(
+  "money out, near miss: how many answered, under each share",
+  "Answer|Women|Men\nYes|61% (129)|48% (69)\nNo|30% (64)|41% (59)",
+  `
+Answer     Women       Men
+Yes        61%         48%
+^           (129)       (69)
+No         30%         41%
+^           (64)        (59)`,
+);
+
 /* Cells set level with the middle of their row. */
 await gives(
   "middles: a name of two lines round its numbers",
@@ -1342,6 +1384,9 @@ await over2(
   ["2\u2212", 168, 704, 7, 8],
 );
 await over2("raised: stars drawn as signs of a sum", "Fish**", ["Fish", 150, 700, 10, 20], ["\u2217\u2217", 170, 704, 7, 8]);
+await over2("raised: an isotope's number before its letter", "\u00b9\u2074C (Bq)", ["14", 150, 704, 9, 9], ["C (Bq)", 159, 700, 10, 32]);
+await over2("raised: an isotope's number, hardly smaller", "\u00b9\u00b3\u00b9I dose", ["131", 150, 704.5, 9.7, 16], ["I dose", 166, 700, 10, 30]);
+await over2("raised, near miss: a number before a word that is no element", "14 Cats", ["14", 150, 700, 10, 11], ["Cats", 165, 700]);
 await over2("raised, near miss: a note's number after a number", "In 2024", ["In 2024", 150, 700, 10, 34], ["1", 184, 704, 7, 4]);
 await over2("raised, near miss: a number of full size on the same line", "Lake 2", ["Lake", 150, 700, 10, 22], ["2", 175, 700]);
 {
