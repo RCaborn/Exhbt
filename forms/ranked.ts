@@ -1,5 +1,6 @@
 import { cell } from "../draw/text";
-import { APART, SILENT, caseOf, count as counts, extras, fewest, fewIn, kindOf, tallied, wordOf, type Counted } from "./ranked-read";
+import { APART, SILENT, portion, caseOf, count as counts, extras, fewest, fewIn, kindOf, wordOf, type Counted } from "./ranked-read";
+import { said } from "./cross";
 import { about, answers, beside, cap, dark, EDGE, finish, fitRows, footAxis, groups, inside, LEAD, low, made, number, plural, r1, set, short, squash, take, titleOf, under, word } from "./kit";
 import type { Column, Form, Graph, Made, Mark, Material, Offer, Scene, Shade, Table, Told, Vouched } from "./types";
 import type { Line } from "../draw/scene";
@@ -30,6 +31,10 @@ function rank(g: Graph): Rank {
 const top = (q: Rank, k: number): number => q.rows.slice(0, k).reduce((a, r) => a + r.n, 0), pct = (n: number, all: number): number => (all ? (100 * n) / all : 0), pc = (n: number, all: number): string => { const v = pct(n, all); return `${number(v, v > 0 && v < 1 ? 1 : 0)}%`; };
 /** One dot for so many, once there are more than anybody could count: 1, 2, 5, 10, 20, 50. */
 const perOf = (q: Rank): number => { const n = q.several ? q.rows[0]?.n ?? 0 : q.all, most = q.several ? 400 : MOST; for (let p = 1; ; p *= 10) for (const k of [1, 2, 5]) if (n / (p * k) <= most) return p * k; }, wholeOf = (q: Rank, per: number): boolean => q.several && (q.all / per) * q.every.length <= WHOLE;
+/** A title about the short end of the list has the rows it means at the foot, in one line. */
+const tailOf = (q: Rank): boolean => !q.sum && q.lead.size > 2 && !q.lead.has(0);
+/** How many rows have their name beside them. */
+const namedOf = (q: Rank, phone: boolean): number => (q.every.length <= KINDS ? q.rows.length : tailOf(q) ? Math.min(KINDS, Math.min(...q.lead)) : Math.min(KINDS, Math.max(phone ? 10 : FIRST, Math.min(KINDS, q.few), ...[...q.lead].filter((k) => k < KINDS).map((k) => k + 1))));
 const marksOf = (n: number, per: number): number => (n > 0 ? Math.max(1, Math.round(n / per)) : 0);
 
 /* ---------------- from the files ---------------- */
@@ -42,7 +47,7 @@ function offers(t: Table, m: Material): Offer[] {
   });
 }
 /** The rows the answer names, whatever it calls them, and those its title does. */
-function hotIn(names: readonly string[], told: Told): string[] { const given = names.filter((n) => told.strong.some((s) => low(squash(s)) === low(n))); return given.length ? given : about(names, told.title, told.strong); }
+function hotIn(names: readonly string[], told: Told): string[] { const given = names.filter((n) => told.strong.some((s) => low(squash(s)) === low(n))); if (given.length) return given; const all = said(names, told.title).map((q) => names[q.k]!); return all.length > 2 ? [...new Set(all)] : about(names, told.title, told.strong); }
 function build(c: Counted, t: Table, told: Told, m: Material): Made {
   const text = m.wrote ?? m.text, [kind, many] = kindOf(c, t, told.rowIs, told.rowsAre), one = caseOf(c, t, m), order = c.tally.map((q) => q.name), all = c.tally.reduce((a, q) => a + q.n, 0), real = c.tally.filter((q) => !APART.test(q.name)), few = c.people ? 0 : fewIn(told.title, real, all) || fewIn(text, real, all) || fewest(real, all);
   const is = c.rows.map((r) => r.i), own = t.cols.find((q) => !q.made && q.type === "label" && q.name !== c.name && new Set(q.raw).size === t.n), id = c.id ?? own?.name, more = c.how === "count" ? [] : extras(t, [c.name, id, ...(c.cols ?? [])]), parts = Object.fromEntries(more.map((q, k) => [`x${k + 1}`, q.name])), cut = (q: Column): Column => (q.levels ? { ...q, levels: q.levels.map((l) => (l.length > 160 ? `${l.slice(0, 157).replace(/\s+\S*$/, "")}\u2026` : l)) } : q);
@@ -61,7 +66,7 @@ const fillIn = (n: number, h: number, p: number, x: number, y: number, from = 0)
 const shadeOf = (q: Rank, r: Row): "soft" | "strong" | "quiet" => (r.apart ? "quiet" : q.lead.has(r.k) ? "strong" : "soft");
 
 function draw(s: Scene, g: Graph): void {
-  const q = rank(g), z = s.tag, row = z * LEAD, big = s.phone ? 21 : 25, per = perOf(q), whole = wholeOf(q, per), one = q.lead.size <= 2 && !q.sum, tail = !q.sum && q.lead.size > 2 && !q.lead.has(0), named = q.every.length <= KINDS ? q.rows.length : tail ? Math.min(KINDS, Math.min(...q.lead)) : Math.min(KINDS, Math.max(s.phone ? 10 : FIRST, Math.min(KINDS, q.few), ...[...q.lead].filter((k) => k < KINDS).map((k) => k + 1))), shown = q.rows.slice(0, named), rest = q.rows.slice(named), marks: Mark[] = [], hot: number[] = [];
+  const q = rank(g), z = s.tag, row = z * LEAD, big = s.phone ? 21 : 25, per = perOf(q), whole = wholeOf(q, per), one = q.lead.size <= 2 && !q.sum, tail = tailOf(q), named = namedOf(q, s.phone), shown = q.rows.slice(0, named), rest = q.rows.slice(named), marks: Mark[] = [], hot: number[] = [];
   if (!q.rows.length) { beside(s, "groups", [{ text: "Nothing to count" }], 0, 20); s.h = 48; answers(s, ranked, g, [], []); return; }
   // On a phone each row of everybody asked has the whole width, with its name and its count over it.
   const over = s.phone && whole, panel = !s.phone && q.few > 0, long = [...shown, ...q.foot], nameW = over ? 0 : Math.min(s.phone ? 116 : panel ? 176 : 200, Math.max(...long.map((r) => s.m(r.name, z, q.lead.has(r.k) ? "b" : "r")))) + 1, x0 = over ? 2 : nameW + (s.phone ? 9 : 16), end = s.w - EDGE, pL = end - 138;
@@ -107,6 +112,7 @@ export const ranked: Form = {
   facts(g) {
     const q = rank(g), out: Vouched[] = [], many = of(g), K = kinds(g), put = (key: string, value: number, says: string, o: Partial<Vouched> = {}) => out.push({ key, value, dp: 0, says, ...o }), share = (key: string, n: number, says: string) => put(key, pct(n, q.all), says, { unit: "%", dp: 1 }), hot = [...q.every].sort((a, b) => Number(q.lead.has(b.k)) - Number(q.lead.has(a.k)));
     if (q.few) { put("few", q.few, `${K} make up most, first, commonest, just ${wordOf(q.few)}`, { of: q.rows.length, whole: "kinds" }); put(`top:${q.few}`, top(q, q.few), `${many} in the first few ${K}`, { of: q.all, whole: "all" }); share(`top%:${q.few}`, top(q, q.few), `make up of all ${many}, the first few ${K}`); }
+    const list = g.r.origin === "code" ? [] : set<string[]>(g, "hot", []), own = q.every.filter((r) => (list.length > 1 ? list : g.r.strongs ?? []).includes(r.name)); if (own.length > 1 && !q.several) { const n = own.reduce((a, r) => a + r.n, 0), says = `${many} ${own.map((r) => r.name).join(" and ")} together between them`; put("together", n, says, { of: q.all, whole: "all" }); share("together%", n, says); }
     for (const r of hot) { const k = q.rows.indexOf(r), says = `${many} ${r.name}${k === 0 ? " biggest most top commonest" : ""}`; put(`n:${r.name}`, r.n, says, r.silent && q.several ? {} : { of: q.all, whole: "all" }); if (!(r.silent && q.several)) share(`share:${r.name}`, r.n, says); }
     put("all", q.all, `${many} in all`); put("kinds", q.rows.length, `${K} in all`); if (q.several) put("times", q.rows.reduce((a, r) => a + r.n, 0), `mentions in all, ${K} across ${many}`);
     if (!q.several) for (let k = 2; k <= Math.min(10, q.rows.length - 1); k++) if (k !== q.few) { put(`top:${k}`, top(q, k), `${many} in the top ${k} ${K} together`, { of: q.all, whole: "all" }); share(`top%:${k}`, top(q, k), `the top ${k} ${K} together make up of ${many}`); }
@@ -124,7 +130,7 @@ export const ranked: Form = {
     const q = rank(g), per = perOf(q), many = of(g), dot = per > 1 ? `one dot for every ${number(per)}` : "one dot each"; if (q.several) return wholeOf(q, per) ? (brief ? `Every row is all ${number(q.all)} ${many}. One can have several.` : `Every row is the same ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}. Coloured dots have it, and one can have several.`) : `${cap(dot.replace(/ each$/, ""))} for each of ${number(q.all)} ${many}. One can have several.`;
     return brief ? `${number(q.all)} ${many}, ${dot}.` : `${number(q.all)} ${many}, ${dot}${q.few ? ". The line on the right adds them up" : ", the most at the top"}.`;
   },
-  speak(g) { const q = rank(g); return `${q.rows.slice(0, 6).map((r) => `${r.name} ${number(r.n)}, ${pc(r.n, q.all)}`).join("; ")}${q.rows.length > 6 ? `; and ${q.rows.length - 6} more` : ""}. ${q.few ? `The first ${wordOf(q.few)} of ${q.rows.length} make up ${number(pct(top(q, q.few), q.all))}%.` : ""}${q.several ? `Out of ${number(q.all)} ${of(g)}, and one can have several.` : ""}`; },
+  speak(g) { const q = rank(g); return `${q.rows.slice(0, namedOf(q, false)).map((r) => `${r.name} ${number(r.n)}, ${pc(r.n, q.all)}`).join("; ")}${q.rows.length > namedOf(q, false) ? `; and ${q.rows.length - namedOf(q, false)} more` : ""}. ${q.few ? `The first ${wordOf(q.few)} of ${q.rows.length} make up ${number(pct(top(q, q.few), q.all))}%.` : ""}${q.several ? `Out of ${number(q.all)} ${of(g)}, and one can have several.` : ""}`; },
   table(g) { const q = rank(g); let run = 0; return { heads: [cap(kinds(g, 1)), cap(of(g)), q.several ? `Of ${number(q.all)}` : "Share", ...(q.several ? [] : ["Running total"])], rows: q.every.length ? q.every.map((r) => { run += r.n; return [r.name, number(r.n), r.silent && q.several ? "" : pc(r.n, q.all), ...(q.several ? [] : [pc(run, q.all)])]; }) : [["", "0", "0%", ...(q.several ? [] : ["0%"])]] }; },
   press(g, k) {
     const q = rank(g), r = k < 0 ? q.every[-1 - k]! : q.every.find((x) => x.at.includes(k))!, shade: Shade = shadeOf(q, r), all = r.silent && q.several ? `${number(r.n)} ${of(g, r.n)}, not among the ${number(q.all)}` : `${number(r.n)} of ${number(q.all)} ${of(g)}, ${pc(r.n, q.all)}`; if (k < 0) { const at = q.rows.indexOf(r); return { title: r.name, rows: [{ shade, text: all }, ...(!q.several && at > 0 && !r.apart ? [{ text: `${pc(top(q, at + 1), q.all)} with those above it` }] : [])] }; }
@@ -138,10 +144,13 @@ export const ranked: Form = {
     const q = rank(g), t = a.title ?? titleOf(g), hot = q.every.filter((r) => g.r.strongs?.includes(r.name)); if (q.rows.length < 3) return [{ rule: "M7", what: "fewer than three kinds to rank", ask: `How many ${of(g)} were there of each?` }]; const first = q.rows[0]!, last = q.rows.at(-1)!;
     if (hot.length === 1 && !hot[0]!.apart && hot[0]!.n < first.n && !/\b(?:second|third|after|behind|next|than most|not|other than|apart from|least|more than half)\b/i.test(t) && /\b(?:most|biggest|largest|commonest|top|main|number one|more than any)\b/i.test(t) && !/\b(?:most of|almost)\b/i.test(t)) return [{ rule: "M11", what: `the title says ${inside(hot[0]!.name)} came first and ${inside(first.name)} did` }];
     if (hot.length === 1 && hot[0]!.n > last.n && /\b(?:least|rarest|fewest|smallest)\b/i.test(t) && !/\b(?:at least|not)\b/i.test(t)) return [{ rule: "M11", what: `the title says ${inside(hot[0]!.name)} came last and ${inside(last.name)} did` }];
+    if (hot.length && hot.every((r) => r.n > 0) && /\b(?:nobody|no[- ]one)\b(?! (?:else|but)\b)/i.test(t)) return [{ rule: "M11", what: `the title says nobody, and ${inside(hot[0]!.name)} has ${number(hot[0]!.n)}` }];
+    // "Three quarters have no time", where 41% do.
+    const p = portion(t); if (p && hot.length && !hot.some((r) => r.apart)) { const each = hot.map((r) => pct(r.n, q.all)), sum = each.reduce((a, b) => a + b, 0), can = [...each, ...(q.several ? [] : [sum, 100 - sum]), ...(q.few ? [pct(top(q, q.few), q.all)] : []), ...(first.n && /\bas (?:many|much|often|common|likely)\b/i.test(t) ? [(100 * hot[0]!.n) / first.n] : [])]; if (!can.some((v) => v >= p[0] && v <= p[1])) return [{ rule: "M4", what: `${inside(hot[0]!.name)} is ${pc(hot[0]!.n, q.all)} of the ${of(g)}, and the title says another share` }]; }
     if (hot.some((r) => r.apart) && hot.length === 1) return [{ rule: "M5", what: `${inside(hot[0]!.name)} is what was left over and has no rank` }];
     // "Three kinds make up 70%", where three make 61%.
     const few = /\b(two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b(?:[^.%]*?)\b(?:make|made|account|cover|hold|bring|cause)\w*\b[^%]*?(\d+(?:\.\d+)?)\s?%/i.exec(t); if (few && !q.several && !hot.length) { const k = Number(few[1]) || [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => wordOf(n) === few[1]!.toLowerCase()) || 0; if (k > 1 && k < q.rows.length && Math.abs(pct(top(q, k), q.all) - Number(few[2])) > 1.05) return [{ rule: "M4", what: `the first ${wordOf(k)} make up ${number(pct(top(q, k), q.all))}%, and the title says ${few[2]}%`, ask: `Which ${kinds(g)} make up ${few[2]}% of the ${of(g)}?` }]; }
     return [];
   },
 };
-void tallied;
+

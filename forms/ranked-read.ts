@@ -78,6 +78,9 @@ function whole(c: Omit<Counted, "people" | "silent" | "notes" | "tally">, m: Mat
   const tally = tallied(c.rows), some = people(c.rows, key).size, w = outOf(tally[0]!.n, m, some), n = w && w.of <= Math.max(all, some) * 3 ? w.of : all; return { ...c, tally, people: n, silent: Math.max(0, n - some), notes: [] };
 }
 
+/** What a cell says: the word its key gives for a code, and else what was typed. */
+const cellIn = (c: Col, i: number): string => { const k = c.lv && c.levels ? c.lv[i]! : -1; return k >= 0 ? c.levels![k]! : c.raw[i] ?? ""; };
+
 export function count(t: Table, m: Material): Counted[] {
   const rows = kept(t), out: Counted[] = [], own = t.cols.find((c) => !c.made && c.type === "label" && new Set(c.raw).size === t.n);
   if (t.n >= 20) {
@@ -85,7 +88,7 @@ export function count(t: Table, m: Material): Counted[] {
     for (const c of t.cols.filter(wordy)) {
       if (c === own) continue; const L = listed(t, c, rows);
       if (L) { const q = whole({ how: "list", name: c.name, sep: L.sep, rows: settle(rows.flatMap((i, k) => L.of[k]!.map((name) => ({ name, i })))) }, m, String, rows.filter((i) => (c.raw[i] ?? "").trim()).length); if (told(q.tally, [q.people, rows.length], m)) out.push(q); continue; }
-      const got = settle(rows.flatMap((i) => (c.raw[i] && (has(c, i) || APART.test(squash(c.raw[i]!))) ? [{ name: c.raw[i]!, i }] : []))), tally = tallied(got), v = real(tally); if (v.length < 6 || v.length > 400 || got.length < v.length * 2.5 || v.some((q) => q.name.length > 70) || !uneven(tally)) continue;
+      const got = settle(rows.flatMap((i) => (c.raw[i] && (has(c, i) || APART.test(squash(c.raw[i]!))) ? [{ name: cellIn(c, i), i }] : []))), tally = tallied(got), v = real(tally); if (v.length < 6 || v.length > 400 || got.length < v.length * 2.5 || v.some((q) => q.name.length > 70) || !uneven(tally)) continue;
       // A line for each time somebody raised something: the person comes back, and never with the same thing twice.
       const id = own ? undefined : t.cols.find((q) => q !== c && !q.made && q.type !== "date" && PERSON.test(q.name.replace(/_/g, " ")) && (() => { const ids = new Set(got.map((r) => q.raw[r.i])), pairs = new Set(got.map((r) => `${q.raw[r.i]}|${fold(r.name)}`)); return ids.size >= 15 && got.length / ids.size >= 1.05 && got.length / ids.size <= 8 && pairs.size >= got.length * 0.97; })());
       if (id) { const seen = new Set<string>(), each = got.filter((r) => { const k = `${id.raw[r.i]}|${fold(r.name)}`, had = seen.has(k); seen.add(k); return !had; }), q = whole({ how: "long", name: c.name, id: id.name, rows: each }, m, (i) => id.raw[i] ?? "", new Set(got.map((r) => id.raw[r.i])).size); if (told(q.tally, [q.people], m)) out.push(q); continue; }
@@ -124,6 +127,11 @@ export function fewIn(words: string, tally: readonly { n: number }[], all: numbe
     if (!new RegExp(`(?<![\\d.,])(?:${esc(wordOf(k))}|${k})(?![\\d.,%])`, "i").test(s)) continue; const share = (100 * cum[k - 1]!) / all; if (written(s).some((w) => w.unit === "%" ? Math.abs(w.v - share) <= 0.55 * 10 ** -w.dp || w.bound === "~" && Math.abs(w.v - share) < 2 : w.v === cum[k - 1]!) || /\b(?:most of|(?:more than |over |about |nearly )?half|two[- ]thirds|three[- ]quarters|the majority)\b/i.test(s) && share > 48 && /\b(?:make|made|account|cover|bring|cause|first|top|only|just|biggest|commonest|few)\w*\b/i.test(s)) { if (!best) best = k; }
   }
   return best;
+}
+const PART: Record<string, number> = { "three quarters": 75, "two thirds": 66.7, half: 50, third: 33.3, quarter: 25, fifth: 20, sixth: 16.7, tenth: 10 };
+/** A share said in words, as the least and the most it can mean: "almost a third" is from 27 to 33.5, "six in ten" from 56.7 to 63.3. */
+export function portion(t: string): [number, number] | null {
+  const m = /\b(?:(almost|nearly|just under|under|less than|close to|over|more than|just over|about|around|roughly) )?(?:(three[- ]quarters|two[- ]thirds|(?:a |one )?half|(?:a|one) (?:third|quarter|fifth|sixth|tenth))\b(?! (?:as|an?|past|term|hour|times|dozen)\b)|(one|two|three|four|five|six|seven|eight|nine)(?: [a-z]+)? (?:in|out of)(?: every)? (two|three|four|five|six|seven|eight|nine|ten)\b)/i.exec(t); if (!m) return null; const n = (w: string) => ["", "one", ...WORDS.slice(2)].indexOf(w.toLowerCase()), b = m[4] ? n(m[4]) : 0, p = m[2] ? PART[m[2].toLowerCase().replace("-", " ").replace(/^(?:a|one) /, "")]! : (100 * n(m[3]!)) / b, near = b ? 34 / b : Math.max(2, p * 0.09), how = (m[1] ?? "").toLowerCase(); return /^(?:almost|nearly|just under|under|less than|close to)$/.test(how) ? [p - (how === "under" || how === "less than" ? p : 2 * near), p + 0.5] : /over|more/.test(how) ? [p - 0.01, p + (how === "just over" ? 1.5 * near : Math.max(12, 3 * near))] : [p - near, p + near];
 }
 /** Where a few make up most and nobody has said how many: the fewest that hold two thirds, where they are under a third of the kinds. */
 export function fewest(tally: readonly { n: number }[], all: number): number { let a = 0; const k = tally.findIndex((q) => (a += q.n) >= all * 0.66) + 1; return k >= 2 && k <= Math.min(8, tally.length * 0.3) ? k : 0; }
