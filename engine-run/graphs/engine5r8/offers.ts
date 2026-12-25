@@ -1,0 +1,37 @@
+import { formOf, LIST } from "./forms/all";
+import type { Offer } from "./forms/types";
+import type { Material } from "./read-all";
+import type { Table } from "./table";
+import { tame } from "./text";
+
+/**
+ * What the forms of forms/ could draw out of the tables, listed for the model under the material: "O1 waits.csv: who was left, week by week". It answers with
+ * the code in `file.form` and copies no rows, so the numbers never pass through it.
+ */
+/** At most this many for one table and for one project, each `says` this many words: every one is read on every graph of the project. */
+export const OFFERS = { table: 3, all: 8, words: 14 };
+const from = (t: Table): string => `${tame(t.from.file).slice(0, 80)}${t.from.part ? `, ${tame(t.from.part).slice(0, 60)}` : ""}`;
+
+/** The same two measures as a path that comes back or settles are one picture, and `orbit` draws it: a curve through them isn't offered beside it. */
+const twice = (o: Offer, had: readonly Offer[]): boolean => o.form === "curve" && had.some((q) => q.form === "orbit" && q.table === o.table && [q.parts.x, q.parts.y].sort().join("\n") === [o.parts.x, o.parts.y].sort().join("\n"));
+export function offersOf(m: Material): Offer[] {
+  const by = new Map<string, Offer[]>();
+  for (const t of m.tables) {
+    // A table code made out of another holds nothing new, and one it turned round is the same table twice: a form is offered the shape it fits.
+    if (t.made && !t.turned) continue; const at = from(t), had = by.get(at) ?? []; by.set(at, had);
+    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { got = f.offers(t, m); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.filter((o) => !twice(o, had)).slice(0, OFFERS.table)); }
+  }
+  // The first of every table, then the second of every table, so that no file crowds out another.
+  const lists = [...by.values()].map((l) => l.slice(0, OFFERS.table)), out: Offer[] = []; for (let k = 0; k < OFFERS.table; k++) for (const l of lists) if (l[k] && out.length < OFFERS.all) out.push(l[k]!);
+  return out.sort((a, b) => lists.findIndex((l) => l.includes(a)) - lists.findIndex((l) => l.includes(b))).map((o, k) => ({ ...o, id: `O${k + 1}` }));
+}
+/** A line for each, or nothing at all where no form fits. */
+export const offered = (offers: readonly Offer[], m: Material): string => offers.map((o) => { const t = m.tables.find((q) => q.id === o.table)!; return `${o.id} ${from(t)}: ${tame(o.says).split(/\s+/).slice(0, OFFERS.words + 2).join(" ")}`; }).join("\n");
+
+const CODE = /^\W*(O\d+)\b/i;
+/** Whether an answer's view names one of them: "O2", "O2 ranges", or the form's own name. */
+export const isOffer = (form: string): boolean => CODE.test(form) || !!formOf(form.trim().toLowerCase());
+/** The ones an answer's view could mean, the one it named first, then the others of the same table, for when that one can't stand. */
+export function named(file: { form: string; table: string }, offers: readonly Offer[]): Offer[] {
+  const code = (CODE.exec(file.form) ?? CODE.exec(file.table))?.[1]?.toUpperCase(), id = file.form.trim().toLowerCase(), one = offers.find((o) => o.id === code) ?? offers.find((o) => o.form === id && o.table.toLowerCase() === file.table.trim().toLowerCase()) ?? (offers.filter((o) => o.form === id).length === 1 ? offers.find((o) => o.form === id) : undefined); return one ? [one, ...offers.filter((o) => o !== one && o.table === one.table)] : [];
+}
