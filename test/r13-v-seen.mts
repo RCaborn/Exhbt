@@ -1,0 +1,54 @@
+/** What the pictures of the newer kinds showed on a visitor's page: a share picked out by a mark of another size, an axis with no name, a line that spoke of "its" with nothing before it. */
+import { layout } from "../draw";
+import { formOf } from "../forms/all";
+import { Graph } from "../draw/scene";
+import { rowsOf, type Checked } from "../draw";
+import { drawn, material } from "./forms-kit";
+import { CASES as EVENS } from "./made-evens";
+import { CASES as CONTROL } from "./made-control";
+import { CASES as VOLCANO } from "./made-volcano";
+import { end, is } from "./ok";
+
+const make = async (form: string, C: readonly { name: string; file: string }[], name: string, title?: string): Promise<Checked | null> => {
+    const c = C.find((q) => q.name === name) as unknown as (typeof EVENS)[number];
+    return drawn(form, await material(c.file, c.rows, c.report), title ? { ...c.told, title } : c.told);
+  },
+  strong = (svg: string) => [...svg.matchAll(/<path class="gx-l [^"]*gx-s-strong[^"]*"[^>]* d="([^"]*)"/g)].map((q) => q[1]!),
+  points = (d: string) => [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((q) => [Number(q[1]), Number(q[2])] as const);
+
+// What the top ones hold is the climb from their dot to the whole.
+for (const w of [320, 520, 680]) {
+  const g = await make("evens", EVENS, "farms", "The largest tenth of farms held 62% of the land"),
+    svg = g ? layout(g, w, { id: "g" }).svg : "",
+    runs = strong(svg).map(points),
+    grid = [...svg.matchAll(/<text class="[^"]*gx-tk[^"]*"[^>]* y="([\d.]+)"[^>]*>(\d+)%</g)].map((q) => [Number(q[2]), Number(q[1])] as const),
+    /* How many pixels a hundredth is, by the numbers up the side. */ ys = grid.filter((q) => Math.abs(q[1] - (grid.find((z) => z[0] === 0)?.[1] ?? 0)) > 0 || q[0] === 0),
+    top = ys.find((q) => q[0] === 100),
+    foot = ys.find((q) => q[0] === 0),
+    climb = runs.find((p) => p.length > 1);
+  is(`the largest tenth at ${w}: the climb is picked out`, !!climb, JSON.stringify(runs));
+  if (climb && top && foot) {
+    const share = ((climb[0]![1] - climb.at(-1)![1]) / (foot[1] - top[1])) * 100;
+    is(`and it is as tall as the share the words give at ${w}`, Math.abs(share - 62) < 2, share.toFixed(1));
+  }
+}
+{
+  const low = await make("evens", EVENS, "farms", "The smallest half of farms held 7.8% of the land"),
+    rain = await make("evens", EVENS, "rain");
+  for (const [n, g] of [["the smallest half", low], ["a forecast", rain]] as const)
+    is(`near miss: ${n} is its own dot and the stem over it`, !!g && strong(layout(g, 680, { id: "g" }).svg).every((d) => /^M[\d.]+ [\d.]+V[\d.]+$/.test(d)));
+}
+// An axis keeps a name on the page with the fewest words.
+for (const c of VOLCANO.filter((q) => ["yeast", "leaf", "soil"].includes(q.name)))
+  for (const brief of [false, true]) {
+    const g = await make("volcano", VOLCANO, c.name),
+      svg = g ? layout(g, 320, { id: "g", brief }).svg : "";
+    is(`${c.name}${brief ? ", in few words" : ""}: the line across says what it measures`, brief ? />(?:Change|How much it changed)</.test(svg) : />[^<]*(?:changed|change|difference)[^<]*</i.test(svg), [...svg.matchAll(/>([^<>]+)<\/text>/g)].map((q) => q[1]).join(" | ").slice(0, 200));
+  }
+// Between the dashed lines.
+for (const c of CONTROL.slice(0, 7)) {
+  const g = await make("control", CONTROL, c.name),
+    said = g ? formOf("control")!.count(new Graph(g.recipe, rowsOf(g)), false) : "";
+  is(`${c.name}: whose variation it is doesn't hang on a word that isn't there`, !!said && !/\bits usual variation/.test(said), said);
+}
+end();
