@@ -45,7 +45,8 @@ function watching({ shown = true, src = "https://app.exhbt.co.uk/opened.js", at 
     },
     sign: (kind = "keydown", isTrusted = true) => heard.get(kind)?.({ type: kind, isTrusted }),
     /** The browser says the mouse is here, whether or not a hand moved it. */
-    mouse: (screenX: number, screenY = 300) => heard.get("pointermove")?.({ type: "pointermove", isTrusted: true, screenX, screenY }),
+    mouse: (screenX: number, screenY = 300, clientX = screenX, clientY = screenY) =>
+      heard.get("pointermove")?.({ type: "pointermove", isTrusted: true, screenX, screenY, clientX, clientY }),
     tab(on: boolean) {
       document.visibilityState = on ? "visible" : "hidden";
       heard.get("visibilitychange")?.({ isTrusted: true });
@@ -124,6 +125,23 @@ test("a mouse lying still is no sign, each time the page comes onto the screen; 
   expect(moved.sent).toEqual([]);
   moved.wait(1);
   expect(moved.sent).toEqual(OPENED);
+
+  // The page shifts under a mouse that is lying still, as when the browser shows a bar above it.
+  const shifted = watching();
+  shifted.mouse(630, 300, 600, 200);
+  shifted.mouse(630, 300, 600, 160);
+  shifted.wait(9_999);
+  expect(shifted.sent).toEqual([]);
+
+  // A browser that keeps to itself where on the screen the mouse is says 0 and 0 of every move: then its place in the window tells.
+  const hiding = watching();
+  hiding.mouse(0, 0, 600, 200);
+  hiding.mouse(0, 0, 600, 200);
+  hiding.wait(2_500);
+  expect(hiding.sent).toEqual([]);
+  hiding.mouse(0, 0, 601, 200);
+  hiding.wait(0);
+  expect(hiding.sent).toEqual(OPENED);
 
   // Away and back, with the mouse left somewhere else in between: that was a hand on another page, and none on this one.
   const back = watching();

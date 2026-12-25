@@ -287,7 +287,10 @@ test("Copy link is a ring on the day; a link's own page and the menu say it too;
   await page.evaluate(() => {
     navigator.clipboard.writeText = async () => {};
   });
+  // The note that it was copied has to have been answered: a page left in the same instant takes it along, and Safari's engine is quick enough for that.
+  const noted = page.waitForResponse((r) => r.request().method() === "POST" && !!r.request().headers()["next-action"]);
   await page.getByRole("button", { name: "Copy link" }).click();
+  expect((await noted).ok()).toBe(true);
   await expect(async () => {
     await page.goto("/job-links/opened");
     const first = page.getByRole("listitem").filter({ hasText: /·/ }).first();

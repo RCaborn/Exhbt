@@ -52,7 +52,8 @@
     if (!e.isTrusted) return;
     // A browser says the mouse moved when a page comes up under one that is lying still. It is a sign once it is somewhere else.
     if (e.type === "pointermove") {
-      const at = `${e.screenX} ${e.screenY}`;
+      // Its place on the screen, since the page can shift under it; a browser may keep that to itself and say 0 and 0, and then its place in the window.
+      const at = e.screenX || e.screenY ? `${e.screenX} ${e.screenY}` : `${e.clientX} ${e.clientY}`;
       if ((spot ??= at) === at) return;
     }
     for (const s of SIGNS) removeEventListener(s, signed, true);
