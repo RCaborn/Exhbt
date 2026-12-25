@@ -68,11 +68,11 @@ export function pullquoteFrom(text: string, source: string, maxWords: number): s
 
 /**
  * "My role", if the material states it in these words and it fits the sidebar (`maxChars`). Anything
- * else is none: the person types it, and until then an event can't be published.
+ * else is none: the person types it, and until then an event can't be published. A line of its own, so it starts with a capital.
  */
 export function roleFrom(role: string, source: string, maxChars: number): string | null {
   const r = unquoted(role).replace(/[.;,]+$/, "").trim();
-  return r && r.length <= maxChars && saidIn(source, r) ? r : null;
+  return r && r.length <= maxChars && saidIn(source, r) ? r[0]!.toUpperCase() + r.slice(1) : null;
 }
 
 /**

@@ -30,7 +30,7 @@ const shared = (mark: string) => `
 & .xp-card .xp-muted{color:var(--pf-soft)}
 & .xp-aside .xp-muted{font-size:.9375rem;line-height:1.42}
 & .xp-aside dd{font-size:.9375rem;line-height:1.38}
-& .xp-aside dt.xp-muted{font-size:.875rem}
+& .xp-aside dt.xp-muted,& .st-label{font-size:.875rem}
 
 & .xp-avatar{position:relative;width:fit-content;border-radius:50%;outline:0}
 @container xp (min-width:48rem){& .xp-avatar{margin-inline:0}}
@@ -133,7 +133,7 @@ const OWN: Record<NewThemeId, string> = {
 @container xp (min-width:48rem){& .xp-aside .xp-card{text-align:center}& .xp-avatar{margin-inline:auto}& .xp-aside dl{padding-inline:0}}
 & .xp [data-avatar=initials]{font-style:italic}
 & .xp-avatar{margin-block:5px}
-& .xp-aside dt.xp-muted{font-style:italic;font-family:var(--pf-font-second);font-size:1rem}
+& .xp-aside dt.xp-muted,& .st-label{font-style:italic;font-family:var(--pf-font-second);font-size:1rem}
 & .xp-aside dd,& .xp-finding,& .xp-flow-box>span{font-size:1.0625rem}
 & .xp-figure{padding:0;background:none;border-radius:0}
 & figure.xp-figure img,& .xp-lead,& .xp-tile-img{border:${RULE};border-radius:0}
@@ -161,7 +161,7 @@ const OWN: Record<NewThemeId, string> = {
 & .xp-avatar::before,& .xp-avatar::after{content:"";position:absolute;inset:calc(50% - .5px) -11px auto;height:1px;background:linear-gradient(var(--pf-accent),var(--pf-accent)) 0 0/20px 1px no-repeat,linear-gradient(var(--pf-accent),var(--pf-accent)) 100% 0/20px 1px no-repeat}
 & .xp-avatar::after{rotate:90deg}
 & .xp-pill{background:none;box-shadow:inset 0 0 0 1px var(--pf-rule)}
-& .xp-aside dt.xp-muted{font:var(--pf-note-font);font-size:.8125rem;font-stretch:var(--pf-note-stretch);letter-spacing:var(--pf-note-track);text-transform:uppercase}
+& .xp-aside dt.xp-muted,& .st-label{font:var(--pf-note-font);font-size:.8125rem;font-stretch:var(--pf-note-stretch);letter-spacing:var(--pf-note-track);text-transform:uppercase}
 & .xp-outline-button,& .xp .xp-work-button{font-family:var(--font-display);font-stretch:var(--pf-note-stretch);font-weight:640;letter-spacing:.04em;text-transform:uppercase;font-size:.9375rem}
 & .xp-found-heading{padding-bottom:10px;border-bottom:${RULE}}
 & .xp-quote{border-left-width:1.5px}
@@ -211,7 +211,7 @@ const OWN: Record<NewThemeId, string> = {
 & .xp-label{font-size:1.1875rem}
 & .xp-mark{box-shadow:0 0 0 1.6px var(--pf-accent);padding:.02em .22em;margin-inline:.14em}
 & .xp-pill{background:none;border-radius:2px;box-shadow:inset 0 0 0 1px var(--pf-edge)}
-& .xp-aside dt.xp-muted{font-family:var(--font-display);font-size:.8125rem;letter-spacing:-.04em}
+& .xp-aside dt.xp-muted,& .st-label{font-family:var(--font-display);font-size:.8125rem;letter-spacing:-.04em}
 & :is(.xp-outline-button,.xp .xp-work-button){font-family:var(--font-display);font-size:.875rem;letter-spacing:-.04em}
 & .xp-outline-button{box-shadow:inset 0 0 0 1px var(--pf-ink)}
 & .xp-quote{border-left-width:1.6px}

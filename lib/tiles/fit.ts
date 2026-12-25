@@ -1,3 +1,4 @@
+import { loose, tied } from "../exhbt/tied";
 import type { NewThemeId } from "../portfolio-themes-new-types";
 import type { TileShows, TileSize } from "./hang";
 import type { Spot } from "./lay";
@@ -20,16 +21,22 @@ export type TileWork = {
   /** The key figure, "2.6%" or "Half", and what it counts, in four words at most. */
   number: string;
   label: string;
-  /** The result in six words at most; the project's title, its question, stands in where there is none. */
+  /** The result in six words at most, as the person typed it for their tile. */
   result: string;
+  /** What the project's last box says was found, which heads the tile where they typed no result. */
+  found?: string;
+  /** Its title, which is mostly its question. */
   title: string;
-  /** Ten words at most. */
+  /** Ten words at most, typed by the person. The title stands there where they typed none. */
   line: string;
-  /** Its steps, as the project shows them. */
+  /** Its steps, as the project shows them, and what stands beside each, or "". */
   steps: readonly string[];
+  details?: readonly string[];
   quote?: { words: string; who: string } | null;
   /** How many rows today's simple chart has, while the engine has not drawn the graph. */
   bars?: number;
+  /** It has a shape, which is what a Medium tile shows of it (components/charts/themed/SmallChart.tsx), in the room of any other graph's. */
+  shape?: boolean;
 };
 /** The advert's phrase on a tile, and the student's own step that shows it (lib/jobs/phrase.ts). */
 export type TilePair = { asks: string; by?: string | null };
@@ -97,14 +104,14 @@ export function emOf(s: string, look: NewThemeId, face: Face = "text", track = 0
 
 /** A word this long may break after its hyphen; a shorter one, such as next-day, stays whole. */
 const UNBROKEN = 13;
-/** Where a line may break: after a space, or after the hyphen of a long word. */
-export const bitsOf = (s: string): string[] => s.split(/(?<= )/).flatMap((b) => (b.trimEnd().length < UNBROKEN ? [b] : b.split(/(?<=-)/))).filter(Boolean);
-/** The same words in runs, for the page to print: `whole` is a hyphened word that must not break, so what is drawn is what was measured. */
+/** Where a line may break: after a space, but not between a number and its unit, or after the hyphen of a long word. */
+export const bitsOf = (s: string): string[] => tied(s).split(/(?<= )/).flatMap((b) => (b.trimEnd().length < UNBROKEN ? [b] : b.split(/(?<=-)/))).filter(Boolean).map(loose);
+/** The same words in runs, for the page to print: `whole` is a hyphened word, or a number with its unit, that must not break, so what is drawn is what was measured. */
 export const keptRuns = (s: string): { words: string; whole: boolean }[] =>
-  s
-    .split(/((?<!\S)\S+-\S+)/)
+  tied(s)
+    .split(/((?<!\S)\S+-\S+|(?<!\S)\S{0,9}\d\u00a0\S{1,9}(?!\S))/)
     .filter(Boolean)
-    .map((words) => ({ words, whole: /^\S+-\S+$/.test(words) && words.length < UNBROKEN }));
+    .map((words) => ({ words: loose(words), whole: /^\S+(?:-|\u00a0)\S+$/.test(words) && words.length < UNBROKEN }));
 
 /** How much wider a line runs than the table says: two in a hundred are kept back for pairs of letters it doesn't know. */
 const runs = (look: NewThemeId, size: number) => 1.022 * (1 + (DRESS[look].near ?? 0) * Math.max(0, 96 - size));
@@ -280,49 +287,64 @@ export function stepsOf(steps: readonly string[], by?: string | null): readonly 
 export const LEAD = "Your advert mentions";
 /** The most words that sentence and its step have together; over it, the tile leaves LEAD out. */
 export const PAIR_WORDS = 14;
+/** The most rows of today's chart that stand no taller than a Full tile's heading. */
+const SHORT = 2;
 const count = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 export type TileParts = {
   /** It shows a graph or a picture. */
   drawn: boolean;
-  /** Its steps run across the foot, where there is no graph for them to lead into. */
+  /** Its steps run across the foot: there is no graph for them to lead into, or it is today's chart with a row or two, which would leave a gap beside a column of steps. */
   across: boolean;
   steps: boolean;
   /** LEAD, or "". */
   lead: string;
   /** The steps it prints, or none. */
   how: readonly string[];
-  /** The step that answers the advert is marked among them. */
-  own: boolean;
+  /** The step among them that answers the advert, which is marked, or "". */
+  own: string;
   /** The step printed under the phrase, or "". */
   by: string;
   num: boolean;
+  /** Its heading, where that is words. */
+  head: string;
   line: string;
 };
 /**
  * What stands in a tile, from its size, what it shows and the pair it carries: the page that draws it and the sums
  * below both ask this. A Small tile has the phrase and its number, and no step. A step that only says what the tile's
  * own heading says is left out.
+ *
+ * From Medium up a tile says what was found and what the project is about: "8 mm was the favourite by a long way" over
+ * "What size hole should you drill in a bee hotel?". Either alone tells a stranger too little. A tile with room for one of
+ * them, which is a Small one, one led by a quote and one that answers an advert, has the title.
  */
 export function partsOf(work: TileWork, z: TileSize, see: TileShows, pair?: TilePair | null): TileParts {
   const answers = pair?.by ?? "";
   const drawn = see === "graph" || see === "picture";
-  const across = z > 2 && !drawn && work.steps.length > 0;
+  const short = z === 4 && see === "graph" && work.bars !== undefined && work.bars <= SHORT;
+  const across = z > 2 && (!drawn || short) && work.steps.length > 0;
   const steps = across || (z === 4 && work.steps.length > 0);
-  const own = answers !== "" && work.steps.includes(answers);
-  const again = [work.result, work.title, `${work.number} ${work.label}`].some((s) => bare(s) !== "" && bare(s) === bare(answers));
+  // A match stored before 25 Dec 2026 may quote the step's detail, which led the step then: "22 Sundays" is the step "Checked every hole".
+  const own = answers && (work.steps.includes(answers) ? answers : (work.steps[work.details?.indexOf(answers) ?? -1] ?? ""));
+  const num = work.number !== "" && see !== "words" && see !== "quote";
+  const head = work.result || (z > 1 && see !== "quote" && !pair && work.found) || work.title;
+  const about = work.line || (num || head !== work.title ? work.title : "");
+  const again = [head, work.title, `${work.number} ${work.label}`].some((s) => bare(s) !== "" && bare(s) === bare(answers));
   const by = z > 1 && !again && !(steps && own) ? answers : "";
   return {
     drawn,
     across,
     steps,
     lead: pair && z > 2 && count(LEAD) + count(pair.asks) + count(by) <= PAIR_WORDS ? LEAD : "",
-    how: steps ? stepsOf(work.steps, by || (own ? answers : null)) : [],
-    own: steps && own,
+    how: steps ? stepsOf(work.steps, own || by) : [],
+    own: steps ? own : "",
     by,
-    num: work.number !== "" && see !== "words" && see !== "quote",
-    line: work.line && !by && !(pair && z === 4) && see !== "quote" && (z > 2 || (z === 2 && !drawn)) ? work.line : "",
+    num,
+    head,
+    // Beside a Medium graph, which has no words of its own, a heading in words needs the title. A number has its label.
+    line: !by && !(pair && z === 4) && see !== "quote" && (z > 2 || (z === 2 && (!drawn || (!num && !work.line)))) ? about : "",
   };
 }
 
@@ -334,22 +356,32 @@ type Three = readonly [number: number, label: number, line: number];
 const TYPE: Record<Key, Three> = { block: [100, 30, 0], strip: [60, 19, 0], poster: [76, 20, 16.5], side2: [90, 19.5, 16.5], stack: [112, 28, 17.5], side3: [112, 27, 17], wide: [178, 37, 19] };
 const ALONE: Record<Exclude<Key, "block" | "strip">, Three> = { poster: [210, 25, 16.5], side2: [178, 25, 16.5], stack: [270, 38, 17.5], side3: [190, 34, 17], wide: [330, 58, 19] };
 const TYPE_SLIM: Record<"half" | "lone" | "whole2" | "whole3" | "whole4", Three> = { half: [54, 17, 0], lone: [76, 22, 0], whole2: [60, 19, 16], whole3: [100, 22, 16], whole4: [136, 27, 16.5] };
+/** Under all that is in a Large or Full tile it says where a press leads, "Read the project": the room for that line and the space over it. */
+export const READ = 48;
+/** The least and the most a Full tile gives a graph from the engine, which is drawn to the room it has. Today's chart and words are as tall as they are. */
+const GRAPH = [430, 506] as const;
+/** The most height a heading in words takes over a Full tile's steps, about three lines at its largest: a long one is set smaller, so the steps beside a short graph don't leave a gap under it. */
+const HEADING = 142;
+/** A heading over today's chart, at its smallest, by size. */
+const LEAST = [15, 15, 18, 24, 24] as const;
 /** The share of the tile its words take beside a graph, by how many columns it has. */
 const COLUMN: Partial<Record<Key, Record<number, number>>> = { side2: { 5: 0.44, 6: 0.42, 8: 0.36, 12: 0.4 }, side3: { 8: 0.34, 9: 0.33, 12: 0.34 }, wide: { 12: 0.345 } };
 /** A title at its largest, alone and beside a graph, and a quote at its largest. */
-const TITLE: Record<Exclude<Key, "block" | "strip">, readonly [number, number]> = { poster: [66, 25], side2: [62, 28], stack: [96, 34], side3: [84, 30], wide: [150, 44] };
-const QUOTE: Record<Exclude<Key, "block" | "strip">, number> = { poster: 48, side2: 40, stack: 92, side3: 72, wide: 128 };
+const TITLE: Record<Exclude<Key, "block" | "strip">, readonly [number, number]> = { poster: [66, 25], side2: [62, 28], stack: [76, 34], side3: [66, 30], wide: [64, 44] };
+const QUOTE: Record<Exclude<Key, "block" | "strip">, number> = { poster: 48, side2: 40, stack: 92, side3: 72, wide: 84 };
 
 /**
  * A tile's sizes as numbers for its style, in pixels: number (n), label (l), line (p), title (t) and quote (q), each on a
- * laptop (w) and on a phone (s); `cw`, the width of the words' column; and `hw` and `hs`, the height of a line of title in ems.
+ * laptop (w) and on a phone (s); `cw`, the width of the words' column; `hw` and `hs`, the height of a line of title in ems;
+ * and `fh`, how tall a Full tile with a graph from the engine, or a picture, stands on a laptop.
  */
-export type TileType = Partial<Record<"nw" | "ns" | "lw" | "ls" | "pw" | "ps" | "tw" | "ts" | "qw" | "qs" | "cw" | "hw" | "hs", number>>;
+export type TileType = Partial<Record<"nw" | "ns" | "lw" | "ls" | "pw" | "ps" | "tw" | "ts" | "qw" | "qs" | "cw" | "hw" | "hs" | "fh", number>>;
 export type Setting = { size: TileSize; wide: Pick<Spot, "w" | "h">; phone: Pick<Spot, "w">; shows: TileShows; pair?: TilePair | null };
 
 /**
  * Every size on one tile. On a laptop a tile's height is fixed, so everything else is added up first and the number,
- * title or quote is given what is left. On a phone a tile is as tall as its words.
+ * title or quote is given what is left. A Full tile has a row of its own, so it comes down to what is in it, and that
+ * height is only the most it may take. On a phone a tile is as tall as its words.
  */
 export function setting(work: TileWork, at: Setting, look: NewThemeId): TileType {
   const s: TileType = {};
@@ -362,7 +394,6 @@ export function setting(work: TileWork, at: Setting, look: NewThemeId): TileType
   return s;
 }
 
-const titleOf = (work: TileWork) => work.result || work.title;
 const nameType = (z: TileSize, look: NewThemeId): FitTo => ({ face: "name", track: DRESS[look].tt, lh: (q) => leadOf(q, DRESS[look].tl), tail: z > 1 ? 0.17 : 0, calm: z > 1 ? 1 : 0.9 });
 /** A theme whose numbers run very large sets a title standing alone larger too. */
 const tallOf = (look: NewThemeId) => (DRESS[look].num > 1.2 ? 1.25 : 1);
@@ -374,7 +405,7 @@ function onLaptop(work: TileWork, { size: z, wide: t, shows: see, pair }: Settin
   const large = key as Exclude<Key, "block" | "strip">;
   const P = partsOf(work, z, see, pair);
   const alone = z > 1 && !P.drawn;
-  const title = titleOf(work);
+  const title = P.head;
   const pad = L.pad[z]!;
   const W = (t.w * (WALL + L.gx)) / 12 - L.gx;
   const inW = W - pad * 2;
@@ -396,7 +427,7 @@ function onLaptop(work: TileWork, { size: z, wide: t, shows: see, pair }: Settin
 
   // What the phrase, the line, the steps and the graph take, before the number is given the rest.
   const say = 15.5 * L.ln;
-  let used = 0;
+  let used = z === 3 ? READ : 0;
   let room = col;
   if (pair) {
     const chip = (size: number) => {
@@ -416,7 +447,7 @@ function onLaptop(work: TileWork, { size: z, wide: t, shows: see, pair }: Settin
     const size = z === 4 ? 19 : 16.5;
     used += 44 + Math.max(...P.how.map((x) => rows(x, size, (inW - 54) / 4))) * size * 1.3;
   } else if (P.steps) used += 98 + P.how.reduce((n, x) => n + rows(x, 18.5, col - 27) * 18.5 * 1.3, 0);
-  const simple = P.drawn && see === "graph" ? (work.bars ?? 0) : 0;
+  const simple = P.drawn && see === "graph" && !(z === 2 && work.shape) ? (work.bars ?? 0) : 0;
   if (P.drawn && !side) used += simple ? 40 + 52 * simple : lay === "stack" ? 235 : 150;
   const left = inH - used - (alone ? 10 : 0);
 
@@ -439,7 +470,13 @@ function onLaptop(work: TileWork, { size: z, wide: t, shows: see, pair }: Settin
     s.qw = fitWords(words, inW, left - foot, look, { track: -0.018, lh: 1.14, max: QUOTE[large], min: 17 });
   } else {
     const most = z === 1 ? (lay === "strip" ? 34 : 54) : simple && lay === "stack" ? 60 : TITLE[large][alone ? 0 : 1];
-    s.tw = fitWords(title, room, left, look, { ...nameType(z, look), max: most * (alone || z === 1 ? tallOf(look) : 1) });
+    s.tw = fitWords(title, room, lay === "wide" && side ? Math.min(left, HEADING) : left, look, { ...nameType(z, look), max: most * (alone || z === 1 ? tallOf(look) : 1) });
+    // Over a chart of many rows a heading would be left with the smallest type there is. It keeps a heading's size, and the row grows by a line.
+    if (simple && z > 1 && s.tw < LEAST[z]!) s.tw = fitWords(title, room, 900, look, { ...nameType(z, look), max: LEAST[z]! });
+  }
+  if (z === 4 && P.drawn && !simple) {
+    const head = s.nw ? s.nw * (L.nh + L.under) + 20 + rowsOf(work.label, room, s.lw!, look, "rest", L.rt) * s.lw! * L.rh : (rowsOf(title, room, s.tw!, look, "name", L.tt) * leadOf(s.tw!, L.tl) + 0.17) * s.tw!;
+    s.fh = Math.min(GRAPH[1], Math.max(GRAPH[0], head + used)) + pad * 2 + READ;
   }
 }
 
@@ -448,7 +485,7 @@ function onPhone(work: TileWork, { size: z, phone: p, shows: see, pair }: Settin
   const slim = slimOf(z, p);
   const P = partsOf(work, z, see, pair);
   const alone = z > 1 && !P.drawn;
-  const title = titleOf(work);
+  const title = P.head;
   const pad = L.slim[z]!;
   const inW = (slim === "half" ? (SLIM - L.gs) / 2 : SLIM) - pad * 2;
   const type = slim === "whole" ? TYPE_SLIM[(["whole2", "whole2", "whole2", "whole3", "whole4"] as const)[z]] : TYPE_SLIM[slim];
@@ -476,8 +513,8 @@ function onPhone(work: TileWork, { size: z, phone: p, shows: see, pair }: Settin
     s.ts = label * L.lab * 0.86;
     s.qs = fitWords(work.quote.words, inW, [0, 0, 130, 170, 210][z]!, look, { track: -0.018, lh: 1.14, max: [0, 0, 38, 46, 54][z]! });
   } else if (see === "words") {
-    const h = slim === "half" ? 128 : slim === "lone" ? 58 : [0, 0, 150, 190, 230][z]!;
-    const max = slim === "half" ? 32 * tallOf(look) : slim === "lone" ? 25 : [0, 0, 46, 56, 64][z]!;
+    const h = slim === "half" ? 128 : slim === "lone" ? 58 : [0, 0, 150, 150, 160][z]!;
+    const max = slim === "half" ? 32 * tallOf(look) : slim === "lone" ? 25 : [0, 0, 42, 42, 42][z]!;
     s.ts = fitWords(title, inW, h, look, { ...nameType(z, look), max });
   } else s.ts = fitWords(title, inW, [0, 0, 76, 92, 130][z]!, look, { ...nameType(z, look), max: [0, 0, 21, 25, 32][z]! });
 }

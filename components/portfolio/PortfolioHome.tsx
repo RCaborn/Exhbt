@@ -1134,10 +1134,10 @@ const KeyFigureView = memo(function KeyFigureView({ figure, imageUrl, theme, lar
   }
 });
 
-/** "Graduate data roles" reads on after "Looking for"; a name or acronym ("NHS data roles") keeps its capital. */
-export function lowerFirst(s: string): string {
+const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "Graduate data roles" reads on after "Looking for"; a name or acronym ("NHS data roles") keeps its capital. The new looks' own is in lib/study-said.ts. */
+function lowerFirst(s: string): string {
   const t = s.trim().replace(/^looking for\s+/i, "");
   return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
 }
-
-const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

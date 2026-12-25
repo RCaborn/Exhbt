@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { fmtValue } from "@/lib/exhbt/charts";
+import { fmtMeasure } from "@/lib/exhbt/charts";
 import { barsOf, type ExampleKey } from "@/lib/front/example-graphs";
 import { graphVars } from "@/lib/graph-vars";
 import { DEFAULT_THEME, type PortfolioTheme } from "@/lib/portfolio-themes";
@@ -25,7 +25,7 @@ export function Bars({ of, plain, theme, silent, className = "" }: { of: Example
     const low = Math.min(...all), high = Math.max(...all), room = (high - low) * 0.4;
     const at = (v: number) => `${(((v - low + room) / (high - low + 2 * room)) * 100).toFixed(1)}%`;
     // How far from its dot a number reaches, in the row's own type: the line under it stops there.
-    const reach = (v: number) => (plain ? "0px" : `${(0.95 + fmtValue(v, chart.unit).length / 2).toFixed(2)}em`);
+    const reach = (v: number) => (plain ? "0px" : `${(0.95 + fmtMeasure(v, chart.unit).length / 2).toFixed(2)}em`);
     return (
       <div {...box}>
         {!plain && (
@@ -41,7 +41,7 @@ export function Bars({ of, plain, theme, silent, className = "" }: { of: Example
           <div key={r.label} className="front-chart-pair" style={{ "--x": at(r.before), "--y": at(r.after), "--x-reach": reach(r.before), "--y-reach": reach(r.after) } as CSSProperties}>
             {!plain && <span>{r.label}</span>}
             <i>
-              <b>{!plain && fmtValue(r.before, chart.unit)}</b> <b data-on>{!plain && fmtValue(r.after, chart.unit)}</b>
+              <b>{!plain && fmtMeasure(r.before, chart.unit)}</b> <b data-on>{!plain && fmtMeasure(r.after, chart.unit)}</b>
             </i>
             {!plain && <em>+{Math.round(((r.after - r.before) / r.before) * 100)}%</em>}
           </div>
@@ -57,7 +57,7 @@ export function Bars({ of, plain, theme, silent, className = "" }: { of: Example
         <div key={r.label} className="front-chart-row" data-on={i === chart.highlight || undefined} style={{ "--v": `${((r.value / most) * 100).toFixed(1)}%` } as CSSProperties}>
           {!plain && (
             <>
-              <span>{r.label}</span> <b>{fmtValue(r.value, chart.unit)}</b>
+              <span>{r.label}</span> <b>{fmtMeasure(r.value, chart.unit)}</b>
             </>
           )}
           <i />

@@ -21,7 +21,7 @@ import { aiNumbers, checkedAgainst, notFoundLeft, thingsLeft } from "@/lib/exhbt
 import { misquoted } from "@/lib/exhbt/verify";
 import { folderHere } from "@/lib/folder-here-server";
 import { getsChecks } from "@/lib/folder/switch";
-import { storyHere, tilesHere } from "@/lib/pages-here-server";
+import { storyHere } from "@/lib/pages-here-server";
 import { getPlan } from "@/lib/plan";
 import { isPhase2Enabled } from "@/lib/site";
 import { countsOnConnection, DRAFTS_FROM_CONNECTION } from "@/lib/start-account";
@@ -79,9 +79,8 @@ type Asked = {
   /** The folder switch isn't off, so the answer says the title, the steps and how many numbers wait. */
   folder: boolean;
   checks: boolean;
-  /** The story and the tiles are on for this person, so the draft is asked for what each needs (decisions 0053, 0050). */
+  /** The story is on for this person, so the draft is asked for what it needs (decision 0053). */
   story: boolean;
-  tiles: boolean;
 };
 
 const fail = (error: string, status: number, why: DraftRefusal, extra: Pick<DraftRefused, "upgradeTo"> = {}) => NextResponse.json({ error, ...extra, why } satisfies DraftRefused, { status });
@@ -110,9 +109,9 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(NOT_WHOLE, 400, "input");
   const body = parsed.data;
-  const [folder, start, story, tiles] = await Promise.all([folderHere(), startOpen(), storyHere(), tilesHere()]);
+  const [folder, start, story] = await Promise.all([folderHere(), startOpen(), storyHere()]);
   const from = folder !== "off" && body.from === "folder" ? "folder" : undefined;
-  const asked: Asked = { from, start: false, folder: folder !== "off", checks: getsChecks(folder, from), story, tiles };
+  const asked: Asked = { from, start: false, folder: folder !== "off", checks: getsChecks(folder, from), story };
   const { buildId } = body;
   if (buildId === undefined || body.into || (folder === "off" && !start)) return draft(body, user, asked);
   if (!isBuildId(buildId)) return fail(NOT_WHOLE, 400, "input");
@@ -187,7 +186,7 @@ async function write(body: z.infer<typeof Body>, user: SessionUser, asked: Asked
   let result;
   try {
     result = await draftExhbt(
-      { text, notes, link, signals: body.signals, layouts, story: asked.story, tiles: asked.tiles },
+      { text, notes, link, signals: body.signals, layouts, story: asked.story },
       asked.start ? START_CALL : DRAFT_CALL,
     );
   } catch (e) {
