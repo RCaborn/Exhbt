@@ -9,7 +9,7 @@ import { tilePage } from "./fixtures/tiles/pages";
 import { buildAhead, holdBack, withoutFinish } from "./helpers";
 import { atRest } from "./page-editor";
 import { call, changeWith, choosePage, countActions, expect, fresh, HOME, inWords, lowContrast, saveState, setKind, settle, signIn, stateNow, test, textbox, typeIn, uiNow, undoLabel, waitReady, waitSaved } from "./portfolio-editor";
-import { bothDrawn, card, copy, drawn, line, lineAt, lineSeenAt, looksIn, LOOKS_OUT, offer, openRefresh, press, pressPicture, REFRESH_ON, said, sentToVisitor, showMe, tell, tryOn, view, waitingOn } from "./refresh-page";
+import { bothDrawn, card, copy, drawn, line, lineAt, lineSeenAt, looksIn, LOOKS_OUT, offer, openRefresh, placeOf, press, pressPicture, REFRESH_ON, said, sentToVisitor, showMe, tell, tryOn, view, waitingOn } from "./refresh-page";
 
 /*
  * "Refresh your page" on a laptop (decision 0055): the offer under the bar, the view a new look is tried on in, what is said
@@ -77,6 +77,7 @@ const NOT_NOW = "The new looks are under Look when you want them.";
 const LIVE = "Your new look is live.";
 const BACK = "Your old look is back.";
 const NOT_CHANGED = "Your page hasn\u2019t changed.";
+const NOT_KNOWN = "We couldn\u2019t check that your page was saved. Press Retry.";
 
 test.describe("The offer", () => {
   test("it is for a page from before the new looks, while a refresh is on for its owner, and for no other page", async ({ page, request }) => {
@@ -226,10 +227,10 @@ test.describe("The offer", () => {
       };
       let come = await comes();
       expect(await waitingOn(page)).toEqual([]);
-      const size = await card(page).filter({ visible: true }).boundingBox();
+      const size = await placeOf(card(page).filter({ visible: true }));
       await pressPicture(page, "show");
       expect(await waitingOn(page), "the button shows that it was heard").toEqual(["show"]);
-      expect(await card(page).filter({ visible: true }).boundingBox(), "and nothing moves").toEqual(size);
+      expect(await placeOf(card(page).filter({ visible: true })), "and nothing moves").toEqual(size);
       await come();
       await bothDrawn(page);
       await press(view(page), "Close and keep mine");
@@ -257,11 +258,11 @@ test.describe("The offer", () => {
     const editor = await holdBack(page, /PortfolioEditor/);
     await page.goto("/portfolio", { waitUntil: "commit" });
     await expect(page.locator("[data-first-run-stand-in] .pe-offer")).toBeVisible();
-    const words = (await page.locator("[data-first-run-stand-in] .pe-offer-words").boundingBox())!;
+    const words = await placeOf(page.locator("[data-first-run-stand-in] .pe-offer-words"));
     await page.mouse.click(words.x + 20, words.y + 8);
     expect(await waitingOn(page)).toEqual([]);
     // Down on one and up on the other.
-    const [show, later] = await Promise.all(["show", "later"].map((d) => page.locator(`[data-first-run-stand-in] [data-does="${d}"]`).boundingBox()));
+    const [show, later] = await Promise.all(["show", "later"].map((d) => placeOf(page.locator(`[data-first-run-stand-in] [data-does="${d}"]`))));
     await page.mouse.move(show!.x + 20, show!.y + 10);
     await page.mouse.down();
     await page.mouse.move(later!.x + 20, later!.y + 10);
@@ -497,14 +498,14 @@ test.describe("Trying a new look on", () => {
     expect(await stateNow(page)).toEqual(inPlate);
   });
 
-  test("with no connection each message says the page hasn't changed, and says so where it is once it has", async ({ page, request }) => {
+  test("with no connection each message says that nobody knows, and says how it went where it is once somebody does", async ({ page, request }) => {
     const f = await earlierPage("offline");
     await openRefresh(page, f);
     const before = await sentToVisitor(request, `/p/${f.username}`);
     await showMe(page);
     let cut = await cutOff(page);
     await use(page);
-    await expect(said(page, NOT_CHANGED)).toBeVisible();
+    await expect(said(page, NOT_KNOWN)).toBeVisible();
     await expect(saveState(page)).toHaveAttribute("data-save", "error");
     expect(await toastsSeen(page)).toBe(1);
     expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(before);
@@ -520,7 +521,7 @@ test.describe("Trying a new look on", () => {
 
     cut = await cutOff(page);
     await undoOnTheMessage(page).click();
-    await expect(said(page, NOT_CHANGED)).toBeVisible();
+    await expect(said(page, NOT_KNOWN)).toBeVisible();
     await expect(page.getByText(BACK)).toHaveCount(0);
     expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(after);
     await cut.back();
@@ -552,7 +553,7 @@ test.describe("Trying a new look on", () => {
     await showMe(page);
     const cut = await cutOff(page);
     await use(page);
-    await expect(said(page, NOT_CHANGED)).toBeVisible();
+    await expect(said(page, NOT_KNOWN)).toBeVisible();
     await cut.back();
     await page.reload();
     await waitReady(page);
@@ -1200,7 +1201,7 @@ test.describe("The Look menu's lines", () => {
     await divided("a page in a new look");
     await menu.getByText("Earlier looks", { exact: true }).click();
     await expect(lead).toBeVisible();
-    expect((await lead.boundingBox())!.y, "over the first of them").toBeLessThan((await menu.locator(".pe-earlier").getByRole("radio").first().locator("xpath=ancestor::label").boundingBox())!.y);
+    expect((await lead.boundingBox())!.y, "over the first of them").toBeLessThan((await menu.locator(".pe-earlier").locator("[data-look-option]").first().boundingBox())!.y);
 
     // An account from after the new looks has no earlier ones.
     await tell(page, "/dev/themes?set=on&from=2020-01-01");
@@ -1419,16 +1420,34 @@ test.describe("At other sizes", () => {
           .evaluate((dock) => {
             const buttons = [...dock.querySelectorAll<HTMLElement>(".pe-try-does button")];
             const box = (e: Element) => [e.getBoundingClientRect().x, e.getBoundingClientRect().width].map((n) => Math.round(n * 2) / 2);
+            // The row goes along where they don't all fit, so there each look's place is its place in the row.
+            const row = dock.querySelector(".pe-try-looks")!;
+            const looks = [...dock.querySelectorAll<HTMLElement>("[data-try]")].map((l) => (row.scrollWidth > row.clientWidth + 1 ? [l.offsetLeft, l.offsetWidth] : box(l)));
             const words = document.createRange();
             words.selectNodeContents(buttons[1]!.querySelector(".inline-flex")!);
             const [t, b] = [words.getBoundingClientRect(), buttons[1]!.getBoundingClientRect()];
-            return { at: JSON.stringify([dock, ...dock.querySelectorAll("[data-try]"), ...buttons].map(box)), room: Math.min(t.left - b.left, b.right - t.right) };
+            return { at: JSON.stringify([...[dock, row, ...buttons].map(box), ...looks]), room: Math.min(t.left - b.left, b.right - t.right) };
           });
         seen.add(at);
         expect(room, `the room beside the words with ${id} at ${width}`).toBeGreaterThanOrEqual(8);
       }
       expect(seen.size, `the places of all of it at ${width}`).toBe(1);
     }
+    // Where they don't all fit, the row stays put for a look with both its neighbours and more in sight, and goes along for one at its edge.
+    await page.setViewportSize({ width: 820, height: 1180 });
+    const row = view(page).locator(".pe-try-looks");
+    const stands = async (id: string, end: "start" | "end") => {
+      await tryOn(page, id);
+      await page.waitForTimeout(600);
+      const [along, all] = await row.evaluate((el) => [el.scrollLeft, el.scrollWidth - el.clientWidth]);
+      expect(all!, "they don't all fit").toBeGreaterThan(20);
+      expect(Math.abs(along! - (end === "start" ? 0 : all!)), `${id}: at the row's ${end}`).toBeLessThanOrEqual(1);
+    };
+    await stands("exhbt2", "start");
+    for (const id of ["plate", "field", "drawing", "night2"]) await stands(id, "start");
+    await stands("gallery", "end");
+    for (const id of ["ledger2", "night2", "drawing"]) await stands(id, "end");
+    await stands("exhbt2", "start");
   });
 
   test("the keyboard's ring round a look is whole, in each of them and at both ends of the row", async ({ page }) => {
@@ -1443,9 +1462,13 @@ test.describe("At other sizes", () => {
     ] as const) {
       await page.setViewportSize({ width, height });
       await settle(page);
-      await view(page).getByRole("radio", { checked: true }).focus();
+      // By the keyboard, as whoever sees the ring comes: from "Keep mine", which is after the row.
+      await view(page).getByRole("button", { name: "Keep mine", exact: true }).focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(view(page).getByRole("radio", { checked: true })).toBeFocused();
       for (let i = 0; i < many; i++) {
         await page.keyboard.press("ArrowRight");
+        await expect(view(page).getByRole("radio", { checked: true })).toBeFocused();
         const id = await view(page).getByRole("radio", { checked: true }).inputValue();
         await bothDrawn(page, id);
         // How far the ring is inside what the row cuts off, on each side. The row glides to it.
@@ -1463,6 +1486,11 @@ test.describe("At other sizes", () => {
         await expect.poll(inside, { message: `${id} at ${width}` }).toBeGreaterThanOrEqual(0);
       }
     }
+    // A press by hand on another has none. (On the one that has the focus, Chrome keeps the ring it had.)
+    expect(await view(page).getByRole("radio", { checked: true }).inputValue()).not.toBe("field");
+    await tryOn(page, "field");
+    await expect(view(page).getByRole("radio", { name: "Field", exact: true })).toBeChecked();
+    expect(await view(page).getByRole("radio", { checked: true }).evaluate((el) => getComputedStyle(el.nextElementSibling!).outlineStyle)).toBe("none");
   });
 
   test("the dock is as wide as what is in it", async ({ page }) => {

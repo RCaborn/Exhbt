@@ -224,6 +224,11 @@
     margin: 2px auto 0.4375rem;
     border-radius: 0.625rem;
   }
+  /* The ring every look has for the keyboard (components/portfolio/theme-swatch.css), where the browser draws none. */
+  .pe-try-looks[data-keys] .theme-choice:focus + .theme-swatch {
+    outline: 3px solid var(--color-jade);
+    outline-offset: 5px;
+  }
   .pe-try-does {
     display: flex;
     flex-wrap: wrap;
@@ -263,8 +268,8 @@
     }
     .pe-try-does {
       display: grid;
-      /* Wide enough for any look's name, so nothing moves under the pointer when another is picked. */
-      grid-template-columns: repeat(2, 8rem);
+      /* Each wide enough for all it ever says, any look's name with it, so nothing moves under the pointer when another is picked. */
+      grid-template-columns: 6.75rem 8rem;
     }
   }
   @media (width >= 34rem) and (height < 30rem) {
@@ -274,7 +279,7 @@
     .pe-try-looks .theme-swatch {
       width: 2.5rem;
       height: 3.0625rem;
-      margin-bottom: 0.25rem;
+      margin-bottom: 0.375rem;
     }
   }
 

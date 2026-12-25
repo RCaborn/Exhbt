@@ -1005,7 +1005,7 @@ test("the day is the reader's own, and never one the update hadn't come out on",
 /* ---------- what may be said ---------- */
 
 const PUBLISHED = { publicPlan: true, username: "maya", published: ["a", "b"], hidden: [] as string[], jobLinks: true, on: 0 };
-const ALL_SAID = (reach: ReturnType<typeof reachOf>, looks: number) => [R.offer(looks).join(" "), R.show, R.later, R.saidLater(looks, "named"), R.saidLater(looks, "palette"), R.saidLater(looks, "dots"), R.onlyYou(reach), R.tryingSays, R.keep, R.putOn("Plate"), R.putOnSays(reach), R.whoSees(reach), R.used(reach), R.notChanged, R.undo, R.undone, R.before(DAY), R.goBack, R.looks(looks), R.see(looks)];
+const ALL_SAID = (reach: ReturnType<typeof reachOf>, looks: number) => [R.offer(looks).join(" "), R.show, R.later, R.saidLater(looks, "named"), R.saidLater(looks, "palette"), R.saidLater(looks, "dots"), R.onlyYou(reach), R.tryingSays, R.keep, R.putOn("Plate"), R.putOnSays(reach), R.whoSees(reach), R.used(reach), R.notChanged, R.notKnown(false), R.undo, R.undone, R.before(DAY), R.goBack, R.looks(looks), R.see(looks)];
 
 test("live takes a public plan, an address and a published project on the page", () => {
   expect(isLive(PUBLISHED)).toBe(true);
@@ -1059,6 +1059,7 @@ test("the words are the ones agreed, for one look and for more", () => {
     "Anyone with your link will see it.",
     "Your new look is live.",
     "Your page hasn’t changed.",
+    "We couldn’t check that your page was saved. Press Retry.",
     "Undo",
     "Your old look is back.",
     R.before(DAY),
@@ -1067,6 +1068,8 @@ test("the words are the ones agreed, for one look and for more", () => {
     "See them on your page",
   ]);
   expect([R.offer(1).join(" "), R.looks(1), R.see(1), R.saidLater(1, "dots")]).toEqual(["A new look is in. See it on your page.", "A new look", "See it on your page", "The new look is behind the three dots when you want it."]);
+  // The site was updated under the window, so its bar has Reload and no Retry.
+  expect(R.notKnown(true)).toBe("We couldn’t check that your page was saved. Press Reload.");
 });
 
 test("the day in the Look menu is the note's own, with its year once that has passed", () => {

@@ -115,7 +115,7 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
     const issue = parsed.error.issues[0];
     return { ok: false, error: issue?.message ?? "We couldn't read that.", field: issue?.path[0] === "profile" ? String(issue.path[1]) : undefined };
   }
-  const { profile: p, arrangement: sent } = parsed.data;
+  const { profile: p, arrangement } = parsed.data;
 
   const store = getStore();
   const [plan, exhbts, profile] = await Promise.all([getPlan(user.id), store.listExhbts(user.id), store.getOwnPortfolioProfile(user.id)]);
@@ -127,6 +127,8 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
   // A page that was opened on another plan sends the look as that plan drew it.
   const drawnAs = (stored: string | null, look: string) => (Object.keys(ENTITLEMENTS) as Plan[]).some((any) => themeFor({ themeId: stored }, any).id === look);
   const used = profile.refresh?.said === "used" ? profile.refresh : null;
+  // Another window has gone back since, so the refresh that this one's look goes on top of is stored no more. It goes on again with the look.
+  const sent = arrangement.refresh === undefined && !used && arrangement.worn?.refresh?.said === "used" ? { ...arrangement, refresh: arrangement.worn.refresh } : arrangement;
   const look = sent.themeId;
   const changes = look !== undefined && look !== drawn(profile.themeId);
   const sets = changes || sent.refresh?.said === "used" ? await themesOffered(profile.createdAt) : [];
@@ -154,6 +156,13 @@ async function saveState(raw: unknown): Promise<BuilderSaveResult> {
         input = { ...sent, refresh: undefined, ...(itHung ? { hang: undefined, ...(star ? { featured: sent.featured ?? undefined, order: sent.order && toItsPlace(sent.order, star) } : {}) } : {}) };
       }
     }
+  }
+
+  // The same of the sizes its look goes on top of, and of the star and the order that went with them.
+  if (sent.worn?.hang && look !== undefined && note === undefined && input.hang === undefined && !profile.layout.hang) {
+    const star = input.refresh?.said === "used" ? input.refresh.star : undefined;
+    const starred = star && profile.featuredExhbtId === star.id;
+    input = { ...input, hang: sent.worn.hang, ...(starred ? { featured: null, order: input.order ?? sent.worn.order } : {}) };
   }
 
   // The sections, each once (the schema allows only known keys). Experience and a quote come with

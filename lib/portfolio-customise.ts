@@ -63,6 +63,8 @@ export const CustomiseSchema = z.object({
   refresh: RefreshSchema.optional(),
   /** This save goes back from a refresh (decision 0055): `themeId` is the look it came from, as their plan draws it. */
   back: z.literal(true).optional(),
+  /** The refresh and the sizes this window's new look goes on top of, where it isn't changing them. Each counts only where none is stored any more, and the order only where that refresh takes a star off. */
+  worn: z.object({ order: z.array(Key).max(MAX_KEYS), refresh: RefreshSchema.optional(), hang: HangSchema.optional() }).optional(),
 });
 
 export type SaveResult = { ok: true; savedAt: string } | { ok: false; error: string; upgradeTo?: Plan };
