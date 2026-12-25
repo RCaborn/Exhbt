@@ -377,7 +377,7 @@ export const count = (g: Graph, short1 = false): string =>
     ? X.count(g)
     : perOf(g)
       ? short1
-        ? `A dot for each ${one(g)}; the line is the whole ${low(g.name("group"))} together.`
+        ? `A dot for each ${one(g)}; the line is the whole ${low(g.name("group"))}'s ${set(g, "many", "")} together.`
         : `Each dot is one ${one(g)}. The line is its whole ${low(g.name("group"))}'s ${set(g, "many", "")} together.`
       : `Each dot is one ${one(g)}; the upright line is the average.`;
 export const speak = (g: Graph): string => {
