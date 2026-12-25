@@ -11,8 +11,8 @@ import { STAGED } from "./fixtures/graphs/cases/where";
 export const staged = JSON.parse(gunzipSync(readFileSync(STAGED)).toString()) as Record<string, Checked>;
 export const withLuck = Object.entries(staged).filter(([, g]) => g.recipe.luck?.shown);
 
-/** Two groups dealt into each other, and pairs whose differences change sign. */
-export const GROUPS = "206-every*", PAIRS = "332-every*";
+/** Two groups dealt into each other, pairs whose differences change sign, and two measures of the same things. */
+export const GROUPS = "206-every*", PAIRS = "332-every*", POINTS = "326-every*";
 
 /** One of them as a project stores it. `apart` is the student's yes, that every row stands by itself. */
 export function stagedSection(id: string, apart?: true): SectionOf<"graph"> {

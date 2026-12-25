@@ -73,3 +73,4 @@ Newest last. Add a line here when you add a decision.
 - [0054](0054-founders-try-it-first.md): An admin tries a new part first, in their own browser
 - [0055](0055-refresh-your-page.md): A page is offered a new look, and changes only when its owner says so
 - [0056](0056-a-draft-fits-the-page.md): A draft fits the page as it comes
+- [0057](0057-one-graph-four-depths.md): A graph shows how it was done, and whether it could be luck, when a reader asks

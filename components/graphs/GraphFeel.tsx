@@ -129,8 +129,10 @@ export function GraphFeel({ graph, rowsUrl, depths, children }: { graph: Checked
   const see = (e: React.MouseEvent) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>(".graph-see,[data-ask]");
     if (b?.dataset.ask) return void import("./depths-press").then((m) => m.press(b, depths!, graph, () => rowsAt(rowsUrl!))).catch(() => (b.textContent = "That didn\u2019t load. Press again."));
-    const table = (b?.closest(".graph-asks") ?? b)?.nextElementSibling;
+    const row: (Element & { shut?: () => void }) | null | undefined = b?.closest(".graph-asks"), table = (row ?? b)?.nextElementSibling;
     if (!b || !table) return;
+    // The numbers stand right under their button, so the pile that was there goes.
+    row?.shut?.();
     const open = b.getAttribute("aria-expanded") !== "true";
     b.setAttribute("aria-expanded", String(open));
     b.textContent = open ? "Hide the numbers" : "See the numbers";

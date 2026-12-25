@@ -1,8 +1,8 @@
-import { layout, readLook, speak, thin, type Checked, type Laid, type Look } from "@/components/graphs/draw";
+import { layout as drawnAt, readLook, speak, thin, type Checked, type Laid, type Look } from "@/components/graphs/draw";
 import type { Box } from "@/components/graphs/draw/place";
 import { sketchSvg } from "@/components/graphs/draw/sketch";
 import { esc } from "@/components/graphs/draw/text";
-import { checked, Recent } from "@/components/graphs/drawn";
+import { checked, Recent, WIDTHS } from "@/components/graphs/drawn";
 import { cleared, markedIn, meetsIn, type Meets } from "@/components/graphs/meets";
 import { graphVars } from "@/lib/graph-vars";
 import { held } from "@/lib/graphs/forms";
@@ -78,12 +78,24 @@ function drawn({ tile, size, wide, theme, type, pair, only }: GraphPlace): TileG
 const fewer = (g: Checked, cap: number) => (g.recipe.form === "spreads" || g.recipe.form === "shares" || isOwn(g.recipe.form) ? g : thin(g, cap));
 /** Whether a graph prints the value of each of its marks beside it. */
 const prints = ({ recipe: r }: Checked) => !!r.small || r.form === "shares";
+/** The words a drawing prints, sorted, without the numbers along its scale. */
+const printedIn = (svg: string) => [...svg.matchAll(/<text class="([^"]*)"[^>]*>([^<]*)</g)].flatMap((m) => (/\bgx-tk\b/.test(m[1]!) ? [] : m[2]!.trim().split(/\s+/))).sort();
 /** Such a graph is laid out without its note, so its rows close up and the number the note held stands by its own mark. */
 const unnoted = (g: Checked): Checked => (prints(g) ? { ...g, recipe: { ...g.recipe, note: undefined, noteOn: undefined, unclear: undefined } } : g);
 const lookOf = (theme: PortfolioTheme) => {
   const vars = graphVars(theme);
   return readLook((n) => vars[n as `--g-${string}`]);
 };
+/**
+ * The engine's drawing, its size and its marks all in the pixels it was drawn in. A crowded one with its words comes back drawn larger and brought down to
+ * the size that was asked for, so there its size is read from the picture itself. The older forms are never made larger there: a tile has steps of its own (CLOSER).
+ */
+function layout(g: Checked, width: number, o: Parameters<typeof drawnAt>[2]): Laid {
+  const l = drawnAt(g, width, { ...o, roomy: !isOwn(g.recipe.form) });
+  if (!isOwn(g.recipe.form) || !o?.height) return l;
+  const [w, h] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(l.svg)!.slice(1).map(Number) as [number, number];
+  return { ...l, width: w, height: h };
+}
 /** One of the tile's drawings again, for the script that reads it out under a hand: the same rows, width and height in, so the same marks out. */
 export const laidAgain = (g: Checked, look: Look, v: Pick<GraphView, "at" | "w" | "tall">): Laid => layout(v.at === "s" || v.at === "m" ? fewer(g, SLIM_MARKS) : g, v.w, { look, height: v.tall, id: "t" });
 
@@ -95,7 +107,8 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   // A newer form has a drawing of its own for a tile, made for the size it is shown at.
   const own = isOwn(all.recipe.form);
   const k = own ? 1 : worded || all.recipe.form === "shares" ? unit : unit / 2;
-  const w = Math.round(room.w * k);
+  // Never a fraction of a pixel wider than its room, or its words would come out that much under their size.
+  const w = Math.floor(room.w * k);
   const h = Math.round((room.h ?? room.w * PHONE) * k);
   if (!worded) {
     const l = layout(all, w, { look, height: h, words: false, id });
@@ -109,16 +122,26 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
     const meets = meetOf(l, g, high);
     return { at, svg: sized(cleared(quiet(l.svg, g), meets), l.width, high), w: l.width, h: high, meets };
   };
+  // At a height that is too little for all its values the engine leaves some out, and a small table has to keep all that its own page prints.
+  const whole = g.recipe.small ? printedIn(layout(g, WIDTHS[2], { look, id }).svg) : [];
+  const lacks = (l: Laid) => {
+    const has = whole.length ? printedIn(l.svg) : [];
+    return whole.some((t) => {
+      const i = has.indexOf(t);
+      return i < 0 || !has.splice(i, 1);
+    });
+  };
   let high = h, first: GraphView | null = null;
   // A long table's rows close up as far as their words let them. Where that isn't enough it is drawn a little larger than the tile and brought down to it.
-  for (const k of CLOSER) {
-    high = Math.round(h * k);
+  // On a phone more height comes first: a name finds its place there with its letters as large as before.
+  for (const [k, up] of [[1, 1], ...(at === "s" ? TALLER : []), ...CLOSER.map((k) => [k, 1] as const)] as const) {
+    high = Math.round(h * k * up);
     // A graph with a part that never gets shorter, such as a strip of dots under its curves, runs past the height it was given: it is given less.
     let tall = high;
     let l = layout(g, Math.round(w * k), { look, height: tall, id });
     // A phone has no foot to run past: a little over is only a little taller, and keeps every line's name where a shorter drawing would lose one.
     if (room.h === null && reachOf(l) > high * 1.01) {
-      const over = reachOf(l), named = (q: Laid) => !q.said.some((t) => NAMELESS.test(t));
+      const over = reachOf(l), named = (q: Laid) => !q.said.some((t) => NAMELESS.test(t)) && !CUT.test(q.svg) && !lacks(q);
       if (over >= high * 1.25 || !named(layout(g, Math.round(w * k), { look, height: Math.round(high - (over - high) * 1.3 - 2), id })))
         for (let more = high; more <= high * 1.12; more += 7) {
           const longer = more === high ? l : layout(g, Math.round(w * k), { look, height: more, id }), foot = Math.ceil(reachOf(longer));
@@ -134,6 +157,7 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
     const reach = reachOf(l);
     if (reach <= high * 1.01 && reach >= high * (room.h === null ? 0.5 : 0.72)) {
       const drawn = { ...ends(l), tall };
+      if (lacks(l)) continue;
       if (!l.said.some((t) => NAMELESS.test(t)) && !CUT.test(l.svg)) return drawn;
       // A line nobody can name, or a name cut short, for want of a little room: a step or two larger, most find it.
       first ??= drawn;
@@ -144,8 +168,8 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   }
   if (first) return first;
   // Others are as tall as their rows whatever they are given. A short one is drawn narrower and a tall one wider, so that fitted to the tile it fills it, with its words near their own size.
-  let l = layout(g, Math.round(w * (room.h === null ? 1 : WIDTHS[0]!)), { look, id });
-  for (const k of room.h === null ? [] : WIDTHS.slice(1)) {
+  let l = layout(g, Math.round(w * (room.h === null ? 1 : ACROSS[0]!)), { look, id });
+  for (const k of room.h === null ? [] : ACROSS.slice(1)) {
     if (l.height <= l.width * (h / w)) break;
     l = layout(g, Math.round(w * k), { look, id });
   }
@@ -177,8 +201,8 @@ function ownView(g: Checked, look: Look, at: ViewName, room: Room, id: string): 
     if (fit >= LEAST && (!best || fills > best.fills * 1.02)) best = { l, fills };
   }
   if (best) return view(best.l);
-  const w = Math.round(room.w), h = Math.round(room.h ?? room.w * PHONE);
-  return view(layout(g, w, { look, height: h, id }), h);
+  const last = layout(g, Math.round(room.w), { look, height: Math.round(room.h ?? room.w * PHONE), id });
+  return view(last, last.height);
 }
 const OWN_SCALES = [1, 1.18, 0.88, 0.78];
 const sized = (svg: string, w: number, h: number) => svg.replace(/viewBox="[^"]*"/, `viewBox="0 0 ${w} ${h}"`);
@@ -256,9 +280,11 @@ function seen(svg: string, w: number, h: number, strips: boolean): string {
 
 /** How tall a graph with scales stands on a phone, as a share of its width. */
 const PHONE = 0.9;
-const WIDTHS = [0.62, 0.7, 0.8, 0.9, 1, 1.12, 1.25, 1.4];
+const ACROSS = [0.62, 0.7, 0.8, 0.9, 1, 1.12, 1.25, 1.4];
 /** How much larger than the tile a drawing may be made, at the most, to be brought down to it. */
-const CLOSER = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8];
+const CLOSER = [1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8];
+/** The same width, and this much taller. */
+const TALLER = [1.06, 1.12, 1.2, 1.3, 1.4, 1.5].map((up) => [1, up] as const);
 /** The most of that for the sake of a name, what the engine says of a line whose name it left out, and a name it cut short. */
 const NAMING = 1.35, NAMELESS = /\(the (?:upright line|line across)\)$/, CUT = /…<\/text>/;
 

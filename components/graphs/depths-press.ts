@@ -1,8 +1,9 @@
 import type { Stage } from "@/lib/graphs/stages";
 import { amount, asBig, dealing, dot, handOf, type Dealt, type Hand } from "@/lib/graphs/luck";
 import type { PlotData } from "@/lib/graphs/recipe";
-import type { Depths, DealtWords } from "./depths";
+import type { Depths } from "./depths";
 import type { Checked } from "./draw";
+import type { DealtWords } from "./luck-words";
 
 /**
  * What the two buttons under a graph do (decision 0057). A page loads this file, and the sums of "Could it be luck?",
@@ -122,10 +123,10 @@ const n1 = (v: number) => Math.round(v * 10) / 10;
 
 /**
  * A thousand deals as a thousand dots along the measure's own scale, the ones as big as the real one dark, with a line at
- * the real one. Dots are drawn a handful to a path: a thousand elements would be slow on a phone. The student's sheet
- * draws it too (figures/graph/LuckPart.tsx), smaller.
+ * the real one. Every pale dot is one path and every dark one another: a thousand elements would be slow on a phone. The
+ * student's sheet draws it too (figures/graph/LuckPart.tsx), smaller, and after an edit with all of them `there` from the start.
  */
-export function pile(box: HTMLElement, says: DealtWords, hand: Hand, tall = TALL): void {
+export function pile(box: HTMLElement, says: DealtWords, hand: Hand, tall = TALL, there = still()): void {
   style();
   let d!: Dealt;
   for (const q of dealing(hand)) d = q;
@@ -139,7 +140,7 @@ export function pile(box: HTMLElement, says: DealtWords, hand: Hand, tall = TALL
   says.sides?.forEach((textContent) => sides.append(make("span", { textContent })));
   box.append(stage, sides, make("small", { textContent: says.scale }), read);
 
-  let wide = 0, shown = still() ? v.length : 0, at = -1, x: number[], y: number[], r: number;
+  let wide = 0, shown = there ? v.length : 0, at = -1, x: number[], y: number[], r: number;
   /** The dots of the deals that are out, pale and dark. */
   const dots = () => {
     const two = ["", ""];
@@ -241,7 +242,7 @@ const CSS = `.graph-asks[data-open=how]{position:sticky;bottom:0;background:var(
 .graph-axis{stroke:var(--g-faint)}.graph-real,.graph-pile circle{fill:none;stroke:var(--g-ink);stroke-width:2}
 .graph-pale{fill:var(--g-soft)}.graph-dark{fill:var(--g-strong)}
 .graph-sides{display:flex;justify-content:space-between;gap:24px;font-size:14px}.graph-sides span+span{text-align:right}
-.graph-luck small{display:block;margin-top:4px;font-size:14px;line-height:20px;color:var(--g-muted)}.graph-luck small~small{min-height:40px;margin-top:8px;color:var(--g-ink)}
+.graph-luck small{display:block;margin-top:4px;font-size:14px;line-height:20px;color:var(--g-muted)}.graph-luck small~small{min-height:60px;margin-top:8px;color:var(--g-ink)}
 @media (forced-colors:active){.graph-pale{fill:none;stroke:CanvasText;stroke-width:.8}.graph-dark{fill:CanvasText}}`;
 function style() {
   if (!document.getElementById("graph-depths")) document.head.append(make("style", { id: "graph-depths", textContent: CSS }));

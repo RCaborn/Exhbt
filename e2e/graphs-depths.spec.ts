@@ -2,6 +2,7 @@ import { gzipSync } from "node:zlib";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Locator, type Page, type Response } from "@playwright/test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
+import { lookOf, WIDTHS } from "../components/graphs/drawn";
 import { NEW_THEMES } from "../lib/every-theme";
 import { asBig, dealt, dot, handOf } from "../lib/graphs/luck";
 import { saysOf } from "../lib/graphs/luck-says";
@@ -39,11 +40,11 @@ async function open(page: Page, to: string, width = 1280) {
   await expect(page.locator(".graph .gx-tip")).toBeAttached();
   await page.evaluate(() => document.fonts.ready);
 }
-/** How tall the graph is, where its row of buttons stands, and how long the page is. */
+/** How tall the graph and its row of buttons are, where the graph ends, and how long the page is. The row itself keeps to the window's foot while it is the bar. */
 const places = (page: Page) =>
   page.evaluate(() => {
-    const y = (s: string) => Math.round((document.querySelector(s)!.getBoundingClientRect().top + scrollY) * 10) / 10, g = document.querySelector(".graph")!.getBoundingClientRect();
-    return { graph: Math.round(g.height * 10) / 10, row: y(".graph-asks"), page: document.documentElement.scrollHeight };
+    const box = (s: string) => document.querySelector(s)!.getBoundingClientRect(), near = (n: number) => Math.round(n * 10) / 10;
+    return { top: near(box(".graph").top + scrollY), foot: near(box(".graph").bottom + scrollY), row: near(box(".graph-asks").height), page: document.documentElement.scrollHeight };
   });
 const tall = async (l: Locator) => (await l.boundingBox())!.height;
 
@@ -203,11 +204,11 @@ test.describe("How it was done, and Could it be luck?", () => {
     await expect(bar(page)).toBeVisible();
     await expect(luck(page)).toBeHidden();
     await bar(page).getByRole("button", { name: "Close" }).click();
-    // The numbers open as they always did, whichever else is under the graph.
+    // The numbers open right under the button, as they always did, and not past the foot of the pile.
     await luck(page).click();
     await page.getByRole("button", { name: "See the numbers" }).click();
+    await expect(panel(page)).toHaveCount(0);
     await expect(page.locator(".graph .gx-sr table").first()).toBeInViewport({ ratio: 0.01 });
-    await expect(panel(page)).toBeVisible();
   });
 
   test("a window that changes size keeps the stage it is at", async ({ page, request }) => {
@@ -274,7 +275,8 @@ test.describe("How it was done, and Could it be luck?", () => {
   });
 
   test("in a contrast theme the deals differ by more than their colour", async ({ page, request }) => {
-    await page.emulateMedia({ forcedColors: "active" });
+    // With less motion the dots are there at once, so none is changed for another while it is looked at.
+    await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
     const to = await put(request);
     await open(page, to("pairs"));
     await luck(page).click();
@@ -284,7 +286,8 @@ test.describe("How it was done, and Could it be luck?", () => {
     expect(await look("dark")).toEqual([false, true]);
   });
 
-  for (const { id } of NEW_THEMES)
+  for (const theme of NEW_THEMES) {
+    const { id } = theme, first = stagesOf(staged[GROUPS]!, WIDTHS, lookOf(theme))[0]!.says;
     test(`${id}: both can be read, by eye and by a screen reader`, async ({ page, request }) => {
       const to = await put(request, id);
       for (const width of [1280, 390]) {
@@ -295,7 +298,8 @@ test.describe("How it was done, and Could it be luck?", () => {
         };
         await clean("at rest");
         await how(page).click();
-        await expect(line(page)).toHaveText(HOW[0]!.says);
+        // In the look's own word for a mark: "one dot each", "one circle each".
+        await expect(line(page)).toHaveText(first);
         await bar(page).getByRole("button", { name: "Next" }).click();
         await page.waitForTimeout(700);
         await clean("the stages");
@@ -307,6 +311,7 @@ test.describe("How it was done, and Could it be luck?", () => {
         expect(await nothingPastTheEdge(page)).toBe(true);
       }
     });
+  }
 
   test("a page loads next to nothing for them before a press, and a page with no graph nothing", async ({ page, request }) => {
     const to = await put(request, "exhbt2", { ...DOCS, plain: project({ ...sectionOf("08"), recipe: undefined }) });
@@ -319,7 +324,10 @@ test.describe("How it was done, and Could it be luck?", () => {
     const come = asked.slice(before);
     expect(come.length, "a script comes, and only now").toBeGreaterThan(0);
     // On a finished build, what a press costs: the bar, the pile and the sums, zipped as they are sent.
-    if (process.env.E2E_BUILT) expect((await Promise.all(come.map(async (r) => gzipSync(await r.body()).length))).reduce((a, b) => a + b)).toBeLessThanOrEqual(6 * 1024);
+    if (process.env.E2E_BUILT) {
+      const sizes = await Promise.all(come.map(async (r) => gzipSync(await r.body()).length));
+      expect(sizes.reduce((a, b) => a + b), come.map((r, i) => `${new URL(r.url()).pathname.split("/").at(-1)} ${sizes[i]}`).join(", ")).toBeLessThanOrEqual(6 * 1024);
+    }
     // Both are in it, so the other button asks for nothing.
     const now = asked.length;
     await bar(page).getByRole("button", { name: "Close" }).click();
