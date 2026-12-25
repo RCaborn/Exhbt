@@ -645,9 +645,9 @@ ISL .   .   .   NOR SWE FIN .   .   .   .
 .   .   .   .   .   .   EST .   .   .   .
 .   IRL GBR .   DNK .   LVA RUS .   .   .
 .   .   .   NLD DEU POL LTU BLR .   .   .
-.   .   .   BEL CZE SVK UKR .   .   .   .
-.   .   FRA LUX AUT HUN ROU MDA .   .   .
-.   AND CHE LIE SVN HRV SRB BGR .   GEO .
+.   .   LUX BEL CZE SVK UKR .   .   .   .
+.   .   FRA CHE AUT HUN ROU MDA .   .   .
+.   AND .   LIE SVN HRV SRB BGR .   GEO .
 PRT ESP MCO ITA SMR BIH XKX MKD TUR ARM AZE
 .   .   .   VAT .   MNE ALB GRC .   .   .
 .   .   .   MLT .   .   .   .   CYP .   .`;
@@ -656,9 +656,9 @@ const WORLD = `
 .   .   .   .   .   .   .   .   .   .   .   .   .   .   EST .   .   .   .   .   .   .   .   .   .   .   .   .   .
 .   .   .   .   .   .   .   .   .   IRL GBR .   DNK .   LVA .   .   .   .   .   .   .   .   .   .   .   .   .   .
 .   .   .   .   .   .   .   .   .   .   .   NLD DEU POL LTU BLR .   .   .   .   .   .   .   .   .   .   .   .   .
-.   .   CAN .   .   .   .   .   .   .   .   BEL CZE SVK UKR RUS .   .   .   .   .   .   .   .   .   .   .   .   .
-.   .   USA .   .   .   .   .   .   .   FRA LUX AUT HUN ROU MDA .   .   .   .   .   .   .   .   .   .   .   .   .
-.   .   MEX .   BHS .   .   .   .   AND CHE LIE SVN HRV SRB BGR .   GEO KAZ UZB KGZ MNG PRK .   .   .   .   .   .
+.   .   CAN .   .   .   .   .   .   .   LUX BEL CZE SVK UKR RUS .   .   .   .   .   .   .   .   .   .   .   .   .
+.   .   USA .   .   .   .   .   .   .   FRA CHE AUT HUN ROU MDA .   .   .   .   .   .   .   .   .   .   .   .   .
+.   .   MEX .   BHS .   .   .   .   AND .   LIE SVN HRV SRB BGR .   GEO KAZ UZB KGZ MNG PRK .   .   .   .   .   .
 .   .   GTM BLZ CUB HTI DOM .   PRT ESP MCO ITA SMR BIH XKX MKD TUR ARM AZE TKM TJK CHN KOR JPN .   .   .   .   .
 .   .   SLV HND JAM .   KNA ATG .   .   .   VAT .   MNE ALB GRC CYP SYR IRQ IRN AFG NPL BTN TWN .   .   .   .   .
 .   .   .   NIC .   .   DMA LCA .   .   .   .   MLT .   .   .   LBN JOR KWT .   PAK IND BGD MMR LAO VNM .   .   .

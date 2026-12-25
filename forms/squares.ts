@@ -1,4 +1,5 @@
 import { answers, cap, fine, fitRows, inside, list, low, number, plural, r1, say, set, titleOf, under, word } from "./kit";
+import { LOSS } from "./ground";
 import type { Line } from "../draw/scene";
 import type { Form, Graph, Mark, Scene, Shade, Vouched } from "./types";
 
@@ -70,7 +71,7 @@ function laid(f: Fill & { how: "dots" }, b: { w: number; h: number }, head: numb
 type Item = { big: string; text: string; shade: "strong" | "soft" | "ring" };
 /** What stands beside the map in large figures: what the groups the title compares come to, or the place it names and the one at the other end. */
 export const finding = once((g: Graph): { over: string; items: Item[]; places: number[] } => {
-  const K = known(g), G = groupsOf(g), L = lead(g), hot = named(g), over = `${cap(measured(g))}${set(g, "when", "") ? `, ${set(g, "when", "")}` : ""}`, picked = K.filter((q) => hot.includes(q.i));
+  const K = known(g), G = groupsOf(g), L = lead(g), hot = named(g), over = `${L.length && !per(g) && !/\b(?:average|mean|median)\b/i.test(measured(g)) ? `Average ${low(measured(g))}` : cap(measured(g))}${set(g, "when", "") ? `, ${set(g, "when", "")}` : ""}`, picked = K.filter((q) => hot.includes(q.i));
   if (L.length) {
     const rest = G.filter((n) => !L.includes(n)), of = (n: string) => K.filter((q) => q.group === n), items: Item[] = L.slice(0, 2).map((n) => ({ big: told(g, together(g, of(n))), text: inside(n), shade: "strong" }));
     if (rest.length === 1) items.push({ big: told(g, together(g, of(rest[0]!))), text: inside(rest[0]!), shade: "soft" }); else if (rest.length && L.length < 2) items.push({ big: told(g, together(g, K.filter((q) => q.group && !L.includes(q.group)))), text: "everywhere else", shade: "soft" });
@@ -78,7 +79,7 @@ export const finding = once((g: Graph): { over: string; items: Item[]; places: n
     if (items.length < 3 && picked.length) items.push({ big: told(g, picked[0]!.v), text: picked[0]!.name, shade: "ring" }); return { over, items, places: picked.slice(0, 1).map((q) => q.i) };
   }
   const n = few(g), share = n ? shareOf(g, n) : null; if (n) { const T = topOnes(g, n); return { over, items: [{ big: share === null ? told(g, together(g, T)) : `${number(share, 0)}%`, text: share === null ? `average of the dark ${many1(g)}` : `in the dark ${many1(g)}`, shade: "strong" }, { big: told(g, T[0]!.v), text: T[0]!.name, shade: "strong" }], places: T.map((q) => q.i) }; }
-  const by = [...K].sort((a, b) => b.v - a.v), top = by[0]!, foot = by.at(-1)!, one = picked.length ? picked.slice(0, 2) : [fewest(titleOf(g)) ? foot : top], items: Item[] = one.map((q) => ({ big: told(g, q.v), text: q.name, shade: "strong" })), other = one.length > 1 ? null : one[0]!.i === top.i ? foot : top; if (other) items.push({ big: told(g, other.v), text: other.name, shade: "soft" });
+  const by = [...K].sort((a, b) => b.v - a.v), top = by[0]!, foot = by.at(-1)!, one = picked.length ? picked.slice(0, 2) : [lowEnd(g, titleOf(g)) ? foot : top], items: Item[] = one.map((q) => ({ big: told(g, q.v), text: q.name, shade: "strong" })), other = one.length > 1 ? null : one[0]!.i === top.i ? foot : top; if (other) items.push({ big: told(g, other.v), text: other.name, shade: "soft" });
   return { over, items, places: [...one, ...(other ? [other] : [])].map((q) => q.i) };
 });
 /** "Three boroughs", "a handful of boroughs": how many places a title that names none of them speaks of, all at the top. */
@@ -86,6 +87,8 @@ export const few = once((g: Graph): number => { const t = titleOf(g).toLowerCase
 const topOnes = (g: Graph, n: number): Known[] => [...known(g)].sort((a, b) => b.v - a.v).slice(0, n);
 /** The share of everything counted that is in the so many places with the most. Null where the numbers don't add up to anything. */
 const shareOf = (g: Graph, n: number): number | null => { const k = per(g); if (!k && !set(g, "adds", false)) return null; const of = (q: Known) => (k ? q.n! : q.v), all = known(g).reduce((a, q) => a + of(q), 0); return all ? (topOnes(g, n).reduce((a, q) => a + of(q), 0) / all) * 100 : null; };
+/** "Shrank the most" is the lowest number, where there are numbers under nought. */
+export const lowEnd = (g: Graph, t: string): boolean => fewest(t) || known(g).some((q) => q.v < 0) && LOSS.test(t);
 export const fewest = (t: string): boolean => /\b(?:fewest|lowest|least|smallest|worst off|shortest|bottom)\b/i.test(t) && !/\b(?:most|highest|largest|top|longest)\b/i.test(t);
 /** "Fountains mapped" is fountains, once it is said of so many people. */
 const thing = (g: Graph): string => { const n = g.name(per(g) ? "n" : "v"), m = /^(?:number of |no\.? of |total )?([a-z][a-z -]*s) (?:mapped|counted|recorded|reported|found|seen|open|built|registered)$|^(?:number of |no\.? of |total )([a-z][a-z -]*s)$/i.exec(n); return m ? cap(m[1] ?? m[2]!) : n; };
@@ -167,7 +170,7 @@ const dps = (v: number) => (v >= 1 ? 0 : Math.ceil(-Math.log10(v))), singular = 
 /** Code's own title about the place at one end: what it had most of, with its number. */
 export function ownSquares(g: Graph): string {
   const by = [...known(g)].sort((a, b) => b.v - a.v), top = by[0]!, L = lead(g), n = thing(g), k = per(g), things = /[^s]s$/i.test(n) && (k || set(g, "adds", false)); if (L.length === 1) { const rest = known(g).filter((q) => q.group && q.group !== L[0]), a = together(g, known(g).filter((q) => q.group === L[0])); if (rest.length) return `${L[0]} came to ${told(g, a)}, against ${told(g, together(g, rest))} elsewhere`; }
-  const long = things ? `${top.name} had the most ${low(n)}, ${told(g, top.v)}${k ? ` per ${k === 1 ? "person" : `${number(k)} people`}` : ""}` : `${top.name} had the highest ${low(n)}, ${told(g, top.v)}`; return long.split(/\s+/).length <= 12 ? long : `${top.name} was highest, at ${told(g, top.v)}`;
+  const long = /\d/.test(n) ? `${top.name} was highest, at ${told(g, top.v)}` : things ? `${top.name} had the most ${low(n)}, ${told(g, top.v)}${k ? ` per ${k === 1 ? "person" : `${number(k)} people`}` : ""}` : `${top.name} had the highest ${low(n)}, ${told(g, top.v)}`; return long.split(/\s+/).length <= 12 ? long : `${top.name} was highest, at ${told(g, top.v)}`;
 }
 const more = (g: Graph): string => { const m = low(measured(g)); return /^(?:number of |rate|share|percentage|average|median|mean)/.test(m) || !/s(?: |$)/.test(m) ? `a higher ${m.replace(/^the /, "")}` : `more ${m}`; };
 export function factsSquares(g: Graph): Vouched[] {
@@ -175,8 +178,9 @@ export function factsSquares(g: Graph): Vouched[] {
   const come = new Map(G.map((n) => [n, together(g, K.filter((q) => q.group === n))])); if (G.length < 13) for (const n of G) out.push({ key: `group:${n}`, value: come.get(n)!, dp, unit, says: `${what} ${n}${k ? "" : " average"}` }); 
   if (L.length === 1 && G.length > 2) out.push({ key: "rest", value: together(g, K.filter((q) => q.group && q.group !== L[0])), dp, unit, says: `${what} everywhere else, the rest, elsewhere` });
   if (G.length > 1 && G.length < 13) for (const a of L.length ? L : G) for (const b of G) if (a !== b && come.get(b)! > 0 && come.get(a)! > 0) { const x = come.get(a)! / come.get(b)!; out.push({ key: `times:${a}/${b}`, value: x, dp: 2, says: `times as many as ${a} ${b}` }, { key: `more:${a}/${b}`, value: Math.abs(come.get(a)! - come.get(b)!), dp, unit, says: `${x > 1 ? "more higher above" : "fewer lower below"} than gap difference ${a} ${b}` }, { key: `percent:${a}/${b}`, value: Math.abs(x - 1) * 100, dp: 0, unit: "%", says: `${x > 1 ? "more higher" : "fewer lower less"} than ${a} ${b}` }); }
-  order.forEach((q) => out.push({ key: `at:${q.name}`, value: q.v, dp, unit, says: `${what} ${q.name}${q.i === by[0]!.i ? " most highest top" : q.i === by.at(-1)!.i ? " fewest lowest least" : ""}` }));
+  order.forEach((q) => out.push({ key: `at:${q.name}`, value: q.v, dp, unit, says: `${what} ${q.name}${q.v === by[0]!.v ? " most highest top" : q.v === by.at(-1)!.v ? " fewest lowest least" : ""}` }));
   if (shareOf(g, 1) !== null) for (let n = 2; n <= Math.min(10, K.length / 2); n++) out.push({ key: `top:${n}`, value: shareOf(g, n)!, dp: 0, unit: "%", says: `of all in the ${n} ${many} with the most together` });
+  for (const q of K) if (q.v < 0) out.push({ key: `fall:${q.name}`, value: -q.v, dp, unit, says: `${what} ${q.name} shrank fell lost dropped by${q.i === by.at(-1)!.i ? " most" : ""}` });
   if (by.length > 1 && by.at(-1)!.v > 0) out.push({ key: "span", value: by[0]!.v / by.at(-1)!.v, dp: 1, says: `times as many most fewest highest lowest ${by[0]!.name} ${by.at(-1)!.name}` });
   if (k) order.forEach((q) => out.push({ key: `n:${q.name}`, value: q.n!, dp: 0, says: `${low(g.name("n"))} counted in ${q.name}` }, { key: `people:${q.name}`, value: q.people!, dp: 0, says: `people residents population live in ${q.name}` })); if (k || set(g, "adds", false)) out.push({ key: "sum", value: squares(g).reduce((a, q) => a + (k ? (q.v === null ? 0 : q.n!) : q.v ?? 0), 0), dp: k ? 0 : dp, unit, says: `${low(g.name(k ? "n" : "v"))} in all altogether total` });
   const all = together(g, K); out.push({ key: "all", value: all, dp, unit, says: `${what} average overall whole ${set(g, "of", "")}` }, { key: "over", value: K.filter((q) => q.v > all).length, dp: 0, of: K.length, says: `${many} above over higher than average` }, { key: "places", value: K.length, dp: 0, says: `${many} in all every` }); if (k) out.push({ key: "per", value: k, dp: 0, says: "for every people residents per" });
