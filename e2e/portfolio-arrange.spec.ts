@@ -460,12 +460,17 @@ test.describe("Exhbt tiles", () => {
   });
 
   test("over a paid plan's limit, the extra exhbt is an owner-only tile with its chip, after the work and before the Add tile", async ({ page }) => {
-    const seeded = await openEditor(page, fresh(fullFixture("pp-full", null, "premium"), "overlimit"));
+    const f = fresh(fullFixture("pp-full", null, "premium"), "overlimit");
+    const seeded = await openEditor(page, f);
     const over = page.locator(`${READY} [data-section="work"] [data-owner="owner-only"][data-why="over-limit"]`);
     await expect(over).toHaveCount(1);
     await expect(over).toContainText("Over your plan's limit");
+    // Its own link is closed as well, so nobody is told it still opens.
+    await expect(over).toContainText("Your plan shows fewer, so its link doesn't open. Nothing is deleted.");
     const id = await over.getAttribute("data-tile");
     expect(Object.values(seeded.ids)).toContain(id);
+    const slug = f.exhbts.find((e) => seeded.ids[e.key] === id)!.slug;
+    expect((await page.request.get(`/p/${seeded.username}/${slug}`)).status(), slug).toBe(404);
     expect(await workIds(page)).not.toContain(id);
     await expect(over.getByRole("link", { name: "Open" })).toHaveAttribute("href", `/exhbts/${id}/edit`);
     await expect(over.getByRole("button")).toHaveCount(0);

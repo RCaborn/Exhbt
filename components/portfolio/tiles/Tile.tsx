@@ -50,7 +50,7 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
             </>
           ) : (
             <span className="hg-t">
-              <Kept words={work.result || work.title} />
+              <Kept words={parts.head} />
             </span>
           )}
         </Go>

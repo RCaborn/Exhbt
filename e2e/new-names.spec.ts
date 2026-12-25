@@ -50,6 +50,7 @@ test("the note is there as the page loads, moves nothing, gives way to the steps
   await waitReady(page);
   await settle(page);
   await expect(note(page)).toBeVisible();
+  await expect(note(page)).toContainText("Your links still work.");
   await expect(steps(page)).toHaveCount(0);
   expect(await top(page)).toBe(before);
   await expect(page).toHaveTitle(/./);

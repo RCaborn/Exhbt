@@ -9,7 +9,7 @@ import { CONTACT_EMAIL, contactMailto } from "@/lib/business";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { Page, PageSection } from "@/components/ui/Page";
-import { PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
+import { ENTITLEMENTS, PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
 import { referralLink, referralsLive } from "@/lib/referrals";
 import { getPlan } from "@/lib/plan";
 import { CopyLink } from "@/components/ui/CopyLink";
@@ -62,11 +62,21 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           {/* The address stands alone, so it is a card that lies in the page: an Astryx Card, with the satin finish (decision 0034). */}
           <Card padding={5}>
             <p className="break-all">
-              <a href={portfolioHref(username, host)} className="link font-semibold">{portfolioHost(username)}</a>
+              {ENTITLEMENTS[plan].publicPortfolio ? (
+                <a href={portfolioHref(username, host)} className="link font-semibold">{portfolioHost(username)}</a>
+              ) : (
+                <span className="font-semibold">{portfolioHost(username)}</span>
+              )}
             </p>
-            <div className="mt-3">
-              <CopyLink href={portfolioHref(username, host)} size="sm" />
-            </div>
+            {ENTITLEMENTS[plan].publicPortfolio ? (
+              <div className="mt-3">
+                <CopyLink href={portfolioHref(username, host)} size="sm" />
+              </div>
+            ) : (
+              <p className="mt-3 text-graphite" data-kept-address="">
+                It&rsquo;s reserved for you. Visitors see &ldquo;not found&rdquo; there until you&rsquo;re on {PLAN_NAMES.premium} with a project published.
+              </p>
+            )}
           </Card>
         </PageSection>
       )}
@@ -132,6 +142,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <p>
           This removes your account, your CV text, your roadmaps, your exhbt, your projects and every file you uploaded straight away. It cannot be undone.
           If you pay for a plan, deleting your account cancels it first, so it won&rsquo;t renew.
+          {username && <> Someone else can then take the address {portfolioHost(username)}.</>}
         </p>
         <DeleteAccountForm />
       </PageSection>

@@ -3,12 +3,16 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { sign } from "../lib/signed";
 import { PASS_SECONDS, startPass, TRY_PARTS, TRY_START_COOKIE } from "../lib/try-first";
+import { AS_IT_WAS } from "./as-it-was";
 import { buildAhead, uniqueEmail } from "./helpers";
+
+// An admin's pass matters only while the start is off for everyone (decision 0054).
+test.use({ storageState: AS_IT_WAS });
 
 /*
  * Trying a new part first (decision 0054): an admin opens the start for their own browser at /admin/try while it is off
  * for everyone, then uses it logged out, as a new student would. The pass itself is e2e/try-first-rules.spec.ts. /dev/admin
- * stands in for the role, as in e2e/admin.spec.ts. The test server has no EXHBT_START, so the start is off.
+ * stands in for the role, as in e2e/admin.spec.ts. The start is off here (as-it-was.ts).
  */
 
 const admin = async (page: Page, on = true) => expect((await page.request.get(`/dev/admin?role=${on ? "admin" : "user"}`)).status()).toBe(200);
@@ -186,12 +190,13 @@ test("once everyone has it the page says so, and has no button", async ({ page }
   await expect(row.getByText("On for everyone", { exact: true })).toBeVisible();
   await expect(row.getByRole("button")).toHaveCount(0);
   await expect(row.getByRole("link", { name: "Open the start" })).toBeVisible();
-  // The other parts are still only theirs, until everyone has every one.
-  await expect(page.getByText("Only you see these")).toBeVisible();
+  // The other parts are still only theirs, until everyone has every one, and come before the one everyone has.
+  await expect(page.getByText("Only you see a part you turn on here, in this browser.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2 }).last()).toHaveText("The new start");
   for (const part of ["themes?set=on", "folder?set=on", "pages?set=story.tiles.graphs", "home?switch=on"]) await page.request.get(`/dev/${part}`, { maxRedirects: 0 });
   await page.goto("/admin/try");
   await expect(page.getByText("On for everyone", { exact: true })).toHaveCount(TRY_PARTS.length);
-  await expect(page.getByText("Only you see these")).toHaveCount(0);
+  await expect(page.getByText(/^Only you see/)).toHaveCount(0);
   await expect(page.locator("#main").getByRole("button")).toHaveCount(0);
 });
 

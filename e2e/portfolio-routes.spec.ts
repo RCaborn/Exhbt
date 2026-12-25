@@ -1,3 +1,4 @@
+import { asItWas } from "./as-it-was";
 import { expect, test, type Page } from "./editor-test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { openBankingDoc } from "../lib/exhbt/sample";
@@ -208,9 +209,9 @@ test.describe("redirects and back links", () => {
       await expect(nav.getByRole("link")).toHaveText(at ? ["Your exhbt", "Billing"] : ["Your exhbt", "Projects", "Roadmaps", "Billing"]);
       if (at) await expect(nav.getByRole("link", { name: "Your exhbt" })).toHaveAttribute("href", "/portfolio");
 
-      // Billing, after a payment.
+      // Billing, after a payment. They have an address already, so they aren't asked to choose one (phase2-billing.spec.ts has somebody with none).
       await page.goto("/account/billing?status=success");
-      await expect(page.getByRole("status").filter({ hasText: "You're on Premium. Next: choose your address, then publish." })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "You're on Premium. Next: publish your projects." })).toBeVisible();
       await expect(page.getByRole("link", { name: "Back to your exhbt" })).toHaveCount(at ? 1 : 0);
       if (at) await expect(page.getByRole("link", { name: "Back to your exhbt" })).toHaveAttribute("href", "/portfolio");
       await page.goto("/account/billing");
@@ -251,6 +252,7 @@ test.describe("redirects and back links", () => {
   }
 
   test("page: a job link's own page links back to the Job links menu", async ({ page }) => {
+    await asItWas(page);
     test.slow();
     await kind(page, "page");
     await signInAs(page, unique("jlb"), "max", "/job-links/new", 2);

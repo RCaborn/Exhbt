@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { ALL_THEMES, PORTFOLIO_THEMES } from "../lib/portfolio-themes";
+import { asItWas } from "./as-it-was";
 import { BASE_LOOKS, BUILDER_LOOK_CARDS, LOOK_IDS, PORTFOLIO_PAGES, type PortfolioFixture } from "./fixtures/portfolio-pages";
 
 /*
@@ -221,6 +222,7 @@ test.describe("The portfolio parity gate", () => {
 
   for (const t of targets) {
     test(t.name, async ({ page, request, baseURL }) => {
+      await asItWas(page);
       test.setTimeout(180_000);
       // A 500 while the dev server compiles is tried again, as in go().
       for (let tries = 1; t.seed; tries++) {

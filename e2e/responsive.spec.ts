@@ -1,9 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
+import { asItWas } from "./as-it-was";
 import { fullFixture } from "./fixtures/portfolio-pages";
 import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 
 /** Runs in both the desktop and mobile projects (see playwright.config.ts). */
 test("home: the exhbt button is fully visible without scrolling", async ({ page }) => {
+  await asItWas(page);
   await page.goto("/");
   const form = page.getByRole("button", { name: "Build your exhbt" });
   await expect(form).toBeVisible();

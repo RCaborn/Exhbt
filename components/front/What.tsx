@@ -72,7 +72,7 @@ export function What({ told = frontStory() }: { told?: boolean }) {
         <h2 id="drafted" className="front-h2">
           Drafted from your own file.
         </h2>
-        <div className="front-pair">
+        <div className="front-pair" data-nosnippet="">
           <Report />
           <StoryPlace told={told} whole heading="h3" marked={LAG} />
           <div className="front-thread" aria-hidden>

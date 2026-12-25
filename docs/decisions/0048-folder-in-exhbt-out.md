@@ -1,4 +1,4 @@
-Status: proposed. Built behind a switch that is off. Turning it on is Rory and Alex's decision.
+Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". What was still open then is under "What waits".
 Date: 23 Dec 2026
 Amends: 0026 (its "The numbers to check") and 0028 (a flowchart's step can be marked as the person's own). Uses the names in 0044.
 
@@ -22,7 +22,7 @@ Most students keep a folder for each module, with six versions of the same repor
 
 ## The switch has three places
 
-`EXHBT_FOLDER` is a runtime variable on the Worker, never in `wrangler.jsonc`, whose variables every deploy resets. The rule is `lib/folder/switch.ts`.
+`EXHBT_FOLDER` is a runtime variable on the Worker. On live it is `on`, from `vars` in `wrangler.jsonc`. The rule is `lib/folder/switch.ts`.
 
 - **Not set, or anything but the two words below.** Nothing anyone sees changes. Three mends to the draft route are live for everyone: one draft at a time for each person, a limit of two minutes for the AI, and a reason on every refusal. A repeated request finds its first draft only where the start or the folder is open. A number written without its nought (.62) is now read as 0.62 in every draft, where it was read as 62.
 - **`quiet`.** `/exhbts/new?start=folder` works for anyone who has the address, and nothing links to it. Its drafts follow the new rules, and the privacy page says what the page reads, sends and keeps.
@@ -72,11 +72,11 @@ Not tried: a real phone, Windows, Safari itself (its engine passes the tests), a
 
 ## What waits
 
-Before it is on:
-- **What a folder gives someone on Free.** With payments closed nearly everyone is on Free. As its figures stand, this would show people several projects and draft few of them or none. A founder's to decide.
-- A founder agrees that every number has to be ticked before publishing, and that employers see "Mine".
-- A founder and a solicitor read the privacy page's new lines. `LEGAL_UPDATED.privacy` in `lib/legal.ts` moves to the day the switch first moves.
+Still open when it went on:
+- **What a folder gives someone on Free.** With payments closed nearly everyone is on Free. As its figures stand, this shows people several projects and drafts few of them or none. Rory has said yes to Free drafting several in private (23 Dec). That waits for Alex.
+- Alex hasn't been asked whether every number should be ticked before publishing, or whether employers should see "Mine".
+- No solicitor has read the privacy page's new lines.
 - A short data protection assessment, and a line in a record of processing. A folder of group work holds other people's names.
-- Someone runs it on the preview site with a real folder and a real phone.
+- Nobody has tried it with a real student's folder or a real phone.
 
 Later: an unfinished project's graph drawn hollow and its numbers boxed on the tile, as the picture has them, once the new graphs are in. Dates from inside Word and PowerPoint files, zip files, pictures and scans, and carrying on after the page is closed.

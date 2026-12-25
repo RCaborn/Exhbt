@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { z } from "zod/v4";
-import { DraftSchema, repairDraft, toChart, type DraftChart } from "../lib/ai/draft-answer";
+import { DraftSchema, repairDraft, toChart, toDoc, type DraftChart } from "../lib/ai/draft-answer";
 import { repairIdeas, repairPick, repairRoadmap, repairSwap } from "../lib/ai/repair";
 import { ProjectSchema, RoadmapModelSchema } from "../lib/ai/schemas";
 import { FIGURE_KINDS } from "../lib/exhbt/blocks";
@@ -77,6 +77,26 @@ test.describe("The draft's answer, repaired", () => {
     const fixed = repairDraft(raw) as { charts: DraftChart[] };
     expect(fixed.charts.map((c) => c.kind)).toEqual(["bar"]);
     expect(DraftSchema.safeParse(fixed).success).toBe(true);
+  });
+
+  test("a field left empty with only marks in it is empty, and one with a word or a figure is left alone", () => {
+    const fixed = repairDraft(draft({ aim: '""', conclusion: " \u201c\u201d " })) as { aim: string; conclusion: string };
+    expect([fixed.aim, fixed.conclusion]).toEqual(["", ""]);
+    const kept = repairDraft(draft({ aim: '"Does it hold?"', conclusion: "42" })) as { aim: string; conclusion: string };
+    expect([kept.aim, kept.conclusion]).toEqual(['"Does it hold?"', "42"]);
+  });
+
+  test("a before-and-after graph keeps each of six things an audit measured, and no more than a graph holds", () => {
+    const rows = ["Name", "Target", "Intake", "Output", "Totals", "Balance", "Seventh"].map((label, i) => ({ label, values: [10 + i, 20 + i] }));
+    const made = toChart(chart({ kind: "beforeAfter", series: ["Audit 1", "Audit 2"], rows }));
+    expect(made).toMatchObject({ kind: "beforeAfter", beforeLabel: "Audit 1", afterLabel: "Audit 2" });
+    expect(made?.kind === "beforeAfter" && made.rows.map((r) => r.label)).toEqual(["Name", "Target", "Intake", "Output", "Totals", "Balance"]);
+  });
+
+  test("a step is a label, so a lone full stop at its end goes, and one that belongs to a word stays", () => {
+    const steps = ["Bare width fell from 3.58 m to 1.31 m.", "Tested leaf, stem, etc.", "Asked twice. Got one answer.", "Worked with Dr. A. Shah", "And then..."];
+    const doc = toDoc(DraftSchema.parse(draft({ flow: steps.map((step) => ({ step, detail: "" })) })), "");
+    expect(doc.flow.map((s) => s.step)).toEqual(["Bare width fell from 3.58 m to 1.31 m", ...steps.slice(1)]);
   });
 
   test("toChart returns no graph, rather than throwing, for a kind it doesn't know", () => {

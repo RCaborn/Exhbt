@@ -6,6 +6,8 @@ import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
 import { portfolioUrl } from "@/lib/hosts";
 import { pickableExhbts } from "@/lib/job-links";
+import { JOB_LINK_CLOSED, jobLinkState } from "@/lib/link-rules";
+import { tilesHere } from "@/lib/pages-here-server";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
 import { getStore, type JobLink } from "@/lib/store";
 import { UpgradeNote } from "../job-links/UpgradeNote";
@@ -43,7 +45,7 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
         </div>
 
         {!e.jobLinks ? (
-          <UpgradeNote username={profile.username} reason={room.ok ? "" : room.reason} upgradeTo={room.ok ? undefined : room.upgradeTo} />
+          <UpgradeNote username={profile.username} reason={room.ok ? "" : room.reason} upgradeTo={room.ok ? undefined : room.upgradeTo} tiles={await tilesHere()} />
         ) : (
           // A card that lies in the page, as each link below is: the satin finish (decision 0034).
           <div className="mt-8 rounded-[20px] border border-line bg-surface p-5 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-6">
@@ -79,11 +81,12 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
               return (
                 <li key={l.id} className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
-                    <span className={l.status === "live" ? "chip" : "chip bg-mist text-graphite"}>{l.status === "live" ? "Live" : "Off"}</span>
+                    <span className={l.status === "live" && e.jobLinks ? "chip" : "chip bg-mist text-graphite"}>{jobLinkState(l.status === "live", e.jobLinks)}</span>
                     <Link href={`/job-links/${l.id}`} className="link mt-1.5 block font-semibold break-words">
                       {name}
                     </Link>
                     {profile.username && <span className="block font-mono text-sm break-all text-graphite">{portfolioUrl(profile.username, l.slug)}</span>}
+                    {!e.jobLinks && <span className="block text-sm text-graphite">{JOB_LINK_CLOSED}</span>}
                     <span className="text-sm text-graphite">
                       {l.viewCount === 1 ? "1 view" : `${l.viewCount.toLocaleString("en-GB")} views`}
                     </span>

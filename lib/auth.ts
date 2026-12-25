@@ -74,9 +74,9 @@ export async function confirmLinkFor(email: string, password: string, next: stri
  * Sends the "email me a link" sign-in email (the fallback beside the password). We build the link
  * ourselves (signInLinkFor) and send it through Resend, rather than Supabase's signInWithOtp: that one
  * is a PKCE link that only works in the browser that asked for it. Returns a dev-only link when
- * Supabase is not configured.
+ * Supabase is not configured. `start`: asked for at /build, whose answers are in one browser.
  */
-export async function sendMagicLink(email: string, next: string): Promise<{ devLink?: string }> {
+export async function sendMagicLink(email: string, next: string, { start = false } = {}): Promise<{ devLink?: string }> {
   if (isSupabaseConfigured()) {
     const origin = await siteOrigin();
     const { sendEmail } = await import("./email/send");
@@ -85,6 +85,7 @@ export async function sendMagicLink(email: string, next: string): Promise<{ devL
       signInUrl: await signInLinkFor(email, next, "login"),
       privacyUrl: `${origin}/legal/privacy`,
       logoUrl: `${origin}/brand/exhbt-mark.png`,
+      start,
     });
     await sendEmail({ to: email, ...content });
     return {};

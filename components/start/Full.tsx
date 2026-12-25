@@ -26,7 +26,7 @@ export function Full({ s, stage }: ScreenProps) {
 
   if (draft.why === "room") {
     return (
-      <Panel q={`You already have a project on ${plan}`} glass="solid" go="Open my exhbt" onNext={open} ways={[{ label: "Clear them", onClick: () => stage.leave("/portfolio", false) }]}>
+      <Panel q={`You already have ${s.who.projects > 1 ? `${s.who.projects} projects` : "a project"} on ${plan}`} glass="solid" go="Open my exhbt" onNext={open} ways={[{ label: "Clear them", onClick: () => stage.leave("/portfolio", false) }]}>
         <p className="start-hint">Your answers are still here.</p>
       </Panel>
     );

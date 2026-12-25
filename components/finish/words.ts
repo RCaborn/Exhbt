@@ -55,6 +55,8 @@ export type FreeFinish = {
   plan: string;
   /** An address as it would look, so "your address" means something to a person who has none. */
   exampleHost: string;
+  /** The address reserved for them, if they have one. */
+  host?: string;
   /** The one green button. Null while payments aren't open (lib/stripe.ts paymentsOpen): nothing to buy, so no price. */
   upgrade: { label: string; href: string } | null;
   /** The quiet second: back to the person's portfolio. The one button when there is no upgrade. */
@@ -85,11 +87,13 @@ export function freeFinish({
   upgradeHref = "/account/billing",
   page,
   paymentsOpen = true,
+  host,
 }: {
   portfolioHref: string;
   upgradeHref?: string;
   page?: ReactNode;
   paymentsOpen?: boolean;
+  host?: string;
 }): FreeFinish {
   const plan = PLAN_NAMES.premium;
   const price = priceEach("premium");
@@ -97,6 +101,7 @@ export function freeFinish({
     kind: "free",
     plan,
     exampleHost: portfolioHost("name"),
+    host,
     upgrade: paymentsOpen ? { label: `Upgrade to ${plan}${price ? ` (${price})` : ""}`, href: upgradeHref } : null,
     portfolioHref,
     page,

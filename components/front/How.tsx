@@ -35,7 +35,7 @@ const NOT_CHECKED = [
   "We don’t check who the author is. The name is the one the author gave us.",
   "Our AI may have drafted the words from the author’s files. The author confirms them.",
   // The page for a job is on sale or it isn't (lib/entitlements.ts), as on today's page.
-  ...(JOB_LINKS_LIVE ? ["On a page made for your job, our AI usually writes the line about fit. The author can remove the project but can’t reword the line."] : []),
+  ...(JOB_LINKS_LIVE ? ["On a page made for your job, our AI usually matches the projects to your advert. The author can remove a match but can’t reword it."] : []),
 ];
 
 /** How to read an exhbt (decision 0051): one project with a note beside each part, what the ticks mean and what we don't check. `told` is the switch, which only /dev/front/how says for itself. */
@@ -44,7 +44,7 @@ export function How({ told = frontStory() }: { told?: boolean }) {
     <div className="front-wrap front-page">
       <Title lines={["Read a project", "in a minute."]} />
       <p className="front-lead front-read-lead">Free, with no account.</p>
-      <div className="front-sheet front-read">
+      <div className="front-sheet front-read" data-nosnippet="">
         <StoryPlace told={told} whole heading="h2" notes={told ? NOTES : NOTES_NOW} />
       </div>
       <ExampleLine />
@@ -56,7 +56,7 @@ export function How({ told = frontStory() }: { told?: boolean }) {
         </h2>
         <dl className="front-ticks">
           {TICKS.map(({ name, means }) => (
-            <div key={name}>
+            <div key={name} data-nosnippet="">
               <dt>
                 <svg viewBox="0 0 22 22" aria-hidden focusable="false">
                   <circle cx="11" cy="11" r="11" />

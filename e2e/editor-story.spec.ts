@@ -16,7 +16,6 @@ import { boxes, coveredControls, differences, docNow, field, finger, focusedPath
 const PIXEL_7 = (({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }) => ({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }))(devices["Pixel 7"]);
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const STORY_ON = process.env.EXHBT_STORY === "on";
-const TILES_ON = process.env.EXHBT_TILES === "on";
 
 const BOXES: ExhbtDoc = {
   schemaVersion: SCHEMA_VERSION,
@@ -187,6 +186,32 @@ test.describe("In the editor on the page", () => {
     await turnTool(page, "Remove the turn").click();
     expect((await docNow(page)).flow).toEqual([STORY.flow[0], ...BOXES.flow.slice(1)]);
     await expect(opener(page, 1)).toBeFocused();
+  });
+
+  test("+ adds a step to a story: between two with the turn left on its own step, and before what was found at the end; Undo takes each away", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const id = await open(page, "stadd", STORY);
+    const add = (name: string) => page.locator(READY).getByRole("button", { name, exact: true });
+    const steps = async () => (await docNow(page)).flow.map((s) => s.step);
+    const were = await steps();
+    await list(page).hover();
+    await add("Add a box after box 1").click();
+    await expect(field(page, "flow.1.step")).toBeFocused();
+    await page.keyboard.type("Asked the till staff");
+    await expect.poll(steps).toEqual([were[0], "Asked the till staff", ...were.slice(1)]);
+    expect(await turns(page)).toEqual(["", "", "The till broke", "", ""]);
+    // The last box is still what was found, so the new end is a step of its own under it.
+    await add("Add a box at the end").click();
+    await expect(field(page, `flow.${were.length + 1}.step`)).toBeFocused();
+    await page.keyboard.type("Sales held steady");
+    await expect.poll(async () => (await steps()).at(-1)).toBe("Sales held steady");
+    await expect.poll(async () => (await steps()).length).toBe(were.length + 2);
+    await expect(add("Add a box at the end")).toHaveCount(0);
+    await waitSaved(page, id);
+    expect(publicDoc((await readStored(page, id)).working).flow.map((s) => s.step)).toEqual(await steps());
+    for (let left = 0; left < 8 && (await steps()).length > were.length; left++) await page.locator("#xe-undo").click();
+    expect(await steps()).toEqual(were);
+    expect(await turns(page)).toEqual(["", "The till broke", "", ""]);
   });
 
   test("a turn goes with its step when the step is dragged", async ({ page }) => {
@@ -388,7 +413,7 @@ test.describe("In the classic editor", () => {
   });
 });
 
-test("a draft tells a story, and has its tile's lines, only where each switch is on", async ({ page }) => {
+test("a draft tells a story only where the switch is on, and leaves the words on its tile to the person", async ({ page }) => {
   await page.goto(`/auth/dev?email=${freshName("stdraft")}@example.com&next=/exhbts`);
   const res = await page.request.post("/api/exhbts/draft", { data: { text: KNOWN_FILE } });
   expect(res.status(), await res.text()).toBe(200);
@@ -396,5 +421,5 @@ test("a draft tells a story, and has its tile's lines, only where each switch is
   expect(working.story).toBe(STORY_ON || undefined);
   expect(working.flow.some((s) => s.said ?? s.turn ?? s.turnSaid)).toBe(STORY_ON);
   if (STORY_ON) expect(working.flow.at(-2)).toMatchObject({ turn: "A clock-change bug" });
-  expect([working.result, working.line]).toEqual(TILES_ON ? ["Next-day error from 4.1% to 2.6%", "The same-day-last-week forecast was out by 5.4%"] : [undefined, undefined]);
+  expect([working.result, working.line]).toEqual([undefined, undefined]);
 });

@@ -132,8 +132,8 @@ async function confirmCheckout(sub: Stripe.Subscription, clientReferenceId: stri
 
 /**
  * Writes a subscription to our table and logs the change. Returns the user it was for, or null
- * when the event named no user or a price we don't sell. An event older than the stored one still
- * returns the user: the plan is already right, but a referral on the checkout still needs doing.
+ * when the event named no user or a price we don't sell. An event older than the stored one, or
+ * one for a subscription already cancelled, still returns the user: the plan is already right, but a referral on the checkout still needs doing.
  */
 async function save(sub: Stripe.Subscription, clientReferenceId: string | null, eventCreated: number, forceStatus?: string): Promise<string | null> {
   const userId = userOf(sub, clientReferenceId);
@@ -158,7 +158,7 @@ async function save(sub: Stripe.Subscription, clientReferenceId: string | null, 
   };
   const store = getStore();
   if (!(await store.upsertSubscription(record))) {
-    console.warn(`[stripe] event older than the one already applied, ignored`);
+    console.warn(`[stripe] event older than the one already applied, or for a cancelled subscription, ignored`);
     return userId;
   }
   await store.logEvent("subscription_changed", userId, { plan: record.plan, status: record.status });

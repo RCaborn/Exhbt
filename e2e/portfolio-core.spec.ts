@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { asItWas } from "./as-it-was";
 import { FULL, SPARSE, fullFixture, sparseFixture } from "./fixtures/portfolio-pages";
 import type { Page } from "@playwright/test";
 import { SKEW_MS, staleness } from "../components/portfolio-editor/pending";
@@ -322,6 +323,7 @@ test.describe("The crash fallback", () => {
 
   // One of the kit's late parts, cut off as the person leaves, fails the editor the same way (exhbt-editor/leaving.ts).
   test("a throw as the person leaves takes them nowhere else: the page they asked for comes, however late", async ({ page }) => {
+    await asItWas(page);
     const f = fresh(FULL, "crashl");
     await openEditor(page, f, { query: "?crash=change" });
     const navigated: string[] = [];

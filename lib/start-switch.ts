@@ -6,8 +6,8 @@
  *  - "off": /build and /api/build/* answer 404 and nothing else on the site changes. What anything but the two words
  *    below gives, and no variable at all.
  *  - "quiet": /build works for anyone who has its address. Nothing links to it. The privacy and cookie pages say what
- *    it keeps, and Free keeps one link.
- *  - "on": the same, and the ways in point at it (startWaysIn).
+ *    it keeps, and Free reserves one address (lib/link-rules.ts).
+ *  - "on": the same, and the ways in point at it (startWaysIn). On live since 24 Dec 2026, from wrangler.jsonc.
  */
 export type StartSwitch = "off" | "quiet" | "on";
 

@@ -49,7 +49,10 @@ export function Said({ graphs = frontGraphs(), told = frontStory() }: { graphs?:
         </div>
       </div>
       <h2 className="front-h2">An exhbt shows it.</h2>
-      {graphs ? <Winter days={days}>{story}</Winter> : story}
+      {/* No box of its own: the story and the week stand in the section's columns. */}
+      <div className="contents" data-nosnippet="">
+        {graphs ? <Winter days={days}>{story}</Winter> : story}
+      </div>
       <div className="front-said-fact">
         <ExampleLine />
       </div>

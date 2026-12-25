@@ -1,12 +1,13 @@
 import { z } from "zod/v4";
-import { formatLimits, LIMITS, SCHEMA_VERSION, withHighlight, wordCount, words, type ExhbtDoc, type FlowStep, type Section } from "@/lib/exhbt/blocks";
+import { formatLimits, LIMITS, SCHEMA_VERSION, withHighlight, words, type ExhbtDoc, type FlowStep, type Section } from "@/lib/exhbt/blocks";
 import { CLASSIC_FORMATS, FORMATS, isFormat } from "@/lib/exhbt/formats";
 import { CLASSIC_REASONS, LAYOUT_REASONS } from "@/lib/exhbt/drafted";
-import { CHART_KINDS, hasData, type Chart } from "@/lib/exhbt/charts";
+import { CHART_KINDS, hasData, namedIn, type Chart } from "@/lib/exhbt/charts";
 import { emphasisRuns, unmarked } from "@/lib/exhbt/emphasis";
 import { pullquoteFrom, referencesFrom, roleFrom, saidIn, sourcesFrom } from "@/lib/exhbt/references";
-import { claimSaid, sentenceSaid, turnSaid } from "@/lib/exhbt/said";
+import { sentenceSaid, turnSaid } from "@/lib/exhbt/said";
 import { draftTurn } from "@/lib/exhbt/story";
+import { fitted } from "./draft-fit";
 import { DRAFT_TARGETS, draftTargets } from "./draft-targets";
 
 /**
@@ -22,10 +23,9 @@ import { DRAFT_TARGETS, draftTargets } from "./draft-targets";
  *  - "seven": all seven (decision 0028), for a person whose editor is the new one. DraftSchemaSeven:
  *    the same and two more fields, `pullquote` and `myRole`: 41 fields.
  *
- * Either shape can also be asked for two things, each behind its own switch and each with no nullable field:
- *  - a story (decision 0053): `said` on each step, `turn` and `turnSaid`: 3 fields;
- *  - a tile's words (decision 0050): `result` and `line`: 2 fields.
- * With both that is 44 fields and 46, under the 48 the API accepted on 23 Nov 2026 with room for four more strings.
+ * Either shape can also be asked for a story (decision 0053), behind its own switch and with no nullable field: `said` on
+ * each step, `turn` and `turnSaid`, 3 fields. That is 42 fields and 44, under the 48 the API accepted on 23 Nov 2026 with
+ * room for four more strings.
  *
  * A graph as the model writes it: one flat shape for every kind, turned into the stored kind by
  * toChart. Unused fields are empty strings, empty lists or false.
@@ -105,8 +105,8 @@ export const DraftSchemaSeven = z.object({
   numbers: numbersField,
 });
 
-/** What a draft is also asked for: a story, behind EXHBT_STORY, and a tile's words, behind EXHBT_TILES. */
-export type DraftExtras = { story?: boolean; tiles?: boolean };
+/** What a draft is also asked for: a story, behind EXHBT_STORY. A tile takes its words from the project itself (lib/tiles/tile.ts). */
+export type DraftExtras = { story?: boolean };
 
 const storyFields = {
   /** What changed the work, in a few of the person's own words, and the sentence they came from. "" for none. */
@@ -114,21 +114,14 @@ const storyFields = {
   turnSaid: z.string(),
 };
 const StoryStep = z.object({ step: z.string(), detail: z.string(), /** The person's own sentence about the step. "" for none. */ said: z.string() });
-const tileFields = {
-  /** The result in a few of the person's own words, and a line under it. "" for none. */
-  result: z.string(),
-  line: z.string(),
-};
 
-/** A draft's answer, whichever shape it came in: the seven-layout fields are absent from a three-layout answer, and a story's and a tile's from one that wasn't asked for them. */
+/** A draft's answer, whichever shape it came in: the seven-layout fields are absent from a three-layout answer, and a story's from one that wasn't asked for them. */
 export type Draft = Omit<z.infer<typeof DraftSchemaSeven>, "pullquote" | "myRole" | "flow"> & {
   pullquote?: string;
   myRole?: string;
   flow: { step: string; detail: string; said?: string }[];
   turn?: string;
   turnSaid?: string;
-  result?: string;
-  line?: string;
 };
 
 /**
@@ -137,10 +130,9 @@ export type Draft = Omit<z.infer<typeof DraftSchemaSeven>, "pullquote" | "myRole
  */
 export function draftSchema(layouts: DraftLayouts, extras: DraftExtras = {}): z.ZodType<Draft> {
   const base = layouts === "seven" ? DraftSchemaSeven : DraftSchema;
-  if (!extras.story && !extras.tiles) return base;
+  if (!extras.story) return base;
   const { numbers, ...shape } = base.shape;
-  const more: z.ZodRawShape = { ...(extras.story ? { flow: z.array(StoryStep), ...storyFields } : {}), ...(extras.tiles ? tileFields : {}) };
-  return z.object({ ...shape, ...more, numbers }) as unknown as z.ZodType<Draft>;
+  return z.object({ ...shape, flow: z.array(StoryStep), ...storyFields, numbers }) as unknown as z.ZodType<Draft>;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -157,7 +149,7 @@ const CHOICES: Record<DraftLayouts, { formats: readonly string[]; reasons: reado
  * or missing reason for the layout becomes "default", which says no reason at all (checkedReason does
  * the same to a reason the draft doesn't bear out), and a graph of an unknown kind is dropped. In a
  * seven-layout answer a pull quote or a role that is missing or isn't text becomes "", which is none,
- * and so does anything missing of a story or a tile's words where they were asked for.
+ * and so does anything missing of a story where it was asked for.
  * Anything else that's wrong is left for the schema to reject.
  *
  * The caps on what the new layouts add are toDoc's, as every list's are: a pull quote over its words
@@ -171,8 +163,10 @@ export function repairDraft(raw: unknown, layouts: DraftLayouts = "three", extra
   if (!formats.includes(String(out.format))) out.format = "case-study";
   if (!reasons.includes(String(out.formatReason))) out.formatReason = "default";
   if (Array.isArray(out.charts)) out.charts = out.charts.filter((c) => !isObject(c) || KINDS.includes(String(c.kind)));
-  const maybe = [...(layouts === "seven" ? ["pullquote", "myRole"] : []), ...(extras.story ? ["turn", "turnSaid"] : []), ...(extras.tiles ? ["result", "line"] : [])];
+  const maybe = [...(layouts === "seven" ? ["pullquote", "myRole"] : []), ...(extras.story ? ["turn", "turnSaid"] : [])];
   for (const k of maybe) if (typeof out[k] !== "string") out[k] = "";
+  // Asked for nothing, the model sometimes writes two quote marks. With no letter and no figure in it, a field says nothing.
+  for (const k of ["aim", "conclusion", ...maybe]) if (typeof out[k] === "string" && !/[\p{L}\p{N}]/u.test(out[k])) out[k] = "";
   if (extras.story && Array.isArray(out.flow)) out.flow = out.flow.map((s) => (isObject(s) && typeof s.said !== "string" ? { ...s, said: "" } : s));
   return out;
 }
@@ -327,8 +321,6 @@ export function plainAnswer(d: Draft, source: string): Draft {
     ...(d.myRole !== undefined ? { myRole: u(d.myRole) } : {}),
     ...(d.turn !== undefined ? { turn: u(d.turn) } : {}),
     ...(d.turnSaid !== undefined ? { turnSaid: u(d.turnSaid) } : {}),
-    ...(d.result !== undefined ? { result: u(d.result) } : {}),
-    ...(d.line !== undefined ? { line: u(d.line) } : {}),
   };
 }
 
@@ -358,27 +350,11 @@ function storySteps(d: Draft, flow: FlowStep[], source: string): FlowStep[] {
   return turn ? draftTurn(steps, turn, why ?? "") : steps;
 }
 
-/**
- * The page inside its words, so a new draft can be published: every word counts, opened or not (decision 0053). The
- * longest of the steps' sentences goes first, whole. Nothing else is touched, and no sentence is ever cut.
- */
-function withinWords(doc: ExhbtDoc): ExhbtDoc {
-  let out = doc;
-  while (wordCount(out) > LIMITS.totalWords) {
-    const longest = out.flow.reduce((at, s, i) => (words(s.said ?? "") > words(out.flow[at]?.said ?? "") ? i : at), -1);
-    if (longest < 0) return out;
-    out = {
-      ...out,
-      flow: out.flow.map((s, i) => {
-        if (i !== longest) return s;
-        const rest = { ...s };
-        delete rest.said;
-        return rest;
-      }),
-    };
-  }
-  return out;
-}
+/** A step and its detail are labels in a drawing, not sentences: "Bare width fell from 3.58 m to 1.31 m." loses its full stop. */
+const asLabel = (s: string): string => {
+  const t = s.trim();
+  return /[^.\s]\.$/u.test(t) && !/[.!?]\s/u.test(t) && !/\b(?:\p{Lu}|etc|approx|vs|No|Ltd|Co|Dr|St)\.$/u.test(t) ? t.slice(0, -1) : t;
+};
 
 /**
  * The model's strings as an ExhbtDoc, trimmed to the block counts. Nothing is cut to a number of
@@ -394,7 +370,7 @@ function withinWords(doc: ExhbtDoc): ExhbtDoc {
  *  - a source (an essay): its address as written, or with no address its citation word for word;
  *  - the pull quote (an essay): word for word, and within its cap;
  *  - My role (an event): word for word, and within its cap;
- *  - a story's sentences and its turn, and a tile's result and line: lib/exhbt/said.ts.
+ *  - a story's sentences and its turn: lib/exhbt/said.ts.
  * Before and After marks are never set: the AI hasn't seen the pictures, and no picture is drafted.
  * A part that belongs to another layout is not kept hidden: it is left off.
  *
@@ -402,6 +378,25 @@ function withinWords(doc: ExhbtDoc): ExhbtDoc {
  * keep the AI's bold and italic as runs, within the rules of lib/exhbt/emphasis.ts. Every other field is read with
  * the marks taken out (plainAnswer), before any check.
  */
+const COUNTED = "one two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty half third quarter".split(" ");
+/** A finding with one of these that the last step hasn't got says something of its own: that it could be chance, or what didn't happen. */
+const REMARK = /^(?:not|no|never|none|nobody|nothing|only|still|but|however|although|though|chance|luck|likely|unlikely|may|might|could|\p{L}*signific\p{L}*|\p{L}+n.t)$/u;
+
+/**
+ * A finding that only says a story's last step again, or a part of it, just under it: it has no figure but the step's own and
+ * those that are part of a name, and hardly a word is new.
+ */
+function saysAgain(finding: string, last: string, names: string): boolean {
+  const parts = (s: string) => s.toLowerCase().match(/\d+(?:[.,]\d+)*|\p{L}+(?:['’]\p{L}+)?/gu) ?? [];
+  const figure = (w: string) => /^\d/.test(w) || COUNTED.includes(w);
+  const told = new Set(parts(last));
+  const known = new Set([...told, ...parts(names)]);
+  const here = parts(finding);
+  const figures = here.filter(figure);
+  if (!figures.some((n) => told.has(n)) || !figures.every((n) => known.has(n)) || here.some((w) => REMARK.test(w) && !told.has(w))) return false;
+  return new Set(here.filter((w) => w.length > 3 && !figure(w) && !known.has(w))).size <= 3;
+}
+
 export function toDoc(answer: Draft, source: string): ExhbtDoc {
   const d = plainAnswer(answer, source);
   const nonEmpty = (s: string) => s.trim().length > 0;
@@ -409,11 +404,21 @@ export function toDoc(answer: Draft, source: string): ExhbtDoc {
   // The layout the draft chose; the caps are that layout's (decisions 0024 and 0028).
   const f = isFormat(d.format) ? d.format : "case-study";
   const FL = formatLimits(f);
-  const findings = d.findings.map((x) => x.trim()).filter(nonEmpty).slice(0, FL.findings.max).map(runs);
+  // What was found: a story's last step says it, and the first finding where no story was asked for.
+  const last = (d.turn !== undefined && d.flow.findLast((s) => nonEmpty(s.step))?.step) || "";
+  const written = d.findings.map((x) => x.trim()).filter(nonEmpty);
+  const names = [d.title, ...d.charts.flatMap((c) => [c.title, ...c.series, ...c.rows.map((r) => r.label)])].join(" ");
+  const others = written.filter((x) => !saysAgain(x, last, names));
+  const findings = (others.length ? others : written).slice(0, FL.findings.max).map(runs);
+  const found = last || findings[0]?.map((r) => r.t).join("") || "";
   const charts = d.charts
     .map(toChart)
     .filter((c): c is Chart => c !== null && hasData(c))
-    .slice(0, FL.sections.graph);
+    .slice(0, FL.sections.graph)
+    .map((c): Chart => {
+      const highlight = namedIn(c, found);
+      return highlight === undefined ? c : ({ ...c, highlight } as Chart);
+    });
   const quote = quoteFrom(d.quote, source);
   const next = d.next.trim();
   const findingsSection: Section[] = findings.length ? [{ id: "findings", kind: "findings" as const, items: findings }] : [];
@@ -460,11 +465,8 @@ export function toDoc(answer: Draft, source: string): ExhbtDoc {
   const flow = d.flow
     .filter((s) => nonEmpty(s.step))
     .slice(0, L.flow.max)
-    .map((s) => (s.detail.trim() ? { step: s.step.trim(), detail: s.detail.trim() } : { step: s.step.trim() }));
-  // A tile's words, kept only where the material says them (decision 0050). The line isn't the result said twice.
-  const result = claimSaid(source, d.result ?? "", L.tile.resultWords);
-  const line = claimSaid(source, d.line ?? "", L.tile.lineWords);
-  return withinWords({
+    .map((s) => (s.detail.trim() ? { step: asLabel(s.step), detail: asLabel(s.detail) } : { step: asLabel(s.step) }));
+  return fitted({
     schemaVersion: SCHEMA_VERSION,
     // Only when it isn't a case study, so a case-study draft is the same doc as before layouts.
     ...(f === "case-study" ? {} : { format: f }),
@@ -480,15 +482,13 @@ export function toDoc(answer: Draft, source: string): ExhbtDoc {
     gap: withHighlight(d.gap, d.gapHighlight),
     flow: storySteps(d, flow, source),
     sections,
-    ...(result ? { result } : {}),
-    ...(line && line !== result ? { line } : {}),
     // Asked for a story, and with steps to tell it with: the page is drawn as one.
     ...(d.turn !== undefined && flow.length ? { story: true as const } : {}),
   });
 }
 
 /**
- * What the model wrote, for the parts the four layouts, a story and a tile add, that the material didn't bear out and so
+ * What the model wrote, for the parts the four layouts and a story add, that the material didn't bear out and so
  * isn't on the doc: a measure of the prompt for the draft eval, never shown to the person. Only the
  * parts the chosen layout uses are counted.
  */
@@ -507,7 +507,5 @@ export function leftOff(d: Draft, doc: ExhbtDoc): string[] {
   if (lost > 0) out.push(`${lost} step sentence${lost === 1 ? "" : "s"}`);
   if (d.turn?.trim() && !doc.flow.some((s) => s.turn)) out.push("turn");
   if (d.turnSaid?.trim() && !doc.flow.some((s) => s.turnSaid)) out.push("turn's sentence");
-  if (d.result?.trim() && !doc.result) out.push("result");
-  if (d.line?.trim() && !doc.line) out.push("line");
   return out;
 }

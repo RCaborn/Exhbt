@@ -142,8 +142,9 @@ function saidOf(s: StartState, others: boolean, ideas: boolean, paymentsOpen: bo
   if (said === "yours") return { state: "yours", line: "This one\u2019s already yours." };
   if (said === "unsure") return { state: "unsure", line: `We can\u2019t check that right now. Carry on and we\u2019ll check it ${s.who.signedIn ? "next" : "when you sign up"}.` };
   if (!said) return { state: "wait", line: "Checking" };
-  const keeps = s.who.signedIn ? "" : "A free account keeps it for you. ";
-  const online = s.who.plan === PLAN_NAMES.free ? `Your page goes online with ${PLAN_NAMES.premium}${paymentsOpen ? "" : ", once payments open"}.` : "";
+  const free = s.who.plan === PLAN_NAMES.free;
+  const keeps = !s.who.signedIn ? "A free account reserves it for you. " : free ? "We\u2019ll reserve it for you. " : "";
+  const online = free ? `You need ${PLAN_NAMES.premium} to go online or change it${paymentsOpen ? "" : ", once payments open"}.` : "";
   return { state: "free", line: "Nobody has it yet.", more: keeps + online };
 }
 
@@ -162,7 +163,7 @@ function Names({ names, onPick, waiting }: { names: string[]; onPick: (name: str
   }, [key]);
   if (!names.length) return waiting ? <div className="start-names" aria-hidden /> : null;
   return (
-    <div ref={row} role="group" aria-label="Free links" className="start-names" onMouseDown={(e) => e.preventDefault()}>
+    <div ref={row} role="group" aria-label="Links you can have" className="start-names" onMouseDown={(e) => e.preventDefault()}>
       {shown.map((n) => (
         <button key={n} type="button" className="start-pill" onClick={() => onPick(n)}>
           <span>{n}</span>
@@ -214,8 +215,11 @@ export function Link(props: ScreenProps) {
     if (!stage.next()) takeLifted(stage);
   };
   const next = () => {
+    // After "later", this press is what takes the link. Only standing here again doesn't.
+    const was = stage.get();
+    if (was.noLink && was.link) stage.dispatch({ do: "link", link: was.link, typed: true });
     const now = stage.get();
-    const no = whyNot(now, new Date());
+    const no = whyNot({ ...now, noLink: false }, new Date());
     if (!no) return goOn();
     if (said.state === "wait") {
       want(now.link);
@@ -234,15 +238,13 @@ export function Link(props: ScreenProps) {
       const pressed = wanted.current === now.link;
       want(null);
       if (pressed && !whyNot(now, new Date())) return goOn();
-      stage.say(state === "free" ? `${now.link}${HOST} is free.` : state === "taken" ? `${now.link} isn\u2019t free.` : line);
+      stage.say(state === "free" ? `Nobody has ${now.link}${HOST} yet.` : state === "taken" ? `${now.link} isn\u2019t free.` : line);
     };
   });
 
   useEffect(() => {
     if (!asking) return;
     const now = stage.get();
-    // They said "later" and have come back to it.
-    if (now.noLink) stage.dispatch({ do: "link", link: now.link, typed: now.linkTyped });
     const first = ideasFor(now, name).names[0];
     if (!now.link && !now.linkTyped && first) stage.dispatch({ do: "link", link: first }, addr());
     const c = (check.current = linkCheck(stage, name, { settled: () => settled.current(), heard: again }));

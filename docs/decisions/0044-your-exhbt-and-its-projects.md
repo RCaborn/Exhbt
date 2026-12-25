@@ -10,7 +10,7 @@ Alex's decision 0035 already said this for the on-page builder. The rest of the 
 
 ## The words
 
-- **your exhbt**: a person's whole page, the one that shows their projects. Paid plans give it an address. Lower case, in labels as well as sentences.
+- **your exhbt**: a person's whole page, the one that shows their projects. On Free its address is reserved. On a paid plan it opens there. Lower case, in labels as well as sentences.
 - **a project**: one piece of work on it. "Add a project", "Team projects". A plan's limit is a number of projects.
 - **Exhbt**, with a capital: the company and its site, and nothing else. "Checked by exhbt" and "Made with exhbt" are the wordmark and stay lower case.
 - **the write-up**: a project's text, the part the AI drafts. "Draft my write-up".

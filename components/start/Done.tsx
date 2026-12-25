@@ -93,7 +93,16 @@ export function Done({ s, look, stage }: ScreenProps) {
           count({ name: "build_next", to: "project" });
           stage.dispatch({ do: "go", step: "work", now: new Date() });
         }}
-        ways={[{ label: look.photo ? "Change your photo" : "Add a photo", onClick: pick }]}
+        ways={[
+          { label: look.photo ? "Change your photo" : "Add a photo", onClick: pick },
+          {
+            label: "See my exhbt",
+            onClick: () => {
+              count({ name: "build_next", to: "exhbt" });
+              stage.leave("/portfolio", false);
+            },
+          },
+        ]}
         problem={problem}
       >
         <p className="start-hint">{PRIVATE}</p>
@@ -120,7 +129,7 @@ export function Done({ s, look, stage }: ScreenProps) {
       return (
         <Panel level={2} shape="end" glass="solid" q="Your exhbt is private on Free" go="OK" onNext={() => fold(true)}>
           <p className="start-hint">
-            <Whole>{`Only you can see your exhbt for now. ${host ? `Premium will put it online at ${host} once payments open. We’ll keep the link for you.` : "Premium will put it online once payments open. You’ll pick a link first."}`}</Whole>
+            <Whole>{`Only you can see your exhbt for now. ${host ? `${host} is reserved for you, and Premium will put your exhbt online there once payments open.` : "Premium will put it online once payments open. You’ll pick a link first."}`}</Whole>
           </p>
         </Panel>
       );
@@ -128,7 +137,7 @@ export function Done({ s, look, stage }: ScreenProps) {
     return (
       <Panel level={2} shape="end" glass="solid" q="Your exhbt is private on Free" go="Put it online" onNext={() => stage.leave("/account/billing")} ways={[{ label: "Not now", onClick: () => fold(true) }]}>
         <p className="start-hint">
-          <Whole>{`Only you can see your exhbt for now. Premium puts it online${host ? ` at ${host}` : ""}, for ${price}.`}</Whole>
+          <Whole>{`Only you can see your exhbt for now. ${host ? `${host} is reserved for you, and Premium puts your exhbt online there for ${price}.` : `Premium puts it online, for ${price}.`}`}</Whole>
         </p>
       </Panel>
     );
@@ -155,7 +164,7 @@ export function Done({ s, look, stage }: ScreenProps) {
         {wantsLink && (
           <Next
             title="Pick your link"
-            small={s.build.link === "taken" ? `${s.link} was taken.` : `We couldn’t keep ${s.link}.`}
+            small={s.build.link === "taken" ? `${s.link} was taken.` : `We couldn’t reserve ${s.link}.`}
             onClick={() => {
               count({ name: "build_next", to: "link" });
               stage.dispatch({ do: "go", step: "link", now: new Date() });

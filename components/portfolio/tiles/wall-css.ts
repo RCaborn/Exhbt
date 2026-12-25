@@ -79,7 +79,8 @@ a.hg-go::after{content:"";position:absolute;inset:0;z-index:1}a.hg-go:focus-visi
 .hg-slot .hg-tile .st .st-hl{margin:0;text-decoration:none}.hg-slot .hg-tile .st .st-s[data-answers],.hg-slot .hg-tile[data-run] .st .st-s{font-weight:var(--by-w,600)}
 .hg-slot .hg-tile .st .st-come>b:nth-child(2){clip-path:none}
 .hg-slot .hg-tile .st .st-land{padding-top:${u(12)}}.hg-slot .hg-tile .st .st-land .hg-fig{margin-top:0}
-.hg-fig[data-pic]{height:${u(200)};margin:${u(18)} calc(var(--pad)*-1) calc(var(--pad)*-1);overflow:hidden;border-radius:0 0 var(--pf-radius) var(--pf-radius)}.hg-tile${BIG} .hg-fig[data-pic]{height:${u(262)}}.hg-fig img{display:block;width:100%;height:100%;object-fit:cover}
+/* A picture is shown whole, as on the project's own page: it can be a chart from their report. */
+.hg-tile${BIG}{--pic:262}.hg-fig[data-pic]{height:${u("var(--pic,200)")};margin:${u(18)} calc(var(--pad)*-1) calc(var(--pad)*-1);overflow:hidden;border-radius:0 0 var(--pf-radius) var(--pf-radius)}.hg-fig img{display:block;width:100%;height:100%;object-fit:contain}
 .hg-fig[data-simple]{margin-top:${u(18)}}.hg-fig .tc-title{font:var(--pf-note-font);font-stretch:var(--pf-note-stretch);letter-spacing:var(--pf-note-track);text-transform:var(--pf-note-case);line-height:1.3;color:var(--pf-soft)}.hg-fig .tc-draw{margin-top:10px}
 /* A graph that answers a hand lies over the link. A mouse still opens the project with a press (./feel.ts). */
 .hg-fig[data-feels]{z-index:3;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent;border-radius:var(--pf-radius-box)}.hg-fig[data-feels]:focus-visible{outline:2.5px solid var(--pf-focus);outline-offset:4px}

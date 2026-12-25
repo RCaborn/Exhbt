@@ -5,7 +5,7 @@ import { isPhase2Enabled } from "./site";
 
 /**
  * What the switch for the new Home (lib/home-switch.ts) goes by for everyone. EXHBT_HOME is read each time, so changing it
- * in the Cloudflare dashboard needs no build; it is not in wrangler.jsonc, whose vars are reset on every deploy.
+ * in the Cloudflare dashboard needs no build. That lasts until the next deploy, which sets it to what wrangler.jsonc says.
  */
 export async function homeFacts(): Promise<HomeFacts> {
   const production = process.env.NODE_ENV === "production";

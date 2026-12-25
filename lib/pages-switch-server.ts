@@ -11,10 +11,16 @@ import { tilesOn } from "./tiles-switch";
  * (./pages-here-server.ts), so whatever is drawn for everyone may import it (e2e/try-first-rules.spec.ts).
  */
 
-/** Holds the parts one browser has on for everyone, in development only: any of "story", "tiles" and "graphs", joined by full stops (app/dev/pages). */
+/**
+ * Which of the parts are on for everyone, as far as one browser is told, in development only: any of "story", "tiles" and
+ * "graphs", joined by full stops, or "off" for none (app/dev/pages). It wins over the variables, as the other parts' cookies do.
+ */
 export const PAGES_COOKIE = "exhbt-dev-pages";
-const standIn = async (part: "story" | "tiles" | "graphs"): Promise<boolean> => process.env.NODE_ENV !== "production" && ((await cookies()).get(PAGES_COOKIE)?.value ?? "").split(".").includes(part);
+async function told(part: "story" | "tiles" | "graphs", said: () => boolean): Promise<boolean> {
+  const here = process.env.NODE_ENV === "production" ? undefined : (await cookies()).get(PAGES_COOKIE)?.value;
+  return here === undefined ? said() : here.split(".").includes(part);
+}
 
-export const storySwitch = async (): Promise<boolean> => storyOn() || (await standIn("story"));
-export const tilesSwitch = async (): Promise<boolean> => tilesOn() || (await standIn("tiles"));
-export const graphsSwitch = async (): Promise<boolean> => graphsOn() || (await standIn("graphs"));
+export const storySwitch = (): Promise<boolean> => told("story", storyOn);
+export const tilesSwitch = (): Promise<boolean> => told("tiles", tilesOn);
+export const graphsSwitch = (): Promise<boolean> => told("graphs", graphsOn);

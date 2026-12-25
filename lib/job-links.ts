@@ -6,7 +6,7 @@ import { signedFileUrl } from "./files";
 import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
 import { tileOf } from "./tiles/tile";
 import { parseHost } from "./hosts";
-import { stepLines } from "./exhbt/story";
+import { stepLines, stepWords } from "./exhbt/story";
 import { publicPicks, type PublicPick } from "./jobs/pick";
 import type { MatchCandidate } from "./jobs/rank";
 import { canMakeJobLinks, visibleOnPortfolio } from "./plan-rules";
@@ -86,7 +86,7 @@ async function assemble(link: JobLink, username: string): Promise<LoadedJobLink 
     return e?.published && e.slug ? [{ p, id: e.id, slug: e.slug, doc: e.published }] : [];
   });
   // Worked out over the projects on the page, so its first two are the first two a visitor sees.
-  const tiles = publicPicks(on.map(({ p }) => p), Object.fromEntries(on.map(({ id, doc }) => [id, { steps: stepLines(doc), skills: doc.skills }])));
+  const tiles = publicPicks(on.map(({ p }) => p), Object.fromEntries(on.map(({ id, doc }) => [id, { steps: stepWords(doc), skills: doc.skills }])));
   const items = await Promise.all(
     on.map(async ({ p, id, slug, doc }): Promise<JobLinkItem> => {
       // The same card the portfolio home draws; each opens the project with ?for=<link>, so it can offer the way back.

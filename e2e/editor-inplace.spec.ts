@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { asItWas } from "./as-it-was";
 import { DRAFT_WITH_AI } from "./add-exhbt";
 import { devices, expect, pressFocuses, test, type Page } from "./editor-test";
 import { emptyDoc, plain, text, type ExhbtDoc, type RichText, type Section } from "../lib/exhbt/blocks";
@@ -995,6 +996,7 @@ test.describe("axe", () => {
 });
 
 test("a drafted exhbt: More actions on each part the AI drafted, the page box for box with the visitor's, and axe", async ({ page }) => {
+  await asItWas(page);
   await openDrafted(page, "drafted");
   await waitLive(page);
   for (const block of ["header", "gap", "skills", "flow", "findings"]) await expect(page.getByTestId(`tools-${block}`), `tools-${block}`).toHaveCount(1);

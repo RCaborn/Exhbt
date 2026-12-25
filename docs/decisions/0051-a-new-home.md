@@ -1,10 +1,10 @@
-Status: being built, switched off.
+Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". New graphs weren't on then, so the pages show today's charts and the steps; Alex hadn't read the made-up lines in Alex's name.
 Date: 23 Dec 2026
 Amends: 0054 (a second part with a pass of its own), 0036 (the picture put together by scrolling, on the new Home).
 
 # The new Home and public pages, behind a switch
 
-Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to read an exhbt, For universities, the demo and `/start`. Log in and Sign up get a new frame round the same forms. The runtime variable `EXHBT_HOME` turns them on: `on`, or off. It needs `EXHBT_PHASE2` too.
+Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to read an exhbt, For universities, the demo and `/start`. Log in and Sign up get a new frame round the same forms. The runtime variable `EXHBT_HOME` turns them on: `on`, or off. On live it is `on`, from `vars` in `wrangler.jsonc`. It needs `EXHBT_PHASE2` too.
 
 **Off, nothing changes.** Today's pages are left as they are. The new ones are in a route group of their own, `app/(front)/new`, with their own layout and one stylesheet, `components/front/front.css`. The middleware answers a public address with its new page when the switch, or a founder's pass, says so. `NEW_PAGES` in `lib/home-switch.ts` is the list.
 
@@ -35,7 +35,7 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 
 - **The week of the winter** is the one graph on these pages that can be dragged. The page is drawn with its first week. The other weeks' hours (`lib/front/winter-hours.ts`, made up) are asked for as the graph comes near, and the browser draws three lines from them.
 - **The looks are radio buttons and a stylesheet**, so they change with no script. Their two graphs are one set of points for every width and every look (`lib/front/cloud.ts`), which the graph engine can't do: it draws a graph for one width and one look.
-- **The ads page is two files**: `new/start` asks for a job, and `new/start/own` takes over while the start's ways in are open (`adsPageAt` in `lib/home-switch.ts`, asked by the middleware). In one file, the page that asks for a job would send the name's script too.
+- **The ads page is two files**: `new/start` asks for a job, and `new/start/own` takes over while the start's ways in are open (`adsPageAt` in `lib/home-switch.ts`, asked by the middleware). In one file, the page that asks for a job would send the name's script too. Somebody who comes from a person's page always gets the one that asks for a job: the link there says "Build your own roadmap".
 - **A name typed there goes to the start after the `#` of its address** (`lib/start/given.ts`). A browser never sends that part to a server, so the name isn't in a log, and it lasts when www sends the visitor on to the app's host. Until the button is pressed it is sent nowhere and kept nowhere. The field is plain HTML and not Astryx's, because Astryx's would lose what somebody typed before the script came. The looks on Home, and the jobs and the cover on Pricing, are plain controls too, under pictures that are their labels, so they answer with no script. `npm run check:astryx` allows these four. The start reads it once, takes it off its address and passes over the question. Answers somebody already had in that browser, or on their account, stay as they were.
 
 **The forecasting project is told as its story (0053)** on Home, on What is an exhbt and on How to read an exhbt (`components/front/StoryPlace.tsx`). The parts are the ones that draw a student's own page.

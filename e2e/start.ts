@@ -63,7 +63,7 @@ export const go = (page: Page) => page.locator(".start-go");
 export const wall = (page: Page) => page.locator(".start-wall");
 export const field = (page: Page) => page.locator("#start-link");
 export const said = (page: Page) => page.locator("#start-link-said");
-export const chips = (page: Page) => page.getByRole("group", { name: "Free links" }).getByRole("button");
+export const chips = (page: Page) => page.getByRole("group", { name: "Links you can have" }).getByRole("button");
 export const problem = (page: Page) => page.locator("#start-problem");
 export const kept = (page: Page) => page.evaluate((k) => (JSON.parse(localStorage.getItem(k) ?? "null") as { state: KeptStart; owner: string | null } | null) ?? null, KEY);
 

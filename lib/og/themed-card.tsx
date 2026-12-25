@@ -5,7 +5,7 @@ import { ringOf } from "@/lib/photo-ring";
 import { initialsOf } from "@/lib/portfolio-profile";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { NewThemeId } from "@/lib/portfolio-themes-new-types";
-import { base64Bytes, clip, loadFonts, Mark, OG_SIZE, type PortfolioCard, type ProjectCard } from "./card";
+import { base64Bytes, CARD_KEPT, clip, loadFonts, Mark, OG_SIZE, type PortfolioCard, type ProjectCard } from "./card";
 import * as FACES from "./theme-fonts";
 
 /**
@@ -59,7 +59,7 @@ const draw = (l: Look, node: React.ReactElement) => {
   const own = [...new Set(Object.values(FACE[l.look]))].filter((name) => FILE[name]);
   const files = own.flatMap((name) => [[name, FILE[name]![0]] as const, [`${name} letters`, FILE[name]![1]] as const]);
   const fonts = [...loadFonts(), ...files.map(([name, file]) => ({ name, data: base64Bytes(FACES[file]), weight: 400 as const, style: "normal" as const }))];
-  return new ImageResponse(node, { ...OG_SIZE, fonts });
+  return new ImageResponse(node, { ...OG_SIZE, fonts, headers: CARD_KEPT });
 };
 
 const ROOM = { side: 72, top: 60 };

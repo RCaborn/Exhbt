@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { CONTACT_EMAIL } from "../lib/business";
 import { MARKETING_HOST, portfolioHost } from "../lib/hosts";
+import { asItWas } from "./as-it-was";
 import { fullFixture } from "./fixtures/portfolio-pages";
 import { freshName } from "./page-editor";
 
@@ -48,6 +49,7 @@ test.describe("Public pages end with Privacy and Report this page", () => {
   });
 
   test("the demo portfolio's report names the demo page on our site", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/demo");
     await expectLinks(page.locator("[data-portfolio-home] footer"), `https://${MARKETING_HOST}/demo`);
   });

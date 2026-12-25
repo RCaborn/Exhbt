@@ -99,8 +99,8 @@ const GoogleMark = () => (
 
 /** What a free account keeps, of what they have given. */
 function keeps(s: StartState, link: boolean) {
-  if (hasWork(s)) return `A free account keeps your ${link ? "link" : "page"}. We then store your file and write up your first project.`;
-  return link ? "A free account keeps your link and your page." : "A free account keeps your page.";
+  if (hasWork(s)) return `A free account ${link ? "reserves your link" : "keeps your page"}. We then store your file and write up your first project.`;
+  return link ? "A free account reserves your link and keeps your page." : "A free account keeps your page.";
 }
 
 function SignUp({ s, look, stage }: ScreenProps) {
@@ -139,10 +139,12 @@ function SignUp({ s, look, stage }: ScreenProps) {
       stage.dispatch({ do: "sent" });
     });
   };
+  // Theirs already, when they come back half way.
+  const verb = back ? "Keep" : "Reserve";
   const plural = s.files.length > 1;
   const line = back ? SIGNED_OUT : keeps(s, !!link);
   return (
-    <Panel q={address ? (address.length > HEADING_MAX ? "Keep your link" : `Keep ${address}`) : "Save your exhbt"} go="Email me a link" busy={busy} onNext={next} problem={look.problem?.say}>
+    <Panel q={address ? (address.length > HEADING_MAX ? `${verb} your link` : `${verb} ${address}`) : "Save your exhbt"} go="Email me a link" busy={busy} onNext={next} problem={look.problem?.say}>
       <p id="start-keeps" className="start-hint">
         {plural ? line.replace("your file", "your files") : line}
       </p>

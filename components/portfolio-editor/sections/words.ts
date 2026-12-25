@@ -1,3 +1,4 @@
+import { HIDDEN_PRIVATE } from "@/lib/link-rules";
 import { SECTION_NAMES, type SectionKey } from "@/lib/portfolio-layout";
 
 /*
@@ -60,6 +61,8 @@ export const W = {
   unstar: (t: string) => `Take the star off ${t}`,
   hide: (t: string) => `Hide ${t}`,
   hideTip: "Take it off your exhbt. It keeps its link.",
+  /** On a plan with no public page, where nothing has a link that opens. */
+  hideTipPrivate: "Take it off your exhbt.",
   show: (t: string) => `Show ${t}`,
   tileMore: (t: string) => `More for ${t}`,
   tileUp: "Move up",
@@ -87,12 +90,14 @@ export const W = {
   /* ---------- What only the owner sees ---------- */
   ownerOnly: "Only you can see this",
   overLimit: "Over your plan's limit",
-  overLimitWhy: "It stays live at its link, but your plan shows fewer on your exhbt.",
+  // Its link is closed as well: visibleOnPortfolio (lib/plan-rules.ts) decides both.
+  overLimitWhy: "Your plan shows fewer, so its link doesn't open. Nothing is deleted.",
   finish: "Finish and publish",
   openIt: "Open",
   showShort: "Show",
   hiddenHeading: "Hidden from your exhbt",
   hiddenWhy: "Visitors don't see these here. Each one still works at its link.",
+  hiddenWhyPrivate: HIDDEN_PRIVATE,
 
   /* ---------- Add an exhbt ---------- */
   addHeading: "Your next project goes here",

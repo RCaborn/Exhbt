@@ -3,6 +3,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
+import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { tilePage } from "./fixtures/tiles/pages";
 import { is } from "./graphs";
 
@@ -201,6 +202,38 @@ test.describe("A wall of project tiles", () => {
       await golden(page, `${name}-${look}`);
       await page.context().close();
     });
+
+  test("a picture is shown whole, as it can be a chart from their report, and has all the height of a large tile", async ({ page, request }) => {
+    for (const look of ["exhbt2", "gallery"])
+      for (const z of [1, 2, 3, 4] as const) {
+        // A project with a picture and no graph, as one made from a report with a chart in it is.
+        const username = `tiles-picture${z}-${look}`;
+        const f = await tilePage(username, look, { signs: z });
+        const doc = f.exhbts[0]!.doc as ExhbtDoc;
+        const res = await request.post("/dev/portfolio-parity", { data: { ...f, exhbts: [{ ...f.exhbts[0], doc: { ...doc, sections: doc.sections.filter((x) => x.kind !== "graph") } }] } });
+        expect(res.status(), await res.text()).toBe(200);
+        for (const width of [1280, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.goto(`/p/${username}`);
+          await settle(page);
+          const at = `${look}, size ${z} at ${width}`;
+          const got = await page.locator(".hg-tile").first().evaluate((tile) => {
+            const place = tile.querySelector<HTMLElement>(".hg-fig[data-pic]"), img = place?.querySelector("img");
+            if (!place || !img) return null;
+            const [t, p] = [tile.getBoundingClientRect(), place.getBoundingClientRect()];
+            return { fit: getComputedStyle(img).objectFit, beside: tile.matches("[data-lay=side], [data-lay=wide]") && getComputedStyle(tile).flexDirection === "row", over: Math.round(Math.max(p.bottom - t.bottom, p.right - t.right, t.top - p.top)), short: Math.round(t.height - p.height), high: Math.round(p.height) };
+          });
+          if (z === 1) {
+            expect(got, `${at}: a Small tile has no picture`).toBeNull();
+            continue;
+          }
+          expect(got?.fit, at).toBe("contain");
+          expect(got!.over, `${at}: runs over the tile's edge`).toBeLessThanOrEqual(1);
+          expect(got!.high, at).toBeGreaterThan(80);
+          if (got!.beside) expect(got!.short, `${at}: the height it leaves`).toBeLessThanOrEqual(2);
+        }
+      }
+  });
 
   for (const look of LOOKS)
     test(`${look}: axe finds nothing at 1280 or 390`, async ({ page, request }) => {

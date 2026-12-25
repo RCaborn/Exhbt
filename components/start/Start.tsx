@@ -22,6 +22,8 @@ import "./work.css";
 import "./start.css";
 
 const LINE_FOR = 4_000;
+/** A browser that won't hold a file is asked again after this long before it is believed: leaving the page cuts short what it was asked. */
+const willHold = async () => (await holdsFiles()) || (await new Promise((r) => setTimeout(r, 2_000)), holdsFiles());
 /** The id of the style that hides the start while a browser's copy waits to be read (WAIT, app/(start)/build/page.tsx). */
 const WAIT_STYLE = "start-waits";
 
@@ -66,8 +68,8 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
     let [said, gone] = [0, 0];
     let dropped = false;
 
-    /** A copy of the answers, unless there is nothing in them to keep. */
-    const write = () => {
+    /** A copy of the answers, unless there is nothing in them to keep. `leaving`: the page is going, or may be. */
+    const write = (leaving = false) => {
       clearTimeout(saving);
       saving = 0;
       const s = store.get();
@@ -77,12 +79,13 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       // has ended is written, or the next visit would carry it on and save the same answers again.
       const nothingBuilt = screenOf(s) === "leave" && !s.build.begun;
       if (!ready || s.whose || s.aside === "moved" || nothingBuilt || (!hasSaid(s) && s.step === questionsFor(s)[0])) return;
-      if (!holds) {
-        // Answers without their file would open in another tab as if they were whole. So it is all of it or none.
-        if (!dropped) keep.clear();
+      // Answers without their file would open in another tab as if they were whole. So it is all of it or none. Nothing is
+      // taken out on the way out, though: the page then says which file is missing, and the answers are still theirs.
+      if (!holds && !dropped && !leaving) {
+        keep.clear();
         dropped = true;
-        return;
       }
+      if (dropped) return;
       const did = keep.write(s);
       if (did === "failed") store.look({ holds: false });
       if (did === "moved") store.dispatch({ do: "aside", aside: "moved" });
@@ -207,7 +210,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
         show(s, true);
       },
       leave(href, kept = true) {
-        if (kept) write();
+        if (kept) write(true);
         else keep.clear();
         store.look({ ready: false });
         location.assign(href);
@@ -251,7 +254,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       store.look({ ready: true });
       setTimeout(() => {
         void loadRest();
-        void holdsFiles().then((yes) => yes || store.look({ holds: false }));
+        void willHold().then((yes) => yes || store.look({ holds: false }));
       }, 1_000);
     };
     return { stage, sees, open, write, cleared };
@@ -300,7 +303,8 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       const to = stepParam(s.step);
       if (new URLSearchParams(location.search).get("step") !== to) rename(to);
     };
-    const hidden = () => document.visibilityState === "hidden" && write();
+    const gone = () => write(true);
+    const hidden = () => document.visibilityState === "hidden" && gone();
     const stop = stage.keep.watch({ moved: () => stage.store.dispatch({ do: "aside", aside: "moved" }), cleared: () => void cleared(), out: () => void stage.restart(true) });
     let told = false;
     const offline = () => {
@@ -313,14 +317,14 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
     // Come back to with the browser's Back after leaving: the page is as it was left, which was finished with.
     const back = (e: PageTransitionEvent) => e.persisted && !stage.store.shown().look.ready && location.reload();
     addEventListener("pageshow", back);
-    addEventListener("pagehide", write);
+    addEventListener("pagehide", gone);
     addEventListener("offline", offline);
     document.addEventListener("visibilitychange", hidden);
     return () => {
       stop();
       removeEventListener("popstate", pop);
       removeEventListener("pageshow", back);
-      removeEventListener("pagehide", write);
+      removeEventListener("pagehide", gone);
       removeEventListener("offline", offline);
       document.removeEventListener("visibilitychange", hidden);
     };

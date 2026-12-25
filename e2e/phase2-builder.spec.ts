@@ -3,6 +3,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import { CONTACT_EMAIL } from "../lib/business";
 import { sampleDocs } from "../lib/exhbt/sample";
 import { countWords, PROFILE_LIMITS, ProfileDraftSchema } from "../lib/portfolio-profile";
+import { asItWas } from "./as-it-was";
 import { expectHighShadow, pickedUp, waitForStepBuilder } from "./helpers";
 
 // The guided portfolio builder at /portfolio (decision 0016): four steps with a live preview and
@@ -76,6 +77,7 @@ test.describe("The profile rules, no browser", () => {
 
 test.describe("Build your portfolio", () => {
   test("the whole flow: you, your look, your projects, publish, then the public page", async ({ page }) => {
+    await asItWas(page);
     const u = `bld${stamp()}`;
     await open(page, u);
     await expect(page.locator("nav[aria-label=Steps] a[aria-current=step]")).toHaveText(/You/);

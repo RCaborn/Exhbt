@@ -1,4 +1,4 @@
-Status: built, and switched off. Rory approved it from pressable drawings on 23 Dec 2026 ("Full approval"). Five points at the end were not asked, so they wait for Rory and Alex.
+Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". Rory approved it from pressable drawings on 23 Dec ("Full approval"). Five points at the end were not asked, so they wait for Rory and Alex.
 Date: 24 Dec 2026
 Amends: 0008 and 0031 (what a job link's page shows, and that a new link starts off) and 0042 (where the job stands on it).
 

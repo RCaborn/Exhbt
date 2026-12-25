@@ -1,4 +1,4 @@
-Status: built, and switched off. Rory approved it from pressable drawings on 23 Dec 2026 ("Full approval"). Switching it on waits for Rory and Alex, who can use it on the live site first (0054).
+Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". Rory approved it from pressable drawings on 23 Dec ("Full approval").
 Date: 24 Dec 2026
 Amends: 0031 (tiles in the exhbt editor can be sized, and dragged by any part) and 0047 (what its tiles do once a person has shaped them).
 
@@ -9,11 +9,13 @@ A person's projects stand on their page as a wall of tiles, each at the size the
 | Size | What it tells |
 |---|---|
 | Small | one number, or the title |
-| Medium | the result beside the graph's shape, a picture, a quote or a number |
-| Large | the result and its line, over a graph with both scales, which a hand can read |
-| Full | the number, the line, the steps, and the graph they run into (0053) |
+| Medium | what was found, beside the graph's shape, a picture, a quote or a number |
+| Large | what was found and what the work was, over a graph with both scales, which a hand can read |
+| Full | the same words, the steps, and the graph they run into (0053) |
 
-A project with nothing but words stops at Medium.
+A project with nothing but words stops at Medium, unless its story has two steps or more.
+
+What was found heads a tile: the result the person typed, else what their story found, else the project's title. The line they typed stands under it, or the title. A quote stands by itself only where the project tells no finding, or where the person picks it. A large figure is one they typed. We print none that we worked out: "+29%" oversold a result whose own student said it could be chance.
 
 ## The rules
 
@@ -48,6 +50,6 @@ Four projects print on one sheet of A4 in all eight themes. The links at the foo
 
 ## The switch
 
-`EXHBT_TILES` is a runtime variable. `on` is on, and anything else is off (`lib/tiles-switch.ts`). It carries the pages for a job too (0049). It decides what is offered and never what is shown. Tiles need one of the eight new themes, so for a new account `EXHBT_THEMES` has to be on as well. An admin can turn either on for themselves (0054).
+`EXHBT_TILES` is a runtime variable. `on` is on, and anything else is off (`lib/tiles-switch.ts`). On live it is `on`, from `vars` in `wrangler.jsonc`. It carries the pages for a job too (0049). It decides what is offered and never what is shown. Tiles need one of the eight new themes, so for a new account `EXHBT_THEMES` has to be on as well. An admin can turn either on for themselves (0054).
 
 Not tried yet: Safari itself, Firefox, a real phone, a printer, a screen reader and a real database.
