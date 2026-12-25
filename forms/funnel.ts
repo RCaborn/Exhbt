@@ -554,12 +554,13 @@ export const funnel: Form = {
       return [{ rule: "M7", what: "too few studies for a funnel", ask: "Which table has every study, with its effect and its standard error?" }];
     if (g.r.origin === "code") return [];
     const hot = about(t),
+      // "Bigger studies put the loss lower": there the studies are the bigger ones, and not the loss.
       more =
-        /\b(?:bigger|larger|stronger|higher|greater|more|better)\b(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|loss(?:es)?|cuts?|reductions?|declines?|increases?|rises?|risks?|differences?|drops?|falls?|falling|changes?|improvements?))|\b(?:bigger|larger|stronger|higher|greater|better)\s(?:in|among|for)\b|\b(?:exaggerat\w+|overstat\w+)\b/i.test(
+        /\b(?:bigger|larger|stronger|higher|greater|more|better)\b(?!\W+(?:stud(?:y|ies)|trials?|samples?|surveys?|experiments?|papers?|ones?)\b)(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|loss(?:es)?|cuts?|reductions?|declines?|increases?|rises?|risks?|differences?|drops?|falls?|falling|changes?|improvements?))|\b(?:bigger|larger|stronger|higher|greater|better)\s(?:in|among|for)\b|\b(?:exaggerat\w+|overstat\w+)\b/i.test(
           t,
         ),
       less =
-        /\b(?:smaller|weaker|lower|less)\b(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|loss(?:es)?|cuts?|reductions?|declines?|increases?|rises?|risks?|differences?|drops?|falls?|changes?|improvements?))|\b(?:smaller|weaker|lower)\s(?:in|among|for)\b/i.test(
+        /\b(?:smaller|weaker|lower|less)\b(?!\W+(?:stud(?:y|ies)|trials?|samples?|surveys?|experiments?|papers?|ones?)\b)(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|loss(?:es)?|cuts?|reductions?|declines?|increases?|rises?|risks?|differences?|drops?|falls?|changes?|improvements?))|\b(?:smaller|weaker|lower)\s(?:in|among|for)\b/i.test(
           t,
         ),
       no = /\b(?:no|not|n't|never|hardly|barely)\b|n't\b/i.test(t);

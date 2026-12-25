@@ -500,7 +500,7 @@ export const stars: Form = {
     const said = /\b(most|few|hardly any)(?: of)?(?: the| these)? stars\b(.*)$/i.exec(t);
     if (split(g) && said && /\b(?:belong|members?|field)\b/i.test(said[2]!)) {
       const n = R.filter((r) => r.own).length,
-        out = /\b(?:not|never|field|outside)\b|n't\b/i.test(said[2]!),
+        out = /\b(?:not|never|outside|field stars|(?:to|of) the field)\b|n't\b/i.test(said[2]!),
         many = (out ? R.length - n : n) * 2 > R.length;
       if (many !== /^most/i.test(said[1]!)) return [{ rule: "M11", what: `${n} of the ${R.length} stars belong to the cluster` }];
     }

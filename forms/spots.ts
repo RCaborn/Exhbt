@@ -602,7 +602,7 @@ export const spots: Form = {
       return bad(`${q.inH} goals came from inside and ${q.outH} from outside`);
     const inside = t.search(/\binside\b|\bclose(?:r)?\b/i),
       outside = t.search(/\boutside\b|\blong[- ]range\b|\bfrom (?:distance|range|far)\b/i),
-      more = /\b(?:more|most|better|higher|likelier|best)\b/i.test(t),
+      more = /(?<!\bno )\b(?:more|most|better|higher|likelier|best)\b/i.test(t),
       less = /\b(?:less|fewer|rarely|seldom|worse|lower|least|hardly ever)\b/i.test(t),
       a1 = q.inN ? q.inH / q.inN : 0,
       b1 = q.outN ? q.outH / q.outN : 0,
