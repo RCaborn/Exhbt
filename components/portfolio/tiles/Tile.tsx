@@ -30,6 +30,20 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
   const line = parts.steps && !parts.across ? tile.story!.steps.filter((s) => parts.how.includes(s.lead)) : run ? [stepOf(parts.by, tile)] : [];
   const figure = figureOf({ tile, size, shows, theme, waits: engine && !draw, graphic, joined: line.length > 0 });
 
+  const across = parts.across && (
+    <ol className="hg-steps" aria-label={STEPS}>
+      {parts.how.map((s, i) => {
+        const answers = parts.own && s === pair?.by;
+        const kept = <Kept words={s} />;
+        return (
+          <li key={i} data-answers={answers ? "" : undefined}>
+            {answers ? <mark>{kept}</mark> : kept}
+          </li>
+        );
+      })}
+    </ol>
+  );
+
   const words = (
     <div className="hg-tx">
       <Asks pair={pair} parts={parts} size={size} />
@@ -60,19 +74,7 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
           <Kept words={parts.line} />
         </p>
       )}
-      {parts.across && (
-        <ol className="hg-steps" aria-label={STEPS}>
-          {parts.how.map((s, i) => {
-            const answers = parts.own && s === pair?.by;
-            const kept = <Kept words={s} />;
-            return (
-              <li key={i} data-answers={answers ? "" : undefined}>
-                {answers ? <mark>{kept}</mark> : kept}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      {!parts.drawn && across}
     </div>
   );
 
@@ -85,6 +87,7 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
       data-lay={layOf(size, wide)}
       data-slim={slimOf(size, phone)}
       data-run={run ? "" : undefined}
+      data-under={parts.drawn && parts.across ? "" : undefined}
       inert={inert || undefined}
       style={varsOf({ ...type, steps: line.length || undefined })}
     >
@@ -96,8 +99,15 @@ export function Tile({ tile, size, wide, phone, shows, pair, theme, heading: Hea
       ) : (
         <>
           {words}
+          {parts.drawn && across}
           {figure}
         </>
+      )}
+      {/* The heading is the link and covers the tile, so this is for eyes alone: a screen reader has heard it once. */}
+      {size > 2 && project.href && (
+        <p className="hg-read" aria-hidden>
+          Read the project
+        </p>
       )}
     </article>
   );
