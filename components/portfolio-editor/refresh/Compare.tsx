@@ -44,6 +44,13 @@ const DRAG_FROM = 4;
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Does it once what is drawn by now is on the screen. What it gives back calls it off. */
+function onceShown(then: () => void): () => void {
+  let timer = 0;
+  const frame = requestAnimationFrame(() => (timer = window.setTimeout(then)));
+  return () => (cancelAnimationFrame(frame), clearTimeout(timer));
+}
+
 export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   const rt = useRuntime();
   const { api } = rt;
@@ -61,11 +68,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   // The buttons answer at once, and the page is drawn once that is on the screen. As it opens, their own page is drawn first.
   // Never useDeferredValue or a transition: React would hold it until a save that is on its way has been answered.
   const [drawnLook, setDrawnLook] = useState<PortfolioTheme>();
-  useEffect(() => {
-    let timer = 0;
-    const frame = requestAnimationFrame(() => (timer = window.setTimeout(() => setDrawnLook(look))));
-    return () => (cancelAnimationFrame(frame), clearTimeout(timer));
-  }, [look]);
+  useEffect(() => onceShown(() => setDrawnLook(look)), [look]);
 
   const reach = reachOf({
     publicPlan: data.visitor.publicPlan,
@@ -296,6 +299,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
             <Looks
               looks={looks}
               chosen={look}
+              drawn={drawnLook === look}
               onPick={(t) => {
                 setTried(t.id);
                 // With most of it out of sight there would be little to see.
@@ -318,17 +322,23 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   );
 }
 
-/** The new looks in a row: radio buttons, so the arrow keys go along it. */
-function Looks({ looks, chosen, onPick }: { looks: readonly PortfolioTheme[]; chosen: PortfolioTheme; onPick: (t: PortfolioTheme) => void }): ReactNode {
+/** The new looks in a row: radio buttons, so the arrow keys go along it. `drawn`: the chosen one's page is drawn. */
+function Looks({ looks, chosen, drawn, onPick }: { looks: readonly PortfolioTheme[]; chosen: PortfolioTheme; drawn: boolean; onPick: (t: PortfolioTheme) => void }): ReactNode {
   const row = useRef<HTMLFieldSetElement>(null);
-  const opened = useRef(false);
+  const middle = useRef<PortfolioTheme | null>(null);
+  // The chosen one goes to the middle of the row. After a pick it waits for the page to be on the screen: drawing one holds
+  // the browser up, and Safari's engine gives up a glide that was on its way.
   useEffect(() => {
-    const el = row.current;
-    const on = el?.querySelector<HTMLElement>(`[data-try="${chosen.id}"]`);
-    // The row alone: scrollIntoView would move everything round it as well.
-    if (el && on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: opened.current && !calm() ? "smooth" : "auto" });
-    opened.current = true;
-  }, [chosen]);
+    const centre = (glide: boolean) => {
+      middle.current = chosen;
+      const el = row.current;
+      const on = el?.querySelector<HTMLElement>(`[data-try="${chosen.id}"]`);
+      // The row alone: scrollIntoView would move everything round it as well.
+      if (el && on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: glide && !calm() ? "smooth" : "auto" });
+    };
+    if (!middle.current) centre(false);
+    else if (drawn && middle.current !== chosen) return onceShown(() => centre(true));
+  }, [chosen, drawn]);
   return (
     <fieldset ref={row} className="pe-try-looks">
       <legend className="sr-only">{R.newLooks}</legend>

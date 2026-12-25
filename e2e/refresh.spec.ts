@@ -18,7 +18,7 @@ import { bothDrawn, card, copy, drawn, line, lineAt, lineSeenAt, looksIn, LOOKS_
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(400_000);
-  await buildAhead(request, ["/dev/pages", "/dev/themes", "/dev/portfolio-kind", "/dev/portfolio-parity", "/account", "/portfolio", "/p/nobody", "/p/nobody/nothing"]);
+  await buildAhead(request, ["/dev/pages", "/dev/themes", "/dev/portfolio-kind", "/dev/portfolio-parity", "/account", "/portfolio", "/p/nobody", "/p/nobody/nothing", "/api/portfolio/put-away"]);
 });
 
 /** A page in an earlier look, with a photo and four projects, some with a graph the engine drew. */

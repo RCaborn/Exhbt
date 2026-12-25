@@ -16,7 +16,7 @@ test.skip(({ isMobile }) => !isMobile, "a phone's spec: the touch and iphone pro
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(400_000);
-  await buildAhead(request, ["/dev/pages", "/dev/themes", "/dev/portfolio-kind", "/dev/portfolio-parity", "/portfolio", "/p/nobody"]);
+  await buildAhead(request, ["/dev/pages", "/dev/themes", "/dev/portfolio-kind", "/dev/portfolio-parity", "/portfolio", "/p/nobody", "/api/portfolio/put-away"]);
 });
 
 /** A page in an earlier look, with a photo and three projects. */
