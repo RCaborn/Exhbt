@@ -245,7 +245,7 @@ export const line: Kind = {
     if (l) { s.room.line([left, y(l.v)], [right, y(l.v)], 1.5, true); }
     for (const q of rings) { const at = { x: x(q.x), y: y(q.y), r: 7 }, up: [number, number] = q.kind === "min" || q.kind === "dip" || q.kind === "end" ? [0, 1] : q.kind === "max" || q.kind === "top" ? [0, -1] : [0.7, 0.7], box = s.callout("finding", told(s, onIt(g, q), g.brief ? short(q.words) : q.words, loud(q)), at, plot, { far: 120, near: 4, prefer: up, only: true }); if (!box && s.words) under(s, /^of /.test(q.words) ? `${sayPin(g, q)} ${q.words}.` : `${cap(q.words)}: ${sayPin(g, q)}`); }
     { const lit = new Set(set<number[]>(g, "lit", [])); if (lit.size) specks(s, "finding", "strong", C.flatMap((c) => c.rows.flatMap((i, k): P[] => (lit.has(i) ? [[x(c.X[k]!), y(c.Y[k]!)]] : []))), Math.max(3.4, rad * 1.7)); }
-    { const h = halves(g); if (h.length) under(s, `Average before and after: ${h.map((q) => `${low(q.c.name)} ${number(q.a, halfDp(g))} and ${number(q.b, halfDp(g))}`).join("; ")}`); }
+    { const h = halves(g), dp = shownDp(g); if (h.length) under(s, `Average before and after: ${h.map((q) => `${low(q.c.name)} ${number(q.a, dp)} and ${number(q.b, dp)}`).join("; ")}`); }
     if (spot(g) && told2) { const v = x(spot(g)!.v), T1 = [{ text: spotSaid(g), weight: "b" as const }], w = s.size(T1).w, X0 = Math.max(left, Math.min(s.w - EDGE - w, v - w / 2)); s.line("guides", `M${r1(v)} ${r1(top - 2)}V${r1(foot)}`, "gx-dots"); s.write("guides", T1, X0, top - 24, "start", { halo: true }); }
     else if (spot(g)) { const v = x(spot(g)!.v); s.line("guides", `M${r1(v)} ${r1(top)}V${r1(foot)}`, "gx-dots"); s.room.line([v, top], [v, foot], 1.5, true);
       // Its name stands beside it, at whichever height is clear of the curve.
@@ -308,6 +308,8 @@ function high(g: Graph, l: ReturnType<typeof limit>): { y0: number; y1: number; 
 /** What runs along the bottom: by steps, by how many times more, or by a clock, and wavenumbers from high to low as they are always drawn. */
 /** What the marked ones come to between them, where each step up the curve is one more of a list. */
 /** Averages are given to a tenth, or finer where the readings are small. */
+/** The averages under the plot are given one place finer where a reader who takes them away from each other would not get the number the title has. */
+const shownDp = (g: Graph): number => { const H = halves(g), d = halfDp(g), at = (p: number) => { const r = (v: number) => Number(v.toFixed(p)); return Math.abs(r(H[0]!.b) - r(H[0]!.a) - r(H[1]!.b) + r(H[1]!.a)); }; return H.length === 2 && Number(at(d).toFixed(d)) !== Number(Math.abs(H[0]!.b - H[0]!.a - H[1]!.b + H[1]!.a).toFixed(d)) ? d + 1 : d; };
 const halfDp = (g: Graph): number => { const m1 = Math.max(...curvesOf(g).flatMap((c) => c.Y.map(Math.abs))); return m1 >= 1000 ? 0 : m1 >= 10 ? 1 : 2; };
 const litShare = (g: Graph): number => { const X = g.val("x"), Y = g.val("y"), by = new Map(X.map((x, i) => [x, Y[i] ?? 0])); return set<number[]>(g, "lit", []).reduce((a, i) => a + (Y[i] ?? 0) - (by.get((X[i] ?? 0) - 1) ?? 0), 0); };
 function along(s: Scene, g: Graph, a: number, b: number): { x: ReturnType<typeof scale>; xt: { v: number; text: string }[]; name: string } {
