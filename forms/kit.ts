@@ -229,6 +229,9 @@ export function portionAgain(text: string, f: Vouched, of: boolean): string | nu
   return now === null ? null : q.holds(now) ? text : of ? `${Math.round(now)}%` : null;
 }
 
+/** What the groups of a picture are called. A list of thousands of names is no list of groups. */
+export const callings = (d: PlotData | null | undefined): string[] =>
+  (d?.cols ?? []).flatMap((c) => (c.levels && c.levels.length <= 60 ? c.levels : []));
 export class Ties {
   readonly facts: Fact[] = [];
   readonly stated: Stated[] = [];
@@ -236,6 +239,7 @@ export class Ties {
     private readonly vouched: readonly Vouched[],
     /** The write-up, for numbers the picture doesn't hold. */ private readonly text: string,
     private readonly table = "",
+    /** What the picture's groups are called, "100 mm" and "Year 2" among them: a number in a name is no number of the picture's. */ private readonly names: readonly string[] = [],
   ) {}
   private near(words: string, at: number, end: number, says: string): number {
     const mine = content(says),
@@ -262,7 +266,16 @@ export class Ties {
           const t = m[0].replace("-", "\u2013");
           return this.vouched.some((v) => ` ${v.says} `.replace(/,/g, " ").includes(` ${t} `));
         })
-        .map((m) => [m.index, m.index + m[0].length]),
+        .map((m): [number, number] => [m.index, m.index + m[0].length])
+        .concat(
+          this.names
+            .filter((n) => /\d/.test(n) && /[a-z]{2}/i.test(n))
+            .flatMap((n) =>
+              [
+                ...words.matchAll(new RegExp(`(?<![\\w.,])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\s\u00a0]+/g, "\\s?")}(?!\\w)`, "gi")),
+              ].map((m): [number, number] => [m.index, m.index + m[0].length]),
+            ),
+        ),
       parts = portions(words).flatMap((q) => {
         // "Half had failed by day 540": the half is what the day is of, and no share the picture could give.
         if (this.vouched.some((v) => ` ${v.says.toLowerCase()} `.includes(` ${q.text.toLowerCase().replace(/^\S+ (?=half)/, "")} `))) return [];
@@ -504,6 +517,7 @@ export function finish(f: Form, q: Raw, told: Told, text: string): Made {
         f.facts(new Graph({ ...bare, title } /* what it speaks of says which of two equal numbers it means */, q.data)),
         `${text}\n${Object.values(q.names).join(". ")}` /* "their 100 m time", where the column is headed 100 m */,
         q.t.id,
+        callings(q.data),
       ),
       t = ties.tie(title),
       n = !own && told.note?.text ? ties.tie(told.note.text) : null,

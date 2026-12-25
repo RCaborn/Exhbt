@@ -11,7 +11,7 @@ import { mended } from "./mended";
 import { newly, saidCant, type Cant } from "./cant";
 import { formOf, read } from "./forms";
 import type { Vouched } from "./forms/types";
-import { about, portionAgain, Ties, titleOf } from "./forms/kit";
+import { about, portionAgain, callings, Ties, titleOf } from "./forms/kit";
 
 /**
  * The same graph with its facts read off its rows again, so an edited cell changes the words that give it. A title
@@ -133,7 +133,7 @@ function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
   if (!gone && !wrong.length) return { g: next, told };
   const names = N.col(g.recipe.by)?.levels ?? [],
     title = f.own(N),
-    ties = new Ties(f.facts(N), "", g.recipe.table),
+    ties = new Ties(f.facts(N), "", g.recipe.table, callings(g.data)),
     t = ties.tie(title),
     strongs = about(names, title),
     { strongs: _s, note: _n, noteOn: _o, ...rest } = next.recipe,

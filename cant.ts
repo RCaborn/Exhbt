@@ -262,6 +262,34 @@ const RULES: Record<string, Rule[]> = {
   classes: [floor("n"), needs("n")],
   evens: [whole("x", "y"), floor("n")],
   volcano: [needs("x", "y")],
+  skyline: [floor("x", "y"), needs("x", "y")],
+  funnel: [
+    (g) =>
+      each(
+        g,
+        (i) =>
+          (g.val("se")[i] ?? 1) <= 0 && { part: "se", why: "A standard error has to be more than 0, so this row isn't drawn.", gone: true as const },
+      ),
+    (g) =>
+      setting(g, "ratio", false)
+        ? each(
+            g,
+            (i) =>
+              (g.val("est")[i] ?? 1) <= 0 && { part: "est", why: "A ratio has to be more than 0, so this row isn't drawn.", gone: true as const },
+          )
+        : [],
+    floor("n"),
+    needs("est", "se"),
+  ],
+  spots: [needs("x", "y")],
+  round: [between("a", -180, 360, "An angle has to be from \u2212180\u00b0 to 360\u00b0."), needs("a")],
+  stars: [
+    (g, t) => (g.col("p") ? between("p", 0, 100, "A chance has to be from 0 to 1, or to 100%.")(g, t) : []),
+    (g, t) => (setting(g, "heat", false) ? floor("c")(g, t) : []),
+    needs("c", "v"),
+  ],
+  // Put on each speaker's own scale, a resonance has no unit and half of them are below nought.
+  vowels: [(g, t) => (setting(g, "u", "Hz") ? floor("f1", "f2")(g, t) : []), needs("f1", "f2")],
   quarters: [
     (g, t) =>
       setting(g, "rated", false)
@@ -371,20 +399,18 @@ export function newly(was: Graph, now: Graph, today = Date.now()): Cant[] {
     blank = (now.data?.cols ?? [])
       .filter((c) => c.v && !c.levels && was.col(c.name) && gaps(now, c.name) > gaps(was, c.name))
       .flatMap((c) =>
-        now
-          .val(c.name)
-          .flatMap((v, row): Cant[] =>
-            has(v) || (was.n === now.n && !has(was.val(c.name)[row])) || found.some((f) => f.row === row && f.gone)
-              ? []
-              : [
-                  {
-                    row,
-                    part: c.name,
-                    name: (names?.levels ? names.levels[names.v?.[row] ?? -1] : "") ?? "",
-                    why: `There is no number under ${called(now, c.name)}, so what it gave isn't drawn.`,
-                  },
-                ],
-          ),
+        now.val(c.name).flatMap((v, row): Cant[] =>
+          has(v) || (was.n === now.n && !has(was.val(c.name)[row])) || found.some((f) => f.row === row && f.gone)
+            ? []
+            : [
+                {
+                  row,
+                  part: c.name,
+                  name: (names?.levels ? names.levels[names.v?.[row] ?? -1] : "") ?? "",
+                  why: `There is no number under ${called(now, c.name)}, so what it gave isn't drawn.`,
+                },
+              ],
+        ),
       );
   return [...found, ...(was.n === now.n ? blank : [])];
 }

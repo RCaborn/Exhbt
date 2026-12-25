@@ -35,12 +35,19 @@ import { tree } from "./tree";
 import { volcano } from "./volcano";
 import { orbit } from "./orbit";
 import { pyramid } from "./pyramid";
+import { skyline } from "./skyline";
+import { funnel } from "./funnel";
+import { spots } from "./spots";
+import { round } from "./round";
+import { stars } from "./stars";
+import { vowels } from "./vowels";
 import { hold } from "./index";
 import { within } from "./within";
 import type { Form } from "./types";
 
 /** Every form that is a module of its own, for a server and for the tests. A new one is one more file, one more line here and one in one.ts (its id is in MORE_FORMS already). The order is the order offers are made in. */
 export const LIST: readonly Form[] = hold(
+  funnel,
   ranges,
   course,
   sets,
@@ -53,17 +60,22 @@ export const LIST: readonly Form[] = hold(
   people,
   thirds,
   path,
+  round,
+  stars,
+  vowels,
   orbit,
   clock,
   build,
   control,
   boxes,
+  skyline,
   volcano,
   prices,
   classes,
   band,
   evens,
   placed,
+  spots,
   events,
   ranked,
   grid,
