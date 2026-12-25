@@ -15,6 +15,11 @@ import type { Vouched } from "./types";
  */
 type Line = string | ((g: Graph, v: Vouched) => string);
 const at = (g: Graph, k: string, or: string) => String(set<string | number>(g, k, "") || or);
+/** "250 Hz, " before what the number is, where a picture has several lines. */
+const line1 = (v: Vouched): string => {
+  const n = v.key.split(":")[1];
+  return n && n !== "it" ? `${n}, ` : "";
+};
 const less = (v: Vouched, a: string, b: string) => (v.value < 0 ? a : b);
 const wide = (v: Vouched) => (v.unit === "%" ? "share of " : "");
 /** The curve of a set: lines are numbered from nought, and one alone has no name worth giving. */
@@ -623,6 +628,69 @@ const NAMES: Record<string, Record<string, Line>> = {
     all: (g, v) => (nth(v, 1) ? "Average of the whole set" : "Average of them all"),
     a: (g, v) => `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average of them all`,
     b: (g, v) => `${g.col("across")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average of them all`,
+  },
+  skyline: {
+    hits: "{rows} that passed the line",
+    on: (g, v) => `{rows} that passed${set<string>(g, "along", "") ? ` on ${low(set<string>(g, "along", ""))} ${rest(v)}` : ""}`,
+    all: "{rows} tested",
+    places: (g) => `How many ${set<string>(g, "along", "") || "place"}s have one that passed`,
+    at: (g, v) => `Where the strongest stands${set<string>(g, "along", "") ? ` on ${low(set<string>(g, "along", ""))} ${rest(v)}` : ""}`,
+    e: (g, v) => `${g.name("e")} of the strongest${set<string>(g, "along", "") ? ` on ${low(set<string>(g, "along", ""))} ${rest(v)}` : ""}`,
+    top: "The highest LOD score",
+  },
+  funnel: {
+    small: "Average of the smaller {rows}",
+    large: "Average of the larger {rows}",
+    all: "Average of all the {rows}",
+    n: "{rows} in all",
+    nsmall: "How many count as the smaller",
+    nlarge: "How many count as the larger",
+    gap: "Difference between the two averages",
+    out: "{rows} outside the funnel",
+    i2: "I squared, how far they differ beyond chance",
+    lo: "Average of them all, low end of the range",
+    hi: "Average of them all, high end of the range",
+    times: "How many times one average the other is",
+  },
+  spots: {
+    in: (g) => `From inside the area, ${set<string>(g, "did", "yes")}`,
+    out: (g) => `From outside the area, ${set<string>(g, "did", "yes")}`,
+    nin: "{rows} from inside the area",
+    nout: "{rows} from outside the area",
+    "in%": "Share from inside the area",
+    "out%": "Share from outside the area",
+    "nout%": "Share taken from outside the area",
+    times: "How many times as often from inside",
+    hits: (g) => `{rows} that ${set<string>(g, "did", "yes")}`,
+    "hits%": (g) => `Share that ${set<string>(g, "did", "yes")}`,
+    n: "{rows} in all",
+    near: "How far out, half way along those that went in",
+    nearno: "How far out, half way along those that didn't",
+  },
+  round: {
+    at: (g, v) => `${line1(v)}${v.key.split(":").at(-1)}\u00b0, ${low(g.name("v"))}`,
+    sides: (_, v) => `${line1(v)}average of the two sides`,
+    least: (_, v) => `${line1(v)}the lowest reading`,
+    leastAt: (_, v) => `${line1(v)}angle of the lowest reading`,
+    n: "Readings in all",
+    lines: "How many lines there are",
+  },
+  stars: {
+    turnV: "Turn-off, brightness",
+    turnC: "Turn-off, colour",
+    turnN: "Stars at the turn-off",
+    own: "Stars that belong to the cluster",
+    field: "Stars that don't belong to it",
+    n: "Stars in all",
+    bright: "The brightest star",
+  },
+  vowels: {
+    gap: (g, v) => `How far apart the two vowels are, ${g.name("set")} ${rest(v)}`,
+    f2: (g, v) => `${nth(v, 2)}, ${g.name("set")} ${nth(v, 1)}, average F2`,
+    f1: (g, v) => `${nth(v, 2)}, ${g.name("set")} ${nth(v, 1)}, average F1`,
+    n: "{rows} in all",
+    vowels: "Vowels in all",
+    who: (g, v) => `Speakers, ${g.name("set")} ${rest(v)}`,
   },
   volcano: {
     hits: "{rows} that changed",
