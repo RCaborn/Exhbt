@@ -109,6 +109,7 @@ function scaled(s: Scene, g: Graph, o: Parts, last: number, share: (c: Cell) => 
   for (const v of F.limits) upright(s, "guides", v, F.top, foot, "gx-guide", true);
   // The axis prints its own end. Only where that number has no room does a line under the graph say where the scale stops.
   const shown: number[] = []; s.h = Math.max(s.h, footAxis(s, x, marks.map((v) => ({ v, text: text(v) })), foot, F.left, F.right, "", { gap: 0, shown }) + 4); if (end < 100 && s.words && !shown.includes(marks.at(-1)!)) s.said.push(`The scale ends at ${text(end)}`);
+  const lines = kinds.map((k) => Array.from({ length: g.n }, (_, i) => i).filter((i) => g.col(r.x)?.v?.[i] === k)); if (lines.every((l) => l.length)) s.list = { rows: lines.map((l) => l[0]!), all: (i) => lines.find((l) => l[0] === i)!, dark: (i) => hot(kinds[lines.findIndex((l) => l[0] === i)]!) };
   s.hits = { x: seen.map((q) => q.p[0]), y: seen.map((q) => q.p[1]), shade: seen.map((q) => (strong(q.c) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot(seen[j]!.c.x)),
     read: (k) => { const c = seen[k]!.c; return { title: few(c) ? count(c) : `${rate(c)}, ${count(c)}`, rows: [{ shade: strong(c) ? "strong" : "soft", text: name(c.x) + (by?.levels ? `, ${by.levels[c.k]}` : "") }] }; } };
 }

@@ -28,10 +28,10 @@ export function sided(s: Scene, g: Graph): void {
 
   // What is said at each strip: the share on the side that counts, and the count it came from by the strip's name.
   const leads = g.leads(), lead = (q: Row) => (leads?.length ? leads.includes(q.k) : sets.length < 3), whole = (q: Row) => q.fact?.of, counted = (q: Row) => { const n = whole(q); return n === undefined ? "" : `${number(Math.round((q.fact!.value * n) / 100))} of ${number(n)}`; };
-  const share = (q: Row) => (!q.fact ? "" : (whole(q) ?? FEW) < FEW ? counted(q) : q.fact.text), count = (q: Row) => (!q.name || g.brief || (whole(q) ?? FEW) < FEW ? "" : counted(q) || number(g.every(vn, by?.levels ? q.k : null).length)), size = (q: Row) => (lead(q) ? (s.phone ? 21 : 25) : s.tag + 1), weight = (q: Row) => (lead(q) ? "f" as const : "b" as const);
+  const share = (q: Row) => (!q.fact ? "" : (whole(q) ?? FEW) < FEW ? counted(q) : q.fact.text), count = (q: Row) => (!q.name || g.brief || s.tall || (whole(q) ?? FEW) < FEW ? "" : counted(q) || number(g.every(vn, by?.levels ? q.k : null).length)), size = (q: Row) => (lead(q) ? (s.tall ? s.tag + 5 : s.phone ? 21 : 25) : s.tag + 1), weight = (q: Row) => (lead(q) ? "f" as const : "b" as const);
   // Where the page has too many words, the counts wait for the press.
   if (g.brief && sets.some((q) => q.name && (whole(q) ?? 0) >= FEW)) s.asides.push(`${sets.filter((q) => q.name && counted(q)).map((q) => `${g.called(q.name)} ${counted(q)}`).join(", ")}.`);
-  const first = sets.find((q) => q.fact), alone = sets.length === 1 && !sets[0]!.name && (whole(sets[0]!) ?? 0) >= FEW ? counted(sets[0]!) : "", words = [r.names.share ?? "", alone].filter(Boolean).join(", ");
+  const first = sets.find((q) => q.fact), alone = sets.length === 1 && !sets[0]!.name && (whole(sets[0]!) ?? 0) >= FEW ? counted(sets[0]!) : "", words = s.tall ? "" : [r.names.share ?? "", alone].filter(Boolean).join(", ");
 
   const side = !s.phone && sets.length > 1 && s.words, bold = (q: Row) => (sets.length < 3 || lead(q) ? "b" as const : "r" as const), countW = Math.max(...sets.map((q) => s.m(count(q), z, "r"))), nameW = side ? Math.min(170, Math.max(...sets.map((q) => s.m(g.called(q.name), s.tag, bold(q))))) + countW + 26 : 0;
   let lo = Math.min(...vs, cut), hi = Math.max(...vs, cut); const nx = s.phone ? 5 : 8, show = vc.type === "date" ? dateShow(vc.v!) : null, clock = show === "time", rated = show ? null : ownEnds(g.title(vn), [...vs, cut]);
@@ -41,7 +41,7 @@ export function sided(s: Scene, g: Graph): void {
   if (!show && !rated && lo > 0) s.said.push(startsAt(lo, ticks(lo, hi, nx), (t) => unit(t, vc.unit)));
   const edge = s.phone ? 8 : 12, left = side ? nameW : edge, right = s.w - edge, x = scale(lo, hi, left, right, false);
 
-  const rad = radius(rows.length, s.look.dot, s.phone), strong = rad * 1.12, d = 2 * rad + (rows.length < 700 ? 1.4 : rows.length > 900 ? 1 : 0.6), piles = sets.map((q) => pile(q.is.map((i) => x(V[i]!)), d, (74 / Math.sqrt(sets.length)) * (s.phone ? 0.8 : 1))), reach = piles.map((p) => Math.max(rad + 2, ...p.map(Math.abs)) + rad);
+  const room0 = s.tall && s.words ? s.tall - 54 - sets.length * (s.tag * LEAD * 2 + 26) : s.tall ? s.tall - 14 - sets.length * 14 : 0, rad = radius(rows.length, s.look.dot, s.phone), strong = rad * 1.12, d = 2 * rad + (rows.length < 700 ? 1.4 : rows.length > 900 ? 1 : 0.6), piles = sets.map((q) => pile(q.is.map((i) => x(V[i]!)), d, (74 / Math.sqrt(sets.length)) * (s.phone ? 0.8 : 1))), tight = s.tall ? Math.min(1, room0 / (2 * piles.reduce((a, p) => a + Math.max(rad + 2, ...p.map(Math.abs)) + rad, 0))) : 1; if (tight < 1) for (const p of piles) p.forEach((v, j) => { p[j] = v * Math.max(0.3, tight); }); const reach = piles.map((p) => Math.max(rad + 2, ...p.map(Math.abs)) + rad);
   // Readings on the line itself stand whole on the side they count on: the line passes them by, never through them.
   const on = rows.find((i) => Math.abs(V[i]! - cut) <= 1e-9 * Math.max(1, Math.abs(cut))), way = on === undefined ? 0 : over === hot(on) ? -1 : 1, next = Math.min(Infinity, ...rows.map((i) => way * (x(V[i]!) - x(cut))).filter((p) => p > 0.01)), px = x(cut) + way * Math.min(strong + 1.5, next / 2);
 

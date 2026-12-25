@@ -244,7 +244,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
     if (levels.length && !endName && g.limit()) s.lineName(g.limit(), seg([left, flats.at(-1)!], [right, flats.at(-1)!]), box);
     if (px !== null) upright(s, "guides", px, sign1 ? (sign1.over ? stripY + sign1.h + 2 : stripY + 3) : top, foot, "gx-guide");
     s.h = Math.max(s.h, end + 2);
-    for (const t of loose) under(s, t); if (!said) { if (saidTwice(g)) s.asides.push(words); else under(s, fronted(noteAt && many ? lineOf(noteAt.i).name : "", printed1)); }
+    for (const t of loose) if (g.thrift) s.asides.push(t); else under(s, t); if (!said) { if (saidTwice(g)) s.asides.push(words); else under(s, fronted(noteAt && many ? lineOf(noteAt.i).name : "", printed1)); }
     if (across === null && r.guide?.axis === "x" && g.limit()) under(s, g.limit());
     const lost = [...gaps(every, steps, lab, y0.unit, title), ...lapsed(lapses, `${g.words(r.title)} ${g.words(r.note)}`, missing(y0.unit, title))];
     // One line says what is missing, and the write-up says why.

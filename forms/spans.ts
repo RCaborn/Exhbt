@@ -4,7 +4,7 @@ import { PLOT_LIMITS, type Recipe } from "../recipe";
 import type { Col } from "../table";
 import { date, day, month, type DateShow } from "../draw/text";
 import { isGap, parseDay } from "../num";
-import { answers, beside, cap, cellNumber, colOf, dark as darkTwo, dateTicks, fine, finish, groups, has, kept, list, low, made, namer, namesOf, number, plural, r1, say, scale, set, short, span as spanned, squash, take, tickSize, titleOf, under, word, EDGE, LEAD } from "./kit";
+import { answers, around, beside, cap, cellNumber, colOf, dark as darkTwo, dateTicks, fine, finish, groups, has, kept, list, low, made, namer, namesOf, number, plural, r1, say, scale, set, short, span as spanned, squash, take, tickSize, titleOf, under, word, EDGE, LEAD } from "./kit";
 import { copied } from "./stay";
 import { BAND, CUT, END, START, timeAt, WHOLE } from "./two-ends";
 import { ticks } from "../draw/scale";
@@ -224,7 +224,8 @@ function ticksOf(g: Graph, lo: number, hi: number, n: number, room: number): { v
   if (K === "clock") { const by = [1, 2, 3, 4, 6].find((k) => (hi - lo) / k <= n) ?? 6; return Array.from({ length: Math.floor(hi / by) - Math.ceil(lo / by) + 1 }, (_, i) => (Math.ceil(lo / by) + i) * by).map((v) => ({ v, text: clock(v) })); } const q = clockTicks(hi - lo, undefined, n)[1]?.v ?? 1, by = Math.max(1, q); return Array.from({ length: Math.floor(hi / by) - Math.ceil(lo / by) + 1 }, (_, i) => (Math.ceil(lo / by) + i) * by).map((v) => ({ v, text: String(v) }));
 }
 function tile(s: Scene, g: Graph): void {
-  const R = rowsOf(g), hot = dark(g), H = s.tall ?? s.w * 0.75, p = 8, lanes = Math.max(...R.map((r) => r.lane)) + 1, [lo, hi] = allOf(g, R), x = scale(lo, hi, p, s.w - p), y = (k: number) => p + ((H - 2 * p) * (k + 0.5)) / lanes, both = two(g), gap = Math.min(3.4, ((H - 2 * p) / lanes) * 0.22), w = Math.max(1.6, Math.min(4, ((H - 2 * p) / lanes) * 0.3)); s.h = H; let soft = "", strong = "", plan = "";
+  // A hundred rows in a tile are a scratch each: it shows those round the finding, at the size of a line.
+  const all = rowsOf(g), hot = dark(g), H = s.tall ?? s.w * 0.75, p = 8, [a0, n0] = around(Math.max(...all.map((r) => r.lane)) + 1, all.filter((r) => hot.includes(r.i)).map((r) => r.lane), 24), R = all.filter((r) => r.lane >= a0 && r.lane < a0 + n0).map((r) => ({ ...r, lane: r.lane - a0 })), lanes = n0, [lo, hi] = allOf(g, R), x = scale(lo, hi, p, s.w - p), y = (k: number) => p + ((H - 2 * p) * (k + 0.5)) / lanes, both = two(g), gap = Math.min(3.4, ((H - 2 * p) / lanes) * 0.22), w = Math.max(1.6, Math.min(4, ((H - 2 * p) / lanes) * 0.3)); s.h = H; let soft = "", strong = "", plan = "";
   // Too small for a dash a day: each row is one line, and the plan a thinner one over it.
   for (const r of R) { const m = main1(r), d = `M${r1(x(m[0]))} ${r1(y(r.lane) + (both ? gap : 0))}H${r1(Math.max(x(m[1] + last1(g)), x(m[0]) + 2))}`; if (both) plan += `M${r1(x(r.a[0]))} ${r1(y(r.lane) - gap)}H${r1(Math.max(x(r.a[1] + last1(g)), x(r.a[0]) + 2))}`; if (r.none) continue; if (hot.includes(r.i)) strong += d; else soft += d; }
   if (!strong) { const r = [...R].filter((q) => !q.none).sort((a, b) => (main1(b)[1] - main1(b)[0]) - (main1(a)[1] - main1(a)[0]))[0]!, m = main1(r); strong = `M${r1(x(m[0]))} ${r1(y(r.lane) + (both ? gap : 0))}H${r1(x(m[1] + last1(g)))}`; }

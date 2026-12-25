@@ -195,6 +195,11 @@ export function plainScale(lo: number, hi: number, a: number, b: number, o: { ze
 /* ---------------- drawing ---------------- */
 
 /** Many fine lines as one path: any `d` made of M, L, H, V, h and v. One call for all the lines of one shade and one width keeps thousands of them small. */
+/** The stretch of a long run that holds what the title is about, with its neighbours on both sides: the first place and how many. All of it where that is short enough. */
+export function around(n: number, about1: readonly number[], most: number): [number, number] {
+  if (n <= most) return [0, n]; const L = [...about1].filter((k) => k >= 0 && k < n), a = Math.min(...L), b = Math.max(...L); if (!L.length) return [0, most];
+  const mid = b - a < most ? (a + b) / 2 : L.sort((p, q) => p - q)[L.length >> 1]!; return [Math.max(0, Math.min(n - most, Math.round(mid - (most - 1) / 2))), most];
+}
 export const fine = (s: Scene, layer: Layer, shade: Shade, d: string, width = 1.4): void => { if (d) s.add(layer, `<path class="gx-l gx-fine gx-s-${shade}" style="--w:${r1(width)}px" d="${d}"/>`); };
 /** A range on a level line, with a short upright at each end. */
 export function whisker(s: Scene, layer: Layer, shade: Shade, x0: number, x1: number, y: number, o: { width?: number; end?: number } = {}): void {

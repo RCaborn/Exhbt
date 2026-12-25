@@ -113,7 +113,7 @@ export function endNames(s: Scene, list: Tag[], o: { top: number; foot: number; 
 }
 /** Words under the graph, inside the picture, so each width carries its own. */
 export function under(s: Scene, text: string): void {
-  if (!s.words || !text) return; const lines = wrap(text, s.w - EDGE, s.tag, "r", s.m); s.write("finding", lines.map((t) => ({ text: t })), 0, s.h + 12); s.h += 14 + lines.length * s.tag * LEAD;
+  if (!s.words || !text) return; /* A tile's own heading has said it, and there is no height under the drawing. */ if (s.tall) { s.asides.push(text); return; } const lines = wrap(text, s.w - EDGE, s.tag, "r", s.m); s.write("finding", lines.map((t) => ({ text: t })), 0, s.h + 12); s.h += 14 + lines.length * s.tag * LEAD;
 }
 
 /** A few words beside a number, their last line level with its foot: to its right if they fit there, or to its left, in as few rows as that takes. Null when neither side has room. */

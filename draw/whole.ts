@@ -161,7 +161,7 @@ export function whole(s: Scene, g: Graph) {
       if (tile) y = (s.tall! / n) * (i + 0.5) - ((level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1) + 23 + thick / 2) / 2;
       // Beside the first number stands what it is a share of, on a line or two.
       const of = S.plain && new Set(rows.map((q) => q.w.all)).size > 1 ? `of ${amountSaid(g, w.all)}` : "", tell = [of, untold && !quiet(w) ? name : ""].filter(Boolean).join(", "), from = at[i]! + wide(text, big, face) + (phone ? 7 : 10), right = W - from, l = words && tell ? wrap(tell, right, s.tag, "r", s.m) : [], one = l.length === 1 && wide(l[0]!, s.tag) <= right, two = l.length === 2 && (level || nameW[i]! + 10 <= from) && l.every((q) => wide(q, s.tag) <= right);
-      const base = Math.max(y + (level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1), two && !tile ? y + s.tag * (0.97 + LEAD) : 0), mid = base + (phone ? 21 : 23), h = thick; if (nm.length) s.write("marks", nm.map((text) => ({ text, weight: heavy })), 0, level ? base - s.tag * 0.97 : y);
+      const base = Math.max(y + (level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1), two && !tile ? y + s.tag * (0.97 + LEAD) : 0), mid = base + (phone ? 21 : 23), h = thick; if (nm.length) s.write("marks", nm.map((text) => ({ text, weight: heavy, row: true })), 0, level ? base - s.tag * 0.97 : y);
       s.write(face === "f" ? "finding" : "marks", [{ text, size: big, weight: face, ...(quiet(w) ? { tone: "muted" as const } : {}) }], at[i]!, base - big * 0.97);
       let under = ""; if (tell && words) {
         const before = at[i]! - (level ? nameW[i]! + 14 : 0) - 10, lines = (q: string[]): Line[] => q.map((text) => ({ text, tone: "muted" }));
@@ -183,7 +183,7 @@ export function whole(s: Scene, g: Graph) {
     if (words && !tile) { const head = heads(s, segs[0]!, { z, right, name: cap(name), own: first }); y = head(y) + 5; } const pitch = tile ? Math.max(words ? s.tag * 1.15 : 4, (s.tall! - y - 2) / n) : side ? (n <= 8 ? 36 : 31) : 46;
     S.lines.forEach((w, i) => {
       const rowH = tile ? pitch : Math.max(pitch, (nm[i]!.length * s.tag * LEAD) + 6), mid = side ? y + rowH / 2 : y + s.tag * LEAD + 6 + h / 2, on = !!strong?.includes(w.k), weight = on ? "b" as const : "r" as const; if (words) {
-        s.write("marks", nm[i]!.map((text) => ({ text, weight })), 0, side ? mid - (nm[i]!.length * s.tag * LEAD) / 2 : y); const size = quiet(w) ? s.tag : big; s.write("finding", [{ text: nums[i]!, size, weight: quiet(w) ? "r" : "f", ...(quiet(w) ? { tone: "muted" as const } : {}) }], W, side ? mid - size * 0.62 : y + s.tag * 0.97 - size * 0.97, "end");
+        s.write("marks", nm[i]!.map((text) => ({ text, weight, row: true })), 0, side ? mid - (nm[i]!.length * s.tag * LEAD) / 2 : y); const size = quiet(w) ? s.tag : big; s.write("finding", [{ text: nums[i]!, size, weight: quiet(w) ? "r" : "f", ...(quiet(w) ? { tone: "muted" as const } : {}) }], W, side ? mid - size * 0.62 : y + s.tag * 0.97 - size * 0.97, "end");
       } if (!i && words && !tile && side) bracket(segs[i]!, mid, h, quiet(w)); strip(w, segs[i]!, mid, h); y += rowH;
     }); s.h = tile ? Math.max(s.tall!, y) : y + 2;
   }

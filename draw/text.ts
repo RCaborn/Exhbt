@@ -100,12 +100,18 @@ const UNIT = /^(?:%|\u00b0[CF]?|[kmcn\u00b5]?(?:g|m|l|s|A|V|W|J|N|Pa|Hz|mol|cal)
 /** How a unit is written in a sentence, so a number never prints it twice. */
 export const SPOKEN: Record<string, string> = book({ ms: "ms|milliseconds?", s: "s|secs?|seconds?", min: "mins?|minutes?", h: "h|hrs?|hours?", hr: "h|hrs?|hours?", mm: "mm|millimetres?", cm: "cm|centimetres?", m: "m|metres?", km: "km|kilomet(?:re|er)s?", g: "g|grams?", kg: "kg|kilos?|kilograms?", "%": "%|per ?cent|percent(?:age)?", points: "(?:percentage )?points?", "£": "pounds?", "°C": "°C|degrees?", "°": "°|degrees?", "m/s²": "m/s[2²]|metres? per second", "m/s2": "m/s[2²]|metres? per second", "m/s": "m/s|metres? (?:per|a|each) second", "km/h": "km/h|kilometres? (?:per|an) hour", "mg/l": "mg/l|milligrams? (?:per|a) litre", J: "J|joules?", kJ: "kJ|kilojoules?", N: "N|newtons?", W: "W|watts?", V: "V|volts?", ml: "ml|millilitres?", l: "l|litres?" });
 const follows = (rest: string, u: string) => new RegExp(`^[\\s\u00a0-]*(?:${SPOKEN[u] ?? u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&").replace("2", "[2²]").replace("3", "[3³]")})(?![\\w²³/])`, "i").test(rest);
+/** The words a year follows. */
+const YEARLY = /(?:^|[\s(])(?:c\.|ca\.|circa|in|since|after|before|until|till|during|by|AD)\s*$/i;
+/** Whether a sentence has a number in the place of a year: "no event after c. {F1}". */
+export const yearIn = (text: string | null | undefined, id: string): boolean => !!text && text.split(`{${id}}`).slice(0, -1).some((before) => YEARLY.test(before));
+/** Large amounts get their comma: "20000 steps" is "20,000 steps" where 20000 is a number the graph knows. A year, a batch number or anything it doesn't know stays as it was typed. */
+export const commas = (text: string, known: readonly { value: number }[]): string => text.replace(/(?<![\d.,:/#{\u2116A-Za-z_-])\d{4,}(?![\d:/}A-Za-z_-]|\.[\da-z]|,\d)/g, (d, at: number, all: string) => { const v = Number(d), /* "c. 1310", "since 1248": a year too, though a count could be as large. */ year = v < 1400 && YEARLY.test(all.slice(0, at)); return d[0] !== "0" && !year && (v >= 10000 || v < 1400 || v > 2100) && known.some((q) => Math.abs(q.value) === v) ? number(v) : d; });
 /**
  * "{F4} busiest" to "20 busiest". A number carries its unit unless the next word is that unit, and a
  * count carries its whole ("5 of 6") unless the words already give one. A slot with no value stays out.
  */
 export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string {
-  return raised(degrees(text.replace(/\{([FS]\d+)\}/g, (all, id: string, at: number) => {
+  return raised(degrees(commas(text, [...r.facts, ...r.stated]).replace(/\{([FS]\d+)\}/g, (all, id: string, at: number) => {
     const f = r.facts.find((q) => q.id === id), s = f ? undefined : r.stated.find((q) => q.id === id), v = f ?? s, rest = text.slice(at + all.length), before = text.slice(0, at);
     if (!v) return "";
     let t = v.say ?? v.text; const u = s ? s.unit : undefined, tail = s?.tail;
@@ -165,12 +171,12 @@ const MEDIAN = calls("medians?"), MEAN = calls("averag(?:e|es|ed|ing)|avg|mean|m
 export const middleIn = (s = ""): "average" | "median" | undefined => (MEDIAN.test(s) ? "median" : MEAN.test(s) ? "average" : undefined);
 /** What the ticks and the tall lines are, each by what it marks and never by its colour, which is the theme's to choose: said under the graph where there is room, and one press away where there isn't. */
 export const TICKS = new RegExp(`^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:Ticks are|The tick is) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) )|${READINGS.source}`, "i");
-/** What a full page gives up, in turn: which dots were kept, then where the scale starts, and what the marks mean last of all. */
-const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
+/** What a full page gives up, in turn: which dots were kept, then where the scale starts, then what the marks mean, and last that a grid line is ten times the one before it, which the numbers beside them show. */
+const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS, /^Each grid line is /];
 /** How many steps the lines under a graph can be cut by. */
 export const CUTS = DROPS.length + 1;
-/** The lines under a graph with `few` steps taken out: first what the marks are, and that a scale goes up by times, are said shortly, then DROPS go, a kind at a time. "Small dots are the 453 pots, large ones their averages" goes at the first step, for the line over the graph says it in half the words. The page and the script that redraws it both ask here. `keep` are the ones a drawing can't be read without, where a scale starts when the picture has no scale: they are said shortly and never go. */
-export const fewer = (lines: readonly string[], few: number, keep: readonly string[] = []): string[] => lines.map((t) => ({ t, stays: keep.some((k) => t.startsWith(k)) })).map(({ t, stays }) => ({ stays, t: few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% lie left of ${w.toLowerCase()} ${n}`).replace(/^The scale is logarithmic(?=\.?$)/, "Log scale").replace(/^(Each grid line is) 10 times the one (?:above|below)(?=\.?$)/, "$1 \u00d710").replace(THEIR, "$1").replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1") : t })).filter(({ t, stays }) => stays || !(few > 0 && LARGE.test(t)) && !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, "")))).map((q) => q.t);
+/** The lines under a graph with `few` steps taken out: first what the marks are, and that a scale goes up by times, are said shortly, then DROPS go, a kind at a time. "Small dots are the 453 pots, large ones their averages" goes at the first step, for the line over the graph says it in half the words. The page and the script that redraws it both ask here. `keep` are the ones a drawing can't be read without, where a scale starts when the picture has no scale: they are said shortly and never go, but for the grid lines. */
+export const fewer = (lines: readonly string[], few: number, keep: readonly string[] = []): string[] => lines.map((t) => ({ t, stays: keep.some((k) => t.startsWith(k)) })).map(({ t, stays }) => ({ stays, t: few > 0 ? t.replace(/^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/, (_, w: string, n: string) => `95% lie left of ${w.toLowerCase()} ${n}`).replace(/^The scale is logarithmic(?=\.?$)/, "Log scale").replace(/^(Each grid line is) 10 times the one (?:above|below)(?=\.?$)/, "$1 \u00d710").replace(THEIR, "$1").replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1") : t })).filter(({ t, stays }) => stays && !(few >= CUTS && /^Each grid line is /.test(t)) || !(few > 0 && LARGE.test(t)) && !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, "")))).map((q) => q.t);
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) => s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 

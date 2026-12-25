@@ -1,3 +1,4 @@
+import { finished } from "./finished";
 import { answers, beside, cap, fine, finish, fitRows, groups, low, made, number, plural, r1, say, set, short, squash, titleOf, word, EDGE, LEAD } from "./kit";
 import { counted, said } from "./cross";
 import { against, readAnswers, shapeOf, type Shape } from "./steps";
@@ -103,7 +104,7 @@ function means(g: Graph, title: string): Fault[] {
 }
 
 export const scale: Form = {
-  id: "scale", offers, fromFile, facts, draw, count, speak, table, own, tile: draw,
+  id: "scale", offers, fromFile, fromCopied: (p, paper) => finished(scale, p, paper), facts, draw, count, speak, table, own, tile: draw,
   press(g, k) { const R = rowsOf(g), r = R[k] ?? R[0]!, F = focusOf(g, R), on = F?.row === r.i, d = g.col("s1")?.dp ?? 0, [a, b] = cutOf(g); return { title: r.name, rows: steps(g).map((w, i) => ({ shade: (i >= b ? (on ? "strong" : "soft") : i < a && on ? "ink" : "quiet") as Shade, text: `${w} ${share(g) ? say(r.n[i]!, d, "%") : `${number(r.n[i]!, 0)}, ${pc((100 * r.n[i]!) / r.all)}`}` })).reverse() }; },
   means: (g, a) => means(g, a.title ?? titleOf(g)),
 };

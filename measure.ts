@@ -1,4 +1,5 @@
 import { book, isUnit, normaliseUnit, squash } from "./num";
+import { saysUnit } from "./unit-said";
 
 /**
  * The unit of a measure as the model writes it: "Time above 60 °C, minutes" is a time, in minutes. A short unit is
@@ -53,7 +54,9 @@ function pieces(s: string): string[] { const out = [""]; let deep = 0; for (cons
 
 export function measured(text: string): Measured {
   const s = squash(text), p = pieces(s);
-  for (let k = p.length - 1; k > 0; k--) { const rest = [...p.slice(0, k), ...p.slice(k + 1)].join(", "); if (COUNTED.test(p[k]!)) return { ...measured(rest) }; const u = unitIn(p[k]!); if (u) return { name: rest, ...u }; }
+  for (let k = p.length - 1; k > 0; k--) { const rest = [...p.slice(0, k), ...p.slice(k + 1)].join(", "); if (COUNTED.test(p[k]!)) return { ...measured(rest) }; const u = unitIn(p[k]!); if (u) return { name: rest, ...u };
+    // "Rubs before the first hole, in rubs", "Pages read, number of pages": what is counted, said again.
+    const again = /^(?:in |(?:count|number|total) of )?([a-z]{3,})$/.exec(p[k]!)?.[1]; if (again && saysUnit(rest, again)) return measured(rest); }
   // A unit in brackets at the end, or before the last few words: "Distance along the beach (m)".
   const b = /^(.{2,}?)\s*[([]([^()[\]]{1,24})[)\]]\s*(.*)$/.exec(s), u = b ? unitIn(b[2]!) : null; if (b && COUNTED.test(b[2]!)) return { name: squash(`${b[1]} ${b[3]}`) }; if (b && u) return { name: squash(`${b[1]} ${b[3]}`), ...u };
   const end = /^(.{3,}\S)\s+in\s+(\S+)$/i.exec(s), v = end ? unitIn(end[2]!) : null; if (end && v?.unit) return { name: end[1]!, ...v };

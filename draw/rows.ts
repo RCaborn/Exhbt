@@ -67,8 +67,9 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
   const x = scale(lo, hi, left, right), /* Where a dot's number begins: clear of the dot, and of the line through it. */ out = (d: Dot) => (d.span ? d.side * Math.max(d.side * (x(d.v) + d.side * (rad + GAP)), d.side * (x(d.span[d.side > 0 ? 1 : 0]) + d.side * (GAP + 1))) : x(d.v) + d.side * (rad + GAP));
   if (s.words && phone && side && o.span && !o.bare && !o.below && rows.some((r) => r.dots.some((d) => d.label.tail && d.side > 0 && out(d) + long(d.label) > right + 2))) return sheet(s, rows, { ...o, below: true });
 
-  let y = s.head; const axis = s.words && o.axis ? wrap(o.axis, s.w - EDGE, z, "r", s.m) : [];
-  if (axis.length) { s.write("ground", axis.map((text) => ({ text, size: z, tone: "muted" as const })), 0, y); y += axis.length * z * LEAD + 10; }
+  let y = s.head; const axis = s.words && o.axis ? wrap(o.axis, s.w - EDGE, z, "r", s.m) : [], axisH = axis.length ? axis.length * z * LEAD + 10 : 0;
+  /* A list that only just misses its tile closes up to 15 a row before any row is left out. */ const line0 = tag * LEAD, snug = !!s.tall && s.words && side && n * (line0 - 1) + 8 > s.tall - s.head - axisH && n * 15 + s.head + axisH - 7 <= s.tall + 0.5;
+  if (axis.length) { s.write("ground", axis.map((text) => ({ text, size: z, tone: "muted" as const })), 0, y); y += axis.length * z * LEAD + (snug ? 3 : 10); }
   if (o.key && s.words) y = keyed(s, o.key, o.tail, y, rad) + 12;
   if (o.first && s.words) { const at = y; y = Math.max(y, s.write("ground", [{ text: o.first, size: z, tone: "muted" }], 0, at).y + z * LEAD + 5); }
   const sign = o.limits.length && o.limit && s.words ? flag(s, o.limit, x(o.limits.at(-1)!)) : null; let head = y;
@@ -87,8 +88,8 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
     const move = [to + 5, from - 5 - a.w].find((v) => c >= v - 2 && c <= v + a.w + 2 && v >= edge + 2 && v + a.w <= s.w - EDGE && !upon.some((l) => l > v - 4 && l < v + a.w + 4)); return q.map((k, j) => (j !== n ? k : move === undefined ? beside(k) : { ...k, x: move }));
   });
 
-  const mid: number[] = [], pitch = s.tall ? Math.max(16, (s.tall - y - 8) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27, air = n <= 8 ? 15 : n <= 14 ? 12 : 9; /** What a row keeps clear over and under its name. In a tile, which gives a height, rows may stand as close as lines of type, and a name on two lines a little apart from the next. */
-  const clear = (k: number) => (s.tall ? (k > 1 ? 2 : -0.5) : 5);
+  const mid: number[] = [], pitch = s.tall ? Math.max(15, (s.tall - y - (s.words && (o.span || cut) ? 8 + z * LEAD + 10 : 8)) / n) : phone ? (n <= 8 ? 38 : n <= 14 ? 33 : 28) : n <= 8 ? 42 : n <= 14 ? 36 : n <= 22 ? 31 : 27, air = n <= 8 ? 15 : n <= 14 ? 12 : 9; /** What a row keeps clear over and under its name. In a tile, which gives a height, rows may stand as close as lines of type, and a name on two lines a little apart from the next. */
+  const clear = (k: number) => (snug ? (15 - line0) / 2 : s.tall ? (k > 1 ? 2 : -0.5) : 5);
   let pad = 0; rows.forEach((r, i) => {
     // A run of rows without names: a word at its start says how many, beside them or over them.
     if (r.tight !== undefined) {
@@ -106,7 +107,7 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
     if (r.dots.length) { const xs = r.dots.flatMap((d) => [x(d.v) - rad, x(d.v) + rad, ...(d.span ?? []).map((v) => x(v))]); s.room.hold({ x: Math.min(...xs), y: c - rad, w: Math.max(...xs) - Math.min(...xs), h: 2 * rad }, "mark"); }
     if (r.note) y = Math.max(y, stand(s, r.note.text, [x(r.note.v), c], { x: edge, w: s.w - EDGE - edge }, big, rad, side && lo < 0 && hi > 0 ? [...upon, x(0)] : upon, c, under1) + (side ? pitch * 0.32 : air));
   });
-  return { x, cut, ts, side, left, right, mid, top: head, foot: y, limits: o.limits.map((v) => x(v)), rad, behind };
+  return { x, cut, ts, side, left, right, mid, top: head, foot: y - (snug ? 3.5 : 0), limits: o.limits.map((v) => x(v)), rad, behind };
 }
 /** The note beneath its own dot, joined to it by a short upright line, and on the dot's own side of a limit where that fits. Returns where it ends. */
 export function stand(s: Scene, text: string, at: Pt, room: { x: number; w: number }, big: number, rad: number, limits: number[], low = at[1], /** Lines that stand there already: it goes well under any it would touch, or the two would read as one sentence. */ held: readonly Box[] = []): number {
@@ -203,6 +204,7 @@ export function names(s: Scene, g: Graph) {
   if (even !== null && F.side) { /* The line of no difference is there already. */ } else if (zero !== undefined && F.side) upright(s, "ground", zero, F.top, F.foot, "gx-axis"); else if (zero !== undefined) s.line("ground", pts.map((p) => `M${r1(zero)} ${r1(p[1] - 7)}V${r1(p[1] + 7)}`).join(""), "gx-axis");
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, limits.length ? "gx-guide" : "gx-mean", true);
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && !(on >= 0 && rows.includes(on))) under(s, words);
+  s.list = { rows, dark: (i) => hot.has(i) };
   s.hits = { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), shade: seen.map((q) => (hot.has(q.i) ? "strong" : "soft")), steps: walk(seen.length, (j) => hot.has(seen[j]!.i)), read: (j) => ({ title: withSpread(g, yn, seen[j]!.i), rows: [{ text: called(seen[j]!.i) }] }) };
 }
 
@@ -279,6 +281,7 @@ export function pair(s: Scene, g: Graph) {
   for (const v of F.limits) upright(s, "guides", v, F.top, F.foot, "gx-guide", true);
   s.h = Math.max(s.h, F.foot + 4, under1); if (words && (on === undefined || noteAt === null || !rows.includes(on))) under(s, words);
   const H = P.flatMap((p) => [...(p.a ? [{ i: p.i, p: p.a, t: p.i < 0 ? as(avg![0]) : g.typed(an, p.i), w: wa, sh: (back(p.i) ? "quiet" : "soft") as Shade }] : []), ...(p.b ? [{ i: p.i, p: p.b, t: p.i < 0 ? as(avg![1]) : g.typed(bn, p.i), w: wb, sh: (back(p.i) ? "quiet" : "strong") as Shade }] : [])]);
+  s.list = { rows: list.filter((i) => i >= 0), dark: strong };
   s.hits = { x: H.map((h) => h.p[0]), y: H.map((h) => h.p[1]), shade: H.map((h) => h.sh), steps: walk(H.length, (j) => strong(H[j]!.i)), read: (j) => ({ title: H[j]!.t, rows: [{ shade: H[j]!.sh, text: `${called(H[j]!.i)}, ${H[j]!.w.charAt(0).toLowerCase()}${H[j]!.w.slice(1)}` }] }) };
 }
 /**
@@ -339,6 +342,7 @@ export function sides(s: Scene, g: Graph) {
   spotsAt.push(...fine); spotsAt.sort((a, b) => a.p[1] - b.p[1]);
   for (const q of [one, two]) { const gone = rows.filter((i) => val(q, i) === null && val(q === one ? two : one, i) !== null); if (gone.length && s.words) s.said.push(`No ${q.w} ${missing(u, axis)} for ${listed(gone.map(called))}`); }
   s.h = s.tall ? Math.max(s.tall, y) : Math.max(s.h, y - 6); if (words && !done && !s.tall) under(s, words);
+  s.list = { rows: list.filter((i) => i >= 0), dark: strong };
   s.hits = { x: spotsAt.map((q) => q.p[0]), y: spotsAt.map((q) => q.p[1]), shade: spotsAt.map((q) => (grey(q.i) ? "quiet" : q.q.q === one ? "strong" : "soft")), steps: walk(spotsAt.length, (j) => strong(spotsAt[j]!.i)), read: (j) => { const q = spotsAt[j]!, w = q.q.q.w; return { title: q.i < 0 ? text(q.q.q, q.i, true) : withSpread(g, q.q.q.n, q.i), rows: [{ shade: grey(q.i) ? "quiet" : q.q.q === one ? "strong" : "soft", text: `${called(q.i)}, ${w.charAt(0).toLowerCase()}${w.slice(1)}` }] }; } };
 }
 /** "Wait before" and "Wait after" become "Before" and "After" beside their dots: the shared words are in the title or the scale. */
