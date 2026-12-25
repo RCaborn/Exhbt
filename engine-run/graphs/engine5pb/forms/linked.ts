@@ -25,9 +25,7 @@ const WEIGHT = /\b(?:times|weight|count|counts|visits?|number|amount|strength|fr
 /** Words that say a write-up is about links at all: two columns of names are not always a net. */
 const NET = /\b(?:networks?|link(?:s|ed)?|webs?|ties|nodes?|edges|centrality|connect(?:s|ed|ions?)|who (?:asks?|eats|visits|knows)|pollinat\w+|food web|co-?author\w*|citations?|interactions?)\b/i;
 const clean = (s: string | undefined): string => squash(s ?? ""), head = (t: Table, c: Col): string => cap(low(sayCol(t, c.name).replace(/_/g, " ")));
-/** Times that shots or calls start and end at meet end to end, and are nobody. */
-const timed = (c: Col): boolean => c.raw.length > 0 && c.raw.filter((r) => /^\d{1,3}(?::\d{2}){1,2}(?:[:;.]\d{1,3})?$/.test(r.trim())).length >= c.raw.length * 0.9;
-const named = (t: Table): Col[] => t.cols.filter((c) => !c.made && !timed(c) && c.type !== "date" && (c.type === "label" || c.type === "group" || c.type === "other")), words = (c: Col, R: number[]): string[] => [...new Set(R.map((i) => clean(c.raw[i])).filter(Boolean))];
+const named = (t: Table): Col[] => t.cols.filter((c) => !c.made && c.type !== "date" && (c.type === "label" || c.type === "group" || c.type === "other")), words = (c: Col, R: number[]): string[] => [...new Set(R.map((i) => clean(c.raw[i])).filter(Boolean))];
 /** "cluster 4" and "step 3" are the joins of a tree, which is another picture. */
 const joined = (names: readonly string[]): boolean => names.filter((n) => /^(?:cluster|step|node|join|group)\s?#?\d+$/i.test(n)).length > 1;
 

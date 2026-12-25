@@ -3,7 +3,6 @@ import type { Offer } from "./forms/types";
 import type { Material } from "./read-all";
 import type { Table } from "./table";
 import { tame } from "./text";
-import { instead, recastOffers, withRecasts } from "./recast";
 
 /**
  * What the forms of forms/ could draw out of the tables, listed for the model under the material: "O1 waits.csv: who was left, week by week". It answers with
@@ -14,20 +13,18 @@ export const OFFERS = { table: 3, all: 8, words: 14 };
 const from = (t: Table): string => `${tame(t.from.file).slice(0, 80)}${t.from.part ? `, ${tame(t.from.part).slice(0, 60)}` : ""}`;
 
 export function offersOf(m: Material): Offer[] {
-  const by = new Map<string, Offer[]>(), all = withRecasts(m);
-  // What stands in the files another way round comes first: it was only made because the write-up speaks of it.
-  for (const o of recastOffers(m)) { const at = from(all.tables.find((t) => t.id === o.table)!); (by.get(at) ?? by.set(at, []).get(at)!).push(o); }
+  const by = new Map<string, Offer[]>();
   for (const t of m.tables) {
     // A table code made out of another holds nothing new, and one it turned round is the same table twice: a form is offered the shape it fits.
     if (t.made && !t.turned) continue; const at = from(t), had = by.get(at) ?? []; by.set(at, had);
-    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { if (!instead(m, f.id, t.id)) got = f.offers(t, m); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.slice(0, OFFERS.table)); }
+    for (const f of LIST) { if (had.some((o) => o.form === f.id && o.table !== t.id)) continue; let got: Offer[] = []; try { got = f.offers(t, m); } catch { /* a form that breaks on a table offers nothing for it */ } had.push(...got.slice(0, OFFERS.table)); }
   }
   // The first of every table, then the second of every table, so that no file crowds out another.
   const lists = [...by.values()].map((l) => l.slice(0, OFFERS.table)), out: Offer[] = []; for (let k = 0; k < OFFERS.table; k++) for (const l of lists) if (l[k] && out.length < OFFERS.all) out.push(l[k]!);
   return out.sort((a, b) => lists.findIndex((l) => l.includes(a)) - lists.findIndex((l) => l.includes(b))).map((o, k) => ({ ...o, id: `O${k + 1}` }));
 }
 /** A line for each, or nothing at all where no form fits. */
-export const offered = (offers: readonly Offer[], m: Material): string => offers.map((o) => { const t = withRecasts(m).tables.find((q) => q.id === o.table)!; return `${o.id} ${from(t)}: ${tame(o.says).split(/\s+/).slice(0, OFFERS.words + 2).join(" ")}`; }).join("\n");
+export const offered = (offers: readonly Offer[], m: Material): string => offers.map((o) => { const t = m.tables.find((q) => q.id === o.table)!; return `${o.id} ${from(t)}: ${tame(o.says).split(/\s+/).slice(0, OFFERS.words + 2).join(" ")}`; }).join("\n");
 
 const CODE = /^\W*(O\d+)\b/i;
 /** Whether an answer's view names one of them: "O2", "O2 ranges", or the form's own name. */

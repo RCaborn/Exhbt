@@ -12,7 +12,6 @@ import { fill } from "./draw/text";
 import { formOf, LIST } from "./forms/all";
 import type { Made, Told } from "./forms/types";
 import { isOffer, named } from "./offers";
-import { withRecasts } from "./recast";
 import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";
 import { withOut } from "./out";
 import { bears, exceptNamed, marksOf, means, onlyTitle, tallied, type Around, type Fault } from "./means";
@@ -278,7 +277,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   const under = (f: NonNullable<ReturnType<typeof mend>>, list: ReturnType<typeof named>, free: boolean, last: Door): Drawn | null => {
     const sure = safe(misses, "the title's doubt", () => sureOf(f.title, f.tested, 0, f), null) ?? (() => { const asks = safe(misses, "the write-up's doubt", () => doubtThere(f.title, f.tested, f, material.sentences), undefined); return asks ? { title: f.title, asks } : null; })();
     const told: Told = { title: sure?.title ?? f.title, strong: f.strong, measure: f.measure, rowIs: f.rowIs, rowsAre: f.rowsAre, ...(f.note.text ? { note: { text: f.note.text, on: f.note.on } } : {}), ...(f.tested ? { tested: f.tested } : {}) };
-    for (const o of list) { const g = formed(() => formOf(o.form)!.fromFile(o, told, withRecasts(material)), misses, `${o.id}, ${o.form}`, { ...last, title: f.title, finding: f.finding, measure: f.measure }), code = g?.recipe.origin === "code"; if (g && !(code && (!free || o !== list[0]))) return { every: warned(g, !!sure?.asks), show: "every", questions: [...(sure?.asks ? [sure.asks] : []), ...(code ? [TITLE_ASK] : [])], ...(sure?.asks ? { first: sure.asks } : {}), misses }; }
+    for (const o of list) { const g = formed(() => formOf(o.form)!.fromFile(o, told, material), misses, `${o.id}, ${o.form}`, { ...last, title: f.title, finding: f.finding, measure: f.measure }), code = g?.recipe.origin === "code"; if (g && !(code && (!free || o !== list[0]))) return { every: warned(g, !!sure?.asks), show: "every", questions: [...(sure?.asks ? [sure.asks] : []), ...(code ? [TITLE_ASK] : [])], ...(sure?.asks ? { first: sure.asks } : {}), misses }; }
     return null;
   };
   // The one that was named, or another of the same table that can stand under these very words.
