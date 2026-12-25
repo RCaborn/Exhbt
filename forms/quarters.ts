@@ -3,6 +3,9 @@ import { about, answers, cap, dots, fine, finish, groups, list, low, made, mean,
 import { cuts, hit, type Box } from "../draw/place";
 import { written } from "../written";
 import type { Line } from "../draw/scene";
+import type { Paper } from "../paper";
+import type { Copied } from "../plan";
+import type { Col } from "../table";
 import type { Fault, Form, Graph, Made, Material, Scene, Shade, Table, Told, Vouched } from "./types";
 
 /**
@@ -62,6 +65,16 @@ function build(q: Two, told: Told, t: Table, m: Material): Made {
   if (q.gone.length) notes.push(`${q.gone.length > 3 ? `${q.gone.length} ${many}` : list(q.gone)} ${q.gone.length === 1 ? "has" : "have"} no score and ${q.gone.length === 1 ? "is" : "are"} left out.`); if (q.each > 1) notes.push(`Each ${one}'s place is the average of its answers, about ${q.each} to each.`); if (q.before) notes.push(`These are the scores before anything was done about them.${late ? ` Press one for its scores afterwards.` : ""}`);
   if (line) notes.push(`${q.Y} ${op === "+" ? "plus" : "times"} ${low(q.X)} makes the score.${q.high === line && !new RegExp(`\\b${line}\\b`).test(text) ? ` The file calls those of ${line} and over high.` : ""}`);
   return finish(quarters, { t, data, y: ["y", "x"], names: { name: cap(one), x: q.X, y: q.Y, row: one, rows: many }, set: { pair: q.pair.id, cut: cut.how, cx: cut.x, cy: cut.y, line, op, cells, xr: r(q.x), yr: r(q.y), ...(q.x.words ? { xw: q.x.words } : {}), ...(q.y.words ? { yw: q.y.words } : {}), rated: q.x.rated && q.y.rated, ...(late ? { then: q.things.map((d) => (d.after ? `${low(q.X)} ${low(d.after[0])}, ${low(q.Y)} ${low(d.after[1])}` : "")) } : {}) }, notes }, told, text);
+}
+
+/**
+ * The rows of an answer as a table of their own, where they are a set of things and each has the two scores that make four corners: how much it
+ * matters and how well it is done. Five things or more; two or three are a comparison, and corners with two things in them are no map.
+ */
+function asTable(p: Copied, paper: Paper): Table | null {
+  if (!["sides", "pairs", "dots"].includes(p.kind) || p.across.length !== 2 || p.rows.length < 5 || p.rows.some((r) => r.cells.length !== 2 || r.cells.some((c) => !c || !!c.bound && c.bound !== "~" || !!c.out))) return null; const base = paper.m.tables[0], n = p.rows.length; if (!base) return null;
+  const num = (j: 0 | 1): Col => { const c = p.rows.map((r) => r.cells[j]!), dp = Math.max(...c.map((x) => x.dp)); return { name: p.across[j]!.name, type: "number", raw: c.map((x) => x.v.toFixed(dp)), num: c.map((x) => x.v), dp, ...(p.unit ? { unit: p.unit } : {}) } as unknown as Col; };
+  return { id: base.id, from: base.from, n, cols: [{ name: cap(p.rowIs || "name"), type: "label", raw: p.rows.map((r) => r.name) } as unknown as Col, num(0), num(1)], left: [], keep: new Uint8Array(n).fill(1), notes: [], rowName: p.rowIs, made: true };
 }
 
 /* ---------------- how many words there is room for ---------------- */
@@ -209,6 +222,8 @@ export const quarters: Form = {
     return [{ form: "quarters", table: t.id, parts: q.from, set: { pair: q.pair.id }, says: squash(`each ${one} by name, placed by ${low(q.X)} and ${low(q.Y)}, in four corners`).split(" ").slice(0, 14).join(" ") }];
   },
   fromFile(o, told, m) { const t = m.tables.find((q) => q.id === o.table), q = t && find(t, m); return t && q ? build(q, told, t, m) : { miss: "no such table", ask: "Which two columns score each thing?" }; },
+  /** The two scores of every feature were copied side by side: each feature stands once, in its corner. */
+  fromCopied(p, paper) { const t = asTable(p, paper), q = t && find(t, paper.m); if (!t || !q || q.things.length !== p.rows.length) return null; return build(q, { title: p.title, strong: p.strong, measure: p.measure, rowIs: p.rowIs, rowsAre: p.rowsAre, ...(p.note ? { note: { text: p.note.text, on: p.note.on } } : {}), ...(p.tested ? { tested: p.tested } : {}) }, t, paper.m); },
   facts(g) {
     const q = setOf(g), { D, c } = q, many = g.many(), out: Vouched[] = [], n = D.length, th = set(g, "line", 0), s = scoreOf(g), op = set(g, "op", "" as string); if (!n) return [{ key: "n", value: 0, dp: 0, says: `${many} in all` }];
     const tally = (key: string, v: number, says: string) => { out.push({ key, value: v, dp: 0, of: n, whole: "n", says }); if (n > 4) out.push({ key: `pct-${key}`, value: (100 * v) / n, dp: 0, unit: "%", says }); };
