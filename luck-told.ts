@@ -20,3 +20,4 @@ export const offBecause = (d: Dealt): string =>
   `${d.every ? `${count(d.as)} of the ${count(d.dealt.length)} ways to deal the readings out again did` : `When the readings were dealt out again at random, ${count(d.as)} of 1,000 deals did`} as well as what you found, so luck alone could do this. \u201cCould it be luck?\u201d starts switched off for readers.`;
 /** After an edit. */
 export const offAfter = (why: string): string => `${why}, so readers aren\u2019t shown \u201cCould it be luck?\u201d any more.`;
+export const STEPS = `What runs across was set in steps, and readings from the same step or the next one can be alike for that reason alone, ${NOT}.`;

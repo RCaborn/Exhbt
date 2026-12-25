@@ -460,6 +460,29 @@ await no(
   }),
   /before any of the other/,
 );
+await no(
+  "the candles were cut to set weights, four of each",
+  wick("", {
+    head: ["Candle", "Wax (g)", "Burn time (min)"],
+    rows: wicks.slice(0, 24).map((r, i) => [r[0]!, String(20 + 10 * (i % 6)), String(40 + 9 * (i % 6) + (i % 5))]),
+  }),
+  /set in steps/,
+);
+await no(
+  "the readings were taken every five metres",
+  wick(
+    "",
+    { head: ["Post", "Way in (m)", "Light (lux)"], rows: range(16).map((k) => [`P${k + 1}`, String(5 * k), String(400 - 20 * k + ((k * 7) % 11))]) },
+    {
+      text: "# A tunnel\n\nI read the light at 16 posts.\n\nPosts further in had less light.\n",
+      title: "Posts further in had less light",
+      measure: "Light against way in",
+      across: ["Way in, m", "Light, lux"],
+      row: ["post", "posts"],
+    },
+  ),
+  /set in steps/,
+);
 /* ---------------- rule 4: who is behind the rows, by the file ---------------- */
 await no(
   "the file has the same baker again",

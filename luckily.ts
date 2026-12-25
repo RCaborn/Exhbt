@@ -3,7 +3,7 @@ import type { Checked } from "./draw";
 import { fill } from "./draw/text";
 import { dealt, handOf, rare, type Dealt, type Hand, type Luck } from "./luck";
 import { least, mostOf, MOST, ofThemAll, oneThing, rowsIn, single, sizes } from "./luck-again";
-import { disagree, offBecause, tooMany, tooSmall } from "./luck-told";
+import { disagree, offBecause, STEPS, tooMany, tooSmall } from "./luck-told";
 import { testsSaid, type Test } from "./luck-tests";
 import { sharedBy } from "./luck-shared";
 import type { PlotData } from "./recipe";
@@ -158,6 +158,17 @@ function partner(g: Checked, data: PlotData): Question | null {
   return { luck: { way: "partners", as: rank ? "rank" : named1 ? "r" : "slope", a: x, b: y }, names: [r.names[x] ?? x, r.names[y] ?? y] };
 }
 
+/** Set by the person at even steps, one reading at each or as many at every one: stations along a line, doses, settings. Neighbours are alike, or the goes at one step are, so the pairs aren't separate finds. */
+function setInSteps(v: (number | null)[]): boolean {
+  const n = new Map<number, number>();
+  for (const x of v) if (x !== null) n.set(x, (n.get(x) ?? 0) + 1);
+  const each = [...n.values()],
+    at = [...n.keys()].sort((a, b) => a - b),
+    step = at.slice(1).map((x, i) => x - at[i]!);
+  if (each.some((k) => k !== each[0])) return false;
+  return each[0]! > 1 || (step.length > 0 && step.every((k) => Math.abs(k - step[0]!) < 1e-9));
+}
+
 /* ---------------- all of it ---------------- */
 
 /** A number typed with its spread is an average, and so is one that code or the source worked out from several. The file's own cells are looked at too: a drawing may have left the spread behind. */
@@ -198,6 +209,7 @@ export function luckily(g: Checked, m: Around): Asked {
     (RUNS_ON.test(q.names[0]!) || RUNS_ON.test(q.names[1]!) || data.cols.some((c) => c.name === l.a && c.type !== "number"))
   )
     return {};
+  if (l.way === "partners" && setInSteps(data.cols.find((c) => c.name === l.a)?.v ?? [])) return { told: STEPS };
   if ((l.way === "labels" || l.way === "shares") && q.names.some((n) => TIMES.test(n)))
     return {
       told: "Before and after, or two times of year, aren\u2019t two separate groups: other things change with time too. So readers aren\u2019t offered \u201cCould it be luck?\u201d here.",
