@@ -38,14 +38,14 @@ const wards = await withFile(
       (a, b) => a + b,
       0,
     ),
-  rate = (how: string, more = {}) =>
+  rate = (how: "average" | "median" | "sum" | "count", more = {}) =>
     ask(wards, {
       title: "Ash had more falls than Oak",
       measure: "Falls per 1,000 bed days",
       oneIs: "ward",
       file: { table: "falls.csv", y: "falls", over: "bed_days", times: "1000", x: "ward", how, ...more },
     });
-for (const how of ["average", "median", "sum"]) {
+for (const how of ["average", "median", "sum"] as const) {
   const r = rate(how);
   is(
     `${how} of a rate is one total over the other`,
@@ -142,7 +142,7 @@ const pond = await withFile(
   });
 is(
   "readings gather into hours",
-  new Set(hourly.v).size > 0 && hourly.g?.data.rows === 96 && hourly.v.length === 48,
+  new Set(hourly.v).size > 0 && hourly.g?.data?.rows === 96 && hourly.v.length === 48,
   hourly.cant || String(hourly.v.length),
 );
 
