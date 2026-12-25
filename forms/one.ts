@@ -4,6 +4,7 @@ import type { Form } from "./types";
 /** Where each form's code is, for a page that fetches only what it draws. */
 const WAYS: Record<string, () => Promise<Form>> = {
   agree: async () => (await import("./agree")).agree,
+  band: async () => (await import("./band")).band,
   boxes: async () => (await import("./boxes")).boxes,
   build: async () => (await import("./build")).build,
   classes: async () => (await import("./classes")).classes,
