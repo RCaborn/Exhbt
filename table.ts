@@ -33,7 +33,7 @@ export type Col = {
   /** A made yes/no column: which side of a line the write-up names each row stands, along another column's scale. */
   cut?: Cut;
 };
-export type Left = { row: number; why: string; name: string; /** The column whose value the write-up knows it by. */ col?: string };
+export type Left = { row: number; why: string; name: string; /** The column whose value the write-up knows it by, and the sign it wrote there. */ col?: string; sign?: string };
 export type Table = { id: string; from: Source; /** The words over it in the document. */ caption?: string; /** The lines its file opens with, over the headings. */ over?: string[]; n: number; cols: Col[]; /** Rows not used in any sum, by the person's own word. */ left: Left[]; keep: Uint8Array; notes: string[]; rowName: string; /** The write-up gives this many of them itself, so its word stands whatever anyone else calls a row. */ rowSaid?: boolean; /** What the rows hold, where each is a group: 51 pupils in 3 groups. */ holds?: { n: number; what: string }; confirm?: boolean; more?: number; made?: boolean; /** A wide table turned round: the columns that hold the thing, when, and the value. */ turned?: { thing: string; when: string; value: string }; /** The table that holds this one's columns turned round, which is the one to draw. */ turnedInto?: string; /** The table that holds one row for each place out of several here, for a before and an after. */ foldedInto?: string; /** A made table of a few rows that is drawn like any other few rows. */ few?: boolean; /** Which rows a made table was drawn from, in words that follow what a row is: "in the middle band". */ only?: string; /** One row for each answer, counted or added up from another table: how many rows stand behind it, and what they are. */ summary?: { of: number; rows: string; /** The column counted, and the table it is in. */ on?: string; from?: string } };
 
 const TOTAL = /^(grand |sub ?)?(total|totals|sum|overall|average|mean|median)s?\b[^a-z]*(\(.*\))?$/i;
@@ -290,13 +290,13 @@ function byValue(t: Table, said: Sentence[]): Map<number, string> {
   return out;
 }
 /** The same for a value that stands far outside the rest, where one row has it: "I took out one reading of 5,000", "two were typing slips (88,000 and 4,200)". So far out, it needs no unit and no name. */
-function farOff(t: Table, said: Sentence[]): Map<number, { why: string; col: string }> {
-  /* "86 items for £1,204" is one row: it goes by whichever is further off. */ const best = new Map<number, number>(), out = new Map<number, { why: string; col: string }>(), at = said.flatMap((s, i) => (s.under !== "table" && saysDropped(s.text) ? [i] : [])); if (!at.length) return out;
+function farOff(t: Table, said: Sentence[]): Map<number, { why: string; col: string; sign?: string }> {
+  /* "86 items for £1,204" is one row: it goes by whichever is further off. */ const best = new Map<number, number>(), out = new Map<number, { why: string; col: string; sign?: string }>(), at = said.flatMap((s, i) => (s.under !== "table" && saysDropped(s.text) ? [i] : [])); if (!at.length) return out;
   const told = [...new Set(at.flatMap((i) => [i, ...[i + 1, i + 2].filter((k) => said[k] && said[k]!.under === said[i]!.under && saysWhy(said[k]!.text))]))].map((i) => said[i]!);
   const asked = told.flatMap((s) => [...s.text.matchAll(/([£$€]?)(?<![\w.,/-])(\d[\d,]*(?:\.\d+)?)(?:\s?([a-zµ°%²³/]{1,6}))?(?![\w]|\.\d|[/-]\d)/gi)].flatMap((q) => (/\b(?:over|above|under|below|than|past|least|most|between|after|before|until|week|day|table|figure|n =)\s+$/i.test(s.text.slice(0, q.index)) || q[2]!.replace(/\D/g, "").length < 2 ? [] : [{ v: Number(q[2]!.replace(/,/g, "")), u: q[1] || q[3] || "", s }]))); if (!asked.length) return out;
   for (const c of t.cols) if (c.type === "number" && c.num) {
     const vs = Array.from(c.num).filter((v) => !Number.isNaN(v)), z = stats(vs); if (!z || z.n < 12) continue; const far = Math.max((z.q3 - z.q1) * 1.5, 1e-9);
-    for (const { v, u, s } of asked) { if (v <= z.q3 + far && v >= z.q1 - far || u && isUnit(u) && c.unit && normaliseUnit(u) !== c.unit) continue; const rows: number[] = [], off = Math.abs(v - z.median) / far; for (let i = 0; i < t.n && rows.length < 2; i++) if (c.num[i] === v) rows.push(i); if (rows.length === 1 && off > (best.get(rows[0]!) ?? 0)) { best.set(rows[0]!, off); out.set(rows[0]!, { why: tame(s.text), col: c.name }); } }
+    for (const { v, u, s } of asked) { if (v <= z.q3 + far && v >= z.q1 - far || u && isUnit(u) && c.unit && normaliseUnit(u) !== c.unit) continue; const rows: number[] = [], off = Math.abs(v - z.median) / far; for (let i = 0; i < t.n && rows.length < 2; i++) if (c.num[i] === v) rows.push(i); if (rows.length === 1 && off > (best.get(rows[0]!) ?? 0)) { best.set(rows[0]!, off); out.set(rows[0]!, { why: tame(s.text), col: c.name, ...(/^[£$€]$/.test(u) ? { sign: u } : {}) }); } }
   }
   return out;
 }
@@ -319,17 +319,17 @@ function leaveOut(t: Table, said: Sentence[], under: string[]) {
     // Its value alone is the last way to know a row. One the write-up names, or knows by its group as well, goes by that.
     const whole = by ?? value.get(i) ?? (id && id.length > 1 && !/^\d+$/.test(id) ? leftOut(tame(id).replace(/\s?[*\u2020\u2021]+$/, ""), said) : no ? leftOut(`${plainName(order!.name).toLowerCase().replace(/\.$/, "")} ${no}`, said) : null);
     const away = whole ? undefined : far.get(i), why = whole ?? away?.why; if (by || value.has(i) || away) clear.add(i);
-    if (why) { t.left.push({ row: i, why: why.slice(0, 240), name: tame(id ?? (no ? `${plainName(order!.name)} ${no}` : "")).replace(/\s?[*\u2020\u2021]+$/, "").slice(0, 30), ...(away ? { col: away.col } : {}) }); t.keep[i] = 0; }
+    if (why) { t.left.push({ row: i, why: why.slice(0, 240), name: tame(id ?? (no ? `${plainName(order!.name)} ${no}` : "")).replace(/\s?[*\u2020\u2021]+$/, "").slice(0, 30), ...(away ? { col: away.col, ...(away.sign ? { sign: away.sign } : {}) } : {}) }); t.keep[i] = 0; }
   }
   // Marked in the table itself, up to half the rows may go. A sentence that seems to name more than a few is about something else.
   const loose = t.left.filter((l) => !clear.has(l.row)), drop = (q: Left[]) => { for (const l of q) t.keep[l.row] = 1; t.left = t.left.filter((l) => !q.includes(l)); };
   if (loose.length > Math.max(t.n >= 4 ? 1 : 0, t.n * 0.2)) drop(loose);
   if (t.left.length > t.n * 0.5) drop([...t.left]);
-  const by = t.left.length && t.left.every((l) => clear.has(l.row) && !value.has(l.row)) ? "file" : "write-up";
+  const by = t.left.length && t.left.every((l) => clear.has(l.row) && !value.has(l.row) && !l.col) ? "file" : "write-up";
   if (cells) t.notes.push(`${cells === 1 ? "One reading" : `${cells} readings`} marked as not used ${cells === 1 ? "is" : "are"} left out.`);
   if (!t.left.length) return;
   // Rows the write-up knows by their values are said by them: "53" and "213" down the side of a list mean nothing to a reader.
-  if (t.left.length <= 4 && t.left.every((l) => l.col)) { const v = t.left.map((l) => { const c = t.cols.find((q) => q.name === l.col)!, x = c.num![l.row]!; return { v: x, say: withUnit(plainNumber(x, Number.isInteger(x) ? 0 : c.dp), c.unit) }; }).sort((a, b) => a.v - b.v).map((q) => q.say); t.notes.push(v.length === 1 ? `The ${v[0]} reading is left out, as the ${by} says.` : `The readings ${v.slice(0, -1).join(", ")} and ${v.at(-1)} are left out, as the ${by} says.`); return; }
+  if (t.left.length <= 4 && t.left.every((l) => l.col)) { const v = t.left.map((l) => { const c = t.cols.find((q) => q.name === l.col)!, x = c.num![l.row]!; return { v: x, say: withUnit(plainNumber(x, Number.isInteger(x) ? 0 : c.dp), c.unit ?? l.sign) }; }).sort((a, b) => a.v - b.v).map((q) => q.say); t.notes.push(v.length === 1 ? `The ${v[0]} reading is left out, as the ${by} says.` : `The readings ${v.slice(0, -1).join(", ")} and ${v.at(-1)} are left out, as the ${by} says.`); return; }
   // A row with a name goes by it. One with none goes by its reading and its group.
   const called = t.left.map((l) => { if (l.name) return l.name; const c = nums.length === 1 ? nums[0]! : nums.find((q) => q.name === l.col), g = t.cols.find((q) => q.levels && !q.num && usedCol(q) === 0 && !q.raw.some(out)); return c && has(c, l.row) ? `The ${withUnit(String(c.num![l.row]).replace("-", "\u2212"), c.unit)} reading${g && g.lv![l.row]! >= 0 ? ` in ${g.levels![g.lv![l.row]!]}` : ""}` : ""; });
   if (called.length === 1 && !t.left[0]!.name && called[0]) { t.notes.push(`${called[0]} is left out, as the ${by} says.`); return; }
