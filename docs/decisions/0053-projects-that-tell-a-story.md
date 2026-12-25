@@ -28,7 +28,7 @@ On 25 Dec 2026, 12 of 12 blind judges (nine students, three employers) liked a f
 - `lib/exhbt/story.ts` decides. The whole line under the title, every step's detail, the sentence behind a turning point, the other findings, the conclusion, what comes next and the skills are all in view. Two things open at a press: a person's own sentence behind a step, and how the graph was read.
 - About 130 words in view is right and more than 160 is too many, without the graph's own labels, the person and the facts. `e2e/story-page.spec.ts` holds it at 160.
 - A step leads with its own name, so a stranger learns what was done before how much of it. A detail the graph's axis prints is left out.
-- A turning point is the size of a step, with its sentence under it. The bend in the line marks it.
+- A turning point is the size of a step, with its sentence under it. The bend in the line marks it. A sentence that only says the turn over again is left out.
 - Each part after the graph says what it is, in the same quiet label the look gives "What it is" and "Where and when". The words are the layout's own (`FORMAT_COPY`), and a name the person typed takes their place. A first conclusion stands here too, where it used to be a section further down.
 - The dotted line under what was found ends at an open circle beside what the person would do next.
 - `components/exhbt/StoryLine.tsx` draws the line everywhere: the project page, a Full tile and a page for a job. It has no script and measures nothing, so the server sends it finished.
