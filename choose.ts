@@ -217,7 +217,13 @@ export function markOf(m: Material, v: View, vis = visible(m, v)): F | undefined
   if (v.form === "time" && top) { const c = top.conds.find((q) => q.value.includes(", without ")); if (c) return vis.find((f) => f.kind === top.kind && f.conds.length === top.conds.length && f.conds.some((q) => q.col === c.col && q.value === c.value.split(", without ")[1])) ?? top; }
   // Counts before and after: the side after is the one a reader is told about.
   if (v.form === "shares" && top?.kind === "count") { const c = top.conds.find((q) => { const g = colOf(t, q.col); return q.col === v.x && g?.ordered && g.levels!.length === 2 && g.levels![0] === q.value; }); if (c) return vis.find((f) => f.kind === "count" && f.conds.length === top.conds.length && f.conds.every((q) => (q.col === c.col ? q.value !== c.value : top.conds.some((z) => z.col === q.col && z.value === q.value)))) ?? top; }
-  return top;
+  return top && sameCentre(m, t, v, top, vis);
+}
+/** A gap between medians that the write-up never gives is its gap between means, where means are what the write-up's numbers are, and the other way about. */
+function sameCentre(m: Material, t: Table, v: View, f: F, vis: F[]): F {
+  const own = f.parts?.[0].kind ?? f.kind, y = colOf(t, f.cols[0]); if (own !== "mean" && own !== "median" || (f.parts ? f.parts.some((p) => p.meets.length) : f.meets.length) || !y?.num) return f;
+  const said = centreSaid(t, y, [colOf(t, v.x), colOf(t, v.by)], m.said, m.sentences); if (!said || said === own) return f;
+  const as = (k: F["conds"]) => key(k); return vis.find((q) => (q.parts?.[0].kind ?? q.kind) === said && !!q.parts === !!f.parts && (f.parts ? q.kind === f.kind : true) && q.cols.join("|") === f.cols.join("|") && as(q.conds) === as(f.conds) && (q.parts ?? []).every((p, i) => as(p.conds) === as(f.parts![i]!.conds))) ?? f;
 }
 
 /** What the write-up's own table calls the same numbers: "Attendance" over 61%, 78% and 70%, where the file says "Att n". */
