@@ -19,7 +19,7 @@
  */
 export { readAll, type Material } from "./read-all";
 export { settle, cardOf, cardText, promptOf, SYSTEM_LINE, type Settled } from "./card";
-export { choose, byCode, bySimple, repairPick, found, TITLE_ASK, type Outcome, type Miss } from "./check";
+export { choose, byCode, bySimple, smallOnes, repairPick, found, TITLE_ASK, type Outcome, type Miss } from "./check";
 export { readFile, type InFile } from "./read";
 export { again, lost } from "./again";
 export { planOf, askAgain, lookAt, graphOf, faults, FOUND_ASK } from "./graph5";
