@@ -9,6 +9,7 @@ import { control } from "./control";
 import { curve } from "./curve";
 import { evens } from "./evens";
 import { events } from "./events";
+import { family } from "./family";
 import { field } from "./field";
 import { grid } from "./grid";
 import { net } from "./net";
@@ -59,6 +60,7 @@ export const LIST: readonly Form[] = hold(
   ranked,
   grid,
   scale,
+  family,
   curve,
   places,
   sift,

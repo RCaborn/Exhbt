@@ -89,6 +89,21 @@ const CURVE: Record<string, Line> = {
 };
 /** Where one kind of curve means something else by a word that others use too. */
 const KINDS: Record<string, Record<string, Line>> = {
+  standings: {
+    first: "{0}, place at the start",
+    last: "{0}, place at the end",
+    early: "{0}, average place in the first half",
+    late: "{0}, average place in the last half",
+    top: "{0}, times it came first",
+    up: "{0}, places moved from start to end",
+    winners: "How many different ones came first",
+    at: "{1}, place in {2}",
+  },
+  parts: {
+    sum: (g, v) => `${at(g, "sumName", "The ones in the title together")}, share ${rest(v) ? `at ${rest(v)}` : ""}`.trim(),
+    fell: (g) => `${at(g, "sumName", "The ones in the title together")}, change in share`,
+    share: "{1}, share at {2}",
+  },
   line: Object.fromEntries(
     Object.entries({
       max: "the highest point",
@@ -623,6 +638,10 @@ const NAMES: Record<string, Record<string, Line>> = {
     all: (g, v) => (nth(v, 1) ? "Average of the whole set" : "Average of them all"),
     a: (g, v) => `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average of them all`,
     b: (g, v) => `${g.col("across")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average of them all`,
+  },
+  family: {
+    n: "{rows} in all",
+    steps: "Steps in all",
   },
   volcano: {
     hits: "{rows} that changed",
