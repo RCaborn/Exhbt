@@ -217,9 +217,11 @@ export function parseDay(raw: string, mdy = false): Day | null {
     const t = (Number(m[4] ?? 0) * 3600 + Number(m[5] ?? 0) * 60 + Number(m[6] ?? 0)) / 86400;
     return { d: d + t, grain: t > 0 ? "time" : "day" };
   }
-  if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$/.exec(s))) {
+  if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?\s?([ap]m)?)?$/i.exec(s))) {
     const d = mdy ? dayNumber(longYear(m[3]!), Number(m[1]) - 1, Number(m[2])) : dayNumber(longYear(m[3]!), Number(m[2]) - 1, Number(m[1]));
-    return d === null ? null : { d, grain: "day" };
+    // A logger's "03/02/2026 02:55" keeps its time of day, or a week of readings would stand in five heaps.
+    const h = m[7] ? (Number(m[4]) % 12) + (/p/i.test(m[7]) ? 12 : 0) : Number(m[4] ?? 0), t = (h * 3600 + Number(m[5] ?? 0) * 60 + Number(m[6] ?? 0)) / 86400;
+    return d === null || t >= 1 ? null : { d: d + t, grain: t > 0 ? "time" : "day" };
   }
   if ((m = new RegExp(`^(\\d{1,2})(?:st|nd|rd|th)?[ -](${MONTH})[ ,-]+(\\d{4}|\\d{2})$`, "i").exec(s))) {
     const d = dayNumber(longYear(m[3]!), monthOf(m[2]!), Number(m[1]));
