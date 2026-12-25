@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe match quiet98"
+run-name: "probe match price175"
 on:
   workflow_dispatch:
 concurrency:
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test e2e/start-switch.spec.ts e2e/reserved-links.spec.ts e2e/reserved-rules.spec.ts e2e/front-pricing.spec.ts e2e/front-home.spec.ts e2e/front-home-rules.spec.ts e2e/front-plans.spec.ts e2e/home.spec.ts --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test e2e/front-pricing.spec.ts:175 --repeat-each=25 --shard=${{ matrix.shard }}/1 --retries=0 --reporter=list --global-timeout=4800000
