@@ -1,7 +1,6 @@
-import { plainName } from "./num";
-import { isSmall, keySaid, nameCol, runCol } from "./small";
+import { keySaid } from "./small";
 import { giveUnits, overAll } from "./units";
-import { holdsOf, rowOf } from "./reader";
+import { finished } from "./finish";
 import { READ_LIMITS } from "./recipe";
 import { readFile, type Grid, type InFile, type RawTable } from "./read";
 import { isNumberish } from "./text-tables";
@@ -106,23 +105,6 @@ export async function readAll(files: InFile[]): Promise<Material> {
   };
 }
 
-/** What one row of a table is called, and what holds for all of them. */
-export function finished(t: Table, all: Sentence[]): Table {
-  t.rowName = rowOf(t, all);
-  const k = isSmall(t) && !nameCol(t) && !t.rowSaid ? runCol(t) : undefined;
-  if (k)
-    t.rowName =
-      k.type === "date"
-        ? k.grain === "time" || !k.grain
-          ? "day"
-          : k.grain
-        : k.type === "order"
-          ? plainName(k.name).toLowerCase().split(" ")[0]!
-          : "reading";
-  else if (isSmall(t) && !nameCol(t) && t.rowName === "row") t.rowName = "reading";
-  t.holds = holdsOf(t, all);
-  return t;
-}
 /** What holds for the whole of a table: the unit over it, and whether a number in brackets is a loss. */
 function mark(r: RawTable, all: Sentence[]): RawTable {
   r.unit = overAll(r);
