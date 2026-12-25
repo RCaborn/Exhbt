@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openedOn } from "../lib/opened-switch";
-import { isMachine, linkFrom, NOT_SEEN, stillToWait, turned, visitsOf } from "../lib/opened/visit";
+import { NOT_SEEN, stillToWait, turned } from "../lib/opened/on-screen";
+import { isMachine, linkFrom, visitsOf } from "../lib/opened/visit";
 import { fortnight, heading, inOrder, said, saidShort, toldEmployer, type Opened } from "../lib/opened/words";
 
 /* Job links that show when they've been opened (decision 0059): when it is an opening, what is one visit, and the words. No page is opened. */

@@ -1,5 +1,5 @@
 import "server-only";
-import { openedSwitch } from "../pages-switch-server";
+import { openedSwitch } from "../opened-switch-server";
 import { getStore } from "../store";
 
 /**
