@@ -91,7 +91,7 @@ export function meetsIn(svg: string, r: Marked): Meets | null {
   if (last && r.form === "shares" && svg.includes('class="gx-open"') && points.every((p) => p[1] === last[1])) {
     const first = points[0]![0];
     // On a wide drawing the row's own name stands in the way, so the line comes only as far as the name.
-    const named = [...svg.matchAll(new RegExp(`<text class="gx-t gx-b" x="${N}" y="${N}"`, "g"))].some((m) => Number(m[1]) < first && Math.abs(Number(m[2]) - last[1]) < 12);
+    const named = [...svg.matchAll(new RegExp(`<text class="gx-t gx-b[^"]*" x="${N}" y="${N}"`, "g"))].some((m) => Number(m[1]) < first && Math.abs(Number(m[2]) - last[1]) < 12);
     return named ? { x: -9, y: last[1], w, h } : { x: last[0], y: last[1], w, h, through: "people" };
   }
   return null;

@@ -17,23 +17,22 @@ type Row = HTMLElement & { shut?: () => void };
 const STILL = { preventScroll: true };
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** An element with what it is given: its words, its class, and what a screen reader is told of it. */
-const make = <K extends keyof HTMLElementTagNameMap>(tag: K, has: Partial<HTMLElementTagNameMap[K]> = {}) => Object.assign(document.createElement(tag), has);
+const make = <K extends keyof HTMLElementTagNameMap>(tag: K, has?: Partial<HTMLElementTagNameMap[K]>) => Object.assign(document.createElement(tag), has);
 /** A button in the row's own quiet style. */
 const button = (textContent: string, onclick: () => void) => make("button", { className: "graph-ask", type: "button", textContent, onclick });
 
 /** A press on `b`, one of the two buttons. It rejects when the graph's rows can't be fetched, and the button then says so (GraphFeel.tsx). */
-export async function press(b: HTMLElement, depths: Depths, { recipe, data }: Checked, rowsAt: () => Promise<PlotData>): Promise<void> {
-  const row: Row = b.parentElement!, luck = b.dataset.ask === "luck", rows = luck && (data ?? (await rowsAt()));
+export async function press(b: HTMLElement, depths: Depths, graph: Checked, rowsAt: () => Promise<PlotData>): Promise<void> {
+  const row: Row = b.parentElement!, luck = b.dataset.ask === "luck", rows = luck && (graph.data || (await rowsAt()));
   const name = (b.textContent = luck ? "Could it be luck?" : "How it was done");
   const open = b.ariaExpanded === "true";
-  row.shut?.();
+  if (row.shut) row.shut();
   if (open) return;
-  style();
   const heard = new AbortController(), { signal } = heard, close = () => {
     row.shut!();
     b.focus(STILL);
   };
-  const away = rows ? deal(b, name, close, depths.luck!, handOf(recipe.luck!, rows)!) : stages(row, name, close, depths.how!, signal);
+  const away = rows ? deal(b, name, close, depths.luck!, handOf(graph.recipe.luck!, rows)!) : stages(row, name, close, depths.how!, signal);
   row.shut = () => {
     row.shut = undefined;
     heard.abort();
@@ -110,15 +109,15 @@ function deal(b: HTMLElement, ariaLabel: string, close: () => void, says: DealtW
   panel.append(make("p", { textContent: says.ask }), box, make("b", { textContent: says.found }), button("Close", close));
   b.parentElement!.append(panel);
   b.ariaExpanded = "true";
-  pile(box, says, hand);
+  pile(box, says, hand, 150);
   return () => {
     panel.remove();
     b.ariaExpanded = "false";
   };
 }
 
-/** The pile's height, the room over it for the name of the real one, under it for the scale's numbers, and at each side. */
-const TALL = 150, OVER = 42, UNDER = 24, EDGE = 16;
+/** The room over the pile for the name of the real one, under it for the scale's numbers, and at each side. */
+const OVER = 42, UNDER = 24, EDGE = 16;
 const n1 = (v: number) => Math.round(v * 10) / 10;
 
 /**
@@ -126,7 +125,7 @@ const n1 = (v: number) => Math.round(v * 10) / 10;
  * the real one. Every pale dot is one path and every dark one another: a thousand elements would be slow on a phone. The
  * student's sheet draws it too (figures/graph/LuckPart.tsx), smaller, and after an edit with all of them `there` from the start.
  */
-export function pile(box: HTMLElement, says: DealtWords, hand: Hand, tall = TALL, there = still()): void {
+export function pile(box: HTMLElement, says: DealtWords, hand: Hand, tall: number, there?: boolean): void {
   style();
   let d!: Dealt;
   for (const q of dealing(hand)) d = q;
@@ -137,14 +136,14 @@ export function pile(box: HTMLElement, says: DealtWords, hand: Hand, tall = TALL
     ariaLabel: `${says.scale}. ${v.length.toLocaleString("en-GB")} deals, from ${say(least)} to ${say(most)}. The real one is ${says.real}. Arrow keys read them one by one.`,
   }), read = make("small", { ariaLive: "polite" }), sides = make("div", { className: "graph-sides" });
   read.textContent = `Each dot is one deal${d.as ? ", bold where it came out as big as the real one" : ""}. Press one to read it.`;
-  says.sides?.forEach((textContent) => sides.append(make("span", { textContent })));
+  for (const textContent of says.sides || []) sides.append(make("span", { textContent }));
   box.append(stage, sides, make("small", { textContent: says.scale }), read);
 
-  let wide = 0, shown = there ? v.length : 0, at = -1, x: number[], y: number[], r: number;
+  let wide = 0, shown = there || still() ? v.length : 0, at = -1, x: number[], y: number[], r: number;
   /** The dots of the deals that are out, pale and dark. */
   const dots = () => {
-    const two = ["", ""];
-    for (let k = 0; k < shown; k++) two[+asBig(d, k)] += `M${n1(x[k]! - r)} ${n1(y[k]!)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+    const two = ["", ""], arc = `a${r} ${r} 0 1 0 `;
+    for (let k = 0; k < shown; k++) two[+asBig(d, k)] += "M" + n1(x[k]! - r) + " " + n1(y[k]!) + arc + 2 * r + " 0" + arc + -2 * r + " 0";
     return two.map((p, i) => `<path class="graph-${i ? "dark" : "pale"}" d="${p}"/>`).join("");
   };
   /** In the order they were dealt, a second and a half for all of them, and then it is still. */
@@ -164,8 +163,8 @@ export function pile(box: HTMLElement, says: DealtWords, hand: Hand, tall = TALL
     [x, y, r] = laid(v.map(X), order, X(0), tall);
     y = y.map((q) => foot - q);
     const marks = ticks(lo, hi, w - 2 * EDGE), name = `x="${X(real) + (end ? -8 : 8)}" text-anchor="${end ? "end" : "start"}"`;
-    stage.innerHTML = `<svg aria-hidden="true" width="${w}" height="${foot + UNDER}"><path class="graph-axis" d="M0 ${foot + 0.5}H${w}${marks.map(([q]) => `M${X(q)} ${foot}v5`).join("")}"/><g>${dots()}</g><path class="graph-real" d="M${X(real)} 2V${foot}"/><text class="graph-name" ${name} y="15"></text><text ${name} y="33">the real one</text>${marks
-      .map(([q, t]) => `<text text-anchor="middle" x="${X(q)}" y="${foot + 20}">${t}</text>`)
+    stage.innerHTML = `<svg aria-hidden="true" width="${w}" height="${foot + UNDER}"><path class="graph-axis" d="M0 ${foot + 0.5}H${w}${marks.map((m) => "M" + X(m[0]) + " " + foot + "v5").join("")}"/><g>${dots()}</g><path class="graph-real" d="M${X(real)} 2V${foot}"/><text class="graph-name" ${name} y="15"></text><text ${name} y="33">the real one</text>${marks
+      .map((m) => `<text text-anchor="middle" x="${X(m[0])}" y="${foot + 20}">${m[1]}</text>`)
       .join("")}<circle r="${r + 4}"/></svg>`;
     stage.querySelector("text")!.textContent = says.real;
     ring();
@@ -204,7 +203,7 @@ function laid(X: number[], order: number[], zero: number, tall: number): [x: num
     const across = Math.max(1, Math.floor((gap - 3) / d)), had: Record<number, number> = {}, up: number[] = [];
     // One to a row: in columns a dot wide, counted from no difference at all.
     const x = X.map((q, i) => {
-      const at = across > 1 ? q : zero + Math.round((q - zero) / d) * d, n = (had[at] = (had[at] ?? -1) + 1);
+      const at = across > 1 ? q : zero + Math.round((q - zero) / d) * d, n = (had[at] = had[at]! + 1 || 0);
       up[i] = (Math.floor(n / across) + 0.5) * d;
       return at + ((n % across) - (across - 1) / 2) * d;
     }), high = Math.max(...up) / tall;
@@ -218,22 +217,13 @@ function ticks(lo: number, hi: number, w: number): [v: number, says: string][] {
     for (const m of [1, 2, 5]) {
       const by = m * 10 ** p, out: [number, string][] = [];
       for (let k = Math.ceil(lo / by - 1e-9); k * by <= hi + by * 1e-9; k++) out.push([k * by, amount(k * by, Math.max(0, -p))]);
-      if ((by / (hi - lo || 1)) * w >= Math.max(...out.map(([, t]) => t.length)) * 7 + 22) return out;
+      if ((by / (hi - lo || 1)) * w >= Math.max(...out.map((m) => m[1].length)) * 7 + 22) return out;
     }
 }
 
-/* ---------------- how they look ---------------- */
+/* ---------------- how the pile looks: what the bar needs stands in the page already (css.ts) ---------------- */
 
-const CSS = `.graph-asks[data-open=how]{position:sticky;bottom:0;background:var(--g-ground)}
-.graph-asks[data-open=how]>button{display:none}
-.graph-bar{display:flex;flex-wrap:wrap;column-gap:20px;width:100%}
-.graph-bar p{flex:1 0 100%;order:-1;min-height:40px;margin:0;font:inherit}
-[data-how=long] .graph-bar p{min-height:60px}
-.graph-bar :last-child{margin-left:auto}
-@container (min-width:620px){.graph-bar{flex-wrap:nowrap;align-items:center}.graph-asks .graph-bar p{flex:1;min-height:0}.graph-luck small~small{min-height:20px}}
-@media (prefers-reduced-motion:no-preference){[data-told] [data-layer]:not([data-layer=ground],[data-layer=marks]) :is(use,path,circle,rect,line){animation:graph-in .5s}[data-told] [class*=gx-till]:not(text){transition:display .5s allow-discrete}}
-@keyframes graph-in{from{opacity:0}}
-.graph-luck{width:100%;max-width:640px;padding:8px 0 12px;font-size:15px;line-height:1.45;font-weight:400}
+const CSS = `.graph-luck{width:100%;max-width:640px;padding:8px 0 12px;font-size:15px;line-height:1.45;font-weight:400}
 .graph-luck p{margin:0}.graph-luck b{display:block;margin:12px 0 4px;font-weight:600}
 .graph-pile{margin-top:16px;touch-action:pan-y;cursor:pointer}
 .graph-pile:focus-visible{outline:2px solid var(--g-focus);outline-offset:0}
@@ -243,7 +233,10 @@ const CSS = `.graph-asks[data-open=how]{position:sticky;bottom:0;background:var(
 .graph-pale{fill:var(--g-soft)}.graph-dark{fill:var(--g-strong)}
 .graph-sides{display:flex;justify-content:space-between;gap:24px;font-size:14px}.graph-sides span+span{text-align:right}
 .graph-luck small{display:block;margin-top:4px;font-size:14px;line-height:20px;color:var(--g-muted)}.graph-luck small~small{min-height:60px;margin-top:8px;color:var(--g-ink)}
+@container (min-width:620px){.graph-luck small~small{min-height:20px}}
 @media (forced-colors:active){.graph-pale{fill:none;stroke:CanvasText;stroke-width:.8}.graph-dark{fill:CanvasText}}`;
+let styled = false;
 function style() {
-  if (!document.getElementById("graph-depths")) document.head.append(make("style", { id: "graph-depths", textContent: CSS }));
+  if (!styled) document.head.append(make("style", { textContent: CSS }));
+  styled = true;
 }
