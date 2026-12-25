@@ -21,6 +21,7 @@ const heads: [string, string, string][] = [
   ["l01-columns", "Name | Trees (thousands) | Year", "names that are all years"],
   ["l06-lines", "Name | Value (°C) | Set", "a title that is only a unit"],
   ["r14-facet", "wt | mpg", "titles that stand once for six panels"],
+  ["p44-caption-close", "Distance from west end (m) | Long axis (mm)", "a caption as large as the title, straight under it"],
 ];
 for (const [id, want, why] of heads) is(`${id}: ${why}`, (await head(id)) === want, await head(id));
 

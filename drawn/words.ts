@@ -99,6 +99,8 @@ export function wordsFor(
   const low = Math.min(Y0, ...(X?.runs ?? []).map((r) => r.box[1])),
     left = Math.min(X0, ...(Y?.side === "left" ? Y.runs : []).map((r) => r.box[0]));
   const body = linesOf(runs);
+  // an axis title is centred on its axes, whatever is written below it; a stray line of text isn't
+  const centred = (r: Run) => r.w < 0.8 * (X1 - X0) && near(r.mid[0], (X0 + X1) / 2, Math.max(1.5, 0.006 * (X1 - X0)));
   // a line of a paragraph runs past the graph, or has another as long beside it
   const ofText = (r: Run) =>
     body.some(
@@ -110,14 +112,15 @@ export function wordsFor(
         (o.x1 > X1 + 10 || o.x0 < X0 - 10) &&
         o.str.length > 40,
     ) ||
-    body.some(
-      (o) =>
-        near(o.fs, r.fs, 0.3) &&
-        o.x1 - o.x0 > 0.8 * (X1 - X0) &&
-        o.str.length > 24 &&
-        Math.abs(o.y - r.y) < 2 * r.fs &&
-        Math.abs(o.y - r.y) > 0.5 * r.fs,
-    );
+    (!centred(r) &&
+      body.some(
+        (o) =>
+          near(o.fs, r.fs, 0.3) &&
+          o.x1 - o.x0 > 0.8 * (X1 - X0) &&
+          o.str.length > 24 &&
+          Math.abs(o.y - r.y) < 2 * r.fs &&
+          Math.abs(o.y - r.y) > 0.5 * r.fs,
+      ));
   // the title of a graph underneath stands nearer to that graph than to this one
   const headsNext = (r: Run) =>
     others.some((o) => o[3] < low && r.box[1] > o[3] - 1 && r.mid[0] > o[0] - 40 && r.mid[0] < o[2] + 40 && r.box[1] - o[3] < low - r.box[3]);
