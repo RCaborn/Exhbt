@@ -17,7 +17,7 @@ const NOT = /\b(?:not|never|no|neither|nearly|almost|hardly|barely|until|unless|
   THAN = new RegExp(`\\b(?:(more|higher|larger|bigger|greater)|(less|lower|smaller))\\s+than\\b`, "i");
 const holds = (s: string, words: readonly string[]) =>
   words.some((w) => w.length > 3 && s.includes(w.toLowerCase().slice(0, Math.max(4, w.length - 2))));
-function ranked(v: readonly number[]): number[] {
+export function ranked(v: readonly number[]): number[] {
   const o = v.map((x, i) => [x, i] as const).sort((a, b) => a[0] - b[0]),
     r = new Array<number>(v.length);
   for (let i = 0; i < o.length; ) {
@@ -28,7 +28,7 @@ function ranked(v: readonly number[]): number[] {
   }
   return r;
 }
-function lean(X: readonly number[], Y: readonly number[]): number {
+export function lean(X: readonly number[], Y: readonly number[]): number {
   const a = mean(X),
     b = mean(Y),
     of = (f: (i: number) => number) => X.reduce((n, _, i) => n + f(i), 0),

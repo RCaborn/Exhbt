@@ -40,6 +40,7 @@ import { against, runOf, testedOf, type Run } from "./runs";
 import { averaged } from "./draw/columns";
 import { noRange, shareScale, worthy } from "./worthy";
 import { doubtsDown } from "./lifted";
+import { gainsaid } from "./gainsaid";
 import { settled } from "./settled";
 import { stepsSaid } from "./steps-said";
 import { split } from "./splitting";
@@ -713,7 +714,7 @@ const inWordsOf = (a: unknown, paper: Paper): unknown => {
 export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
   answer = inWordsOf(answer, paper);
   second = inWordsOf(second, paper);
-  const d = graphed(material, paper, answer, second, looked);
+  const d = safe([], "the opposite", () => unlike(material, paper, answer, second, looked), null) ?? graphed(material, paper, answer, second, looked);
   if (d.every) byReading(d.every, material);
   for (const k of ["plain", "every"] as const) if (d[k]) d[k] = stepsSaid(withOut(d[k]!, material, d.behind)!);
   // The reader of tables sets a row of totals aside, and a picture of ranges draws it at its foot: "left out" would be false of it.
@@ -722,6 +723,20 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
       g.recipe.notes = g.recipe.notes.filter((s) => !/^The "[^"]+" row is left out\.$/.test(s));
   safe(d.misses, "the doubt", () => settled(d, titlesOf([answer, second])), d);
   return safe(d.misses, "the doubt", () => doubtsDown(d, material.sentences), d);
+}
+/** The picture as it comes out, and drawn again with no title from the answer where it plainly shows the opposite of the one it was given: code writes one, and the person is asked. */
+function unlike(material: Material, paper: Paper, answer: unknown, second: unknown, looked: unknown): Drawn {
+  const d = graphed(material, paper, answer, second, looked),
+    g = d.show === "none" ? undefined : d[d.show],
+    why = g && g.recipe.origin !== "code" ? safe([], "the opposite", () => gainsaid(g, fill(g.recipe.title, g.recipe)), null) : null;
+  if (!why) return d;
+  const bare = (a: unknown) => {
+      const m = a === undefined || a === null ? null : safe<ReturnType<typeof mend>>([], "the title", () => mend(a), null);
+      return m ? { ...m, title: "" } : a;
+    },
+    next = graphed(material, paper, bare(answer), bare(second), looked);
+  next.misses.unshift({ id: "words", what: `M11: the title says the opposite of the picture: ${why}` });
+  return next.show === "none" ? d : next;
 }
 /** The titles as the answers gave them, before any check put a word in. */
 const titlesOf = (l: unknown[]): (string | undefined)[] =>

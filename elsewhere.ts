@@ -392,7 +392,9 @@ const akin = (a: Word, b: Word): boolean => {
 function another(f: Field, text: string, p: Copied, paper: Paper): string | null {
   const m = masked(f, text),
     nouns = (x: string) => wordsOf(x).filter((w) => !w.small && w.n === undefined),
-    t = nouns(m.s.replace(/[\u2460\u2461]+/g, " ")),
+    /* "Printed across the load" and "under load" say how it was done, and no more: the heading "load" isn't what such a title is about. */ t = nouns(
+      m.s.replace(/[\u2460\u2461]+/g, " ").replace(/\b(?:across|along|against|under|through)\s+(?:the\s+|its\s+|a\s+)?[a-z]+/gi, " "),
+    ),
     mine = (w: Word) => f.known.some((k) => akin(k, w)) || nouns(p.limit?.name ?? "").some((k) => akin(k, w));
   // The words of the measure itself, and those for its kind: "wait" for a time.
   const own = nouns(`${p.measure} ${p.tail ?? ""}`)

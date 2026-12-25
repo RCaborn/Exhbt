@@ -62,7 +62,9 @@ export function moves(s: string, unit?: string, count = false): Move[] {
     (/^(?:more|less|fewer)$/i.test(q.word) &&
       /^\s+than\s+(?:half|a|one|two|three|four|five|six|seven|eight|nine|ten|doubl\w+|tripl\w+|trebl\w+|quadrupl\w+|twice|halv\w+|\{|\d)/i.test(
         s.slice(q.at + q.word.length),
-      ));
+      )) ||
+    // "Got cleaner after the posters, more than South did": how far beside the other, and the word before the comma says which way.
+    (/^(?:more|less)$/i.test(q.word) && /,\s+(?:and\s+|by\s+)?(?:far\s+)?$/i.test(s.slice(0, q.at)) && /^\s+(?:so\s+)?than\s[^,;]{1,40}\s(?:did|do|does|had|has)\b/i.test(s.slice(q.at + q.word.length)));
   // "More slowly" says slower; the "more" in it says nothing of its own.
   const pace = (q: Move) => /^(?:more|less)$/i.test(q.word) && /^\s+(?:slowly|quickly)\b/i.test(s.slice(q.at + q.word.length));
   // "Delivery came up in half of them": it was mentioned, nothing rose.
