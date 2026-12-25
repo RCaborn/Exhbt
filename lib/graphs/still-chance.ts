@@ -22,6 +22,8 @@ function behind(d: PlotData): string {
     ).filter((r) => r.some((v, k) => v !== null && v !== undefined && !cols[k]!.levels)),
   );
 }
+/** Somebody's own words at the end of a sentence of ours, with the full stop it needs when theirs have none. */
+export const quoted = (t: string) => `\u201c${t}\u201d${/[.!?\u2026]$/.test(t.trim()) ? "" : "."}`;
 export function stillChance(was: Checked, now: Checked): { g: Checked; told: string[] } {
   const r = now.recipe,
     p = r.tested ? P.exec(r.tested)?.[0].trim() : undefined;
@@ -33,7 +35,7 @@ export function stillChance(was: Checked, now: Checked): { g: Checked; told: str
     told: [
       ...(chance
         ? [
-            `The line under the title came from the numbers before you changed them, so it has been taken off: \u201c${chance}\u201d If you test the new numbers, write what you find under Words.`,
+            `The line under the title came from the numbers before you changed them, so it has been taken off: ${quoted(chance)} If you test the new numbers, write what you find under Words.`,
           ]
         : []),
       ...(p ? [`The line under the graph gives \u201c${p}\u201d, which came from the numbers before you changed them. Check it.`] : []),

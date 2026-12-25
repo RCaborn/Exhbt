@@ -96,7 +96,7 @@ test("a line whose number has changed gives the new one, the person is asked, an
   if (!m.ok) throw new Error(m.why);
   expect(s.recipe!.tested).toContain("702 answers");
   expect(m.section.recipe!.tested).toBe("710 answers from 22 learners on eight words");
-  expect(m.told).toBe("The line under the graph gave 702 and now gives 710: “710 answers from 22 learners on eight words” Is that right?");
+  expect(m.told).toBe("The line under the graph gave 702 and now gives 710: “710 answers from 22 learners on eight words”. Is that right?");
   const back = cellIn(m.section, "n", 0, "65");
   expect(back.ok && back.section).toEqual(s);
   // The write-up's own sentence, which a press on the arrow would say.

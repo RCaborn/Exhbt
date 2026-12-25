@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { cant } from "../lib/graphs/cant";
 import { type Checked } from "../components/graphs/draw";
 import { formOf, read } from "../lib/graphs/forms/all";
-import { namedFacts } from "../lib/graphs/forms/names";
+import { columnName, namedFacts } from "../lib/graphs/forms/names";
+import { quoted } from "../lib/graphs/still-chance";
 import { type PlotData } from "../lib/graphs/recipe";
 import { editedAgain } from "../lib/graphs/recount";
 import { edited } from "./fixtures/graphs/cases/forms-kit";
@@ -159,6 +160,12 @@ test("after-edit", async () => {
       } as Checked,
       longer = { ...sure, data: { rows: sure.data!.rows + 1, cols: cols.map((c) => ({ ...c, v: [...c.v!, null] })) } } as Checked,
       fewer = { ...sure, data: { rows: sure.data!.rows - 1, cols: cols.map((c) => ({ ...c, v: c.v!.slice(0, -1) })) } } as Checked;
+    is(
+      "their words and ours are two sentences",
+      a.told.some((t) => t.includes(`${L}”. If you`)) && quoted("It rose.") === "“It rose.”",
+      a.told.join(" | "),
+    );
+    is("a column headed p is called a p value", columnName(read(sure), "p") === "p value", columnName(read(sure), "p"));
     is("a row called something else leaves it", go(named).g.recipe.chance === L);
     is("an empty row leaves it", go(longer).g.recipe.chance === L);
     is("a row taken out doesn't", !go(fewer).g.recipe.chance);

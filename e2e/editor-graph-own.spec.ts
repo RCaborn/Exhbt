@@ -173,7 +173,7 @@ test("a kind with no other graph of its rows says how to get one, with the butto
   await expect(s.getByRole("button", { name: "Use the same file" })).toBeEnabled();
   expect((await new AxeBuilder({ page }).withTags(WCAG).include('dialog[data-sheet="chart"]').analyze()).violations).toEqual([]);
   const rows = [["Factor", "Odds ratio", "95% CI lower", "95% CI upper", "p"], ["Has a mentor", 2.4, 1.5, 3.9, 0.001], ["Lives at home", 0.7, 0.4, 1.2, 0.2], ["Works weekends", 0.5, 0.3, 0.8, 0.01], ["First in family", 1.1, 0.7, 1.8, 0.6]];
-  await s.getByLabel("A file with your numbers").setInputFiles({ name: file, mimeType: "text/csv", buffer: Buffer.from(rows.map((r) => r.join(",")).join("\n")) });
+  await s.getByLabel("A file with your numbers").setInputFiles({ name: "regression_output.csv", mimeType: "text/csv", buffer: Buffer.from(rows.map((r) => r.join(",")).join("\n")) });
   await expect(s.getByRole("list", { name: "Graphs to choose from" }).getByRole("listitem").first()).toBeVisible();
 });
 
