@@ -1,7 +1,7 @@
 "use client";
 
 import "../css/refresh.css";
-import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as Press, type ReactNode, type SyntheticEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as Press, type ReactNode, type SyntheticEvent } from "react";
 import { ChevronLeft, ChevronRight, Eye, X } from "lucide-react";
 import { Dialog } from "@astryxdesign/core/Dialog";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -58,8 +58,14 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   const [tried, setTried] = useState(() => [rt.ui.get().previewing, FIRST].find((id) => looks.some((t) => t.id === id)));
   const look = looks.find((t) => t.id === tried) ?? looks[0];
   const name = look?.name ?? "";
-  // The buttons answer at once, and the page follows as soon as it is drawn. As it opens, their own page is drawn first.
-  const drawnLook = useDeferredValue(look, null);
+  // The buttons answer at once, and the page is drawn once that is on the screen. As it opens, their own page is drawn first.
+  // Never useDeferredValue or a transition: React would hold it until a save that is on its way has been answered.
+  const [drawnLook, setDrawnLook] = useState<PortfolioTheme>();
+  useEffect(() => {
+    let timer = 0;
+    const frame = requestAnimationFrame(() => (timer = window.setTimeout(() => setDrawnLook(look))));
+    return () => (cancelAnimationFrame(frame), clearTimeout(timer));
+  }, [look]);
 
   const reach = reachOf({
     publicPlan: data.visitor.publicPlan,

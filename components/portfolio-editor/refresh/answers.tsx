@@ -96,8 +96,8 @@ export function useAnswers() {
           // It is live once the server has it.
           rt.retry();
           await Promise.race([settledSaves(), new Promise((done) => setTimeout(done, STORED_MS))]);
-          // They have taken it back meanwhile, or picked another.
-          if (rt.state.get().arrangement.themeId !== look.id) return;
+          // Meanwhile they have taken it back, picked another, or opened the view again, where a message would lie over its buttons.
+          if (rt.state.get().arrangement.themeId !== look.id || rt.ui.get().sheet === "refresh") return;
         }
         say(R.used({ live: reach.live && !hasPending() }), {
           autoHideDuration: UNDO_MS,

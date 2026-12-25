@@ -78,7 +78,7 @@ After Use it also keeps how the projects were hung (`hang`). If they weren't, it
 `reachOf` in `lib/updates.ts` says who can see the page, and the words (`components/portfolio-editor/refresh/words.ts`) follow it.
 
 - Over the buttons, before they press, a page that is online says "Anyone with your link will see it." Someone with a job link that is on reads "Your job pages change too."
-- Afterwards, "Your new look is live." needs a plan with a public page, an address and a published project. Everyone else reads "Your page has its new look."
+- Afterwards, "Your new look is live." needs a plan with a public page, an address and a published project. It is said once the server has the change. Everyone else reads "Your page has its new look.", and so does someone whose save is slow.
 - A page on Free is never live, so nothing there says "live", "visitors" or "your link".
 - On a plan with one new look the offer is "A new look is in. See it on your page."
 

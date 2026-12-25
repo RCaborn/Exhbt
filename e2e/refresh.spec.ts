@@ -43,6 +43,8 @@ async function use(page: Page, name = "Plate") {
 const undoOnTheMessage = (page: Page) => page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: "Undo", exact: true });
 /** The ring round the pill, which shows a keyboard's user where the focus is: "solid", or "none". */
 const ring = (page: Page) => view(page).locator(".pe-try-pill").evaluate((el) => getComputedStyle(el).outlineStyle);
+/** How many messages can be seen. */
+const toastsSeen = (page: Page) => page.locator(".astryx-toast").evaluateAll((all) => all.filter((e) => getComputedStyle(e).visibility !== "hidden").length);
 /** Holds every save from now on, as a slow connection would, until `release`. */
 async function holdSaves(page: Page) {
   const held: Route[] = [];
@@ -293,19 +295,24 @@ test.describe("Trying a new look on", () => {
     await expect(card(page), "it isn't offered again in this browser").toHaveCount(0);
   });
 
-  test("while the save is slow, nothing says the look is live", async ({ page }) => {
+  test("while the save is slow, nothing says the look is live, and no message comes over the view if they open it again", async ({ page }) => {
     await openRefresh(page, await earlierPage("slowsave"));
-    const was = await stateNow(page);
     await showMe(page);
     const saves = await holdSaves(page);
     await use(page);
+    const inPlate = await stateNow(page);
+    await fromTheMenu(page, "exhbt2");
+    await page.waitForTimeout(1600);
+    expect(await toastsSeen(page)).toBe(0);
+    await tryOn(page, "field");
+    await use(page, "Field");
     await expect(said(page, "Your page has its new look.")).toBeVisible();
     await expect(page.getByText("Your new look is live.")).toHaveCount(0);
     await undoOnTheMessage(page).click();
     await expect(said(page, BACK)).toBeVisible();
     await saves.release();
     await waitSaved(page);
-    expect(await stateNow(page)).toEqual(was);
+    expect(await stateNow(page)).toEqual(inPlate);
   });
 
   test("words typed after Use, and a project hidden since, stay as they are after Undo", async ({ page, request }) => {
@@ -460,8 +467,7 @@ test.describe("Trying a new look on", () => {
     await page.keyboard.press("Enter");
     await expect(view(page)).toHaveCount(0);
     await expect(said(page, "Your new look is live.")).toBeVisible();
-    await tabTo(bar(page).getByRole("button", { name: /^Undo/ }));
-    await page.keyboard.press("Enter");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(said(page, BACK)).toBeVisible();
     expect(await stateNow(page)).toEqual(was);
   });
@@ -588,7 +594,7 @@ test.describe("Trying a new look on", () => {
     await expect(said(page, NOT_NOW)).toBeVisible();
     await fromTheMenu(page);
     // It would lie over Use and Keep mine.
-    expect(await page.locator(".astryx-toast").evaluateAll((all) => all.filter((e) => getComputedStyle(e).visibility !== "hidden").length)).toBe(0);
+    expect(await toastsSeen(page)).toBe(0);
     await press(view(page), "Keep mine");
     await waitSaved(page);
     await page.reload();
@@ -614,19 +620,23 @@ test.describe("Trying a new look on", () => {
     expect(await stateNow(page)).toMatchObject({ profile: { headline: "Sent after" }, arrangement: { refresh: { said: "later" } } });
   });
 
-  test("if the view can't be fetched it says so, and the editor and the offer are as they were", async ({ page }) => {
+  test("if the view or the new looks can't be fetched it says so, and the editor and the offer are as they were", async ({ page }) => {
     await openRefresh(page, await earlierPage("nofetch"));
-    let asked = 0;
-    await page.route(/portfolio-editor_refresh_Compare/, (route) => {
-      asked++;
-      return route.abort();
-    });
-    await press(offer(page), "Show me");
-    await expect(said(page, "The new looks didn\u2019t load. Check your connection and try again.")).toBeVisible();
-    expect(asked, "it was asked for again before saying so").toBeGreaterThan(1);
-    await expect(offer(page)).toBeVisible();
-    expect(await uiNow(page)).toMatchObject({ sheet: null });
-    await page.unroute(/portfolio-editor_refresh_Compare/);
+    for (const file of [/portfolio-editor_refresh_Compare/, /portfolio_themes_themed/]) {
+      let asked = 0;
+      await page.route(file, (route) => {
+        asked++;
+        return route.abort();
+      });
+      await press(offer(page), "Show me");
+      await expect(said(page, "The new looks didn\u2019t load. Check your connection and try again."), String(file)).toBeVisible();
+      expect(asked, `${file} was asked for again before saying so`).toBeGreaterThan(1);
+      await expect(offer(page)).toBeVisible();
+      expect(await uiNow(page)).toMatchObject({ sheet: null });
+      await page.unroute(file);
+      await page.reload();
+      await waitReady(page);
+    }
     await showMe(page);
   });
 });

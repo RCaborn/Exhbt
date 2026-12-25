@@ -3,6 +3,7 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import { again } from "@/components/exhbt-editor/again";
+import { loadThemed } from "@/components/portfolio/themes/pages-lazy";
 import { usePortfolioData, useRuntime } from "../runtime";
 import { unsay, useAnswers } from "./answers";
 import { hereOf, TRYING } from "./here";
@@ -14,9 +15,10 @@ import { hereOf, TRYING } from "./here";
 
 const withGraph = ({ builder, visitor }: PortfolioData) => [...builder.projects, ...visitor.published].some((p) => p.tile?.graph || p.tile?.sketch);
 
-/** The view, and what draws its tiles' graphs for a page that has one. The browser keeps both, so a second time is at once. */
+/** The view, what draws the new looks, and what draws its tiles' graphs for a page that has one. The browser keeps them all, so a second time is at once. */
 async function fetchView(data: PortfolioData): Promise<ReactNode> {
-  const [{ Compare }, tiles] = await again(() => Promise.all([import("./Compare"), withGraph(data) ? import("@/components/portfolio/tiles/tile-graph") : null]));
+  const view = again(() => Promise.all([import("./Compare"), withGraph(data) ? import("@/components/portfolio/tiles/tile-graph") : null]));
+  const [[{ Compare }, tiles]] = await Promise.all([view, loadThemed()]);
   return <Compare draw={tiles?.drawTile} />;
 }
 
