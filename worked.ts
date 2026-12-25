@@ -877,7 +877,11 @@ export function worked(t: Table, all: Sentence[], said: Said[]): void {
       const list = [...sus, add1(flip, false), add1(flip, true), ...(flip.length ? [add1([], false), add1([], true)] : [])],
         // The way the write-up says it dealt with a skipped answer is tried first, and the other way only where the numbers say so.
         skipped = holes ? [add1(flip, true, true), add1(flip, false, true)] : [];
-      const hit = best(SKIP.test(text) ? [...skipped, ...list] : [...list, ...skipped], r.cols, true);
+      // "Which left 127", and that many have a score only where somebody who skipped a question keeps one.
+      const scored = (q: Try) => t.keep.reduce((n, k, i) => n + (k && !Number.isNaN(q.v[i]!) ? 1 : 0), 0),
+        spoken = (k: number) => k > 9 && new RegExp(`(?<![\\d.,])(?:${k}|${k.toLocaleString("en-GB")})(?![\\d%]|[.,]\\d)`).test(text),
+        kept = !!skipped[0] && !spoken(scored(list[0]!)) && spoken(scored(skipped[0]));
+      const hit = best(kept || SKIP.test(text) ? [...skipped, ...list] : [...list, ...skipped], r.cols, true);
       if (hit) add(hit.q, hit.h);
       if (late()) break;
     }

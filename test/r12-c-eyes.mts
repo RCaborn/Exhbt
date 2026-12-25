@@ -207,6 +207,31 @@ for (const worded of [true, false]) {
   is("tutoring: a score for each half of the questionnaire", made.includes("Confidence score") && made.includes("Worry score"), made.join(", "));
   is("tutoring: a row is a pupil and no answer", m.tables[0]!.rowName === "pupil", m.tables[0]!.rowName);
 }
+/* Somebody who skipped one question keeps a score where the write-up counts them in, and has none where it doesn't. */
+for (const inIt of [true, false]) {
+  const rows = Array.from({ length: 44 }, (_, i) => {
+      const v = [0, 1, 2].map(() => Math.max(1, Math.min(7, Math.round((i < 20 ? 3.4 : 5) + bell() * 1.4))));
+      return [i < 20 ? "Plain" : "Photo", ...v] as (string | number)[];
+    }),
+    whole = (g: string) => rows.filter((r) => r[0] === g && !r.includes("")).map((r) => avg(r.slice(1) as number[]));
+  // The one who skipped sits on the average, so either way gives the averages back and only the count tells.
+  const a = whole("Photo"),
+    m0 = Math.round(avg(a.slice(0, -1)));
+  rows[43] = ["Photo", m0, "", m0];
+  const says = (g: string) => avg(whole(g)).toFixed(2),
+    m = await material(
+      "ad.csv",
+      [["Advert", "Want 1", "Want 2", "Want 3"], ...rows],
+      `# Photos in adverts\n\n${inIt ? 44 : 43} people rated an advert on three questions from 1 to 7, which I averaged into one wanting score. The mean wanting score was ${says("Photo")} with a photo and ${says("Plain")} without.\n`,
+    ),
+    t = m.tables[0]!,
+    c = t.cols.find((q) => q.made && q.work);
+  is(
+    `advert, ${inIt ? "counted in" : "counted out"}`,
+    !!c && Array.from(c.num!).filter((v) => !Number.isNaN(v)).length === (inIt ? 44 : 43),
+    c?.name ?? "no score",
+  );
+}
 /* 4. A rule with no count: the averages come back only once the wrong answers are out. */
 for (const [name, said, out] of [
   ["left out", "Goes with a wrong answer were left out before averaging.", true],
