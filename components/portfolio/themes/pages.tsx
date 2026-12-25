@@ -1,7 +1,7 @@
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { tilesFor, withGraphs } from "@/lib/tiles/load";
 import { JobLinkView, type JobPageProps } from "../JobLinkView";
-import { OpenedBeacon } from "../opened/OpenedBeacon";
+import { Opened } from "../opened/Opened";
 import { PortfolioHome, type HomeProps } from "../PortfolioHome";
 import { drawTile } from "../tiles/tile-graph";
 import { HomeWithWall } from "./HomeWall";
@@ -32,7 +32,7 @@ export function JobLinkPage(props: JobPageProps) {
   return (
     <>
       <JobPage {...props} />
-      <OpenedBeacon />
+      <Opened />
     </>
   );
 }

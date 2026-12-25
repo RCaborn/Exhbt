@@ -288,7 +288,7 @@ test("Copy link is a ring on the day; a link's own page and the menu say it too;
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(async () => {
     await page.goto("/job-links/opened");
-    const first = page.getByRole("listitem").filter({ hasText: / · / }).first();
+    const first = page.getByRole("listitem").filter({ hasText: /·/ }).first();
     await expect(first).toContainText(COUNCIL, { timeout: 2_000 });
     await expect(first).toContainText("You copied it today", { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
