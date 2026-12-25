@@ -17,7 +17,7 @@ import { numbers } from "./numbers";
  */
 
 /** The three widths the server draws. The stylesheet shows the widest that fits the graph's box. */
-const WIDTHS = [320, 520, 680] as const;
+export const WIDTHS = [320, 520, 680] as const;
 const SIZES = ["phone", "mid", "wide"] as const;
 /** The preview's size, for a step in a project's story. */
 const SMALL = { w: 150, h: 100 } as const;
@@ -51,7 +51,7 @@ export class Recent<T> {
 }
 const recent = new Recent<unknown>(6_000_000);
 /** The whole recipe and every row are in the key, so a changed number is a different graph. */
-const keep = <T>(what: string, recipe: unknown, rows: unknown, make: () => T): T =>
+export const keep = <T>(what: string, recipe: unknown, rows: unknown, make: () => T): T =>
   recent.get(`${what} ${JSON.stringify([recipe, rows])}`, make, (v) => JSON.stringify(v)?.length ?? 0) as T;
 
 /** The graph after the server's own check, with its rows beside the recipe, or null. */
@@ -61,7 +61,7 @@ export const checked = (recipe: unknown, rows?: unknown): Checked | null =>
     return r.ok ? { recipe: { ...r.graph.recipe, data: undefined }, data: r.graph.data } : null;
   });
 
-const lookOf = (theme: PortfolioTheme) => {
+export const lookOf = (theme: PortfolioTheme) => {
   const vars = graphVars(theme);
   return readLook((n) => vars[n as `--g-${string}`]);
 };
@@ -98,6 +98,8 @@ export const drawStep = (recipe: unknown, rows: unknown, theme: PortfolioTheme, 
  */
 const LINE_SIZES = [["small", 256], ["phone", 320], ["mid", 480], ["wide", 640]] as const;
 const PLATE = 24;
+/** The widths it is drawn at in a look. */
+export const lineWidths = (theme: PortfolioTheme): number[] => LINE_SIZES.map(([, full]) => (plated(theme) ? full - PLATE : full));
 
 export type DrawnLine = {
   id: string;
@@ -119,8 +121,9 @@ export const drawLine = (recipe: unknown, rows: unknown, theme: PortfolioTheme):
     const whole = drawGraph(recipe, rows, theme);
     if (!whole) return null;
     const { graph, html } = whole, look = lookOf(theme), id = `${whole.id}l`, marked = markedIn(graph.recipe);
-    const drawings = LINE_SIZES.map(([size, full]) => {
-      const w = plated(theme) ? full - PLATE : full;
+    const widths = lineWidths(theme);
+    const drawings = LINE_SIZES.map(([size], i) => {
+      const w = widths[i]!;
       const { svg } = layout(graph, w, { look, id: `${id}${w}` });
       return { size, svg, meets: meetsIn(svg, marked) };
     });
