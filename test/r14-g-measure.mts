@@ -144,6 +144,66 @@ for (const [heads, title, say, what] of STRIPS) {
       },
       { say: "Mean rise was 82.9 mm in the stone oven and 68.9 mm in the steel one.", csv: rows },
     );
+  // Two of a file's columns may be the two things compared, and a picture that turns them into groups still draws them both.
+  const wide: Row[] = [
+      ["Hour", "Lidded pan", "Bare pan", "Kitchen"],
+      ...Array.from({ length: 9 }, (_, i): Row => [i * 2, Number((90 - i * 1.4).toFixed(1)), Number((90 - i * 7.1).toFixed(1)), 19 + (i % 3)]),
+    ],
+    pans = await go(
+      {
+        title: "The lidded pan stayed hotter than the bare pan after 16 hours",
+        kind: "pairs",
+        measure: "Water, \u00b0C",
+        across: ["At the start", "After 16 hours"],
+        rows: [
+          ["Lidded pan", 90, 78.8],
+          ["Bare pan", 90, 33.2],
+        ],
+        rowIs: "pan",
+      },
+      { say: "Both pans were read every two hours.", csv: wide },
+    );
+  is(
+    "the two pans are drawn",
+    !pans.d.misses.some((m) => /which the files measure/.test(m.what)),
+    pans.d.show,
+    pans.d.misses.map((m) => m.what).join(" ; "),
+  );
+  const birds: Row[] = [
+      ["duck", "pond", "dive (s)"],
+      ...Array.from({ length: 30 }, (_, i): Row => [i + 1, i % 2 ? "Deep" : "Shallow", (i % 2 ? 21 : 12) + ((i * 7) % 5)]),
+    ],
+    ducks = await go(
+      {
+        title: "Ducks on the deep pond dived for longest",
+        measure: "Dive, s",
+        rows: [
+          ["Deep", 23],
+          ["Shallow", 14],
+        ],
+        rowIs: "pond",
+      },
+      { say: "Mean dive was 23 s on the deep pond and 14 s on the shallow one.", csv: birds },
+    );
+  const strings: Row[] = [
+      ["Violin", "String", "Hum (dB)"],
+      ...Array.from({ length: 24 }, (_, i): Row => [`Maker ${"ABCDEF"[Math.floor(i / 4)]}`, 1 + (i % 4), 30 + ((i * 7) % 19)]),
+    ],
+    hum = await go(
+      {
+        title: "The best string hummed for all",
+        measure: "Hum, dB",
+        rows: [
+          ["Maker A", 40.5],
+          ["Maker B", 41.8],
+          ["Maker C", 38.2],
+        ],
+        rowIs: "violin",
+      },
+      { say: "Mean hum was 40.5 dB for maker A, 41.8 dB for maker B and 38.2 dB for maker C.", csv: strings },
+    );
+  is("a string is one of four", !hum.d.misses.some((m) => /M5: the title is about/.test(m.what)), hum.d.misses.map((m) => m.what).join(" ; "));
+  is("ducks are who dived", !ducks.d.misses.some((m) => /M5: the title is about/.test(m.what)), ducks.d.misses.map((m) => m.what).join(" ; "));
   is("loaves are what was baked", !d.misses.some((m) => /which the files measure/.test(m.what)), d.misses.map((m) => m.what).join(" ; "));
 }
 const FINE: [string, Row[], number, string][] = [

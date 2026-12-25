@@ -1,5 +1,5 @@
 import { wordsOf, type Word } from "./alike";
-import type { Checked } from "./draw";
+import { rowsOf, type Checked } from "./draw";
 import { formOf, read } from "./forms";
 import type { Fault } from "./means";
 import { headingUnit, plainName, squash } from "./num";
@@ -21,7 +21,7 @@ const headOf = (c: Col): Word[] =>
 /** Which of the file's columns a column of the picture holds: the same numbers, however it is called there. */
 function drawnFrom(g: Checked, C: readonly Col[]): Set<Col> {
   const out = new Set<Col>();
-  for (const d of g.data?.cols ?? []) {
+  for (const d of rowsOf(g).cols ?? []) {
     if (d.levels || !d.v) continue;
     const by = 10 ** (d.dp ?? 0),
       v = [...new Set(d.v.filter((x): x is number => x !== null))].slice(0, 60).map((x) => x / by);
@@ -34,17 +34,24 @@ function drawnFrom(g: Checked, C: readonly Col[]): Set<Col> {
   return out;
 }
 /** A column of numbers that says which thing a row is, and measures nothing. */
-const thing = (t: Table, c: Col): boolean => namesRow(t, c) || placesRow(t, c) || onlyNames(t, c);
+const thing = (t: Table, c: Col): boolean => namesRow(t, c) || placesRow(t, c) || onlyNames(t, c) || numbered(c);
+/** One, two, three down the page, begun again for each thing or not: the rows' own numbers, whatever the heading calls them. */
+const numbered = (c: Col): boolean => {
+  const v = c.num ? [...c.num] : [];
+  return !c.unit && v.length > 3 && v[0] === 1 && v.every((x, i) => x === 1 || x === v[i - 1]! + 1) && new Set(v).size > 1;
+};
 /** The measures of the files that the title names and the picture leaves out, where it names nothing that is there. */
 export function leftUndrawn(g: Checked, title: string, m: Material): string[] {
   const T = told(title),
     cols = m.tables.flatMap((t) => (t.made ? [] : t.cols.filter((c) => !c.made && !!c.num && c.type !== "date" && !thing(t, c))));
   if (T.length < 2 || cols.length < 2) return [];
   const who = new Set(
-      m.tables.flatMap((t) =>
-        t.cols.filter((c) => !c.num).flatMap((c) => (c.levels ?? c.raw).slice(0, 2000).map((l) => squash(l ?? "").toLowerCase())),
-      ),
+      m.tables
+        .filter((t) => !t.made)
+        .flatMap((t) => t.cols.filter((c) => !c.num).flatMap((c) => (c.levels ?? c.raw).slice(0, 2000).map((l) => squash(l ?? "").toLowerCase()))),
     ),
+    /* Where a file has a column for each of the things compared, its headings are their names, and a picture of them has those columns on it. */ heads =
+      new Set(cols.map((c) => squash(headingUnit(plainName(c.name)).short || c.name).toLowerCase())),
     f = formOf(g.recipe.form),
     q = f ? read(g) : null,
     /* Everything a reader can read off the picture: its names, its groups and its rows, what it counts and what its numbers are of. */ shown = told(
@@ -56,7 +63,9 @@ export function leftUndrawn(g: Checked, title: string, m: Material): string[] {
         g.recipe.note ?? "",
         g.recipe.guide?.name ?? "",
         // What a row is called says who, and not what was measured: "Oak burned longest" over the weights of four woods is still about the burning.
-        ...(g.data?.cols.flatMap((c) => (c.levels ?? c.text ?? []).slice(0, 80)) ?? []).filter((l) => !who.has(squash(l).toLowerCase())),
+        ...(rowsOf(g).cols.flatMap((c) => (c.levels ?? c.text ?? []).slice(0, 80)) ?? []).filter(
+          (l) => !who.has(squash(l).toLowerCase()) || heads.has(squash(l).toLowerCase()),
+        ),
         ...(f && q ? [f.count(q, false), ...f.facts(q).map((v) => v.says), ...f.table(q).heads] : []),
       ].join(" ; "),
     ),

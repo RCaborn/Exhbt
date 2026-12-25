@@ -1,4 +1,4 @@
-import type { Checked } from "./draw";
+import { rowsOf, type Checked } from "./draw";
 import { figure } from "./draw/figure";
 import type { Fault } from "./means";
 import { markIs, onlyNames } from "./forms/one-mark";
@@ -30,7 +30,7 @@ export function wrongMark(g: Checked, m: Material, text: string): { said: string
   const s = saidOnce(g);
   if (!s || /\baverages?|means?|medians?\b/i.test(s.noun)) return null;
   const said = squash(s.noun).replace(/^(?:fitted|different) /i, ""),
-    n = s.n ?? g.data?.rows ?? null,
+    n = s.n ?? rowsOf(g).rows,
     t: Table | undefined = m.tables.find((q) => q.id === g.recipe.table) ?? m.tables.find((q) => kept(q).length === n);
   if (!t || n === null) return null;
   // Three repeats of ten mixes are thirty repeats: a short run of numbers or letters is counted again in each of them, and names nobody.
@@ -75,7 +75,7 @@ export function onlyNamesSized(g: Checked, m: Material): Fault | null {
 /** The same for rows an answer copied: their one measure is a column of the file that only names its rows, under that column's own heading. */
 function copiedNames(g: Checked, m: Material): Fault | null {
   const r = g.recipe,
-    v = g.data?.cols.find((c) => c.name === r.y[0])?.v;
+    v = rowsOf(g).cols.find((c) => c.name === r.y[0])?.v;
   if (r.y.length !== 1 || !v || r.y[0] === undefined) return null;
   const said = squash([r.names[r.y[0]] ?? "", r.names.scale ?? "", r.names.measure ?? "", r.y[0]].join(" ")).toLowerCase(),
     n = v.filter((x): x is number => x !== null);
