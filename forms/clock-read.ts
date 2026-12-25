@@ -97,7 +97,7 @@ export function zoneSaid(z: { a: number; b: number; said: string }, kind: Kind):
 
 /* ---------------- which columns hold it ---------------- */
 
-const WAY = /\b(?:aspects?|bearings?|azimuths?|(?:wind[ _-]?)?dir(?:ection|n)?s?|headings?|orientations?|facing|faces|strikes?|trends?|compass|wind[ _]from|vanishing|lineations?|long[ _]axis|(?:dip|flow|flight|travel)[ _](?:direction|azimuth)|way|wd)\b/i, PLACE = /\b(?:region|area|branch|zone|country|county|district|side)\b/i, NOT_WAY = { test: (n: string): boolean => /\bratio\b/i.test(n) || PLACE.test(n) && !/\b(?:facing|faces|aspect|bearing|direction)\b/i.test(n) };
+const WAY = /\b(?:aspects?|bearings?|azimuths?|(?:wind[ _-]?)?dir(?:ection|n)?s?|headings?|orientations?|facing|faces|strikes?|trends?|compass|wind[ _]from|vanishing|lineations?|long[ _]axis|(?:dip|flow|flight|travel)[ _](?:direction|azimuth)|way|wd)\b/i, PLACE = /\b(?:region|area|branch|zone|country|county|district|side)\b/i, NOT_WAY = { test: (n: string): boolean => /\bratio\b/i.test(n) || PLACE.test(n) && !/\b(?:facing|faces|aspect|bearing|direction)\b/i.test(n) }, /** A long axis in millimetres is a length. */ isAngle = (c: Col): boolean => (!c.unit || /^[NSEW]{1,3}$/.test(c.unit) /* "67W" dips to the west */ || /^(?:\u00b0|deg)/i.test(c.unit) && !/^\u00b0[CF]/i.test(c.unit)) && !/[([]\s*(?:mm|cm|m|km|in|ft|g|kg|s|ms|min|%|\u00a3)\s*[)\]]/i.test(c.name);
 /** Lines that point both ways. */
 export const AXIS = /\b(?:strikes?|trends?|lineaments?|lineations?|long[ _]axis|axis|axes|axial|streets?|roads?|faults?|joints?|fractures?|cracks?|dykes?|drumlins?|ridges?)\b/i;
 const COUNT = /^(?:n|no\.?|counts?|freq(?:uency)?|total|tally|number(?: of .*)?|no\.? of .*|how many|times|days|hours|observations|obs|records|cases|.*\bcount)$/i, WHEN = /\b(?:time|hour|hr|when|logged|created|started?|arriv\w+|admitted|admission|opened|occurred|reported|timestamp|bed ?time|onset|born)\b/i, DAY = /\b(?:date|day|month|when|born|birth|dob|logged|created|occurred|reported|timestamp|admission|onset|sighted|seen)\b/i;
@@ -123,7 +123,7 @@ export function findRound(t: Table, m: Material): Found[] {
   for (const c of own) {
     const at = (kind: Kind) => rows.map((i) => placeOf({ kind, col: c }, i)), filled = rows.filter((i) => c.raw[i]?.trim()).length; if (filled < 4) continue;
     /* directions */
-    if (WAY.test(name(c)) && !NOT_WAY.test(name(c)) || c.type !== "number" && !NOT_WAY.test(name(c))) {
+    if (isAngle(c) && WAY.test(name(c)) && !NOT_WAY.test(name(c)) || c.type !== "number" && !NOT_WAY.test(name(c))) {
       const D = rows.map((i) => dirOf(c.raw[i] ?? "")), got = D.filter((d) => !!d), words = got.filter((d) => d!.word), named = WAY.test(name(c)), kinds = new Set(got.map((d) => d!.at)), hollow = rows.filter((i, k) => !D[k] && !CALM.test((c.raw[i] ?? "").trim())).length;
       const fits = got.length >= 4 && hollow <= Math.max(1, rows.length * 0.05) && kinds.size >= 3 && (words.length === got.length ? named || kinds.size >= 4 && /\b(?:fac(?:e|es|ed|ing)|aspect|wind|direction|bearing|compass)\b/i.test(text) : !words.length && named && Math.max(...kinds) > 45);
       if (fits && speaks(m, "compass")) {
@@ -155,4 +155,4 @@ export function average(at: readonly number[], n: readonly number[], round: numb
   const k = ((both ? 2 : 1) * 2 * Math.PI) / round; let x = 0, y = 0, N = 0; at.forEach((v, i) => { x += n[i]! * Math.sin(v * k); y += n[i]! * Math.cos(v * k); N += n[i]!; }); const r = N ? Math.hypot(x, y) / N : 0, R = r * N;
   return { at: wrapped(Math.atan2(x, y) / k, both ? round / 2 : round), r, n: N, p: N ? Math.min(1, Math.exp(Math.sqrt(1 + 4 * N + 4 * (N * N - R * R)) - (1 + 2 * N))) : 1 };
 }
-export { list };
+export { isAngle, list };

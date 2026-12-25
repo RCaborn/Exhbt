@@ -1,5 +1,6 @@
 import { average, CALM, FEW, findRound, hourName, inside, monthName, saysMost, placeOf, pointOf, ROUND, settled, widthOf, wrapped, zones, zoneSaid, type Found, type Kind, type Zone } from "./clock-read";
 import { buildNet, findNet, net, netOffers } from "./clock-net";
+import { buildWheel, findWheel, wheel, wheelOffers } from "./clock-wheel";
 import { answers, cap, colOf, dots, EDGE, fine, finish, fitRows, groups, has, kept, low, made, number, plural, r1, sayCol, set, squash, titleOf, under, word } from "./kit";
 import type { Line } from "../draw/scene";
 import { written } from "../written";
@@ -161,11 +162,11 @@ const round: Omit<Form, "id" | "offers" | "fromFile"> = {
   means(g, a) { return judge(g, a.title ?? titleOf(g)); },
 };
 /** Planes and lines in rock stand on a net of their own (clock-net.ts). */
-const of = (g: Graph) => (set<string>(g, "kind", "compass") === "net" ? net : round);
+const of = (g: Graph) => { const k = set<string>(g, "kind", "compass"); return k === "net" ? net : k === "wheel" ? wheel : round; };
 export const clock: Form = {
   id: "clock",
-  offers(t, m) { const rock = findNet(t, m); const round = findRound(t, m).slice(0, 2).map((f): Offer => ({ form: "clock", table: t.id, parts: { at: f.col.name, ...(f.n ? { n: f.n.name } : {}), ...(f.speed ? { v: f.speed.name } : {}) }, set: { kind: f.kind }, says: offerSaid(f, t, m) })); return !rock ? round : /\b(?:plung\w+|steep\w*|stereo\w+|fold(?:s|ed|ing)?|dip\w*\b[^.]{0,40}(?:gentl\w+|\d\u00b0|north|south|east|west|degrees|vertical))/i.test(m.wrote ?? m.text) ? [netOffers(rock, t), ...round] : [...round, netOffers(rock, t)]; },
-  fromFile(o, given, m) { const t = m.tables.find((q) => q.id === o.table), rock = t && o.set?.kind === "net" ? findNet(t, m) : null; if (t && rock) return buildNet(clock, rock, t, given, m); const f = t && findRound(t, m).find((q) => q.col.name === o.parts.at); return t && f ? build(f, t, given, m) : { miss: "no directions or times to stand round a ring" }; },
+  offers(t, m) { const radar = findWheel(t, m); if (radar) return [wheelOffers(radar, t)]; const rock = findNet(t, m), round = findRound(t, m).slice(0, 2).map((f): Offer => ({ form: "clock", table: t.id, parts: { at: f.col.name, ...(f.n ? { n: f.n.name } : {}), ...(f.speed ? { v: f.speed.name } : {}) }, set: { kind: f.kind }, says: offerSaid(f, t, m) })); return !rock ? round : /\b(?:plung\w+|steep\w*|stereo\w+|fold(?:s|ed|ing)?|dip\w*\b[^.]{0,40}(?:gentl\w+|\d\u00b0|north|south|east|west|degrees|vertical))/i.test(m.wrote ?? m.text) ? [netOffers(rock, t), ...round] : [...round, netOffers(rock, t)]; },
+  fromFile(o, given, m) { const t = m.tables.find((q) => q.id === o.table), rock = t && o.set?.kind === "net" ? findNet(t, m) : null; if (t && rock) return buildNet(clock, rock, t, given, m); const radar = t && o.set?.kind === "wheel" ? findWheel(t, m) : null; if (t && radar) return buildWheel(clock, radar, t, given, m.wrote ?? m.text); const f = t && findRound(t, m).find((q) => q.col.name === o.parts.at); return t && f ? build(f, t, given, m) : { miss: "no directions or times to stand round a ring" }; },
   facts: (g) => of(g).facts(g), draw: (s, g) => of(g).draw(s, g), tile: (s, g) => of(g).tile(s, g), count: (g, brief) => of(g).count(g, brief), speak: (g) => of(g).speak(g), table: (g) => of(g).table(g), press: (g, k) => of(g).press(g, k), own: (g) => of(g).own(g), means: (g, a) => of(g).means(g, a),
 };
 const single = (v: string): string => (/^(?:face|point|head)$/.test(v) ? `${v}s` : v === "run" ? "runs" : v);

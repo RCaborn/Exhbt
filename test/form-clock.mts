@@ -6,6 +6,7 @@ import { formOf } from "../forms/all";
 import { recounted } from "../recount";
 import { axes, lineOf, project, vector } from "../forms/clock-net";
 import { AXIS, NOT_ROCK, ROCK } from "./clock/rock";
+import { NOT_WHEEL, WHEEL } from "./clock/wheel";
 import { NOT, TABLES } from "./clock/tables";
 import { drawn, edited, keeps, material, seen } from "./forms-kit";
 import { end, is } from "./ok";
@@ -44,6 +45,18 @@ for (const [k, t] of [["fold", "The fold plunges steeply to the north-east"], ["
 for (const [k, t] of [["fold", `The fold plunges 22\u00b0 towards the north-east`], ["sets", "Joint set 1 is flatter than set 2"], ["sets", "Joint sets 1 and 2 are at right angles"], ["sets", "Set 2 is nearly vertical"], ["rods", "Few lineations plunge at more than 30\u00b0"], ["faults", "Most faults strike roughly north"], ["shale", "The beds dip gently south-east"]] as const) is(`a net bears "${t}"`, rocky(k, t) === t, rocky(k, t));
 { const g = rock.faults!.g!, i = g.data!.cols.find((c) => c.name === "at")!.v!.findIndex((v) => v! > 250 && v! < 280), next = recounted(edited(g, { part: "at", row: i, to: 90 })); is("a plane turned round changes the count", /^20 of 28/.test(title(next)), title(next)); }
 
+/* a few things on the same several counts, as rows of dots and never as a radar */
+
+const wheel = Object.fromEntries(await Promise.all(Object.entries(WHEEL).map(async ([k, v]) => { const m = await material(`${k}.csv`, v.rows, v.report); return [k, { m, v, g: drawn("clock", m, { strong: [], ...v }) }] as const; }))), rowed = (m: Awaited<ReturnType<typeof material>>) => m.tables.flatMap((t) => formOf("clock")!.offers(t, m));
+for (const [k, { m, v, g }] of Object.entries(wheel)) { const o = rowed(m); is(`${k}: rows of dots are offered in place of a radar, in 14 words at most`, o.length === 1 && (o[0]!.set as { kind?: string }).kind === "wheel" && o[0]!.says.split(/\s+/).length <= 14, o.map((q) => q.says).join()); is(`${k}: drawn in rows under its own title`, !!g && g.recipe.set?.kind === "wheel" && title(g) === v.title, g ? `${title(g)} | ${g.recipe.misses?.join()}` : ""); keeps(k, g, k === "cities" ? {} : { /* no number in the title; changed scores are tried below */ spare: ["edit"] }); }
+for (const [k, v] of Object.entries(NOT_WHEEL)) { const o = rowed(await material(`${k}.csv`, v.rows, v.report)); is(`${k}: no rows in place of a radar`, !o.length, o.map((q) => q.says).join()); }
+const wheeled = (k: string, t: string) => { const g = drawn("clock", wheel[k]!.m, { ...wheel[k]!.v, title: t, strong: [] }); return g ? title(g) : ""; };
+for (const [k, t] of [["players", "Hart is the strongest defender"], ["players", "Bell scores highest on five of six skills"], ["players", "Okoro has the lowest score for shooting"], ["players", "Hart beats Okoro on every skill"], ["players", "Hart is quickest but weakest at shooting"], ["course", "Writing rose most over the course"], ["course", "Every skill fell after the course"], ["cheeses", "Vegan cheddar is the creamiest"], ["cities", "Leeds is highest on most needs"], ["kitchens", "Design A beats design B on reach"], ["drinks", "Cola is the least sweet"]] as const) is(`rows can't bear "${t}"`, wheeled(k, t) !== t && wheeled(k, t).length > 0, wheeled(k, t));
+for (const [k, t] of [["players", "Bell scores highest on two of six skills"], ["players", "Hart is quickest but the weakest of the three on physical"], ["players", "Bell scored 84 for defending, 39 more than Hart"], ["course", "Every skill improved after the course"], ["cheeses", "Vegan is the sourest"], ["cities", "Cardiff beats Hull on every need"], ["cities", "Leeds leads on transport and jobs"], ["drinks", "Lemonade is the most refreshing drink"]] as const) is(`rows bear "${t}"`, wheeled(k, t) === t, `${wheeled(k, t)} | ${drawn("clock", wheel[k]!.m, { ...wheel[k]!.v, title: t, strong: [] })?.recipe.misses?.join()}`);
+{ const g = wheel.players!.g!, V = g.data!.cols.find((c) => c.name === "v")!.v!, i = V.findIndex((v) => v === 84), next = recounted(edited(g, { part: "v", row: i, to: 30 })); is("a score changed takes the claim with it", title(next) !== WHEEL.players!.title && /^\S+ is highest on/.test(title(next)), title(next)); }
+{ const turn = async (order: number[]) => { const R = WHEEL.players!.rows, m = await material("players.csv", R.map((r) => [r[0]!, ...order.map((k) => r[k + 1]!)]), WHEEL.players!.report), g = drawn("clock", m, { strong: [], ...WHEEL.players! })!; return JSON.stringify(formOf("clock")!.table(new Graph({ ...g.recipe }, g.data!)).rows); }; is("the order the measures come in changes nothing", (await turn([0, 1, 2, 3, 4, 5])) === (await turn([4, 2, 0, 5, 3, 1]))); }
+
+
 /* what is on them */
 const on = (k: string, w = 720) => seen(made[k]!.g!, w); is("calm hours stand in the middle", /32 calm/.test(on("wind")), on("wind")); is("the wind is where it came from", /came from/.test(on("wind"))); is("the average only where the write-up speaks of one", /on average/.test(on("beds")) && !/on average/.test(on("gulls"))); is("both ends of a street are said", /two dots/.test(on("streets"))); is("a dot for so many", /Each dot is 10 calls/.test(on("hours"))); is("the hours are named by what they hold", /5 pm to 10 pm/.test(on("calls")));
 
@@ -60,7 +73,7 @@ yes("the month with the most", "months", "Drownings peak in July"); yes("a seaso
 
 /* from an answer that names the offer, through graphOf, as a real one arrives */
 { const { file } = await import("./book"), { graphOf, planOf } = await import("../graph5"), cell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ""));
-  for (const [k, v] of Object.entries({ ...TABLES, ...ROCK })) { const { paper } = await planOf([file(`${k}.csv`, v.rows.map((r) => r.map(cell).join(",")).join("\n")), file("report.md", v.report)]), offer = (paper.offers ?? []).find((o) => o.form === "clock");
+  for (const [k, v] of Object.entries({ ...TABLES, ...ROCK, ...WHEEL })) { const { paper } = await planOf([file(`${k}.csv`, v.rows.map((r) => r.map(cell).join(",")).join("\n")), file("report.md", v.report)]), offer = (paper.offers ?? []).find((o) => o.form === "clock");
     const d = graphOf(paper.m, paper, { finding: v.title, kind: "picture", measure: "", across: [], acrossName: "", rows: [], rowIs: v.rowIs ?? "", rowsAre: v.rowsAre ?? "", strong: v.strong ?? [], limit: { value: "", name: "", on: "" }, title: v.title, note: { text: "", on: "", at: "" }, tested: "", file: { table: "", form: offer?.id ?? "", x: "", y: [], by: "" } }), g = d.show === "none" ? null : d[d.show];
     is(`${k}: offered, picked and drawn under its own title`, !!offer && g?.recipe.form === "clock" && title(g) === v.title, `${offer?.says} | ${d.show} ${g?.recipe.form} | ${g ? title(g) : JSON.stringify(d.misses)}`); } }
 end();

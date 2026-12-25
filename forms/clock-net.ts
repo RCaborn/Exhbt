@@ -1,4 +1,4 @@
-import { dirOf, FEW, inside, pointOf, saysMost, settled, widthOf, wrapped, zones, type Zone } from "./clock-read";
+import { isAngle, dirOf, FEW, inside, pointOf, saysMost, settled, widthOf, wrapped, zones, type Zone } from "./clock-read";
 import { answers, cap, dots, EDGE, fine, finish, fitRows, groups, has, kept, low, made, number, plural, r1, sayCol, set, squash, titleOf, under, word } from "./kit";
 import type { Line } from "../draw/scene";
 import { written } from "../written";
@@ -40,7 +40,7 @@ export function lieOf(f: NetFound, i: number): Lie | null {
 }
 const ROCK = /\b(?:dips?|dipp(?:ed|ing)|plung\w+|strikes?|stereonets?|stereograph\w*|folds?|folded|bedding|beds|joints?|limbs?|foliation|cleavage|lineations?|faults?|slickenlines?|poles?)\b/i;
 export function findNet(t: Table, m: Material): NetFound | null {
-  if (t.n < 6) return null; const text = m.wrote ?? m.text; if (!ROCK.test(text)) return null; const own = t.cols.filter((c) => !c.made), name = (c: Col) => `${c.name} ${c.say ?? ""}`.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"), rows = kept(t), most = (c: Col, ok: (raw: string) => boolean) => { const l = rows.map((i) => (c.raw[i] ?? "").trim()).filter(Boolean); return l.length >= 6 && l.filter(ok).length >= l.length * 0.95; }, away = (c: Col) => most(c, (r) => dirOf(r) !== null);
+  if (t.n < 6) return null; const text = m.wrote ?? m.text; if (!ROCK.test(text)) return null; const own = t.cols.filter((c) => !c.made && isAngle(c)), name = (c: Col) => `${c.name} ${c.say ?? ""}`.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"), rows = kept(t), most = (c: Col, ok: (raw: string) => boolean) => { const l = rows.map((i) => (c.raw[i] ?? "").trim()).filter(Boolean); return l.length >= 6 && l.filter(ok).length >= l.length * 0.95; }, away = (c: Col) => most(c, (r) => dirOf(r) !== null);
   const set1 = (skip: (Col | undefined)[]) => own.find((c) => !skip.includes(c) && !c.num && c.levels && c.levels.length >= 2 && c.levels.length <= 8) ?? own.find((c) => !skip.includes(c) && /\b(?:set|group|limb|family)\b/i.test(name(c)) && !!c.num && new Set(rows.map((i) => c.raw[i]?.trim())).size <= 8 && new Set(rows.map((i) => c.raw[i]?.trim())).size >= 2);
   const to = own.find((c) => DIPWAY.test(name(c)) && away(c)), dip = own.find((c) => c !== to && !DIPWAY.test(name(c)) && DIP.test(name(c)) && most(c, (r) => steep(r) !== null)), strike = own.find((c) => STRIKE.test(name(c)) && away(c)), lines = !!dip && /\bplunge\b/i.test(name(dip)), trend = own.find((c) => c !== dip && TREND.test(name(c)) && away(c));
   if (dip) {

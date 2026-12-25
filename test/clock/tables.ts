@@ -55,5 +55,6 @@ export const NOT: Record<string, { rows: (string | number)[][]; report?: string 
   bearings: { rows: [["Bearing", "Load (kN)", "Life (h)"], ...TEN.map((i) => [`B${i}`, 10 + i, 900 - 7 * i])], report: "# Ball bearings\n\nThe average direction of the load was down." },
   repairs: { rows: [["Job", "Opened", "Minutes"], ...Array.from({ length: 40 }, (_, i) => [`J${i}`, `${String(2 + (i % 9)).padStart(2, "0")}/03/2025 ${String(8 + (i % 10)).padStart(2, "0")}:${10 + (i % 45)}`, 20 + i])], report: "# The repair desk\n\nMost people talked about whichever job had annoyed them that morning, so I timed the jobs instead." },
   shifts: { rows: [["Shift", "Start time", "Staff"], ["Early", "06:00", 12], ["Late", "14:00", 9], ["Night", "22:00", 4]], report: "# Shifts\n\nMost staff work in the morning." },
+  pebbles: { rows: [["Pebble", "Long axis (mm)", "Short axis (mm)", "Site"], ...Array.from({ length: 40 }, (_, i) => [i + 1, 40 + ((i * 53) % 260), 20 + ((i * 31) % 90), i % 2 ? "north end" : "south end"])], report: "# Pebbles on a spit\n\nPebbles get smaller towards the north. Their long axis points along the beach." },
   slopes: { rows: [["Site", "Slope angle", "Length"], ...TEN.map((i) => [`S${i}`, 4 + i, 100 + i])], report: "# Slopes\n\nSlopes facing north were steeper." },
 };
