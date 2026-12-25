@@ -13,7 +13,7 @@ import { formOf, LIST } from "./forms/all";
 import type { Made, Told } from "./forms/types";
 import { isOffer, named } from "./offers";
 import { denied, othersOf } from "./denies";
-import { behindLong, crossed, entire, lessMost, ofTwo } from "./entire";
+import { behindLong, crossed, entire, lessMost, ofOne, ofTwo } from "./entire";
 import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";
 import { withOut } from "./out";
 import { bears, exceptNamed, marksOf, means, onlyTitle, tallied, type Around, type Fault } from "./means";
@@ -216,6 +216,12 @@ function wholeRun(p: Copied, r: Checked["recipe"], b: Behind | null, material: M
   const flat = stands(spelt(g, q), misses, "the run", { ...door, p: q }), whole = flat ? safe([], "the run's readings", () => over(run, q, g, material), null) : null; return (whole && stands(whole, [], "the run's readings")) || flat;
 }
 
+/** Twenty readings at seven distances are not "20 distances": where the places along the foot are what a row is called by, and several rows stand at one place, each is a reading. */
+export function byReading(g: Checked): void {
+  const r = g.recipe, w = (r.names.rows ?? r.names.row ?? "").toLowerCase().replace(/s$/, ""), x = g.data?.cols.find((c) => c.name === r.x); if (!x || w.length < 3 || /^(?:reading|measurement|test|trial)$/.test(w) || !new RegExp(`\\b${w.replace(/[^a-z ]/g, "")}s?\\b`, "i").test(`${r.x} ${r.names[r.x!] ?? ""}`)) return;
+  const v = (x.v ?? []).filter((q) => q !== null); if (new Set(v.map(String)).size * 1.5 <= v.length) { r.names.row = "reading"; r.names.rows = "readings"; }
+}
+
 /** Kept in one place so that a test can put a stand-in where a whole is looked for. */
 export const WHOLES = { wholeOf, asWhole, wholeIn, wholeFile };
 /* ---------------- the whole behind the numbers ---------------- */
@@ -326,7 +332,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
     // The second look read the title over the few rows: what it said couldn't be seen may stand there now, and what it called true of those may not be.
     p = more.p; b = more.b ?? b; if (read && more.added.length) { const { shown: _s, title: _t, ...rest } = read; read = (against ? rest : { ...rest, ...(_t ? { title: _t } : {}) }) as Looked; }
   }
-  p = ofTwo(p);
+  p = ofOne(ofTwo(p), b);
   const is = safe(misses, "the averages", () => middleOf(b, readAs(p!), material), undefined);
   // The whole of what the numbers are parts of comes first; then the rows as they were given, and then the same numbers in another form, or only those the title is about, until one of them means something.
   const parts = whole(p, paper, material, misses), w1 = parts?.every ? stands(parts.every, misses, "the whole", door) : undefined;
@@ -340,7 +346,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   const swap = longer ? null : two, crossing = swap ? drawRows(swap, "the crossing") : null; if (crossing?.flat && crossing.rows.recipe.origin !== "code") got = crossing;
   const rows = got?.rows ?? null, flat = got?.flat, wholeFlat = !!flat && got!.q.kind === "whole"; if (rows) misses.push(...rows.recipe.misses.map((what) => ({ id: "words", what })));
   p = readAs(p.kind === "whole" && got ? got.q : p);
-  const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && plainNames(spelt(sided(d.every, given.kind === "sides" ? given : undefined), p)), misses, "every reading", { ...door, title: undefined }) : undefined; if (d) misses.push(...d.misses, { id: "show", what: d.why });
+  const d = b && !b.miss ? safe(misses, "every reading", () => deep(rows ? worded(p!, rows) : p!, b, material, rows?.recipe), null) : null, every = d ? stands(d.every && plainNames(spelt(sided(d.every, given.kind === "sides" ? given : undefined), p)), misses, "every reading", { ...door, title: undefined }) : undefined; if (every) byReading(every); if (d) misses.push(...d.misses, { id: "show", what: d.why });
   // Two points of a run were copied and the file holds the whole of it: the lines are drawn first, and the copied rows stay behind them.
   // A form that has more to show of these very numbers comes before either: an estimate copied without its range.
   let form: Checked | undefined; for (const f of LIST) { if (form || !f.fromCopied) continue; form = formed(() => f.fromCopied!(rows && rows.recipe.origin !== "code" ? worded(given, rows) : { ...given, title: "" }, paper), misses, f.id, { ...door, title: undefined }); }

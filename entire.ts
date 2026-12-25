@@ -141,3 +141,9 @@ const ER: Record<string, string> = { fastest: "faster", quickest: "quicker", mos
 export function ofTwo(p: Copied): Copied {
   if (!p.note || p.rows.length !== 2 || p.others?.length) return p; const text = p.note.text.replace(/\b(fell|rose|dropped|grew|climbed|changed|improved|gained|lost|moved|slowed|sank|faded)( (?:by )?(?:the )?)(fastest|quickest|most|least|furthest|farthest|steepest)\b(?=\s*(?:$|[,.;]|(?:in|on|at|after|by|between|over|from|when|once|and|but)\b))/gi, (_, v: string, _b: string, w: string) => `${v} ${ER[w.toLowerCase()]!}`); return text === p.note.text ? p : { ...p, note: { ...p.note, text } };
 }
+
+const LONE = /^(?:one|a single|1) (?:[a-z-]+ )?(?:reading|measurement|test|trial|score|run|result|go|sample|point|answer)\b/i, MIDDLE = /\b(?:medians?|means?|averages?)\b/i;
+/** "One reading far off, probably a lorry" hung on the median of three says the median is far off. It is told behind the press, where the reading isn't drawn. */
+export function ofOne(p: Copied, b: Behind | null): Copied {
+  if (!p.note || !LONE.test(p.note.text.trim()) || !MIDDLE.test(p.measure) && b?.stat !== "median" && b?.stat !== "mean") return p; const { note, ...rest } = p, at = [note.on, /^[A-Z][a-z]+(?: |$)/.test(note.at ?? "") && !/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)/i.test(note.at!) && note.on ? low(note.at!) : note.at].filter(Boolean).join(", "); return { ...rest, leftOut: [...p.leftOut, `${at ? `${at}: ` : ""}${note.text.charAt(0).toLowerCase()}${note.text.slice(1)}`] };
+}
