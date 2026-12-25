@@ -247,13 +247,19 @@ function facts(g: Graph): Vouched[] {
         },
         { key: `n:${q.name}`, value: q.all, dp: 0, says: `${q.name} answered` },
       );
-  const n = set(g, "people", 0);
+  // The most answers any row has can't be more than the people asked, whatever was written before a row was put right.
+  const n = asked(g, R);
   return [
     ...out,
     ...(n ? [{ key: "people", value: n, dp: 0, says: `${folk(g) || "people"} in all answered asked` }] : []),
     { key: "rows", value: R.length, dp: 0, says: `${g.r.names.rows ?? "statements"} in all` },
   ];
 }
+
+const asked = (g: Graph, R: readonly Row[]): number => {
+  const n = set(g, "people", 0);
+  return n && !share(g) ? Math.max(n, ...R.map((r) => r.all)) : n;
+};
 
 /* ---------------- drawing ---------------- */
 
@@ -417,11 +423,20 @@ function draw(s: Scene, g: Graph): void {
 
 /* ---------------- words ---------------- */
 
+/** "80 students", where every row has that many answers, and "Between 76 and 80 students" where some have fewer. A file of shares holds no numbers of people, so there it is the write-up's. */
+function whoSaid(g: Graph, R: readonly Row[]): string {
+  const n = set(g, "people", 0),
+    each = R.map((r) => r.all),
+    lo = Math.min(...each),
+    hi = Math.max(...each),
+    of = folk(g) || "answered";
+  if (!n || !R.length) return "";
+  return share(g) ? `${number(n, 0)} ${of}` : lo === hi ? `${number(hi, 0)} ${of}` : `Between ${number(lo, 0)} and ${number(hi, 0)} ${of}`;
+}
 function count(g: Graph, brief: boolean): string {
   const R = rowsOf(g),
     one = single1(g, R),
-    n = set(g, "people", 0),
-    who = n ? (folk(g) ? `${number(n, 0)} ${folk(g)}` : `${number(n, 0)} answered`) : "",
+    who = whoSaid(g, R),
     dash = one ? "one dash for each answer" : "one dash for every 1%",
     line = who ? `${who}, ${dash}.` : `${cap(dash)}.`;
   return brief
