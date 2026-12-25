@@ -27,12 +27,12 @@ export function Sky() {
   const c = countsOf(planetRows());
   const g = graphVars(DEFAULT_THEME);
   return (
-    <div className="front-sky" style={{ "--sky-many": g["--g-soft"], "--sky-only": g["--g-strong"] } as CSSProperties}>
+    <div className="front-sky" style={{ "--sky-many": g["--g-soft"], "--sky-found": g["--g-strong"] } as CSSProperties}>
       <div
         className="front-sky-plot"
         data-plot=""
         role="img"
-        aria-label={`${say(c.planets)} test planets, by size and by how noisy their star is. Both filters find most of the larger ones. The small ones that only the per-star filter finds are mostly round the noisier stars.`}
+        aria-label={`${say(c.planets)} made-up test planets, by size and by how noisy their star is. Both filters find most of the larger ones. The small ones that only the per-star filter finds are mostly round the noisier stars.`}
       >
         <svg viewBox={`0 0 ${BOX[0]} ${BOX[1]}`} preserveAspectRatio="none" aria-hidden focusable="false">
           {Object.entries(drawn()).map(([kind, d]) => (
@@ -61,7 +61,7 @@ export function Sky() {
           <b>Noisy stars</b>
         </span>
         <span className="front-sky-note" data-note="half" style={at(null, SMALL)}>
-          Twice Earth’s size
+          Small planets lie below this line
         </span>
         <span className="front-sky-note" data-note="both">
           Both filters find these {say(c.small.both)}

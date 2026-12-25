@@ -24,9 +24,9 @@ export function Found() {
 }
 
 /** The charity's rota: its spreadsheet, and the project on Alex's page made from it. */
-const rota = (graphs: boolean, which = "") => (
+const rota = (graphs: boolean, which = "", Name: "h2" | "h3" = "h2") => (
   <Cut file={{ name: SESSIONS, html: sessionBook.sheet, heads: sessionBook.heads }} label={`The page made from the ${which}spreadsheet`}>
-    <h2 className="front-found">{foundTitle("volunteer-rota")}</h2>
+    <Name className="front-found">{foundTitle("volunteer-rota")}</Name>
     <p className="front-found-line">A charity’s shift planner, built from its own sign-in counts.</p>
     {graphs ? (
       <Sessions />
@@ -72,16 +72,20 @@ export function HomeTop({ graphs = frontGraphs() }: { graphs?: boolean }) {
 }
 
 /**
- * The strip of glass once Home opens on the planets (decision 0060): the rota alone, a screen further down, and no button on
- * it. The feed's own rules are HomeTop's. There is never one of each on a page.
+ * The strip of glass once Home opens on the planets (decision 0060): the rota alone, under a heading that says what it is, and
+ * no button on it. It rests part of the way, so the spreadsheet and the page made from it both show, and a hand moves it. The
+ * scroll doesn't.
  */
 export function RotaFeed({ graphs = frontGraphs() }: { graphs?: boolean }) {
   return (
-    <div className="front-wrap front-top front-rota" data-graphs={graphs || undefined}>
-      <Feed by="scroll" turns="Turn the spreadsheet into the page" names={[SESSIONS]}>
-        {rota(graphs)}
+    <section className="front-wrap front-rota" data-graphs={graphs || undefined} aria-labelledby="front-rota">
+      <h2 className="front-h2" id="front-rota">
+        It starts with a spreadsheet.
+      </h2>
+      <Feed by="hand" turns="Turn the spreadsheet into the page" names={[SESSIONS]}>
+        {rota(graphs, "", "h3")}
       </Feed>
       <ExampleLine />
-    </div>
+    </section>
   );
 }

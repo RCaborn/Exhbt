@@ -48,6 +48,10 @@ export const along = (v: number) => ((v - STRIP.from) / (STRIP.to - STRIP.from))
 /** Which pile a try goes on: the number in the middle of it. */
 export const pileOf = (v: number) => Math.round(v / STRIP.pile) * STRIP.pile;
 
+/** The most the per-star filter got from luck in any of them, for the server, which tosses nothing. */
+export const BEST = 70;
+/** What is said under the graph while the first few tries are on it, and at no other time. */
+export const RINGS = "A small planet turns into a ring when its star’s coin goes to the usual filter.";
 /** What is said of a try as it falls. */
 export const tryWords = (k: number, ahead: number) => `Try ${k + 1}: ${ahead === 0 ? "both filters get the same." : `${Math.abs(ahead)} more for the ${ahead > 0 ? "per-star" : "usual"} filter.`}`;
 export const lastWords = (best: number, real: number) => `In ${TRIES.toLocaleString("en-GB")} tries, luck never gave the per-star filter more than ${best} extra planets. The real search gave it ${real}.`;

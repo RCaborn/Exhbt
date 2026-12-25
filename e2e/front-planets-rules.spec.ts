@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { demoExhbts } from "../lib/exhbt";
-import { along, extrasOf, lastWords, pileOf, SLOWLY, STRIP, toss, TRIES, tryWords } from "../lib/front/coins";
+import { along, BEST, extrasOf, lastWords, pileOf, SLOWLY, STRIP, toss, TRIES, tryWords } from "../lib/front/coins";
+import { checked } from "../components/graphs/drawn";
 import { foundTitle } from "../lib/front/example-graphs";
 import { atRest, BOTH, BOX, countsOf, NEITHER, ONLY, pathOf, planetRows, planetWords, spotsOf, stepWords } from "../lib/front/planets";
+import { SUBJECTS } from "../lib/front/subjects";
 import { isNewPath } from "../lib/home-switch";
 import { PLANETS_PAGE, planetsOn } from "../lib/planets-switch";
 import { isPassPart, passCookie, passFor, passGood, TRY_HOME_COOKIE, TRY_PLANETS_COOKIE, TRY_START_COOKIE } from "../lib/try-first";
@@ -55,7 +57,20 @@ test.describe("The rows", () => {
   test("a planet is told in one line, with what its noise is counted in", () => {
     const one = [...rows.found.keys()].find((i) => rows.found[i] === ONLY)!;
     expect(planetWords(rows, one).join(" ")).toMatch(/^Test planet [\d,]+\. \d\.\d Earths across, round a star with [\d,]+ parts per million of noise\. Only the per-star filter found it\.$/);
-    expect(atRest(counts)).toBe("12,000 test planets. Press one.");
+    expect(atRest(counts)).toEqual(["12,000 made-up planets, hidden in starlight to test two filters.", "Press a dot."]);
+  });
+
+  test("no planet lies wholly under another, so each of the 12,000 has a place to be pressed", () => {
+    const { x, y } = spotsOf(rows);
+    expect(new Set(Array.from(x, (v, i) => `${v},${y[i]}`)).size).toBe(12_000);
+  });
+
+  test("the steps count the same planets as each other and as the names on the graph: the small ones", () => {
+    const { usual, found } = stepWords(counts);
+    expect(usual[1]).toBe("A filter takes out noise. The usual one is the same for every star, and finds 2,040 of the small planets.");
+    expect(found[1]).toBe("The per-star filter is set to each star’s own noise. It finds the same 2,040 and 540 more.");
+    // The count of every size was once on the step before the last, and read as a contradiction.
+    expect(JSON.stringify(stepWords(counts))).not.toContain("7,320");
   });
 });
 
@@ -77,6 +92,8 @@ test.describe("The coins", () => {
     const spread = Math.sqrt(extras.reduce((a, b) => a + b * b, 0));
     expect(Math.sqrt(ahead.reduce((a, b) => a + b * b, 0) / TRIES) / spread).toBeCloseTo(1, 1);
     expect(Math.max(...ahead)).toBe(70);
+    // The server keeps room for the last sentence without tossing.
+    expect(BEST).toBe(70);
     expect(lastWords(70, counts.small.only)).toBe("In 1,000 tries, luck never gave the per-star filter more than 70 extra planets. The real search gave it 540.");
     expect([32, -8, 0].map((n) => tryWords(0, n))).toEqual(["Try 1: 32 more for the per-star filter.", "Try 1: 8 more for the usual filter.", "Try 1: both filters get the same."]);
   });
@@ -87,6 +104,27 @@ test.describe("The coins", () => {
     for (const at of [...high.keys(), counts.small.only]) expect(along(at) > 0 && along(at) < 100, String(at)).toBe(true);
     expect(Math.max(...high.values())).toBeLessThan(100);
     expect(STRIP.pile % 2).toBe(0);
+  });
+});
+
+test.describe("Three more, from other subjects", () => {
+  test("nursing comes first, a humanities subject is there, and none of them is Alex's", () => {
+    expect(SUBJECTS.map((s) => s.subject)).toEqual(["Nursing", "History", "Psychology"]);
+    expect(JSON.stringify(SUBJECTS)).not.toMatch(/Alex|McNeil|St Andrews/);
+  });
+  test("the graph engine takes each as it would a student's, and every figure in its words is in its rows", () => {
+    for (const { subject, recipe, rows } of SUBJECTS) expect(checked(recipe, rows), subject).toBeTruthy();
+    const [ward, parish, sleep] = SUBJECTS, numbers = (i: number, col: number) => (SUBJECTS[i]!.rows.cols[col] as { v: number[] }).v;
+    const falls = numbers(0, 1), mean = (l: number[]) => (l.reduce((a, b) => a + b, 0) / l.length / 10).toFixed(1);
+    expect(ward!.recipe.facts.map((f) => f.text)).toEqual([mean(falls.slice(0, 6)), mean(falls.slice(6))]);
+    expect(Math.max(...falls.slice(6))).toBeLessThan(Math.min(...falls.slice(0, 6)));
+    const burials = numbers(1, 1), worst = burials.indexOf(Math.max(...burials));
+    expect(burials[worst]! / burials[worst - 1]!).toBeGreaterThanOrEqual(2);
+    expect(parish!.recipe.facts[0]!.text).toBe(String(burials[worst]));
+    const band = numbers(2, 0), short = numbers(2, 1);
+    expect(sleep!.work).toBe(`a survey of ${band.length} students`);
+    const share = (b: number) => Math.round((100 * band.filter((v, i) => v === b && short[i]).length) / band.filter((v) => v === b).length);
+    expect(sleep!.recipe.title).toBe(`Short sleep rose with paid work, from ${share(0)}% to ${share(3)}%`);
   });
 });
 
