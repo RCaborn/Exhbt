@@ -12,6 +12,7 @@ export type Way = "parts" | "map" | "vowel";
 export type Spots = {
   way: Way; parts: Record<string, string>; /** What the two are called: "First component". */ first: string; second: string;
   /** How much of what varies each holds, in per cent, where the write-up, the heading or a note over the table says. */ holds: [number, number] | null;
+  /** The same things placed twice, once in each of two groups: the vowels of two sets of speakers. */ joined?: boolean;
 };
 const FAMILY: [RegExp, Way, string][] = [
   [/^(?:pca?|prin(?:cipal)?|(?:principal )?comp(?:onent)?|factor|fa|pls|lv|latent variable|score pc|scores? comp)$/i, "parts", "component"], [/^(?:lda?|ld|cv|canonical(?: variate)?|discriminant(?: function)?|df)$/i, "parts", "function"],
@@ -37,15 +38,15 @@ function vowels(t: Table): { x: Col; y: Col } | null { const f = (k: number) => 
 
 const N = "(\\d{1,2}(?:\\.\\d+)?)\\s?(?:%|per ?cent)";
 /** "PC1 holds 52% and the second 13%", "PC1 (52.1%)", "Axis 1: 31.2%". Both or none. */
-export function holdsIn(text: string, word: string): [number, number] | null {
+export function holdsIn(text: string): [number, number] | null {
   const first = `(?:PC\\s?-?1|(?:first|1st)(?:\\s(?:principal|two))?\\s?(?:component|axis|dimension|function|one)?|(?:component|axis|dim(?:ension)?|comp|LD|PCo|PCoA|CA)[\\s.]?1)`, second = first.replace(/1st/g, "2nd").replace(/first/g, "second").replace(/1/g, "2").replace("2nd", "2nd");
   for (const q of text.split(/\n|(?<=[.!?])\s+(?=[A-Z])/)) { if (!/%|per ?cent/i.test(q)) continue; const a = new RegExp(`\\b${first}\\b[^\\d%]{0,60}?${N}`, "i").exec(q), b = a && new RegExp(`\\b${second}\\b[^\\d%]{0,60}?${N}`, "i").exec(q.slice(a.index + a[0].length)); if (a && b && Number(a[1]) + Number(b[1]) <= 100.5 && Number(b[1]) <= Number(a[1]) + 0.05) return [Number(a[1]), Number(b[1])];
     const c = new RegExp(`\\bfirst two\\b[^\\d%]{0,60}?${N}[^\\d%]{1,8}${N}`, "i").exec(q); if (c && Number(c[2]) <= Number(c[1])) return [Number(c[1]), Number(c[2])]; const d = new RegExp(`${N}[^\\d%]{0,40}\\b${first}\\b[^\\d%]{0,20}${N}[^\\d%]{0,40}\\b${second}\\b`, "i").exec(q); if (d && Number(d[2]) <= Number(d[1])) return [Number(d[1]), Number(d[2])]; }
-  void word; return null;
+  return null;
 }
-function holdsOf(t: Table, x: Col, y: Col, m: Material, word: string): [number, number] | null {
+function holdsOf(t: Table, x: Col, y: Col, m: Material): [number, number] | null {
   const head = [x, y].map((c) => /(\d{1,2}(?:\.\d+)?)\s?%/.exec(`${c.name} ${c.say ?? ""}`)?.[1]); if (head[0] && head[1]) return [Number(head[0]), Number(head[1])];
-  for (const s of [...(t.over ?? []), t.caption ?? "", ...t.notes, m.wrote ?? m.text]) { const h = holdsIn(s, word); if (h) return h; }
+  for (const s of [...(t.over ?? []), t.caption ?? "", ...t.notes, m.wrote ?? m.text]) { const h = holdsIn(s); if (h) return h; }
   for (const q of m.tables) { if (q === t || q.n > 40) continue; const l = q.cols.find((c) => !c.made && c.raw.filter((r) => axisOf(r)).length >= 2), v = q.cols.find((c) => !!c.num && !c.made && /\b(?:var\w*|expl\w*|prop\w*|share|percent\w*)\b|%/i.test(c.name.replace(/_/g, " ")) && !/\bcum/i.test(c.name)); if (!l || !v) continue; const at = (k: number) => l.raw.findIndex((r) => axisOf(r)?.k === k), a = at(1), b = at(2); if (a < 0 || b < 0 || !has(v, a) || !has(v, b)) continue; const k = values(v, kept(q)).every((n) => n <= 1) ? 100 : 1, p = Math.round(v.num![a]! * k * 10) / 10, r = Math.round(v.num![b]! * k * 10) / 10; if (p + r <= 100.5 && r <= p) return [p, r]; }
   return null;
 }
@@ -68,7 +69,8 @@ function sorter(t: Table, x: Col, y: Col, text: string, vowel: boolean): Col | u
 function share(t: Table, x: Col, y: Col, by: Col): number { const rows = kept(t).filter((i) => has(x, i) && has(y, i) && by.lv![i]! >= 0), G = by.levels!.map((_, l) => { const r = rows.filter((i) => by.lv![i] === l); return r.length ? [mean(r.map((i) => x.num![i]!)), mean(r.map((i) => y.num![i]!))] : null; }); return rows.filter((i) => { let b = -1, d = Infinity; G.forEach((c, l) => { if (!c) return; const k = Math.hypot(c[0]! - x.num![i]!, c[1]! - y.num![i]!); if (k < d) { d = k; b = l; } }); return b === by.lv![i]; }).length / Math.max(1, rows.length); }
 
 export function find(t: Table, m: Material): Spots | null {
-  if (t.n < FEWEST || t.made && !t.turned) return null; const text = m.wrote ?? m.text, v = vowels(t), p = v ? null : pair(t); if (!v && (!p || isLoadings(t, m))) return null; const { x, y } = (v ?? p)!; if (kept(t).filter((i) => has(x, i) && has(y, i)).length < FEWEST) return null;
-  const by = sorter(t, x, y, text, !!v), id = t.cols.find((c) => c !== by && !c.made && c.type === "label") ?? t.cols.find((c) => c !== by && c !== x && c !== y && !c.made && !c.levels && c.type === "order" && new Set(c.raw).size === c.raw.length), word = p?.word ?? "";
-  return { way: v ? "vowel" : p!.way, parts: { ...(id ? { name: id.name } : {}), ...(by ? { by: by.name } : {}), x: x.name, y: y.name }, first: v ? "F2" : word ? `First ${word}` : cap(sayCol(t, x.name)), second: v ? "F1" : word ? `Second ${word}` : cap(sayCol(t, y.name)), holds: v || !word ? null : holdsOf(t, x, y, m, word) };
+  if (t.n < FEWEST || t.made && !t.turned) return null; const text = m.wrote ?? m.text, v = vowels(t), p0 = v ? null : pair(t), p = p0?.way === "map" && /^dim|^axis/.test(p0.key) && /\bPCA\b|principal component/i.test(text) ? { ...p0, way: "parts" as const, word: "component" } : p0; if (!v && (!p || isLoadings(t, m))) return null; const { x, y } = (v ?? p)!; if (kept(t).filter((i) => has(x, i) && has(y, i)).length < FEWEST) return null;
+  const C = sorts(t, 40).filter((c) => c !== x && c !== y), J = C.filter((c) => c.levels!.length === 2).flatMap((g) => t.cols.filter((c) => c !== g && !c.made && c !== x && c !== y && c.type !== "date" && (!c.num || !!c.levels)).flatMap((c) => { const R = kept(t).filter((i) => has(x, i) && has(y, i) && c.raw[i]), key = new Set(R.map((i) => `${c.raw[i]}|${g.lv![i]}`)), names = new Set(R.map((i) => c.raw[i])); return names.size >= 4 && key.size === R.length && R.length >= names.size * 1.7 ? [[g, c] as const] : []; }))[0];
+  const by = J ? J[0] : sorter(t, x, y, text, !!v), id = J ? J[1] : t.cols.find((c) => c !== by && !c.made && c.type === "label") ?? t.cols.find((c) => c !== by && c !== x && c !== y && !c.made && !c.levels && c.type === "order" && new Set(c.raw).size === c.raw.length), word = p?.word ?? "";
+  return { way: v ? "vowel" : p!.way, parts: { ...(id ? { name: id.name } : {}), ...(by ? { by: by.name } : {}), x: x.name, y: y.name }, first: v ? "F2" : word ? `First ${word}` : cap(sayCol(t, x.name)), second: v ? "F1" : word ? `Second ${word}` : cap(sayCol(t, y.name)), holds: v || !word ? null : holdsOf(t, x, y, m), ...(J ? { joined: true } : {}) };
 }
