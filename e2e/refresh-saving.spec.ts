@@ -1,4 +1,5 @@
 import type { Locator, Page, Route } from "@playwright/test";
+import { themeById } from "../lib/every-theme";
 import { FULL, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { tilePage } from "./fixtures/tiles/pages";
 import { buildAhead } from "./helpers";
@@ -162,7 +163,7 @@ test("the old look picked by its name in the Look menu is going back, tiles and 
   const menu = page.locator("[data-themes-menu]");
   await menu.getByText("Earlier looks", { exact: true }).click();
   await menu.locator('[data-look-option="classic"]').getByRole("radio").check();
-  await menu.getByRole("button", { name: "Use Classic", exact: true }).click();
+  await menu.getByRole("button", { name: `Use ${themeById("classic")!.name}`, exact: true }).click();
   await expect.poll(async () => (await stateNow(page)).arrangement).toEqual({ ...was, refresh: { on: expect.any(String), said: "later" } });
   await waitSaved(page);
   expect(await sentToVisitor(request, `/p/${f.username}`)).toBe(before);
