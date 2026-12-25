@@ -1,7 +1,8 @@
 import type { Doc, Graph } from "./drawn";
 import { HOLE } from "./drawn/signs";
 import { CROWDED, MOST, STEPS, whyNot } from "./drawn/reasons";
-import type { Ring, Rings } from "./rings";
+import type { Drawn, Part, Ring, Rings, TheirAxis, Theirs } from "./rings";
+import { dayOf } from "./theirs";
 import { headingUnit, isUnit, squash } from "./num";
 import { GRID_ROWS, type RawTable, type ReadFile } from "./read";
 
@@ -184,6 +185,119 @@ export function figureTable(g: Figure, file: string, others: readonly RawTable[]
     ),
     confirm: true,
     rings,
+    ...shapeOf(g, sets, made, !!group, kept.filter(fitted)),
+  };
+}
+
+/** A curve in as many corners as the eye needs. */
+const thinned = (p: [number, number][]): [number, number][] =>
+  p.length <= 40 ? p : Array.from({ length: 40 }, (_, i) => p[Math.round((i * (p.length - 1)) / 39)]!);
+
+/** How the graph itself was drawn, so that a redraw can keep its shape: its kind, its scales, its order and its lines. Nothing where the page doesn't say enough. */
+function shapeOf(g: Figure, sets: Sets, made: Made, many: boolean, fits: Sets): { theirs?: Theirs } {
+  const lying = !!g.sideways,
+    axis = (a: Figure["x"]): TheirAxis | null => {
+      if (!a?.scale) return null;
+      if (a.scale === "category") {
+        if (!a.names || a.spots?.length !== a.names.length) return null;
+        return { scale: "names", ends: [0, 1], names: a.names.map((name, i) => ({ name: plain(name), at: a.spots![i]! })) };
+      }
+      const [lo, hi] = [a.min, a.max].map((v) => (typeof v === "string" ? dayOf(v) : (v ?? NaN)));
+      if (![lo, hi].every(Number.isFinite) || lo === hi) return null;
+      return { scale: a.scale === "log" ? "tens" : a.scale === "date" ? "dates" : "numbers", ends: [lo!, hi!] };
+    },
+    x = axis(g.x),
+    y = axis(g.y);
+  if (!x || !y || !g.shape) return {};
+  const [along, up] = lying ? [y, x] : [x, y],
+    err = made.errors ? (made.head.includes("Error up") ? (["up", "down"] as const) : (["err"] as const)) : [],
+    places: Theirs["places"] = [],
+    joins: Theirs["joins"] = [],
+    loose: NonNullable<Theirs["loose"]> = [],
+    left = (re: RegExp) => g.notes.some((n) => re.test(n)),
+    // What the reader leaves out and says so. A picture without it is another picture.
+    missing = [
+      ...(left(/shaded/) ? ["a shaded area"] : []),
+      ...(left(/^points differ in size/) ? ["dots of different sizes"] : []),
+      ...(left(/coloured by another value/) ? ["dots coloured by a second measure"] : []),
+      ...(left(/^a mark in each box/) ? ["a mark in each box"] : []),
+      ...(left(/^lines from the axis up to the points/) ? ["lines from the axis up to its marks"] : []),
+      ...(left(/^words beside the points/) ? ["names beside its dots"] : []),
+      ...(g.offAxis ? ["readings that run off its edge"] : []),
+    ];
+  let row = 0;
+  const all = sets.map((s) => {
+    const n = (s.points ?? s.bars ?? s.bins ?? s.boxes)!.length,
+      rows = Array.from({ length: n }, (_, i) => row + i),
+      put = (i: number, part: Part, p: number[] | null | undefined) => p && places.push({ row: row + i, part, x: p[0]!, y: p[1]! }),
+      drawn: Drawn = s.boxes
+        ? "boxes"
+        : s.bins
+          ? "bins"
+          : s.bars
+            ? g.pieces
+              ? "pieces"
+              : "bars"
+            : s.kind === "line" || s.kind === "curve"
+              ? s.shape
+                ? "line with marks"
+                : "line"
+              : "dots";
+    for (const i of rows.keys()) {
+      put(i, "v", s.own?.at?.[i]);
+      s.own?.fives?.[i]?.forEach((p, k) => put(i, `b${k}` as Part, p));
+      const arm = s.own?.arms?.[i];
+      if (s.own?.loose?.[i]?.length && arm) {
+        put(i, "w0", arm[0]);
+        put(i, "w1", arm[1]);
+        s.own.loose[i]!.forEach(([x, y]) => loose.push({ row: row + i, x, y }));
+      }
+      const e = s.own?.ends?.[i];
+      if (e) {
+        put(i, "lo", e[0]);
+        put(i, "hi", e[1]);
+      }
+      if (i && drawn.startsWith("line") && !s.breaks?.includes(i)) joins.push([row + i - 1, row + i]);
+    }
+    row += n;
+    return { name: plain(s.name ?? ""), drawn, rows };
+  });
+  if (!places.length) return {};
+  // The line through dots and the limits across the plot are no readings, and the picture is another one without them.
+  const share = (a: TheirAxis, v: string | number): number => {
+      const f = a.scale === "tens" ? Math.log10 : (q: number) => q,
+        [lo, hi] = a.ends.map(f) as [number, number];
+      return (f(typeof v === "string" ? dayOf(v) : v) - lo) / (hi - lo);
+    },
+    inside = (v: number) => v > 0.002 && v < 0.998,
+    guides = [
+      ...fits.map((s) => ({ name: s.name ?? "", pts: thinned(s.own?.at ?? []) })),
+      ...(g.rules ?? []).flatMap((r) => {
+        const [k, v] = r.y !== undefined ? (["y", r.y] as const) : (["x", r.x] as const),
+          a = k === "y" ? y : x;
+        if (v === undefined || a.scale === "names") return [];
+        const p = share(a, v);
+        // A line on nought is the axis itself.
+        if (!inside(p) || (!r.name && v === 0)) return [];
+        return [{ name: r.name ?? "", pts: (k === "y" ? [[0, 1 - p], [1, 1 - p]] : [[p, 0], [p, 1]]) as [number, number][] }];
+      }),
+    ].filter((q) => q.pts.length > 1);
+  const five = ["b0", "b1", "b2", "b3", "b4"] as const;
+  return {
+    theirs: {
+      lying,
+      wide: g.shape,
+      along,
+      up,
+      cols: sets[0]!.boxes ? ["at", ...(many ? (["set"] as const) : []), ...five] : ["at", "v", ...err, ...(many ? (["set"] as const) : [])],
+      sets: all,
+      joins,
+      ...(guides.length ? { guides: guides.map(({ name, pts }) => ({ ...(name ? { name: plain(name) } : {}), pts })) } : {}),
+      ...(loose.length ? { loose } : {}),
+      ...(missing.length ? { missing } : {}),
+      ...(g.base !== undefined && Number.isFinite(g.base) && sets.some((s) => s.bars || s.bins) ? { base: g.base } : {}),
+      places,
+    },
   };
 }
 

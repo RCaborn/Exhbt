@@ -22,7 +22,7 @@ export function boxesOf(M: Marks, F: Box, X: Axis | null, Y: Axis | null, g: Gra
   return null;
 }
 
-type Found = { s: Shape; at: number; five: [number, number, number, number, number]; dots: number };
+type Found = { s: Shape; at: number; five: [number, number, number, number, number]; dots: number; arms: [number, number]; loose: number[] };
 
 /** Every box with its five places along the scale, or null when any of them lacks a part. What was used is taken out of `M`. */
 function laid(M: Marks, vert: boolean): Found[] | null {
@@ -70,7 +70,7 @@ function laid(M: Marks, vert: boolean): Found[] | null {
     if (low === null || high === null) return null;
     line.forEach((b) => spent.add(b));
     spent.add(s);
-    out.push({ s, at, five: [low, q1, line[0].box[lo], q3, high], dots: 0 });
+    out.push({ s, at, five: [low, q1, line[0].box[lo], q3, high], dots: 0, arms: [low, high], loose: [] });
   }
   // the loose dots beyond a box's lines
   const beyond = (m: Mark) =>
@@ -80,6 +80,7 @@ function laid(M: Marks, vert: boolean): Found[] | null {
     if (!b) continue;
     spent.add(m);
     b.dots++;
+    b.loose.push(m.c[lo ? 1 : 0]);
   }
   const ends = out.map((b) => b.five);
   for (const [m, b] of loose) {
@@ -138,7 +139,10 @@ function named(found: Found[], M: Marks, vert: boolean, axis: Axis, F: Box, g: G
   const sets: BoxLot[] = [...by].map(([colour, l]) => ({
     kind: "boxes",
     colour,
-    fives: l.sort((p, q) => p.at - q.at).map((b) => ({ k: b.slot.name, at: b.five.map((v): Pt => (vert ? [b.at, v] : [v, b.at])), v: b.five })),
+    fives: l.sort((p, q) => p.at - q.at).map((b) => {
+      const spot = (v: number): Pt => (vert ? [b.at, v] : [v, b.at]);
+      return { k: b.slot.name, at: b.five.map(spot), v: b.five, arms: [spot(b.arms[0]), spot(b.arms[1])], loose: b.loose.map(spot) };
+    }),
   }));
   return { vert, series: sets };
 }

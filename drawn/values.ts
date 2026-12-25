@@ -159,6 +159,8 @@ export function valuesOf(w: Work) {
         colour: s.colour,
         boxes: s.fives.map((b) => [b.k, ...b.v.map((v) => nice(read(v)))] as [string, number, number, number, number, number]),
         fives: s.fives.map((b) => b.at),
+        arms: s.fives.map((b) => b.arms),
+        loose: s.fives.map((b) => b.loose),
       });
   }
   if (clipped) {

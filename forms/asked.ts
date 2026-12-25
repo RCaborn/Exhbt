@@ -19,6 +19,7 @@ import {
   unitOf,
   type One,
 } from "../draw/asked/marks";
+import { isTheirs, markSaid, theirs } from "../draw/asked/theirs";
 import { dots, pairs, percent, shares, wholes } from "../draw/asked/rows";
 import { date, dateShow } from "../draw/text";
 import { answers, low, number, plural, set } from "./kit";
@@ -39,6 +40,7 @@ const calledBy = (g: Graph, m: One): string => {
 };
 const paint = (s: Scene, g: Graph): Mark[] => {
   const shape = shapeOf(g);
+  if (isTheirs(g)) return theirs(s, g);
   if (shape === "lines") return lines(s, g);
   if (shape === "cloud") return cloud(s, g);
   if (shape === "dates") return dates(s, g);
@@ -172,6 +174,7 @@ export const asked: Form = {
   count(g, short) {
     const shape = shapeOf(g),
       n = one(g);
+    if (isTheirs(g)) return markSaid(g);
     if (pooled(g)) return `${shape === "lines" ? "Lines" : "Large marks"} are ${how(g)}s, ${short ? "dots" : "faint dots the"} single readings`;
     if (shape === "lines") return names(g).length < 2 || set<string>(g, "each", "") === "dot" ? `Each dot is one ${n}` : `Each line is one ${n}`;
     if (shape === "pairs") return `Each line is one ${n}`;

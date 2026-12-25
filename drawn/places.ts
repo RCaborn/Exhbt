@@ -48,11 +48,25 @@ export function placed(g: Graph, base: Matrix, view: number[], rotate: number) {
       return [round(q[0] / w), round(1 - q[1] / h)];
     };
   g.wide = round(w / h);
+  const F = g.box as Box,
+    own = (p: Pt): Pt => [round((p[0] - F[0]) / (F[2] - F[0])), round(1 - (p[1] - F[1]) / (F[3] - F[1]))];
+  g.shape = round((F[2] - F[0]) / (F[3] - F[1]));
+  if (g.x?.spots) g.x.spots = g.x.spots.map((v) => own([v, F[1]])[0]);
+  if (g.y?.spots) g.y.spots = g.y.spots.map((v) => own([F[0], v])[1]);
   if (g.whole) {
     const b = g.whole;
     g.whole = boxOf([to([b[0], b[1]]), to([b[2], b[3]])]);
   }
   for (const s of g.series) {
+    s.own = {
+      ...(s.at ? { at: s.at.map(own) } : {}),
+      ...(s.arms ? { arms: s.arms.map(([p, q]): [Pt, Pt] => [own(p), own(q)]) } : {}),
+      ...(s.loose ? { loose: s.loose.map((l) => l.map(own)) } : {}),
+      ...(s.fives ? { fives: s.fives.map((b) => b.map(own)) } : {}),
+      ...(s.ends ? { ends: s.ends.map((e): [Pt, Pt] | null => e && [own(e[0]), own(e[1])]) } : {}),
+    };
+    delete s.arms;
+    delete s.loose;
     if (s.at) s.at = s.at.map(to);
     if (s.fives) s.fives = s.fives.map((b) => b.map(to));
     if (s.ends) s.ends = s.ends.map((e) => e && [to(e[0]), to(e[1])]);

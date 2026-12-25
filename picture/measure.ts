@@ -15,6 +15,7 @@ import { chroma, far, grainOf, light, median, Picture, type Box, type Pixels, ty
 import { evenly, printer } from "./round";
 import { strayIn } from "./stray";
 import { WHY, type Why } from "./why";
+import { theirBoxes, theirsOf } from "./theirs";
 import { wordsOn } from "./words";
 
 /**
@@ -363,6 +364,8 @@ type Ctx = {
   same: boolean;
   /** How many pixels go to one the graph was drawn with. */ grain: number;
   /** Where the legend stood. */ key: Box | null;
+  /** Where the bars start, on an axis that has no nought. */ foot?: number;
+  /** A line across the graph was left out, or a band. */ lost?: string[];
 };
 
 function shareOf(p: Picture, b: Box, c: Rgb): number {
@@ -436,6 +439,7 @@ function bars(c: Ctx): Read {
   const readings: Reading[] = [],
     shapes: Shape[] = [];
   const foot = base ?? median(all.map((b) => b.b));
+  if (base === null) c.foot = foot;
   if (base === null && a.kind === "stacked bars") return refuse("no zero");
   if (base === null) {
     // Bars on an axis that starts above nothing stand on its line. Their ends can still be read.
@@ -933,6 +937,7 @@ function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: 
     ...(notes.length ? { notes } : {}),
     confirm: true,
     rings: { wide: p.w / p.h, box: [0, 0, 1, 1], fine: { y: fine }, marks },
+    theirs: theirBoxes({ a, bottom, side, box, lying }, boxes),
   };
   return { table, sure: true, reasons: [], why: [], notes, readings: [], boxes, agreed: [ok, n], graph: box, told: toldBy(bottom, side) };
 }
@@ -996,6 +1001,7 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   if (over.bare > 0.05 || over.empty > 0.05 || over.lump > 0.6) return refuse("doesn't cover", more);
   const stray = strayIn(c.p, c.q, c.box, c.key, c.level, c.stands, shapes, a.kind);
   if (stray.mark) return refuse("left out", more);
+  if (stray.rule && !c.fitted) (c.lost ??= []).push("a line across it that belongs to none of its names");
   if (stray.rule && !c.fitted) c.notes.push("A line across your graph is left out, because it doesn't belong to any of the names. If it matters, say so under the graph.");
   if (!n || slips > allowed) return refuse("disagree", more);
   // A shift they all share is the rule's fault, not the eye's: a few readings may lean one way by chance, many can't.
@@ -1139,7 +1145,20 @@ function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
     if (many) out.push(squash(a.sets[r.set]!.name));
     return out;
   });
-  const notes = [...c.notes];
+  const notes = [...c.notes],
+    lost = [
+      ...(c.lost ?? []),
+      ...(bars.length && !both ? ["error bars that can't all be measured"] : []),
+      ...(notes.some((n) => /shaded band/.test(n)) ? ["a shaded band"] : []),
+      ...(notes.some((n) => /^\d+ marks? that/.test(n)) ? ["marks that others hide"] : []),
+      ...(notes.some((n) => /too steep to read/.test(n)) ? ["the end of a broken line"] : []),
+    ],
+    theirs = theirsOf(
+      c,
+      readings,
+      ["at", "v", ...(evenBars ? (["err"] as const) : both ? (["low", "high"] as const) : []), ...(many ? (["set"] as const) : [])],
+      lost,
+    );
   return {
     from: { kind: "picture", file: c.file },
     head,
@@ -1149,5 +1168,6 @@ function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
     ...(notes.length ? { notes } : {}),
     confirm: true,
     rings: { wide: p.w / p.h, box: [0, 0, 1, 1], fine, marks: rings },
+    ...(theirs ? { theirs } : {}),
   };
 }

@@ -143,11 +143,18 @@ export type Series = {
   fives?: Pt[][];
   /** The two ends of each error bar. */
   ends?: ([Pt, Pt] | null)[];
+  /** The same places as fractions of the plot's own frame, from its left and its top, in the way the graph is read. */
+  own?: { at?: Pt[]; fives?: Pt[][]; ends?: ([Pt, Pt] | null)[]; arms?: [Pt, Pt][]; loose?: Pt[][] };
+  /** Where each box's two lines end, and the loose dots beyond them. */
+  arms?: [Pt, Pt][];
+  loose?: Pt[][];
 };
 export type AxisSaid = {
   scale: string | null;
   ticks?: number;
   names?: string[];
+  /** Where each of the names stands along the axis: on the page, and then a fraction of it from the left or the top. */
+  spots?: number[];
   from?: string | null;
   missPt?: number;
   missShare?: number;
@@ -187,6 +194,10 @@ export type Graph = {
   fine?: { x?: number; y?: number };
   /** Its bars or boxes lie on their side. */
   sideways?: boolean;
+  /** The plot's own width over its height, where its bars start, and whether they are pieces on one another. */
+  shape?: number;
+  base?: number;
+  pieces?: boolean;
   /** Only while it is being read. */
   manyColours?: boolean;
   area?: number;
@@ -255,7 +266,7 @@ export type BarLot = {
 };
 export type Bars = { series: BarLot[]; hist: boolean; vert: boolean; mids: BarMid[]; basePx: number };
 /** Boxes of one colour: the name each stands under, and its five numbers from the least to the most. */
-export type BoxLot = Omit<BarLot, "out"> & { fives: { k: string; at: Pt[]; v: number[] }[] };
+export type BoxLot = Omit<BarLot, "out"> & { fives: { k: string; at: Pt[]; v: number[]; arms: [Pt, Pt]; loose: Pt[] }[] };
 export type Boxes = { vert: boolean; series: BoxLot[] };
 export type Reader = (p: number) => V;
 /** The end of an error bar: where, whether the bar is upright, and the set it belongs to. */

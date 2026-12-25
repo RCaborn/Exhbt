@@ -31,6 +31,7 @@ import {
   type Weight,
 } from "./text";
 import { CAUTION, doubtIn, onlyDoubt, saidAlready, saysChance } from "./doubt";
+import type { Shown } from "./shown";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
 import { wordsOf } from "../alike";
@@ -647,6 +648,8 @@ export class Scene {
   readonly strips: { x0: number; x1: number; y: number; shade: Shade | "pale" }[] = [];
   hits: Hits = { x: [], y: [], shade: [], read: () => ({ title: "", rows: [] }), steps: [] };
   zoom?: Zoom;
+  /** What stands where, written down by a drawing that has to keep the shape of another (shown.ts). */
+  shown?: Shown;
   /** More headroom asked for by a label that didn't fit. */
   want = 0;
   /** How many labels asked. */

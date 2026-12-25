@@ -21,3 +21,43 @@ export type Rings = {
   fine: { x?: number; y?: number };
   marks: Ring[];
 };
+
+/** One axis of their graph: what kind of scale it is and what stood at its two ends, the left or the bottom one first, also where bars lie down. Days are counted from 1 January 1970. */
+export type TheirAxis = {
+  scale: "numbers" | "tens" | "dates" | "names";
+  ends: [number, number];
+  /** For names, each with its place along the axis: 0 at the left or the top, 1 at the other end. */
+  names?: { name: string; at: number }[];
+};
+/** What a place on their graph is the place of: a reading, an end of its error bar, one of a box's five numbers from the lowest up, or the end of a box's line where loose dots lie beyond it. */
+export const PARTS = ["v", "hi", "lo", "b0", "b1", "b2", "b3", "b4", "w0", "w1"] as const;
+export type Part = (typeof PARTS)[number];
+export type Drawn = "line" | "line with marks" | "dots" | "bars" | "pieces" | "bins" | "boxes";
+/**
+ * The student's own graph as it was drawn, so that ours can keep its shape (as-theirs.ts) and be held against it (shape.ts). Its places are fractions of the
+ * plot's own frame, from the left and from the top, as the student sees it.
+ */
+export type Theirs = {
+  /** The bars or boxes lie on their side, with their names up the side. */
+  lying: boolean;
+  /** The plot's width over its height. */
+  wide: number;
+  /** The axis the marks stand along, and the one their numbers are read on. For lying bars the first is up the side. */
+  along: TheirAxis;
+  up: TheirAxis;
+  /** What each column of the table is. "err" is as far up as down. */
+  cols: ("at" | "set" | "v" | "err" | "up" | "down" | "low" | "high" | "b0" | "b1" | "b2" | "b3" | "b4")[];
+  /** In the order they had, each with its rows in the table. */
+  sets: { name: string; drawn: Drawn; rows: number[] }[];
+  /** Rows with a line from one to the other. */
+  joins: [number, number][];
+  /** Lines over the marks that hold no readings: one fitted through dots, or a limit right across. Each with its corners. */
+  guides?: { name?: string; pts: [number, number][] }[];
+  /** The loose dots beyond the lines of their boxes, each with its box. */
+  loose?: { row: number; x: number; y: number }[];
+  /** What is on their graph that we couldn't place, "a fitted line", so that no redraw could keep its shape. */
+  missing?: string[];
+  /** Where their bars start, on the axis of their numbers. */
+  base?: number;
+  places: { row: number; part: Part; x: number; y: number }[];
+};

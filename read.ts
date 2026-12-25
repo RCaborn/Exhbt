@@ -1,4 +1,4 @@
-import type { Rings } from "./rings";
+import type { Rings, Theirs } from "./rings";
 import { READ_LIMITS, type Source } from "./recipe";
 import { attr, elements, openZip, Refused, TooBig, xmlText, type Zip } from "./zip";
 import type { Held } from "./files/bytes";
@@ -42,6 +42,8 @@ export type RawTable = {
   confirm?: boolean;
   /** Where each reading stood on that graph. */
   rings?: Rings;
+  /** How that graph was drawn: its kind, its scales, its order and its lines. */
+  theirs?: Theirs;
   /** Each column's short name in the file, "Q7_3", where the heading is the question itself. */
   codes?: (string | undefined)[];
   /** The answers of a coded column in the file's own order, "Strongly disagree" to "Strongly agree". */
