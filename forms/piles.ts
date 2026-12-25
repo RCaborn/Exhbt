@@ -110,12 +110,15 @@ function burst(g: Graph): { from: number; to: number; big: number; n: number[]; 
     .sort((a, b) => b.big - a.big || b.z - a.z)[0];
   return best ?? null; // What the second group has more of comes before what it has less of.
 }
+/** Each pile stands on one number a record can have, and that isn't always a whole one. */
+const onIt = (g: Graph): boolean => set(g, "on", false);
 /** "£10 to £15", "7", "10 to 15 min": a step in words. */
 const stepSaid = (g: Graph, b: number, to = b): string => {
   const lo = baseOf(g) + b * stepOf(g),
     hi = lo + (to - b + 1) * stepOf(g),
     dp = Math.max(stepDp(hi), stepDp(lo)),
     u = unitOf(g);
+  if (onIt(g)) return say(lo + stepOf(g) / 2, 2, u);
   return set(g, "whole", false) && stepOf(g) === 1
     ? say(lo + 0.5, 0, u)
     : u && /^[£$€%°]/.test(u)
@@ -128,13 +131,17 @@ const stepDp = (v: number) => {
 };
 
 /** A step that is a round number, puts an edge on the line, and makes about as many piles as a reader can follow. */
-function steps(v: number[], line: number | undefined, dp: number, few: number): { step: number; base: number; whole: boolean } {
+function steps(v: number[], line: number | undefined, dp: number, few: number): { step: number; base: number; whole: boolean; on?: true } {
   const s = [...v].sort((a, b) => a - b),
     lo = s[Math.floor(s.length * 0.01)]!,
     hi = s[Math.ceil(s.length * 0.99) - 1]!,
     w = hi - lo || 1,
     whole = v.every((x) => Math.abs(x - Math.round(x)) < 1e-9);
   if (whole && s.at(-1)! - s[0]! <= 24 && line === undefined) return { step: 1, base: Math.round(s[0]!) - 0.5, whole: true };
+  /* An average of three answers can only be a third or two thirds past a whole number. A pile stands on each of those and never between them. */
+  for (const n of [2, 3, 4, 5])
+    if (line === undefined && s.at(-1)! - s[0]! <= 24 / n && v.every((x) => Math.abs(x * n - Math.round(x * n)) < 0.004 * n))
+      return { step: 1 / n, base: Math.round(s[0]! * n) / n - 0.5 / n, whole: false, on: true };
   const want = Math.max(10, Math.min(26, Math.round(Math.sqrt(Math.min(v.length, few * 2.2)) * 1.4))),
     k = 10 ** Math.floor(Math.log10(w / want)),
     c = [1, 2, 2.5, 5, 10, 20, 25].map((q) => q * k).filter((q) => q >= 10 ** -dp - 1e-12 && (!whole || Math.abs(q - Math.round(q)) < 1e-9)),
@@ -268,6 +275,7 @@ function look(p: Copied, paper: Paper): Made | null {
       step: q.step,
       base: q.base,
       ...(q.whole ? { whole: true } : {}),
+      ...(q.on ? { on: true } : {}),
       dp: Math.min(4, Math.max(...cells.map((c) => c.c!.dp))),
       mid: A[0]!.stat === "median" ? "median" : "mean",
       ...(same ? {} : { line: line!.v, lineName: line!.name }),
@@ -322,7 +330,7 @@ function lay(s: Scene, g: Graph, S: Side[], B: Bin[], x0: number, x1: number, mi
     GAP = 5,
     small = Math.min(...dy1);
   let m = 1;
-  for (let k = 2; k < 14; k++) if (Math.min(W / (k + 0.4), small * k) > Math.min(W / (m + 0.4), small * m)) m = k;
+  for (let k = 2; k < (onIt(g) && small >= 4 ? 2 : 14); k++) if (Math.min(W / (k + 0.4), small * k) > Math.min(W / (m + 0.4), small * m)) m = k;
   const rad = Math.min(s.phone ? 5 : 7, 0.42 * Math.min(W / (m + 0.4), Math.max(small * m, 1))),
     across = Math.min(W / (m + 0.4), rad * 2.5),
     put: Laid["put"] = { quiet: [], soft: [], strong: [] },
@@ -434,13 +442,14 @@ function draw(s: Scene, g: Graph): void {
     lo = baseOf(g) + B[0]!.b * st,
     hi = baseOf(g) + (B.at(-1)!.b + 1) * st,
     edge = set(g, "whole", false) && st === 1,
-    every =
-      [1, 2, 4, 5, 10, 20, 40].find(
-        (n) =>
-          (edge || roundish(st * n)) &&
-          B.length / n <= 9 &&
-          (B.length / n) * (s.m(say(hi, stepDp(edge ? 1 : st * n), money ? u : undefined), z, "r") + 14) < x1 - x0,
-      ) ?? 20,
+    every = onIt(g)
+      ? Math.round(1 / st) * (hi - lo > 9 ? 2 : 1)
+      : ([1, 2, 4, 5, 10, 20, 40].find(
+          (n) =>
+            (edge || roundish(st * n)) &&
+            B.length / n <= 9 &&
+            (B.length / n) * (s.m(say(hi, stepDp(edge ? 1 : st * n), money ? u : undefined), z, "r") + 14) < x1 - x0,
+        ) ?? 20),
     ts: { v: number; text: string }[] = [];
   for (let v = edge ? lo + 0.5 : Math.ceil(lo / (st * every) - 1e-9) * st * every; v <= hi + 1e-9; v += st * (edge ? Math.max(1, every) : every))
     ts.push({ v, text: say(v, stepDp(st * every), money ? u : undefined) });

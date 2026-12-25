@@ -14,6 +14,7 @@ import { grid } from "./grid";
 import { net } from "./net";
 import { panels } from "./panels";
 import { path } from "./path";
+import { people } from "./people";
 import { piles } from "./piles";
 import { placed } from "./placed";
 import { places } from "./places";
@@ -40,6 +41,7 @@ export const LIST: readonly Form[] = [
   spans,
   pyramid,
   agree,
+  people,
   thirds,
   path,
   orbit,

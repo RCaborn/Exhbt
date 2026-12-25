@@ -274,8 +274,11 @@ type Slice = {
   as: "all" | "group" | "step" | "stretch";
   /** Whether a sentence speaks of these rows. */ in: (s: Sentence) => boolean;
 };
-const tellWords = (s: string): string[] =>
-  wordsOf(s)
+/** The words of a level's meaning that tell it from another: "water bottle" and never "item". */
+const tellWords = (q: string): string[] =>
+  q
+    .toLowerCase()
+    .split(/[^a-z]+/)
     .filter(
       (w) =>
         w.length > 3 &&

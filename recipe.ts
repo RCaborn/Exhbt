@@ -46,6 +46,7 @@ export type Form = (typeof FORMS)[number];
 /** The forms that are each a module of their own, found through forms/index.ts. */
 export const MORE_FORMS = [
   "ranges",
+  "people",
   "stay",
   "spans",
   "grid",
