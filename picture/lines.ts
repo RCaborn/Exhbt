@@ -100,6 +100,23 @@ export function heightAt(t: Trace, x: number, most: number): number | null {
   return a === b ? l : l + ((r - l) * (k - a)) / (b - a);
 }
 
+/** The last few pixels of a line that ends on the frame are hidden by it: the line goes on as it was going. */
+export function pastEnd(t: Trace, x: number): number | null {
+  const end = x < t.from ? t.from : t.from + t.y.length,
+    way = x < t.from ? 1 : -1;
+  if (Math.abs(x - end) > 8) return null;
+  const pts: { x: number; y: number }[] = [];
+  for (let k = 1; k <= 14; k++) {
+    const y = t.y[end + way * k - t.from];
+    if (y !== undefined && !Number.isNaN(y)) pts.push({ x: end + way * k + 0.5, y });
+  }
+  if (pts.length < 8) return null;
+  const mx = pts.reduce((n, q) => n + q.x, 0) / pts.length,
+    my = pts.reduce((n, q) => n + q.y, 0) / pts.length,
+    m = pts.reduce((n, q) => n + (q.x - mx) * (q.y - my), 0) / pts.reduce((n, q) => n + (q.x - mx) ** 2, 0);
+  return pts.every((q) => Math.abs(my + m * (q.x - mx) - q.y) < 1 + Math.abs(m)) ? my + m * (x - mx) : null;
+}
+
 /** Where the straight stretch that leaves a mark at `from` meets the place across at `to`, going by the columns between them. null when it isn't straight or too short. */
 export function straightTo(t: Trace, from: number, to: number, r0: number, r1: number): number | null {
   const way = Math.sign(to - from),

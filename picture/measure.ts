@@ -9,9 +9,9 @@ import { barsOf, endsOf, parted, type Bar } from "./bars";
 import { boxAt, type Whiskers } from "./boxes";
 import { dotsOf, fieldOf, hidden, type Dot } from "./dots";
 import { alike, DARK, inksIn, layers, legendIn, whose, wipe, type Key, type Layers } from "./ink";
-import { cornersOf, dashed, heightAt, straightTo, traceOf, type Trace } from "./lines";
+import { cornersOf, dashed, heightAt, pastEnd, straightTo, traceOf, type Trace } from "./lines";
 import { left, type Shape } from "./again";
-import { chroma, far, median, Picture, type Box, type Pixels, type Rgb } from "./pixels";
+import { chroma, far, grainOf, light, median, Picture, type Box, type Pixels, type Rgb } from "./pixels";
 import { evenly, printer } from "./round";
 import { strayIn } from "./stray";
 import { WHY, type Why } from "./why";
@@ -68,8 +68,10 @@ const refuse = (why: Why, more: Partial<Read> = {}): Read => ({
 
 /** Where the graph itself stands: as far as its level and upright lines, its ticks and its marks go. */
 function frame(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, level: Level[], upright: Level[]): Box {
-  const xs = bottom.ticks.map((t) => t.at),
-    ys = side.ticks.map((t) => t.at),
+  // A tick that fell off the rule still shows how far the graph goes.
+  const reach = (s: Scale, k: "bottom" | "side") => [...s.ticks.map((t) => t.at), ...a[k].ticks.filter((t) => s.dropped.includes(t.says)).map((t) => t.at)],
+    xs = reach(bottom, "bottom"),
+    ys = reach(side, "side"),
     gapX = Math.abs(bottom.b * (bottom.ticks[1]!.v - bottom.ticks[0]!.v)),
     // Unbroken lines say it best; the tops of the bars can fall in a row and look like a broken one.
     sound = (q: Level[]) => (q.some((v) => v.share > 0.9) ? q.filter((v) => v.share > 0.9) : q),
@@ -100,7 +102,7 @@ function frame(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, level: 
   return { l: Math.max(0, l - (l > spare ? 2 : 0)), t: Math.max(0, t - over), r: Math.min(p.w, r + spare), b: Math.min(p.h, b + 2) };
 }
 
-const axesBox = (_bottom: Scale, _side: Scale, box: Box, _lying: boolean): Box => box;
+const BIGGER = "This is a small picture that was made bigger, so the numbers are rougher than they would be from the graph itself.";
 /** Two numbers' distance as a share of the axis between its first and last tick. */
 const share = (s: Scale, a: number, b: number): number => {
   const v = s.ticks.map((t) => t.at),
@@ -118,6 +120,7 @@ export function measure(pixels: Pixels, answer: PictureAnswer, file = ""): Read 
   // Bars that lie down are read as standing ones on the turned picture.
   const lying = (answer.kind.includes("bars") || answer.kind === "box plot") && answer.side.type === "names" && answer.bottom.type !== "names",
     up = new Picture(pixels);
+  const grain = grainOf(up);
   const check = (r: Read): Read => {
     if (!r.sure || !r.graph) return r;
     const page = up.commonest({ l: 0, t: 0, r: up.w, b: up.h * 0.03 + 3 }).colour;
@@ -127,7 +130,7 @@ export function measure(pixels: Pixels, answer: PictureAnswer, file = ""): Read 
     }
     return r;
   };
-  if (!lying) return check(upright(up, answer, file, false));
+  if (!lying) return check(upright(up, answer, file, false, grain));
   const got = upright(
     up.turned(),
     {
@@ -139,6 +142,7 @@ export function measure(pixels: Pixels, answer: PictureAnswer, file = ""): Read 
     },
     file,
     true,
+    grain,
   );
   if (got.table?.rings)
     got.table.rings = {
@@ -156,7 +160,7 @@ export function measure(pixels: Pixels, answer: PictureAnswer, file = ""): Read 
   });
 }
 
-function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Read {
+function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean, grain: number): Read {
   const whole = p.commonest({ l: 0, t: 0, r: p.w, b: p.h }),
     // Big bars can be the commonest colour of all. The page is what shows along the picture's four edges, where they agree.
     rim = [
@@ -184,6 +188,8 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
     bottom = fitAxis(p, a.bottom.type, a.bottom.ticks, [Math.min(...sy) - 10, p.h], page);
   if (!side || side.kind === "names" || side.kind === "dates") return refuse(whole.share < 0.3 ? "photo" : "side axis");
   if (!bottom) return refuse(whole.share < 0.3 ? "photo" : "bottom axis");
+  // Under seventy steps from the first number to the last, half a step is most of a hundredth of the axis, and that is as good as it gets.
+  if (Math.abs(side.ticks[side.ticks.length - 1]!.at - side.ticks[0]!.at) < 70 * grain) return refuse("too small");
   const box = frame(p, a, bottom, side, level, stands),
     inner = p.commonest(box),
     // The ground is the page's own colour wherever that shows in the graph; a grey or tinted panel has a colour of its own.
@@ -201,7 +207,16 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   if (!lying && farRight > Math.max(...bottom.ticks.map((t) => t.at)) && secondScale(turned, { ...box, r: farRight }, page))
     return refuse("two scales");
 
-  if (a.kind === "box plot") return boxPlot(p, a, bottom, side, box, ground, file, lying);
+  // A panel with a colour of its own ends where the page begins. What is printed above it, a title in a line's own ink say, is no mark.
+  if (far(ground, page) > 12) {
+    const row = (y: number) => {
+      const own = Array.from({ length: 21 }, (_, k) => p.at(Math.round(box.l + 4 + ((box.r - box.l - 8) * k) / 20), y));
+      return own.filter((c) => far(c, page) < far(c, ground)).length;
+    };
+    const top = Math.min(...side.ticks.map((t) => t.at));
+    for (let y = Math.floor(top) - 3; y > box.t; y--) if (row(y) > 12 && row(y - 1) > 12) box.t = y + 1;
+  }
+  if (a.kind === "box plot") return boxPlot(p, a, bottom, side, box, ground, file, lying, grain);
 
   /* ---------- whose ink is whose ---------- */
   const legendBox: Box = { ...box };
@@ -233,12 +248,12 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   if (legend?.mixed) return refuse("legend");
   if (legend) wipe(q, legend);
   // The axis, the frame and the grid may be in a set's own black or grey. They are taken off where they run level and thin.
-  strike(q, level, false, colours);
-  strike(q, stands, true, colours);
+  strike(p, q, level, false, colours);
+  strike(p, q, stands, true, colours);
   // Nothing outside the graph is a mark.
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (x < box.l || x >= box.r || y < box.t || y >= box.b) q.who[y * p.w + x] = 0;
 
-  const ctx: Ctx = { p, a, q, bottom, side, box, ground, level, stands, real: real.map((r) => r.i), colours, notes: banded ? ["The shaded band round each line is left out. It isn't a reading."] : [], lying, file, fitted: fits.length > 0, same: fitAlike, key: legend };
+  const ctx: Ctx = { p, a, q, bottom, side, box, ground, level, stands, real: real.map((r) => r.i), colours, notes: banded ? ["The shaded band round each line is left out. It isn't a reading."] : [], lying, file, grain, fitted: fits.length > 0, same: fitAlike, key: legend };
   if (side.dropped.length || bottom.dropped.length)
     if (side.dropped.length + bottom.dropped.length > 1 && side.ticks.length < 5 && bottom.ticks.length < 5) return refuse("side axis");
   if (solid) return bars(ctx);
@@ -260,7 +275,7 @@ function keyBox(p: Picture, q: Layers, a: PictureAnswer, lying: boolean): Key | 
 }
 
 /** Takes long thin lines out of the layers, but leaves the ink that merely crosses them. */
-function strike(q: Layers, lines: Level[], standing: boolean, colours: (Rgb | null)[]): void {
+function strike(p: Picture, q: Layers, lines: Level[], standing: boolean, colours: (Rgb | null)[]): void {
   const { w, h, who } = q,
     m = Math.max(3, Math.round(w / 260)),
     at = (along: number, across: number) => (standing ? along * w + across : across * w + along),
@@ -275,8 +290,13 @@ function strike(q: Layers, lines: Level[], standing: boolean, colours: (Rgb | nu
       const own: number[] = [];
       for (let x = v.l; x < v.r; x += 2) if (first[at(x, k)] && !first[at(x, k - m)] && !first[at(x, k + m)]) own.push(q.full[at(x, k)]!);
       const faint = median(own) + 0.25;
-      for (let x = Math.max(0, v.l - 2); x < Math.min(long, v.r + 2); x++)
-        if (!first[at(x, k - m)] && !first[at(x, k + m)] && pale(first[at(x, k)]!) && q.full[at(x, k)]! <= faint) who[at(x, k)] = 0;
+      for (let x = Math.max(0, v.l - 2); x < Math.min(long, v.r + 2); x++) {
+        if (first[at(x, k - m)] || first[at(x, k + m)]) continue;
+        // A faint grey passes for a thinned blue. Where it runs along a grid line and has no colour in it, it is the grid's.
+        const set = first[at(x, k)]!,
+          grid = set > 0 && set !== DARK && !pale(set) && q.full[at(x, k)]! < 0.45 && chroma(standing ? p.at(k, x) : p.at(x, k)) < 12;
+        if (grid || (pale(set) && q.full[at(x, k)]! <= faint)) who[at(x, k)] = 0;
+      }
     }
     // The strokes of the ticks stand on the axis: stubs no wider than a stroke, a few pixels long, in the axis's own ink.
     if (v.share > 0.9)
@@ -341,6 +361,7 @@ type Ctx = {
   fitted: boolean;
   /** The fitted line is in the dots' own ink. */
   same: boolean;
+  /** How many pixels go to one the graph was drawn with. */ grain: number;
   /** Where the legend stood. */ key: Box | null;
 };
 
@@ -357,7 +378,9 @@ function shareOf(p: Picture, b: Box, c: Rgb): number {
 
 /** Small strokes standing out from the graph's right edge at even steps are a second scale's ticks, whatever the answer said. */
 function secondScale(turned: Picture, box: Box, page: Rgb): boolean {
-  let rows = 0;
+  let rows = 0,
+    marks: number[] = [],
+    last = 0;
   for (let x = Math.round(box.r) + 2; x < Math.min(turned.h, box.r + 12); x++) {
     const at: number[] = [];
     let s = -1;
@@ -372,9 +395,20 @@ function secondScale(turned: Picture, box: Box, page: Rgb): boolean {
     }
     if (at.length < 3 || at.some(Number.isNaN)) continue;
     const gaps = at.slice(1).map((v, k) => v - at[k]!);
-    if (Math.max(...gaps) - Math.min(...gaps) <= 2.1 && gaps[0]! > 10) rows++;
+    if (Math.max(...gaps) - Math.min(...gaps) <= 2.1 && gaps[0]! > 10) {
+      rows++;
+      marks = at;
+      last = x;
+    }
   }
-  return rows >= 2;
+  if (rows < 2) return false;
+  // R's lattice and others repeat the ticks on the far side and print nothing beside them. A scale of its own has numbers.
+  const said = marks.filter((y) => {
+    let n = 0;
+    for (let x = last + 3; x < Math.min(turned.h, last + 14 + turned.h * 0.06); x++) for (let Y = Math.round(y) - 6; Y <= y + 6; Y++) if (Y >= 0 && Y < turned.w && far(turned.at(Y, x), page) > 60) n++;
+    return n > 5;
+  }).length;
+  return said >= 2;
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -392,6 +426,9 @@ function bars(c: Ctx): Read {
   if (all.some((b) => b.t < box.t + 1.5 && box.t > 0)) return refuse("cut");
   // A row or two of blended colour along an axis is no bar where the same set has a proper one.
   all = all.filter((b) => b.b - b.t > 2 || !all.some((o) => o.set === b.set && o.b - o.t > 4 && o.l < b.r && b.l < o.r));
+  // The soft edge of a thick axis can be the bars' own grey: a few rows at the foot, not as wide as a bar.
+  const full = median(all.filter((b) => b.b - b.t > 4).map((b) => b.r - b.l));
+  all = all.filter((b) => b.b - b.t > 4 || !(Math.abs(b.r - b.l - full) > full * 0.25));
   // Slivers no wider than an outline aren't bars.
   const wide = median(all.map((b) => b.r - b.l));
   all = all.filter((b) => b.r - b.l > wide * 0.4);
@@ -480,7 +517,12 @@ function bars(c: Ctx): Read {
         const down = base !== null && (b.t + b.b) / 2 > base,
           end = down ? b.b : b.t,
           root = down ? b.t : b.b;
-        if (Math.abs(root - foot) > 4) return refuse("marks differ");
+        // A thick black outline standing on a thick axis is a good few pixels of nothing but black.
+        const black = (from: number, to: number) => {
+          for (let y = Math.ceil(from); y < Math.floor(to); y++) for (const k of [0.25, 0.75]) if (light(p.at(Math.round(b.l + (b.r - b.l) * k), y)) > 110) return false;
+          return true;
+        };
+        if (Math.abs(root - foot) > (black(Math.min(root, foot), Math.max(root, foot)) ? 9 : 4)) return refuse("marks differ");
         const r: Reading = { set: b.set - 1, x: t.says, y: toValue(side, end), px: (b.l + b.r) / 2, py: end };
         errorsAt(c, r, 0, c.colours[b.set - 1]!, down);
         readings.push(r);
@@ -517,8 +559,15 @@ function errorsAt(c: Ctx, r: Reading, skip: number, fill: Rgb | null, down = fal
  * the marks has both ends; where it said there are none, every mark has both and both have caps. A line that runs through a dot has neither.
  */
 function errorBars(c: Ctx, readings: Reading[], shapes: Shape[]): void {
-  const n = readings.length,
-    whole = readings.filter((r) => r.low !== undefined && r.high !== undefined),
+  const n = readings.length;
+  // GraphPad Prism draws the upper half alone. An SD or a standard error is as long below as above, so the half that is there says it all.
+  const kind = meant(c.a.errorBars);
+  if (n > 1 && c.side.kind !== "tens" && (kind === "SD" || kind === "SE") && readings.every((r) => r.high !== undefined && r.low === undefined && r.high > r.y) && !readings.every((r) => Math.abs(r.highAt! - readings[0]!.highAt!) < 1.5)) {
+    for (const r of readings) r.low = 2 * r.y - r.high!;
+    c.notes.push(`Your graph shows only the upper half of each error bar. ${kind === "SD" ? "An SD" : "A standard error"} is as long below the average as above it, so ours has both halves.`);
+    return;
+  }
+  const whole = readings.filter((r) => r.low !== undefined && r.high !== undefined),
     said = c.a.errorBars.trim(),
     // Strokes that all end at one height are the grid's or the frame's.
     level = (k: "lowAt" | "highAt") => whole.filter((r) => Math.abs(r[k]! - whole[0]![k]!) < 1.5).length > Math.max(2, whole.length * 0.6),
@@ -646,7 +695,8 @@ function lines(c: Ctx): Read {
     traces.set(i, t);
   }
   /* Marked lines: the markers are the readings. */
-  let behind = 0;
+  let behind = 0,
+    tiny = false;
   const found = new Map<number, Dot[]>();
   const fields = new Map<number, ReturnType<typeof fieldOf>>();
   for (const i of marked) {
@@ -658,6 +708,12 @@ function lines(c: Ctx): Read {
       continue;
     }
     const got = dotsOf(f, true);
+    // Markers no bigger than a few pixels (gnuplot's plus and cross): too few of them can be made out, so the line is read where it bends and at the places Haiku named.
+    if (told.length >= 4 && got.dots.length < told.length * 0.7 && f.r < 3.5) {
+      tiny = true;
+      plain.push(i);
+      continue;
+    }
     if (got.odd > 1 + got.dots.length * 0.05) return refuse("pile");
     fields.set(i, f);
     found.set(i, got.dots);
@@ -699,7 +755,11 @@ function lines(c: Ctx): Read {
         readings.push(r);
         shapes.push({ set: i + 1, kind: "dot", x: d.x, y: d.y, r: f.r });
       }
-      shapes.push({ set: i + 1, kind: "line", at: own.map((d) => ({ x: d.x, y: d.y })), half: t.half, dashed: dashed(q, t) });
+      // Some programs join their marks with a smooth curve. It is laid over as it was followed, but only where every mark we were told of was found.
+      const told = a.marks.filter((m) => m.set === i + 1).map((m) => toldAt(c, m)),
+        bent = told.length >= 3 && told.every((m) => own.some((d) => Math.abs(d.x - m.x) < p.w * 0.012 + 3 && Math.abs(d.y - m.y) < p.h * 0.03 + 3)) && bowed(t, own),
+        way = bent ? [...t.y].map((y, k) => ({ x: t.from + k + 0.5, y })).filter((v, k) => !Number.isNaN(v.y) && (k % 5 === 0 || k > t.y.length - 3)) : own.map((d) => ({ x: d.x, y: d.y }));
+      shapes.push({ set: i + 1, kind: "line", at: way, half: t.half, loose: bent, dashed: dashed(q, t) });
     }
   }
   if (behind) c.notes.push(`${behind} ${behind === 1 ? "mark that another hides is" : "marks that others hide are"} left out.`);
@@ -713,7 +773,9 @@ function lines(c: Ctx): Read {
     else if (corners.every((k) => k !== null) && !curvy(corners as { x: number; y: number }[][])) {
       const xs = (corners as { x: number; y: number }[][]).flat().map((k) => k.x),
         said = a.marks.filter((m) => plain.includes(m.set - 1)).map((m) => toldAt(c, m).x);
-      for (const x of [...xs, ...said].map((v, k) => ({ v, k })).sort((m, n) => Number(m.k >= xs.length) - Number(n.k >= xs.length) || m.v - n.v))
+      // Where there are marks, small as they are, a reading belongs at the place that was named; where there are none, at the bend itself.
+      const [one, two] = tiny ? [said, xs] : [xs, said];
+      for (const x of [...one, ...two].map((v, k) => ({ v, k })).sort((m, n) => Number(m.k >= one.length) - Number(n.k >= one.length) || m.v - n.v))
         if (!at.some((v) => Math.abs(v - x.v) < Math.max(5, p.w * 0.012))) at.push(x.v);
       at.sort((x, y) => x - y);
     } else {
@@ -730,7 +792,7 @@ function lines(c: Ctx): Read {
       const t = traces.get(i)!,
         own: { x: number; y: number }[] = [];
       for (const x of at) {
-        const y = heightAt(t, x, p.w * 0.06);
+        const y = heightAt(t, x, p.w * 0.06) ?? (c.stands.some((v) => Math.abs(v.y + 0.5 - x) < 4) ? pastEnd(t, x) : null);
         if (y === null) {
           // Its first or last stretch may run under another line as well: then it comes out from beside that line.
           const inside = x > t.from && x < t.from + t.y.length,
@@ -763,6 +825,21 @@ function lines(c: Ctx): Read {
     }
   return finish(c, readings, shapes);
 }
+/** Whether a line leaves the straight way between its marks for a good part of its length. */
+function bowed(t: Trace, own: Dot[]): boolean {
+  let n = 0,
+    off = 0;
+  for (let k = 1; k < own.length; k++) {
+    const [a, b] = [own[k - 1]!, own[k]!];
+    for (let x = Math.ceil(a.x); x < b.x; x++) {
+      const y = t.y[x - t.from];
+      if (y === undefined || Number.isNaN(y)) continue;
+      n++;
+      if (Math.abs(y - a.y - ((b.y - a.y) * (x + 0.5 - a.x)) / (b.x - a.x)) > t.half + 1.5) off++;
+    }
+  }
+  return off > n * 0.12;
+}
 /** Corners by the dozen, each turning the same way as the last: a smooth curve cut into straight bits, whose corners nobody drew. */
 function curvy(all: { x: number; y: number }[][]): boolean {
   return all.some((k) => {
@@ -792,7 +869,7 @@ function steps(s: Scale, from: number, to: number): number[] {
 /* Box plots                                                                                   */
 /* ------------------------------------------------------------------------------------------ */
 
-function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: Box, ground: Rgb, file: string, lying: boolean): Read {
+function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: Box, ground: Rgb, file: string, lying: boolean, grain: number): Read {
   if (bottom.kind !== "names") return refuse("bottom axis");
   const gap = bottom.ticks.length > 1 ? Math.abs(bottom.b) : box.r - box.l,
     got = bottom.ticks.map((t) => ({ name: t.says, w: boxAt(p, t.at, gap, [box.t + 4, box.b - 4], ground) }));
@@ -816,9 +893,9 @@ function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: 
     }
   }
   if (!n || a.boxes.length < boxes.length || ok < n * 0.8) return refuse("disagree", { agreed: [ok, n], boxes });
-  const fine = Math.abs(0.5 / side.b),
+  const fine = Math.abs((0.5 * grain) / side.b),
     all = boxes.flatMap((b) => [...b.values, ...b.out]),
-    snap = evenly(all, Math.abs(1 / side.b)),
+    snap = evenly(all, fine * 2),
     say = printer(fine, snap.step);
   let k = 0;
   for (const b of boxes) {
@@ -833,6 +910,7 @@ function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: 
           .filter((b) => b.out.length)
           .map((b) => `${b.name} has ${b.out.length === 1 ? "a loose dot" : "loose dots"} at ${b.out.map(say).join(", ")}.`)
       : [];
+  if (grain > 1.5) notes.push(BIGGER);
   for (const b of boxes) if (b.crowded) notes.push(`Some loose dots at ${b.name} lie on top of each other, so they aren't all listed.`);
   const table: RawTable = {
     from: { kind: "picture", file },
@@ -847,7 +925,7 @@ function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: 
     confirm: true,
     rings: { wide: p.w / p.h, box: [0, 0, 1, 1], fine: { y: fine }, marks },
   };
-  return { table, sure: true, reasons: [], why: [], notes, readings: [], boxes, agreed: [ok, n], graph: axesBox(bottom, side, box, lying), told: toldBy(bottom, side) };
+  return { table, sure: true, reasons: [], why: [], notes, readings: [], boxes, agreed: [ok, n], graph: box, told: toldBy(bottom, side) };
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -925,10 +1003,11 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
     }
     near.y = v;
   }
+  if (c.grain > 1.5) c.notes.push(BIGGER);
   /* 4. Rounded to what the pixels can carry. */
-  const pen = side.by === "strokes" ? 0.5 : 1,
+  const pen = (side.by === "strokes" ? 0.5 : 1) * c.grain,
     fineY = Math.abs(pen / side.b),
-    fineX = Math.abs((bottom.by === "strokes" ? 0.5 : 1) / bottom.b),
+    fineX = Math.abs(((bottom.by === "strokes" ? 0.5 : 1) * c.grain) / bottom.b),
     ys = evenly(
       readings.map((r) => r.y),
       side.kind === "tens" ? 0 : fineY * 2,
@@ -947,7 +1026,7 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
       ),
       mean = at.map((g) => median(xs.filter((_, k) => at[k] === g))),
       sx = evenly(mean, bottom.kind === "tens" ? 0 : fineX * 2),
-      say = printer(fineX, sx.step, bottom.kind === "tens" ? 10 ** Math.abs(0.5 / bottom.b) - 1 : undefined);
+      say = printer(fineX, sx.step, bottom.kind === "tens" ? 10 ** Math.abs((0.5 * c.grain) / bottom.b) - 1 : undefined);
     readings.forEach((r, k) => (r.x = say(sx.values[k]!)));
   }
   if (bottom.kind === "dates" && a.kind !== "bars") {
@@ -975,7 +1054,7 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
     readings,
     boxes: [],
     agreed,
-    graph: axesBox(bottom, side, c.box, c.lying),
+    graph: c.box,
     told: toldBy(bottom, side),
   };
 }
@@ -1030,7 +1109,7 @@ function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
     rings.push({ row, col: 1, x: r.px / p.w, y: r.py / p.h });
     if (evenBars) {
       out.push(((r.high! - r.low!) / 2).toFixed(endDigits));
-      rings.push({ row, col: 2, x: r.px / p.w, y: r.highAt! / p.h }, { row, col: 2, x: r.px / p.w, y: r.lowAt! / p.h });
+      for (const at of [r.highAt, r.lowAt]) if (at !== undefined) rings.push({ row, col: 2, x: r.px / p.w, y: at / p.h });
     } else if (both) {
       out.push(put(r.low!, endDigits), put(r.high!, endDigits));
       rings.push({ row, col: 2, x: r.px / p.w, y: r.lowAt! / p.h }, { row, col: 3, x: r.px / p.w, y: r.highAt! / p.h });

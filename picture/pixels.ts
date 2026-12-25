@@ -87,6 +87,42 @@ export class Picture {
   }
 }
 
+/**
+ * How many of its pixels go to one pixel the graph was drawn with: 1 for a saved picture or a screenshot, 4 for a small one that somebody made
+ * four times larger. A picture made bigger is no finer than it was. Two ways to tell: columns that only repeat the one before them, in even
+ * steps, and strong edges that take many pixels to go from one colour to the other where print and strokes need one or two.
+ */
+export function grainOf(p: Picture): number {
+  const runs: number[] = [],
+    step = Math.max(1, Math.floor(p.h / 300));
+  let change = 0;
+  const moves = new Uint32Array(p.w);
+  for (let y = 0; y < p.h; y += step) {
+    let from = 0,
+      way = 0;
+    for (let x = 1; x < p.w; x++) {
+      const d = light(p.at(x, y)) - light(p.at(x - 1, y));
+      if (Math.abs(d) > 6) {
+        moves[x]!++;
+        change++;
+      }
+      const w = Math.abs(d) < 1.5 ? 0 : Math.sign(d);
+      if (w === way) continue;
+      if (way && Math.abs(light(p.at(x - 1, y)) - light(p.at(from, y))) > 110) runs.push(x - 1 - from);
+      [from, way] = [x - 1, w];
+    }
+  }
+  for (let k = 12; k >= 2; k--) {
+    const sums = new Array<number>(k).fill(0);
+    moves.forEach((n, x) => (sums[x % k]! += n));
+    if (change > 200 && Math.max(...sums) > change * 0.97) return k;
+  }
+  if (runs.length < 40) return 1;
+  // Print is all edges. Its sharpest quarter says how sharp the picture is: a plain picture's takes one pixel or two, and a JPEG's hardly more.
+  const sharp = runs.sort((a, b) => a - b)[Math.floor(runs.length * 0.25)]!;
+  return sharp <= 2 ? 1 : sharp / 1.6;
+}
+
 export type Blob = { l: number; t: number; r: number; b: number; n: number; x: number; y: number; at: number[] };
 /** The pieces of a mask that hang together (corners count), each with its box, its size and its middle. `weight` is how full of ink a pixel is. */
 export function blobs(mask: Uint8Array, w: number, h: number, weight?: Float32Array): Blob[] {

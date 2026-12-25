@@ -7,17 +7,20 @@ export type Bar = { set: number; l: number; r: number; t: number; b: number };
 /** Where one colour gives way to the next along a stretch of rows, or the middle of the outline drawn between them. */
 function edge(p: Picture, xs: number[], y: number, up: Rgb | null): number {
   const row = (r: number): Rgb => [0, 1, 2].map((k) => median(xs.map((x) => p.at(x, r)[k]!))) as Rgb,
-    from = Math.round(y) - 4,
-    rows = Array.from({ length: 9 }, (_, k) => row(from + k)),
+    end = Math.round(y) + 4;
+  // A thick outline can fill the first rows of the look. It starts where the outline does.
+  let from = end - 8;
+  if (!up) while (from > end - 14 && light(row(from)) < Math.min(light(row(from - 4)), light(row(end))) - 38) from--;
+  const rows = Array.from({ length: end - from + 1 }, (_, k) => row(from + k)),
     A = up ?? rows[0]!,
-    C = rows[8]!,
+    C = rows[rows.length - 1]!,
     u = C.map((v, i) => v - A[i]!),
     n = u.reduce((s, v) => s + v * v, 0) || 1;
   let sum = 0,
     at = 0,
     ink = 0;
   const dark = Math.min(light(A), light(C)) - 38;
-  rows.slice(1, 8).forEach((c, k) => {
+  rows.slice(1, -1).forEach((c, k) => {
     const s = Math.max(0, Math.min(1, u.reduce((q, v, i) => q + v * (c[i]! - A[i]!), 0) / n)),
       off = Math.hypot(...c.map((v, i) => v - A[i]! - s * u[i]!));
     sum += s;
@@ -27,7 +30,7 @@ function edge(p: Picture, xs: number[], y: number, up: Rgb | null): number {
     }
   });
   if (ink) return at / ink;
-  return from + 8 - sum;
+  return end - sum;
 }
 
 /** The colours of one bar's columns may be crossed by a thin error bar, so its edges are read from the columns where nothing crosses. */

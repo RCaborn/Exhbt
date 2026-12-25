@@ -7,6 +7,7 @@ export const WHY = {
   "two scales": "This graph has a second scale on its other side, and we can't be sure which marks belong to which.",
   "no sets": "We couldn't find the bars, lines or dots on this graph.",
   "too much": "There is more on this graph than we can read back with care.",
+  "too small": "The picture is too small to measure with care. A larger copy of the same graph would work.",
   "few ticks": "We need at least three numbers along the side of the graph to measure it.",
   "no axes": "We couldn't find a straight axis or grid line to measure from.",
   "side axis": "The numbers up the side don't line up with their marks, so we can't measure from them.",

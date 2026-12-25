@@ -48,7 +48,9 @@ export function answersTo(c: Rgb, words: string): number {
   if (/gr[ea]y|silver/.test(w)) return chroma(c) < 30 && l > 50 && l < 238 ? 1 + shade : 0;
   const own = Object.keys(HUES).filter((k) => new RegExp(`\\b${k}`).test(w));
   // Nearly black with a tinge of blue is the edge of a black outline, not a blue.
-  if (!own.length || chroma(c) < (l < 90 ? 45 : 24)) return 0;
+  // A pale fill has little colour in it, and "light" or "pale" says as much.
+  const least = l < 90 ? 45 : l > 200 && /\b(?:light|pale)/.test(w) ? 12 : 24;
+  if (!own.length || chroma(c) < least) return 0;
   const d = Math.min(...own.map((k) => Math.abs(((hue(c) - HUES[k]! + 540) % 360) - 180)));
   return Math.max(0, Math.min(1, 1.5 - d / 40)) * (1 + shade);
 }
