@@ -18,6 +18,7 @@ import { CASES5, CASES6, CASES7, RIGHT5, RIGHT6, RIGHT7 } from "./cases5";
 import { MORE_RIGHT4, RIGHT4, answer } from "./picks4";
 import { asShown } from "./shown";
 import { end, is } from "./ok";
+import { ANSWERS } from "./where";
 import { unseen } from "./title-seen";
 
 /* ---- this file's own sums ---- */
@@ -321,7 +322,7 @@ function page(name: string, m: Settled, o: Outcome) {
             (new RegExp(`for each ${text}`).test(t) && r.facts.some((x) => x.kind === "slope" && (x.step ?? 1) === v) ? "the step" : undefined) ??
             ((r.from.part ?? "").includes(text) ? "the source" : undefined) ??
             // How many of the rows are drawn is counted off the drawing.
-            (/chosen evenly/.test(t) &&
+            (/chosen evenly|counted, [\d,]+ drawn/.test(t) &&
             dots.some(
               (n) =>
                 v === n || (/of each set|Each set shows/.test(t) && v * (d!.cols.find((c) => c.name === r.by)?.levels?.length ?? r.y.length) === n),
@@ -369,8 +370,8 @@ function page(name: string, m: Settled, o: Outcome) {
   return open.length;
 }
 
-const A = JSON.parse(readFileSync(new URL("../../haiku/answers/try-1.json", import.meta.url), "utf8")) as Record<string, Pick>,
-  B = JSON.parse(readFileSync(new URL("../../tries/try2.json", import.meta.url), "utf8")) as Record<string, Pick>;
+const A = JSON.parse(readFileSync(ANSWERS[0], "utf8")) as Record<string, Pick>,
+  B = JSON.parse(readFileSync(ANSWERS[1], "utf8")) as Record<string, Pick>;
 let open = 0;
 for (const x of dirs()) {
   const nn = x.slice(0, 2),

@@ -452,7 +452,7 @@ export function draw(s: Scene, f: Form, g: Graph): void {
       s.write("groups", [{ text: low1.name, weight: low1.k === "b" ? "b" : "r" }], right, Math.min(foot - row - 2, ly), "end", { halo: true }),
     );
   }
-  let below = footAxis(
+  const below = footAxis(
     s,
     X,
     xA.ticks.filter((t) => t.v >= x0 - 1e-9 && t.v <= x1 + 1e-9),

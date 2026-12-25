@@ -3,7 +3,7 @@ import { formOf } from "../forms/all";
 import { figure } from "../draw/figure";
 import { fill } from "../draw/text";
 import { Graph } from "../draw/scene";
-import type { Checked } from "../recipe";
+import type { Checked } from "../draw";
 import { rowsOf } from "../forms/pyramid";
 import { step } from "../forms/pyramid-read";
 import * as Z from "./zo-pyramid";
@@ -65,16 +65,16 @@ for (const [k, c] of Object.entries(CASES)) {
 is(
   "trick: it is said that the minus signs were the spreadsheet's",
   !!all["trick"]?.recipe.notes?.some((n) => /below nothing/.test(n)),
-  all["trick"]?.recipe.notes,
+  all["trick"]?.recipe.notes?.join(" | "),
 );
 is(
   "town: uneven steps are told",
   !!all["town"]?.recipe.notes?.some((n) => /different lengths/.test(n)) && /Taller rows/.test(seen(all["town"]!)),
-  all["town"]?.recipe.notes,
+  all["town"]?.recipe.notes?.join(" | "),
 );
 is("shares: each side's own hundred is said", /its own side/.test(seen(all["shares"]!)), seen(all["shares"]!));
 is("valley: the earlier date is the line", /The line is 1981/.test(seen(all["valley"]!)), seen(all["valley"]!));
-is("isle: women stand on the left, as the file has them first", rows(all["isle"]!)[4]!.a === 31, rows(all["isle"]!)[4]);
+is("isle: women stand on the left, as the file has them first", rows(all["isle"]!)[4]!.a === 31, rows(all["isle"]!)[4]!.a);
 
 /* titles a student might write: 1 is true and stays, 0 is false and gives way */
 const TRY: Record<string, [string, 0 | 1][]> = {

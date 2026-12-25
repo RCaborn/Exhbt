@@ -46,7 +46,7 @@ const head = ["Volunteer", "Tape", "App"],
     line: "A change worth acting on is 5 cm.",
     title,
   });
-  is("a change of 5 has no line at 5 on the readings", !!g && !g.recipe.guide, g?.recipe.guide);
+  is("a change of 5 has no line at 5 on the readings", !!g && !g.recipe.guide, JSON.stringify(g?.recipe.guide));
   if (g) is("and the scale leaves its place empty no longer", !/acting on/.test(layout(g, 720, { id: "a" }).svg));
 }
 {
@@ -59,7 +59,7 @@ const head = ["Volunteer", "Tape", "App"],
     line: "The shelf has to be reached at 100 cm, and the limit is 100 cm.",
     title,
   });
-  is("a limit on the readings themselves has its line", !!g?.recipe.guide, g);
+  is("a limit on the readings themselves has its line", !!g?.recipe.guide, g?.recipe.title);
 }
 {
   const g = await draw({
@@ -76,6 +76,6 @@ const head = ["Volunteer", "Tape", "App"],
     line: "The limit is a change of 5 cm.",
     title: "Nobody passed a change of 5 cm",
   });
-  is("on a scale of changes it has its line", !!g?.recipe.guide, g?.recipe.misses);
+  is("on a scale of changes it has its line", !!g?.recipe.guide, g?.recipe.misses.join());
 }
 end();

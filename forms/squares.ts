@@ -31,7 +31,8 @@ function once<T>(f: (g: Graph) => T): (g: Graph) => T {
   };
 }
 
-export const per = (g: Graph): number => set(g, "per", 0);
+/** For every how many people. A map made of counts and people has no value of its own, so it is always one of these. */
+export const per = (g: Graph): number => Math.max(0, set(g, "per", 0)) || (g.col("v") ? 0 : 100_000);
 /** Every square, with its value worked out from its own cells: a count over the people who live there, or the number as it is. */
 export const squares = once((g: Graph): Sq[] => {
   const [X, Y, V, N, P] = ["x", "y", "v", "n", "people"].map((c) => (g.col(c) ? g.val(c) : [])) as (number | null)[][],
@@ -103,8 +104,8 @@ export type Fill =
   | { how: "lines"; /** Where each fifth of the places ends. */ ends: number[] }
   | { how: "size"; from: number; most: number };
 const PHONE = 340,
-  wide = (g: Graph) => set(g, "w", 8),
-  tall = (g: Graph) => set(g, "h", 8);
+  wide = (g: Graph) => Math.max(1, Math.min(60, set(g, "w", 8))),
+  tall = (g: Graph) => Math.max(1, Math.min(60, set(g, "h", 8)));
 const gapAt = (cell: number) => (cell >= 60 ? 7 : cell >= 34 ? 4 : cell >= 22 ? 3 : 2);
 /** How wide and how tall a square is where the map has so much room. */
 function cellAt(g: Graph, w: number, h: number, phone: boolean): { cw: number; ch: number; gap: number } {
@@ -535,6 +536,29 @@ export function tileSquares(s: Scene, form: Form, g: Graph): void {
     h = n * (cell + gap) - gap;
   s.h = H;
   answers(s, form, g, paint(s, g, { x: (s.w - w) / 2, y: (H - h) / 2, cw, ch: cell, gap }, true), [...darkOnes(g)]);
+}
+/** Under a tile: two parts of the map with what each came to, or the darkest place with its own number. */
+export function keySquares(g: Graph): ReturnType<NonNullable<Form["key"]>> {
+  const D = darkOnes(g),
+    K = known(g),
+    G = [...new Set(K.map((q) => q.group).filter(Boolean))],
+    said = (v: number, dp: number) => say(v, Math.min(dp, 1), unitOf(g)),
+    of = (n: string) => K.filter((q) => q.group === n);
+  if (G.length === 2) {
+    const F = factsSquares(g),
+      both = G.map((n) => ({ n, v: F.find((f) => f.key === `group:${n}`), dark: of(n).every((q) => D.has(q.i)) && D.size === of(n).length }));
+    if (both.every((b) => b.v))
+      return both
+        .sort((a, b) => b.v!.value - a.v!.value)
+        .map((b, _, L) => ({
+          ...(L.some((q) => q.dark) ? { shade: b.dark ? ("strong" as const) : ("soft" as const) } : {}),
+          name: b.n,
+          text: said(b.v!.value, b.v!.dp),
+        }));
+  }
+  return K.filter((q) => D.has(q.i))
+    .slice(0, D.size > 2 ? 0 : 2)
+    .map((q) => ({ shade: "strong" as const, name: q.name, text: told(g, q.v!) }));
 }
 /** "The City of London" in a sentence. */
 export const the = (n: string) =>

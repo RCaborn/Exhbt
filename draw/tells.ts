@@ -81,7 +81,7 @@ const STEP =
   "(?:second|minute|hour|day|night|morning|evening|weekend|week|fortnight|month|term|quarter|season|spring|summer|autumn|winter|year|decade|century|census|race|match|game|lap|round|session|lesson|stage|step|cycle|charge|wash|visit)";
 /** "Every month", "with each wall", "week by week": a step at a time, so what is compared is each step with the one before it. "Every dog barked less" and "less in every garden" are about dogs and gardens, and "every lap was slower with the pack on" holds two lines against each other lap by lap. */
 const STEPWISE = new RegExp(
-  `(?<!\\b(?:in|at|on|for|to|from|of|by|near|under|over) )\\b(?:(?:every|each) (?:\\d+ |few )?${STEP}s?(?! (?:was|were|is|are|had|has|took|takes|ran|came|stayed|needed|gave|used)\\b)|(?:every|each|with (?:every|each)) (?:extra|passing|added|further) [\\p{L}]+|with (?:every|each) (?!of\\b)[\\p{L}]+|${STEP} (?:by|after|on) ${STEP})\\b`,
+  `(?<!\\b(?:in|at|on|for|to|from|of|by|near|under|over) )\\b(?:(?:every|each) (?:\\d+ |few )?${STEP}s?(?![ ](?:was|were|is|are|had|has|took|takes|ran|came|stayed|needed|gave|used)\\b)|(?:every|each|with (?:every|each)) (?:extra|passing|added|further) [\\p{L}]+|with (?:every|each) (?!of\\b)[\\p{L}]+|${STEP} (?:by|after|on) ${STEP})\\b`,
   "iu",
 );
 /** "Every week was quieter than the last". */
@@ -284,7 +284,8 @@ export function stepsNamed(title: string, steps: readonly string[], axis: string
       range = /^(\d+) ?(?:-|to) ?(\d+)$/.exec(n),
       k = Number(n);
     if (own.some((w) => /^-?\d/.test(n) && at(`(?<![a-z0-9])${w}(?: (?:of|is|was)|s)? ?(?:= ?)?${esc(n)}(?![\\d.,]*\\d)`))) return [j];
-    if ((NOON.test(l) && at("\\b(?:noon|midday)\\b(?! and )") && !/\bafternoon\b/.test(l)) || (MIDNIGHT.test(l) && at("\\bmidnight\\b"))) return [j];
+    if ((NOON.test(l) && at("\\b(?:noon|midday)\\b(?![ ]and )") && !/\bafternoon\b/.test(l)) || (MIDNIGHT.test(l) && at("\\bmidnight\\b")))
+      return [j];
     if (
       range &&
       (at(`\\b(?:${ages ? "ages?|aged" : words.join("|") || "-"})s? ${range[1]} ?(?:-|to) ?${range[2]}(?!\\d)`) ||
@@ -339,8 +340,8 @@ export function topStep(title: string, measure: string, v: readonly (number | nu
   if (!SUPER.test(t)) return null;
   if (OTHER.test(t)) return -1;
   const ways = new Set<number>();
-  if (/\b(?:highest|peak(?:s|ed)?|most)\b(?! expensive)/i.test(t)) ways.add(1);
-  if (/\b(?:lowest|fewest|least)\b(?! expensive)/i.test(t)) ways.add(-1);
+  if (/\b(?:highest|peak(?:s|ed)?|most)\b(?![ ]expensive)/i.test(t)) ways.add(1);
+  if (/\b(?:lowest|fewest|least)\b(?![ ]expensive)/i.test(t)) ways.add(-1);
   if (!ways.size)
     for (const [high, low, of, not] of RANKED)
       if (of.test(measure) && !not?.test(measure)) {
@@ -433,7 +434,7 @@ export function shares(said: readonly { k: number; near: number }[], lines: read
 export const large = (k: number): boolean => k < 0.673 || k > 1.327;
 /** Numbers told against a start that is called 100, "Rent, 2015 = 100". Its nothing is no amount of anything, and 100 is where everybody starts. */
 export const indexed = (name: string, lines: readonly (readonly number[])[], unit = ""): boolean =>
-  /\bind(?:ex(?! finger)|exed|ices)\b|=\s?100\b/i.test(name) || (unit !== "%" && lines.length > 1 && lines.every((l) => l[0] === 100));
+  /\bind(?:ex(?![ ]finger)|exed|ices)\b|=\s?100\b/i.test(name) || (unit !== "%" && lines.length > 1 && lines.every((l) => l[0] === 100));
 /** Nothing on this scale is no amount of it: a temperature in °C, a year, a time of day, a pH. */
 export const noZero = (name: string, unit = ""): boolean =>
   /^°|°[CF]\b|^(?:deg(?:rees?)? ?)?[CF]$/.test(unit.trim()) ||

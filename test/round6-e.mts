@@ -247,7 +247,7 @@ const FRAMES = Array.from({ length: 60 }, (_, k) => k + 1).flatMap((i) => [...PH
     for (const w of PHONES) pages.push({ id: `buses ${i}`, q: named(g, w) });
   }
   const led = pages.filter(({ q }) => q.at === "pointer"),
-    bad = (f: (q: Extract<Named, { b: unknown }>) => boolean) => led.filter(({ q }) => "b" in q && f(q));
+    bad = (f: (q: Extract<Named, { b: unknown }>) => boolean) => led.filter(({ q }) => "b" in q && f(q as Extract<Named, { b: unknown }>));
   is("1: some of these names do need a pointer", led.length >= 20, tell(led));
   is("1 must: the pointer stands upright, which can only be followed one way", !bad((q) => q.lean > 3).length, tell(bad((q) => q.lean > 3)));
   is(

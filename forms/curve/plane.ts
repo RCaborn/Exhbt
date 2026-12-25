@@ -89,7 +89,7 @@ function lieOf(g: Graph): Lie {
     }
   }
   const field = fieldOf(eqOf(g)),
-    side = set(g, "side", 15),
+    side = Math.max(1, Math.min(60, set(g, "side", 15))),
     laid = laidOut(eqOf(g), bx, by1, ends, side);
   const nx = g.name("x"),
     ny = g.name("y"),

@@ -1,6 +1,7 @@
 import { Clear, clockOf, clockTicks, nameLines, LONG } from "./along";
 import { Graph } from "../draw/scene";
-import { PLOT_LIMITS, type Recipe } from "../recipe";
+import type { Recipe } from "../recipe";
+import { PLOT_LIMITS } from "../limits";
 import type { Col } from "../table";
 import { date, day, month, type DateShow } from "../draw/text";
 import { isGap, parseDay } from "../num";

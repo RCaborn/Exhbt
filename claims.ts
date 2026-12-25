@@ -229,7 +229,7 @@ const levelOf = (f: F, over: string) => f.conds.find((c) => c.col === over && c.
 /** The comparisons a marked fact takes part in: itself, or those with it on one side. */
 function comparisons(m: Settled, at: At): F[] {
   if (!at) return [];
-  const { v, f } = at;
+  const { f } = at;
   if (f.parts) return [f];
   return m.facts.filter((q) => q.parts && q.table === f.table && (q.parts[0] === f || q.parts[1] === f) && q.kind !== "ratio");
 }

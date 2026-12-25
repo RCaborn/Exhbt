@@ -248,7 +248,7 @@ export function thingsIn(measure: string): [string, string] | null {
     )
   )
     return null;
-  const one: Record<string, string> = { people: "person", children: "child", men: "man", women: "woman" },
+  const one: Record<string, string> = { people: "person", children: "child", men: "man", women: "woman", species: "species", series: "series" },
     last = w.split(" ").at(-1)!,
     s = one[last] ?? (/ies$/.test(last) ? last.replace(/ies$/, "y") : /(?:ch|sh|x|ss)es$/.test(last) ? last.slice(0, -2) : last.slice(0, -1));
   return [w.replace(/\S+$/, s), w];

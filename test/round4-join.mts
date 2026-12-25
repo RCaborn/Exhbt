@@ -4,14 +4,16 @@
  * of the 24 false ones through, so these were mended against and are no longer a fair test.
  */
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { choose, readAll, settle, type Settled } from "../index";
 import { figure } from "../draw/figure";
 import { fill } from "../draw/text";
 import { RecipeSchema, type Pick } from "../recipe";
 import { end, is } from "./ok";
+import { KEPT, TEN } from "./where";
 
 type Case = { id: string; kind: string; report: string; files: [string, string][]; answer: Partial<Pick>; wrong: string };
-const CASES = JSON.parse(readFileSync(new URL("./cases6.json", import.meta.url), "utf8")) as Case[];
+const CASES = JSON.parse(readFileSync(join(KEPT, "cases6.json"), "utf8")) as Case[];
 const load = async (files: [string, string][]) => settle(await readAll(files.map(([name, s]) => ({ name, bytes: new TextEncoder().encode(s) }))));
 const E: Pick = { form: "marks", table: "T1", x: "", y: [], by: "", mark: "", also: [], title: "", note: "", line: "", tested: "", names: [] };
 const draw = (m: Settled, q: Partial<Pick>) => {
@@ -191,11 +193,11 @@ const find = (id: string) => CASES.find((c) => c.id === id)!,
 }
 {
   const read = async (id: string) => {
-      const h = new URL(`./ten/${id}/`, import.meta.url),
+      const h = join(TEN, id),
         { readdirSync } = await import("node:fs");
-      return load(readdirSync(h).map((n) => [n, readFileSync(new URL(n, h), "utf8")]));
+      return load(readdirSync(h).map((n) => [n, readFileSync(join(h, n), "utf8")]));
     },
-    A = JSON.parse(readFileSync(new URL("./ten/answers.json", import.meta.url), "utf8"));
+    A = JSON.parse(readFileSync(join(TEN, "answers.json"), "utf8"));
   const q = draw(await read("before-and-after"), A["before-and-after"]);
   is("the workshop is marked where it ended, over the limit", JSON.stringify(q.big) === '["60 dB"]', q.big.join());
   const s = draw(await read("short-heading"), A["short-heading"]);
@@ -207,7 +209,7 @@ const find = (id: string) => CASES.find((c) => c.id === id)!,
 /* ---------- twenty-eight more, written after the first mending ---------- */
 // Unseen, sixteen of these gave 9 true titles kept and 5 false ones through, and the last twelve 7 and 2. They were mended against as well.
 type More = Case & { want?: string };
-const MORE = ["cases7", "cases8"].flatMap((n) => JSON.parse(readFileSync(new URL(`./${n}.json`, import.meta.url), "utf8")) as More[]);
+const MORE = ["cases7", "cases8"].flatMap((n) => JSON.parse(readFileSync(join(KEPT, `${n}.json`), "utf8")) as More[]);
 const with2 = async (id: string) => {
   const c = MORE.find((q) => q.id === id)!,
     m = await load([...c.files, ["report.md", c.report]]),

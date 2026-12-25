@@ -1893,7 +1893,7 @@ const strongOf = (g: Graph): number[] => {
 };
 const leadOf = (g: Graph): number[] => {
   const C = curvesOf(g);
-  if (C.length === 1) return [C[0]!.k];
+  if (C.length < 2) return C.map((c) => c.k);
   const held = castOf(g);
   if (held) return [held.first, held.second];
   const rows = dark(g),

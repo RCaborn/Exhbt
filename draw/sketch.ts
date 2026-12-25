@@ -1,4 +1,5 @@
-import { PLOT_LIMITS, type Recipe } from "../recipe";
+import type { Recipe } from "../recipe";
+import { PLOT_LIMITS } from "../limits";
 import { layout, rowsOf, thin, type Checked } from "./index";
 import { shapePath } from "./marks";
 import { Graph } from "./scene";

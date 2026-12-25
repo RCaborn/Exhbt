@@ -1,4 +1,5 @@
-import { PLOT_LIMITS, type ColumnType, type Source } from "./recipe";
+import type { ColumnType, Source } from "./recipe";
+import { PLOT_LIMITS } from "./limits";
 import type { RawTable } from "./read";
 import {
   cellNumber,

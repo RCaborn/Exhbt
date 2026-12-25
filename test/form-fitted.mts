@@ -83,7 +83,7 @@ if (!only)
   }
 /* an answer that copied the averages, or the numbers read off the fit, is drawn as the fit; one about something else is left alone */
 if (!only) {
-  const paper = (m: Material): Paper => ({ m, hay: {} as Paper["hay"] }),
+  const paper = (m: Material): Paper => ({ m, hay: {} }) as unknown as Paper,
     rows = (kind: string, cells: [string, number, number][]): Copied =>
       ({
         kind,

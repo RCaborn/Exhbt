@@ -43,7 +43,7 @@ const finger = (g: Checked | null | undefined, w = 720) => {
 const hidden = (g: Checked | null | undefined) => (g ? table1(g) : "no graph"),
   pressed = (g: Checked | null | undefined) => (g ? press(g).join(" | ") : "no graph");
 const values = (g: Checked | null | undefined): number[] =>
-  (g?.data?.cols ?? []).filter((c) => c.type === "number").flatMap((c) => c.v.map((v: any) => (v === null ? NaN : v / 10 ** ((c as any).dp ?? 0))));
+  (g?.data?.cols ?? []).filter((c) => c.type === "number").flatMap((c) => c.v!.map((v: any) => (v === null ? NaN : v / 10 ** ((c as any).dp ?? 0))));
 /** Where a number would stand across the picture, from two that are drawn on it: 0 is its left edge and 1 its right. */
 const stands = (g: Checked | null | undefined, at: number): number => {
   if (!g) return NaN;

@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { KEPT } from "./where";
 import type { Settled } from "../index";
 import { plainName } from "../num";
 
@@ -8,7 +10,7 @@ import { plainName } from "../num";
  * shown.json holds, for each known sample, what F1 to F60 and S1 to S59 stood for when both tries were made.
  */
 type Shown = Record<string, { F: Record<string, string>; S: Record<string, string> }>;
-const WAS = JSON.parse(readFileSync(new URL("./shown.json", import.meta.url), "utf8")) as Shown;
+const WAS = JSON.parse(readFileSync(join(KEPT, "shown.json"), "utf8")) as Shown;
 export function asShown<T>(nn: string, m: Settled, pick: T): T {
   const was = WAS[nn];
   if (!was) return pick;

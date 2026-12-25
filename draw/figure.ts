@@ -1,5 +1,5 @@
 import { counts, drawn, layout, markSaid, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
-import { PLOT_LIMITS } from "../recipe";
+import { PLOT_LIMITS } from "../limits";
 import { countAlone, counted } from "./counted";
 import { cap } from "./kit";
 import { isSided } from "./sided";

@@ -198,8 +198,10 @@ export class Room {
   }
   under(b: Box): number {
     let n = 0;
-    for (let j = Math.floor(b.y / 8); j <= Math.floor((b.y + b.h) / 8); j++)
-      for (let i = Math.floor(b.x / 8); i <= Math.floor((b.x + b.w) / 8); i++) n += this.grid.get(j * 1000 + i) ?? 0;
+    const x1 = Math.min(b.x + b.w, this.w + 400),
+      y1 = Math.min(b.y + b.h, this.h + 400);
+    for (let j = Math.floor(Math.max(-400, b.y) / 8); j <= Math.floor(y1 / 8); j++)
+      for (let i = Math.floor(Math.max(-400, b.x) / 8); i <= Math.floor(x1 / 8); i++) n += this.grid.get(j * 1000 + i) ?? 0;
     return n;
   }
   /** Words on one row keep further apart sideways than one over the other, or two of them would read as one line. `own` is the number they stand beside and belong to. */
@@ -301,8 +303,10 @@ export class Room {
             dy = to.y - from[1],
             long = Math.hypot(dx, dy),
             end: [number, number] = [to.x - (dx / (long || 1)) * to.r, to.y - (dy / (long || 1)) * to.r];
-          const drawn = long - to.r,
-            led = !!o.off && drawn > 9,
+          const drawn = long - to.r;
+          // A mark far outside the picture (a map sent with a width below nothing) is nowhere a line could go, and walking there would never end.
+          if (!(drawn <= this.w + this.h)) continue;
+          const led = !!o.off && drawn > 9,
             air = led ? RULE : 4;
           let c =
             own +

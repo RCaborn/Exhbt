@@ -1,7 +1,6 @@
 /** The answer held to the source: true answers pass whole, and one made wrong on purpose is caught, whichever way it is wrong. */
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { again5 } from "../again5";
 import { copied, type Read } from "../copied";
 import { paperOf, type Paper } from "../paper";
@@ -15,11 +14,9 @@ import { MESSY, type Ans } from "./messy";
 import { MESSY2 } from "./messy2";
 import { FALSE48, NAMES48, type Named } from "./names48";
 import { is, end } from "./ok";
+import { KEPT, SETS } from "./where";
 
-const here = dirname(fileURLToPath(import.meta.url)),
-  night = join(here, "../../.."),
-  SETS = ["graphs/samples", "fresh/samples", "fresh2/samples", "fresh3/samples"].map((d) => join(night, d));
-const HAIKU: Record<string, Ans> = JSON.parse(readFileSync(join(here, "haiku48.json"), "utf8"));
+const HAIKU: Record<string, Ans> = JSON.parse(readFileSync(join(KEPT, "haiku48.json"), "utf8"));
 const size = (s: string) => s.split(/\s+/).filter(Boolean).length,
   val = (v: string) => cellNumbers(v)[0]?.v ?? written(v)[0]?.v ?? NaN,
   near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -423,7 +420,7 @@ const ASKED: Record<string, RegExp> = {
     "45": /You gave one group/, // one share, and nothing to compare it with
   },
   NONE = ["09", "42", "66"]; // no number proves it, or a long file's view was asked for
-const before: Record<string, Ans> = JSON.parse(readFileSync(join(here, "haiku48a.json"), "utf8"));
+const before: Record<string, Ans> = JSON.parse(readFileSync(join(KEPT, "haiku48a.json"), "utf8"));
 let passed = 0;
 for (const p of all) {
   if (p.ours) continue;

@@ -1,8 +1,10 @@
-/** Eleven small made-up projects (test/files, written by make1.py to make3.py) and a few lines of prose. Each was got wrong once. */
+/** Eleven small made-up projects and a few lines of prose. Each was got wrong once. */
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { choose, readAll, settle, TITLE_ASK, type Outcome } from "../index";
 import { is, end } from "./ok";
-const at = (f: string) => new Uint8Array(readFileSync(new URL(`files/${f}`, import.meta.url)));
+import { SMALL } from "./where";
+const at = (f: string) => new Uint8Array(readFileSync(join(SMALL, f)));
 const say = (o: Outcome) => {
   const r = o.graph?.recipe;
   return r ? r.title.replace(/\{([FS]\d+)\}/g, (_, i) => [...r.facts, ...r.stated].find((q) => q.id === i)?.text ?? "??") : "";

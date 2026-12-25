@@ -410,7 +410,9 @@ export function withUnit(text: string, unit?: string): string {
       .replace(/(m|k|bn)$/, "")}${unit.slice(1)}`;
   if (unit === "£/hr") return `${text.startsWith(MINUS) ? MINUS + "£" + text.slice(1) : "£" + text} an hour`;
   if (unit === "%" || unit === "°" || unit === "p" || (SIZES[unit] && unit !== "K")) return text + (unit === "k" ? "K" : unit);
-  return `${text} ${prettyUnit(unit)}`;
+  // "1 second", where the unit is a word.
+  const u = prettyUnit(unit);
+  return `${text} ${text === "1" && /^[a-z]{3,}[^su]s$/.test(u) ? u.slice(0, -1) : u}`;
 }
 /** Enough decimals for three figures, never more than the file's own plus one. */
 export function sensibleDp(v: number, own: number): number {

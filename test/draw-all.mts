@@ -13,7 +13,6 @@ for (const d of dirs()) {
   is(`${d}: the card fits`, cardText(m).length <= PLOT_LIMITS.cardChars);
   is(`${d}: the recipe parses`, RecipeSchema.safeParse(g.recipe).success);
   if (g.data) is(`${d}: the rows parse`, PlotDataSchema.safeParse(g.data).success);
-  const bytes = JSON.stringify(g.recipe).length + JSON.stringify(g.data ?? "").length;
   for (const w of [320, 640, 1000]) {
     let svg = "";
     try {
@@ -22,8 +21,6 @@ for (const d of dirs()) {
       svg = String(e);
     }
     is(`${d}: draws at ${w}`, svg.includes("<svg") && !/NaN|undefined|Infinity/.test(svg), svg.slice(0, 200));
-    if (w === 640)
-      console.log(`     ${d}: ${g.recipe.form}, recipe and rows ${(bytes / 1000).toFixed(1)} KB, drawing ${(svg.length / 1000).toFixed(0)} KB`);
   }
 }
 end();

@@ -197,11 +197,13 @@ const singular = (h: string): string => {
   const w = low(squash(h.replace(/_/g, " ")));
   return /^(?:name|title|what|what happened|description|details?|entry|item|label|text)$/i.test(w) || w.split(" ").length > 2
     ? "event"
-    : /ies$/.test(w)
-      ? `${w.slice(0, -3)}y`
-      : /[^s]s$/.test(w)
-        ? w.slice(0, -1)
-        : w;
+    : /(?:species|series)$/.test(w)
+      ? w
+      : /ies$/.test(w)
+        ? `${w.slice(0, -3)}y`
+        : /[^s]s$/.test(w)
+          ? w.slice(0, -1)
+          : w;
 };
 /** "Act" keeps its capital where the write-up gives it one. */
 const cased = (w: string, m: Material): string => {
@@ -749,10 +751,29 @@ export const events: Form = {
     return out;
   },
   draw,
+  key(g) {
+    const E = eventsOf(g),
+      F = focus(g, E),
+      when = saidOf(E),
+      hot = E.filter((e) => F.hot.has(e.k)),
+      a = hot[0],
+      b = hot.at(-1);
+    if (F.gap) return [{ name: `${when(F.gap.a)} to ${when(F.gap.b)}`, shade: "strong" }];
+    return [
+      ...(!a || hot.length === E.length
+        ? []
+        : hot.length < 3
+          ? hot.slice(0, two(g) ? 1 : 2).map((e) => ({ shade: "strong" as const, name: e.what, text: when(e) }))
+          : [{ shade: "strong" as const, name: when(a) === when(b!) ? when(a) : `${when(a)} to ${when(b!)}` }]),
+      ...(two(g) ? [{ name: "", text: `Above the line: ${low(sideName(g, 1))}. Below: ${low(sideName(g, 0))}.` }] : []),
+    ];
+  },
   tile(s, g) {
     const E = eventsOf(g),
       F = focus(g, E),
-      H = s.tall ?? s.w * 0.75,
+      // Its first and last dates stand under it where it may have words.
+      ends = s.words && E.length > 1 ? saidOf(E) : null,
+      H = (s.tall ?? s.w * 0.75) - (ends ? s.tag * LEAD : 0),
       pair = two(g),
       n = E.length,
       rad = Math.max(1.8, Math.min(6.5, s.w / (n > 40 ? 90 : 46))),
@@ -764,6 +785,10 @@ export const events: Form = {
       P: Record<"soft" | "strong", [number, number][]> = { soft: [], strong: [] };
     s.h = H;
     s.line("ground", `M${r1(l - rad)} ${r1(mid)}H${r1(s.w - l + rad)}`, "gx-axis");
+    if (ends) {
+      s.write("ground", [{ text: ends(E[0]!), tone: "muted", tick: true }], 0, H, "start");
+      s.write("ground", [{ text: ends(E.at(-1)!), tone: "muted", tick: true }], s.w - EDGE, H, "end");
+    }
     // Many of them pile on the line, as they do in the large drawing.
     if (n > NAMED) {
       let R = Math.min(5, s.w / 70),

@@ -8,7 +8,7 @@ import { datesOf, dateTicks, scale, ticks, undated } from "./scale";
 import { LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { conditions, match, stretch } from "./slice";
 import { cell, dateShow, lettered, lineIs, number, places, unit, wrap, type Weight } from "./text";
-import { PLOT_LIMITS } from "../recipe";
+import { PLOT_LIMITS } from "../limits";
 
 /** `shares`: a share for each group, always with what it is a share of. Forty or fewer cases are drawn one by one. */
 type Cell = { x: number; k: number; a: number; b: number; i: number };

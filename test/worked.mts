@@ -51,7 +51,7 @@ const moved = (
   ks: [number, number],
   heads: [string, string],
   word: string,
-  use: (v: number[]) => number,
+  middle: (v: number[]) => number,
 ): [string, Cells, string, number] => {
   const r = chance(seed),
     rows: Cells = [[by, `${heads[0]} (${unit})`, `${heads[1]} (${unit})`]];
@@ -68,7 +68,7 @@ const moved = (
   return [
     `${thing}.csv`,
     rows,
-    `# ${thing}\n\nEach was measured twice. I worked out the percentage ${word} for each one.\n\nThe ${use === median ? "median" : "mean"} ${word} was ${use(of(a)).toFixed(1)}% for ${a} and ${use(of(b)).toFixed(1)}% for ${b}.\n`,
+    `# ${thing}\n\nEach was measured twice. I worked out the percentage ${word} for each one.\n\nThe ${middle === median ? "median" : "mean"} ${word} was ${middle(of(a)).toFixed(1)}% for ${a} and ${middle(of(b)).toFixed(1)}% for ${b}.\n`,
     of(b)[0]!,
   ];
 };
@@ -216,13 +216,13 @@ for (const [n, to] of [
 }
 
 /* Which average: the one the write-up's numbers are. */
-const skewed = (seed: number, name: string, a: string, b: string, use: (v: number[]) => number, dp: number, words = ""): [string, Cells, string] => {
+const skewed = (seed: number, name: string, a: string, b: string, middle: (v: number[]) => number, dp: number, words = ""): [string, Cells, string] => {
   const r = chance(seed),
     rows: Cells = [["Group", "Step", name]];
   for (let i = 0; i < 80; i++)
     rows.push([i % 2 ? a : b, 1 + ((i >> 1) % 4), Math.round(10 * (5 + (i % 2 ? 8 : 3) * r() ** 3 * 4 + ((i >> 1) % 4))) / 10]);
   const of = (g: string, s: number) =>
-    use(
+    middle(
       rows
         .slice(1)
         .filter((q) => q[0] === g && q[1] === s)

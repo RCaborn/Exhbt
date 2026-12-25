@@ -614,8 +614,10 @@ function draw(s: Scene, g: Graph): void {
   };
   for (const c of want)
     if (c.name && !(joined(g) && c.by === 0))
-      label(c, true) ??
-        s.callout("finding", [[{ text: c.name, weight: "b" }]], { x: p.x(c.x), y: p.y(c.y), r: rad + 1.5 }, within, { far: 90, close: true });
+      void (
+        label(c, true) ??
+        s.callout("finding", [[{ text: c.name, weight: "b" }]], { x: p.x(c.x), y: p.y(c.y), r: rad + 1.5 }, within, { far: 90, close: true })
+      );
   if (grouped(g) && C.length <= 200)
     for (const c of C) {
       const m = all(g).mid[c.by];

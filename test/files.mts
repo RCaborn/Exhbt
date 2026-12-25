@@ -1,16 +1,15 @@
 /** Files made by the programs students use, in test/files, read back: Office charts and slides, SPSS, Stata, R, MATLAB, old Excel, OpenDocument and JSON. Then the same files cut short and lied about. */
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import JSZip from "jszip";
 import { readAll } from "../read-all";
 import { readFile, type RawTable, type ReadFile } from "../read";
 import { end, is as check } from "./ok";
+import { SMALL } from "./where";
 
-const HERE = join(dirname(fileURLToPath(import.meta.url)), "files");
 const is = (what: string, good: boolean, got?: unknown) =>
   check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 900));
-const raw = (name: string): Uint8Array<ArrayBuffer> => new Uint8Array(readFileSync(join(HERE, name))),
+const raw = (name: string): Uint8Array<ArrayBuffer> => new Uint8Array(readFileSync(join(SMALL, name))),
   read = (name: string, bytes: Uint8Array = raw(name)): Promise<ReadFile> => readFile({ name, bytes });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b),
   part = (r: ReadFile, p: string) => r.tables.find((t) => t.from.part === p),

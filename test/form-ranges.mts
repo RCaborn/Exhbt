@@ -85,7 +85,10 @@ is(
   "26% is worked out from 0.74",
   all.review!.g!.recipe.facts.some((f) => f.key === "pct:All 6 trials"),
 );
-is("which way is more is on the picture", /less likely/.test(seen(all.groups!.g!)) && /higher/.test(seen(all.stata!.g!)));
+is(
+  "which way is more is on the picture",
+  /lower odds/.test(seen(all.groups!.g!)) && !/likely/.test(seen(all.groups!.g!)) && /higher/.test(seen(all.stata!.g!)),
+);
 
 /* words a picture can't bear */
 const say = (k: string, t: string, strong: string[] = []) => {

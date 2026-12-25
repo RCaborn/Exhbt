@@ -2,7 +2,7 @@ import { cellNumber, has, kept, squash } from "./kit";
 import { headingUnit, isUnit, monthOf, normaliseUnit, parseDay, plainName } from "../num";
 import { captionUnit } from "../units";
 import { written } from "../written";
-import { READ_LIMITS } from "../recipe";
+import { READ_LIMITS } from "../limits";
 import type { Col } from "../table";
 import type { Material, Table } from "./types";
 

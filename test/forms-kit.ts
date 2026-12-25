@@ -11,6 +11,7 @@ import { sketch } from "../draw/sketch";
 import { fill } from "../draw/text";
 import { formOf, read } from "../forms/all";
 import { Ties } from "../forms/kit";
+import { lineOf, namedFacts } from "../forms/names";
 import { PLOT_LIMITS, PlotDataSchema, RecipeSchema } from "../recipe";
 import { recounted } from "../recount";
 import { readAll, type Material } from "../read-all";
@@ -20,6 +21,7 @@ import { covered, faults, smudged, wordsOf } from "./clear";
 import { LOOKS } from "./looks";
 import { is } from "./ok";
 import { guess } from "../draw/text";
+import { kept } from "./kept";
 
 const plain = (h: string) =>
     h
@@ -71,6 +73,7 @@ export function keeps(name: string, g: Checked | null | undefined, o: Keep = {})
   say("data holds", d.success, d.success ? "" : JSON.stringify(d.error.issues[0]));
   drawings(say, g);
   numbers(say, g);
+  kept(say, g);
   const G = read(g);
   const n = Math.max(inView(g), inView(g, 340));
   say(`words in view are ${PLOT_LIMITS.seenWords} at most`, n <= PLOT_LIMITS.seenWords, `${n}: ${seen(g)}`);
@@ -106,6 +109,16 @@ export function keeps(name: string, g: Checked | null | undefined, o: Keep = {})
       }
       say(`emptied of its ${c.name} it still holds`, !broke, broke);
     }
+  // A server keeps 12,000 characters of a graph without its rows (RECIPE_LIMITS in the site), and refuses one that holds more.
+  const { data: _rows, sketch: _tile, ...bare } = g.recipe as Checked["recipe"] & { sketch?: unknown },
+    long = JSON.stringify(bare).length;
+  say("is no longer than a server keeps", long < 12_000, `${long} characters`);
+  // What an editor calls each number: a line of its own for every one, with nothing left unfilled and never the words kept for a search.
+  const F = namedFacts(read(g)),
+    odd = F.find(
+      (v) => lineOf(g.recipe.form, v.key, String(g.recipe.set?.kind ?? "")) === undefined || !v.name || /undefined|NaN|[{}|]/.test(v.name),
+    );
+  say("names every number it gives", !odd, odd && `${odd.key} is "${odd.name}"`);
   // The first cell whose change reaches the words: a number of the title's, or whatever makes the title untrue.
   const cells = o.edit
       ? [o.edit]
@@ -129,6 +142,7 @@ export function keeps(name: string, g: Checked | null | undefined, o: Keep = {})
     say("edit leaves a recipe that holds", R.success, R.success ? "" : JSON.stringify(R.error.issues[0]));
     drawings((w, ok, more) => say(`edit: ${w}`, ok, more), after, [340, 720], 1);
     numbers((w, ok, more) => say(`edit: ${w}`, ok, more), after);
+    kept((w, ok, more) => say(`edit: ${w}`, ok, more), after);
   }
 }
 /** The same graph with every number of one part taken out, which a person can do in the editor. Nothing may break. */

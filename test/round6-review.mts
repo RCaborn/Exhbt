@@ -50,7 +50,7 @@ const all = [
   more5,
   cells,
   first,
-].flatMap((m) => (Array.isArray(m) ? m : (m as unknown as { default: Case[] }).default)) as Case[];
+].flatMap((m) => (Array.isArray(m) ? m : (m as unknown as { default: Case[] }).default) as Case[]) as Case[];
 type Pic = { g: Checked; title: string; on: string[]; scale: string[]; under: string; press: string[]; each: string; dark: string[]; html: string };
 const pics = new Map<string, Pic>(),
   shows = new Map<string, string>(),

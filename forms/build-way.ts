@@ -104,6 +104,23 @@ const steps = (g: Graph) => rowsOf(g).filter((r) => r.role === "step"),
 const mid = (g: Graph, t: string): string => (set(g, "small", [] as string[]).includes(t) ? low(t) : inside(t));
 /** A total, in the unit of the levels. */
 const tot = (g: Graph, v: number): string => say(v, dpOf(g), set<string>(g, "level", "") || unitOf(g));
+/**
+ * What the two columns of a table of two states are called. "Budgeted profit" is true of the last row alone: over sales and wages it is "Budgeted". With nothing left
+ * of a name once the thing is out of it, the columns are what came before and after.
+ */
+export function heads(from: string, to: string, what: string): [string, string] {
+  const bare = (t: string): string => {
+      const w = what && what !== "the total" ? what : "",
+        out = squash(
+          w ? t.replace(new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"), " ") : (/^(\S+) (in|at|on) (.+)$/i.exec(t)?.[3] ?? ""),
+        )
+          .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "")
+          .replace(/^(?:the|in|at|for|of)\s+/i, "");
+      return cap(out);
+    },
+    [a, b] = [bare(from), bare(to)];
+  return a && b && a.toLowerCase() !== b.toLowerCase() ? [a, b] : ["Before", "After"];
+}
 const signed = (g: Graph, v: number, dp = dpOf(g)): string => (v > 0 ? `+${say(v, dp, unitOf(g))}` : say(v, dp, unitOf(g))),
   size = (g: Graph, v: number) => say(Math.abs(v), dpOf(g), unitOf(g));
 /** The steps a title is about. It can name three or more, where the recipe keeps two. */
@@ -220,6 +237,7 @@ export function build(f: Form, w: Way, t: Table, told: Told, text: string): Made
             ...(w.steps.some((s) => s.stop) ? [made("stop", [0, ...w.steps.map((s) => (s.stop ? 1 : 0)), 0])] : []),
           ],
         };
+  const [was, is] = heads(w.from, w.to, w.what);
   const also = names.filter((n) => told.strong.some((s) => squash(s).toLowerCase() === n.toLowerCase()) || about(names, told.title).includes(n)),
     measure = squash(told.measure || `${w.what ? `Effect on ${w.what}` : "What each step came to"}`).split(/[;.]/)[0]!,
     row = told.rowIs || "step";
@@ -234,8 +252,8 @@ export function build(f: Form, w: Way, t: Table, told: Told, text: string): Made
         name: cap(row),
         total: "Total",
         v: measure,
-        before: w.from,
-        after: w.to,
+        before: was,
+        after: is,
         way: "Adds or takes away",
         stop: "A total on the way",
         row,
@@ -811,22 +829,32 @@ export function table(g: Graph): Sheet {
     B = bars(g, MOST),
     fold = B.find((b) => b.fold),
     L = run(g, B),
-    heads = [g.name("name") || "Step", ...(two ? [set(g, "from", "Before"), set(g, "to", "After")] : []), "Added or taken away"],
+    // Steps and totals share the last column where it is the only one, so its heading has to be true of both.
+    cols = [
+      g.name("name") || "Step",
+      ...(two
+        ? [...heads(set(g, "from", ""), set(g, "to", ""), thing(g)), "Added or taken away"]
+        : ["Amount, with a sign where it was added or taken away"]),
+    ],
     a = first(g),
     b = last(g),
     blank = two ? ["", ""] : [];
-  if (!a || !b) return { heads, rows: [[...heads.map(() => "")]] };
+  if (!a || !b) return { heads: cols, rows: [[...cols.map(() => "")]] };
   return {
-    heads,
+    heads: cols,
     rows: [
-      [a.name, ...blank, tot(g, a.v)],
+      ...(two ? [] : [[a.name, tot(g, a.v)]]),
       ...rowsOf(g)
         .filter((r) => r.role === "step" || r.role === "stop")
         .map((r) => [r.name, ...(two ? [un(r.x), un(r.y)] : []), r.role === "stop" ? un(r.v) : r.v ? signed(g, r.v) : "No change"]),
       ...(fold ? [[fold.name, ...blank, signed(g, fold.v)]] : []),
       ...(L.length ? [[`${cap(list(L.map((r) => mid(g, r.name))))} together`, ...blank, signed(g, L.at(-1)!.to - L[0]!.from)]] : []),
-      [b.name, ...blank, tot(g, b.v)],
-      ["In all", ...blank, signed(g, b.v - a.v)],
+      ...(two
+        ? [[cap(thing(g) || "the total"), tot(g, a.v), tot(g, b.v), signed(g, b.v - a.v)]]
+        : [
+            [b.name, tot(g, b.v)],
+            ["The whole change", signed(g, b.v - a.v)],
+          ]),
     ],
   };
 }
@@ -932,6 +960,18 @@ export function means(g: Graph, a: Around): Fault[] {
       {
         rule: "M11",
         what: `the title says ${inside(L[0]!.name)} ${took ? "took away" : "added"} and it ${took ? "added" : "took away"} ${un(Math.abs(L[0]!.v))}`,
+      },
+    ];
+  // "Food sales and wages cost the most": both of them have to have gone that way.
+  const odd =
+    took !== gave && L.length === 2 && new RegExp(`^[^,;]*\\band\\b[^,;]*${(took ? LOST : WON).source}`, "i").test(t)
+      ? L.find((r) => (took ? r.v > 0 : r.v < 0))
+      : undefined;
+  if (odd)
+    return [
+      {
+        rule: "M11",
+        what: `the title says ${inside(odd.name)} ${took ? "took away" : "added"} and it ${took ? "added" : "took away"} ${un(Math.abs(odd.v))}`,
       },
     ];
   if (MOST_OF.test(t) && !/\b(?:second|third|not|than most|almost)\b/i.test(t) && L.length === 1) {

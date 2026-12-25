@@ -1,7 +1,6 @@
 /** The copied rows as a graph: what is drawn is those rows and nothing else, and its words are true of it. */
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { again5 } from "../again5";
 import { copied, type Read } from "../copied";
 import { othersOf } from "../denies";
@@ -22,13 +21,11 @@ import { file } from "./book";
 import { MESSY, type Ans, type Case } from "./messy";
 import { MESSY2 } from "./messy2";
 import { is, end } from "./ok";
+import { KEPT, SETS } from "./where";
 import { TITLES } from "./titles48";
 import { TITLES72 } from "./titles72";
 
-const here = dirname(fileURLToPath(import.meta.url)),
-  night = join(here, "../../.."),
-  SETS = ["graphs/samples", "fresh/samples", "fresh2/samples", "fresh3/samples"].map((d) => join(night, d));
-const HAIKU: Record<string, Ans> = JSON.parse(readFileSync(join(here, "haiku48.json"), "utf8")),
+const HAIKU: Record<string, Ans> = JSON.parse(readFileSync(join(KEPT, "haiku48.json"), "utf8")),
   count = (s: string) => s.split(/\s+/).filter(Boolean).length,
   squash = (s: string) => s.replace(/\s+/g, " ").trim();
 type One = { id: string; a: Ans; paper: Paper; read: Read; c?: Case; k?: number };

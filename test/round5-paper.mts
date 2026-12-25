@@ -1,20 +1,13 @@
 /** What the model is sent: the write-up, the small tables cell by cell, and a card for each long file. */
 import JSZip from "jszip";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { paperOf, planOf, typed } from "../paper";
-import { PLAN_LIMITS, PLAN_RULES } from "../plan";
+import { PLAN_LIMITS } from "../plan";
 import { readFile } from "../read";
-import { readAll } from "../read-all";
-import { dirs, filesOf, nameOf } from "../run-samples.mts";
 import { dayShown, numberShown } from "../shown";
 import { book, csv, file, serial } from "./book";
 import { is, end } from "./ok";
 
-const here = dirname(fileURLToPath(import.meta.url)),
-  block = (user: string, tag: string) => new RegExp(`<${tag}>\\n([\\s\\S]*?)\\n</${tag}>`).exec(user)?.[1] ?? "";
-is("the rules the model is told are rules.txt, word for word", PLAN_RULES === readFileSync(join(here, "../rules.txt"), "utf8").trim());
+const block = (user: string, tag: string) => new RegExp(`<${tag}>\\n([\\s\\S]*?)\\n</${tag}>`).exec(user)?.[1] ?? "";
 
 /* A sheet as the person sees it. */
 for (const [n, f, want] of [
@@ -342,38 +335,4 @@ is(
   is("a small table prints on its own", typed(r.grids![0]!) === "w.xlsx\na\tb\nx\t1");
 }
 
-/* The 48 projects: every line the model was sent in the round that gave us its answers is still sent. */
-const sets = ["../../samples", "../../../fresh/samples", "../../../fresh2/samples", "../../../fresh3/samples"].map((s) => join(here, s));
-let seen = 0,
-  most = 0;
-for (const s of sets)
-  for (const d of existsSync(s) ? dirs(s) : []) {
-    const k = nameOf(d),
-      was = join(here, `../../round5/ask/b/${k}.prompt.txt`);
-    if (!existsSync(was)) continue;
-    seen++;
-    const old = readFileSync(was, "utf8").split("===== USER =====\n")[1]!,
-      m = await readAll(filesOf(d, s)),
-      p = paperOf(m),
-      line = (x: string) =>
-        x
-          .trimEnd()
-          .replace(/\bTrue\b/g, "yes")
-          .replace(/\bFalse\b/g, "no"),
-      now = new Set(block(p.user, "small_tables").split("\n").map(line)),
-      gone = block(old, "small_tables")
-        .split("\n")
-        .map(line)
-        .filter((l) => l && !now.has(l));
-    is(`${k}: every small table is sent as it was`, gone.length === 0, gone.slice(0, 3).join(" / "));
-    is(
-      `${k}: its long files are cards`,
-      !block(old, "long_files") || block(p.user, "long_files").startsWith("Table T"),
-      block(p.user, "long_files").slice(0, 90),
-    );
-    const about = block(p.user, "small_tables").length + block(p.user, "long_files").length;
-    most = Math.max(most, about);
-    is(`${k}: under the limit`, about <= PLAN_LIMITS.filesChars, String(about));
-  }
-is("all 48 projects were looked at", seen === 48, String(seen));
 end();

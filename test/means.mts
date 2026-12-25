@@ -9,16 +9,10 @@ import type { Checked } from "../draw";
 import type { Copied } from "../plan";
 import { mend } from "../mend";
 import { twice } from "../twice";
+import { is as check, end } from "./ok";
 
-let ok = 0,
-  bad = 0;
-const is = (what: string, got: unknown, want: unknown) => {
-  if (JSON.stringify(got) === JSON.stringify(want)) ok++;
-  else {
-    bad++;
-    console.log(`FAIL ${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
-  }
-};
+const is = (what: string, got: unknown, want: unknown) =>
+  check(what, JSON.stringify(got) === JSON.stringify(want), `${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
 const cell = (v: number) => ({ v, dp: 0, text: String(v) });
 const pair = (a: string, b: string, rowIs = "thing", n = 6): Copied => ({
   kind: "pairs",
@@ -113,7 +107,7 @@ is(
 is("three columns aren't two", twice({ ...pair("Before", "After"), across: [{ name: "Before" }, { name: "During" }, { name: "After" }] }), false);
 
 /* ---------------- a plan, from the answer to the picture ---------------- */
-const JOINED = existsSync(join(dirname(fileURLToPath(import.meta.url)), "../draw/whole.ts")),
+const JOINED = true,
   none = { text: "", on: "", at: "" };
 type Ans = Record<string, unknown>;
 const answer = (a: Ans): Ans => ({
@@ -231,7 +225,7 @@ const time = answer({
   else is("without the drawing of two sides, sport alone is drawn or nothing is", [undefined, "names"].includes(g?.recipe.small), true);
 }
 {
-  const kinds = ["sides", "groups", "stacked bar", "whole"].map((kind) => mend({ ...time, kind }).kind);
+  const kinds = ["sides", "groups", "stacked bar", "whole"].map((kind) => mend({ ...time, kind })!.kind);
   is("the new kinds, and what else they are called", kinds, ["sides", "sides", "whole", "whole"]);
 }
 
@@ -509,6 +503,4 @@ const damp = (title: string) =>
   );
   is("and they differ", new Set(said).size >= said.length - 4, true);
 }
-
-console.log(`${ok} right, ${bad} wrong`);
-if (bad) process.exit(1);
+end();

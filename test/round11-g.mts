@@ -45,7 +45,6 @@ const page = (g: Checked, w = 720) =>
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
 const SIZES = [340, 720] as const;
-export { go, words, page };
 
 /* ---- 1. the line the write-up judges by is drawn on the file's own readings, named, with its unit ---- */
 type L = {

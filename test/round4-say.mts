@@ -9,6 +9,7 @@ import { leans, unseen } from "../named";
 import { labelOf } from "../choose";
 import { TITLES4 } from "./titles4";
 import { end, is } from "./ok";
+import { TEN } from "./where";
 
 const enc = (t: string) => new TextEncoder().encode(t);
 const read = async (report: string, csv?: string): Promise<Settled> =>
@@ -366,7 +367,7 @@ is(
 
 /* ---------------- the ten projects ---------------- */
 {
-  const HERE = new URL("./ten/", import.meta.url).pathname,
+  const HERE = `${TEN}/`,
     answers = JSON.parse(readFileSync(`${HERE}answers.json`, "utf8")) as Record<string, Pick>;
   const WANT: Record<string, { title: string; mark?: RegExp | null; strong?: string; sees?: RegExp[]; never?: RegExp[] }> = {
     "before-and-after": { title: "Panels quietened all four rooms; the workshop still misses the limit", mark: /After, Workshop/, sees: [/55 dB/] },

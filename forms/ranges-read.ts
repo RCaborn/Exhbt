@@ -42,6 +42,13 @@ export type Found = {
 };
 export type Of = "odds" | "risk" | "rate" | "chance";
 
+/** A p value as it can be printed. Chance is never nought: a program that writes .000 has run out of decimals, and means less than the last of them. */
+export function chance(raw: string, all: readonly string[] = []): string {
+  const t = squash(raw);
+  if (!/^[-<]?\s*0*(?:\.0*)?$/.test(t) || !/0/.test(t)) return t;
+  const dp = Math.max(3, ...[t, ...all].map((q) => /^\D*0?\.(\d+)\s*$/.exec(q)?.[1]!.length ?? 0));
+  return `under ${(10 ** -Math.min(dp, 6)).toFixed(Math.min(dp, 6))}`;
+}
 const RATIO = /\b(?:odds|hazards?|risk|rate|prevalence|incidence)[\s_-]*ratios?\b|\bexp\s*\(\s*(?:b|beta|coef|est\w*)\s*\)|\btimes as\b/i,
   SHORT = /(?:^|[^A-Za-z])a?(?:OR|HR|RR|IRR|PR|SHR)(?![A-Za-z])/;
 const LOW =
@@ -62,7 +69,7 @@ const COUNT =
     /^(?:n|no\.?|number|sample(?: size)?|(?:number of |no\. of )?(?:patients|participants|people|subjects|children|adults|students|pupils|animals|plots|cases)|total n|n total)$/i,
   WEIGHT = /\bweight/i;
 const N = "[-\u2212\u2013]?\\s?[\u00a3$\u20ac]?(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)\\s?(?:%|\u00d7)?",
-  TO = "\\s*(?:to|,|;|\\||/|-|\u2013|\u2014|\u2212|\u2026|\\.\\.+)\\s*";
+  TO = "\\s*(?:to|,|;|\\||/|-|\u2013|\\u2014|\u2212|\u2026|\\.\\.+)\\s*";
 const PAIR = new RegExp(`^[[(]?\\s*(?:9\\d%? ?(?:CI|CrI)?:?\\s+)?(${N})${TO}(${N})\\s*[\\])]?$`, "i"),
   TRIO = new RegExp(`^(${N})\\*{0,3}\\s*[[(]\\s*(?:9\\d%? ?(?:CI|CrI)?:?,?\\s*)?(${N})${TO}(${N})\\s*[\\])]\\*{0,3}$`, "i"),
   GIVE = new RegExp(`^(${N})\\s*(?:\u00b1|\\+/-|\\+-)\\s*(${N})$`, "i");
@@ -370,7 +377,7 @@ export function find(t: Table, m: Pick<Material, "text" | "tables">): Found[] {
           name: tidy(r.name),
           ...r.got!,
           ...(sized && per && has(per, r.i) ? { n: big(per.num![r.i]!) } : {}),
-          ...(sig && has(sig, r.i) ? { p: squash(sig.raw[r.i]!) } : {}),
+          ...(sig && has(sig, r.i) ? { p: chance(sig.raw[r.i]!, sig.raw) } : {}),
         }));
       // Its name says it is all of them together, though no reader of tables took it for a total: it goes to the foot, as what it is.
       const whole = sums || line === null || rows.length < 4 ? [] : rows.filter((r) => pooledName(r.name));

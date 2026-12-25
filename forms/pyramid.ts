@@ -136,7 +136,7 @@ function named(title: string, R: readonly Row[]): { run: Run | null; all: Run[];
     if (kindless(R))
       for (const m of t.matchAll(/\b(first|second|opening|last) half\b/gi)) {
         const mid = R.findIndex((r) => Math.abs(r.lo - (R[0]!.lo + R[n]!.hi) / 2) < 0.6);
-        if (mid > 0) /first|opening/i.test(m[1]!) ? add(m.index, 0, mid - 1) : add(m.index, mid, n);
+        if (mid > 0) add(m.index, ...(/first|opening/i.test(m[1]!) ? ([0, mid - 1] as const) : ([mid, n] as const)));
       }
     if (R.some((r) => !/\u2013|\+|^U/.test(r.name)))
       for (const m of t.matchAll(

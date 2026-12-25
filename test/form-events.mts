@@ -6,7 +6,7 @@ import { besideNames, figure } from "../draw/figure";
 import { layout } from "../draw";
 import { fill } from "../draw/text";
 import { Graph } from "../draw/scene";
-import type { Checked } from "../recipe";
+import type { Checked } from "../draw";
 import * as Z from "./zd-events";
 import type { Cell, Set1 } from "./zd-ranked";
 import { drawn, keeps, material, seen } from "./forms-kit";

@@ -141,7 +141,7 @@ for (const [h, want] of [
   is(`${h} is a ${want}`, nounOf(h).toLowerCase() === want.toLowerCase() || (h === "patientId" && nounOf(h) === "patient"), nounOf(h));
 
 /* Two groups over steps: the middle the write-up uses is the one joined, and the ends say from what to what. */
-for (const [kind, use] of [
+for (const [kind, middle] of [
   ["averages", mean],
   ["medians", median],
 ] as const) {
@@ -150,7 +150,7 @@ for (const [kind, use] of [
   for (let i = 0; i < 160; i++)
     rows.push([i % 2 ? "Paired" : "Alone", 1 + ((i >> 1) % 5), Math.round(30 + (i % 2 ? 4 : -2) * ((i >> 1) % 5) + 40 * r() ** 3)]);
   const of = (g: string, s: number) =>
-      use(
+      middle(
         rows
           .slice(1)
           .filter((q) => q[0] === g && q[1] === s)

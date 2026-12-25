@@ -1,4 +1,5 @@
 /** Averages with their spread: read however a table writes it, drawn as a thin line through the mark, named in words, and never where every reading is drawn. */
+import { join } from "node:path";
 import { copied } from "../copied";
 import { layout, speak, table, type Checked } from "../draw";
 import { figure } from "../draw/figure";
@@ -11,6 +12,7 @@ import { covered, faults } from "./clear";
 import { edited, inView, seen } from "./forms-kit";
 import { LOOKS } from "./looks";
 import { is, end } from "./ok";
+import { SMALL } from "./where";
 import { ans } from "./messy";
 import { AVERAGES } from "./ranges/averages";
 
@@ -186,7 +188,7 @@ const pick = (n: number, mid: number) => Array.from({ length: n }, (_, i) => (mi
 /* A chart in the report keeps its own error bars, and nothing there says what they are. */
 {
   const { readFileSync } = await import("node:fs"),
-    bytes = new Uint8Array(readFileSync(new URL("./files/report-charts.docx", import.meta.url))),
+    bytes = new Uint8Array(readFileSync(join(SMALL, "report-charts.docx"))),
     { paper } = await planOf([{ name: "report-charts.docx", bytes }]),
     t = paper.m.tables.find((q) => q.cols.some((c) => c.errorOf))!,
     a = ans(

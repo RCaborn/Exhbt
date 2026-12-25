@@ -157,7 +157,7 @@ const UP = 1e8;
 /** Outlines thinned to what a screen can show, in hundredths of a kilometre from the map's corner, one after the other. */
 export function lineList(lines: readonly (readonly [number, number][])[], corner: [number, number], across: number): number[] {
   let away = across / 700;
-  for (let go = 0; go < 6; go++, away *= 2) {
+  for (let go = 0; go < 20; go++, away *= 1.2) {
     const out: number[] = [];
     for (const l of lines) {
       const q = thin(l, away);
@@ -165,7 +165,8 @@ export function lineList(lines: readonly (readonly [number, number][])[], corner
       for (const [x, y] of q) out.push(Math.round((x - corner[0]) * 100), Math.round((y - corner[1]) * 100));
       out.push(UP);
     }
-    if (out.length < 2600) return out;
+    // By its length written out: a server keeps 12,000 characters of a graph without its rows, and the world drawn in seven figures a point went past that.
+    if (out.length < 2600 && JSON.stringify(out).length < 10_000) return out;
   }
   return [];
 }
@@ -583,9 +584,13 @@ function plot(s: Scene, g: Graph, v: View, bare: boolean): Mark[] {
     round = set(g, "true", true);
   let d = "";
   if (round) {
-    for (let x = Math.ceil((ox - v.over) / step) * step - ox; (x + v.over) * v.k < v.w; x += step)
+    for (let n = 0, x = Math.ceil((ox - v.over) / step) * step - ox; n++ < 99 && (x + v.over) * v.k < v.w; x += step)
       d += `M${r1(v.x + (x + v.over) * v.k)} ${r1(v.y)}v${r1(v.h)}`;
-    for (let y = Math.ceil((oy - (v.h / v.k - H) / 2) / step) * step - oy, q = at(v, H, 0, y)[1]; q > v.y; y += step, q = at(v, H, 0, y)[1])
+    for (
+      let n = 0, y = Math.ceil((oy - (v.h / v.k - H) / 2) / step) * step - oy, q = at(v, H, 0, y)[1];
+      n++ < 99 && q > v.y;
+      y += step, q = at(v, H, 0, y)[1]
+    )
       d += `M${r1(v.x)} ${r1(q)}h${r1(v.w)}`;
     s.line("ground", d, "gx-grid");
   }

@@ -1,19 +1,11 @@
 // Tiles: with their words, nothing past the box, however many rows and however long their names.
-import type { Checked } from "../recipe";
+import type { Checked } from "../draw";
 import "../forms/all";
 import { layout } from "../draw/index";
 import { guess } from "../draw/text";
 import { around } from "../forms/kit";
-let ok = 0,
-  bad = 0;
-const is = (what: string, yes: boolean, more = "") => {
-    if (yes) ok++;
-    else {
-      bad++;
-      console.log(`FAILED ${what} ${more}`);
-    }
-  },
-  m = guess(1);
+import { end, is } from "./ok";
+const m = guess(1);
 /** The lowest and the furthest word, and the lowest mark. */
 function ends(L: ReturnType<typeof layout>) {
   let low = 0,
@@ -141,5 +133,4 @@ is("with nothing marked it is the start", around(24, [], 8).join() === "0,8");
     [2, 50, 98].some((k) => k >= a && k < a + n),
   );
 }
-console.log(`${ok} passed, ${bad} failed`);
-if (bad) process.exit(1);
+end();

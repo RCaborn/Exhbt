@@ -234,7 +234,7 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
       for (let k = 0; k + 1 < R.length && out.runs.length < 2; k += 2) {
         const a = R[k]!.k,
           b = R[k + 1]!.k;
-        if (a !== b) takenFor(t, q.R[b]!) || share(q, a, b) >= share(q, b, a) ? cell(a, b) : cell(b, a);
+        if (a !== b) void (takenFor(t, q.R[b]!) || share(q, a, b) >= share(q, b, a) ? cell(a, b) : cell(b, a));
       }
     if (!out.runs.length && !out.row.length && R.length === 1) out.row = [R[0]!.k];
   } else if (!out.runs.length) {
@@ -249,7 +249,7 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
   }
   if (!out.runs.length && !out.row.length && !out.col.length && !out.right) {
     const s = strongs;
-    if (same(g) && s.length === 2) share(q, s[0]!, s[1]!) >= share(q, s[1]!, s[0]!) ? cell(s[0]!, s[1]!) : cell(s[1]!, s[0]!);
+    if (same(g) && s.length === 2) void (share(q, s[0]!, s[1]!) >= share(q, s[1]!, s[0]!) ? cell(s[0]!, s[1]!) : cell(s[1]!, s[0]!));
     else out.row = s.slice(0, 2);
   }
   return turn(out, q0);
@@ -929,9 +929,9 @@ function heads(
 function discs(s: Scene, layer: "marks" | "finding", shade: Exclude<Shade, "ink">, pts: readonly [number, number][], r: number, open = false): void {
   if (!pts.length) return;
   const id = `${s.id}d${s.defs.length}`,
-    use = (cls: string, w: number) => `<use href="#${id}" class="gx-m gx-dot ${cls}" style="--w:${r1(w)}px"/>`;
+    stamp = (cls: string, w: number) => `<use href="#${id}" class="gx-m gx-dot ${cls}" style="--w:${r1(w)}px"/>`;
   s.defs.push(`<path id="${id}" d="${pts.map(([x, y]) => `M${r1(x)} ${r1(y)}h.01`).join("")}"/>`);
-  s.add(layer, use(`gx-${shade}`, 2 * r) + (open ? use("gx-under", Math.max(0.8, 2 * r - (r > 4 ? 3.4 : 2.4))) : ""));
+  s.add(layer, stamp(`gx-${shade}`, 2 * r) + (open ? stamp("gx-under", Math.max(0.8, 2 * r - (r > 4 ? 3.4 : 2.4))) : ""));
 }
 const frame = (s: Scene, x: number, y: number, w: number, h: number) => {
   const at = `x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="${r1(Math.min(6, h / 3))}"`;

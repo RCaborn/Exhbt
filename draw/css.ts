@@ -1,4 +1,4 @@
-import { THEME_VARS } from "../recipe";
+import { THEME_VARS } from "../limits";
 
 const v = (name: string) => {
   const t = THEME_VARS.find((q) => q.name === name);

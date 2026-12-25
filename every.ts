@@ -1277,7 +1277,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
     if (line === c.tested) misses.splice(gone, 1);
   }
   // The copied numbers are the ones marked, so what the checks picked out for themselves gives way to them.
-  const use = (f: F): string => {
+  const keepFact = (f: F): string => {
     if (!r.facts.some((x) => x.id === f.id))
       r.facts.push({
         id: f.id,
@@ -1300,7 +1300,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
     (main && on !== one ? main : noted) ??
     main ??
     (q.line ? mine[0] : q.v.form === "shares" && c.kind !== "shares" ? about : undefined);
-  if (mark) r.mark = use(mark);
+  if (mark) r.mark = keepFact(mark);
   else delete r.mark;
   delete r.strong;
   delete r.strongs;
@@ -1348,9 +1348,9 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   // What the words name comes first, then as many of the copied numbers as a recipe holds.
   for (const [, x] of `${r.title} ${r.note ?? ""}`.matchAll(/\{(F\d+)\}/g)) {
     const f = fs.find((z) => z.id === x);
-    if (f) use(f);
+    if (f) keepFact(f);
   }
-  for (const f of [...new Set(mine)]) if (r.facts.length < PLOT_LIMITS.facts - (q.steps?.length ?? 0)) use(f);
+  for (const f of [...new Set(mine)]) if (r.facts.length < PLOT_LIMITS.facts - (q.steps?.length ?? 0)) keepFact(f);
   // They print as the write-up has them, £447.83 and not £448, unless the title rounds one: "from 1,207 ms to 296 ms".
   const plainly = mine.filter((f) => f.kind !== "count" && !(f.kind === "share" && c.kind === "shares"));
   for (const f of plainly) {
@@ -1374,7 +1374,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   if (q.steps)
     r.steps = q.steps.map((k) => {
       const f = mine[k]!,
-        id = use(f),
+        id = keepFact(f),
         name = beyond(f.conds.find((x) => x.col === stage?.name)?.value ?? "", q.v.x ?? "");
       if (!name) return id;
       stages[id] = name;
@@ -2088,5 +2088,5 @@ export function saidLarge(g: Checked, words: string, limit: { value: string; nam
       ["mean", "median", "max", "min", "p95", "count", "share", "diff", "change", "percent"].includes(x.kind) &&
       (held(x.say ?? x.text) || held(x.text)),
   );
-  return { ...g, recipe: other ? { ...r, mark: other.id } : { ...bare, facts: rest } };
+  return { ...g, recipe: other ? { ...r, mark: other.id } : { ...bare, facts: r.guide?.at === f.id ? r.facts : rest } };
 }

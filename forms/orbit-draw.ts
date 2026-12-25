@@ -309,7 +309,7 @@ function frame(s: Scene, g: Graph, L: Lie): Frame {
   const z = s.tag,
     square = L.kind === "track",
     few = s.phone ? 3 : 4;
-  let bx = L.bx,
+  const bx = L.bx,
     by = L.by;
   const wx = bx[1] - bx[0],
     wy = by[1] - by[0],
@@ -1157,9 +1157,9 @@ export function tile(f: Form, s: Scene, g: Graph): void {
         b = Math.max(...v);
       return a === b ? [a - 1, b + 1] : [a, b];
     };
-  let bx = box([...X, ...L.starts.map((q) => q.x)]),
-    by = box([...Y, ...L.starts.map((q) => q.y)]),
-    W = s.w - 2 * pad,
+  const bx = box([...X, ...L.starts.map((q) => q.x)]),
+    by = box([...Y, ...L.starts.map((q) => q.y)]);
+  let W = s.w - 2 * pad,
     h = H - 2 * pad;
   if (L.kind === "track") {
     const k = Math.min(W / (bx[1] - bx[0]), h / (by[1] - by[0]));
