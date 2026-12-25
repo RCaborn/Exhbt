@@ -224,7 +224,10 @@ const took = new WeakMap<Word, number[]>();
 const piecesOf = (words: readonly Word[]) => words.flatMap((w) => [w.i, ...(took.get(w) ?? [])]);
 
 /** What the words say. A soft hyphen stands only where a word was cut at the end of a line, so the word is whole again. */
-const say = (words: readonly Word[]) => squash(words.map((w) => w.s).join(" ")).replace(/\u00ad ?(?=\S)/g, "");
+const say = (words: readonly Word[]) =>
+  squash(words.map((w) => w.s).join(" "))
+    .replace(/\u00ad ?(?=\S)/g, "")
+    .replace(/\u207b (?=[\u00b9\u00b2\u00b3\u2070-\u2079])/g, "\u207b");
 /** The least room between two cells: wider than any space inside one. A line of running text set to both edges has wide spaces of its own. */
 function room(l: Line): number {
   if (l.words[0]!.mono) return 1.05 * l.fs;
@@ -353,8 +356,11 @@ export function drawnOf(ops: { fnArray: ArrayLike<number>; argsArray: ArrayLike<
       flush(false);
     }
   }
-  out.h = oneLine(out.h);
-  out.v = oneLine(out.v);
+  // More lines than any table has are the hatching of a drawing.
+  const few = (l: Rule[]) => (l.length > 12_000 ? [] : oneLine(l)).slice(0, 2000);
+  out.h = few(out.h);
+  out.v = few(out.v);
+
   return out;
 }
 /** Pieces of one ruled line, drawn cell by cell, become the whole line. */
@@ -386,6 +392,16 @@ function gutters(words: readonly { x0: number; x1: number }[]): Col[] {
   for (const w of s) {
     if (w.x0 > end) out.push({ x0: end, x1: w.x0 });
     end = Math.max(end, w.x1);
+  }
+  return out;
+}
+/** Where any of these words stands, as few stretches as will say it. */
+function covered(words: readonly Col[]): Col[] {
+  const out: Col[] = [];
+  for (const w of [...words].sort((a, b) => a.x0 - b.x0)) {
+    const p = out.at(-1);
+    if (p && w.x0 <= p.x1) p.x1 = Math.max(p.x1, w.x1);
+    else out.push({ x0: w.x0, x1: w.x1 });
   }
   return out;
 }
@@ -602,11 +618,6 @@ export function headingOf(
   const mid = (q: Col) => (q.x0 + q.x1) / 2,
     runBox = (a: number, b: number): Col => ({ x0: cols[a]!.x0, x1: cols[b]!.x1 });
   const lineSegs = lines.map((l) => cutAt(l, cols));
-  if (process.env.DBG)
-    console.log(
-      "  HEAD",
-      lineSegs.map((q) => q.map((z) => z.s).join(" | ")),
-    );
   /** The headings under this line, where the same few come again and again: "mean", "s.d.", "mean", "s.d.". Each run of them has one heading over it. */
   const repeated = (k: number): (readonly [number, number])[] | null => {
     const label = cols.map(() => "");
@@ -739,7 +750,7 @@ export function headCount(cells: string[][], merged: readonly Merge[], apart: (r
   const n = cells.length,
     k = cells[0]?.length ?? 0;
   if (n < 2) return 0;
-  const body = cells.slice(Math.min(n - 1, 1)),
+  const body = cells.slice(Math.min(n - 1, n < 4 ? 2 : 1)),
     values = Array.from({ length: k }, (_, c) => {
       const col = body.map((r) => r[c]!).filter((s) => s && !isLost(s));
       return col.length > 0 && col.filter(numy).length >= col.length * 0.6;
@@ -781,7 +792,7 @@ const near = (l: number[], tol: number): number[] => {
 };
 /** Sets of ruled lines that touch each other. */
 function frames(d: Drawn): { h: Rule[]; v: Rule[] }[] {
-  if (d.v.length < 2 || d.h.length < 2 || d.v.length > 4000 || d.h.length > 4000) return [];
+  if (d.v.length < 2 || d.h.length < 2 || d.v.length >= 2000 || d.h.length >= 2000) return [];
   const up = d.v.map((_, i) => i),
     top = (i: number): number => {
       while (up[i] !== i) i = up[i] = up[up[i]!]!;
@@ -858,6 +869,19 @@ function gridTables(lines: Line[], at: Sheet): Found[] {
         while (c + 1 < C && xs[c + 1]! < x) c++;
         return c;
       };
+    // A band of headings in white on a dark colour is often drawn with no walls. Where every piece stands inside one column, the walls are there all the same.
+    for (let r = 0; r < R; r++)
+      for (let c = 0; c + 1 < C; c++) {
+        const k = r * C + c,
+          group = root.flatMap((_, i) => (top(i) === k ? [i] : []));
+        if (top(k) !== k || group.length < 2 || group.some((i) => Math.floor(i / C) !== r)) continue;
+        const pieces = inside
+            .filter((l) => bandOf(l.y - 0.3 * l.fs) === r)
+            .flatMap((l) => segsOf(l))
+            .filter((s) => s.x1 > xs[c]! && s.x0 < xs[c + group.length]!),
+          held = pieces.map((s) => group.find((i) => s.x0 > xs[i % C]! - 1 && s.x1 < xs[(i % C) + 1]! + 1));
+        if (held.every((i) => i !== undefined) && new Set(held).size > Math.max(1, group.length / 2)) for (const i of group) root[i] = i;
+      }
     const lots = new Map<number, Map<Line, Word[]>>();
     for (const l of inside)
       for (const w of l.words) {
@@ -1019,7 +1043,8 @@ function openTables(lines: Line[], at: Sheet): Found[] {
     if (!isData(segs[i]!) || CAPTION.test(say(lines[i]!.words))) continue;
     const fs = lines[i]!.fs,
       rows = [i];
-    let words: Word[] = [...lines[i]!.words],
+    const words: Word[] = [...lines[i]!.words];
+    let cover = covered(words),
       holes: (Col & { soft: boolean })[] = [];
     // A gap between two words that a justified name could have opened is soft: another row may show that the two are one cell.
     const gapsOf = (k: number) =>
@@ -1036,18 +1061,18 @@ function openTables(lines: Line[], at: Sheet): Found[] {
         text = say(l.words),
         dy = l.y - lines[j - 1]!.y;
       if (dy > Math.max(3.4 * fs, 2.3 * pitch) || CAPTION.test(text) || OTHER.test(text) || Math.abs(l.fs - fs) > 0.25 * fs || j - last > 5) break;
-      const left = gutters(words).find((q) => q.x1 - q.x0 >= least);
-      if (segs[j]!.length > 1 && left && within(l, Math.min(...words.map((w) => w.x0)), left.x1)) segs[j] = [joined(segs[j]!)];
+      const left = gutters(cover).find((q) => q.x1 - q.x0 >= least);
+      if (segs[j]!.length > 1 && left && within(l, cover[0]!.x0, left.x1)) segs[j] = [joined(segs[j]!)];
       if (segs[j]!.length < 2) {
         // A line across the columns is running text. One that stays inside a column is the rest of a cell, or the name of a group of rows.
         const one = segs[j]![0]!,
-          across = gutters(words).some((q) => q.x1 - q.x0 >= least && one.x0 < q.x0 && one.x1 > q.x1);
-        if ((across && isProse(text)) || NOTE.test(text) || one.x0 > Math.max(...words.map((w) => w.x1))) break;
+          across = gutters(cover).some((q) => q.x1 - q.x0 >= least && one.x0 < q.x0 && one.x1 > q.x1);
+        if ((across && isProse(text)) || NOTE.test(text) || one.x0 > cover.at(-1)!.x1) break;
         continue;
       }
       let shut = false;
-      const all = [...words, ...l.words],
-        g = strips(all, [...rows.map((q) => segs[q]!), segs[j]!], least),
+      const all = covered([...cover, ...l.words]),
+        g = strips(all, () => [...rows, j].map((q) => segs[q]!), least),
         mine = [...holes, ...gapsOf(j)].filter((q) => {
           const open = g.some(
             (z) => z.x0 < q.x1 && z.x1 > q.x0 && Math.min(z.x1, q.x1) - Math.max(z.x0, q.x0) >= Math.min(least, z.x1 - z.x0) * 0.95,
@@ -1069,7 +1094,9 @@ function openTables(lines: Line[], at: Sheet): Found[] {
           num = values.filter(Boolean).length;
         if (num > 1 && over >= Math.max(2, num / 2)) break;
       }
-      words = all;
+      cover = all;
+      words.push(...l.words);
+
       holes = mine.length > 600 ? holes : mine;
       if (last === j - 1) pitch = Math.max(pitch, dy);
       rows.push(j);
@@ -1106,21 +1133,6 @@ function openTables(lines: Line[], at: Sheet): Found[] {
         2.5,
       );
     const { heads, lead, loose } = over(lines, segs, i, from, cols, full, pitch);
-    if (process.env.DBG)
-      console.log(
-        "BLOCK",
-        i,
-        from,
-        say(lines[i]!.words),
-        rows.length,
-        JSON.stringify(cols.map((c) => [Math.round(c.x0), Math.round(c.x1)])),
-        "heads",
-        heads.map((k) => say(lines[k]!.words)),
-        "lead",
-        lead.map((k) => say(lines[k]!.words)),
-        "last",
-        say(lines[last]!.words),
-      );
     const rules = h.filter((r) => r.b - r.a > 6 && r.a > x0 - 8 && r.b < x1 + 30),
       headWords = heads.map((k) => lines[k]!);
     // The columns are as wide as the headings that stand over one of them alone.
@@ -1137,7 +1149,12 @@ function openTables(lines: Line[], at: Sheet): Found[] {
           !isProse(run) &&
           !/[.:;!?]$/.test(run) &&
           lines[lead[0] ?? i]!.y - above!.y < 1.7 * fs &&
-          cols.filter((c) => above!.words[0]!.x0 < c.x1 && above!.words.at(-1)!.x1 > c.x0).length > 2);
+          (cols.filter((c) => above!.words[0]!.x0 < c.x1 && above!.words.at(-1)!.x1 > c.x0).length > 2 ||
+            (segsOf(above!).length > 1 && segsOf(above!).some((s) => cols.some((c, k) => k > 0 && s.x1 > c.x0 && s.x0 < cols[k - 1]!.x1))))) ||
+        // A number printed over the end of the word before it: which column it stands in can't be told.
+        rows.some((k) =>
+          lines[k]!.words.some((w, q, a) => q > 0 && a[q - 1]!.x1 - w.x0 > 0.35 * fs && isValue(w.s) && /[A-Za-z]{3}/.test(a[q - 1]!.s)),
+        );
     // The end: what wrapped off the last row still belongs to it.
     let end = last;
     for (let j = last + 1; j < lines.length && j <= last + 3; j++) {
@@ -1149,7 +1166,6 @@ function openTables(lines: Line[], at: Sheet): Found[] {
         c = colAt(cols, (a + b) / 2);
       if (full.some((y) => y > lines[j - 1]!.y && y < l.y - 0.2 * l.fs) || NOTE.test(text) || CAPTION.test(text) || Math.abs(l.fs - fs) > 0.06 * fs)
         break;
-      if (process.env.DBG) console.log("  end", text, up, pitch, c, a, b);
       if (a < cols[c]!.x0 - 0.3 * fs || b > Math.max(cols[c]!.x1 + 0.6 * fs, (cols[c + 1]?.x0 ?? 0) - 0.3 * fs)) break;
       // The name of a group left at the foot of the page, its rows on the next.
       const left = j === lines.length - 1 && c === 0 && up <= 1.2 * pitch && !isProse(text) && !/[.!?:;]$/.test(text);
@@ -1229,7 +1245,6 @@ function over(
       text = say(l.words),
       gap = next.y - l.y,
       ruled = rules.some((y) => y > l.y && y < next.y - 0.4 * next.fs);
-    if (process.env.DBG) console.log("  over", text, gap, s.length, begun, fits(s, cols, l.fs));
     if (CAPTION.test(text) || OTHER.test(text) || /^[\u2022\u25cf]/.test(text)) break;
     if (gap > Math.max((begun ? 1.95 : 3) * Math.max(l.fs, next.fs), s.length > 1 ? 1.15 * pitch : 0) || Math.abs(l.fs - next.fs) > 0.2 * next.fs)
       break;
@@ -1284,12 +1299,12 @@ const valuesOf = (rows: readonly Laid[]) =>
     return v.length > 0 && v.filter(numy).length >= v.length * 0.6;
   });
 /** The strips wide enough to part two columns, and the narrow ones where a long name of one row all but reaches a wide number of another, if every row has room there. */
-function strips(words: readonly Word[], rows: readonly Seg[][], least: number): Col[] {
+function strips(words: readonly Col[], rows: () => readonly Seg[][], least: number): Col[] {
   return gutters(words).filter(
     (q) =>
       q.x1 - q.x0 >= least ||
       (q.x1 - q.x0 > 0.3 &&
-        rows.every((r) =>
+        rows().every((r) =>
           r.every(
             (s, k) =>
               !(s.x0 < q.x0 + 0.01 && s.x1 > q.x1 - 0.01) &&
@@ -1300,7 +1315,7 @@ function strips(words: readonly Word[], rows: readonly Seg[][], least: number): 
 }
 /** The columns: what stands between the strips left open. A strip that never showed as wide as the room between two cells counts only between numbers. */
 function colsOf(words: readonly Word[], rows: readonly Seg[][], least: number): Col[] {
-  const g = strips(words, rows, least),
+  const g = strips(words, () => rows, least),
     holes = rows.flatMap((r) => r.slice(1).map((s, k) => ({ x0: r[k]!.x1, x1: s.x0 })));
   const open = g.filter((q) => {
     if (holes.some((z) => z.x0 < q.x1 && z.x1 > q.x0)) return true;
@@ -1330,14 +1345,18 @@ function beside(lines: Line[], h: readonly Rule[]): Line[][] {
   for (const [k, l] of lines.entries()) {
     const s = segsOf(l),
       q = s.findIndex((z, n) => n > 0 && CAPTION.test(z.s) && /^\S+\s+\S+\s*\S/.test(z.s));
-    if (q > 0) at.push({ x: s[q]!.x0 - 0.5 * l.fs, k });
+    if (q > 0 && at.length < 12) at.push({ x: s[q]!.x0 - 0.5 * l.fs, k });
   }
-  for (const r of h)
-    for (const q of h)
-      if (Math.abs(q.at - r.at) < 1.5 && q.a > r.b + 4) {
-        const k = lines.findIndex((l) => l.y > r.at);
-        if (k > 0) at.push({ x: (r.b + q.a) / 2, k });
-      }
+  // Two ruled lines at one height with a gap between them, and no third: more are the lines under a table's own headings.
+  if (h.length <= 400)
+    for (const r of h) {
+      const row = h.filter((q) => Math.abs(q.at - r.at) < 1.5),
+        q = row.find((z) => z.a > r.b + 4);
+      if (!q || row.length > 2) continue;
+      const k = lines.findIndex((l) => l.y > r.at),
+        x = (r.b + q.a) / 2;
+      if (k > 0 && at.length < 24 && !at.some((z) => Math.abs(z.x - x) < 2 && z.k === k)) at.push({ x, k });
+    }
   for (const { x, k } of at) {
     const apart = (l: Line) => {
         const p = l.words.findLast((w) => w.x0 < x),
@@ -1395,7 +1414,7 @@ export function zones(lines: Line[], h: readonly Rule[]): Line[][] {
   const out: Line[][] = [],
     crosses = (l: Line) =>
       l.words.some((w) => w.x0 < x - 1 && w.x1 > x + 1) ||
-      l.words.some((w, k) => k > 0 && w.x0 > x && l.words[k - 1]!.x1 < x && w.x0 - l.words[k - 1]!.x1 < 0.7 * l.fs);
+      l.words.some((w, k) => k > 0 && w.x1 > x + 1 && l.words[k - 1]!.x0 < x - 1 && w.x0 - l.words[k - 1]!.x1 < 0.7 * l.fs);
   let i = 0;
   while (i < lines.length) {
     let j = i;
