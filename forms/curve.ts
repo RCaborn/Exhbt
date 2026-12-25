@@ -3,11 +3,12 @@ import { line } from "./curve/line";
 import { plane } from "./curve/plane";
 import { roc } from "./curve/roc";
 import { fit } from "./curve/fit";
+import { fitted } from "./curve/fitted";
 import { tracks } from "./curve/tracks";
 import { against, type Kind } from "./curve/shared";
 import type { Form, Graph } from "./types";
 
-const KINDS: Record<string, Kind> = { fit, roc, plane, tracks, line };
+const KINDS: Record<string, Kind> = { fit, fitted, roc, plane, tracks, line };
 const of = (g: Graph): Kind => KINDS[set(g, "kind", "line")] ?? line;
 const NONE = "No readings are left to draw.";
 const ask = <T>(g: Graph, what: (k: Kind) => T, none: T): T => { const k = of(g); return k.gone?.(g) ? none : what(k); };
