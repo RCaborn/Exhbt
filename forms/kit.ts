@@ -19,6 +19,7 @@ export { upright, level, R, BIG } from "../draw/kit";
 export { esc, plural, date, wrap } from "../draw/text";
 export { low, inside, list } from "../laid";
 export { cellNumber } from "../num";
+import { plainName } from "../num";
 
 /* ---------------- reading a table ---------------- */
 
@@ -29,6 +30,8 @@ export const namer = (t: Table): Col | null => t.cols.find((c) => !c.made && (c.
 /** The first column whose heading reads so, among those not taken yet. */
 export const headed = (cols: readonly Col[], re: RegExp, taken: readonly (Col | null | undefined)[] = []): Col | undefined => cols.find((c) => !taken.includes(c) && (re.test(c.name) || !!c.say && re.test(c.say)));
 export const colOf = (t: Table, name?: string): Col | undefined => t.cols.find((c) => c.name === name);
+/** What a reader is told a column is: its name in the write-up's words, where codes.ts found them. */
+export const wordsFor = (c: Col): string => c.say ?? plainName(c.name);
 /** The table's rows a person hasn't ruled out, by number. */
 export const kept = (t: Table): number[] => Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] !== 0);
 

@@ -79,6 +79,7 @@ function partner(t: Table, c: Col): Col | undefined {
   return near.find((q) => { const say = (i: number) => (q.num ? String(q.num[i]) : String(q.lv![i])), of = new Map<number, string>(); for (const i of rows) { if (!has(q, i)) return false; const v = say(i), was = of.get(c.lv![i]!); if (was !== undefined && was !== v) return false; of.set(c.lv![i]!, v); } return of.size === k && new Set(of.values()).size === k; });
 }
 
+const rewrite = (c: Col): void => { c.raw = c.raw.map((r, i) => (c.lv![i]! < 0 ? r : c.levels![c.lv![i]!]!)); };
 /** Every column of codes gets the names the write-up or the file has for them, before anything is worked out from it. */
 export function nameCodes(tables: readonly Table[], all: readonly Sentence[], M: ReadonlyMap<string, string[]>): void {
   const B = words(all);
@@ -87,9 +88,9 @@ export function nameCodes(tables: readonly Table[], all: readonly Sentence[], M:
     const was = c.levels, q = was.every((l) => CODED.test(squash(l))) ? partner(t, c) : undefined;
     if (q) {
       const at = was.map((_, k) => c.lv!.indexOf(k)); if (at.some((i) => i < 0)) continue; const name = (i: number) => (q.num ? withUnit(q.raw[i]?.trim() && /^-?[\d.]+$/.test(q.raw[i]!.trim()) ? q.raw[i]!.trim() : String(q.num[i]), q.unit) : q.levels![q.lv![i]!]!);
-      const order = was.map((_, k) => k).sort((a, b) => (q.num ? q.num[at[a]!]! - q.num[at[b]!]! : a - b)); c.levels = order.map((k) => name(at[k]!)); c.lv = Int16Array.from(c.lv, (v) => (v < 0 ? v : order.indexOf(v))); c.say = q.say ?? plainName(q.name); if (q.num) c.ordered = true; continue;
+      const order = was.map((_, k) => k).sort((a, b) => (q.num ? q.num[at[a]!]! - q.num[at[b]!]! : a - b)); c.levels = order.map((k) => name(at[k]!)); c.lv = Int16Array.from(c.lv, (v) => (v < 0 ? v : order.indexOf(v))); c.say = q.say ?? plainName(q.name); if (q.num) c.ordered = true; rewrite(c); continue;
     }
-    const to = forCodes(was, B, M) ?? was.map((l) => asWritten(l, B)); if (new Set(to.map((l) => l.toLowerCase())).size === was.length) c.levels = to;
+    const to = forCodes(was, B, M) ?? was.map((l) => asWritten(l, B)); if (new Set(to.map((l) => l.toLowerCase())).size === was.length && to.some((l, k) => l !== was[k])) { c.levels = to; rewrite(c); }
   }
 }
 
