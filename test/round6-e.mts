@@ -69,4 +69,41 @@ const FRAMES = Array.from({ length: 60 }, (_, k) => k + 1).flatMap((i) => [...PH
   // Where every number of a line is printed, a pointer could end at a point of that line.
   const lines = FRAMES.filter(({ w }) => w < 500).map(({ i, w }) => ({ id: `frame ${i}`, q: named(bends(i).g, w, PAGE) })), ends = lines.filter(({ q }) => q.at === "pointer" && q.alone < 12); is("1 must: among printed numbers too, no pointer ends at a point of the line", !ends.length, tell(ends));
 }
+
+/* ================ 2. a number printed by its point stands on that point's side of a limit ================ */
+{
+  /** Every number of a printed line that can be found by its own point, and those on the other side of the limit from it. */
+  const numbers = (own: ReturnType<typeof bends>, w: number) => {
+    const m = letters(PAGE), d = draw(own.g, w, PAGE), line = levelOf(d.svg)?.[1] ?? NaN, T = wordsOf(d.svg, m).filter((q) => !/gx-tk/.test(q.cls)), over: string[] = []; let found = 0, far = 0;
+    own.mid.forEach((v, k) => { const t = v.toFixed(own.dp), x = d.hits.x[k]!, y = d.hits.y[k]!, q = T.filter((p) => plain(p.t).replace(/,/g, "").startsWith(t) && !/[a-z]{4}/.test(plain(p.t).replace("minutes", ""))).map((p) => ({ p, far: away(p, x, y) })).sort((a, b) => a.far - b.far)[0]; if (!q || q.far > 70) return; found++; far = Math.max(far, q.far); const c = q.p.y + q.p.h / 2; if (Math.abs(y - line) > 0.5 && (c < line) !== (y < line)) over.push(`${t}, ${v > own.limit ? "over" : "under"} ${own.limit}`); });
+    return { all: own.mid.length, found, far, over };
+  };
+  type Page = { id: string } & ReturnType<typeof numbers>; const wrong = (l: Page[]) => l.filter((p) => p.over.length), sum = (l: Page[], f: (p: Page) => number) => l.reduce((n, p) => n + f(p), 0), list = (l: Page[]) => [l.length, l.slice(0, 12).map((p) => `${p.id}: ${p.over.join(", ")}`)];
+  const pages = FRAMES.map(({ i, w }): Page => ({ id: `frame ${i} at ${w}`, ...numbers(bends(i), w) })), found = sum(pages, (p) => p.found);
+  is(`2 must: of ${found} numbers printed along these lines, not one in fifty stands across the limit from its own point`, sum(pages, (p) => p.over.length) * 50 < found, list(wrong(pages)));
+  is("2 must not: a number is lost for it", pages.filter((p) => p.found === p.all).length >= 199 && found >= 1385, [pages.filter((p) => p.found === p.all).length, found]);
+  // Three pads and up bring the fan under its limit, and the line levels off there. Printed over the limit, their numbers would say that it still shook too much.
+  const pads = ["0", "2", "4", "6", "8", "10", "12"], shake = [52.6, 37.1, 24.9, 18.4, 17.5, 17.9, 19.1], desk = rows({ name: "Foam", type: "order", levels: pads, v: pads.map((_, k) => k), at: pads.map(Number), unit: "mm" } as Parameters<typeof rows>[0], num("Shake", shake, 1, "mm/s"));
+  const fan = { mid: shake, limit: 20, dp: 1, g: { recipe: recipe({ form: "time", small: "run", from: { kind: "doc-table", file: "report.md", part: "table 1" }, x: "Foam", y: ["Shake"], title: "Six millimetres of foam brought the fan inside the limit", mark: "F1", guide: { kind: "level", at: "S1", axis: "y", name: "Most the library allows" }, stated: [says("S1", "20 mm/s", 20, "mm/s")], facts: [fact(desk, "F1", "value", "Shake", "Foam = 6", { dp: 1 })], names: { row: "pad", Foam: "Foam under the fan, mm", Shake: "How fast the desk shook" } }), data: desk } satisfies Checked };
+  for (const w of [...PHONES, 720]) { const p = numbers(fan, w); is(`2 must: 18.4, 17.5, 17.9 and 19.1 stand under the line at 20 and the other three over it, ${w} wide`, p.found === 7 && !p.over.length && p.far < 26, p); }
+  // A long run, where only the reading picked out has its number. Its dot sits so near the limit that the line runs through it.
+  const lone = (i: number) => {
+    const D = dice(i * 3571 + 17), n = D.int(14, 30), limit = D.int(30, 70), side = D.some(0.5) ? 1 : -1, at = D.int(2, n - 3), off = D.int(4, 18) / 10, v = Array.from({ length: n }, (_, k) => Math.round((k === at ? limit + side * off : Math.max(1, limit + (k < at ? -1 : 1) * side * (4 + D.next() * 22))) * 10) / 10), days = v.map((_, k) => String(k + 1));
+    const data = rows({ name: "Day", type: "order", levels: days, v: v.map((_, k) => k), at: days.map(Number) } as Parameters<typeof rows>[0], num("Dust", v, 1, "mg"));
+    return { v, at, limit, g: { recipe: recipe({ form: "time", small: "run", from: { kind: "doc-table", file: "report.md", part: "table 1" }, x: "Day", y: ["Dust"], title: "Dust crossed the line on the day the filter came out", mark: "F1", guide: { kind: "level", at: "S1", axis: "y", name: D.pick(["Safe limit", "Limit in the rules", "Most the shop allows"]) }, stated: [says("S1", `${limit} mg`, limit, "mg")], facts: [fact(data, "F1", "value", "Dust", `Day = ${at + 1}`, { dp: 1 })], names: { row: "day", Day: "Day", Dust: "Dust in the air" } }), data } satisfies Checked };
+  };
+  const runs = Array.from({ length: 40 }, (_, k) => k + 1).flatMap((i) => { const { v, at, limit, g } = lone(i); return ([320, 520, 720] as const).map((w) => {
+    const m = letters(PAGE), d = draw(g, w, PAGE), line = levelOf(d.svg)![1], q = wordsOf(d.svg, m).filter((p) => plain(p.t).startsWith(v[at]!.toFixed(1)) && !/gx-tk/.test(p.cls)).sort((a, b) => b.size - a.size)[0], x = d.hits.x[at]!, y = d.hits.y[at]!;
+    return { id: `run ${i} at ${w}: ${v[at]!.toFixed(1)} against ${limit}`, there: !!q, far: q ? away(q, x, y) : 99, wrong: !!q && (q.y + q.h / 2 < line) !== (y < line) }; }); });
+  is("2 must: a number picked out just over or just under a limit stands on that side of it too", runs.filter((r) => r.wrong).length <= 1, [runs.filter((r) => r.wrong).length, runs.filter((r) => r.wrong).slice(0, 8).map((r) => r.id)]);
+  is("2 must not: such a number is lost, or stands far from its dot", runs.every((r) => r.there && r.far < 60) && runs.filter((r) => r.far > 30).length <= 5, runs.filter((r) => !r.there || r.far > 30).map((r) => `${r.id}, ${r0(r.far)} away`));
+  // A joining line may cross a grey line of data to get to its own point, as it always could. Only a limit has two sides that mean something.
+  for (const [i, w] of [[4, 720], [10, 720], [20, 340], [30, 520], [49, 720], [59, 720]] as const) {
+    const D = dice(i * 6151 + 5), n = D.int(4, 6), top = D.pick([900, 3000, 60, 400]), sign = D.pick([-1, -1, 1]), steps = Array.from({ length: n }, (_, k) => String(k + 1)), own = D.int(25, 60) / 100, a0 = D.int(8, 20) / 100, b0 = a0 + D.int(4, 16) / 100, mine = steps.map((_, k) => Math.round(sign * top * (a0 + (own - a0) * (k / (n - 1)) + D.bell() * 0.015))), book = steps.map((_, k) => Math.round(sign * top * (b0 + (1 - b0) * (k / (n - 1)))));
+    const data = rows(group("Line", [...steps.map(() => "My flask"), ...steps.map(() => "Handbook")], ["My flask", "Handbook"]), { name: "Turns", type: "order", levels: steps, v: [...steps.keys(), ...steps.keys()], at: steps.map(Number) } as Parameters<typeof rows>[0], num("Heat", [...mine, ...book], 0, "kJ"));
+    const g: Checked = { recipe: recipe({ form: "time", small: "run", from: { kind: "doc-table", file: "report.md", part: "table 1" }, x: "Turns", y: ["Heat"], by: "Line", strong: "My flask", flip: sign < 0, title: "Each extra turn of the coil gave out more heat", mark: "F1", facts: [fact(data, "F1", "value", "Heat", `Line = My flask and Turns = ${n}`)], names: { row: "line", rows: "lines", Line: "Line", Turns: "Turns of the coil", Heat: "Heat given out" } }), data };
+    const T = wordsOf(draw(g, w, PAGE).svg, letters(PAGE)).filter((q) => !/gx-tk/.test(q.cls)).map((q) => q.t.replace(/\u2212/g, "-").replace(/[,\u00a0]/g, "")), ends = [mine[0]!, mine[n - 1]!, book[0]!, book[n - 1]!].map(String);
+    is(`2 must not: the ends of a grey line and of a strong one lose their numbers, pair ${i} at ${w}`, ends.every((v) => T.some((t) => t.startsWith(v))), [ends, T]);
+  }
+}
 end();
