@@ -39,6 +39,7 @@ export function lieOf(f: NetFound, i: number): Lie | null {
   if (!f.strike) return { at: p.at, dip: p.dip }; const right = wrapped(p.at + 90, 360), left = wrapped(p.at - 90, 360), off = (a: number) => Math.abs(wrapped(a - p.to! + 180, 360) - 180); return { at: p.to === null || off(right) <= off(left) ? right : left, dip: p.dip };
 }
 const ROCK = /\b(?:dips?|dipp(?:ed|ing)|plung\w+|strikes?|stereonets?|stereograph\w*|folds?|folded|bedding|beds|joints?|limbs?|foliation|cleavage|lineations?|faults?|slickenlines?|poles?)\b/i;
+const LAIN = /\b(?:dips?|strikes?|plunges?|trends?|bedding|beds?|cleavage|foliation|lineations?|orientations?|attitudes?|planes?|poles?|joints?|faults?|limbs?|S[012])\b/i;
 export function findNet(t: Table, m: Material): NetFound | null {
   if (t.n < 6) return null; const text = m.wrote ?? m.text; if (!ROCK.test(text)) return null; const own = t.cols.filter((c) => !c.made && isAngle(c)), name = (c: Col) => `${c.name} ${c.say ?? ""}`.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"), rows = kept(t), most = (c: Col, ok: (raw: string) => boolean) => { const l = rows.map((i) => (c.raw[i] ?? "").trim()).filter(Boolean); return l.length >= 6 && l.filter(ok).length >= l.length * 0.95; }, away = (c: Col) => most(c, (r) => dirOf(r) !== null);
   const set1 = (skip: (Col | undefined)[]) => own.find((c) => !skip.includes(c) && !c.num && c.levels && c.levels.length >= 2 && c.levels.length <= 8) ?? own.find((c) => !skip.includes(c) && /\b(?:set|group|limb|family)\b/i.test(name(c)) && !!c.num && new Set(rows.map((i) => c.raw[i]?.trim())).size <= 8 && new Set(rows.map((i) => c.raw[i]?.trim())).size >= 2);
@@ -50,7 +51,7 @@ export function findNet(t: Table, m: Material): NetFound | null {
     if (strike) return { a: strike, d: dip, ...(to ? { side: to } : {}), lines: false, strike: true, right: !letters && !to, set: set1([strike, dip, to]) };
   }
   // The two in one column: "045/30".
-  const one = own.find((c) => most(c, (r) => both(r) !== null)); if (!one) return null; const n = name(one), about = `${n} ${text}`, line = /\b(?:plunge|trend|lineation)\b/i.test(n), isStrike = /\bstrike\b/i.test(n) || !line && !DIPWAY.test(about) && !/\bdip\s?\/\s?dip\b/i.test(about) && (rows.some((i) => both(one.raw[i] ?? "")?.to !== null && both(one.raw[i] ?? "")) || /\bstrike\b/i.test(text));
+  const one = own.find((c) => most(c, (r) => both(r) !== null) && (LAIN.test(name(c)) || most(c, (r) => /(?:^|\D)\d{3}(?:\D|$)|[NSEW]/i.test(r))) /* "9/49" is nine out of forty-nine */); if (!one) return null; const n = name(one), about = `${n} ${text}`, line = /\b(?:plunge|trend|lineation)\b/i.test(n), isStrike = /\bstrike\b/i.test(n) || !line && !DIPWAY.test(about) && !/\bdip\s?\/\s?dip\b/i.test(about) && (rows.some((i) => both(one.raw[i] ?? "")?.to !== null && both(one.raw[i] ?? "")) || /\bstrike\b/i.test(text));
   return { a: one, lines: line, strike: isStrike, right: isStrike && !rows.some((i) => both(one.raw[i] ?? "")?.to !== null && both(one.raw[i] ?? "")), set: set1([one]) };
 }
 

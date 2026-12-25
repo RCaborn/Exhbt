@@ -25,6 +25,7 @@ export const ROCK: Record<string, Case> = {
   cutting: { title: "Joints dip more steeply than the bedding", rowIs: "plane", rowsAre: "planes", rows: [["n", "DipDir", "Dip", "Type"], ...cutting], report: "# The cutting\n\nI measured 200 joints and 100 bedding planes. The joints dip more steeply than the bedding." },
 };
 export const NOT_ROCK: Record<string, { rows: (string | number)[][]; report?: string }> = {
+  reruns: { rows: [["part", "old", "new"], ...["door", "hinge", "latch", "frame", "bolt", "pane", "sill", "lock"].map((k, i) => [k, `${2 + i}/49`, `${i % 3}/50`])], report: "# Which joint fails?\n\nI pulled every joint fifty times and counted the failures. The dip in failures came after the new glue." },
   pickets: { rows: [["Year", "Strike", "Dip"], ...Array.from({ length: 12 }, (_, i) => [2008 + i, 40 + 31 * i, 1 + i])], report: "# Days lost to strikes\n\nEach strike brought a dip in sales." },
   panels: { rows: [["Roof", "Inclination", "Bearing", "Output (kWh)"], ...Array.from({ length: 20 }, (_, i) => [`R${i}`, 10 + 2 * i, 90 + 9 * i, 900 + i])], report: "# Which roof is best for panels?\n\nOutput was highest on roofs that face south." },
   sauces: { rows: [["Dip", "Votes"], ["Salsa", 12], ["Hummus", 31], ["Guacamole", 22], ["Aioli", 9], ["Tzatziki", 14], ["Raita", 8]], report: "# Best dip\n\nMost people liked hummus." },
