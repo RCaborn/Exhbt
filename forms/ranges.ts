@@ -774,6 +774,9 @@ export const ranges: Form = {
       one = at === null ? by[0]! : (R.find((r) => hot.includes(r.i) && r.clear) ?? R.find((r) => r.all && r.clear) ?? by.find((r) => r.clear)),
       name = one ? short(one.name).split(/\s+/).slice(0, 5).join(" ") : "";
     if (!one) return "Every range takes in no difference";
+    // One study that is clear, picked out over an answer for all of them that isn't, would say the opposite of the review.
+    const whole = at === null ? undefined : R.find((r) => r.all);
+    if (whole && !whole.clear && !hot.includes(one.i)) return `${together(g)} show no clear difference`;
     return ratio(g)
       ? one.all
         ? `${together(g)} came to ${number(one.v, dpOf(g))} times the ${kind(g)}`
@@ -816,8 +819,8 @@ export const ranges: Form = {
     }
     if (doubts(t)) return [];
     const wrong = hot.find((r) => !r.clear);
-    // All of them together could still be no difference: the line under the title says so, and the student's words stand.
-    if (wrong && hot.length === 1 && named.length)
+    // All of them together could still be no difference, and "across five trials" speaks of that row: the line under the title says so, and the student's words stand.
+    if (wrong && hot.length === 1 && named.length && !wrong.all && !TOGETHER.test(wrong.name))
       return [{ rule: "M11", what: `the title says ${inside(wrong.name)} made a difference and its range takes in none` }];
     /* "Lowered it more than" is a larger fall, and no rise. */ const falls =
         /\b(?:lower(?:ed|s|ing)|fell|falls?|dropp?(?:ed|s)?|reduc\w+|cut|shorten\w*|shrank|lost|eas(?:ed|es)|decreas\w+)\b/i.test(t),

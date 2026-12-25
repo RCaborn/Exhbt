@@ -183,8 +183,10 @@ function wide(b: Behind, m: Material): { all: string[]; had: string[]; split: (l
 /** The rest of the rows by the way the copied ones came back, and the gaps in those that were copied. */
 function workedOut(p: Copied, b: Behind, paper: Paper, m: Material): Entire | null {
   if (b.miss || b.hit < b.of || !["dots", "pairs", "sides", "lines"].includes(p.kind)) return null;
-  const dp = p.across.length
-      ? p.across.map((_, j) => Math.max(0, ...p.rows.map((r) => r.cells[j]?.dp ?? 0)))
+  /* A step of a line that nobody copied a number for is printed as finely as the steps beside it: 6.8 between 8.4 and 5.4, and never 7. */ const fine =
+      p.kind === "lines" ? Math.max(0, ...p.rows.flatMap((r) => r.cells.map((c) => c?.dp ?? 0))) : 0,
+    dp = p.across.length
+      ? p.across.map((_, j) => (p.rows.some((r) => r.cells[j]) ? Math.max(0, ...p.rows.map((r) => r.cells[j]?.dp ?? 0)) : fine))
       : [Math.max(0, ...p.rows.map((r) => r.cells[0]?.dp ?? 0))],
     shown = p.rows.flatMap((r) => r.cells).find((c) => !!c)!;
   const w = wide(b, m),

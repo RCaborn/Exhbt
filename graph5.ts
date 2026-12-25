@@ -565,10 +565,21 @@ function wholeRun(
 }
 
 /** Twenty readings at seven distances are not "20 distances": where the places along the foot are what a row is called by, and several rows stand at one place, each is a reading. */
-export function byReading(g: Checked): void {
+export function byReading(g: Checked, m?: Material): void {
   const r = g.recipe,
     w = (r.names.rows ?? r.names.row ?? "").toLowerCase().replace(/s$/, ""),
-    x = g.data?.cols.find((c) => c.name === r.x);
+    x = g.data?.cols.find((c) => c.name === r.x),
+    /* "Visit 4" at each of eight places is eight readings, and none of them is a visit of its own. */ own = m?.tables
+      .find((t) => t.id === r.table)
+      ?.cols.find((c) => c.name.replace(/_/g, " ").trim().toLowerCase() === w && !c.made);
+  if (own && w.length > 2 && !/^(?:reading|measurement|test|trial)$/.test(w)) {
+    const seen = own.raw.map((q) => q.trim()).filter(Boolean);
+    if (seen.length && new Set(seen).size * 1.5 <= seen.length) {
+      r.names.row = "reading";
+      r.names.rows = "readings";
+      return;
+    }
+  }
   if (
     !x ||
     w.length < 3 ||
@@ -703,8 +714,12 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   answer = inWordsOf(answer, paper);
   second = inWordsOf(second, paper);
   const d = graphed(material, paper, answer, second, looked);
-  if (d.every) byReading(d.every);
+  if (d.every) byReading(d.every, material);
   for (const k of ["plain", "every"] as const) if (d[k]) d[k] = stepsSaid(withOut(d[k]!, material, d.behind)!);
+  // The reader of tables sets a row of totals aside, and a picture of ranges draws it at its foot: "left out" would be false of it.
+  for (const g of [d.plain, d.every])
+    if (g && formOf(g.recipe.form) && g.recipe.set?.all && g.recipe.notes)
+      g.recipe.notes = g.recipe.notes.filter((s) => !/^The "[^"]+" row is left out\.$/.test(s));
   safe(d.misses, "the doubt", () => settled(d, titlesOf([answer, second])), d);
   return safe(d.misses, "the doubt", () => doubtsDown(d, material.sentences), d);
 }
