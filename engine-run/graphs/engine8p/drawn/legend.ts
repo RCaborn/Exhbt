@@ -31,14 +31,59 @@ export function keyTitle(legend: Key[], sh: Shapes, runs: Run[], used: Set<Run>)
     .sort((a, b) => a.mid[1] - b.mid[1])[0];
 }
 
+/**
+ * How far a key above or below its graph goes along its own rows, and up and down its own columns. One key over a row of graphs is wider than each of them, and a part of
+ * it is worse than nothing: a sample then goes with the name of the next column.
+ */
+function rowsOf(legend: Key[], sh: Shapes, runs: Run[]): Box {
+  let lo = Math.min(...legend.flatMap((e) => [e.t.box[0], ...e.keys.map((k) => k.box[0])])),
+    hi = Math.max(...legend.flatMap((e) => [e.t.box[2], ...e.keys.map((k) => k.box[2])]));
+  const fs = legend[0]!.t.fs,
+    onRow = (y: number) => legend.some((e) => Math.abs(e.y - y) < 0.4 * fs),
+    left = [
+      ...runs.filter((r) => r.flat && near(r.fs, fs, 0.3) && r.str.length < 60 && onRow(r.mid[1])).map((r) => r.box),
+      ...sh.shapes.filter((s) => s.w < 60 && s.h < 2.2 * fs && onRow(cy(s))).map((s) => s.box),
+    ];
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const b of left)
+      if ((b[0] < lo && b[2] > lo - 4 * fs) || (b[2] > hi && b[0] < hi + 4 * fs)) {
+        lo = Math.min(lo, b[0]);
+        hi = Math.max(hi, b[2]);
+        grew = true;
+      }
+  }
+  let foot = Math.min(...legend.map((e) => e.y)),
+    head = Math.max(...legend.map((e) => e.y));
+  const names = runs.filter((r) => r.flat && near(r.fs, fs, 0.3) && r.str.length < 60 && legend.some((e) => near(e.t.box[0], r.box[0], 1.5)));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const { mid } of names)
+      if ((mid[1] > head && mid[1] < head + 3 * fs) || (mid[1] < foot && mid[1] > foot - 3 * fs)) {
+        head = Math.max(head, mid[1]);
+        foot = Math.min(foot, mid[1]);
+        grew = true;
+      }
+  }
+  return [lo, foot, hi, head];
+}
+
 export function legendOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, blockers: string[]): Key[] | null {
+  const legend = legendIn(F, F, sh, runs, used, blockers);
+  if (!legend || legend.some((e) => e.y > F[1] && e.y < F[3])) return legend;
+  const [lo, foot, hi, head] = rowsOf(legend, sh, runs);
+  if (lo > F[0] - 10 && hi < F[2] + 190 && foot > F[1] - 75 && head < F[3] + 60) return legend;
+  return legendIn(F, [Math.min(lo, F[0]), Math.min(foot + 60, F[1]), Math.max(hi, F[2]), Math.max(head - 45, F[3])], sh, runs, used, blockers);
+}
+
+function legendIn(F: Box, [from, under, to, over]: Box, sh: Shapes, runs: Run[], used: Set<Run>, blockers: string[]): Key[] | null {
   const [X0, Y0, X1, Y1] = F,
     W = X1 - X0;
   const texts = runs.filter(
-    (r) => !used.has(r) && r.flat && r.box[0] < X1 + 190 && r.box[2] > X0 - 10 && r.mid[1] > Y0 - 75 && r.mid[1] < Y1 + 60 && r.str.length < 60,
+    (r) => !used.has(r) && r.flat && r.box[0] < to + 190 && r.box[2] > from - 10 && r.mid[1] > under - 75 && r.mid[1] < over + 60 && r.str.length < 60,
   );
   const around = sh.shapes.filter(
-    (s) => s.w < 60 && s.h < 26 && s.box[0] > X0 - 40 && s.box[2] < X1 + 190 && s.box[1] > Y0 - 80 && s.box[3] < Y1 + 65,
+    (s) => s.w < 60 && s.h < 26 && s.box[0] > from - 40 && s.box[2] < to + 190 && s.box[1] > under - 80 && s.box[3] < over + 65,
   );
   // a key's own background: a pale or empty box round its words
   const plates = sh.shapes.filter(
@@ -92,7 +137,9 @@ export function legendOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, blocke
     // several columns of the same legend
     const g = gs[0];
     if (!g) return null;
-    const whole = entries.filter((e) => g.includes(e) || (g.some((o) => near(o.y, e.y, 1)) && near(e.t.fs, g[0].t.fs, 0.3)));
+    const beside = (e: Key, o: Key) => near(o.y, e.y, 1) || (near(o.t.box[0], e.t.box[0], 1.5) && near(o.kx, e.kx, 1.5) && Math.abs(o.y - e.y) < 3 * e.t.fs);
+    const whole = [...g];
+    for (const e of whole) whole.push(...entries.filter((o) => !whole.includes(o) && near(o.t.fs, e.t.fs, 0.3) && beside(o, e)));
     return uniq(whole.map(keyStyle)).length === whole.length ? whole : g;
   };
   const entries = entriesOn(false);
