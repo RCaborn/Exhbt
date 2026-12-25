@@ -360,7 +360,7 @@ function draw(s: Scene, g: Graph): void {
     for (const { p, cx, a, b, side } of arrows) {
       const on = p.k === lead,
         num = { text: number(p.climb, dpOf(g)), size: on ? 25 : s.tag + 2, weight: on ? ("f" as const) : ("b" as const) },
-        lay = on ? "finding" : "groups",
+        lay = on ? "finding" : "groups>guides",
         tries = (P.length > 1 ? [118, 70] : [60]).map((m) => [
           num,
           ...(P.length > 1 ? fitRows(s, p.name, m, "b", 3).map((text) => ({ text, weight: "b" as const })) : [{ text: "to climb" }]),

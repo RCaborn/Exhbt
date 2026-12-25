@@ -227,7 +227,7 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
   R.forEach((r) => {
     const [a, b] = [y(r[0]!.from) - 2, y(r.at(-1)!.to) + 2],
       [narrow, broad] = way > 0 ? [a, b] : [b, a];
-    fine(s, "finding", "strong", `M${r1(mx)} ${r1(narrow)}L${r1(mx)} ${r1(broad)}L${r1(mx + mw)} ${r1(broad)}Z`, s.phone ? 1.6 : 1.8);
+    fine(s, "finding>finding", "strong", `M${r1(mx)} ${r1(narrow)}L${r1(mx)} ${r1(broad)}L${r1(mx + mw)} ${r1(broad)}Z`, s.phone ? 1.6 : 1.8);
     s.room.hold({ x: mx - 2, y: Math.min(a, b), w: mw + 4, h: Math.abs(a - b) }, "mark");
     if (words) {
       const l = [
@@ -262,8 +262,8 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
           s.room.held.some((q) => q.x < at.x + w + 2 && q.x + q.w > at.x - 2 && q.y < at.y + h - 3 && q.y + q.h > at.y + 3)
         )
           continue;
-        s.write("groups", [{ text: cap(low(rock)), size: z }], at.x, at.y, "start", { halo: true });
-        if (clear > x(b) + 2) s.line("groups", `M${r1(x(b) + 1)} ${r1(mid)}H${r1(at.x - 4)}`, "gx-lead");
+        s.write("groups>marks", [{ text: cap(low(rock)), size: z }], at.x, at.y, "start", { halo: true });
+        if (clear > x(b) + 2) s.line("groups>marks", `M${r1(x(b) + 1)} ${r1(mid)}H${r1(at.x - 4)}`, "gx-lead");
         break;
       }
     }

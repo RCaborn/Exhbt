@@ -331,7 +331,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
       [u, v] = [Math.min(xOf(lag.a), xOf(lag.b)), Math.max(xOf(lag.a), xOf(lag.b))],
       lower = ys[0]!.top > ys[1]!.top ? ys[0]! : ys[1]!,
       yy = words ? lower.head - BAND / 2 - 3 : lower.top - GAP / 2;
-    s.line("finding", `M${r1(u)} ${r1(yy)}H${r1(v)}M${r1(u)} ${r1(yy - 6)}v12M${r1(v)} ${r1(yy - 6)}v12`, "gx-run gx-s-strong");
+    s.line("finding>finding", `M${r1(u)} ${r1(yy)}H${r1(v)}M${r1(u)} ${r1(yy - 6)}v12M${r1(v)} ${r1(yy - 6)}v12`, "gx-run gx-s-strong");
     if (words) {
       const fits = (size: number) => {
           const l = [{ text: lagSaid(lag), size, weight: "f" as const }],

@@ -302,8 +302,8 @@ function parts(s: Scene, g: Graph): void {
         marks.push({ x, y: v, k: r.i, shade: ink(p) });
         s.room.dot(x, v);
       }
-      fine(s, on ? "finding" : "guides", on ? "strong" : "ink", `M${r1(A.at(p.mid))} ${r1(q.y)}V${r1(q.y + q.h)}`, on ? 2.4 : 1.3);
-      beside(s, on ? "finding" : "groups", L[i]!, 0, q.y + q.h / 2);
+      fine(s, on ? "finding>groups" : "guides>groups", on ? "strong" : "ink", `M${r1(A.at(p.mid))} ${r1(q.y)}V${r1(q.y + q.h)}`, on ? 2.4 : 1.3);
+      beside(s, on ? "finding>groups" : "groups", L[i]!, 0, q.y + q.h / 2);
     });
     s.h = footAxis(s, A.at, A.ticks, foot, left, s.w - EDGE, name, {});
     said(s, A);
@@ -367,9 +367,9 @@ function parts(s: Scene, g: Graph): void {
       marks.push({ x: px, y: v, k: r.i, shade: ink(p) });
       s.room.dot(px, v);
     }
-    fine(s, on ? "finding" : "guides", on ? "strong" : "ink", `M${r1(q.x)} ${r1(A.at(p.mid))}H${r1(q.x + q.w)}`, on ? 2.6 : 1.4);
-    s.write(on ? "finding" : "groups", L[i]!, b.cx, y, "middle", { halo: true });
-    if (tier[i]) s.line("guides", `M${r1(q.x + q.w / 2)} ${r1(y + b.h + 1)}V${r1(top - 4)}`, "gx-lead gx-faded");
+    fine(s, on ? "finding>groups" : "guides>groups", on ? "strong" : "ink", `M${r1(q.x)} ${r1(A.at(p.mid))}H${r1(q.x + q.w)}`, on ? 2.6 : 1.4);
+    s.write(on ? "finding>groups" : "groups", L[i]!, b.cx, y, "middle", { halo: true });
+    if (tier[i]) s.line("guides>groups", `M${r1(q.x + q.w / 2)} ${r1(y + b.h + 1)}V${r1(top - 4)}`, "gx-lead gx-faded");
     if (i) s.line("ground", `M${r1(q.x - gap / 2)} ${r1(top)}V${r1(foot)}`, "gx-axis");
   });
   const first = P[0]!.all[0]!,
@@ -456,7 +456,7 @@ function side(s: Scene, g: Graph): void {
       halo: true,
     });
     s.write(on ? "finding" : "groups", tag, mid, top - 9 - q.h, "middle", { halo: true });
-    s.line(on ? "finding" : "guides", `M${r1(a)} ${r1(top - 1)}V${r1(top - 6)}H${r1(b)}V${r1(top - 1)}`, "gx-lead");
+    s.line(on ? "finding" : "guides>groups", `M${r1(a)} ${r1(top - 1)}V${r1(top - 6)}H${r1(b)}V${r1(top - 1)}`, "gx-lead");
     const wide = Math.max(1.4, Math.min(3, ((right - left) / n) * 0.2)),
       rad = Math.max(1.8, Math.min(3.6, ((right - left) / n) * 0.24));
     for (const inside of [false, true]) {
@@ -475,7 +475,7 @@ function side(s: Scene, g: Graph): void {
     fine(s, "guides", "ink", `M${r1(left)} ${r1(A.at(p.mid))}H${r1(right)}`, 1.1);
     for (const r of p.all.filter((q1) => q1.v === null)) {
       const gx = X(r.x);
-      s.add("guides", `<circle class="gx-ring" cx="${r1(gx)}" cy="${r1(A.at(0) - 5)}" r="3"/>`);
+      s.add("guides>marks", `<circle class="gx-ring" cx="${r1(gx)}" cy="${r1(A.at(0) - 5)}" r="3"/>`);
       marks.push({ x: gx, y: A.at(0) - 5, k: r.i, shade: "quiet" });
     }
     s.room.hold({ x: left, y: top, w: right - left, h: tall }, "mark");
@@ -665,7 +665,13 @@ export const course: Form = {
           {},
         );
         for (const [a, b, r] of pts) marks.push({ x: a, y: b, k: r.i, shade: sh });
-        fine(s, on ? "finding" : "guides", on ? "strong" : "ink", `M${r1(x)} ${r1(A.at(p.mid))}H${r1(x + p.all.length * pitch)}`, on ? 2.6 : 1.4);
+        fine(
+          s,
+          on ? "finding>groups" : "guides>groups",
+          on ? "strong" : "ink",
+          `M${r1(x)} ${r1(A.at(p.mid))}H${r1(x + p.all.length * pitch)}`,
+          on ? 2.6 : 1.4,
+        );
         x += p.all.length * pitch + gap;
       }
     }

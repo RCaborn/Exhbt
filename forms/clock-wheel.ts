@@ -361,7 +361,7 @@ function rowsOf(s: Scene, g: Graph, q: Wheel, x: (v: number) => number, y: (n: n
       best = under1 ? others.at(-1) : others[0] /* to the one it has to beat */,
       some = q.rows.some((z) => z.hot);
     if (me && best && (some ? r.hot : claimed(q, r)) && Math.abs(x(me.v) - x(best.v)) > 2 * R)
-      fine(s, "guides", "strong", `M${r1(x(best.v) + (me.v > best.v ? R : -R))} ${r1(at)}H${r1(x(me.v))}`, s.words ? 2.4 : 2);
+      fine(s, "guides>finding", "strong", `M${r1(x(best.v) + (me.v > best.v ? R : -R))} ${r1(at)}H${r1(x(me.v))}`, s.words ? 2.4 : 2);
     for (const d of D) {
       const l = lookOf(q, d.k);
       P[l]!.push([d.x, d.y]);
@@ -399,8 +399,8 @@ function key(s: Scene, q: Wheel, top: number): number {
       x = 0;
       y += z * 1.5;
     }
-    dots(s, "groups", l.shade, [[x + 6, y + z * 0.62]], 5, l.open);
-    s.write("groups", line, x + 17, y);
+    dots(s, "groups>marks", l.shade, [[x + 6, y + z * 0.62]], 5, l.open);
+    s.write("groups>marks", line, x + 17, y);
     x += w + 20;
   }
   return y + z * 1.3;
@@ -503,7 +503,7 @@ export const wheel: Omit<Form, "id" | "offers" | "fromFile"> = {
       else
         beside(
           s,
-          "groups",
+          "groups>marks",
           fitRows(s, r.name, 180, w, 2).map((t) => ({ text: t, size: z, weight: w, row: true })),
           0,
           y(n),

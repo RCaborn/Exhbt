@@ -667,7 +667,7 @@ const round: Omit<Form, "id" | "offers" | "fromFile"> = {
                 : right < 0 && s.phone
                   ? [b.r.x, "start" as const]
                   : [right, "middle" as const];
-      s.write(k ? "groups" : "finding", b.lines, cx + x, cy + b.r.y, how, { halo: true });
+      s.write(k ? "groups>finding" : "finding", b.lines, cx + x, cy + b.r.y, how, { halo: true });
     }
     if (s.words) middle(s, q, D, cx, cy, set(g, "agree", false));
     for (const t of notes(q, g, D)) under(s, t, true);
@@ -848,7 +848,7 @@ function paint(s: Scene, g: Graph, q: Round, D: Dial, cx: number, cy: number): v
   for (const [k, z] of (q.zones.length || !q.lead ? q.zones : [nearby(q)]).entries())
     for (const turn of q.both ? [0, q.R / 2] : [0])
       s.line(
-        "finding",
+        "finding>finding",
         arc(D.r0, (z.a + turn - pad(z)) * T, (z.a + turn + widthOf(z, q.kind) + pad(z)) * T, cx, cy),
         k ? "gx-run gx-ink" : "gx-run gx-span gx-s-strong",
       );

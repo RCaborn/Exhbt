@@ -644,7 +644,7 @@ function squares(s: Scene, g: Graph, q: Field, P: Plan): void {
         if (who.has(t.d.i))
           late.push(() =>
             s.write(
-              dark ? "finding" : "groups",
+              dark ? "finding>marks" : "groups>marks",
               [{ text: String(P.no.get(t.d.i)), size: z - 1, weight: dark ? "b" : "r" }],
               px + rad + 4,
               py - (z - 1) * 0.62,
@@ -704,8 +704,8 @@ function names(s: Scene, g: Graph, q: Field, no: Map<number, number>, top: numbe
     for (const d of O.slice(c * per, (c + 1) * per)) {
       const dark = q.hot(d),
         L = wrap(d.name, w - 14 - num - 10, z, dark ? "b" : "r", s.m);
-      dots(s, dark ? "finding" : "groups", dark ? "strong" : "soft", [[x + 5, y + (z * H) / 2]], 4);
-      s.write(dark ? "finding" : "groups", [{ text: String(no.get(d.i)), size: z, weight: dark ? "b" : "r" }], x + 15 + num, y, "end");
+      dots(s, dark ? "finding>marks" : "groups>marks", dark ? "strong" : "soft", [[x + 5, y + (z * H) / 2]], 4);
+      s.write(dark ? "finding>marks" : "groups>marks", [{ text: String(no.get(d.i)), size: z, weight: dark ? "b" : "r" }], x + 15 + num, y, "end");
       s.write(
         dark ? "finding" : "groups",
         L.map((text) => ({ text, size: z, weight: dark ? ("b" as const) : ("r" as const), row: true })),
@@ -855,9 +855,10 @@ function field(s: Scene, g: Graph, q: Field): void {
   for (const p of puts) {
     const dark = q.hot(p.d),
       left = p.box.x + p.box.w < at.get(p.d.i)![0];
-    if (p.lead) s.line(dark ? "finding" : "groups", `M${p.lead.slice(0, 2).map(r1).join(" ")}L${p.lead.slice(2).map(r1).join(" ")}`, "gx-lead");
+    if (p.lead)
+      s.line(dark ? "finding>marks" : "groups>marks", `M${p.lead.slice(0, 2).map(r1).join(" ")}L${p.lead.slice(2).map(r1).join(" ")}`, "gx-lead");
     s.write(
-      dark ? "finding" : "groups",
+      dark ? "finding>marks" : "groups>marks",
       p.lines.map((text) => ({ text, size: Z(s), weight: dark ? ("b" as const) : ("r" as const), ...(named1 ? { row: true } : {}) })),
       left ? p.box.x + p.box.w : p.box.x,
       p.box.y,

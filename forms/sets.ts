@@ -295,16 +295,16 @@ function draw(s: Scene, g: Graph): void {
     const cy = y + field / 2;
     if (!small) {
       const X = mid;
-      if (c.on.length > 1) fine(s, dark1 ? "finding" : "groups", sh, `M${r1(X(c.on[0]!))} ${r1(cy)}H${r1(X(c.on.at(-1)!))}`, 2);
+      if (c.on.length > 1) fine(s, dark1 ? "finding>marks" : "groups>marks", sh, `M${r1(X(c.on[0]!))} ${r1(cy)}H${r1(X(c.on.at(-1)!))}`, 2);
       s.marks(
-        "guides",
+        "guides>marks",
         "quiet",
         N.flatMap((_, k) => (c.on.includes(k) ? [] : [[X(k), cy] as [number, number]])),
         2.4,
         { sole: true, halo: true },
       );
       s.marks(
-        dark1 ? "finding" : "groups",
+        dark1 ? "finding>marks" : "groups>marks",
         sh,
         c.on.map((k) => [X(k), cy] as [number, number]),
         5.4,

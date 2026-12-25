@@ -735,7 +735,7 @@ function draw(s: Scene, g: Graph): void {
         );
       own(s, g, q, X, Y, strong, marks, rad, foot);
       s.write(
-        "groups",
+        "groups>marks",
         nameRows[k]!.map((text) => ({ text, weight: "b" as const })),
         x0,
         y0 + nameH - nameRows[k]!.length * z * LEAD,

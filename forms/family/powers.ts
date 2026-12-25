@@ -274,7 +274,7 @@ export const powers: Kin = {
       .sort((p, q) => p.x - q.x);
     if (pale.length) {
       const p = pale[Math.floor((pale.length - 1) / 3)]!,
-        told = near(s, "groups", "not fitted", { x: x(p.x), y: y(p.y), r: 4 }, box, { far: 60 });
+        told = near(s, "groups>marks", "not fitted", { x: x(p.x), y: y(p.y), r: 4 }, box, { far: 60 });
       under(s, "The faint dots aren\u2019t in the slopes.", told);
     }
     answers(

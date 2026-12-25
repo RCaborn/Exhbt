@@ -475,8 +475,8 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         : Math.max(nm.length * row, s.size(L1).h, 2 * half) + 14,
       mid = s.phone ? y + nm.length * row + 5 + half : y + tall / 2;
     Y.set(r.i, mid);
-    if (s.phone) put(s.write(st ? "finding" : "groups", nm, 0, y, "start", { halo: true }));
-    else beside(s, st ? "finding" : "groups", nm, 0, mid);
+    if (s.phone) put(s.write(st ? "finding>marks" : "groups>marks", nm, 0, y, "start", { halo: true }));
+    else beside(s, st ? "finding>marks" : "groups>marks", nm, 0, mid);
     for (const [to, way] of [
       [r.min, -1],
       [r.max, 1],

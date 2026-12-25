@@ -515,7 +515,7 @@ function joined(s: Scene, g: Graph, q: Plan): void {
     { halo: true },
   );
   s.marks("finding", "strong", [[X1(f), y[f]!]], ph ? 5.5 : 6.5, { halo: true });
-  for (const e of show) beside(s, D.has(e) ? "finding" : "groups", [{ text: cut(e), weight: D.has(e) ? "b" : "r" }], EDGE, y[e]!);
+  for (const e of show) beside(s, D.has(e) ? "finding>marks" : "groups>marks", [{ text: cut(e), weight: D.has(e) ? "b" : "r" }], EDGE, y[e]!);
   s.room.hold({ x: x0 - 4, y: top, w: X1(f) - x0 + 4, h: foot - top }, "mark");
   // The height where the two sides of the finding meet, and in small type that of the last join inside each of them.
   const lines = [
@@ -638,7 +638,7 @@ function branches(s: Scene, g: Graph, q: Plan): void {
   s.marks("marks", "soft", dotsOf(q.N.filter((m) => !D.has(m.k) && !way.has(m.k))), r, { halo: true });
   s.marks("finding", "strong", dotsOf(q.N.filter((m) => m.k !== f && (D.has(m.k) || way.has(m.k)))), r, { halo: true });
   s.marks("finding", "strong", [[X(f), y[f]!]], ph ? 6.5 : 7.5, { halo: true });
-  for (const e of show) beside(s, D.has(e) ? "finding" : "groups", [{ text: cut(e), weight: D.has(e) ? "b" : "r" }], X(e) + 10, y[e]!);
+  for (const e of show) beside(s, D.has(e) ? "finding>marks" : "groups>marks", [{ text: cut(e), weight: D.has(e) ? "b" : "r" }], X(e) + 10, y[e]!);
   // Few ends hang near the whole, so its corner is clear: over it when the branch is below, under it when it is above.
   const low = y[f]! > (top + foot) / 2;
   if (few) {

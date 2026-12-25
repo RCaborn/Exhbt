@@ -302,7 +302,7 @@ function arch(s: Scene, g: Graph, q: Web, w: Way, tile = false): void {
   rows.forEach((r, k) => {
     const h = size[k]!.h,
       y = k === 1 ? top + (hM - nw * p - 9 - h) / 2 : y1 + (hB - h) / 2;
-    s.write(dark(k) ? on : "groups", r, k === 0 ? wX / 2 : k === 1 ? mx + wM / 2 : x1 + wY / 2, y, "middle");
+    s.write(dark(k) ? on : "groups>marks", r, k === 0 ? wX / 2 : k === 1 ? mx + wM / 2 : x1 + wY / 2, y, "middle");
   });
   corner.forEach((L, k) => {
     const h = s.size(L),
@@ -686,7 +686,7 @@ function layered(s: Scene, g: Graph, q: Web, tile = false): void {
         const b = boxes.get(m.k)!,
           L = rowsAt[c]!.get(m.k)!,
           h = s.size(L).h;
-        s.write(dark(m.k) ? "finding" : "groups", L, b.x + b.w / 2, b.y + (b.h - h) / 2, "middle");
+        s.write(dark(m.k) ? "finding>marks" : "groups>marks", L, b.x + b.w / 2, b.y + (b.h - h) / 2, "middle");
       }
   if (lines.length) {
     s.write("finding", sized([lines[0]!], big, z), 0, 0);

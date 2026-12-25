@@ -806,7 +806,7 @@ export function names(s: Scene, g: Graph) {
     b = of(two[1]);
   if (two.length === 2 && a && b) {
     upright(s, "guides", a[0], Math.min(a[1], b[1]) + (a[1] < b[1] ? rad + 2 : 0), Math.max(a[1], b[1]) - (a[1] < b[1] ? 0 : rad + 2), "gx-gap");
-    s.line("finding", `M${r1(a[0])} ${r1(b[1])}H${r1(b[0])}`, "gx-run gx-s-strong gx-span");
+    s.line("finding>finding", `M${r1(a[0])} ${r1(b[1])}H${r1(b[0])}`, "gx-run gx-s-strong gx-span");
   }
   if (reach)
     for (const want of [false, true])
@@ -825,7 +825,7 @@ export function names(s: Scene, g: Graph) {
   const p = of(main),
     past = g.value(f?.against)?.value ?? g.lines().at(-1);
   if (f?.kind === "past" && p && past !== undefined)
-    s.line("finding", `M${r1(x(sign < 0 ? Math.abs(past) : past))} ${r1(p[1])}H${r1(p[0])}`, "gx-run gx-s-strong gx-span");
+    s.line("finding>finding", `M${r1(x(sign < 0 ? Math.abs(past) : past))} ${r1(p[1])}H${r1(p[0])}`, "gx-run gx-s-strong gx-span");
   s.marks(
     "marks",
     "soft",
@@ -1209,7 +1209,7 @@ export function pair(s: Scene, g: Graph) {
         o,
       );
       s.marks(
-        "groups",
+        "groups>marks",
         "strong",
         mine.flatMap((p) => (p.b ? [p.b] : [])),
         rad * (grey ? 1 : 1.06),
@@ -1544,7 +1544,7 @@ export function sides(s: Scene, g: Graph) {
         fine.push({ i, q, p: [px, c] });
         if (Math.abs(px - zero) > base * CLOSE1)
           s.line(
-            thin ? "ground" : dark ? "groups" : "marks",
+            thin ? "ground" : dark ? "groups>marks" : "marks",
             `M${r1(zero)} ${r1(c)}H${r1(px - (q.v < 0 ? -1 : 1) * base * CLOSE1)}`,
             thin ? "gx-grid" : `gx-run gx-s-${grey(i) ? (dark ? "quiet" : "pale") : dark ? "strong" : "soft"}`,
           );
@@ -1580,7 +1580,7 @@ export function sides(s: Scene, g: Graph) {
       spotsAt.push({ i, q, p: [px, c] });
       if (Math.abs(px - zero) > base)
         s.line(
-          thin ? "ground" : dark ? "groups" : "marks",
+          thin ? "ground" : dark ? "groups>marks" : "marks",
           `M${r1(zero)} ${r1(c)}H${r1(px - side * base)}`,
           thin ? "gx-grid" : `gx-run gx-s-${grey(i) ? (dark ? "quiet" : "pale") : dark ? "strong" : "soft"}`,
         );
@@ -1653,7 +1653,7 @@ export function sides(s: Scene, g: Graph) {
         o,
       );
       s.marks(
-        "groups",
+        "groups>marks",
         "strong",
         mine.flatMap((q) => (q.q.q === one ? [q.p] : [])),
         base1 * (g1 ? 1 : 1.06),
@@ -1833,7 +1833,7 @@ export function blocks(
         one ? base - tag * 0.97 : y,
       );
       s.write("finding", [{ text: b.text, size: big, weight: "f" }], nx, base - big * 0.97, "start", { halo: true });
-      if (b.word) s.write("groups", [{ text: b.word, tone: "muted" }], nx + own + 5, base - tag * 0.97, "start", { halo: true });
+      if (b.word) s.write("groups>finding", [{ text: b.word, tone: "muted" }], nx + own + 5, base - tag * 0.97, "start", { halo: true });
       y = base + big * 0.26;
     } else y += pitch * 0.4;
     const from = y;
@@ -1866,7 +1866,7 @@ export function blocks(
               dark.has(i) === want && Math.abs(p[0] - zero) > rad ? `M${r1(zero)} ${r1(p[1])}H${r1(p[0] + (p[0] > zero ? -rad : rad))}` : "",
             )
             .join("");
-    if (d) s.line(want ? "groups" : "marks", d, `gx-hair gx-s-${want ? "strong" : "soft"}`);
+    if (d) s.line(want ? "groups>marks" : "marks", d, `gx-hair gx-s-${want ? "strong" : "soft"}`);
   }
   s.marks(
     "marks",
@@ -1875,7 +1875,7 @@ export function blocks(
     rad,
   );
   s.marks(
-    "groups",
+    "groups>marks",
     "strong",
     pts.filter((_, i) => dark.has(i)),
     rad * 1.06,

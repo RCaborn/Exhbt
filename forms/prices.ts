@@ -441,7 +441,7 @@ function draw(s: Scene, g: Graph): void {
     cx = Math.min(s.w - EDGE - S.w / 2, Math.max(S.w / 2, (A + Z) / 2)),
     barY = top - 9;
   s.write("finding", lines, cx, over, "middle", { halo: true });
-  s.line("guides", `M${r1(A)} ${r1(barY + 4)}V${r1(barY)}H${r1(Math.max(Z, A + 3))}V${r1(barY + 4)}`, "gx-lead");
+  s.line("guides>finding", `M${r1(A)} ${r1(barY + 4)}V${r1(barY)}H${r1(Math.max(Z, A + 3))}V${r1(barY + 4)}`, "gx-lead");
   s.marks(
     "finding",
     "strong",
@@ -462,7 +462,7 @@ function draw(s: Scene, g: Graph): void {
           .join("");
     fine(s, all ? "finding" : "marks", lead, stems(pale), thin);
     fine(s, "finding", "strong", stems(dark), thin * 1.25);
-    s.write("groups", [{ text: g.name("v"), size: sz, tone: "muted" }], 0, vTop - sz * LEAD - 14);
+    s.write("groups>marks", [{ text: g.name("v"), size: sz, tone: "muted" }], 0, vTop - sz * LEAD - 14);
     s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
     s.write("ground", [{ text: number(most, most < 10 ? 1 : 0), size: sz, tone: "muted", tick: true }], left - 8, vTop - sz * 0.62, "end");
     s.write("ground", [{ text: "0", size: sz, tone: "muted", tick: true }], left - 8, foot - sz * 0.62, "end");

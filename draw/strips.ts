@@ -562,7 +562,7 @@ export function strips(s: Scene, g: Graph) {
       const tick = opened
           ? `M${r1(px)} ${r1(base[k]! - h)}v${stub}M${r1(px)} ${r1(base[k]! + h)}v${-stub}`
           : `M${r1(px)} ${r1(base[k]! - h)}V${r1(base[k]! + h - (q.is.length > 1 ? 0 : 3))}`,
-        layer = !(by && !picked && !tail) && q.is.some(hot) ? ("finding" as const) : ("guides" as const);
+        layer = !(by && !picked && !tail) && q.is.some(hot) ? ("finding>guides" as const) : ("guides" as const);
       s.behind(layer, tick, `gx-mean${text || tile ? "" : " gx-faded"}`);
       s.room.line([px, base[k]! - h], [px, base[k]! + h - 3], opened ? 5 : 1);
       if (!text) return;
@@ -606,7 +606,7 @@ export function strips(s: Scene, g: Graph) {
       put = beside(k, z1, w1) ?? { x: Math.max(w0 / 2, Math.min(s.w - EDGE - w0 / 2, (a + b) / 2)), w: w0, to: "middle" as const },
       gap = put.to === "middle" ? (b >= a ? 1 : -1) * (put.w / 2 + 6) : 0;
     s.line(
-      "finding",
+      "finding>finding",
       `M${r1(a)} ${r1(from)}V${r1(yy)}${gap ? (Math.abs(b - a) > 2 * Math.abs(gap) ? `H${r1(put.x - gap)}M${r1(put.x + gap)} ${r1(yy)}` : `M${r1(b)} ${r1(yy)}`) : ""}H${r1(b)}v${r1(z1 * 0.42)}`,
       `gx-run gx-s-${on}`,
     );

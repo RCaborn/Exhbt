@@ -851,7 +851,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
             fine,
           );
         s.marks(
-          many ? "groups" : "finding",
+          many ? "groups>marks" : "finding",
           "strong",
           dots.filter((d) => dark(d.q)).map((d) => d.p),
           fine * (many ? 1 : 1.12),
@@ -868,14 +868,14 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
       const H1 = new Set(alone ? [] : pts.filter(strong1).map((q) => `${q.k}|${q.p[0]}`));
       for (const l of [...stretches].sort((a, b) => rank(shade(a.k)) - rank(shade(b.k)))) {
         const sh = shade(l.k),
-          layer = many && sh === "strong" ? "groups" : "marks",
+          layer = many && sh === "strong" ? (behind ? "groups>groups" : "groups>marks") : behind && !alone ? "marks>groups" : "marks",
           d = l.runs
             .filter((p) => p.length > 1)
             .map(path)
             .join("");
-        if (d && alone) s.behind("guides", d, "gx-run gx-ink");
+        if (d && alone) s.behind("guides>groups", d, "gx-run gx-ink");
         else if (d) s.line(layer, d, `gx-run gx-s-${sh}`);
-        if (l.over.length) s.line(alone ? "guides" : layer, l.over.map(path).join(""), `gx-run gx-gap ${alone ? "gx-ink" : `gx-s-${sh}`}`);
+        if (l.over.length) s.line(alone ? "guides>groups" : layer, l.over.map(path).join(""), `gx-run gx-gap ${alone ? "gx-ink" : `gx-s-${sh}`}`);
         // One line among its own readings is ink. Two or more keep their shades and a larger mark.
         // Each average lies behind its own readings and reaches out past them at both sides. The ones behind the strong dots come with them.
         if (alone) {
@@ -884,7 +884,7 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
               .filter((q) => (!!behind && marked.has(q.x)) === over)
               .map((q) => `M${r1(q.p[0] - bar)} ${r1(q.p[1])}h${r1(2 * bar)}`)
               .join("");
-            s.behind(over ? "finding" : "guides", d, "gx-mid");
+            s.behind(over ? "finding>groups" : "guides>groups", d, "gx-mid");
           }
           continue;
         }
@@ -907,8 +907,8 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
       }
       const mids = overall ? steps.map((v): Pt => [x(v), y(mean(full.filter((q) => q.x === v).map((q) => q.v)))]) : [];
       if (overall) {
-        s.line("groups", path(mids), "gx-run gx-s-strong gx-span");
-        s.marks("groups", "strong", mids, rad * 1.1, { halo: true, mean: true });
+        s.line("groups>groups", path(mids), "gx-run gx-s-strong gx-span");
+        s.marks("groups", "strong", mids, rad * 1.1, { halo: true, mean: true, sole: true });
         mids.forEach((b, j) => {
           if (j) held(s, mids[j - 1]!, b);
         });
@@ -917,7 +917,11 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
       if (f?.kind === "past" && H[0]) {
         const v = g.value(f.against)?.value;
         if (v !== undefined)
-          s.line("finding", `M${r1(H[0].p[0])} ${r1(y(v * (sign < 0 ? Math.sign(v) || 1 : 1)))}V${r1(H[0].p[1])}`, "gx-run gx-s-strong gx-span");
+          s.line(
+            "finding>finding",
+            `M${r1(H[0].p[0])} ${r1(y(v * (sign < 0 ? Math.sign(v) || 1 : 1)))}V${r1(H[0].p[1])}`,
+            "gx-run gx-s-strong gx-span",
+          );
       }
       /* A marked point keeps the shade of its own line, larger: a dark dot at the end of a light line reads as the other's. */ const kept1 =
         many &&
@@ -1057,9 +1061,14 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
             said = true;
           }
         }
-        writeNames = endNames(s, all, { top: stripY + strip + 2, foot, right, rad, big, bold }, (y1) => {
-          low = Math.max(low, y1);
-        });
+        writeNames = endNames(
+          s,
+          all,
+          { top: stripY + strip + 2, foot, right, rad, big, bold, ...(behind && !alone ? { step: "groups>groups" as const } : {}) },
+          (y1) => {
+            low = Math.max(low, y1);
+          },
+        );
       }
       level(upTo);
       // Where a line began, beside its first dot, or in a column of its own at the left. The other line's has to find room.
@@ -1938,7 +1947,7 @@ export function points(s: Scene, g: Graph) {
       a0 = Math.min(...rows.map((i) => X[i]!)),
       a1 = Math.max(...rows.map((i) => X[i]!)),
       d = seg([x(a0), y(my + b * (a0 - mx))], [x(a1), y(my + b * (a1 - mx))]) as Pt[];
-    s.line("guides", path(d), "gx-run gx-s-strong");
+    s.line("guides>guides", path(d), "gx-run gx-s-strong");
     held(s, d[0]!, d.at(-1)!);
     const step = fit.step ?? 1,
       u = yc.unit;

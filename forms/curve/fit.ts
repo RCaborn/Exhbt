@@ -370,7 +370,7 @@ export const fit: Kind = {
         py = y(u.signal),
         X2 = x(u.is),
         shade = on ? ("strong" as const) : ("soft" as const);
-      s.line(on ? "guides" : "ground", `M${r1(px)} ${r1(py)}V${r1(Y)}`, on ? "gx-lead" : "gx-grid");
+      s.line(on ? "guides>finding" : "ground", `M${r1(px)} ${r1(py)}V${r1(Y)}`, on ? "gx-lead" : "gx-grid");
       s.line(on ? "finding" : "marks", `M${r1(px)} ${r1(Y)}H${r1(X2)}`, `gx-run gx-s-${shade}`);
       s.marks(on ? "finding" : "marks", shade, [[px, py]], on ? 4 : 3.2, { halo: true });
       s.marks(on ? "finding" : "marks", shade, [[X2, Y]], on ? 5.5 : 4.5, { halo: true });

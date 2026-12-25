@@ -378,14 +378,14 @@ export const plane: Kind = {
             n = Math.ceil(Math.hypot(p[0] - o[0], p[1] - o[1]) / 6) || 1;
           for (let j = 0; j < n; j++) paths.push([o[0] + ((p[0] - o[0]) * j) / n, o[1] + ((p[1] - o[1]) * j) / n]);
         }
-      s.add(on ? "finding" : "groups", `<path class="gx-l gx-fine gx-under" style="--w:5px;--c:var(--g-ground)" d="${joined(way1)}"/>`);
-      fine(s, on ? "finding" : "groups", shade, joined(way1), s.phone ? 2.2 : 2.6);
+      s.add(on ? "finding>marks" : "groups>marks", `<path class="gx-l gx-fine gx-under" style="--w:5px;--c:var(--g-ground)" d="${joined(way1)}"/>`);
+      fine(s, on ? "finding>marks" : "groups>marks", shade, joined(way1), s.phone ? 2.2 : 2.6);
       for (const [k, p] of pts.entries()) {
         s.room.dot(p[0], p[1], 2);
         marks.push({ x: p[0], y: p[1], k: r.rows[k]!, shade });
       }
-      if (!L.field && pts.length <= 80) specks(s, on ? "finding" : "groups", shade, pts, s.phone ? 1.8 : 2.2);
-      pin(s, on ? "finding" : "groups", pts[0]![0], pts[0]![1], s.phone ? 3 : 3.4);
+      if (!L.field && pts.length <= 80) specks(s, on ? "finding>marks" : "groups>marks", shade, pts, s.phone ? 1.8 : 2.2);
+      pin(s, on ? "finding>marks" : "groups>marks", pts[0]![0], pts[0]![1], s.phone ? 3 : 3.4);
     }
     L.edge.forEach((q, k) => {
       const o = L.edge[k - 1];

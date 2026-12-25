@@ -37,7 +37,9 @@ import { wordsOf } from "../alike";
 import { saysUnit } from "../unit-said";
 
 export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as const;
-export type Layer = (typeof LAYERS)[number];
+export type Step = (typeof LAYERS)[number];
+/** Where a thing is drawn, back to front, and so the step it comes in with. "groups>marks" is drawn among the groups and is there from the marks on: the finished picture is the same, and the steps before it make sense. */
+export type Layer = Step | `${Step}>${Step}`;
 export type Shade = "soft" | "strong" | "quiet" | "ink";
 export type Readout = { title: string; rows: { shade?: Shade; text: string }[] };
 /** What answers a pointer: where each mark is, what it says, and the order the arrow keys take. */
@@ -620,9 +622,9 @@ export const LONG_UNIT: Record<string, string> = book({
 
 export class Scene {
   readonly room: Room;
-  readonly parts: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
+  readonly parts: Record<Step, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
   /** Lines that lie behind every mark, each still shown with the step of the story it belongs to: an average runs behind its own readings. */
-  readonly under: Record<Layer, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
+  readonly under: Record<Step, string[]> = { ground: [], marks: [], groups: [], guides: [], finding: [] };
   readonly defs: string[] = [];
   /** The rows of a list, in the order they are drawn, and those the title picks out: a tile too low for all of them shows some (index.ts). */
   list?: {
@@ -662,6 +664,9 @@ export class Scene {
   /** Each average has its spread drawn through it, and the line under the title says so. */
   whisk = false;
   h = 0;
+  /** What stands in for the dark marks until their step, by its place in `parts.marks`: written last, when the sizes of the marks around it are known. */
+  private readonly tills = new Map<number, (sizes: readonly number[]) => string>();
+  private readonly sizes = new Set<number>();
   private uses = 0;
   /** Each path of marks, once, with its id. */ private paths = new Map<string, string>();
   readonly phone: boolean;
@@ -680,11 +685,25 @@ export class Scene {
     this.tag = this.phone ? 14 : 15;
     this.room = new Room(w, 2000);
   }
+  /** Which of `parts` and `under` come in with another step than their layer's, by "<layer><its place>" (Layer). */
+  private readonly early = new Map<string, Step>();
+  private push(from: Record<Step, string[]>, key: string, to: Layer, s: string) {
+    const [on, step] = to.split(">") as [Step, Step?],
+      at = `${key}${on}${from[on].length}`;
+    if (step && step !== on) this.early.set(at, step);
+    else this.early.delete(at);
+    from[on].push(s);
+  }
+  /**
+   * A fine line of the finding's shade is a record like the rest: it is there with the marks, soft until the finding's step (css.ts), and only its shade changes
+   * then. A line that nobody has seen before the finding is drawn on "finding>finding".
+   */
   add(layer: Layer, s: string) {
-    this.parts[layer].push(s);
+    const dark = (layer === "groups" || layer === "guides" || layer === "finding") && /^<path class="[^"]*\bgx-s-strong\b/.test(s);
+    this.push(this.parts, "", dark ? `${layer as Step}>marks` : layer, s);
   }
   behind(layer: Layer, d: string, cls: string) {
-    if (d) this.under[layer].push(`<path class="gx-l ${cls}" d="${d}"/>`);
+    if (d) this.push(this.under, "under ", layer, `<path class="gx-l ${cls}" d="${d}"/>`);
   }
   line(layer: Layer, d: string, cls: string) {
     this.add(layer, `<path class="gx-l ${cls}" d="${d}"/>`);
@@ -734,8 +753,17 @@ export class Scene {
       if (paint === "ring") s += stamp(`gx-m ${cap} gx-under`, Math.max(0.6, width - 2.1));
       return s;
     };
-    if (on !== "marks" && !o.sole) this.add("marks", `<g class="gx-till-${on}">${put("soft", shade === "strong" ? r / 1.25 : r, false)}</g>`);
-    this.add(on, put(shade, r, !!o.halo));
+    const [at, step = at] = on.split(">") as [Step, Step?];
+    if (shade !== "strong" && step === "marks" && !o.sole && !o.mean) this.sizes.add(r);
+    if ((step === "groups" || step === "finding") && !o.sole) {
+      this.tills.set(this.parts.marks.length, (sizes) => {
+        // It is as large as the marks it stands among, or its own size where they are.
+        const like = sizes.includes(r) ? r : sizes.find((q) => q < r && q > r / 1.7);
+        return `<g class="gx-till-${step}">${put("soft", shade === "strong" ? (like ?? r / 1.25) : r, false)}</g>`;
+      });
+      this.add("marks", "");
+    }
+    this.add(at === step ? at : on, put(shade, r, !!o.halo));
   }
   ring(layer: Layer, x: number, y: number, r: number) {
     this.add(
@@ -780,6 +808,8 @@ export class Scene {
     anchor: "start" | "middle" | "end" = "start",
     o: { halo?: boolean; hold?: boolean } = {},
   ): Box {
+    // A row's name comes in with its mark, whichever layer it is drawn in.
+    const on: Layer = !layer.includes(">") && layer !== "ground" && lines.some((l) => l.row) ? `${layer as Step}>marks` : layer;
     const s = this.size(lines);
     // The last number of a scale, with its unit, stands under the end of the line and half of it reaches past. It is moved in, and never cut.
     if (anchor === "middle" && lines.every((l) => l.tick) && s.w < this.w / 3) x = Math.max(s.w / 2, Math.min(x, this.w - 2 - s.w / 2));
@@ -792,13 +822,13 @@ export class Scene {
       top += l.over ?? 0;
       if (l.dot) {
         const w = this.m(l.text, z, l.weight ?? "r");
-        this.marks(layer, l.dot, [[(anchor === "start" ? x : anchor === "end" ? x - w - DOT : x - w / 2 - DOT / 2) + 4.5, top + z * 0.64]], 4.2, {
+        this.marks(on, l.dot, [[(anchor === "start" ? x : anchor === "end" ? x - w - DOT : x - w / 2 - DOT / 2) + 4.5, top + z * 0.64]], 4.2, {
           halo: !!o.halo,
           sole: true,
         });
       }
       this.add(
-        layer,
+        on,
         `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${l.row ? " gx-nm" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`,
       );
       top += z * LEAD;
@@ -1101,13 +1131,23 @@ export class Scene {
     );
   }
   /** `box` fits the drawing, kept in proportion, into a set width and height: the tile and the small preview. */
-  svg(at: Layer, label: string, box?: { w: number; h: number }): string {
-    const last = LAYERS.indexOf(at);
+  svg(at: Step, label: string, box?: { w: number; h: number }): string {
+    const last = LAYERS.indexOf(at),
+      sizes = [...this.sizes].sort((a, b) => b - a);
+    for (const [i, till] of this.tills) this.parts.marks[i] = till(sizes);
+    this.tills.clear();
     const body = [this.parts, this.under, this.parts]
       .flatMap((from, k) =>
-        LAYERS.slice(k === 2 ? 1 : 0, k ? last + 1 : 1)
-          .filter((l) => from[l].length)
-          .map((l) => `<g data-layer="${l}">${from[l].join("")}</g>`),
+        LAYERS.slice(k === 2 ? 1 : 0, k ? LAYERS.length : 1).flatMap((l) => {
+          const runs: { step: Step; html: string }[] = [];
+          from[l].forEach((html, i) => {
+            const step = this.early.get(`${from === this.under ? "under " : ""}${l}${i}`) ?? l;
+            if (!html) return;
+            if (runs.at(-1)?.step === step) runs.at(-1)!.html += html;
+            else runs.push({ step, html });
+          });
+          return runs.filter((r) => LAYERS.indexOf(r.step) <= last).map((r) => `<g data-layer="${r.step}">${r.html}</g>`);
+        }),
       )
       .join("");
     const defs = this.defs.filter((d) => body.includes(`#${/ id="([^"]+)"/.exec(d)?.[1]}"`)).join("");

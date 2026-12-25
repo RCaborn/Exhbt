@@ -737,7 +737,7 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
       shade = on ? ("strong" as const) : ("soft" as const);
     leftAxis(s, y, yt[k]!, left, right, "", 0);
     const u = toEnd && avg[k]![last] !== null ? "" : unitSaid(t.unit);
-    s.write("groups", [{ text: `${g.name(t.part)}${u ? `, ${u}` : ""}`, weight: "b" }], 0, tops[k]! - head, "start");
+    s.write("groups>marks", [{ text: `${g.name(t.part)}${u ? `, ${u}` : ""}`, weight: "b" }], 0, tops[k]! - head, "start");
     if (n <= 240) s.line("marks", joined(pts), `gx-run gx-s-${shade}`);
     if (line) {
       s.line("guides", `M${r1(left)} ${r1(y(line.v))}H${r1(right)}`, "gx-dots");
@@ -892,7 +892,7 @@ function depth(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
       a = Math.min(0, ...t.V),
       x = scale(a, b, x0, x0 + w - (tips.some((q) => q.part === t.part && q.top) ? 8 : 4));
     s.write(
-      "groups",
+      "groups>marks",
       heads[k]!.map((text) => ({ text, size: hz, weight: "b" as const })),
       x0,
       top - 12 - heads[k]!.length * z * LEAD,
@@ -930,7 +930,7 @@ function depth(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
           size = s.size([num]),
           past = Math.max(px + 8, ...t.i.flatMap((i, j) => (Math.abs(y(X[i]!) - py) < size.h / 2 + 1 ? [x(t.V[j]!) + 8] : [])));
         if (!q.top && past + size.w <= x0 + w + (k < T.length - 1 ? gap - 6 : 0)) {
-          s.line("guides", `M${r1(px + 6)} ${r1(py)}H${r1(past - 4)}`, "gx-lead");
+          s.line("guides>finding", `M${r1(px + 6)} ${r1(py)}H${r1(past - 4)}`, "gx-lead");
           s.write("finding", [num], past, py - size.h / 2, "start", { halo: true });
         } else under(s, `${g.name(t.part)} was ${q.top ? "highest" : "lowest"} ${when(g, q.x)}, ${say(q.v, q.dp, t.unit)}`);
       }

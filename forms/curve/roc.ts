@@ -789,7 +789,7 @@ function seat(s: Scene, g: Graph, c: Curve, a: Cut | undefined, x0: number, top:
   if (w < 130) return;
   let y = top;
   const block = (n: number, on: number, head: string, shade: "strong" | "soft") => {
-    s.write("groups", [{ text: head, weight: "b" }], x0, y, "start");
+    s.write("groups>marks", [{ text: head, weight: "b" }], x0, y, "start");
     y += z * LEAD + 8;
     const cols = Math.min(10, Math.floor(w / 13)),
       step = 13,

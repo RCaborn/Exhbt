@@ -1160,7 +1160,7 @@ function counts(s: Scene, g: Graph): void {
   if (!tile) {
     if (said1)
       s.write(
-        one ? "groups" : "ground",
+        one ? "groups>marks" : "ground",
         [{ text: said1, size: tz, ...(one ? { tick: true } : { tone: "muted" as const }) }],
         tick || one ? left + (tick ? (cw - s.m(tops[0]!, tz, "r")) / 2 : 0) : left,
         0,
@@ -1170,7 +1170,7 @@ function counts(s: Scene, g: Graph): void {
       if (!h.lines.join("")) continue;
       const on = F.col.includes(j);
       s.write(
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         h.lines.map((text) => ({ text, size: tz, ...(on ? { weight: "b" as const } : { tick: true }) })),
         h.x,
         up + h.y,
@@ -1199,8 +1199,8 @@ function counts(s: Scene, g: Graph): void {
     if (!tile) {
       const lines = over ? [short(n)] : fitRows(s, short(n), left - (s.phone ? 6 : 12), on ? "b" : "r", 2),
         L = lines.map((text) => ({ text, ...(on ? { weight: "b" as const } : { tick: true }) }));
-      if (over) s.write(on ? "finding" : "groups", L, 0, y(i) - nameH + 3);
-      else beside(s, on ? "finding" : "groups", L, 0, mid);
+      if (over) s.write(on ? "finding>marks" : "groups>marks", L, 0, y(i) - nameH + 3);
+      else beside(s, on ? "finding>marks" : "groups>marks", L, 0, mid);
       if (ends)
         beside(
           s,
@@ -1366,7 +1366,7 @@ function values(s: Scene, g: Graph): void {
     for (const [j, h] of hd.at.entries()) {
       const on = F.col.includes(j);
       s.write(
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         h.lines.map((text) => ({ text, size: tz, ...(on ? { weight: "b" as const } : { tick: true }) })),
         h.x,
         h.y,
@@ -1390,7 +1390,7 @@ function values(s: Scene, g: Graph): void {
     if (!tile)
       beside(
         s,
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         (link ? [short(n)] : fitRows(s, short(n), left - (s.phone ? 6 : 12), on ? "b" : "r", 2)).map((text) => ({
           text,
           ...(on ? { weight: "b" as const } : { tick: true }),

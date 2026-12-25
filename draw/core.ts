@@ -8,7 +8,7 @@ import { fronted, noteWhole, saidTwice } from "./kit";
 import { stepsOf } from "./order";
 import { asDrawn, marksOf, ownWords, readLook, type Look, type Marks } from "./look";
 import { whiskerSaid, withSpread } from "./whisker";
-import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
+import { Graph, Scene, type Hits, type Step, type Zoom } from "./scene";
 import {
   cell,
   asYears,
@@ -33,7 +33,7 @@ import { mean, median } from "./scale";
 import { formOf } from "../forms";
 import { lean } from "./lean";
 
-export { LAYERS, type Layer, type Hits, type Readout, type Zoom } from "./scene";
+export { LAYERS, type Layer, type Step, type Hits, type Readout, type Zoom } from "./scene";
 export { readLook, type Look } from "./look";
 export { plural } from "./text";
 
@@ -41,7 +41,7 @@ export { plural } from "./text";
 export type Checked = { recipe: Recipe; data?: PlotData };
 export type Options = {
   /** Where to stop: the ground, the marks, the groups, the guides, or the finding (all of it). */
-  upTo?: Layer;
+  upTo?: Step;
   /** False draws no words at all, for a tile or a step in a story. */
   words?: boolean;
   /** Set by the drawing itself while it tries a tile larger. */ roomy?: boolean;
@@ -424,7 +424,9 @@ export function speak(g: Checked, marks?: Marks): string {
   const n = r.thin?.of ?? drawn(g),
     said = counts(g, n, false, true, marks);
   if (r.form === "whole")
-    return drawable(r, rowsOf(g)) ? `${G.words(r.title)}. ${first().wholeCount(G, false, marks?.one ?? "dot")} ${first().wholeSaid(G)}` : `${G.words(r.title)}.`;
+    return drawable(r, rowsOf(g))
+      ? `${G.words(r.title)}. ${first().wholeCount(G, false, marks?.one ?? "dot")} ${first().wholeSaid(G)}`
+      : `${G.words(r.title)}.`;
   const cells = r.form === "shares" && drawable(r, rowsOf(g)) ? first().shareCells(G) : [],
     groups = new Set(cells.map((c) => c.x)).size,
     xc = G.col(r.x);
@@ -764,7 +766,9 @@ function shareTable(G: Graph, cap: string, data: PlotData): string {
   const r = G.r,
     xc = G.col(r.x)!,
     by = G.col(r.by),
-    cells = first().shareCells(G).sort((a, b) => a.x - b.x || a.k - b.k),
+    cells = first()
+      .shareCells(G)
+      .sort((a, b) => a.x - b.x || a.k - b.k),
     few = new Set(cells.map((c) => c.x)).size <= 8;
   const heads = [
     G.name(r.x!),

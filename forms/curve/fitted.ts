@@ -788,7 +788,7 @@ export const fitted: Kind = {
           k = order.findIndex((q) => q.l === l),
           Y = y0 + k * rowH;
         if (inside({ p })) {
-          s.line("guides", `M${r1(left)} ${r1(py)}H${r1(px)}V${r1(Y - 6)}`, on ? "gx-guide" : "gx-grid");
+          s.line("guides>finding", `M${r1(left)} ${r1(py)}H${r1(px)}V${r1(Y - 6)}`, on ? "gx-guide" : "gx-grid");
           pin(s, "finding", px, py);
           s.marks("finding", shade, [[px, Y]], on ? 5.4 : 4.4, { halo: true });
           marks.push({ x: px, y: Y, k: l.on[0]!.i, shade });
@@ -823,7 +823,7 @@ export const fitted: Kind = {
         "start",
         { halo: true },
       );
-      if (off.length === 1) near(s, "groups", "left out", { x: x(off[0]!.x), y: y(off[0]!.y), r: 5 }, box, { far: 60 });
+      if (off.length === 1) near(s, "groups>marks", "left out", { x: x(off[0]!.x), y: y(off[0]!.y), r: 5 }, box, { far: 60 });
       s.h = footAxis(s, x, xt, end, left, right, g.title("x"));
       answers(
         s,
@@ -881,7 +881,7 @@ export const fitted: Kind = {
         if (v === null || v < xlo || v > xhi) return;
         const px = x(v),
           py = y(only.c!.fn(v));
-        s.line("guides", `M${r1(px)} ${r1(py)}V${r1(foot)}`, n ? "gx-grid" : "gx-guide");
+        s.line("guides>finding", `M${r1(px)} ${r1(py)}V${r1(foot)}`, n ? "gx-grid" : "gx-guide");
         pin(s, "finding", px, py);
         s.room.line([px, py], [px, foot], 1);
       });
@@ -898,7 +898,7 @@ export const fitted: Kind = {
         const tight = foot - y(only.c.fn(v0)) < h + 40,
           y0 = tight ? top + 4 : foot - h - 14;
         if (tight) {
-          s.line("guides", `M${r1(px)} ${r1(y0 + h + 4)}V${r1(y(only.c.fn(v0)) - 8)}`, "gx-guide");
+          s.line("guides>finding", `M${r1(px)} ${r1(y0 + h + 4)}V${r1(y(only.c.fn(v0)) - 8)}`, "gx-guide");
           s.write("finding", lines, px, y0, "middle", { halo: true });
         } else s.write("finding", lines, px - 10, y0, "end", { halo: true });
       }
@@ -908,7 +908,7 @@ export const fitted: Kind = {
         flat = set(g, "flat", 0) - 3;
       const hi = set(g, "high", false),
         px = cut === null ? right : x(cut);
-      s.line("guides", `M${r1(hi ? right : left)} ${r1(y(flat))}H${r1(px)}V${r1(foot)}`, "gx-guide");
+      s.line("guides>finding", `M${r1(hi ? right : left)} ${r1(y(flat))}H${r1(px)}V${r1(foot)}`, "gx-guide");
       s.room.line([hi ? right : left, y(flat)], [px, y(flat)], 1);
       s.room.line([px, y(flat)], [px, foot], 1);
       if (cut !== null) {
@@ -939,7 +939,7 @@ export const fitted: Kind = {
         s.write("guides", [{ text: `Top ${yWord(g)}, ${print(g, only, "top", uy(g))}` }], right, y(tops[0]!) - z * LEAD - 4, "end", { halo: true });
       }
       if (p && p[0] <= xhi) {
-        s.line("guides", `M${r1(left)} ${r1(y(p[1]))}H${r1(x(p[0]))}V${r1(foot)}`, "gx-guide");
+        s.line("guides>finding", `M${r1(left)} ${r1(y(p[1]))}H${r1(x(p[0]))}V${r1(foot)}`, "gx-guide");
         s.room.line([x(p[0]), y(p[1])], [x(p[0]), foot], 1);
         pin(s, "finding", x(p[0]), y(p[1]));
         words(lead.words, { x: x(p[0]), y: y(p[1]) }, { big: lead.big, bold: true, prefer: [1, 0.6] });
@@ -978,7 +978,7 @@ export const fitted: Kind = {
       for (const d of [e[0]!, e.at(-1)!])
         near(s, "groups", short(d.y), { x: x(d.x), y: y(d.y), r: 5 }, { x: left, y: top, w: s.w - left, h: H1 }, { far: 40 });
     }
-    if (off.length === 1) near(s, "groups", "left out", { x: x(off[0]!.x), y: y(off[0]!.y), r: 5 }, box, { far: 60 });
+    if (off.length === 1) near(s, "groups>marks", "left out", { x: x(off[0]!.x), y: y(off[0]!.y), r: 5 }, box, { far: 60 });
     answers(s, f, g, marks, []);
   },
   tile(f, s, g) {

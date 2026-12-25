@@ -84,6 +84,7 @@ export const GRAPH_CSS = `
 .gx[data-at=ground]>g:is([data-layer=marks],[data-layer=groups],[data-layer=guides],[data-layer=finding]),
 .gx[data-at=marks]>g:is([data-layer=groups],[data-layer=guides],[data-layer=finding]),
 .gx[data-at=groups]>g:is([data-layer=guides],[data-layer=finding]),.gx[data-at=guides]>g[data-layer=finding]{display:none}
+.gx:not([data-at=finding]) :is(.gx-strong,.gx-s-strong){--c:${v("--g-soft")}}.gx:not([data-at=finding]) :is(.gx-ink,.gx-s-ink){--c:${v("--g-muted")}}
 .gx-over{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .gx-tip{position:absolute;left:0;top:0;z-index:2;max-width:min(280px,92%);padding:10px 15px 11px;border-radius:${v("--g-radius")};background:${v("--g-ground")};box-shadow:0 0 0 1px ${v("--g-tip-edge")},${v("--g-tip-shadow")};pointer-events:none;font-size:15px;line-height:1.36;color:${v("--g-ink")};opacity:0;visibility:hidden}
 .gx-tip[data-on]{opacity:1;visibility:visible}

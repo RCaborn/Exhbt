@@ -149,9 +149,9 @@ export function keyed(s: Scene, key: [Shade, string][], tail: string | undefined
       line += h + 4;
     }
     const l = fitRows(s, t, max, "b");
-    s.marks("groups", shade as "soft" | "strong", [[x + rad + 1, line + h / 2]], rad);
+    s.marks("groups>finding", shade as "soft" | "strong", [[x + rad + 1, line + h / 2]], rad);
     s.write(
-      "groups",
+      "groups>finding",
       l.map((text) => ({ text, weight: "b" as const })),
       x + 2 * rad + 8,
       line,
@@ -165,7 +165,7 @@ export function keyed(s: Scene, key: [Shade, string][], tail: string | undefined
       x = 0;
       line += h + 2;
     }
-    s.write("groups", [{ text: tail, tone: "muted" }], x, line);
+    s.write("groups>finding", [{ text: tail, tone: "muted" }], x, line);
   }
   return line + h;
 }
@@ -208,7 +208,15 @@ export type Tag = {
 export function endNames(
   s: Scene,
   list: Tag[],
-  o: { top: number; foot: number; right: number; rad: number; big: number; bold: (k: number) => boolean },
+  o: {
+    top: number;
+    foot: number;
+    right: number;
+    rad: number;
+    big: number;
+    bold: (k: number) => boolean;
+    /** The step the names come in with, where their lines come after the marks. */ step?: Layer;
+  },
   reach: (y: number) => void,
 ): () => void {
   // The values give way before a name does.
@@ -296,14 +304,14 @@ export function endNames(
         end = o.right + (limit ? 1 : 5);
       if (far(q))
         s.line(
-          "groups",
+          limit ? "groups>guides" : (o.step ?? "groups>marks"),
           `M${r1(limit ? (q.stop ? bend : o.right) : q.from[0] + o.rad + 3)} ${r1(q.from[1])}L${r1(limit ? o.right + 6 : end)} ${r1(q.y)}`,
           limit ? "gx-guide" : "gx-lead gx-faded",
         );
       if (q.n) s.write("finding", [{ text: q.n, size: o.big, weight: "f" }], o.right + 9, q.y - q.h / 2 - 2, "start", { halo: true });
       if (q.v)
         s.write(
-          "groups",
+          o.step ?? "groups>marks",
           [{ text: q.v, weight: "b" as const, ...(q.sh === "quiet" ? { tone: "muted" as const } : {}) }],
           o.right + 9,
           q.y - q.h / 2,
@@ -311,7 +319,7 @@ export function endNames(
           { halo: true },
         );
       s.write(
-        limit ? "guides" : "groups",
+        limit ? "guides" : (o.step ?? "groups>marks"),
         q.name.map((text) => ({
           text,
           weight: limit || !o.bold(q.k) ? ("r" as const) : ("b" as const),

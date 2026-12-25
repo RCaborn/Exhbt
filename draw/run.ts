@@ -196,7 +196,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     by ? rad * 0.8 : rad,
   );
   s.marks(
-    many ? "groups" : "finding",
+    many ? "groups>marks" : "finding",
     "strong",
     hot.map((q) => q.p),
     by ? rad * 0.8 : rad * (windowed ? 1.7 : 1.2),
@@ -221,7 +221,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     // The gap is ruled at each step only where few readings stand there: among many, the rules bury both lines.
     if (few)
       s.line(
-        "groups",
+        "groups>groups",
         mids[0].pts.map(([a, b], j) => (mids[1].pts[j] ? `M${r1(a)} ${r1(b)}V${r1(mids[1].pts[j][1])}` : "")).join(""),
         "gx-hair gx-s-ink",
       );
@@ -231,7 +231,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
         if (mids[1].pts[j]) s.room.line(p, [p[0], mids[1].pts[j]![1]], 1, true);
       });
     for (const m of mids) {
-      s.line("groups", path(m.pts), `gx-run ${m.strong ? "gx-s-strong" : "gx-s-deep"}`);
+      s.line("groups>groups", path(m.pts), `gx-run ${m.strong ? "gx-s-strong" : "gx-s-deep"}`);
       m.pts.forEach((q, j) => {
         if (j) s.room.line(m.pts[j - 1]!, q, 2);
       });
@@ -366,14 +366,14 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
       }
       // A name has a piece of its own line before it. A dot there would be read as one more reading.
       for (const q of e) {
-        s.write("groups", q.l, right + 8 + DOT, q.y);
-        s.line("groups", `M${r1(right + 8)} ${r1(q.y + s.tag * 0.64)}h9`, `gx-run ${q.m.strong ? "gx-s-strong" : "gx-s-deep"}`);
+        s.write("groups>groups", q.l, right + 8 + DOT, q.y);
+        s.line("groups>groups", `M${r1(right + 8)} ${r1(q.y + s.tag * 0.64)}h9`, `gx-run ${q.m.strong ? "gx-s-strong" : "gx-s-deep"}`);
       }
     } else if (!by && ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0]))))
       ys.forEach((n, k) => {
         const p = pts.filter((q) => q.k === k),
           best = p.reduce((a, b) => ((k ? b.p[1] > a.p[1] : b.p[1] < a.p[1]) ? b : a));
-        s.callout("groups", s.named(short(g.name(n))), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 });
+        s.callout("groups>marks", s.named(short(g.name(n))), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 });
       });
   }
   s.h = Math.max(s.h, end + 2);

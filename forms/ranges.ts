@@ -539,12 +539,12 @@ function draw(s: Scene, g: Graph): void {
       end: full ? (h ? 5 : 4) : h || r.all ? 4 : 0,
       r: h ? size(r) * (full ? 1.15 : 1.5) : size(r),
     });
-    if (full && s.phone && lines[k]!.length) s.write("groups", lines[k]!, 0, y - 12 - lines[k]!.length * row, "start", { halo: true });
+    if (full && s.phone && lines[k]!.length) s.write("groups>marks", lines[k]!, 0, y - 12 - lines[k]!.length * row, "start", { halo: true });
     else if (!s.phone && lines[k]!.length) {
-      const b = beside(s, h ? "finding" : "groups", lines[k]!, 0, put.get(r.i)!);
+      const b = beside(s, h ? "finding>marks" : "groups>marks", lines[k]!, 0, put.get(r.i)!);
       if (Math.abs(put.get(r.i)! - y) > 5)
         s.line(
-          "guides",
+          "guides>marks",
           `M${r1(b.x + b.w + 5)} ${r1(put.get(r.i)!)}L${r1(Math.max(b.x + b.w + 12, Math.max(left, x(r.lo)) - 6))} ${r1(y)}`,
           "gx-lead",
         );
@@ -552,7 +552,7 @@ function draw(s: Scene, g: Graph): void {
     if (few.includes(r)) {
       const b = beside(s, h ? "finding" : "groups", numbers(r), s.w - EDGE, put.get(r.i)!, "end");
       if (Math.abs(put.get(r.i)! - y) > 5)
-        s.line("guides", `M${r1(Math.min(right, x(r.hi)) + 6)} ${r1(y)}L${r1(b.x - 5)} ${r1(put.get(r.i)!)}`, "gx-lead");
+        s.line("guides>groups", `M${r1(Math.min(right, x(r.hi)) + 6)} ${r1(y)}L${r1(b.x - 5)} ${r1(put.get(r.i)!)}`, "gx-lead");
     }
   }
   if (R.some((r) => r.all)) {

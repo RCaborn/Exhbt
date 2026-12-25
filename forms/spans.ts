@@ -965,7 +965,7 @@ function draw(s: Scene, g: Graph): void {
     if (n) s.write("finding", [{ text: n }], x0 + vw, Z * LEAD + 9);
   }
   nm.forEach((_, k) => {
-    if (lines[k]!.length) beside(s, on(k) ? "finding" : "groups", lines[k]!, 0, mid(k));
+    if (lines[k]!.length) beside(s, on(k) ? "finding>marks" : "groups>marks", lines[k]!, 0, mid(k));
   });
   // The rows the title names say their number, with a dotted run over the days it counts.
   for (const r of R.filter((q) => hot.includes(q.i) && !q.none)) {
