@@ -1,5 +1,5 @@
 import { cloud, dates } from "../draw/asked/cloud";
-import { limitSaid, lines } from "../draw/asked/lines";
+import { limitSaid, lines, namedSaid } from "../draw/asked/lines";
 import {
   along,
   darkRows,
@@ -176,6 +176,7 @@ export const asked: Form = {
       n = one(g);
     if (isTheirs(g)) return markSaid(g);
     if (pooled(g)) return `${shape === "lines" ? "Lines" : "Large marks"} are ${how(g)}s, ${short ? "dots" : "faint dots the"} single readings`;
+    if (shape === "lines" && namedSaid(g)) return namedSaid(g);
     if (shape === "lines") return names(g).length < 2 || set<string>(g, "each", "") === "dot" ? `Each dot is one ${n}` : `Each line is one ${n}`;
     if (shape === "pairs") return `Each line is one ${n}`;
     if (shape === "sides") return `Each row is one ${n}`;

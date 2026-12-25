@@ -38,6 +38,22 @@ export function withGap(table: RawTable): RawTable | null {
   return cut ? { ...table, theirs: { ...T, joins: T.joins.filter((j) => j !== cut) } } : null;
 }
 
+/** The same graph with days left out here and there, so that its dates stand unevenly. Null for a graph with no dates. */
+export function withFewerDays(table: RawTable): RawTable | null {
+  const T = table.theirs!;
+  if (T.along.scale !== "dates" || T.sets.length > 1 || T.sets[0]!.path) return null;
+  const rows = T.sets[0]!.rows.filter((_, i, all) => i === 0 || i === all.length - 1 || i % 9 < 4);
+  return {
+    ...table,
+    theirs: {
+      ...T,
+      sets: [{ ...T.sets[0]!, rows }],
+      joins: rows.slice(1).map((r, i): [number, number] => [rows[i]!, r]),
+      places: T.places.filter((p) => rows.includes(p.row)),
+    },
+  };
+}
+
 type Full = Checked & { data: PlotData };
 type Col = PlotData["cols"][number];
 const copy = (g: Full): Full => structuredClone(g) as Full,
@@ -179,7 +195,9 @@ function evenly(g: Full, scale: string): Checked | null {
   // Already at even steps, or as near as makes no difference to the eye.
   if (
     each.length < 3 ||
-    !each.some((q, i) => Math.abs(q - even[i]!) > 0.03 * ((g.recipe.set!.along as number[])[1]! - (g.recipe.set!.along as number[])[0]!))
+    !each.some(
+      (q, i) => Math.abs(q - even[i]!) > 0.03 * 10 ** (c.dp ?? 0) * ((g.recipe.set!.along as number[])[1]! - (g.recipe.set!.along as number[])[0]!),
+    )
   )
     return null;
   c.v = v.map((q) => even[each.indexOf(q)]!);

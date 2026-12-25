@@ -76,10 +76,8 @@ export function placesOf(T: Theirs): (row: number, part: Part) => { x: number; y
  */
 export function fromNought(T: Theirs): { ends: [number, number]; at: (place: number) => number } | null {
   const [lo, hi] = T.up.ends,
-    size = hi - lo,
-    // Read to the pixel, a scale from 0 can come out as from 0.0001.
-    near = Math.min(Math.abs(lo), Math.abs(hi)) <= 0.01 * Math.abs(size);
-  if (T.up.scale === "tens" || lo > 0 !== hi > 0 || near) return null;
+    size = hi - lo;
+  if (T.up.scale === "tens" || lo > 0 !== hi > 0) return null;
   const ends: [number, number] = Math.abs(lo) < Math.abs(hi) ? [0, hi] : [lo, 0],
     turn = (p: number) => (T.lying ? p : 1 - p);
   return { ends, at: (place) => turn((lo + turn(place) * size - ends[0]) / (ends[1] - ends[0])) };

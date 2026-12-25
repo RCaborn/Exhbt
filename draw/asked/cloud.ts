@@ -3,11 +3,11 @@ import type { Mark } from "../../forms/types";
 import { fitLine } from "../../num";
 import { r1 } from "../marks";
 import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
-import { decades, decadeTicks, scale, type Tick } from "../scale";
+import { decades, decadeTicks, scale, ticks, type Tick } from "../scale";
 import type { Graph, Line, Scene, Shade } from "../scene";
 import { date, dateShow } from "../text";
-import { darkRows, downLine, isLog, limitOf, marksOf, names, noteAt, noted, shade } from "./marks";
-import { limitSaid, roomy, spread } from "./lines";
+import { darkRows, downLine, frameOf, isLog, limitOf, marksOf, names, noteAt, noted, shade } from "./marks";
+import { axisKind, limitSaid, roomy, spread } from "./lines";
 import { shadesNamed } from "./rows";
 
 /** Two measures for each thing, every one a dot, both scales named. The straight line is there only where the write-up fits one, and is fitted to the dots on show. */
@@ -16,7 +16,8 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     lim = limitOf(g),
     X = all.map((m) => m.at!),
     Y = all.map((m) => m.v!),
-    ends = (V: number[], extra: number[], n: number, log: boolean): { lo: number; hi: number; ticks: Tick[] } => {
+    theirs = frameOf(g),
+    ends = (V: number[], extra: number[], n: number, log: boolean, own?: readonly number[]): { lo: number; hi: number; ticks: Tick[] } => {
       const has = [...V, ...extra],
         lo = Math.min(...has),
         hi = Math.max(...has);
@@ -24,15 +25,21 @@ export function cloud(s: Scene, g: Graph): Mark[] {
         const [a, b] = decades(lo, hi);
         return { lo: a, hi: b, ticks: decadeTicks(a, b) };
       }
+      if (own) {
+        const [a, b] = [Math.min(...own, lo), Math.max(...own, hi)];
+        return { lo: a, hi: b, ticks: ticks(a, b, n) };
+      }
       return roomy(lo > 0 && lo < hi * 0.3 ? 0 : lo, hi === lo ? lo + 1 : hi, n);
     },
     L = g.r.set?.fit ? fitLine(X, Y) : null,
     // The scale holds the whole of the fitted line too.
     fitted = L ? [Math.min(...X), Math.max(...X)].map((v) => L.start + L.slope * v) : [],
-    ey = ends([...Y, ...fitted], lim?.on === "values" ? [lim.low, lim.high] : [], s.phone ? 4 : 5, isLog(g)),
-    ex = ends(X, lim?.on === "across" ? [lim.low, lim.high] : [], s.phone ? 4 : 7, isLog(g, true)),
+    ey = ends([...Y, ...fitted], lim?.on === "values" ? [lim.low, lim.high] : [], s.phone ? 4 : 5, isLog(g), theirs?.up),
+    ex = ends(X, lim?.on === "across" ? [lim.low, lim.high] : [], s.phone ? 4 : 7, isLog(g, true), theirs?.along),
     left = leftRoom(s, ey.ticks),
-    right = s.w - 14,
+    sheet = !s.phone && !s.tall,
+    // Beside the student's own graph the plot has the proportions theirs has.
+    right = theirs && sheet ? Math.min(s.w - 14, left + 18 + 470 * theirs.wide) : s.w - 14,
     title = g.name("v"),
     list = names(g),
     dark = darkRows(g),
@@ -58,7 +65,7 @@ export function cloud(s: Scene, g: Graph): Mark[] {
           under,
         ) + 4
       : under,
-    foot = top + (s.tall ? s.tall - top - (s.words ? 40 : 8) : s.phone ? 270 : 360),
+    foot = top + (s.tall ? s.tall - top - (s.words ? 40 : 8) : theirs && sheet ? (right - left - 18) / theirs.wide + 6 : s.phone ? 270 : 360),
     x = scale(ex.lo, ex.hi, left + 10, right - 8, isLog(g, true) && ex.lo > 0),
     y = scale(ey.lo, ey.hi, foot - 6, top, isLog(g) && ey.lo > 0),
     box = { x: left + 2, y: top - 4, w: right - left, h: foot - top + 2 };
@@ -108,6 +115,29 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     if (at) noteAt(s, g, { x: at.x, y: at.y, r: rad + 1 }, box, 100, s.phone ? 120 : 180);
   }
   if (lim?.on === "across") for (const v of new Set([lim.low, lim.high])) downLine(s, "guides", x(v), top, foot, "gx-guide");
+  s.shown = {
+    frame: [left + 10, top, right - 8, foot - 6],
+    sheet,
+    words: !!s.words,
+    lying: false,
+    along: axisKind(g),
+    up: isLog(g) && ey.lo > 0 ? "tens" : "numbers",
+    places: [],
+    // Dots that are each a thing by themselves are one set.
+    sets: groups.length ? list.map((name, row) => ({ name, drawn: "dots", look: tone(row) })) : [{ name: "", drawn: "dots", look: "strong" }],
+    marks: pts.map((p) => ({ set: groups.length ? p.m.row : 0, at: p.m.at!, part: "v", x: p.x, y: p.y })),
+    joins: [],
+    named: groups.length ? keys.slice(0, groups.length > 3 ? 1 : 3).map((row) => ({ name: list[row]!, x: 0, y: 0, by: "look" as const })) : [],
+    bars: [],
+    guides: L
+      ? [
+          [
+            [x(Math.min(...X)), y(fitted[0]!)],
+            [x(Math.max(...X)), y(fitted[1]!)],
+          ],
+        ]
+      : [],
+  };
   return pts.map((p) => ({ x: p.x, y: p.y, k: p.m.k, shade: tone(p.m.row) }));
 }
 

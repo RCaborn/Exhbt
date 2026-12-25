@@ -248,7 +248,7 @@ function keysFor(T: Theirs, all: readonly Reading[]): (at: string | number) => s
     const best = [own[a - 1], own[a]]
         .filter((q): q is number => q !== undefined)
         .reduce((p, q) => (Math.abs(q - v) < Math.abs(p - v) ? q : p), Infinity),
-      slack = T.along.scale === "tens" ? 1e-6 * Math.abs(v) : T.along.scale === "numbers" ? 0.006 * size : 1e-6 * size;
+      slack = T.along.scale === "tens" ? 0.01 * Math.abs(v) : 0.006 * size;
     return Math.abs(best - v) <= slack ? String(best) : String(v);
   };
 }

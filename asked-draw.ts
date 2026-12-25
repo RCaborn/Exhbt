@@ -14,6 +14,7 @@ import { PLOT_LIMITS } from "./limits";
 import { afterNumber, measured } from "./measure";
 import { esc, fitLine, isUnit, parseDay, squash } from "./num";
 import { type Paper, paperOf } from "./paper";
+import type { RawTable } from "./read";
 import type { Material } from "./read-all";
 import type { Settled } from "./card";
 import { type PlotData, type Recipe, RecipeSchema } from "./recipe";
@@ -26,8 +27,27 @@ export function askedPaper(m: Material | Settled): string {
     .replace(/\nFacts, worked out by code[\s\S]*?(?=\n<\/long_files>)/, "");
 }
 
-/** The graph a plan asks for, or one plain line on why it can't be drawn. `differs` lists the numbers of the finding that the picture's own don't bear out. */
-export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g: Checked; differs: string[] } | Cant {
+/** Words that speak of a scale in steps of tens or doublings. A half-life or a doubling time is a result, and says nothing of a scale. */
+const SPOKEN =
+  /\b(?:log(?:arithmic)?[\s-]?(?:scaled?|scales|axis|axes|plots?|plotted|log)|semi-?log|logarithmic(?:ally)?|log\s?(?:10|2)|powers of ten|orders? of magnitude|scales? (?:of|in) (?:tens|doublings))\b|\blog[\u2081\u2082]/i;
+/** On a plain scale a value a thousand times smaller than the largest lies on the floor. */
+const wideApart = (all: readonly (number | null)[]): boolean => {
+  const v = all.filter((q): q is number => q !== null && q > 0);
+  return v.length > 1 && Math.max(...v) / Math.min(...v) > 1000;
+};
+
+/**
+ * The graph a plan asks for, or one plain line on why it can't be drawn. `differs` lists the numbers of the finding that the picture's own don't bear out.
+ *
+ * It opens on plain scales. A scale of tens stands at once only where the write-up speaks of one, where the student's own graph in the report has one (`theirs`), or
+ * where the values run over more than a thousandfold. Otherwise the picture on that scale comes back as `how`, for "How it was done".
+ */
+export function askedOf(
+  m: Material | Settled,
+  paper: Paper,
+  p0: AskedPlan,
+  theirs: readonly RawTable[] = [],
+): { g: Checked; differs: string[]; how?: Checked } | Cant {
   // "Before (%)" and "After (%)" over a measure in % say their unit twice.
   const p = {
     ...p0,
@@ -73,6 +93,12 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
           : p.kind === "pairs" && darkAt.length === sides.length
             ? [sides.length - 1]
             : first(sides, darkAt, p.title);
+  const tens = /^log/.test(p.scale),
+    atOnce =
+      SPOKEN.test(text) ||
+      theirs.some((t) => t.theirs?.up.scale === "tens" || t.theirs?.along.scale === "tens") ||
+      wideApart(n.v) ||
+      (/^log both$/.test(p.scale) && wideApart(n.at?.v ?? []));
   const set: NonNullable<Recipe["set"]> = {
     shape: p.kind as Shape,
     dp,
@@ -80,13 +106,13 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
     ...(n.how ? { how: n.how } : {}),
     ...(unit ? { unit } : {}),
     ...(n.pct ? { pct: true } : {}),
-    ...(/^log/.test(p.scale) ? { log: p.scale } : {}),
+    ...(tens && atOnce ? { log: p.scale } : {}),
     ...(n.at?.said ? { stepsSaid: n.at.said } : {}),
     ...(parts.length ? { darkAt: parts.map((k) => sides[k]!) } : along.length ? { darkAt: along } : {}),
     ...(lim ? { low: lim.low, high: lim.high, limit: squash(p.limit.name), limitOn: lim.on } : {}),
     ...(p.kind === "cloud" && FITS.test(text) ? { fit: true } : {}),
   };
-  if (/^log/.test(p.scale) && n.v.some((v) => v !== null && v <= 0))
+  if (tens && atOnce && n.v.some((v) => v !== null && v <= 0))
     return { cant: "A log scale can't show a number that is nought or less, and there is one." };
 
   const cloud = p.kind === "cloud",
@@ -128,7 +154,12 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
   if (isCant(said)) return said;
   const recipe = said.recipe;
   const g: Checked = { recipe, data };
-  return { g, differs: copied ? [] : differing(p, g, unit) };
+  const second = tens && !atOnce && n.v.every((v) => v === null || v > 0);
+  return {
+    g,
+    differs: copied ? [] : differing(p, g, unit),
+    ...(second ? { how: { recipe: { ...recipe, set: { ...recipe.set, log: p.scale } }, data } } : {}),
+  };
 }
 
 /** The words of a graph, tied to its numbers: the title, the note its settings hold and the line on what was tested. The title that says a number nobody can show stops the graph. */

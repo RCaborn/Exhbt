@@ -83,9 +83,11 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
   const raised = long ? fromNought(T) : null;
   if (raised || (long && Math.abs(T.base ?? 0) > 0.01 * Math.abs(hi - lo))) {
     const from = T.base && Math.abs(T.base) > 0.01 * Math.abs(hi - lo) ? T.base : Math.abs(lo) < Math.abs(hi) ? lo : hi;
-    told.push(
-      `Your bars start at ${number(Number(from.toPrecision(3)), decimals(String(Number(from.toPrecision(3)))))}. Ours start at 0, so twice the length is twice the amount.`,
-    );
+    // Read to the pixel, a scale from 0 can come out as from 0.0001.
+    if (Math.abs(from) > 0.01 * Math.abs(hi - lo))
+      told.push(
+        `Your bars start at ${number(Number(from.toPrecision(3)), decimals(String(Number(from.toPrecision(3)))))}. Ours start at 0, so twice the length is twice the amount.`,
+      );
     if (raised) [lo, hi] = raised.ends;
   }
   const scaled = (v: number): number => (T.up.scale === "tens" ? Math.log10(v) : v),
@@ -210,6 +212,8 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
     "Your graph",
   ]) {
     const title = squash(t ?? "").replace(/\.$/, "");
+    // A caption cut at the end of its first line stops in the middle of a sentence.
+    if (/\s(?:the|an?|of|to|in|on|for|and|or|by|with|from|at|as|using|between|is|are|was|were)$|[a-z]-$/i.test(title)) continue;
     if (!title || title.split(/\s+/).length > PLOT_LIMITS.titleMost) continue;
     const got = with1(capital(title), theirWords);
     if (!isCant(got)) return { g: { recipe: got.recipe, data }, told };

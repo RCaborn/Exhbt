@@ -108,6 +108,13 @@ const stepIn = (g: Graph): Map<number, number> => {
 /** Every place along the bottom, from the first to the last. */
 export const stepValues = (g: Graph): number[] => [...new Set(g.val("at").filter((v): v is number => v !== null))].sort((a, b) => a - b);
 
+/** The frame of the student's own graph of the same readings, where there is one (first.ts): the plot's width over its height, and what stood at the ends of its scales. */
+export const frameOf = (g: Graph): { wide: number; along: [number, number]; up: [number, number] } | null => {
+  const wide = setting(g, "wide", 0),
+    [along, up] = ["along", "up"].map((k) => setting<number[]>(g, k, []));
+  return wide && along!.length === 2 && up!.length === 2 ? { wide, along: along as [number, number], up: up as [number, number] } : null;
+};
+
 /** A share of its whole, as a percentage: one already, or a count out of its whole. */
 export const share = (g: Graph, m: One): number | null => (m.v === null ? null : setting(g, "pct", false) ? m.v : m.of ? (100 * m.v) / m.of : null);
 /** Where the limit stands: both ends the same for a line. */

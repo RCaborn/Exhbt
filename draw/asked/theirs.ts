@@ -2,7 +2,6 @@ import type { Mark } from "../../forms/types";
 import { fitRows } from "../../forms/kit";
 import type { Drawn, Part, TheirAxis } from "../../rings";
 import type { Shape } from "../../limits";
-import { personLike } from "../../person";
 import { paintOf, r1, radius, shapePath } from "../marks";
 import { frame, footAxis, leftAxis, leftRoom, nameRoom, nameRows, tickSize } from "../plane";
 import { dateTicks, decades, decadeTicks, logTicks, scale, ticks, type Scale, type Tick } from "../scale";
@@ -11,6 +10,7 @@ import type { Shown } from "../shown";
 import { headingUnit } from "../../num";
 import { dateShow, esc, unit as withUnit, wrap } from "../text";
 import { spaced, waysOf, type At, type Way } from "./line-names";
+import { nameLines, tagRoom, tagsOf, waySaid } from "./line-tags";
 import { darkRows, darkSteps, marksOf, names, noteAt, noted, place, plain, said, steps, type One } from "./marks";
 
 /**
@@ -70,7 +70,7 @@ function fractions(g: Graph): { along: (m: One) => number; up: (v: number) => nu
 }
 
 /** A place along the bottom as it is said in a sentence: "3 h", "14 March", "20 °C". */
-function stepSaid(g: Graph, at: number): string {
+export function stepSaid(g: Graph, at: number): string {
   const { unit } = headingUnit(g.name("at")),
     said = place(g, at);
   return scaleKind(g, "along") !== "numbers" ? said : withUnit(said.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""), unit);
@@ -78,15 +78,21 @@ function stepSaid(g: Graph, at: number): string {
 /** What the line under the title says of where the names stand. */
 export function nameSaid(g: Graph): string {
   const w = namesOf(g);
-  if (!w || w.way === "ends") return "";
-  const one = g.name("row") || "line",
-    their = personLike(one) ? "their" : "its",
-    at = w.step === undefined ? "" : stepSaid(g, w.step);
-  if (w.way === "peak") return `Each ${one} is named at ${their} peak`;
-  if (w.way === "low") return `Each ${one} is named at ${their} lowest`;
-  if (w.way === "start") return `Each ${one} is named with ${their} first reading`;
-  if (w.way === "step") return `Each ${one} is named at ${at}`;
-  return `The names go from the top, as the lines stand at ${at || "the end"}`;
+  return waySaid(g, w, w?.step === undefined ? "" : stepSaid(g, w.step));
+}
+/** Numbers too small for noughts are written as a calculator writes them. */
+const small = (t: Tick[]): Tick[] =>
+  t.length && t.every((q) => Math.abs(q.v) < 0.001) ? t.map((q) => ({ ...q, text: q.v ? plain(Number(q.v.toPrecision(6)), 0, true) : "0" })) : t;
+/** How high a line stands over a stretch of the plot: at both ends of the stretch and at its corners between. */
+function heights(pts: readonly [number, number][], from: number, to: number): number[] {
+  const all = [...pts].sort((a, b) => a[0] - b[0]),
+    at = (x: number): number => {
+      const i = all.findIndex((p) => p[0] >= x);
+      if (i <= 0) return (i < 0 ? all.at(-1)! : all[0]!)[1];
+      const [a, b] = [all[i - 1]!, all[i]!];
+      return a[1] + ((x - a[0]) / (b[0] - a[0] || 1)) * (b[1] - a[1]);
+    };
+  return [at(from), at(to), ...all.filter((p) => p[0] > from && p[0] < to).map((p) => p[1])];
 }
 const whisked = (g: Graph): boolean => ["lo", "hi"].some((c) => g.val(c).some((v) => v !== null));
 /** What one mark is, in a few words. */
@@ -189,7 +195,7 @@ export function theirs(s: Scene, g: Graph): Mark[] {
   const flat = lo < hi,
     [a0, a1] = flat ? [lo, hi] : [hi, lo],
     n = lying ? (s.phone ? 4 : 7) : s.phone ? 4 : 5,
-    valueTicks: Tick[] = upIs === "tens" ? tens(a0, a1, n) : upIs === "dates" ? dateTicks(a0, a1, n, dateShow([a0, a1])) : ticks(a0, a1, n),
+    valueTicks: Tick[] = upIs === "tens" ? tens(a0, a1, n) : upIs === "dates" ? dateTicks(a0, a1, n, dateShow([a0, a1])) : small(ticks(a0, a1, n)),
     z = tickSize(s),
     alongName = g.name("at"),
     upName = g.name("v");
@@ -225,31 +231,11 @@ export function theirs(s: Scene, g: Graph): Mark[] {
   top += s.head;
 
   /* The names of the lines, in a column at the right, or in a key in the order the lines stand in. */
-  const tags = way
-      ? lineRows(g).map((r, i) => {
-          const name = list[r]!,
-            p = way.at[i]!,
-            m = all.find((q) => q.k === p.i)!,
-            b = dark.includes(r),
-            value = said(g, m, true),
-            most = s.phone ? Math.min(108, s.w * 0.32) : 190,
-            z1 = s.tag,
-            w = b ? ("b" as const) : ("r" as const),
-            one = way.way === "order" ? name : `${name}  ${value}`,
-            text: Line[] =
-              s.m(one, z1, w) <= most
-                ? [{ text: one, weight: w, row: true }]
-                : [
-                    ...fitRows(s, name, most, w, 2).map((t): Line => ({ text: t, weight: w, row: true })),
-                    ...(way.way === "order" ? [] : [{ text: value, weight: w, ...(b ? {} : { tone: "muted" as const }) }]),
-                  ];
-          return { r, m, p, text, size: s.size(text) };
-        })
-      : [],
+  const tags = way ? tagsOf(s, g, way, lineRows(g), all) : [],
     margin = !s.words
       ? 6
       : way
-        ? Math.max(...tags.map((t) => t.size.w)) + 26
+        ? tagRoom(tags)
         : right0
           ? right0.w
           : lying
@@ -477,27 +463,7 @@ export function theirs(s: Scene, g: Graph): Mark[] {
   }
 
   /* The names of the lines. */
-  if (way && s.words) {
-    if (way.way === "order") orderKey(s, g, tags, { L, R, top, F }, shown);
-    else {
-      const y0 = tags.map((t) => U(t.m.v!)),
-        y = spaced(
-          y0,
-          tags.map((t) => t.size.h + 1),
-          top - 14,
-          F + 10,
-        );
-      tags.forEach((t, i) => {
-        const [x, py] = at(t.m, t.m.v!),
-          layer: Layer = dark.includes(t.r) ? "finding" : "groups";
-        // Behind the marks, so that a line it crosses stays whole.
-        if (x < R - 4 || Math.abs(y[i]! - py) > 3)
-          s.line("marks", `M${r1(x + 6)} ${r1(py)}H${r1(Math.max(R + 4, x + 7))}L${r1(R + 17)} ${r1(y[i]!)}`, "gx-lead gx-tick");
-        s.write(layer, t.text, R + 21, y[i]! - t.size.h / 2, "start", { halo: true });
-        shown.named.push({ name: list[t.r]!, x, y: py, by: "mark" });
-      });
-    }
-  }
+  if (way && s.words) shown.named.push(...nameLines(s, g, tags, way, { L, R, top, F, at: (m) => at(m, m.v!) }));
   if (right0 && s.words) right0.put({ L, R, top, F, A, U }, shown);
   if (keyed && s.words)
     for (const [k, name] of list.entries()) if (!way || !lineRows(g).includes(k)) shown.named.push({ name, x: 0, y: 0, by: "look" });
@@ -539,11 +505,12 @@ export function theirs(s: Scene, g: Graph): Mark[] {
               [p[0] - w - 6, y],
             ])
           : [q, p].flatMap((e, k): [number, number][] => {
+              // At one end of the line, just over it or just under it for the whole of the name.
               const x = k ? Math.max(L + 3, e[0]) : Math.min(R - 3, e[0]) - w,
-                y = pts.length === 2 && !level(pts) ? Math.min(p[1], q[1]) + (Math.max(p[1], q[1]) - Math.min(p[1], q[1])) * 0.5 : e[1];
+                over = heights(pts, x, x + w);
               return [
-                [x, y - h - 4],
-                [x, y + 4],
+                [x, Math.min(...over) - h - 4],
+                [x, Math.max(...over) + 4],
               ];
             }),
         hits = ([x, y]: [number, number]) =>
@@ -796,20 +763,3 @@ function pieceNames(s: Scene, g: Graph, all: readonly One[], lying: boolean): { 
   };
 }
 type Box5 = { L: number; R: number; top: number; F: number; A: (a: number) => number; U: Scale };
-
-/** The names in the order the lines stand in, in whichever corner is emptiest. */
-function orderKey(
-  s: Scene,
-  g: Graph,
-  tags: readonly { r: number; m: One; p: At; text: Line[] }[],
-  o: { L: number; R: number; top: number; F: number },
-  shown: Shown,
-): void {
-  const by = [...tags].sort((a, b) => a.p.y - b.p.y),
-    lines = by.flatMap((t) => t.text),
-    size = s.size(lines);
-  s.write("groups", lines, o.R + 14, Math.max(o.top, Math.min(o.F - size.h, (o.top + o.F) / 2 - size.h / 2)), "start");
-  for (const t of by) {
-    shown.named.push({ name: names(g)[t.r]!, x: o.L + t.p.x * (o.R - o.L), y: o.top + t.p.y * (o.F - o.top), by: "order" });
-  }
-}

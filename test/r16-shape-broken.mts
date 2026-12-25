@@ -7,7 +7,7 @@ import { layout } from "../draw";
 import "../forms/all";
 import { keepsShape } from "../shape";
 import { end, is } from "./ok";
-import { BREAKS, broken, everyGraph, withGap, type Own } from "./r16-shape-kit";
+import { BREAKS, broken, everyGraph, withFewerDays, withGap, type Own } from "./r16-shape-kit";
 
 const all = await everyGraph(),
   drawn: Own[] = [],
@@ -34,10 +34,14 @@ const gaps = drawn.flatMap((o) => {
   const table = withGap(o.table);
   return table ? [{ ...o, id: `${o.id} with a gap`, table }] : [];
 });
-for (const o of gaps) {
+const days = drawn.flatMap((o) => {
+  const table = withFewerDays(o.table);
+  return table ? [{ ...o, id: `${o.id} with fewer days`, table }] : [];
+});
+for (const o of [...gaps, ...days]) {
   const q = asTheirs(o.table),
     wrong = "g" in q ? keepsShape(o.table, layout(q.g, 720)) : [q.cant];
-  is(`${o.id} keeps its gap`, wrong.length === 0, ...wrong);
+  is(`${o.id} keeps its shape`, wrong.length === 0, ...wrong);
 }
 
 const told: string[] = [];
@@ -45,7 +49,7 @@ for (const how of Object.keys(BREAKS)) {
   let of = 0,
     caught = 0;
   const missed: string[] = [];
-  for (const o of how === "a gap joined" ? gaps : drawn) {
+  for (const o of how === "a gap joined" ? gaps : how === "dates at even steps" ? days : drawn) {
     const g = broken(o, how);
     if (!g) continue;
     of++;
