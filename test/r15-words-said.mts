@@ -1,6 +1,7 @@
 /** Nothing is printed on or under a picture that the student's work doesn't bear out: what a dot is called, what could be chance, a unit, an amount for each. */
 import { chanceSaid, unsureP } from "../chance";
-import { countProven, writtenCount } from "../proven";
+import type { Checked } from "../draw";
+import { countProven, rightNouns, writtenCount } from "../proven";
 import { end, is } from "./ok";
 import { drawnFrom, SPRINT, sprintReport, sprints } from "./r15-words-kit";
 
@@ -96,5 +97,10 @@ const { paper, d } = await drawnFrom(
   ),
   g = (d.every ?? d.plain)!;
 is("six pupils are in the file", countProven("pupils", 6, g, paper.m) && !countProven("pupils", 24, g, paper.m));
+/** The same rows under a noun that nothing bears out. */
+const called = (form: string) =>
+  rightNouns({ ...g, recipe: { ...g.recipe, form, set: {}, names: { ...g.recipe.names, row: "swimmer", rows: "swimmers" } } } as Checked, paper.m)
+    .recipe.names;
+is("a noun nothing bears out is a reading", called("marks").rows === "readings", called("marks").rows);
 is("readings and groups need no proof", countProven("readings", 24, g, paper.m));
 end();

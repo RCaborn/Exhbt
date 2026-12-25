@@ -9,7 +9,7 @@ A picture carries words from two places. The planner wrote the title, the scales
 | Mark | What it says | Its proof |
 | --- | --- | --- |
 | **M** | What a mark, a line or a place on the picture stands for | True by the way the form draws. Any noun in it ("student", "leaf") has the proof that N needs |
-| **N** | How many there are, and the numbers of named marks | Counted from the rows drawn. The noun needs a column that tells the things apart and has exactly that many of them among the marks, or that number beside that word in the write-up. Without either it is "readings" ("records" where an answer in words is counted, "lines" where each is a line). `proven.ts` |
+| **N** | How many there are, and the numbers of named marks | Counted from the rows drawn. The noun needs a column that tells the things apart and has exactly that many of them among the marks, or that number beside that word in the write-up. Without either it is "readings" ("records" where an answer in words is counted, "pairs" where two readings of one thing are set side by side, "lines" where each is a line). `proven.ts` |
 | **S** | How a scale runs, and where it starts | Read from the scale that was drawn |
 | **W** | How a line, a level or an average was worked out | Code's own sum over the rows drawn. A fitted line is called the student's own only where the write-up gives the same number |
 | **O** | Which rows aren't on the picture, and why | Rows that code left out, counted. It never speaks of a blank inside a row or a line |

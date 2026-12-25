@@ -44,6 +44,8 @@ const css = [
 const { chromium } = createRequire(import.meta.url)(PLAYWRIGHT),
   browser = await chromium.launch({ executablePath: CHROMIUM });
 const page = await browser.newPage({ viewport: { width: 720, height: 900 } });
+// A page is slow to come where many programs share the machine.
+page.setDefaultTimeout(180_000);
 /** One finished graph as a PNG, 720 px wide, as a reader first sees it. */
 async function photo(g: unknown, file: string): Promise<void> {
   await page.setContent(`<!doctype html><style>${css}</style><main>${figure(g, [696], { id: "eye" }).html}</main>`);
