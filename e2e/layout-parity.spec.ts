@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { demoExhbts } from "../lib/exhbt";
+import { asItWas } from "./as-it-was";
 import { ORDER_FIXTURES, SAMPLE_FIXTURES } from "./fixtures/order-docs";
 
 /*
@@ -147,6 +148,8 @@ test.describe("The parity gate", () => {
     test(t.name, async ({ page, request }) => {
       test.setTimeout(180_000);
       let url = t.url!;
+      // The golden copies are of the example's pages from before the new Home, which answer while it is off (decision 0051).
+      if (t.url) await asItWas(page);
       if (t.seed !== undefined) {
         const res = await request.post("/dev/parity", { data: { username: USERNAME, slug: t.name, doc: t.seed } });
         expect(res.status(), await res.text()).toBe(200);

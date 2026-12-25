@@ -13,11 +13,11 @@ import { sign, verify } from "./signed";
  */
 
 /** The parts an admin tries while logged in. */
-export const OWN_PARTS = ["themes", "folder", "story", "tiles", "graphs"] as const;
+export const OWN_PARTS = ["themes", "folder", "story", "tiles", "graphs", "refresh"] as const;
 export type OwnPart = (typeof OWN_PARTS)[number];
 
-/** Every part that can be tried, in the page's order. The start and the new Home are for people with no account, so they have a way of their own (below). */
-export const TRY_PARTS = ["start", "home", ...OWN_PARTS] as const;
+/** Every part that can be tried, in the page's order. The start and Home are for people with no account, so they have a way of their own (below). */
+export const TRY_PARTS = ["start", "home", "planets", ...OWN_PARTS] as const;
 export type TryPart = (typeof TRY_PARTS)[number];
 
 export const isTryPart = (v: unknown): v is TryPart => (TRY_PARTS as readonly unknown[]).includes(v);
@@ -50,13 +50,14 @@ export async function triesOut(part: OwnPart, { own, admin }: { own: string | nu
 /* ---------------- The parts tried logged out ---------------- */
 
 /**
- * The start and the new Home are for people with no account, so an admin has to be able to try them logged out. What opens
+ * The start, the new Home and its first screen of planets are for people with no account, so an admin has to be able to try them logged out. What opens
  * one is a pass: a cookie only this server can sign, good for a day. It says nothing about who asked for it, and logging out
- * doesn't end it. Each part has a cookie and a word of its own, so one part's pass never opens the other.
+ * doesn't end it. Each part has a cookie and a word of its own, so one part's pass never opens another.
  */
 export const TRY_START_COOKIE = "exhbt-try-start";
 export const TRY_HOME_COOKIE = "exhbt-try-home";
-const PASS_COOKIES = { start: TRY_START_COOKIE, home: TRY_HOME_COOKIE } as const;
+export const TRY_PLANETS_COOKIE = "exhbt-try-planets";
+const PASS_COOKIES = { start: TRY_START_COOKIE, home: TRY_HOME_COOKIE, planets: TRY_PLANETS_COOKIE } as const;
 export type PassPart = keyof typeof PASS_COOKIES;
 export const PASS_SECONDS = 24 * 60 * 60;
 

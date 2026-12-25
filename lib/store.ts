@@ -16,6 +16,8 @@ import type { Plan } from "./entitlements";
 import { cleanPick, keptAfter, linkOfRanking, rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
 import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
+import { withRefresh, type RefreshNote } from "./refresh-note";
+import type { Answered } from "./updates";
 import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
 import { claimOnce } from "./claim-once";
@@ -130,11 +132,14 @@ export type PortfolioProfile = {
   layout: PublicLayout;
 };
 
-/** A profile as its owner's builder reads it: with the job or industry they told us they want ("" for none), which no one else sees (lib/aim.ts). */
-export type OwnPortfolioProfile = PortfolioProfile & { aim: string } & Joined;
+/**
+ * A profile as its owner's builder reads it: with the job or industry they told us they want ("" for none), which no one
+ * else sees (lib/aim.ts), and what they last answered when they were offered a refresh, if they have (lib/refresh-note.ts).
+ */
+export type OwnPortfolioProfile = PortfolioProfile & { aim: string; refresh?: RefreshNote } & Joined;
 /** When the account was made, for what a new account is offered (lib/themes-switch.ts). Null when nothing says. */
 type Joined = { createdAt: string | null };
-/** A profile as it is stored, the private aim still in its layout. */
+/** A profile as it is stored, the private aim and the refresh's note still in its layout. */
 type StoredProfile = Omit<PortfolioProfile, "layout"> & { layout: PortfolioLayout } & Joined;
 /** `shown`: the projects on their page, which is all a visitor's copy says of how they are hung. Read only for a page that has a hang. */
 const forAnyone = ({ createdAt, ...p }: StoredProfile, shown?: Iterable<string>): PortfolioProfile => {
@@ -142,9 +147,9 @@ const forAnyone = ({ createdAt, ...p }: StoredProfile, shown?: Iterable<string>)
   return { ...p, layout: publicLayout(p.layout, shown) };
 };
 const forOwner = (p: StoredProfile): OwnPortfolioProfile => {
-  const { hang } = p.layout;
+  const { hang, refresh } = p.layout;
   const open = forAnyone(p);
-  return { ...open, layout: hang ? { ...open.layout, hang } : open.layout, aim: p.layout.aim ?? "", createdAt: p.createdAt };
+  return { ...open, layout: hang ? { ...open.layout, hang } : open.layout, aim: p.layout.aim ?? "", ...(refresh ? { refresh } : {}), createdAt: p.createdAt };
 };
 
 /**
@@ -541,9 +546,16 @@ export interface Store {
   /**
    * Saves the customiser's arrangement in one go (decision 0014): the layout and the featured exhbt
    * on the profile, which of their exhbts are hidden, and the portfolio order (`order` is every one
-   * of their exhbts' ids). The caller has checked it all against the plan and ownership.
+   * of their exhbts' ids). The star and the order stay as they are stored when they are left out. The caller has
+   * checked it all against the plan and ownership.
    */
-  savePortfolioLayout(userId: string, change: { layout: PortfolioLayout; featuredExhbtId: string | null; hiddenIds: string[]; order: string[] }): Promise<void>;
+  savePortfolioLayout(userId: string, change: { layout: PortfolioLayout; featuredExhbtId?: string | null; hiddenIds: string[]; order?: string[] }): Promise<void>;
+  /**
+   * Stores an answer to a refresh (decision 0055) and nothing else of the page. `next` is given the note and the look as
+   * they are stored now, and says which note to store. Gives back the note the page has then: the one it had, if there is
+   * no room for another.
+   */
+  answerRefresh(userId: string, next: (stored: Answered) => RefreshNote): Promise<RefreshNote | undefined>;
   deleteExhbt(id: string, userId: string): Promise<boolean>;
   getFile(id: string): Promise<StoredFile | null>;
   /** Which of these file ids are stored records belonging to this user. The one ownership question. */
@@ -1492,12 +1504,30 @@ function supabaseStore(): Store {
       await Promise.all(ids.map((id, position) => db.from("exhbts").update({ position }).eq("id", id).eq("user_id", userId)));
     },
     async savePortfolioLayout(userId, c) {
-      check(await db.from("profiles").update({ portfolio_layout: c.layout, featured_exhbt_id: c.featuredExhbtId }).eq("id", userId));
+      check(await db.from("profiles").update({ portfolio_layout: marked(c.layout), ...(c.featuredExhbtId === undefined ? {} : { featured_exhbt_id: c.featuredExhbtId }) }).eq("id", userId));
       // Unhide whatever is not in the list, then hide what is (never everything at once, so a reader never sees a gap).
       const unhide = db.from("exhbts").update({ hidden_on_portfolio: false }).eq("user_id", userId).eq("hidden_on_portfolio", true);
       check(c.hiddenIds.length ? await unhide.not("id", "in", `(${c.hiddenIds.join(",")})`) : await unhide);
       if (c.hiddenIds.length) check(await db.from("exhbts").update({ hidden_on_portfolio: true }).eq("user_id", userId).in("id", c.hiddenIds));
-      await Promise.all(c.order.map((id, position) => db.from("exhbts").update({ position }).eq("id", id).eq("user_id", userId)));
+      await Promise.all((c.order ?? []).map((id, position) => db.from("exhbts").update({ position }).eq("id", id).eq("user_id", userId)));
+    },
+    async answerRefresh(userId, next) {
+      let had: RefreshNote | undefined;
+      // Written only over what was just read, so a save that lands in between is never lost to an answer. Then it is read again.
+      for (let tries = 0; tries < 3; tries++) {
+        const row = check(await db.from("profiles").select("portfolio_layout, portfolio_theme").eq("id", userId).maybeSingle()) as Pick<ProfileRow, "portfolio_layout" | "portfolio_theme"> | null;
+        if (!row) return undefined;
+        const { layout, mark, note } = answering(row.portfolio_layout);
+        had = note;
+        const after = next({ note, look: row.portfolio_theme });
+        const both = withRefresh(layout, after);
+        if (both === layout) return had;
+        const mine = db.from("profiles").update({ portfolio_layout: marked(both) }).eq("id", userId);
+        // The mark goes in the request's address, and nothing of the page does. One nobody has written since there were marks has none.
+        const written = check(await (mark === undefined ? mine.is(MARK_AT, null) : mine.eq(MARK_AT, mark)).select("id")) as { id: string }[];
+        if (written.length > 0) return after;
+      }
+      return had;
     },
     async deleteExhbt(id, userId) {
       const rows = check(await db.from("exhbts").delete().eq("id", id).eq("user_id", userId).select("id")) as { id: string }[];
@@ -1527,7 +1557,8 @@ function supabaseStore(): Store {
         return true;
       }
       // Out-of-order events: update only when this event is as new as the stored one or newer.
-      // One conditional update, so two deliveries racing can't let the older one win.
+      // One conditional update, so two deliveries racing can't let the older one win. A cancelled subscription is over for
+      // good at Stripe (coming back makes a new one), so no event changes its row again, whatever its time says.
       const newer = async () =>
         (
           check(
@@ -1535,6 +1566,7 @@ function supabaseStore(): Store {
               .from("subscriptions")
               .update(row)
               .eq("provider_subscription_id", sub.subscriptionId)
+              .neq("status", "canceled")
               .or(`last_event_at.is.null,last_event_at.lte."${sub.lastEventAt}"`)
               .select("id"),
           ) as { id: string }[]
@@ -1543,7 +1575,7 @@ function supabaseStore(): Store {
       const exists = check(
         await db.from("subscriptions").select("id").eq("provider_subscription_id", sub.subscriptionId).maybeSingle(),
       ) as { id: string } | null;
-      if (exists) return false; // a newer event has already been applied
+      if (exists) return false; // a newer event has already been applied, or it is cancelled
       const ins = await db.from("subscriptions").insert(row);
       if (!ins.error) return true;
       // Another delivery inserted the row first: compare against it.
@@ -2305,6 +2337,18 @@ type ProfileRow = {
   contact_email?: string | null;
   created_at?: string | null;
 };
+/**
+ * A stored arrangement's mark: eight letters, new with every write of it, so an answer to a refresh can be written over
+ * the very arrangement it was made from and no other (`answerRefresh`). It is for the database alone: reading an
+ * arrangement leaves it out (normaliseLayout), so no page, visitor or editor is given it.
+ */
+const MARK_AT = "portfolio_layout->>mark";
+const marked = (layout: object): object => ({ ...layout, mark: Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => String.fromCharCode(97 + (n % 26))).join("") });
+/** A stored arrangement, with whatever else is in it, its mark, and the note as it is read. */
+const answering = (raw: unknown): { layout: object; mark: string | undefined; note: RefreshNote | undefined } => {
+  const layout: { mark?: unknown } = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+  return { layout, mark: typeof layout.mark === "string" ? layout.mark : undefined, note: normaliseLayout(raw).refresh };
+};
 const fromProfileRow = (r: ProfileRow): StoredProfile => ({
   userId: r.id,
   username: r.username,
@@ -2941,13 +2985,22 @@ function memoryStore(): Store {
       });
     },
     async savePortfolioLayout(userId, c) {
-      m.profiles.set(userId, { ...profile(userId), layout: structuredClone(c.layout), featuredExhbtId: c.featuredExhbtId });
+      m.profiles.set(userId, { ...profile(userId), layout: structuredClone(c.layout), ...(c.featuredExhbtId === undefined ? {} : { featuredExhbtId: c.featuredExhbtId }) });
       const hidden = new Set(c.hiddenIds);
       for (const e of m.exhbts.values()) if (e.userId === userId) e.hiddenOnPortfolio = hidden.has(e.id);
-      c.order.forEach((id, position) => {
+      c.order?.forEach((id, position) => {
         const e = own(id, userId);
         if (e) e.position = position;
       });
+    },
+    async answerRefresh(userId, next) {
+      const p = profile(userId);
+      const { note } = answering(p.layout);
+      const after = next({ note, look: p.themeId });
+      const both = withRefresh(p.layout, after);
+      if (both === p.layout) return note;
+      m.profiles.set(userId, { ...p, layout: structuredClone(both) });
+      return after;
     },
     async deleteExhbt(id, userId) {
       if (!own(id, userId)) return false;
@@ -2972,6 +3025,8 @@ function memoryStore(): Store {
     /* billing */
     async upsertSubscription(sub) {
       const cur = m.subscriptions.get(sub.subscriptionId);
+      // As the database does: nothing Stripe sends changes a cancelled subscription.
+      if (sub.lastEventAt && cur?.status === "canceled") return false;
       if (cur?.lastEventAt && sub.lastEventAt && Date.parse(sub.lastEventAt) < Date.parse(cur.lastEventAt)) return false;
       m.subscriptions.set(sub.subscriptionId, { ...sub, lastEventAt: sub.lastEventAt ?? cur?.lastEventAt ?? null });
       return true;

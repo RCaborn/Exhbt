@@ -27,7 +27,7 @@ const eventsOf = async (page: Page, name: string): Promise<{ props: Record<strin
   ((await (await page.request.get(`/dev/measure?events=${name}`)).json()) as { events: { props: Record<string, unknown> }[] }).events;
 
 /** A hand-built subscription event, so the webhook needs no call to Stripe's API. */
-function subscriptionEvent(type: string, userId: string, status: string) {
+function subscriptionEvent(type: string, userId: string, status: string, sub = "sub_test_billing") {
   const now = Math.floor(Date.now() / 1000);
   return JSON.stringify({
     id: `evt_${type}_${now}`,
@@ -36,7 +36,7 @@ function subscriptionEvent(type: string, userId: string, status: string) {
     created: now,
     data: {
       object: {
-        id: "sub_test_billing",
+        id: sub,
         object: "subscription",
         customer: "cus_test_billing",
         status,
@@ -140,7 +140,9 @@ test.describe("Billing (Phase 2)", () => {
 
   test("a signed subscription event sets the plan, and a deletion returns it to Free", async ({ page, request }) => {
     const userId = "dev-billing@example.com";
-    const updated = subscriptionEvent("customer.subscription.updated", userId, "active");
+    // Its own subscription each go: a cancelled one never comes back, so a second try needs another.
+    const sub = `sub_test_${Date.now()}`;
+    const updated = subscriptionEvent("customer.subscription.updated", userId, "active", sub);
     expect((await postSigned(request, updated)).status()).toBe(200);
     // Repeats are harmless.
     expect((await postSigned(request, updated)).status()).toBe(200);
@@ -163,7 +165,7 @@ test.describe("Billing (Phase 2)", () => {
     await expect(page.getByText(/Renews on/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Manage billing" })).toBeVisible();
 
-    expect((await postSigned(request, subscriptionEvent("customer.subscription.deleted", userId, "canceled"))).status()).toBe(200);
+    expect((await postSigned(request, subscriptionEvent("customer.subscription.deleted", userId, "canceled", sub))).status()).toBe(200);
     await page.reload();
     await expect(page.getByTestId("current-plan")).toHaveText("Free");
     await expect(page.getByRole("button", { name: "Choose Premium" })).toBeVisible();
@@ -485,14 +487,14 @@ test.describe("Billing (Phase 2)", () => {
       "",
       "You're getting this because you started a paid plan on Exhbt. Keep it as your record of what you bought.",
     ]);
-    // Max is monthly: no refund on each renewal, and no date when Stripe gave none.
+    // Max is yearly as well (Rory, 25 Dec 2026), so each renewal can be refunded too. No date when Stripe gave none.
     const max = planStartedEmail({ plan: "max", renewsAt: null, ...urls });
     expect(max.subject).toBe(`Your ${PLAN_NAMES.max} plan has started`);
     expect(max.text).toContain(
       `${PLAN_NAMES.max} is ${priceEach("max")}, paid through Stripe. Your plan is on now. It renews automatically every ${billingPeriod("max")} until you cancel.\n`,
     );
     expect(max.text).not.toContain("next renewal");
-    expect(max.text).not.toContain("each time it renews");
+    expect(max.text).toContain(`The same goes each time it renews: tell us within ${CHANGE_OF_MIND_DAYS} days of the renewal and we'll refund the renewal in full.`);
     // The HTML says the same, with each address escaped.
     const odd = planStartedEmail({ plan: "premium", renewsAt: null, ...urls, billingUrl: 'https://app.test/account/billing?a=1&b="<2>"' });
     expect(odd.html).toContain('href="https://app.test/account/billing?a=1&amp;b=&quot;&lt;2&gt;&quot;"');

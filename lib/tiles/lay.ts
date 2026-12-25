@@ -16,8 +16,10 @@ type Tile = readonly [column: number, columns: number, row: number, rows: number
 type Band = { of: string; cost: number; tiles: readonly Tile[] };
 const band = (of: string, cost: number, ...tiles: Tile[]): Band => ({ of, cost, tiles });
 
+/** The most rows a Full tile may take. It is drawn as tall as what is in it (components/portfolio/tiles/Wall.tsx). */
+export const FULL = 5;
 export const BANDS: readonly Band[] = [
-  band("4", 0, [1, 12, 1, 5]),
+  band("4", 0, [1, 12, 1, FULL]),
   band("311", 0, [1, 8, 1, 4], [9, 4, 1, 2], [9, 4, 3, 2]),
   band("113", 0.05, [1, 4, 1, 2], [1, 4, 3, 2], [5, 8, 1, 4]),
   band("322", 0, [1, 7, 1, 4], [8, 5, 1, 2], [8, 5, 3, 2]),
@@ -91,11 +93,14 @@ export function phone(sizes: readonly TileSize[]): Spot[] {
   return out;
 }
 
+/** The fewest steps that fill the foot of a Large tile. */
+export const ACROSS = 2;
 /**
- * How large a project may be drawn, from what it has to show. One with nothing but words stops at Medium: a heading
- * can't fill the room of a Large tile. The size stored for it is kept, and is used as soon as it has more.
+ * How large a project may be drawn, from what it has to show and how many steps it tells. One with nothing but a heading
+ * stops at Medium, because a heading can't fill the room of a Large tile. With steps it can be any size: they run along the
+ * foot. The size stored for it is kept, and is used as soon as it has more.
  */
-export const capFor = (has: readonly string[]): TileSize => (has.some((q) => q !== "words") ? 4 : 2);
+export const capFor = (has: readonly string[], steps = 0): TileSize => (steps >= ACROSS || has.some((q) => q !== "words") ? 4 : 2);
 
 /** On a page made for a job, place decides a pick's size until the student sizes it: the closest project is the largest. */
 const PLACE: readonly (readonly TileSize[])[] = [[], [4], [4, 3], [4, 3, 1], [4, 3, 1, 1]];
@@ -108,7 +113,7 @@ export function sizesOf(order: readonly string[], size: Readonly<Record<string, 
   });
 }
 
-/** The best thing a project has to show. `bare`: no graph, picture, quote or number at all. */
+/** The best thing a project has to show. `bare`: no graph, picture, quote or number at all, and no steps to stand in their place. */
 export type Kind = "bare" | "graph" | "picture" | "quote" | "number" | "words";
 /**
  * How badly each size suits each kind (index 1 to 4): a picture is lost at Small, a number alone is wasted at Full. A
@@ -259,4 +264,5 @@ export function showing(has: readonly TileShows[], z: TileSize, chosen?: TileSho
   return chosen && can.includes(chosen) ? chosen : can[0]!;
 }
 /** What `deals` is told of a project. */
-export const kindOf = (has: readonly TileShows[], chosen?: TileShows): Kind => (has.some((q) => q === "graph" || q === "picture" || q === "quote") ? (chosen && has.includes(chosen) ? chosen : has[0]!) : "bare");
+export const kindOf = (has: readonly TileShows[], chosen?: TileShows, steps = 0): Kind =>
+  has.some((q) => q === "graph" || q === "picture" || q === "quote") ? (chosen && has.includes(chosen) ? chosen : has[0]!) : steps >= ACROSS && !has.includes("number") ? "words" : "bare";

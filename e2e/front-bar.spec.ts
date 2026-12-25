@@ -7,7 +7,7 @@ import { buildAhead } from "./helpers";
  * the part of a page an address jumps to nor what a keyboard reaches.
  */
 
-const PAGES = ["/", "/pricing", "/what-is-an-exhbt", "/how-to-read-an-exhbt", "/universities", "/demo", "/login", "/login/new", "/start"];
+const PAGES = ["/", "/pricing", "/what-is-an-exhbt", "/how-to-read-an-exhbt", "/universities", "/demo", "/demo/power-demand", "/login", "/login/new", "/start"];
 const BAR = "header.front-bar";
 
 test.beforeAll(async ({ request }) => {

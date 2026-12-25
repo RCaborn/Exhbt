@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
 import { folderSwitch } from "@/lib/folder-switch";
-import { homeForEveryone } from "@/lib/home-switch-server";
+import { homeForEveryone, planetsForEveryone } from "@/lib/home-switch-server";
 import { toolHostEnabled } from "@/lib/hosts";
-import { graphsSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { graphsSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
-import { passGood, startPassGood, TRY_HOME_COOKIE, TRY_PARTS, TRY_START_COOKIE, type TryPart } from "@/lib/try-first";
+import { passGood, startPassGood, TRY_HOME_COOKIE, TRY_PARTS, TRY_PLANETS_COOKIE, TRY_START_COOKIE, type TryPart } from "@/lib/try-first";
 import { tryingOut } from "@/lib/try-first-server";
 
 export const metadata: Metadata = { title: "Try what’s next", robots: { index: false, follow: false } };
@@ -38,6 +38,16 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     pass: async () => (await cookies()).get(TRY_HOME_COOKIE)?.value,
     everyone: async () => (await homeForEveryone()) === "on",
     here: async () => passGood("home", (await cookies()).get(TRY_HOME_COOKIE)?.value),
+  },
+  planets: {
+    name: "Home with 12,000 planets",
+    line: "Home opens on one project’s graph. Every dot can be read, and two buttons show how it was done and whether it could be luck.",
+    stays: "It stays open here for a day, logged in or out.",
+    href: "/",
+    link: "Open Home with the planets",
+    pass: async () => (await cookies()).get(TRY_PLANETS_COOKIE)?.value,
+    everyone: planetsForEveryone,
+    here: async () => passGood("planets", (await cookies()).get(TRY_PLANETS_COOKIE)?.value),
   },
   themes: {
     name: "Themes",
@@ -84,6 +94,15 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "Draft a project",
     everyone: graphsSwitch,
     here: () => tryingOut("graphs"),
+  },
+  refresh: {
+    name: "A refresh for your page",
+    line: "When new looks come out, your exhbt offers them to you. You try one on your own page before anyone else sees it, and Undo puts the old one back.",
+    stays: "It shows while you’re logged in. A look you use stays on your page, for your visitors too, after you turn this off.",
+    href: "/portfolio?open=look",
+    link: "Try a new look",
+    everyone: refreshSwitch,
+    here: () => tryingOut("refresh"),
   },
 };
 

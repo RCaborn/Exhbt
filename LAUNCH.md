@@ -52,7 +52,7 @@ You'll come back to Supabase in step 5 once you know the site's address.
    - Build command: `npx opennextjs-cloudflare build` (**not** plain `npm run build` — OpenNext calls that itself for the Next step; pointing both at OpenNext recurses until the job is killed)
    - Deploy command: `npx opennextjs-cloudflare deploy`
    - If an existing Worker fails with "Could not find compiled Open Next config", fix the Build command under **Settings > Build**, then retry under **Deployments**.
-   - Backup path: GitHub Actions workflow **Deploy** on `main` (runs `npm run deploy`). Repo secrets needed: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. The Supabase URL is set in `wrangler.jsonc` and the keys are read at runtime from the Worker's secrets, and `keep_vars` stops a deploy from wiping variables set in the dashboard. Open `/api/health` after any deploy: it lists any setting that's missing.
+   - Backup path: GitHub Actions workflow **Deploy** on `main` (builds the Worker, runs it there and asks it for every public page, and uploads it only when each one answers). Repo secrets needed: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. The Supabase URL is set in `wrangler.jsonc` and the keys are read at runtime from the Worker's secrets, and `keep_vars` stops a deploy from wiping variables set in the dashboard. Open `/api/health` after any deploy: it lists any setting that's missing. `npm run check:live` asks the live site for the same pages. Run it by hand after a deploy: Cloudflare turns GitHub's machines away with a 403, so it can't be a step there.
 4. Click **Deploy**. The first deploy will build but won't work yet (no keys). That's expected.
 5. In the new Worker, open **Settings**:
    - **Build > Variables and secrets** (used while building): nothing to add. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are no longer needed here: the server reads both while running, Google log-in included, and nothing in the browser's code reads them. If they are already there, they may be used in place of the running values, the URL in `wrangler.jsonc` and the key in the table below (Next.js can write a build variable whose name starts `NEXT_PUBLIC_` into the server's code too), so keep them the same as those, or delete them.
@@ -111,8 +111,8 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
 1. Go to **stripe.com** and create an account for the business. Set the account's currency to **GBP**.
 2. **Product catalogue > Add product**, twice:
    - **Premium**: one recurring price, **yearly**, £9 GBP.
-   - **Max**: one recurring price, **monthly**, £20 GBP.
-   Premium is yearly and Max is monthly (Alex, 11 Dec 2026). The site reads both from `PRICES` and `BILLING_PERIODS` in `lib/entitlements.ts`, and the code does not set an interval itself: Checkout charges whatever interval the Stripe price has.
+   - **Max**: one recurring price, **yearly**, £20 GBP.
+   Both are yearly (Rory, 25 Dec 2026; decision 0006). The site reads both from `PRICES` and `BILLING_PERIODS` in `lib/entitlements.ts`, and the code does not set an interval itself: Checkout charges whatever interval the Stripe price has.
    The amounts must match `PRICES` (that is what the site shows; Stripe is what actually charges). Copy the id on the price, which starts with `price_`. The id on the product starts with `prod_` and will not work in Checkout.
 3. Open each price and copy its id (starts `price_`). In `wrangler.jsonc` under `vars`, set:
    - `STRIPE_PRICE_PREMIUM` = the Premium price id
@@ -129,7 +129,10 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
    npx wrangler secret put STRIPE_WEBHOOK_SECRET
    ```
    Never put either in `wrangler.jsonc` or in chat.
-7. **Settings > Billing > Customer portal**: turn it on, and allow customers to update payment methods, see invoices, cancel, and **switch plans** between Premium and Max (add both products). The "Manage billing" and "Switch to" buttons on `/account/billing` open this page.
+7. **Settings > Billing > Customer portal**: turn it on, and allow customers to update payment methods, see invoices, cancel, and **switch plans** between Premium and Max (add both products). The "Manage billing" and "Switch to" buttons on `/account/billing` open this page. Then two settings the site depends on, and one habit:
+   - Set the portal to cancel **at the end of the paid period**. The terms promise that.
+   - Set Stripe to **cancel a subscription once every retry has failed**. If it is left past due, the plan and the address stay open for good.
+   - To refund somebody, open their subscription in Stripe, cancel it **immediately**, and refund the last payment there. A refund alone leaves the plan and the address open. Do the same if a payment is disputed.
 8. Optional, for a new-joiner discount later: **Product catalogue > Coupons**, then add a **promotion code**. Checkout already shows a box for codes.
 9. Open `/api/health`. Under `phase2`, every setting should be `true` and `stripe.ok` should be `true`. (This section doesn't change the overall `ok` until payments are meant to be live.)
 10. Try it in test mode: sign in, open `/account/billing`, choose Premium and pay with card `4242 4242 4242 4242`, any future date and any CVC. Back on the billing page the plan should read Premium within a minute. **Manage billing** should open Stripe's page, where you can cancel; the plan should go back to Free when the subscription ends.
@@ -198,6 +201,14 @@ Do these first:
 - verify it in Resend
 
 The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (top-level `vars`), and the production build step in `.github/workflows/deploy.yml` must set it too, because pages are built with it (the value is read at build time). That removes the preview bar and lets search engines index the public pages. The preview Worker (`env.preview`) leaves it unset, so it keeps the bar and stays hidden. Without the flag a site always stays hidden.
+
+## Turning on what is still off
+
+Each of these is a runtime variable. To turn one on for everyone, add it as `on` to the top-level `vars` in `wrangler.jsonc` and merge. Until then a founder can try each at `/admin/try`.
+
+- `EXHBT_GRAPHS`: the new graphs.
+- `EXHBT_REFRESH`: "Refresh your page".
+- `EXHBT_PLANETS`: Home opens on 12,000 planets. It waits for `EXHBT_GRAPHS`, so turn that on first or with it. Check it at `https://www.exhbt.co.uk/api/health?only=planets`.
 
 ## Search engines
 

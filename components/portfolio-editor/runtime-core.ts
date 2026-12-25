@@ -7,7 +7,7 @@ import type { JobLinkPick } from "@/lib/store";
 import { J } from "./jobs/words";
 import { AIM_PATH, LINK_PATHS, setAtPath } from "./paths";
 import { notePending } from "./pending";
-import type { Going, JobDraft, JobDrafts, LineDraft, PortfolioEditorApi, PortfolioSheet, PortfolioUi, Runtime, SaveView, UndoView } from "./runtime";
+import type { Going, JobDraft, JobDrafts, LineDraft, PortfolioEditorApi, PortfolioSheet, PortfolioUi, Runtime, SaveView, Stored, UndoView } from "./runtime";
 import { pointAt } from "./bar/point";
 import { applyUndo, entryFor, subjectOf, UNDO_LIMIT, type UndoEntry } from "./undo";
 
@@ -27,6 +27,8 @@ export type Host = {
   changeJobs(update: (j: JobDrafts) => JobDrafts): void;
   /** Sends what is waiting now. */
   retry(): void;
+  /** `after` differs from `before` only by what the server has stored by another way than a save. */
+  adopted(before: BuilderState, after: BuilderState): void;
   /** A navigation the editor started is under way (leaving.ts): a save asked for until it is over waits for it. */
   navigating(to: Going): void;
   /** A job link's picks as this visit sends them (startVisit's). */
@@ -92,6 +94,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     ui.set((u) => (sameIssues(u.issues, issues) ? u : { ...u, issues }));
   };
   const save = atom<SaveView>({ status: { kind: "saved" }, stale: false });
+  const stored = atom<Stored>({ state: initial });
   const undo = atom<UndoView>({ label: null });
   const said = atom({ text: "", n: 0 });
   const lines = atom<Record<HomePath, LineDraft>>({});
@@ -318,7 +321,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
       if (ui.get().visitor === on) return;
       ui.set((u) => ({ ...u, visitor: on }));
       const job = ui.get().job !== null;
-      say(on ? (job ? "This is the job link's page as the employer sees it." : "This is your exhbt as an employer sees it.") : job ? "Back to editing the job link's page." : "Back to editing your exhbt.");
+      say(on ? (job ? "This is the job link's page as the employer would see it." : "This is your exhbt as an employer would see it.") : job ? "Back to editing the job link's page." : "Back to editing your exhbt.");
     },
     showJob: (id) => {
       if (ui.get().job === id) return;
@@ -359,6 +362,12 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     undo.set({ label: stack[stack.length - 1]?.label ?? null });
   }
 
+  function adopt(update: (s: BuilderState) => BuilderState): void {
+    const before = state.get();
+    change(update);
+    if (state.get() !== before) host.adopted(before, state.get());
+  }
+
   /** The server said this job link is not there to save to (deleted since the page was loaded): its page says so, and so does the live region, once. */
   function jobGone(id: string): void {
     if (ui.get().gone.includes(id)) return;
@@ -366,5 +375,5 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     say(J.linkGoneSaid);
   }
 
-  return { state, jobs, ui, save, undo, said, lines, api, undoLast, adoptJobs, jobGone, retry: () => host.retry(), navigating: (to) => host.navigating(to), picksOf: (id, d) => host.picksOf(id, d) };
+  return { state, jobs, ui, save, stored, undo, said, lines, api, undoLast, adoptJobs, adopt, jobGone, retry: () => host.retry(), navigating: (to) => host.navigating(to), picksOf: (id, d) => host.picksOf(id, d) };
 }

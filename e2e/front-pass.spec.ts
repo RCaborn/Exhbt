@@ -17,6 +17,10 @@ test.use({ storageState: AS_IT_WAS });
 
 const ADDRESSES = Object.keys(NEW_PAGES) as (keyof typeof NEW_PAGES)[];
 const SIGN_IN = ["/login", "/login/new"];
+/** One project of the example, for the four: a new page too (newPageAt, lib/home-switch.ts). */
+const PROJECT = "/demo/small-planets";
+/** Each address that has a new page. */
+const EVERY = [...ADDRESSES, PROJECT, ...SIGN_IN];
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const NEW = /class="front(?:-auth)?"/;
 const byHand = (page: Page, baseURL: string | undefined, value: string) => page.context().addCookies([{ name: TRY_HOME_COOKIE, value, url: baseURL! }]);
@@ -26,15 +30,15 @@ const plain = (html: string) => html.replace(/<script\b[\s\S]*?<\/script>/g, "")
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(400_000);
-  await buildAhead(request, [...ADDRESSES, ...SIGN_IN, "/admin/try", "/dev/home", "/dev/front/how", "/dev/front/what", "/api/admin/try", "/api/health?only=home", "/nothing-here"]);
+  await buildAhead(request, [...EVERY, "/admin/try", "/dev/home", "/dev/front/how", "/dev/front/what", "/api/admin/try", "/api/health?only=home", "/nothing-here"]);
   await request.get("/dev/home?switch=on", { maxRedirects: 0 });
-  await warm(request, [...ADDRESSES, ...SIGN_IN]);
+  await warm(request, EVERY);
 });
 
 test("a stranger, a made-up pass, an old one and the start's own all get today's pages, tag for tag", async ({ page, baseURL }) => {
   test.setTimeout(240_000);
   const today: Record<string, string> = {};
-  for (const path of [...ADDRESSES, ...SIGN_IN]) {
+  for (const path of EVERY) {
     today[path] = plain(await (await get(page.request, path)).text());
     expect(today[path], path).not.toMatch(NEW);
   }
@@ -50,14 +54,14 @@ test("a stranger, a made-up pass, an old one and the start's own all get today's
   };
   for (const [name, value] of Object.entries(bad)) {
     await byHand(page, baseURL, value);
-    for (const path of [...ADDRESSES, ...SIGN_IN]) expect(plain(await (await get(page.request, path)).text()) === today[path], `${name}, ${path}`).toBe(true);
+    for (const path of EVERY) expect(plain(await (await get(page.request, path)).text()) === today[path], `${name}, ${path}`).toBe(true);
     const link = await get(page.request, `/pricing?pass=${encodeURIComponent(value)}`);
     expect([link.status(), link.headers()["set-cookie"], NEW.test(await link.text())], `${name}, in a link`).toEqual([200, undefined, false]);
   }
 });
 
 test("with the switch off, no page is sent the new pages' stylesheet", async ({ page }) => {
-  for (const path of [...ADDRESSES, ...SIGN_IN]) {
+  for (const path of EVERY) {
     const html = await (await get(page.request, path)).text();
     const sheets = [...html.matchAll(/<link[^>]+href="([^"]+\.css[^"]*)"/g)].map((m) => m[1]!.replace(/&amp;/g, "&"));
     expect(sheets.length, path).toBeGreaterThan(0);
@@ -67,7 +71,7 @@ test("with the switch off, no page is sent the new pages' stylesheet", async ({ 
 
 test("with a good pass every address is the new page, kept by nobody else, and the public one is its canonical", async ({ page, baseURL }) => {
   await byHand(page, baseURL, await passFor("home"));
-  for (const path of ADDRESSES) {
+  for (const path of [...ADDRESSES, PROJECT]) {
     const res = await page.goto(path);
     expect(res!.status(), path).toBe(200);
     // The development server writes a page's own over it.
@@ -89,9 +93,8 @@ test("with a good pass every address is the new page, kept by nobody else, and t
   }
   // Everyone else still has it off, and /api/health says so to this browser too.
   expect(await (await page.request.get("/api/health?only=home")).json()).toEqual({ home: "off" });
-  // What stands under one of the addresses is today's.
-  await page.goto("/demo/small-planets");
-  await expect(page.locator(".front")).toHaveCount(0);
+  // An address nobody has under one of them is the 404 it always was.
+  expect((await get(page.request, "/demo/nothing")).status()).toBe(404);
 });
 
 test("pressing a link goes from one new page to the next, and Back comes back", async ({ page, baseURL, isMobile }) => {
@@ -143,7 +146,7 @@ test("no new page sends more script than today's", async ({ page }) => {
     return all;
   };
   const weights: Record<string, [number, number]> = {};
-  for (const path of [...ADDRESSES, ...SIGN_IN]) {
+  for (const path of EVERY) {
     await page.request.get("/dev/home?switch=off", { maxRedirects: 0 });
     const today = await weigh(path);
     await page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
@@ -156,7 +159,8 @@ test("no new page sends more script than today's", async ({ page }) => {
   for (const [path, [today, now]] of Object.entries(weights)) {
     expect(today, path).toBeGreaterThan(0);
     // 200 bytes: the build writes a small file for each layout, and the new pages' one is 25 bytes longer than today's.
-    expect(now, path).toBeLessThanOrEqual(today + 200);
+    // A project of the example also has the row of looks, which the older page never had: the looks' rounds and the names of their typefaces, 3,003 bytes.
+    expect(now, path).toBeLessThanOrEqual(today + (path === PROJECT ? 3_200 : 200));
   }
 });
 
@@ -164,7 +168,7 @@ test("nobody can type a new page's own address, with the switch on or off", asyn
   const missing = await (await get(page.request, "/nothing-here")).text();
   for (const on of [false, true]) {
     if (on) await byHand(page, baseURL, await passFor("home"));
-    for (const path of [...Object.values(NEW_PAGES), "/new/nothing", "/%6eew", "/n%65w/pricing"]) {
+    for (const path of [...Object.values(NEW_PAGES), `/new${PROJECT}`, `/new${PROJECT}/graph`, "/new/planets", "/new/nothing", "/%6eew", "/n%65w/pricing"]) {
       const res = await get(page.request, path);
       expect(res.status(), path).toBe(404);
       const html = await res.text();
@@ -237,7 +241,7 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844], [320, 640]]
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
     const links = new Set<string>();
-    for (const path of [...ADDRESSES, ...SIGN_IN]) {
+    for (const path of EVERY) {
       await page.goto(path);
       await expect(page, path).toHaveTitle(/Exhbt/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
@@ -276,7 +280,7 @@ test("the ads page leads to the start while its ways in are open, and asks for t
 test("the demo's button is the site's one action, and leads to the start while its ways in are open", async ({ page }) => {
   await page.request.get("/dev/start?switch=on", { maxRedirects: 0 });
   await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 });
-  await page.goto("/demo/small-planets");
+  await page.goto(PROJECT);
   await expect(page.getByRole("link", { name: "Build your exhbt", exact: true }).first()).toHaveAttribute("href", "/build");
   await expect(page.getByRole("link", { name: "Start your exhbt", exact: true })).toHaveCount(0);
   await page.request.get("/dev/start?switch=off", { maxRedirects: 0 });

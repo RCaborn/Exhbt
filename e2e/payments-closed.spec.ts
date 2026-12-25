@@ -24,7 +24,7 @@ import {
   reviewCountsAsTrying,
 } from "./payments-closed";
 import { fullFixture } from "./fixtures/portfolio-pages";
-import { freshName, openDoc, READY, seeAsVisitor, waitReady } from "./page-editor";
+import { field, freshName, openDoc, READY, seeAsVisitor, waitReady } from "./page-editor";
 import { call, fresh, openEditor, READY as PORTFOLIO_READY, setKind, waitReady as waitPortfolioEditor } from "./portfolio-editor";
 
 /*
@@ -90,10 +90,10 @@ test.describe("the rule that decides, run directly, as the live site runs it", (
     const yearly = { active: true, type: "recurring", recurring: { interval: "year" } };
     const monthly = { active: true, type: "recurring", recurring: { interval: "month" } };
     expect(checkoutPriceProblem("premium", yearly)).toBeNull();
-    expect(checkoutPriceProblem("max", monthly)).toBeNull();
+    expect(checkoutPriceProblem("max", yearly)).toBeNull();
     expect(checkoutPriceProblem("premium", { ...yearly, active: false })).toMatch(/switched off/);
     expect(checkoutPriceProblem("premium", { active: true, type: "one_time", recurring: null })).toMatch(/one-off/);
-    expect(checkoutPriceProblem("max", yearly)).toMatch(/every year/);
+    expect(checkoutPriceProblem("max", monthly)).toMatch(/renews every month\. This plan renews every year/);
     expect(checkoutPriceProblem("premium", monthly)).toMatch(/every month/);
     expect(publicStripeReason("  No such price.\n")).toBe("No such price.");
     expect(publicStripeReason("key sk_test_abc123 whsec_secret")).toBe("key");
@@ -190,7 +190,7 @@ test.describe("the exhbt editor", () => {
     await nameCardWithNoName(page, freshEmail("noname"));
   });
 
-  test("an account with no name ticks the confirmation: Confirmed by you while editing, Confirmed in See as a visitor, never a new name for them", async ({ page }) => {
+  test("an account with no name ticks the confirmation: You confirmed every number while editing, Every number confirmed in See as a visitor, never a new name for them", async ({ page }) => {
     await page.goto(`/auth/dev?email=${encodeURIComponent(freshEmail("confirmnoname"))}&next=/exhbts`);
     await expect(page.getByRole("heading", { level: 1, name: "Your projects" })).toBeVisible();
     // A paid plan, so the publish step has the tick; still no name and no address.
@@ -206,13 +206,21 @@ test.describe("the exhbt editor", () => {
     await page.getByRole("button", { name: "Review and publish" }).click();
     await page.locator('dialog[data-sheet="publish"]').getByLabel("This is my work, and the numbers are true").check();
     await page.keyboard.press("Escape");
+    // A page that holds no number yet is confirmed as the work it is, and never as "every number".
     await expect(confirmedLine).toHaveText("Confirmed by you");
+    const visitor = page.locator(`${READY} section[aria-label="Preview"] article`);
+    await seeAsVisitor(page, true);
+    await expect(visitor.locator("[data-checks] li").first()).toHaveText("Confirmed");
+    await seeAsVisitor(page, false);
+
+    await field(page, "title").click();
+    await page.keyboard.type("Queues fell by 18%");
+    await expect(confirmedLine).toHaveText("You confirmed every number");
 
     await seeAsVisitor(page, true);
-    const visitor = page.locator(`${READY} section[aria-label="Preview"] article`);
-    await expect(visitor.locator("[data-checks] li").first()).toHaveText("Confirmed");
+    await expect(visitor.locator("[data-checks] li").first()).toHaveText("Every number confirmed");
     await expect(visitor.locator(".xp-name")).toHaveCount(0);
-    await expect(visitor).not.toContainText("Confirmed by");
+    await expect(visitor).not.toContainText(/Confirmed by|\S+ confirmed every number/);
     await seeAsVisitor(page, false);
     await expect(page.locator(READY)).not.toContainText("the author");
   });
@@ -319,6 +327,7 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     await expect(line).toHaveAttribute("data-not-online", "plan");
     await expect(line).toContainText(`Only you can see this page on ${PLAN_NAMES.free}`);
     await expect(line).toContainText(PAYMENTS_NOT_OPEN);
+    await expect(line).toContainText(`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} with a project published.`);
     await expect(line).not.toContainText(/for now|once it is online/);
     await expect(line.getByRole("link", { name: "See plans" })).toHaveCount(0);
     await expect(line.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
@@ -350,22 +359,26 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
     await expect(foot.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing");
   });
 
-  test("a new account's first-run strip says only they can see their page, and nothing about employers or a link to send, in the loading view too", async ({ page }) => {
-    await setKind(page, "page");
-    await closePayments(page);
-    await page.goto(`/auth/dev?email=${encodeURIComponent(freshEmail("closedstrip"))}&next=/portfolio`);
-    await waitPortfolioEditor(page);
-    const strip = page.locator(`${PORTFOLIO_READY} [data-first-run]`);
-    await expect(strip).toContainText(`On ${PLAN_NAMES.free} only you can see it.`);
-    await expect(strip).not.toContainText("employers will see");
-    await strip.getByRole("button", { name: "Skip to your first project" }).click();
-    await expect(strip).toContainText("It stays a draft that only you can see.");
-    await expect(strip).not.toContainText("link to send");
-    // The loading view, drawn on the server, has the same words, so nothing changes as the editor arrives.
-    const html = await (await page.request.get("/portfolio")).text();
-    expect(html).toContain("only you can see it");
-    expect(html).not.toContain("employers will see");
-  });
+  // True on Free whether or not a plan can be bought, so the words are the same.
+  for (const closed of [true, false]) {
+    test(`a new account's first-run strip says only they can see their page, and nothing about employers or a link to send, in the loading view too, with payments ${closed ? "closed" : "open"}`, async ({ page }) => {
+      await setKind(page, "page");
+      if (closed) await closePayments(page);
+      await page.goto(`/auth/dev?email=${encodeURIComponent(freshEmail(closed ? "closedstrip" : "openstrip"))}&next=/portfolio`);
+      await waitPortfolioEditor(page);
+      const strip = page.locator(`${PORTFOLIO_READY} [data-first-run]`);
+      await expect(strip).toContainText(`On ${PLAN_NAMES.free} only you can see it.`);
+      await expect(strip).not.toContainText("employers will see");
+      await expect(strip.getByRole("button", { name: "See it as an employer would" })).toHaveCount(0);
+      await strip.getByRole("button", { name: "Skip to your first project" }).click();
+      await expect(strip).toContainText("It stays a draft that only you can see.");
+      await expect(strip).not.toContainText("link to send");
+      // The loading view, drawn on the server, has the same words, so nothing changes as the editor arrives.
+      const html = await (await page.request.get("/portfolio")).text();
+      expect(html).toContain("only you can see it");
+      expect(html).not.toContain("employers will see");
+    });
+  }
 });
 
 test.describe("adding an exhbt and the list", () => {
@@ -604,7 +617,7 @@ test.describe("Billing and pricing", () => {
     // No page at an address nobody can have yet, no Upgrade, nothing to choose; the closed line once.
     await expect(page.getByRole("heading", { name: "Put your exhbt online" })).toHaveCount(0);
     await expect(page.getByTestId("portfolio-preview")).toHaveCount(0);
-    await expect(page.getByText(/^This is your page at /)).toHaveCount(0);
+    await expect(page.getByText(/publish your page (there|at an address)/)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Upgrade" })).toHaveCount(0);
     await expect(page.getByText("Choose a plan below")).toHaveCount(0);
     await expect(page.getByText(/^Payments aren['’]t open yet\.$/)).toHaveCount(1);
@@ -626,7 +639,7 @@ test.describe("Billing and pricing", () => {
     expect((await page.request.get("/dev/payments?state=open", { maxRedirects: 0 })).status()).toBe(307);
     await page.goto("/account/billing");
     await expect(page.getByRole("heading", { level: 2, name: "Put your exhbt online" })).toBeVisible();
-    await expect(page.getByText("This is your page at your address. Choose a plan below to publish it.")).toBeVisible();
+    await expect(page.getByText("Your address is reserved for you. Choose a plan below to publish your page there.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Upgrade" })).toBeVisible();
     await expect(page.getByRole("button", { name: `Choose ${PLAN_NAMES.premium}` })).toBeVisible();
     await expect(page.locator("[data-free-closed]")).toHaveCount(0);

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Frame } from "@/components/front/Frame";
 import { CloudMarks } from "@/components/front/home/Clouds";
+import { FreeNote } from "@/components/front/home/FreeNote";
 import { NameBlock } from "@/components/front/home/NameBlock";
-import { priceEach } from "@/lib/entitlements";
 import { frontGraphs } from "@/lib/front/preview";
 import { paymentsOpen } from "@/lib/stripe";
 
@@ -17,11 +17,11 @@ export const dynamic = "force-dynamic";
  * over the page beside it (adsPageAt, lib/home-switch.ts).
  */
 export default async function NewStartOwn() {
-  const line = (await paymentsOpen()) ? `Free to build. ${priceEach("premium")} puts it online.` : "Free to build.";
+  const open = await paymentsOpen();
   return (
     <Frame at="/start" ads ground="mint">
       {frontGraphs() && <CloudMarks />}
-      <NameBlock as="h1" title={["Make a website from", "your coursework."]} note={<p className="front-own-note">{line}</p>} />
+      <NameBlock as="h1" title={["Make a website from", "your coursework."]} note={<FreeNote open={open} />} />
     </Frame>
   );
 }

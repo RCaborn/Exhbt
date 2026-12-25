@@ -6,6 +6,7 @@ import { Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { AimLoaded } from "@/lib/aim";
 import type { Plan } from "@/lib/entitlements";
+import { savingChanges } from "@/lib/portfolio-changes";
 import { SECTION_NAMES } from "@/lib/portfolio-layout";
 import { profileProblems, type ProfileDraft } from "@/lib/portfolio-profile";
 import { DEFAULT_THEME, isStartingLook, themeAmong, type PortfolioTheme, type ThemeSet } from "@/lib/portfolio-themes";
@@ -83,7 +84,9 @@ export function Builder(props: BuilderProps & Known) {
   const { initial, projects, drafts, photoUrl, username, plan, addressBlocked, lookSets, newThemes: given, locks, savedButLocked, viewHref } = props;
   const ready = useHydrated();
   const offered = (themeId: string) => lookSets.includes(themeAmong(given, themeId)?.set ?? "earlier");
-  const { state, status, change, undo, undoable, retry } = useBuilder<BuilderState>(initial, saveBuilderAction, problemOf, putBack(offered));
+  // Of the look, the star and the order a save says only what this window has changed (decision 0055).
+  const [saving] = useState(() => savingChanges(initial, saveBuilderAction));
+  const { state, status, change, undo, undoable, retry } = useBuilder<BuilderState>(initial, saving.save, problemOf, putBack(offered));
   const [step, setStep] = useState<Step>(props.step);
   const [visited, setVisited] = useState<Set<Step>>(() => new Set([props.step]));
   // A look on the preview and not saved: one the plan doesn't have, and with the new themes on, any they are trying.
@@ -123,6 +126,8 @@ export function Builder(props: BuilderProps & Known) {
   const person = personOf(state.profile, username, photoUrl, a.header.linkedin);
   const listed = new Set(projects.map((p) => p.id));
   const counts = {
+    // What they did, which a step's tick goes by on every plan. `live` below also needs a plan that opens the page.
+    published: projects.filter((p) => p.published && !a.hidden.includes(p.id)).length,
     live: projects.filter((p) => p.live && !a.hidden.includes(p.id)).length,
     hidden: a.hidden.filter((id) => listed.has(id)).length,
     drafts: drafts.filter((d) => !d.live).length,
@@ -130,7 +135,7 @@ export function Builder(props: BuilderProps & Known) {
   const done: Record<Step, boolean> = {
     you: Boolean(state.profile.name.trim() && (photoUrl || state.profile.bio.trim())),
     look: visited.has("look") || !isStartingLook(a.themeId),
-    projects: counts.live > 0,
+    projects: counts.published > 0,
     publish: Boolean(username) && plan.isPublic && counts.live > 0,
   };
 
@@ -165,7 +170,7 @@ export function Builder(props: BuilderProps & Known) {
             <a href="#job-links" className="link text-sm font-semibold">
               Job links
             </a>
-            {viewHref && (
+            {viewHref && done.publish && (
               <a href={viewHref} className="link text-sm font-semibold">
                 View my exhbt
               </a>

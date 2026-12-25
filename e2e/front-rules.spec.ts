@@ -2,8 +2,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { checked } from "../components/graphs/drawn";
+import { demoExhbts } from "../lib/exhbt";
 import { barsOf, EXAMPLES, foundTitle, graphOf, type GraphKey } from "../lib/front/example-graphs";
-import { foundersPreview, frontGraphs, frontStory } from "../lib/front/preview";
+import { foundersPreview, frontGraphs, frontStory, frontTells } from "../lib/front/preview";
 import { adsPageAt, homeSwitchFor, isHomeSwitch, isNewPath, newPageAt, NEW_PAGES } from "../lib/home-switch";
 import { isPersonsPage } from "../lib/hosts";
 import { sign } from "../lib/signed";
@@ -51,6 +52,8 @@ test.describe("The founders' preview", () => {
         put("EXHBT_STORY", story);
         put("EXHBT_GRAPHS", graphs);
         expect([frontStory(), frontGraphs()], `${story} ${graphs}`).toEqual([told, graphs === "on"]);
+        // The example's own project pages are told once stories are on, over today's bars or the engine's graph.
+        expect(frontTells(), `${story} ${graphs}`).toBe(story === "on");
       }
     } finally {
       put("EXHBT_STORY", was[0]);
@@ -67,7 +70,7 @@ test.describe("The founders' preview", () => {
 });
 
 test.describe("The addresses", () => {
-  test("seven public addresses have a new page, and nothing under or beside them does", () => {
+  test("seven public addresses have a new page and so have the example's projects, and nothing else under or beside them does", () => {
     expect(Object.keys(NEW_PAGES)).toHaveLength(7);
     for (const [at, page] of Object.entries(NEW_PAGES)) {
       expect(newPageAt(at)).toBe(page);
@@ -75,10 +78,18 @@ test.describe("The addresses", () => {
       expect(isNewPath(at), at).toBe(false);
       const file = `app/(front)${page}/page.tsx`;
       expect(existsSync(path.join(ROOT, file)), file).toBe(true);
-      // The page tells the header which one it is.
-      expect(readFileSync(path.join(ROOT, file), "utf8"), file).toContain(`<Frame at="${at}"`);
+      // The page tells the header which one it is. The example's page and its projects do in the frame they share.
+      const src = readFileSync(path.join(ROOT, file), "utf8");
+      if (at === "/demo") expect(src).toContain("<ExampleFrame");
+      expect(at === "/demo" ? readFileSync(path.join(ROOT, "components/front/ExampleFrame.tsx"), "utf8") : src, file).toContain(`<Frame at="${at}"`);
     }
-    for (const no of ["", "/demo/small-planets", "/pricing/", "/Pricing", "/login", "/legal/privacy", "/new", "/new/pricing", "__proto__", "constructor", "toString"]) expect(newPageAt(no), no).toBeUndefined();
+    for (const { slug } of demoExhbts) {
+      expect(newPageAt(`/demo/${slug}`, false)).toBe(`/new/demo/${slug}`);
+      expect(newPageAt(`/demo/${slug}`, true)).toBe(`/new/demo/${slug}/graph`);
+    }
+    for (const page of ["", "graph/"]) expect(existsSync(path.join(ROOT, `app/(front)/new/demo/[slug]/${page}page.tsx`))).toBe(true);
+    for (const own of ["/new/demo/small-planets", "/new/demo/small-planets/graph"]) expect(isNewPath(own)).toBe(true);
+    for (const no of ["", "/demo/", "/demo/small-planets/", "/demo/small-planets/more", "/demo/small-planets/graph", "/demo/Small-Planets", "/demo/%2e%2e", "/demo/..", "/pricing/more", "/pricing/", "/Pricing", "/login", "/legal/privacy", "/new", "/new/pricing", "__proto__", "constructor", "toString"]) expect(newPageAt(no), no).toBeUndefined();
   });
   test("the ads page has a second page for when the start is open, drawn for each request, and no other address does", () => {
     const own = adsPageAt(NEW_PAGES["/start"], true);
@@ -105,7 +116,7 @@ test.describe("The addresses", () => {
   });
   test("nothing on a new page asks the browser which page it is on", () => {
     const pages = (readdirSync(path.join(ROOT, "app/(front)"), { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx")).map((f) => path.join("app/(front)", f));
-    expect(pages.length).toBe(9);
+    expect(pages.length).toBe(12);
     const asks = pages.flatMap((p) => [...reached(p, "server").keys()].filter((f) => /\busePathname\b/.test(readFileSync(path.join(ROOT, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""))).map((f) => wayTo(reached(p, "server"), f)));
     expect(asks).toEqual([]);
   });
@@ -130,11 +141,11 @@ test.describe("The pass", () => {
       expect(await passGood("home", await sign(other)), JSON.stringify(other)).toBe(false);
     for (const none of [undefined, null, "", ".", "try-home.9999999999"]) expect(await passGood("home", none), String(none)).toBe(false);
   });
-  test("each has a cookie of its own, and only the start and the new Home have one", () => {
+  test("each has a cookie of its own, and only the start, the new Home and its planets have one", () => {
     expect(passCookie("x").name).toBe(TRY_START_COOKIE);
     expect(passCookie("x", undefined, "home")).toMatchObject({ name: TRY_HOME_COOKIE, httpOnly: true, sameSite: "lax", path: "/", maxAge: PASS_SECONDS });
     expect(TRY_HOME_COOKIE).not.toBe(TRY_START_COOKIE);
-    expect([isPassPart("start"), isPassPart("home"), isPassPart("themes")]).toEqual([true, true, false]);
+    expect([isPassPart("start"), isPassPart("home"), isPassPart("planets"), isPassPart("themes")]).toEqual([true, true, true, false]);
   });
 });
 
@@ -157,7 +168,7 @@ test.describe("The example's graphs", () => {
     expect(barsOf("volunteer-rota")).toMatchObject({ highlight: 1, rows: [{ label: "Term time", value: 19 }, { label: "School holidays", value: 32 }] });
   });
   test("no page that shows one is sent the graph engine", () => {
-    for (const f of ["components/front/ExampleGraph.tsx", "components/front/AuthFront.tsx", "components/front/StoryPlace.tsx"]) {
+    for (const f of ["components/front/ExampleGraph.tsx", "components/front/AuthFront.tsx", "components/front/StoryPlace.tsx", "app/(front)/new/demo/page.tsx", "app/(front)/new/demo/[slug]/page.tsx"]) {
       const from = reached(f, "server");
       const sent = [...from.keys()].filter((q) => q.startsWith("components/graphs/") && /^"use client"/m.test(readFileSync(path.join(ROOT, q), "utf8")));
       expect(sent.map((q) => wayTo(from, q))).toEqual([]);

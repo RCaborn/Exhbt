@@ -26,3 +26,7 @@ The founders set the prices: Premium £9 a year, Max £15 a year, one payment a 
 ## Update, 11 Dec 2026: Max is monthly
 
 Alex set Max at £20 a month. Premium stays £9 a year. `BILLING_PERIODS` in `lib/entitlements.ts` is the only copy of the two intervals. The Max Stripe price is a monthly recurring price; Premium stays yearly.
+
+## Update, 25 Dec 2026: Max is £20 a year
+
+Rory: the monthly price was an error. Max is £20 a year and Premium stays £9 a year, one payment a year each, renewing until cancelled. This replaces the update above. The price in Stripe has to be a yearly recurring one as well: `/api/health` says under `phase2.stripe.prices` whether each price's amount, currency and interval match `PRICE_PENCE` and `BILLING_PERIODS`. Where both plans are billed alike, the terms say so once (`billedLine`).

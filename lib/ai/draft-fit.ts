@@ -1,4 +1,4 @@
-import { findingAt, LIMITS, plain, wordCount, words, type ExhbtDoc, type FlowStep, type RichText, type Section } from "@/lib/exhbt/blocks";
+import { findingAt, LIMITS, plain, tellsStory, wordCount, words, type ExhbtDoc, type FlowStep, type RichText, type Section } from "@/lib/exhbt/blocks";
 import { withoutLastSentence } from "@/lib/exhbt/story";
 
 /**
@@ -7,7 +7,9 @@ import { withoutLastSentence } from "@/lib/exhbt/story";
  * had written. This cuts it instead. Pure, and pinned by e2e/draft-fit.spec.ts.
  *
  * It only leaves things out, one at a time and whole: a sentence, a finding, a note. No sentence is ever cut or joined,
- * and it stops as soon as the page fits. What the page says twice goes first, so the student's own words last longest.
+ * and it stops as soon as the page fits. What the page says twice goes first, then what it doesn't show. What an employer
+ * decides on goes last: how sure the result is, what limits it and what the work concluded (12 judges out of 12 looked
+ * for those on 25 December 2026, and the first version of this had left them out).
  */
 export function fitted(doc: ExhbtDoc): ExhbtDoc {
   let out = withShortSkills(doc);
@@ -31,8 +33,9 @@ function withShortSkills(d: ExhbtDoc): ExhbtDoc {
   return skills.length === d.skills.length ? d : { ...d, skills };
 }
 
-/** The numbers in some words, each once: "17 out of 40" and "from 17 of 40" hold the same two. */
-const numbersIn = (s: string) => new Set((s.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, "")));
+/** The numbers in some words, each once, written out or not: "17 out of 40" and "from 17 of 40" hold the same two, and "six of the eight" holds two more. */
+const numbersIn = (s: string) =>
+  new Set((s.toLowerCase().match(/\d[\d,]*(?:\.\d+)?|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|half|third|quarter)\b/g) ?? []).map((n) => n.replace(/,/g, "")));
 
 const withSection = (d: ExhbtDoc, at: number, s: Section | null): ExhbtDoc => ({ ...d, sections: d.sections.flatMap((x, i) => (i === at ? (s ? [s] : []) : [x])) });
 
@@ -73,19 +76,39 @@ const longestOf =
     };
   };
 
-/** What comes next, a sentence at a time from its end. Its first stays. */
-const shorterNext: Cut = (d) => {
-  const at = d.sections.findIndex((s) => s.kind === "reflection");
-  const s = d.sections[at];
-  const text = s?.kind === "reflection" ? withoutLastSentence(s.text) : null;
-  return s?.kind === "reflection" && text ? withSection(d, at, { ...s, text }) : null;
-};
+/** The one line for cards and lists. A page told as a story doesn't print it: what was found says the same, larger. */
+const unseen: Cut = (d) => (tellsStory(d) && d.summary?.trim() && findingAt(d.flow) >= 0 ? { ...d, summary: "" } : null);
 
-/** The findings past the second, from the last. */
+/** What comes next, a sentence at a time from its end, down to `keep` of them: what to do next, then what limits the work. */
+const nextPast =
+  (keep: number): Cut =>
+  (d) => {
+    const at = d.sections.findIndex((s) => s.kind === "reflection");
+    const s = d.sections[at];
+    if (s?.kind !== "reflection") return null;
+    const text = withoutLastSentence(s.text);
+    let kept = 0;
+    for (let t: RichText | null = text; t; t = withoutLastSentence(t)) kept++;
+    return text && kept >= keep ? withSection(d, at, { ...s, text }) : null;
+  };
+
+/** Words that say how sure a result is: "p = .12", "95% CI", "could be chance". */
+const SURE = /\bp(?:-value)?\s*(?:[=<>\u2264]|of\b|value)|\bintervals?\b|\bCI\b|\bsignifican|\bchance\b|\bmargin of error\b|\bstandard (?:error|deviation)\b|\u00b1/i;
+
+/** The findings past the second: first the one that adds least to what the last box says, and the latest of those that add the same. */
 const fewerFindings: Cut = (d) => {
   const at = d.sections.findIndex((s) => s.kind === "findings");
   const s = d.sections[at];
-  return s?.kind === "findings" && s.items.length > LIMITS.findings.min ? withSection(d, at, { ...s, items: s.items.slice(0, -1) }) : null;
+  if (s?.kind !== "findings" || s.items.length <= LIMITS.findings.min) return null;
+  const last = d.flow[findingAt(d.flow)];
+  const said = numbersIn(`${last?.step ?? ""} ${last?.detail ?? ""}`);
+  const adds = s.items.map((f) => {
+    const own = [...numbersIn(plain(f))];
+    const again = own.length > 0 && own.filter((n) => said.has(n)).length * 2 >= own.length;
+    return (SURE.test(plain(f)) ? 2 : 0) - (again ? 1 : 0);
+  });
+  const least = adds.lastIndexOf(Math.min(...adds));
+  return withSection(d, at, { ...s, items: s.items.filter((_, i) => i !== least) });
 };
 
 /** The line under the title, a sentence at a time from its end. Its first stays, and so does the one the gap is marked in. */
@@ -102,5 +125,5 @@ const without =
     return at < 0 ? null : withSection(d, at, null);
   };
 
-/** In this order: said twice first, then what a reader has to press to see, then the rest from the edges in. */
-const CUTS: readonly Cut[] = [saidTwice, askedTwice, longestOf("said"), shorterNext, fewerFindings, longestOf("detail"), shorterGap, without("conclusion"), longestOf("turnSaid")];
+/** In this order: said twice first, then what a reader has to press to see or never sees, then the rest, the evidence last. */
+const CUTS: readonly Cut[] = [saidTwice, askedTwice, longestOf("said"), unseen, nextPast(2), fewerFindings, longestOf("detail"), shorterGap, nextPast(1), without("conclusion"), longestOf("turnSaid")];

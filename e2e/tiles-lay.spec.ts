@@ -98,6 +98,8 @@ test("a size is the student's, else Medium, or its place on a page for a job, an
   expect(sizesOf(["constructor"], {})).toEqual([2]);
 
   expect([capFor(["words"]), capFor(["number", "words"]), capFor(["graph", "words"])]).toEqual([2, 4, 4]);
+  // Two steps are something to look at, so a project told in words alone can be Large and Full once it has them.
+  expect([capFor(["words"], 1), capFor(["words"], 2), capFor(["words"], 6), capFor(["number", "words"], 0)]).toEqual([2, 4, 4, 4]);
   const stored = { b: 4 } as const;
   expect(sizesOf(["a", "b"], stored, false, (id) => (id === "b" ? 2 : 4))).toEqual([2, 2]);
   expect(stored).toEqual({ b: 4 });
@@ -114,6 +116,7 @@ test("a tile shows what was chosen while it can, and the best it has when it can
   expect(showing([], 2)).toBe("words");
   expect(canShow(["graph", "words"], 1)).toEqual(["words"]);
   expect([kindOf(has), kindOf(has, "number"), kindOf(["number", "words"]), kindOf(["words"])]).toEqual(["graph", "number", "bare", "bare"]);
+  expect([kindOf(["words"], undefined, 1), kindOf(["words"], undefined, 2), kindOf(["number", "words"], undefined, 4), kindOf(has, undefined, 4)]).toEqual(["bare", "words", "bare", "graph"]);
 });
 
 test("a hang is read piece by piece, kept by a save that says nothing of it, and cleared only when asked", () => {

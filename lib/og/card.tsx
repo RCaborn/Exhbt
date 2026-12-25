@@ -10,6 +10,8 @@ import { BRICOLAGE_600, BRICOLAGE_LETTERS_600, INTER_400, INTER_600, INTER_LETTE
  */
 
 export const OG_SIZE = { width: 1200, height: 630 };
+/** How long a copy of a person's picture may be kept: ten minutes, so it goes soon after their page closes. */
+export const CARD_KEPT = { "Cache-Control": "public, max-age=600" };
 export const OG_TYPE = "image/png";
 
 const INK = "#0E0F12";
@@ -190,7 +192,7 @@ export function portfolioCard({ name, headline, photo, host }: PortfolioCard) {
         </div>
       </Frame>
     ),
-    { ...OG_SIZE, fonts: loadFonts() },
+    { ...OG_SIZE, fonts: loadFonts(), headers: CARD_KEPT },
   );
 }
 
@@ -223,7 +225,7 @@ export function projectCard({ name, photo, host, title, headline, skills }: Proj
         )}
       </Frame>
     ),
-    { ...OG_SIZE, fonts: loadFonts() },
+    { ...OG_SIZE, fonts: loadFonts(), headers: CARD_KEPT },
   );
 }
 

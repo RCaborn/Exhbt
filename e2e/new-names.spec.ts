@@ -50,6 +50,7 @@ test("the note is there as the page loads, moves nothing, gives way to the steps
   await waitReady(page);
   await settle(page);
   await expect(note(page)).toBeVisible();
+  await expect(note(page)).toContainText("Your links still work.");
   await expect(steps(page)).toHaveCount(0);
   expect(await top(page)).toBe(before);
   await expect(page).toHaveTitle(/./);
@@ -93,15 +94,18 @@ test("the browser's Back brings back neither the closed note nor the hidden step
   await expect(steps(page)).toHaveCount(0);
 });
 
-test("the server keeps only its two cookies, and only for someone logged in", async ({ page, request }) => {
+test("the server keeps only its own cookies, and only for someone logged in", async ({ page, request }) => {
   const ask = (by: typeof request, name: string) => by.post("/api/portfolio/put-away", { form: { name } });
   const stranger = await ask(request, "exhbt_names_told");
   expect(stranger.status()).toBe(401);
   expect(stranger.headers()["set-cookie"]).toBeUndefined();
   await openEditor(page, fresh(FULL, "names-route"));
-  const other = await ask(page.request, "exhbt-portfolio-own");
-  expect(other.status()).toBe(400);
-  expect(other.headers()["set-cookie"]).toBeUndefined();
+  // The refresh's is one of them only while that is on (e2e/refresh-server.spec.ts).
+  for (const name of ["exhbt-portfolio-own", ...(process.env.EXHBT_REFRESH === "on" ? [] : ["exhbt_refresh_told"])]) {
+    const other = await ask(page.request, name);
+    expect(other.status(), name).toBe(400);
+    expect(other.headers()["set-cookie"], name).toBeUndefined();
+  }
 });
 
 test("someone whose first project came after the new names has nothing to be told, and a visitor's view never has the note", async ({ page }) => {

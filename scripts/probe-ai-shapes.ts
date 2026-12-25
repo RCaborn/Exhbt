@@ -46,14 +46,14 @@ const cfg = (c: { effort: "low"; format: { type: "json_schema"; schema: Json } }
 /**
  * Every structured answer the app asks for, as the app sends it. The draft has two: "draft" chooses among the
  * three layouts of the classic editor and is what was sent before release 4; "draft: seven layouts" is sent
- * for a person whose editor is the new one (lib/ai/exhbt-draft.ts). Each is also sent asking for a story, a tile's words
- * or both, where EXHBT_STORY and EXHBT_TILES are on (decisions 0053 and 0050).
+ * for a person whose editor is the new one (lib/ai/exhbt-draft.ts). Each is also sent asking for a story,
+ * where EXHBT_STORY is on (decision 0053).
  */
 const APP_SHAPES: Shape[] = [
   { name: "draft", config: cfg(DRAFT_OUTPUT_CONFIG), kind: "app" },
   { name: "draft: seven layouts", config: cfg(DRAFT_OUTPUT_CONFIG_SEVEN), kind: "app" },
   ...(["three", "seven"] as const).flatMap((l) =>
-    [{ story: true }, { tiles: true }, { story: true, tiles: true }].map((x) => ({ name: `draft: ${l} layouts, with ${Object.keys(x).join(" and ")}`, config: cfg(draftOutputConfig(l, x)), kind: "app" as const })),
+    [{ name: `draft: ${l} layouts, with story`, config: cfg(draftOutputConfig(l, { story: true })), kind: "app" as const }],
   ),
   ...DRAFT_BLOCKS.map((b) => ({ name: `rewrite: ${b}`, config: cfg(rewriteOutputConfig(b)), kind: "app" as const })),
   { name: "figure pick", config: cfg(FIGURE_PICK_OUTPUT_CONFIG), kind: "app" },

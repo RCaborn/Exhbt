@@ -1,5 +1,6 @@
 Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". New graphs weren't on then, so the pages show today's charts and the steps; Alex hadn't read the made-up lines in Alex's name.
 Date: 23 Dec 2026
+Amended by: 0060 (Home opens on 12,000 planets, and the strip of glass goes one screen lower with one file in it, behind a switch that is off).
 Amends: 0054 (a second part with a pass of its own), 0036 (the picture put together by scrolling, on the new Home).
 
 # The new Home and public pages, behind a switch
@@ -14,7 +15,7 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 
 **A page tells its header where it is** (`Frame at="/pricing"`). The browser and the server can disagree about the address of a page the middleware swapped, so nothing on these pages asks for it.
 
-**The example's graphs** are drawn on the server from the made-up rows in `lib/front/example-data.ts` while graphs are on (0046), and are today's bars while they are off. No drawing code is sent to the browser.
+**The example's graphs** are drawn on the server from the made-up rows in `lib/front/example-data.ts` while graphs are on (0046), and are today's bars while they are off. No drawing code is sent to the browser, but for one place: a project of the example while graphs are on (below).
 
 **What a founder sees is the finished page.** On the live site, until `EXHBT_HOME` is on, only a pass opens these pages, and they have the engine's graphs, a project told as its story and the eight new themes whatever `EXHBT_GRAPHS`, `EXHBT_STORY` and `EXHBT_THEMES` say (`lib/front/preview.ts`). Once it is on they follow those switches, so no visitor is shown a graph, a story or a look that students can't have yet. The name field and the button follow the start's own switch throughout, because they lead there.
 
@@ -56,5 +57,7 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 **The small pages have faces of their own** (`components/front/miniFaces.ts`): seven files of 3 to 5 KB that hold the letters of Alex's name and titles. For universities would otherwise fetch the whole faces of eight looks.
 
 Measured on the development server on 24 Dec, zipped as gzip does: Home's document is 90 KB, Pricing's 78, For universities' 79, the demo's 150, and Log in's 29. For universities fetches 27 KB of small faces and Pricing 10. On a finished build, 521 tests pass with nothing on and 299 of the new pages' own in Safari's engine. With `EXHBT_HOME=on` set for the whole server, four tests in `front-pass.spec.ts` fail, because they check strangers and passes while the switch is off.
+
+**The example's four projects have a new page too (25 Dec 2026).** A visitor picks a look at `/demo`, and it now goes with them onto each project and back, as a person's look does (0018). Each is at `/demo/<slug>` while the switch is on, drawn by the parts of a person's own project page and told as its story (0053), with the row of looks at the same place. The page before it still answers while the switch is off, and it is kept, so it must read nothing of the request. There are two route files for a project (`newPageAt`, `lib/home-switch.ts`), so the script that lets a hand read an engine's graph is sent only while graphs are on.
 
 When everyone has them, move the new pages to the public addresses and take out the old ones, the switch and the pass.

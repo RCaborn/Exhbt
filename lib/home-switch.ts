@@ -1,3 +1,5 @@
+import { frontGraphs } from "@/lib/front/preview";
+
 /**
  * THE SWITCH for the new Home and public pages (decision 0051), and the addresses they stand at. This file is the rule and
  * nothing else: it reads no request, so the middleware can ask it and the tests run it as it ships (e2e/front-rules.spec.ts).
@@ -35,8 +37,8 @@ export function homeSwitchFor({ variable, production, phase2, devCookie, pass }:
 
 /**
  * Each public address, and the new page that stands in for it (app/(front)/new). The middleware rewrites the first to the
- * second and the address stays as it was. Nobody can type the second (isNewPath). Everything else under these addresses,
- * /demo/<project> for one, is today's.
+ * second and the address stays as it was. Nobody can type the second (isNewPath). The example's projects have one too, which
+ * newPageAt adds. Everything else under these addresses is today's.
  */
 export const NEW_PAGES = {
   "/": "/new",
@@ -48,7 +50,14 @@ export const NEW_PAGES = {
   "/start": "/new/start",
 } as const;
 
-export const newPageAt = (pathname: string): string | undefined => (Object.hasOwn(NEW_PAGES, pathname) ? NEW_PAGES[pathname as keyof typeof NEW_PAGES] : undefined);
+/** A project of the example. Which slugs there are is the page's to say: any other is its 404, as on today's page. */
+const EXAMPLE_PROJECT = /^\/demo\/[a-z0-9-]+$/;
+
+/** A project's page is one of two. The one with the graph engine's script is sent only while those graphs are on. */
+export function newPageAt(pathname: string, graphs = frontGraphs()): string | undefined {
+  if (Object.hasOwn(NEW_PAGES, pathname)) return NEW_PAGES[pathname as keyof typeof NEW_PAGES];
+  return EXAMPLE_PROJECT.test(pathname) ? `/new${pathname}${graphs ? "/graph" : ""}` : undefined;
+}
 
 /**
  * The ads page once the site's buttons lead to the start: a name to type, where NEW_PAGES' own asks for a job. `forRoadmap`

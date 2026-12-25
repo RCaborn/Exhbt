@@ -4,7 +4,7 @@ import { DemoBar } from "@/components/site/DemoBar";
 import { ProjectPager } from "@/components/portfolio/ProjectNav";
 import { ProjectView } from "@/components/portfolio/ProjectView";
 import { demoExhbts, demoNotes, demoOwner } from "@/lib/exhbt";
-import { marketingMetadata } from "@/lib/seo";
+import { exampleMetadata } from "@/lib/front/example-project";
 
 /** Made once and kept a minute, as What is an exhbt is, so its button follows the start's switch with no build. */
 export const revalidate = 60;
@@ -14,16 +14,7 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const { slug } = await params;
-  const e = demoExhbts.find((x) => x.slug === slug);
-  if (!e) return { title: "Page not found" };
-  // Under the demo's entry (lib/seo.ts), so it is kept out of search as /demo is; the description still says, in search
-  // results and link previews, what is real and what is made up.
-  return marketingMetadata("demo", {
-    title: `${e.doc.title} (example)`,
-    description: `Example: Alex McNeil is real; the project and numbers are made up. ${e.doc.summary}`,
-    path: `/demo/${e.slug}`,
-  });
+  return exampleMetadata((await params).slug);
 }
 
 /**
@@ -31,6 +22,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
  * in the frame a live one sits in: a white column, the previous and next below. The work itself
  * isn't attached, because the project is made up, so there's no "See the work" button. Its ticks are
  * made up too, and the note above them says so.
+ *
+ * While the new Home is on, app/(front)/new/demo/[slug] answers this address in its place (decision 0051).
  */
 export default async function DemoExhbt({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
