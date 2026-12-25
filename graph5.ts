@@ -12,6 +12,8 @@ import { fill } from "./draw/text";
 import { formOf, LIST } from "./forms/all";
 import type { Made, Told } from "./forms/types";
 import { isOffer, named } from "./offers";
+import { denied, othersOf } from "./denies";
+import { behindLong, entire } from "./entire";
 import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";
 import { withOut } from "./out";
 import { bears, exceptNamed, marksOf, means, onlyTitle, tallied, type Around, type Fault } from "./means";
@@ -315,10 +317,12 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   if (p.limit?.loose && look?.limit?.answer !== "true") { misses.push({ id: "limit", what: `The limit ${p.limit.text} isn't drawn: nothing in the source calls it a limit.` }); p = { ...p }; delete p.limit; }
 
   if (!p.strong.length) { const l = safe(misses, "the row it is about", () => spoken(readAs(p!), look?.title?.answer === "false" ? look.title.better : p!.title), []); if (l?.length) p = { ...p, strong: l }; }
-  const b = safe(misses, "the search", () => behind(readAs(p!), material), null); if (b?.above) p = above(p); const is = safe(misses, "the averages", () => middleOf(b, readAs(p!), material), undefined);
+  let b = safe(misses, "the search", () => behind(readAs(p!), material) ?? behindLong(readAs(p!), material), null); if (b?.above) p = above(p);
+  // Two rows of five say nothing of the other three: the table they stand in is drawn whole, and the title answers for all of it.
+  const more = safe(misses, "the whole table", () => entire(p!, b, paper, material), null); let read = look; if (more) { const against = more.added.length ? safe(misses, "the title and the whole table", () => denied(more.p, more.p.title, { others: othersOf(more.p, paper) }), null) : null; misses.push({ id: "entire", what: [more.added.length ? `rows added: ${more.added.join(", ")}` : "", more.filled.length ? `filled: ${more.filled.join(", ")}` : "", against ? `the title isn't true of them all: ${against}` : ""].filter(Boolean).join("; ") }); p = more.p; b = more.b ?? b; if (against && read) { const { title: _t, ...rest } = read; read = rest as Looked; } } const is = safe(misses, "the averages", () => middleOf(b, readAs(p!), material), undefined);
   // The whole of what the numbers are parts of comes first; then the rows as they were given, and then the same numbers in another form, or only those the title is about, until one of them means something.
   const parts = whole(p, paper, material, misses), w1 = parts?.every ? stands(parts.every, misses, "the whole", door) : undefined;
-  const drawRows = (q: Copied, what: string): { q: Copied; rows: Checked; flat?: Checked } | null => { const as = readAs(q), rows = safe(misses, what, () => plain(as, paper, look), null); if (!rows) return null; if (is && rows.recipe.form !== "whole" && what !== "how many of them") rows.recipe.each = is; if (q.kind === "whole" && rows.recipe.form !== "whole") { misses.push({ id: "shape", what: `${what}: this whole can't be drawn` }); return null; } const flat = stands(plainNames(largeOf(spelt(sided(rows, q), as), q)), misses, what, { ...door, p: q, title: undefined }); return { q, rows, ...(flat ? { flat } : {}) }; };
+  const drawRows = (q: Copied, what: string): { q: Copied; rows: Checked; flat?: Checked } | null => { const as = readAs(q), rows = safe(misses, what, () => plain(as, paper, read), null); if (!rows) return null; if (is && rows.recipe.form !== "whole" && what !== "how many of them") rows.recipe.each = is; if (q.kind === "whole" && rows.recipe.form !== "whole") { misses.push({ id: "shape", what: `${what}: this whole can't be drawn` }); return null; } const flat = stands(plainNames(largeOf(spelt(sided(rows, q), as), q)), misses, what, { ...door, p: q, title: undefined }); return { q, rows, ...(flat ? { flat } : {}) }; };
   /** A few of the numbers can't be drawn under a title that was about more of them. */
   const same = (d: ReturnType<typeof drawRows>, what: string) => (d && what === "the title's numbers" && d.rows.recipe.origin === "code" ? (misses.push({ id: "means", what: `${what}: the title doesn't hold for these alone` }), null) : d);
   let got: ReturnType<typeof drawRows> = null; const forms: (() => [Copied | null, string])[] = [() => [parts?.plain ?? null, "the whole"], () => [p!.kind === "whole" ? null : p, "the rows"], () => [p!.kind === "pairs" ? { ...p!, kind: "sides" } : null, "two sides"], () => [tallied(p!), "how many of them"], () => [onlyTitle(p!), "the title's numbers"]], given = p;
@@ -336,7 +340,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   const untold = !!flat && !!every && rows!.recipe.origin !== "code" && fill(every.recipe.title, every.recipe) !== fill(flat.recipe.title, flat.recipe); if (untold) misses.push({ id: "show", what: "the title is true of the rows and not of every reading" });
   // The numbers in the title are on the picture under it: where only the rows print them, the rows come first.
   const lost = flat && every ? safe(misses, "the title's numbers", () => unseen(every, flat), null) : null; if (lost) misses.push({ id: "show", what: `the title gives ${lost}, and only the rows print it` });
-  const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, look?.title, look?.shown, look?.tested).asks, undefined) : undefined;
+  const doubted = rows && rows.recipe.origin !== "code" ? safe(misses, "the title's question", () => titled(p!, new Slots(p!, laid(p!), paper), paper, undefined, read?.title, read?.shown, read?.tested).asks, undefined) : undefined;
   // Our own doubt is asked about. A title of code's own isn't what they found.
   const top = line ?? every, /* A date alone says nothing of why it was picked out. */ did = p.untold?.length ? didAsk(p.untold) : undefined, ours = !top || rows?.recipe.origin === "code" || /^Your write-up says the gap/.test(doubted ?? "") ? undefined : ownDoubt(top), first = doubted ?? did ?? ours;
   // Until the title says it, both pictures do: our sum's doubt, the line's about the test, and one that only a sentence of the write-up has.

@@ -134,7 +134,7 @@ function titleSeen(p: Copied, slots: Slots, seen: Seen, shown: Seen | undefined,
   const loose = tied.bad.map((b) => b.text); return { title: cap(tied.text), said: t, notes, ...(seen.answer === "unsure" || loose.length ? { asks: `Is this right: \u201c${cap(t)}\u201d?` } : {}) };
 }
 /** "Two of them, Rex and Nell, are deaf. I tested them anyway, but I left them out of the results": a row the write-up says it left out. */
-function setAside(name: string, paper?: Paper): boolean {
+export function setAside(name: string, paper?: Paper): boolean {
   if (!paper || !/[A-Za-z]{2}/.test(name)) return false; const l = sentences(paper.text), own = new RegExp(`(?<![A-Za-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i"), out = /\b(?:(?:left|leaves?|leaving|took|taken|taking|take)\s+(?:[\w']+\s+){0,3}out|exclud\w+|omit\w*|not (?:included|counted|used)|(?:wasn't|weren't|isn't|aren't) (?:included|counted|used)|dropped|discarded|removed)\b/i;
   return l.some((s, i) => own.test(s.text) && (out.test(s.text) || /\b(?:it|them|they|this|that|these|those|both|he|she|him|her)\b/i.test(l[i + 1]?.text ?? "") && out.test(l[i + 1]!.text)));
 }

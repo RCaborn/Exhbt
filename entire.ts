@@ -1,0 +1,94 @@
+import { apart, behind, hunt } from "./behind";
+import { melted } from "./melt";
+import { squash } from "./num";
+import type { Paper } from "./paper";
+import type { Behind, Cell, Copied, Split } from "./plan";
+import type { Material } from "./read-all";
+import { sorter } from "./reworked";
+import { isSum } from "./stands";
+import { meanings } from "./traced";
+import { setAside } from "./headline";
+import { written } from "./written";
+
+/**
+ * The whole table. The answer copies the rows its finding speaks of, two dyes of five or three features of ten, and a reader
+ * shown only those can't check "most" or "best", nor see what lost. Where the rows stand in a table of the write-up, or come
+ * back from the person's file by one sure way, the others of that table are read or worked out by the very same way and stand
+ * beside them, light. Nothing is added that the material doesn't hold, and a row the write-up left out stays out.
+ */
+export type Entire = { p: Copied; b: Behind | null; /** The names of the rows that were added, and of the cells that were filled. */ added: string[]; filled: string[] };
+/** The most rows a list of names may hold. */
+export const MOST = 16;
+const low = (s: string) => squash(s).toLowerCase(), cap = (s: string) => (/^[a-z][A-Z]|^p\s?[=<>]/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1));
+/** Answers that name no thing of their own: they were compared with nothing. */
+const NOBODY = /^(?:n\/?a|none given|not (?:known|given|stated|recorded|applicable|sure)|unknown|missing|blank|no (?:answer|reply|response|data)|prefer not to say|other|others|\?+|-+|x)$/i;
+/** "3" and "SIGN" tell a stranger nothing unless a key says what they are. */
+const CODE = /^(?:[A-Z]{1,8}\d{0,3}|[a-z]{1,3}\d{1,3}|[A-Za-z]|\d{1,3}|[A-Z\d]+(?:_[A-Z\d]+)+)$/;
+
+/* ---------------- worked out from the readings ---------------- */
+
+/** The same search over the sheets laid out long, for numbers no table gives back as it stands. Two numbers alone need the write-up's own words, and others it prints that come back the same way. */
+export function behindLong(p: Copied, m: Material): Behind | null {
+  const made = melted(p, m); if (!made.length) return null; const at = { ...m, tables: made }, home = (b: Behind): Behind => { const t = made.find((q) => q.id === b.table); return t ? { ...b, made: b.made ?? t } : b; }, b = behind(p, at); if (b) return b.miss ? null : home(b);
+  const q = hunt(p, at).all.find((x) => x.hit === x.of && x.named >= 0.9 && x.sure > 0 && !x.only && x.rows?.kind === "levels" && !x.across); if (!q) return null; const { table, y, stat, rows, scale, n, hit, of, sure } = q, own = home({ table, y, stat, rows: rows!, ...(scale !== undefined ? { scale } : {}), n, hit, of, sure }); return borne(own, m) ? own : null;
+}
+/** "Iron averaged 3.5, alum 3.0 and no mordant 2.2": two or more other averages that the write-up prints beside the names they are of, and that come back from the same readings. */
+function borne(b: Behind, m: Material): boolean {
+  const t = b.made, y = t?.cols.find((c) => c.name === b.y[0]); if (!t || !y?.num || b.stat !== "mean" && b.stat !== "median") return false; const S = m.sentences.map((s) => ({ words: ` ${low(s.text).replace(/[^a-z0-9.]+/g, " ")} `, n: written(s.text) })), taken = new Set((b.rows as { levels: string[] }).levels.map(low)); let ok = 0;
+  for (const c of t.cols) {
+    if (c === y || c.type !== "group" && c.type !== "label") continue; const w = sorter(t, c, 24); if (!w) continue;
+    w.levels.forEach((l, k) => { const name = low(l).replace(/[^a-z0-9.]+/g, " ").trim(); if (taken.has(low(l)) || name.length < 3 || !/[a-z]{3}/.test(name)) return; const v: number[] = []; for (let i = 0; i < t.n; i++) if (w.lv[i] === k && t.keep[i] && !Number.isNaN(y.num![i]!)) v.push(y.num![i]!); if (v.length < 2) return; v.sort((p, q) => p - q); const a = (b.scale ?? 1) * (b.stat === "mean" ? v.reduce((p, q) => p + q, 0) / v.length : (v[(v.length - 1) >> 1]! + v[v.length >> 1]!) / 2); if (S.some((s) => s.words.includes(` ${name} `) && s.n.some((x) => x.dp > 0 && Math.abs(x.v - a) <= 0.5 * 10 ** -x.dp * (1 + 1e-9)))) ok++; });
+  }
+  return ok >= 2;
+}
+const same = (v: number, c: Cell) => Math.abs(v - c.v) <= 0.5 * 10 ** -c.dp * (1 + 1e-9) + 1e-9 * Math.abs(c.v);
+
+/** The names the answer gave some levels, kept; the others as the file or its key says them. Null where a level can't be said to a stranger. */
+function called(levels: string[], had: string[], names: string[], key: Map<string, string[]>): string[] | null {
+  const at = (l: string) => had.findIndex((h) => low(h) === low(l)), bare = had.filter((h) => CODE.test(h.trim())).length, says = (l: string): string | null => {
+    const k = at(l); if (k >= 0) return names[k]!; const meant = key.get(low(l))?.[0]; if (meant && /[A-Za-z]{2}/.test(meant)) return cap(squash(meant.replace(/\s*\([^)]*\)\s*$/, ""))); if (!CODE.test(l.trim())) return cap(l);
+    // 250 beside "63 Hz" and "1 kHz": the number takes the unit the answer gave its own.
+    if (/^-?\d+(?:\.\d+)?$/.test(l.trim())) { const own = had.map((h, i) => { const s = /^(-?\d[\d,]*(?:\.\d+)?)\s*(\D.*)?$/.exec(names[i]!), before = /^(\D+?)\s*(-?\d[\d,]*(?:\.\d+)?)$/.exec(names[i]!); return s && Number(s[1]!.replace(/,/g, "")) === Number(h) ? { b: "", a: names[i]!.slice(s[1]!.length) } : before && Number(before[2]) === Number(h) ? { b: names[i]!.slice(0, names[i]!.length - before[2]!.length), a: "" } : null; }), one = own.find(Boolean); return one && own.every((o) => !o || o.a === one.a && o.b === one.b) ? `${one.b}${l.trim()}${one.a}` : null; }
+    // The answer calls the others by their codes too, or the file has nothing else to call them.
+    return bare === had.length && had.every((h, i) => low(names[i]!) === low(h)) ? l : null;
+  };
+  const out = levels.map(says); if (out.some((n) => n === null) || new Set(out.map((n) => low(n!))).size < out.length) return null; return out as string[];
+}
+/** Every level or column of the split that was used, with those the answer took first found among them. */
+function wide(b: Behind, m: Material): { all: string[]; had: string[]; split: (l: string[]) => Split } | null {
+  const s = b.rows, t = b.made ?? m.tables.find((q) => q.id === b.table); if (!t || !s || b.each || b.bands || b.ofYes) return null;
+  if (s.kind === "levels") { const c = t.cols.find((q) => q.name === s.col), w = c && sorter(t, c); return w ? { all: w.levels, had: s.levels, split: (levels) => ({ ...s, levels }) } : null; }
+  return null;
+}
+
+/** The rest of the rows by the way the copied ones came back, and the gaps in those that were copied. */
+function workedOut(p: Copied, b: Behind, paper: Paper, m: Material): Entire | null {
+  if (b.miss || b.hit < b.of || !["dots", "pairs", "sides", "lines"].includes(p.kind)) return null; const dp = p.across.length ? p.across.map((_, j) => Math.max(0, ...p.rows.map((r) => r.cells[j]?.dp ?? 0))) : [Math.max(0, ...p.rows.map((r) => r.cells[0]?.dp ?? 0))], shown = p.rows.flatMap((r) => r.cells).find((c) => !!c)!;
+  const w = wide(b, m), key = meanings(paper.grids, paper.text), out = p.kind !== "lines" && w ? w.all.filter((l) => !w.had.some((h) => low(h) === low(l)) && !NOBODY.test(l.trim()) && !isSum([l]) && !setAside(l, paper)) : [], levels = w && out.length && p.rows.length + out.length <= MOST ? w.all.filter((l) => out.includes(l) || w.had.some((h) => low(h) === low(l))) : null, names = levels ? called(levels, w!.had, p.rows.map((r) => r.name), key) : null;
+  const plan: Copied = names ? { ...p, rows: names.map((name) => p.rows.find((r) => r.name === name) ?? { name, cells: dp.map(() => null) }) } : p, split = names ? { ...b, rows: w!.split(levels!) } : b, got = apart(split, plan, m); if (!got) return null;
+  const added: string[] = [], filled: string[] = [], cells = new Map(got.cells.map((c) => [`${c.i}|${c.j}`, c])), rows = plan.rows.flatMap((r, i) => {
+    const mine = p.rows.includes(r), l = dp.map((d, j): Cell | null => { const had = r.cells[j]; if (had) return had; const c = cells.get(`${i}|${j}`); if (!c || !c.rows.length || !Number.isFinite(c.v)) return null; const v = Number(c.v.toFixed(d)); if (mine) filled.push(p.across[j]?.name ?? r.name); return { v, dp: d, text: unitText(v.toFixed(d), shown, p) }; }); if (!mine) { if (l.some((c) => !c)) return []; added.push(r.name); } return [{ ...r, cells: l }];
+  });
+  // A copied row the plain working gives another number for is no table to go on with.
+  if (got.cells.some((c) => { const own = plan.rows[c.i]!.cells[c.j]; return !!own && !own.bound && !same(c.v, own); })) return null;
+  if (!added.length && !filled.length) return null; const by = names ? { ...split, rows: w!.split(levels!.filter((_, i) => rows.some((r) => r.name === names[i]))) } : split; return { p: { ...p, rows }, b: by, added, filled };
+}
+/** Written the way the copied ones are: "£3.20" beside "£4.10", "24%" beside "31%". */
+function unitText(t: string, like: Cell, p: Copied): string { const s = like.text.trim(), n = t.replace(/^-/, "\u2212"), front = /^[£$€]/.exec(s)?.[0], back = /[\d.](\s?(?:%|°C|°F))$/.exec(s)?.[1]; return front ? n.replace(/^(\u2212?)/, `$1${front}`) : back && p.unit ? `${n}${back}` : n; }
+
+/* ---------------- as they stand in the write-up's own table ---------------- */
+
+function asWritten(p: Copied, paper: Paper): Entire | null {
+  if (!["dots", "pairs", "sides"].includes(p.kind) || !p.others?.length) return null; const more = p.others.filter((o) => o.cells.every(Boolean) && !NOBODY.test(o.name.trim()) && !isSum([o.name]) && !setAside(o.name, paper) && !p.rows.some((r) => low(r.name) === low(o.name))); if (!more.length || more.length < p.others.length * 0.6 || p.rows.length + more.length > MOST) return null;
+  const at = (cells: (Cell | null)[]) => { const q = cells.find((c) => c?.place?.row !== undefined)?.place; return q?.row ?? NaN; }, rows = [...p.rows, ...more.map((o) => ({ name: cap(o.name), cells: o.cells }))], places = rows.map((r) => at(r.cells)), named = new Set(more.map((o) => low(o.name)));
+  const order = places.every((v) => !Number.isNaN(v)) && new Set(places).size === places.length ? rows.map((_, i) => i).sort((a, b) => places[a]! - places[b]!) : rows.map((_, i) => i), { others, ...rest } = p, left = others!.filter((o) => !more.includes(o)); return { p: { ...rest, rows: order.map((i) => rows[i]!), ...(left.length ? { others: left } : {}), leftOut: without(p.leftOut, named) }, b: null, added: more.map((o) => cap(o.name)), filled: [] };
+}
+/** "Rows not shown: Elm Grove, Oak Lane", less the ones that are shown now. */
+const without = (l: string[], shown: Set<string>): string[] => l.flatMap((s) => { const m = /^([^:]*:\s*)(.*)$/.exec(s); if (!m) return [s]; const names = m[2]!.split(/,\s+(?:and\s+)?|\s+and\s+/).filter((n) => !shown.has(low(n.replace(/[\u201c\u201d.]/g, "")))); return names.length === m[2]!.split(/,\s+(?:and\s+)?|\s+and\s+/).length ? [s] : names.length ? [`${m[1]}${names.join(", ")}`] : []; });
+
+/** The plan with every row of its table, or null when it has them all, or they can't be known. */
+export function entire(p: Copied, b: Behind | null, paper: Paper, m: Material): Entire | null {
+  const e = asWritten(p, paper) ?? (b ? workedOut(p, b, paper, m) : null); if (!e) return null;
+  // The rows the answer took are the ones its finding is about, when it took one or two of many and picked neither out.
+  const own = p.rows.map((r) => r.name); return { ...e, p: { ...e.p, ...(e.added.length && !p.strong.length && own.length <= 2 ? { strong: own } : {}) } };
+}
