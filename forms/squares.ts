@@ -1,5 +1,6 @@
 import { answers, cap, fine, fitRows, inside, list, low, number, plural, r1, say, set, titleOf, under, word } from "./kit";
 import { LOSS } from "./ground";
+import { coastOf } from "./coast";
 import type { Line } from "../draw/scene";
 import type { Form, Graph, Mark, Scene, Shade, Vouched } from "./types";
 
@@ -138,12 +139,20 @@ export function drawSquares(s: Scene, form: Form, g: Graph): void {
   const c = cellAt(g, s.w, s.phone ? 600 : 640, s.phone), mapW = W * (c.cw + c.gap) - c.gap, mapH = H * (c.ch + c.gap) - c.gap, Q = squares(g), taken = new Set(Q.map((q) => `${q.x},${q.y}`));
   // The numbers stand in the sea: at the foot of the map, right or left, where no square is, or beside a narrow map, or else under it.
   const cols = Math.ceil((blockW + 14 + c.gap) / (c.cw + c.gap)), rows = Math.ceil((blockH + 8) / (c.ch + c.gap)), side = !s.phone && s.w - mapW > blockW + 40, free = (x: number, y: number, n: number, m: number) => { for (let i = x; i < x + n; i++) for (let j = y; j < Math.min(H, y + m); j++) if (taken.has(`${i},${j}`)) return false; return true; }; let at: { x: number; y: number } | null = null;
-  const px = side ? 0 : Math.max(0, (s.w - mapW) / 2), p: Plan = { x: px + 2, y: 2, cw: c.cw - 4 / W, ch: c.ch, gap: c.gap };
+  const px = side || inNI(g) ? 0 : Math.max(0, (s.w - mapW) / 2), p: Plan = { x: px + 2, y: 2, cw: c.cw - 4 / W, ch: c.ch, gap: c.gap };
   if (side) at = { x: mapW + 36, y: 2 }; else { const spots: [number, number][] = []; for (let y = H - 1; y >= 0; y--) for (const x of [W - cols, 0, ...Array.from({ length: Math.max(0, W - cols) }, (_, k) => W - cols - 1 - k)]) if (x >= 0 && x + cols <= W && (y + rows <= H || y >= H - 1) && free(x, y, cols, rows)) spots.push([x, y]);
     const best = spots.sort((a, b) => Math.abs(a[1] + rows - H) - Math.abs(b[1] + rows - H))[0]; if (best) at = { x: px + best[0] * (c.cw + c.gap) + (best[0] ? 14 : 0), y: 2 + best[1] * (c.ch + c.gap) + 6 }; }
   const marks = paint(s, g, p, false); names(s, g, p); const top = at?.y ?? mapH + 18, left = at?.x ?? 0; s.write("finding", over, left, top, "start");
   let x = left; F.items.forEach((it, k) => { const at1 = top + overH + 6; const own = it.shade === "ring" ? 19 : 0; if (own) s.add("finding", `<rect class="gx-ring" x="${r1(x + 1)}" y="${r1(at1 + big * 0.4)}" width="13" height="13" rx="3"/>`); s.write("finding", lines[k]!, x + own, at1, "start"); x += itemW[k]! + own + 26; });
-  s.h = Math.max(mapH + 6, top + blockH + 4); gaps(g).forEach((t) => under(s, t)); answers(s, form, g, marks, [...darkOnes(g)]);
+  // Eleven squares have the shape of nothing in particular, so a small outline shows which corner of these islands they are.
+  if (inNI(g)) { const isle = s.w - mapW - 16, y0 = isle >= 62 ? (side ? top + blockH + 28 : 2) : 3 * (c.ch + c.gap) + 4, w = isle >= 62 ? Math.min(isle, 118) : Math.min(72, (top - y0 + 4) / 1.24); if (w >= 44) { isles(s, s.w - w, y0, w); s.h = Math.max(s.h, y0 + w * 1.24 + 4); } }
+  s.h = Math.max(s.h, mapH + 6, top + blockH + 4); gaps(g).forEach((t) => under(s, t)); answers(s, form, g, marks, [...darkOnes(g)]);
+}
+const inNI = (g: Graph) => set<string>(g, "of", "") === "Northern Ireland";
+/** Great Britain and Ireland in a corner, with Northern Ireland filled in. */
+function isles(s: Scene, x: number, y: number, w: number): void {
+  const k = w / 7.4, at = ([a, b]: readonly [number, number]) => `${r1(x + (a + 10.6) * 0.574 * k)} ${r1(y + (59 - b) * k)}`, draw1 = (l: readonly (readonly [number, number])[]) => { let d = "", last = ""; l.forEach((q, i) => { const p = at(q); if (p === last) return; d += `${i ? "L" : "M"}${p}`; last = p; }); return d; }, whole = coastOf("isles").lines.filter((l) => l[0]![1] < 58.7 && l.length > 22).map((l) => l.filter((_, i) => i % 3 === 0 || i === l.length - 1));
+  fine(s, "ground", "quiet", whole.map(draw1).join(""), 1); s.add("finding", `<path class="gx-fill gx-strong" d="${draw1(coastOf("ni").lines[0]!)}z"/>`); s.room.hold({ x, y, w, h: w * 1.24 }, "mark");
 }
 export function tileSquares(s: Scene, form: Form, g: Graph): void {
   const H = s.tall ?? s.w * 0.75, W = wide(g), n = tall(g), gap = 2, cell = Math.min((s.w - 4 - gap * (W - 1)) / W, (H - 4 - gap * (n - 1)) / n), cw = Math.min((s.w - 4 - gap * (W - 1)) / W, cell * 1.25), w = W * (cw + gap) - gap, h = n * (cell + gap) - gap; s.h = H;
@@ -162,7 +171,7 @@ export function gaps(g: Graph): string[] {
 const one1 = (g: Graph) => String(g.r.names.row ?? "place"), many1 = (g: Graph) => String(g.r.names.rows ?? "places");
 /** "One dot is one fountain" where the measure is a plain plural, and otherwise the number a dot stands for. */
 export function countSquares(g: Graph, brief: boolean): string {
-  const f = fillOf(g), k = per(g), n = thing(g), plain1 = /^[a-z][a-z -]*[^s]s$|^[a-z]+[^s]s (?:with|in|on|at|built|per|who|that) /i.test(n) && !unitOf(g) && !(f.how === "dots" && f.step === 1 && / /.test(n) && !/s$/.test(n)), every = k ? (k === 1 ? " a person" : ` ${brief ? "per" : "for every"} ${number(k)} people`) : "", each = brief ? `Squares are ${many1(g)}.` : `Each square is ${/^[aeiou]/i.test(one1(g)) ? "an" : "a"} ${one1(g)}.`;
+  const f = fillOf(g), k = per(g), n = thing(g), plain1 = /^[a-z][a-z -]*[^s]s$|^[a-z]+[^s]s (?:with|in|on|at|built|per|who|that) /i.test(n) && !unitOf(g) && !(f.how === "dots" && f.step === 1 && / /.test(n) && !/s$/.test(n)), every = k ? (k === 1 ? " a person" : ` ${brief ? "per" : "for every"} ${number(k)} people`) : "", land = set<string>(g, "of", ""), whereto = !land || /^the world$/.test(land) || titleOf(g).toLowerCase().includes(land.replace(/^the /, "").toLowerCase()) ? "" : ` in ${land}`, each = brief ? `Squares are ${many1(g)}${whereto}.` : `Each square is ${/^[aeiou]/i.test(one1(g)) ? "an" : "a"} ${one1(g)}${whereto}.`;
   if (f.how === "size") return brief ? `${each} Larger dots are higher figures.` : `${each} A larger dot is ${more(g)}.`; if (f.how === "lines") return brief ? "One line is the lowest fifth, five the highest." : `${each} One line is the lowest fifth for ${low(measured(g))}, five the highest.`;
   const dot = plain1 ? (f.step === 1 ? `one ${singular(low(n))}` : `${number(f.step, dps(f.step))} ${low(n)}`) : say(f.step, dps(f.step), unitOf(g)); return `${each} ${brief ? "A" : "One"} dot ${plain1 || unitOf(g) ? "is" : "stands for"} ${dot}${every}${k > 1 && !brief ? " who live there" : ""}.`;
 }
