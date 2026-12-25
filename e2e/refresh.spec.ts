@@ -1,12 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { STRIP_COOKIE } from "../components/portfolio-editor/bar/strip-cookie";
 import { withLinks, NORTHFIELD } from "./fixtures/job-links";
 import { FULL, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { tilePage } from "./fixtures/tiles/pages";
 import { buildAhead, holdBack, withoutFinish } from "./helpers";
 import { atRest } from "./page-editor";
-import { call, changeWith, choosePage, countActions, expect, fresh, HOME, inWords, lowContrast, setKind, settle, signIn, stateNow, test, textbox, typeIn, uiNow, undoLabel, waitReady, waitSaved } from "./portfolio-editor";
+import { call, changeWith, choosePage, countActions, expect, fresh, HOME, inWords, lowContrast, saveState, setKind, settle, signIn, stateNow, test, textbox, typeIn, uiNow, undoLabel, waitReady, waitSaved } from "./portfolio-editor";
 import { bothDrawn, card, copy, drawn, line, lineAt, lineSeenAt, looksIn, LOOKS_OUT, offer, openRefresh, press, REFRESH_ON, said, sentToVisitor, showMe, tell, tryOn, view } from "./refresh-page";
 
 /*
@@ -41,6 +41,24 @@ async function use(page: Page, name = "Plate") {
   await expect(view(page)).toHaveCount(0);
 }
 const undoOnTheMessage = (page: Page) => page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: "Undo", exact: true });
+/** The ring round the pill, which shows a keyboard's user where the focus is: "solid", or "none". */
+const ring = (page: Page) => view(page).locator(".pe-try-pill").evaluate((el) => getComputedStyle(el).outlineStyle);
+/** Holds every save from now on, as a slow connection would, until `release`. */
+async function holdSaves(page: Page) {
+  const held: Route[] = [];
+  let open = false;
+  await page.route(/\/portfolio(\?|$)/, (route) => {
+    if (open || !route.request().headers()["next-action"]) return route.fallback();
+    held.push(route);
+  });
+  return {
+    held,
+    release: async () => {
+      open = true;
+      for (const r of held.splice(0)) await r.continue();
+    },
+  };
+}
 const NOT_NOW = "It\u2019s under Look when you want it.";
 const BACK = "Your page is back as it was.";
 
@@ -255,6 +273,7 @@ test.describe("Trying a new look on", () => {
       else await fromTheMenu(page);
       await use(page);
       await expect(said(page, "Your new look is live.")).toBeVisible();
+      await expect(saveState(page), "the server has it by then").toHaveAttribute("data-save", "saved", { timeout: 100 });
       const worn = await stateNow(page);
       expect(worn.arrangement).toMatchObject({ themeId: "plate", featured: null, refresh: { said: "used", from: "bloom", to: "plate" } });
       expect(Object.keys(worn.arrangement.hang!.size)).toHaveLength(4);
@@ -272,6 +291,21 @@ test.describe("Trying a new look on", () => {
     expect(await stateNow(page)).toEqual(was);
     await settle(page);
     await expect(card(page), "it isn't offered again in this browser").toHaveCount(0);
+  });
+
+  test("while the save is slow, nothing says the look is live", async ({ page }) => {
+    await openRefresh(page, await earlierPage("slowsave"));
+    const was = await stateNow(page);
+    await showMe(page);
+    const saves = await holdSaves(page);
+    await use(page);
+    await expect(said(page, "Your page has its new look.")).toBeVisible();
+    await expect(page.getByText("Your new look is live.")).toHaveCount(0);
+    await undoOnTheMessage(page).click();
+    await expect(said(page, BACK)).toBeVisible();
+    await saves.release();
+    await waitSaved(page);
+    expect(await stateNow(page)).toEqual(was);
   });
 
   test("words typed after Use, and a project hidden since, stay as they are after Undo", async ({ page, request }) => {
@@ -342,6 +376,7 @@ test.describe("Trying a new look on", () => {
     await openRefresh(page, await earlierPage("theline"));
     await showMe(page);
     await expect(line(page)).toBeFocused();
+    expect(await ring(page), "a mouse opened it").toBe("none");
     await expect(line(page)).toHaveAccessibleName("Compare your page now with Plate");
     /** It says so, it stands there, and the new look begins there, with neither page moved. */
     const stands = async (at: number, says: string) => {
@@ -362,6 +397,7 @@ test.describe("Trying a new look on", () => {
     ] as const) {
       await page.keyboard.press(key);
       await stands(at, says);
+      expect(await ring(page), "a key moves it").toBe("solid");
     }
     const pill = view(page).locator(".pe-try-pill");
     await press(pill, "All Plate");
@@ -397,6 +433,37 @@ test.describe("Trying a new look on", () => {
     // The name follows the look that is tried.
     await tryOn(page, "night2");
     await expect(line(page)).toHaveAttribute("aria-valuetext", "60% now, 40% Night");
+  });
+
+  test("with the keyboard alone somebody can open it, move the line, try another look, use it and undo it", async ({ page }) => {
+    await openRefresh(page, await earlierPage("keysalone"));
+    const was = await stateNow(page);
+    /** Presses Tab until this has the focus. */
+    const tabTo = async (to: Locator) => {
+      for (let i = 0; i < 60; i++) {
+        await page.keyboard.press("Tab");
+        if (await to.evaluate((el) => el === document.activeElement)) return;
+      }
+      throw new Error(`Tab never comes to ${to}`);
+    };
+    await tabTo(offer(page).getByRole("button", { name: "Show me", exact: true }));
+    await page.keyboard.press("Enter");
+    await bothDrawn(page);
+    await expect(line(page)).toBeFocused();
+    expect(await ring(page)).toBe("solid");
+    await page.keyboard.press("ArrowLeft");
+    expect(await lineAt(page)).toBe(45);
+    await tabTo(view(page).getByRole("radio", { name: "Plate", exact: true }));
+    await page.keyboard.press("ArrowRight");
+    await bothDrawn(page, "field");
+    await tabTo(view(page).getByRole("button", { name: "Use Field", exact: true }));
+    await page.keyboard.press("Enter");
+    await expect(view(page)).toHaveCount(0);
+    await expect(said(page, "Your new look is live.")).toBeVisible();
+    await tabTo(bar(page).getByRole("button", { name: /^Undo/ }));
+    await page.keyboard.press("Enter");
+    await expect(said(page, BACK)).toBeVisible();
+    expect(await stateNow(page)).toEqual(was);
   });
 
   test("with less motion asked for, the line is there at once", async ({ page }) => {
@@ -527,6 +594,24 @@ test.describe("Trying a new look on", () => {
     await page.reload();
     await waitReady(page);
     expect((await stateNow(page)).profile.headline).toBe("Typed a moment ago");
+  });
+
+  test("a save on its way as the view closes still lands, and so does the next one", async ({ page }) => {
+    await openRefresh(page, await earlierPage("onitsway"));
+    const saves = await holdSaves(page);
+    await typeIn(page, "profile.headline", "Sent before");
+    await expect.poll(() => saves.held.length).toBe(1);
+    await showMe(page);
+    await page.keyboard.press("Escape");
+    await expect(view(page)).toHaveCount(0);
+    await expect(said(page, NOT_NOW)).toBeVisible();
+    await saves.release();
+    await waitSaved(page);
+    await typeIn(page, "profile.headline", "Sent after");
+    await waitSaved(page);
+    await page.reload();
+    await waitReady(page);
+    expect(await stateNow(page)).toMatchObject({ profile: { headline: "Sent after" }, arrangement: { refresh: { said: "later" } } });
   });
 
   test("if the view can't be fetched it says so, and the editor and the offer are as they were", async ({ page }) => {

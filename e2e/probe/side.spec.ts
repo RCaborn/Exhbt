@@ -1,17 +1,19 @@
-// A throwaway probe: how much of the pages shows above the dock at each size. Never kept.
+// A throwaway probe: how much of the pages shows above the dock at each size, and what a finger leaves behind after Use. Never kept.
 import { test } from "@playwright/test";
 import { FULL } from "../fixtures/portfolio-pages";
 import { buildAhead } from "../helpers";
 import { atRest } from "../page-editor";
 import { fresh } from "../portfolio-editor";
-import { openRefresh, showMe, view } from "../refresh-page";
-test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+import { bothDrawn, offer, openRefresh, showMe, view } from "../refresh-page";
+test.describe.configure({ timeout: 400_000 });
 test.beforeAll(async ({ request }) => {
   test.setTimeout(400_000);
   await buildAhead(request, ["/dev/pages", "/dev/themes", "/dev/portfolio-kind", "/dev/portfolio-parity", "/portfolio", "/p/nobody"]);
 });
-test("how much shows", async ({ page }) => {
+test("how much shows", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop");
   await openRefresh(page, { ...fresh(FULL, "side"), look: "classic" });
+  await page.setViewportSize({ width: 390, height: 844 });
   await showMe(page);
   await atRest(page);
   const measure = () => view(page).evaluate((v) => {
@@ -22,9 +24,32 @@ test("how much shows", async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(400);
     const as = await measure();
-    const tag = await page.addStyleTag({ content: ".pe-try-looks .theme-swatch.theme-swatch.theme-swatch { width: 3.75rem !important; height: 4.625rem !important; margin-bottom: 0.4375rem !important; }" });
+    await page.evaluate(() => {
+      const s = document.createElement("style");
+      s.id = "large";
+      s.textContent = ".pe-try-looks .theme-swatch.theme-swatch.theme-swatch { width: 3.75rem !important; height: 4.625rem !important; margin-bottom: 0.4375rem !important; }";
+      document.head.append(s);
+    });
     await page.waitForTimeout(400);
     console.log(`### ${w}x${h}: ${as} | with the large pictures: ${await measure()}`);
-    await tag.evaluate((e) => (e as Element).remove());
+    await page.evaluate(() => document.getElementById("large")!.remove());
   }
 });
+for (const how of ["tap", "click"] as const)
+  test(`what a ${how} on Use leaves on the screen`, async ({ page }, info) => {
+    test.skip(!/iphone/.test(info.project.name));
+    await openRefresh(page, { ...fresh(FULL, `leaves${how}`), look: "classic" });
+    await offer(page).getByRole("button", { name: "Show me" })[how]();
+    await bothDrawn(page);
+    await atRest(page);
+    const ring = await view(page).locator(".pe-try-pill").evaluate((el) => `${getComputedStyle(el).outlineStyle}, focus-visible ${el.querySelector("input")!.matches(":focus-visible")}`);
+    await view(page).getByRole("button", { name: "Use Plate" })[how]();
+    await page.waitForTimeout(2500);
+    const left = await page.evaluate(() => ({
+      tips: [...document.querySelectorAll('[role="tooltip"], :popover-open')].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden").map((e) => `${e.getAttribute("role")} ${(e.textContent ?? "").slice(0, 60)}`),
+      hovered: [...document.querySelectorAll(":hover")].at(-1)?.outerHTML.slice(0, 120) ?? null,
+      focus: document.activeElement?.outerHTML.slice(0, 100),
+      toast: [...document.querySelectorAll(".astryx-toast")].map((t) => t.textContent),
+    }));
+    console.log(`### ${info.project.name} ${how}: ring as it opened: ${ring}; ${JSON.stringify(left)}`);
+  });

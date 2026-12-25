@@ -156,7 +156,7 @@
     opacity: 0;
     pointer-events: none;
   }
-  .pe-try-pill:has(> input:focus-visible) {
+  .pe-try-pill:not([data-ringless]):has(> input:focus-visible) {
     outline: 3px solid var(--color-jade);
     outline-offset: 3px;
   }

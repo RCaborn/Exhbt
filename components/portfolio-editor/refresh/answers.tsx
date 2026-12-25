@@ -10,6 +10,7 @@ import { useBarSize, useNarrow } from "../bar/hooks";
 import { lookName, lookStep } from "../bar/LookMenu";
 import { writeRefreshTold } from "../bar/strip-cookie";
 import { lookOf } from "../home-props";
+import { hasPending, settledSaves } from "../pending";
 import { usePortfolioData, useRuntime } from "../runtime";
 import { wear } from "../tiles/first";
 import { HEADING_ID } from "../ui/UndoButton";
@@ -23,6 +24,8 @@ import { R } from "./words";
 
 /** How long the message with Undo stays. Astryx stops the clock while it is pointed at or holds the focus. */
 const UNDO_MS = 10_000;
+/** How long the message waits for the save, to say the look is live. The bar says how a slower one gets on. */
+const STORED_MS = 1500;
 
 /** What was said last: how to take it away, with what goes on watching the page for it. */
 let last: (() => void) | null = null;
@@ -71,7 +74,7 @@ export function useAnswers() {
 
   return {
     /** Puts the look on their page. What it gives back says so, with Undo: call it once the view has closed. */
-    putOn(look: PortfolioTheme, reach: Reach): () => void {
+    putOn(look: PortfolioTheme, reach: Reach): () => Promise<void> {
       unsay();
       const was = rt.state.get();
       const step = lookStep(look);
@@ -88,8 +91,15 @@ export function useAnswers() {
         landFocus();
       };
 
-      return () => {
-        say(R.used(reach), {
+      return async () => {
+        if (reach.live) {
+          // It is live once the server has it.
+          rt.retry();
+          await Promise.race([settledSaves(), new Promise((done) => setTimeout(done, STORED_MS))]);
+          // They have taken it back meanwhile, or picked another.
+          if (rt.state.get().arrangement.themeId !== look.id) return;
+        }
+        say(R.used({ live: reach.live && !hasPending() }), {
           autoHideDuration: UNDO_MS,
           endContent: (
             <Button size={size} variant="ghost" className="pe-refresh-undo" label={R.undo} onClick={undo}>

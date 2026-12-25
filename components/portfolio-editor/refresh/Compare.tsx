@@ -83,6 +83,8 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   const cut = useRef<HTMLDivElement>(null);
   const uncut = useRef<HTMLDivElement>(null);
   const slider = useRef<HTMLInputElement>(null);
+  // The slider has the focus as this opens, and its ring is for somebody who came by the keyboard. Safari draws one after any press.
+  const [ringless, setRingless] = useState(() => !document.querySelector(":focus-visible"));
   /** How much of the window shows their page as it is, 0 to 100. Kept out of React: a drag moves it many times a second. */
   const at = useRef(50);
   /** Ends the line's own way there, while it is on one. */
@@ -197,7 +199,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
     await sweep(0);
     const saySo = answers.putOn(look, reach);
     await shut();
-    saySo();
+    void saySo();
     landFocus();
   };
   const back = useRef(keep);
@@ -241,7 +243,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
               <span className="pe-try-line" onPointerDown={hold} />
             </div>
             <div ref={pill} className="pe-try-moves">
-              <div className="pe-try-pill glass-bar glass-behind glass-pill" onPointerDown={hold}>
+              <div className="pe-try-pill glass-bar glass-behind glass-pill" data-ringless={ringless || undefined} onPointerDown={hold}>
                 <input
                   ref={slider}
                   type="range"
@@ -251,6 +253,8 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
                   defaultValue={50}
                   data-autofocus
                   aria-label={R.line(name)}
+                  onKeyDown={() => setRingless(false)}
+                  onBlur={() => setRingless(false)}
                   onChange={(e) => {
                     stopLine.current?.();
                     put(Number(e.target.value));
