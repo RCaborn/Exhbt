@@ -230,8 +230,8 @@ function jobLinksLine(): string {
   return JOB_LINKS_LIVE || !isPhase2Enabled() ? line : `${line} (coming soon)`;
 }
 
-/** What each tier includes, as short checklist lines (pricing page and home summary). `newThemes`: the switch in lib/themes-switch.ts is on. `reserves`: Free may claim a first address, which is while the start is open (lib/link-rules.ts). */
-export function planFeatures(plan: "free" | "premium" | "max", { newThemes = false, reserves = false } = {}): string[] {
+/** What each tier includes, as short checklist lines (pricing page and home summary). `newThemes`: the switch in lib/themes-switch.ts is on. `reserves`: Free may claim a first address, which is while the start is open (lib/link-rules.ts). `opened`: everyone is shown when a job link is opened (lib/opened-switch.ts). */
+export function planFeatures(plan: "free" | "premium" | "max", { newThemes = false, reserves = false, opened = false } = {}): string[] {
   const e = ENTITLEMENTS[plan];
   const link = portfolioHost("you");
   switch (plan) {
@@ -257,6 +257,7 @@ export function planFeatures(plan: "free" | "premium" | "max", { newThemes = fal
       return [
         `${exhbtCount(e.exhbts, true)} on ${link}`,
         ...(e.jobLinks ? [jobLinksLine()] : []),
+        ...(e.jobLinks && opened && JOB_LINKS_LIVE ? ["See when each link was opened"] : []),
         ...(e.drafting ? ["Drafted for you from your files, then yours to edit"] : []),
         ...(e.originalityCheck && ORIGINALITY_CHECK_LIVE ? ["An originality check when you publish"] : []),
         roadmapsLine(e.roadmapsPer30Days),
@@ -271,7 +272,7 @@ export function planFeatures(plan: "free" | "premium" | "max", { newThemes = fal
  * The same lines for the new Pricing page (decision 0051). The address is the reader's own, in words, and Max says
  * "Everything in Premium" and then only what it adds.
  */
-export function planLines(plan: "free" | "premium" | "max", options: { newThemes?: boolean; reserves?: boolean } = {}): string[] {
+export function planLines(plan: "free" | "premium" | "max", options: { newThemes?: boolean; reserves?: boolean; opened?: boolean } = {}): string[] {
   const own = (p: typeof plan) => planFeatures(p, options).map((line) => line.replace(` on ${portfolioHost("you")}`, " on your address"));
   if (plan !== "max") return own(plan);
   const premium = own("premium");

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp } from "lucide-react";
+import { CopyJobLink } from "@/components/opened/CopyJobLink";
+import { Fortnight, FortnightKey } from "@/components/opened/Fortnight";
 import { ConfirmAction } from "@/components/editor/ConfirmAction";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
@@ -14,8 +17,12 @@ import { stepWords } from "@/lib/exhbt/story";
 import { ownMatches } from "@/lib/jobs/pick";
 import { INTRO_MAX_CHARS, INTRO_SAVE_WORDS } from "@/lib/jobs/limits";
 import { JOB_LINK_CLOSED, jobLinkState } from "@/lib/link-rules";
+import { openedOf } from "@/lib/opened/server";
+import { fortnight, said, SEE_OPENED, W } from "@/lib/opened/words";
+import { openedHere } from "@/lib/pages-here-server";
 import { getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
+import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import {
@@ -57,6 +64,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
   const link = await store.getJobLink(id);
   if (!link || link.userId !== user.id) notFound();
   const [plan, live, profile] = await Promise.all([getPlan(user.id), pickableExhbts(user.id), store.getPortfolioProfile(user.id)]);
+  const opened = (await openedHere()) ? (await openedOf(user.id, [link]))[link.id]! : null;
   // Portfolio first (decision 0031): job links are a menu in the portfolio's bar.
   const backHref = (await portfolioKind(await isAdmin(user))) === "page" ? "/portfolio?open=job-links" : "/portfolio#job-links";
   const canEdit = limitsFor(plan).jobLinks;
@@ -81,7 +89,25 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
           <h1 className="break-words">{name}</h1>
           <span className={isLive && canEdit ? "chip" : "chip bg-mist text-graphite"}>{jobLinkState(isLive, canEdit)}</span>
         </div>
-        <p className="mt-2 text-sm text-graphite">{link.viewCount === 1 ? "1 view" : `${link.viewCount.toLocaleString("en-GB")} views`}. Views are counted without cookies.</p>
+        {opened ? (
+          <div data-opened className="mt-3">
+            <p className={opened.opened.length ? "font-semibold text-jade" : "text-graphite"}>{said(opened)}</p>
+            {fortnight(opened) && (
+              <div className="mt-3">
+                <FortnightKey />
+                <Fortnight link={opened} />
+              </div>
+            )}
+            <p className="mt-3 text-sm text-graphite">{W.who}</p>
+            <p className="mt-1 text-sm">
+              <Link href="/job-links/opened" className="link font-semibold">
+                {SEE_OPENED}
+              </Link>
+            </p>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-graphite">{link.viewCount === 1 ? "1 view" : `${link.viewCount.toLocaleString("en-GB")} views`}. Views are counted without cookies.</p>
+        )}
 
         {/* Shown once they hold the newest copy of the link: Link settings in the editor can come here before its last save. */}
         <FreshGate owner={user.id} loadedAt={loadedAt}>
@@ -136,6 +162,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
               </p>
             )}
             <div className="mt-4 flex flex-wrap gap-3">
+              {opened && !opened.shut && profile.username && <CopyJobLink id={link.id} href={`${portfolioHref(profile.username, (await headers()).get("host"))}/${link.slug}`} name={name} />}
               {canEdit && (
                 <form action={setJobLinkSlugStyle.bind(null, link.id, link.slugStyle === "suffix" ? "clean" : "suffix")}>
                   <Button type="submit" size="sm">

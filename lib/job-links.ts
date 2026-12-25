@@ -6,6 +6,7 @@ import { signedFileUrl } from "./files";
 import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
 import { tileOf } from "./tiles/tile";
 import { parseHost } from "./hosts";
+import { isCounted } from "./opened/counted";
 import { isVisit } from "./page-views";
 import { stepLines, stepWords } from "./exhbt/story";
 import { publicPicks, type PublicPick } from "./jobs/pick";
@@ -43,6 +44,11 @@ export type LoadedJobLink = {
   items: JobLinkItem[];
   /** Set when the page is one of tiles (JobLink's `matched`): the person as their own page has them, for the page's top, their words further down and the way to get in touch. */
   about?: JobPageAbout;
+  /**
+   * On the public page of a link whose owner is shown when it is opened (decision 0059): the owner's first name, for the line
+   * at the page's foot that says so. Absent everywhere else: a page that isn't counted, the owner's preview, the editor.
+   */
+  counted?: string;
   /** Where portfolio links point: "" on alex.exhbt.co.uk, "/p/alex" in development and previews. */
   base: string;
 };
@@ -124,6 +130,20 @@ async function assemble(link: JobLink, username: string): Promise<LoadedJobLink 
  * exhbts is still live. Counts a person's visit (isVisit; a number only: no cookie, nothing about the visitor).
  */
 export async function loadJobLink(username: string, slug: string): Promise<LoadedJobLink | null> {
+  const found = await liveJobLink(username, slug);
+  if (!found) return null;
+  const loaded = await assemble(found.link, found.username);
+  if (!loaded) return null;
+  if (isVisit(await headers())) await getStore().incrementJobLinkViews(found.link.id);
+  // The owner is shown when it is opened (decision 0059), so the page says so and tells us. Nothing else on it changes.
+  return (await isCounted(found.link.userId)) ? { ...loaded, counted: loaded.displayName } : loaded;
+}
+
+/**
+ * The link at <username>/<slug> that a visitor could open, or null: no such person or link, it is off, or their plan no
+ * longer includes job links. Whether anything on it is still live is `assemble`'s to say.
+ */
+export async function liveJobLink(username: string, slug: string): Promise<{ link: JobLink; username: string } | null> {
   const store = getStore();
   const found = await store.lookupUsername(username);
   if (!found || "redirectTo" in found) return null;
@@ -131,9 +151,7 @@ export async function loadJobLink(username: string, slug: string): Promise<Loade
   if (!link || link.status !== "live") return null;
   // The plan rule applies to the public read as well as to making a link: after a downgrade the page goes dark.
   if (!canMakeJobLinks(await store.planFor(found.userId), 0).ok) return null;
-  const loaded = await assemble(link, found.username);
-  if (loaded && isVisit(await headers())) await store.incrementJobLinkViews(link.id);
-  return loaded;
+  return { link, username: found.username };
 }
 
 /**

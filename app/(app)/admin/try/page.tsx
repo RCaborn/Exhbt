@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/admin";
 import { folderSwitch } from "@/lib/folder-switch";
 import { homeForEveryone, planetsForEveryone } from "@/lib/home-switch-server";
 import { toolHostEnabled } from "@/lib/hosts";
-import { graphsSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { graphsSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
@@ -103,6 +103,15 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "Try a new look",
     everyone: refreshSwitch,
     here: () => tryingOut("refresh"),
+  },
+  opened: {
+    name: "Job links that show when they’ve been opened",
+    line: "Copy a job link, send it, and see the day and time it was opened.",
+    stays: "It shows while you’re logged in. Your links are counted whether this is on or off, and their pages tell the employer so.",
+    href: "/job-links/opened",
+    link: "See your links",
+    everyone: openedSwitch,
+    here: () => tryingOut("opened"),
   },
 };
 
