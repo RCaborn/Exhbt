@@ -509,8 +509,8 @@ function onPhone(work: TileWork, { size: z, phone: p, shows: see, pair }: Settin
     s.ts = label * L.lab * 0.86;
     s.qs = fitWords(work.quote.words, inW, [0, 0, 130, 170, 210][z]!, look, { track: -0.018, lh: 1.14, max: [0, 0, 38, 46, 54][z]! });
   } else if (see === "words") {
-    const h = slim === "half" ? 128 : slim === "lone" ? 58 : [0, 0, 130, 145, 160][z]!;
-    const max = slim === "half" ? 32 * tallOf(look) : slim === "lone" ? 25 : [0, 0, 38, 40, 42][z]!;
+    const h = slim === "half" ? 128 : slim === "lone" ? 58 : [0, 0, 150, 150, 160][z]!;
+    const max = slim === "half" ? 32 * tallOf(look) : slim === "lone" ? 25 : [0, 0, 42, 42, 42][z]!;
     s.ts = fitWords(title, inW, h, look, { ...nameType(z, look), max });
   } else s.ts = fitWords(title, inW, [0, 0, 76, 92, 130][z]!, look, { ...nameType(z, look), max: [0, 0, 21, 25, 32][z]! });
 }

@@ -39,7 +39,7 @@ export const WALL_CSS = `
 .hg-tile *{text-rendering:geometricPrecision}.hg-tile :is(.hg-tx,.hg-l,.hg-t,.hg-line,.hg-by,blockquote,li,mark){min-width:0;overflow-wrap:anywhere}
 ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--m${z})}`).join("")}
 /* Under what is in a Large or Full tile, where a press leads: words, since the heading is the link and covers the tile. */
-.hg-tile:has(>.hg-read){--foot:max(44px,${u(READ)});padding-bottom:calc(var(--pad) + var(--foot))}
+.hg-tile:has(>.hg-read){--under-room:max(44px,${u(READ)});padding-bottom:calc(var(--pad) + var(--under-room))}
 .hg-read{position:absolute;left:var(--pad);bottom:var(--pad);margin:0;font:600 max(16px,${u(16.5)})/22px var(--pf-font-body);color:var(--read-ink,var(--pf-heading));text-decoration:underline;text-decoration-color:var(--pf-faint);text-decoration-thickness:1.5px;text-underline-offset:5px}
 @media (hover:hover){.hg-tile:hover .hg-read{text-decoration-color:currentColor}}
 .hg-tx{display:flex;flex-direction:column;min-width:0}.hg-h{min-width:0;letter-spacing:0}
@@ -107,17 +107,17 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--p${z})}`).join("")
 .hg-tile[data-lay=block] :is(.hg-tx,.hg-h){flex:1}.hg-tile[data-slim][data-lay=block] .hg-go{align-content:space-between;align-items:start}.hg-tile[data-slim][data-lay=block]:has(.hg-ask) .hg-go{align-content:end}
 .hg-tile[data-slim][data-lay=strip][data-z]{justify-content:center;--cols:auto minmax(0,1fr);--cg:18}.hg-tile[data-slim][data-lay=strip] .hg-go{align-items:center}.hg-tile[data-slim][data-lay=strip] .hg-tx:has(.hg-ask){flex-direction:row;align-items:center;gap:${u(18)}}.hg-tile[data-slim][data-lay=strip] .hg-h{flex:1}.hg-tile[data-slim][data-lay=strip] .hg-tx>:is(.hg-pair,.hg-ask){order:2;flex:0 0 ${u("var(--cw)")};margin:0}
 .hg-tile[data-slim][data-z]:is([data-lay=poster],[data-lay=stack]):not([data-see=number]){--cols:auto minmax(0,1fr);--cg:16}.hg-tile[data-slim][data-lay=stack][data-z]{--cg:20}
-.hg-tile>.hg-fig:is([data-bare],[data-scales],[data-pic]){flex:1 1 0;height:auto;aspect-ratio:auto;min-height:${u(90)}}.hg-tile[data-lay=side]:has(>.hg-read)>.hg-fig:is([data-scales],[data-simple]),.hg-tile[data-lay=wide]:has(>.hg-read)>.hg-fig:is([data-scales],[data-simple]){margin-bottom:calc(-1*var(--foot))!important}.hg-tile>.hg-fig[data-scales]{margin-top:${u(GAP.stack)}}
+.hg-tile>.hg-fig:is([data-bare],[data-scales],[data-pic]){flex:1 1 0;height:auto;aspect-ratio:auto;min-height:${u(90)}}.hg-tile[data-lay=side]:has(>.hg-read)>.hg-fig:is([data-scales],[data-simple]),.hg-tile[data-lay=wide]:has(>.hg-read)>.hg-fig:is([data-scales],[data-simple]){margin-bottom:calc(-1*var(--under-room))!important}.hg-tile>.hg-fig[data-scales]{margin-top:${u(GAP.stack)}}
 .hg-fig[data-scales]{container-type:size;aspect-ratio:auto}.hg-fig[data-scales] .hg-view{--low:round(down,(100cqh - min(100cqw,100cqh*var(--ar))/var(--ar))/2,1px);position:absolute;left:0;bottom:var(--low);width:min(100%,calc(100cqh*var(--ar)))}
 .hg-view[data-at~=m]{display:none}.hg-view[data-at~=l]{display:block}
 .hg-tile[data-lay=side]:is([data-see=graph],[data-see=picture]){flex-direction:row}.hg-tile[data-lay=side]:is([data-see=graph],[data-see=picture]) .hg-tx{flex:0 0 ${u("var(--cw)")}}
-.hg-tile[data-lay=side]>.hg-fig:is([data-bare],[data-pic]){margin:calc(var(--pad)*-1) calc(var(--pad)*-1) calc(var(--pad)*-1 - var(--foot,0px)) ${u(GAP.side2)};border-radius:0 var(--pf-radius) var(--pf-radius) 0}.hg-tile[data-lay=side]>.hg-fig[data-scales]{margin:0 0 0 ${u(GAP.side3)}}
+.hg-tile[data-lay=side]>.hg-fig:is([data-bare],[data-pic]){margin:calc(var(--pad)*-1) calc(var(--pad)*-1) calc(var(--pad)*-1 - var(--under-room,0px)) ${u(GAP.side2)};border-radius:0 var(--pf-radius) var(--pf-radius) 0}.hg-tile[data-lay=side]>.hg-fig[data-scales]{margin:0 0 0 ${u(GAP.side3)}}
 .hg-tile[data-lay=side]>.hg-fig[data-simple]{flex:1;align-self:flex-start;margin:0 0 0 ${u(34)}}.hg-tile[data-lay=side] .hg-go{--rg:14}
 /* Full: the words and their steps down the left, what it shows beside them. */
 .hg-tile[data-lay=wide]:is([data-see=graph],[data-see=picture]){flex-direction:row;gap:${u(GAP.wide)}}.hg-tile[data-lay=wide]:is([data-see=graph],[data-see=picture])>:is(.hg-tx,.st:has(+.hg-fig)){flex:0 0 ${u("var(--cw)")}}
-.hg-tile[data-lay=wide]>.hg-fig:is([data-scales],[data-simple]){flex:1;margin:0}.hg-tile[data-lay=wide]>.hg-fig[data-pic]{margin:calc(var(--pad)*-1) calc(var(--pad)*-1) calc(var(--pad)*-1 - var(--foot,0px)) 0;border-radius:0 var(--pf-radius) var(--pf-radius) 0}.hg-tile[data-lay=wide]>.hg-fig[data-simple]{align-self:flex-start}
+.hg-tile[data-lay=wide]>.hg-fig:is([data-scales],[data-simple]){flex:1;margin:0}.hg-tile[data-lay=wide]>.hg-fig[data-pic]{margin:calc(var(--pad)*-1) calc(var(--pad)*-1) calc(var(--pad)*-1 - var(--under-room,0px)) 0;border-radius:0 var(--pf-radius) var(--pf-radius) 0}.hg-tile[data-lay=wide]>.hg-fig[data-simple]{align-self:flex-start}
 /* It has the row to itself and is as tall as what is in it. A drawing takes the room it is given, so a tile with one says how much. */
-.hg-tile[data-slim][data-z][data-lay=wide]{min-height:${u("var(--fh,0)")}}
+.hg-tile[data-slim][data-z][data-lay=wide]{min-height:${u("(var(--fh,0) - var(--unread,0))")}}
 /* A chart of a row or two stands beside the heading, and the steps run under them both. */
 .hg-tile[data-slim][data-lay=wide][data-under]{display:grid;grid-template-columns:${u("var(--cw)")} minmax(0,1fr);gap:0 ${u(GAP.wide)};align-items:start}.hg-tile[data-lay=wide][data-under]>.hg-fig[data-simple]{grid-area:1/2;margin-bottom:0!important}.hg-tile[data-lay=wide][data-under]>.hg-steps{grid-area:2/1/3/-1;width:100%}
 .hg-tile[data-lay=wide] .hg-go{--rg:20}
@@ -152,7 +152,7 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--p${z})}`).join("")
 [data-theme=plate] .nh .nh-hero:is([data-hung],.tj *){padding-top:12px}[data-theme=plate] .nh-hero:is([data-hung],.tj *) .nh-face{zoom:.62}[data-theme=gallery] .nh-hero:is([data-hung],.tj *){--size:min(66px,var(--cap-p),calc(var(--w)*.985/var(--long-p)))}[data-theme=gallery] .nh .nh-hero:is([data-hung],.tj *)>.nh-name{grid-area:1/1/2/-1;margin-top:0}[data-theme=gallery] .nh-hero:is([data-hung],.tj *)>.nh-face{grid-area:1/2;justify-self:end;zoom:.8}[data-theme=gallery] .nh .hg-on{margin-top:6px}
 ${SIDE} .nh-hero[data-hung=beside]{grid-template-columns:auto minmax(0,1fr) minmax(0,36%)}:is([data-theme=drawing],[data-theme=ledger2]) .nh-hero[data-hung=beside]{grid-template-columns:minmax(0,1fr) auto minmax(0,36%)}${SIDE} .nh-hero[data-hung=beside]>.nh-bio{grid-area:1/3/3/4;margin-top:0;align-self:center}
 .hg-tile[data-lay=wide]>.hg-fig[data-simple]{zoom:calc(1 + (var(--full,1) - 1)*.7)}
-:is(.hg-on,.tj-work){width:878px;max-width:none;margin-inline:0;padding-inline:0!important;zoom:.8}.hg-slot{break-inside:avoid}.hg-tile{scale:none!important;translate:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.hg-fig .gx-tip,.hg-fig .gx-over,.hg-read{display:none}.hg-tile:has(>.hg-read){--foot:0px}
+:is(.hg-on,.tj-work){width:878px;max-width:none;margin-inline:0;padding-inline:0!important;zoom:.8}.hg-slot{break-inside:avoid}.hg-tile{scale:none!important;translate:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.hg-fig .gx-tip,.hg-fig .gx-over,.hg-read{display:none}.hg-tile:has(>.hg-read){--under-room:0px;--unread:${READ}}
 /* The project's page prints this piece of its line dotted (components/exhbt/story-css.ts). Here it is the corner the line turns up by. */
 .hg-slot .hg-tile .st .st-in:has(.st-come) .st-come>b:nth-child(3){left:auto!important;width:calc(var(--r) + 1px)!important;border-left:0}}
 `;

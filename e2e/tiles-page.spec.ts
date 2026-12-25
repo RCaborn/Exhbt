@@ -373,6 +373,9 @@ test.describe("A wall of project tiles", () => {
     await expect(page.locator(".hg-read").first()).toHaveAttribute("aria-hidden", "true");
     // Pressing the words opens the project, as anywhere on the tile.
     await page.setViewportSize({ width: 1280, height: 900 });
+    await settle(page);
+    await page.locator(".hg-read").first().scrollIntoViewIfNeeded();
+    await settle(page);
     const b = (await page.locator(".hg-read").first().boundingBox())!;
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
     await expect(page).toHaveURL(/\/rota$/);

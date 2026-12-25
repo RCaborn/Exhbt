@@ -41,17 +41,30 @@ test("every number fits its tile and no title or quote is under 15 pixels", () =
   expect(wrong.slice(0, 20)).toEqual([]);
 });
 
+// The approved design's own, but for what 25 December changed: a Large tile keeps room for "Read the project", and words alone on a Full one came down.
 test("the sizes are the approved design's own", () => {
   const at = (work: string, size: TileSize, w: number, h: number, shows: TileShows, look: NewThemeId = "exhbt2") => setting(WORK[work]!, { size, wide: { w, h }, phone: { w: 2 }, shows }, look);
-  const near = (got: Record<string, number | undefined>, want: Record<string, number>) => expect(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, Number(v!.toFixed(1))]))).toEqual(want);
-  near(at("planets", 4, 12, 5, "graph", "exhbt2"), { cw: 352.4, pw: 19, nw: 167.3, lw: 32, ps: 16.5, ns: 136, ls: 27 });
-  near(at("galaxies", 3, 7, 4, "graph", "plate"), { pw: 17.5, nw: 121, lw: 29.7, ps: 16, ns: 79.3, ls: 23.3 });
+  const near = (got: Record<string, number | undefined>, want: Record<string, number>) => expect.soft(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, Number(v!.toFixed(1))]))).toEqual(want);
+  near(at("planets", 4, 12, 5, "graph", "exhbt2"), { cw: 352.4, pw: 19, nw: 167.3, lw: 32, fh: 583.5, ps: 16.5, ns: 136, ls: 27 });
+  near(at("galaxies", 3, 7, 4, "graph", "plate"), { pw: 17.5, nw: 113.7, lw: 27.9, ps: 16, ns: 79.3, ls: 23.3 });
   near(at("power", 2, 5, 3, "graph", "field"), { pw: 16.5, nw: 72.2, lw: 19.6, ps: 16, ns: 57, ls: 18.6 });
-  near(at("act", 4, 12, 5, "words", "gallery"), { pw: 19, tw: 153.8, ps: 16.5, ts: 64, hw: 0.9, hs: 0.9 });
-  near(at("signs", 3, 8, 4, "quote", "night2"), { pw: 17.5, tw: 39.5, qw: 92, ps: 16, ts: 29.5, qs: 46 });
+  near(at("act", 4, 12, 5, "words", "gallery"), { pw: 19, tw: 80, ps: 16.5, ts: 42, hw: 0.9, hs: 0.9 });
+  near(at("signs", 3, 8, 4, "quote", "night2"), { pw: 17.5, tw: 39.5, qw: 71.8, ps: 16, ts: 29.5, qs: 46 });
   near(at("rota", 1, 5, 1, "number", "logbook"), { nw: 44.4, lw: 16.3, ns: 56.2, ls: 18.9 });
   near(at("hands", 2, 4, 3, "words", "drawing"), { pw: 16.5, tw: 45.3, ps: 16, ts: 34.5, hw: 1, hs: 1 });
   near(at("birds", 2, 6, 2, "number", "ledger2"), { pw: 16.5, nw: 157.3, lw: 22.6, ps: 16, ns: 159.8, ls: 21.9 });
+});
+
+test("today's chart leaves a heading its size, and with a row or two the steps run under it", () => {
+  const work = { number: "", label: "", result: "", line: "", found: "24 hour balance rose from 17 to 22 of 40, which could be chance", title: "Does a handover reminder get fluid balance charts completed?", steps: ["Audited forty charts", "Added a line to handover", "Audited forty more"], bars: 6 };
+  for (const look of LOOKS) {
+    // Six rows leave no room over them, and the heading was 15 pixels.
+    expect(setting(work, { size: 3, wide: { w: 6, h: 4 }, phone: { w: 2 }, shows: "graph" }, look).tw, look).toBeGreaterThanOrEqual(22);
+    // Words alone are never larger than the biggest name on a page, and Large and Full say the same thing at about the same size.
+    expect(setting(work, { size: 4, wide: { w: 12, h: 5 }, phone: { w: 2 }, shows: "words" }, look).tw, look).toBeLessThanOrEqual(80);
+  }
+  const under = (bars: number | undefined, z: TileSize = 4) => partsOf({ ...work, bars }, z, "graph").across;
+  expect([under(1), under(2), under(3), under(undefined), under(2, 3)]).toEqual([true, true, false, false, false]);
 });
 
 test("a name, a figure and a letter the table doesn't hold are all measured", () => {
