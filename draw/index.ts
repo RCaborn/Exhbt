@@ -7,7 +7,7 @@ import { stepsOf } from "./order";
 import { marksOf, readLook, type Look, type Marks } from "./look";
 import { whiskerSaid, withSpread } from "./whisker";
 import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
-import { cell, asYears, book, date, isDay, dateShow, esc, guess, middleIn, number, own, plural, READINGS, saysNumber, unit, type Measure } from "./text";
+import { cell, asYears, book, commas, date, isDay, dateShow, esc, guess, middleIn, number, own, plural, READINGS, saysNumber, unit, type Measure } from "./text";
 import { averaged } from "./columns";
 import { run } from "./lines";
 import { plane } from "./plane";
@@ -269,7 +269,8 @@ function factSaid(G: Graph, f: Fact, data: PlotData): string {
   // "Day" before "Day 2" says it twice, and a slope is so much for each so many.
   const head = (n: string, v: string) => (/^[ :]/.test(v.slice(n.length)) && v.toLowerCase().startsWith(n.toLowerCase()) ? "" : `${n} `), xu = f.kind === "slope" ? G.col(f.cols[1])?.unit : undefined, step = f.kind === "slope" && xu ? `for each ${f.step && f.step !== 1 ? `${number(f.step)}${/^[%°]$/.test(xu) ? "" : " "}` : ""}${xu}` : "";
   // "From 15 July 2024" is from its first minute, so midnight adds nothing. A time with no day keeps its own.
-  const day = (v: string, op: string) => (/^\d{4}-\d\d-\d\d$/.test(v) || (/T00:00Z$/.test(v) && /^(?:>=|<)$/.test(op) && !/^2000-01-0[12]/.test(v)) ? date(Date.parse(v) / 864e5, "day") : /T\d\d:\d\dZ$/.test(v) ? date(Date.parse(v) / 864e5, "time") : v), cs = conditions(f.where, data.cols.map((c) => c.name)), only = twoUnits(G) && G.r.names[f.id] ? [G.r.names[f.id]!] : cs?.filter((c) => c.col).map((c) => (G.col(c.col)?.type === "date" ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value, c.op)}` : `${c.op === "=" ? head(G.name(c.col), G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value) : `${G.name(c.col)} `}${OPS[c.op]}${G.col(c.col)?.levels ? G.called(c.value, c.col) : c.value}${c.op === ">=" ? " or more" : ""}`));
+  const cut = (n: string, v: string) => { const c = G.col(n); return c?.levels ? G.called(v, n) : c && c.type !== "date" && !asYears(c, c.v ?? []) ? commas(v, [{ value: Number(v) }]) : v; };
+  const day = (v: string, op: string) => (/^\d{4}-\d\d-\d\d$/.test(v) || (/T00:00Z$/.test(v) && /^(?:>=|<)$/.test(op) && !/^2000-01-0[12]/.test(v)) ? date(Date.parse(v) / 864e5, "day") : /T\d\d:\d\dZ$/.test(v) ? date(Date.parse(v) / 864e5, "time") : v), cs = conditions(f.where, data.cols.map((c) => c.name)), only = twoUnits(G) && G.r.names[f.id] ? [G.r.names[f.id]!] : cs?.filter((c) => c.col).map((c) => (G.col(c.col)?.type === "date" ? `${{ ">=": "from ", ">": "after ", "<": "before ", "<=": "up to ", "=": "", "!=": "not " }[c.op]}${day(c.value, c.op)}` : `${c.op === "=" ? head(G.name(c.col), cut(c.col, c.value)) : `${G.name(c.col)} `}${OPS[c.op]}${cut(c.col, c.value)}${c.op === ">=" ? " or more" : ""}`));
   return [`${KINDS[f.kind] ?? "Value"}${f.cols[0] && !["rows", "count", "tail", "top", "link", "fit"].includes(f.kind) && !cs?.some((c) => c.col === f.cols[0]) ? `, ${G.name(f.cols[0])}` : ""}`, ...(step ? [step] : []), ...(only ?? [])].join(", ");
 }
 function shareTable(G: Graph, cap: string, data: PlotData): string {

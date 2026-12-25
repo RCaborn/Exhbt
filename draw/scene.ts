@@ -3,7 +3,7 @@ import { PLOT_LIMITS } from "../recipe";
 import { marksOf, type Look, type Marks } from "./look";
 import { paintOf, r1, shapePath } from "./marks";
 import { CLOSE, EACH, NUMBER, Room, type Box } from "./place";
-import { book, brief, date, dated, dateShow, esc, fill, forEach, lineIs, number, own, plural, said, saysNumber, scaleName, raised, sized, unit, wrap, type Measure, type Weight } from "./text";
+import { book, brief, commas, date, dated, dateShow, esc, fill, forEach, lineIs, number, own, plural, said, saysNumber, scaleName, raised, sized, unit, wrap, type Measure, type Weight } from "./text";
 import { CAUTION, doubtIn, onlyDoubt, saidAlready, saysChance } from "./doubt";
 import { conditions, match } from "./slice";
 import { worked, type Both, type Worked } from "./tells";
@@ -48,7 +48,7 @@ export class Graph {
   /** Every one of them this drawing was told to write, whether or not it found room for it. */
   hopes: string[] = [];
   /** Labels print each number the short way; the table and the press read the recipe's own. */
-  constructor(r: Recipe, readonly data: PlotData, /** Every row there is, when a small screen draws fewer: counts and averages are taken from here. */ readonly whole: PlotData = data) { this.n = data.rows; const short = <T extends { text: string; say?: string }>(q: T): T => (q.say ? { ...q, text: q.say } : q); this.r = { ...r, facts: r.facts.map(short), stated: r.stated.map(short) }; }
+  constructor(r: Recipe, readonly data: PlotData, /** Every row there is, when a small screen draws fewer: counts and averages are taken from here. */ readonly whole: PlotData = data) { this.n = data.rows; const short = <T extends { text: string; say?: string }>(q: T): T => (q.say ? { ...q, text: q.say } : q); const known = [...r.facts, ...r.stated], neat = <T extends { text: string; value: number; say?: string }>(q: T): T => { const t = short(q); return { ...t, text: commas(t.text, [q]) }; }; this.r = { ...r, facts: r.facts.map(neat), stated: r.stated.map(neat), ...(r.guide?.name ? { guide: { ...r.guide, name: commas(r.guide.name, known) } } : {}) }; }
   col(name?: string) { return name ? this.data.cols.find((c) => c.name === name) : undefined; }
   /** Every value of a measure in one group, whether or not a small screen draws them all. */
   every(name: string, level: number | null): number[] {
@@ -204,11 +204,13 @@ export class Graph {
     // "Formula angle 45", but "Expected gain without scheme, 3": after "without", "of" or "for" the number would belong to the wrong word.
     const cut = /^[^,(]{3,}?(?=\s*[,(])/.exec(d.name)?.[0]; return cut ? (/^\s*,\s*\d/.test(d.name.slice(cut.length)) ? `${cut} (${d.name.slice(cut.length).replace(/^\s*,\s*/, "")}) ${t}` : `${cut} ${t}${d.name.slice(cut.length)}`) : `${d.name}${/\S (?:of|for|in|with|without|by|at|on|from|to|per|before|after|between|under|over|across|during)\s+\S/i.test(d.name) ? "," : ""} ${t}`;
   }
+  /** Whether a column's groups are amounts ("List size 16384", "20000 steps") and not the numbers things go by ("Batch 120325"): its heading counts something, or its numbers have a unit. */
+  private counted(col = this.r.by): boolean { const l = (this.col(col)?.levels ?? []).filter(Boolean); return l.length > 0 && l.every((v) => /^\d+$/.test(v.trim())) && (!!(this.col(col)?.unit ?? inHead(col)) || /\b(?:sizes?|numbers? of|amounts?|counts?|totals?|lengths?|distances?|prices?|costs?|income|salar(?:y|ies)|populations?|steps|people|users|items|rows|words|dos(?:e|es|age)|pressures?|speeds?|altitudes?|depths?|heights?|weights?|loads?)\b/i.test(this.name(col))); }
   /** A group's name as words a reader can use alone: "1" is "Day 1", "yes" says what of, "no_cache" loses its underscore. */
   called(level: string, col = this.r.by): string {
     const t = level.replace(/_+/g, " ").trim(), n = this.name(col).replace(/,(?!\d).*$/, "").trim(), of = n.charAt(0).toUpperCase() + n.slice(1);
     if (/^year$/i.test(n) && /^\d{4}$/.test(t)) return t;
-    if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) { const u = this.col(col)?.unit ?? inHead(col); return `${of} ${u && !/%$/.test(t) && !takes(of, u) ? unit(t, u) : t}`; }
+    if (n && /^[-\u2212]?[\d.,]+\s?%?$/.test(t)) { const u = this.col(col)?.unit ?? inHead(col), shown = this.counted(col) ? commas(t, [{ value: Number(t) }]) : t; return `${of} ${u && !/%$/.test(t) && !takes(of, u) ? unit(shown, u) : shown}`; }
     if (n && /^(yes|no|y|n|true|false)$/i.test(t) && !(this.col(col)?.levels ?? []).some((l) => l && !/^(yes|no|y|n|true|false)$/i.test(l.trim()))) return `${of}: ${/^(y|yes|true)$/i.test(t) ? "yes" : "no"}`;
     return /^[a-z][a-z]+( |$)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
   }

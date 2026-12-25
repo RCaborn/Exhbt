@@ -100,12 +100,14 @@ const UNIT = /^(?:%|\u00b0[CF]?|[kmcn\u00b5]?(?:g|m|l|s|A|V|W|J|N|Pa|Hz|mol|cal)
 /** How a unit is written in a sentence, so a number never prints it twice. */
 export const SPOKEN: Record<string, string> = book({ ms: "ms|milliseconds?", s: "s|secs?|seconds?", min: "mins?|minutes?", h: "h|hrs?|hours?", hr: "h|hrs?|hours?", mm: "mm|millimetres?", cm: "cm|centimetres?", m: "m|metres?", km: "km|kilomet(?:re|er)s?", g: "g|grams?", kg: "kg|kilos?|kilograms?", "%": "%|per ?cent|percent(?:age)?", points: "(?:percentage )?points?", "£": "pounds?", "°C": "°C|degrees?", "°": "°|degrees?", "m/s²": "m/s[2²]|metres? per second", "m/s2": "m/s[2²]|metres? per second", "m/s": "m/s|metres? (?:per|a|each) second", "km/h": "km/h|kilometres? (?:per|an) hour", "mg/l": "mg/l|milligrams? (?:per|a) litre", J: "J|joules?", kJ: "kJ|kilojoules?", N: "N|newtons?", W: "W|watts?", V: "V|volts?", ml: "ml|millilitres?", l: "l|litres?" });
 const follows = (rest: string, u: string) => new RegExp(`^[\\s\u00a0-]*(?:${SPOKEN[u] ?? u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&").replace("2", "[2²]").replace("3", "[3³]")})(?![\\w²³/])`, "i").test(rest);
+/** Large amounts get their comma: "20000 steps" is "20,000 steps" where 20000 is a number the graph knows. A year, a batch number or anything it doesn't know stays as it was typed. */
+export const commas = (text: string, known: readonly { value: number }[]): string => text.replace(/(?<![\d.,:/#{\u2116A-Za-z_-])\d{4,}(?![\d:/}A-Za-z_-]|\.[\da-z]|,\d)/g, (d) => { const v = Number(d); return d[0] !== "0" && (v >= 10000 || v < 1400 || v > 2100) && known.some((q) => Math.abs(q.value) === v) ? number(v) : d; });
 /**
  * "{F4} busiest" to "20 busiest". A number carries its unit unless the next word is that unit, and a
  * count carries its whole ("5 of 6") unless the words already give one. A slot with no value stays out.
  */
 export function fill(text: string, r: Pick<Recipe, "facts" | "stated">): string {
-  return raised(degrees(text.replace(/\{([FS]\d+)\}/g, (all, id: string, at: number) => {
+  return raised(degrees(commas(text, [...r.facts, ...r.stated]).replace(/\{([FS]\d+)\}/g, (all, id: string, at: number) => {
     const f = r.facts.find((q) => q.id === id), s = f ? undefined : r.stated.find((q) => q.id === id), v = f ?? s, rest = text.slice(at + all.length), before = text.slice(0, at);
     if (!v) return "";
     let t = v.say ?? v.text; const u = s ? s.unit : undefined, tail = s?.tail;
