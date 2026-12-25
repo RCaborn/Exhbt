@@ -41,7 +41,9 @@ const F1 = /^(?:mean\s?|avg\s?)?f\s?1\b/i,
   WHO = /\b(?:speaker|participant|subject|talker|informant|person|name|id)\b/i;
 type Found = { f1: Col; f2: Col; vowel: Col; also?: Col; sets: Col; who?: Col };
 const count1 = (t: string, w: string): number => (t.match(new RegExp(`(?<![\\p{L}\\p{N}'])${rx(w)}(?![\\p{L}\\p{N}'])`, "gu")) ?? []).length,
-  levelOf = (c: Col, i: number): string => c.levels?.[c.lv?.[i] ?? -1] ?? "";
+  levelOf = (c: Col, i: number): string => (c.num || !c.levels ? squash(c.raw[i] ?? "") : (c.levels[c.lv?.[i] ?? -1] ?? "")),
+  /** What a column holds, whatever it was read as: "1960s" and "2010s" are two sets of speakers and no dates to measure. */
+  setsIn = (c: Col, t: Table): string[] => (!c.num && c.levels) || [...new Set(kept(t).map((i) => levelOf(c, i)))].filter(Boolean).sort();
 function find(t: Table, m: Material): Found | null {
   if (t.n < 24 || t.n > 6000 || t.made) return null;
   const C = numbers(t, 20),
@@ -56,21 +58,32 @@ function find(t: Table, m: Material): Found | null {
       .sort((a, b) => b.n - a.n),
     vowel = many[0]?.c;
   if (!vowel) return null;
-  // Two columns that go one for one, "path" and "BATH", name the same vowels twice.
+  // Two columns that go one for one, "coat" and "GOAT", name the same vowels twice.
   const same = (a: Col, b: Col) =>
       new Set(kept(t).map((i) => `${levelOf(a, i)}|${levelOf(b, i)}`)).size === a.levels!.length && a.levels!.length === b.levels!.length,
     also = many.slice(1).find((q) => same(vowel, q.c))?.c,
-    sets = G.filter((c) => c !== vowel && c !== also && c.levels!.length === 2)
+    sets = t.cols
+      .filter(
+        (c) =>
+          !c.made &&
+          c !== vowel &&
+          c !== also &&
+          c !== f1 &&
+          c !== f2 &&
+          !WHO.test(headOf(c)) &&
+          !/^(?:rep\w*|take|run|round|no\.?|dur\w*)\b/i.test(headOf(c)) &&
+          setsIn(c, t).length === 2,
+      )
       .map((c) => ({
         c,
-        n: c.levels!.reduce((n, l) => n + count1(text, l) * (l.length > 1 ? 1 : 0) + count1(text, `${low(headOf(c))} ${l}`) * 2, 0),
+        n: setsIn(c, t).reduce((n, l) => n + count1(text, l) * (l.length > 1 ? 1 : 0) + count1(text, `${low(headOf(c))} ${l}`) * 2, 0),
       }))
       .filter((q) => q.n > 1)
       .sort((a, b) => b.n - a.n)[0]?.c;
   // Every vowel has to be there from both sets, or there is nothing to compare.
   if (
     !sets ||
-    !vowel.levels!.some((v) => sets.levels!.every((s) => kept(t).filter((i) => levelOf(vowel, i) === v && levelOf(sets, i) === s).length > 2))
+    !vowel.levels!.some((v) => setsIn(sets, t).every((s) => kept(t).filter((i) => levelOf(vowel, i) === v && levelOf(sets, i) === s).length > 2))
   )
     return null;
   return { f1, f2, vowel, ...(also ? { also } : {}), sets, ...(who ? { who } : {}) };
@@ -94,7 +107,7 @@ function rowsOf(g: Graph): T[] {
 }
 const V = (g: Graph) => g.col("vowel")?.levels ?? [],
   S = (g: Graph) => g.col("set")?.levels ?? [],
-  /** "Town A": the set's own word where it says enough alone, else with what the sets are. */
+  /** "Region 2": the set's own word where it says enough alone, else with what the sets are. */
   setName = (g: Graph, k: number) => {
     const l = S(g)[k] ?? "",
       of = g.name("set");
@@ -110,7 +123,7 @@ const V = (g: Graph) => g.col("vowel")?.levels ?? [],
       q = mid(g, s, b);
     return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : null;
   };
-/** "path" beside "BATH": the word that was said, for a reader who doesn't know the set's name. */
+/** "coat" beside "GOAT": the word that was said, for a reader who doesn't know the set's name. */
 const spoken = (g: Graph, v: number): string => {
   const w = set<string[]>(g, "spoken", [])[v];
   return w && w.toLowerCase() !== V(g)[v]?.toLowerCase() ? `${V(g)[v]} (${w})` : (V(g)[v] ?? "");
@@ -156,7 +169,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
     row = /\btokens?\b/i.test(text) ? "token" : "recording",
     also = f.also ? levels.map((l) => levelOf(f.also!, rows.find((i) => levelOf(f.vowel, i) === l) ?? 0)) : [],
     people = f.who
-      ? f.sets.levels!.map(
+      ? setsIn(f.sets, t).map(
           (s) =>
             new Set(
               kept(t)
@@ -184,7 +197,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
           groups(
             "set",
             rows.map((i) => levelOf(f.sets, i)),
-            f.sets.levels,
+            setsIn(f.sets, t),
           ),
           made(
             "f1",
@@ -259,6 +272,8 @@ function draw(s: Scene, g: Graph): void {
   const sz = tickSize(s),
     z = s.tag,
     big = s.phone ? 25 : 30,
+    // One under the other where two side by side would each be too narrow to read.
+    tall = s.phone || s.w < 600,
     [a, b] = pairOf(g),
     X = R.map((r) => r.x).sort((p, q) => p - q),
     Y = R.map((r) => r.y),
@@ -271,17 +286,17 @@ function draw(s: Scene, g: Graph): void {
     TY = ticks(y0, y1, 4),
     left = Math.ceil(Math.max(...TY.map((t) => s.m(t.text, sz, "r")))) + 12,
     gapX = 26,
-    W = s.phone ? s.w - left - EDGE : (s.w - left - EDGE - gapX) / 2,
-    H = s.phone ? 232 : 300,
+    W = tall ? s.w - left - EDGE : (s.w - left - EDGE - gapX) / 2,
+    H = tall ? 232 : 300,
     headH = big * LEAD + z * LEAD * (g.brief || !set<number[]>(g, "people", []).length ? 1 : 2) + 12,
     marks: Mark[] = [],
     loose: string[] = [];
   let y = 0;
-  s.write("ground", [{ text: "F1: mouth more open \u2193", size: sz, tone: "muted" }], 0, 0);
+  s.write("ground", [{ text: g.brief ? "F1: mouth open \u2193" : "F1: mouth more open \u2193", size: sz, tone: "muted" }], 0, 0);
   y = sz * LEAD + 10;
   for (let k = 0; k < 2; k++) {
-    const x0 = left + (s.phone ? 0 : k * (W + gapX)),
-      top0 = s.phone ? y : sz * LEAD + 10,
+    const x0 = left + (tall ? 0 : k * (W + gapX)),
+      top0 = tall ? y : sz * LEAD + 10,
       top = top0 + headH,
       foot = top + H,
       pad = 9,
@@ -296,7 +311,7 @@ function draw(s: Scene, g: Graph): void {
     ];
     s.write("finding", lines, x0, top0);
     s.line("ground", `M${r1(x0)} ${r1(top)}V${r1(foot)}H${r1(x0 + W)}`, "gx-axis");
-    if (s.phone || !k)
+    if (tall || !k)
       for (const t of TY) {
         s.line("ground", `M${r1(x0 - 5)} ${r1(ys(t.v))}h5`, "gx-tick");
         s.write("ground", [{ text: t.text, size: sz, tone: "muted", tick: true }], x0 - 9, ys(t.v) - sz * 0.62, "end");
@@ -342,7 +357,13 @@ function draw(s: Scene, g: Graph): void {
     y = foot + 7 + sz * LEAD + 16;
   }
   s.h = y - 16;
-  s.write("ground", [{ text: "F2: tongue further back \u2192", size: sz, tone: "muted" }], s.w - EDGE, s.h + 2, "end");
+  s.write(
+    "ground",
+    [{ text: g.brief ? "F2: tongue back \u2192" : "F2: tongue further back \u2192", size: sz, tone: "muted" }],
+    s.w - EDGE,
+    s.h + 2,
+    "end",
+  );
   s.h += 2 + sz * LEAD;
   const off = X.filter((v) => v > hi).length;
   if (off)
@@ -434,7 +455,7 @@ export const vowels: Form = {
     const n = rowsOf(g).length,
       [a, b] = pairOf(g);
     return short
-      ? `One dot for each ${g.r.names.row}. Dark is ${V(g)[a]}, light ${V(g)[b]}.`
+      ? `One dot for each ${g.r.names.row}.`
       : `${number(n, 0)} ${g.r.names.rows}, one dot each, placed by its first two resonances. Dark is ${V(g)[a]}, light ${V(g)[b]}.`;
   },
   speak(g) {
@@ -487,6 +508,9 @@ export const vowels: Form = {
   own(g) {
     const [a, b] = pairOf(g),
       d = [0, 1].map((k) => gap(g, k, a, b) ?? 0);
+    // A set whose name holds a number, "1960s", would put a number in the title that nobody measured.
+    if (S(g).some((l) => /\d/.test(l)))
+      return `${V(g)[a]} and ${V(g)[b]} are ${number(d[0]!, 0)} Hz apart in one set, ${number(d[1]!, 0)} in the other`;
     return `${V(g)[a]} and ${V(g)[b]} are ${number(d[0]!, 0)} Hz apart in ${low(setName(g, 0)).replace(/ (\w)$/, (_, c: string) => ` ${c.toUpperCase()}`)}, ${number(d[1]!, 0)} in ${S(g)[1]}`;
   },
   means(g, q): Fault[] {
@@ -498,7 +522,7 @@ export const vowels: Form = {
       d = [gap(g, 0, a, b), gap(g, 1, a, b)];
     if (d.some((v) => v === null)) return bad("one of the two sets never said one of the two vowels");
     if (g.r.origin === "code") return [];
-    // A clause at a time: "town A said BATH like TRAP; town B did not".
+    // A clause at a time: "the north says GOAT like NORTH; the south does not".
     const near = Math.min(...(d as number[])),
       far = Math.max(...(d as number[])),
       set1 = (c: string) =>

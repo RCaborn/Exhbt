@@ -38,7 +38,7 @@ type Curve = { k: number; name: string; pts: (P | null)[]; at: Map<number, numbe
 const ANGLE = /\b(?:angles?|azimuth|bearing|direction|degrees?|deg|theta|heading|orientation|rotation|turned)\b/i,
   NOT = /\b(?:crank|phase|hour|torsion|dihedral|knee|elbow|hip|joint|contact|incidence|wind|slope|hue|longitude|cam)\b/i,
   TOPIC =
-    /\b(?:polar|directional\w*|directivity|cardioid|omni\w*|pick-?up pattern|radiation pattern|beam ?width|(?:full|whole|complete) (?:circle|turn)|all (?:the way )?round|round (?:it|the \w+) in|turntable|on-?axis|off-?axis|main lobe|side ?lobes?)\b/i,
+    /\b(?:polar|directional\w*|directivity|pick-?up pattern|radiation pattern|beam ?width|(?:full|whole|complete) (?:circle|turn)|all (?:the way )?round|round (?:it|the \w+) in|turntable|on-?axis|off-?axis|main lobe|side ?lobes?)\b/i,
   BACK = /\b(?:behind|back|rear|directly behind)\b/i,
   SIDE = /\b(?:sides?|sideways|to the left|to the right)\b/i;
 const headOf = (c: Col) => squash(c.name.replace(/[_]+/g, " "));
@@ -62,7 +62,9 @@ function find(t: Table, m: Material): Found | null {
     D[0]! < -180 ||
     D.at(-1)! > 360 ||
     D.at(-1)! - D[0]! < 300 ||
-    Math.max(...gaps) > 46 ||
+    // One angle missed leaves a gap, and two together leave no circle.
+    Math.min(...gaps) > 46 ||
+    Math.max(...gaps) > 61 ||
     Math.max(...gaps) > 3.1 * Math.min(...gaps)
   )
     return null;
@@ -294,10 +296,13 @@ function draw(s: Scene, g: Graph): void {
   }
   const sz = tickSize(s),
     z = s.tag,
-    R = s.phone ? Math.min(136, s.w / 2 - s.m("270\u00b0", sz, "r") - 12) : 196,
+    rimW = s.m("270\u00b0", sz, "r") + 12,
+    // The number stands beside the circle where there is room for its words, and under it where there isn't.
+    slim = s.w < 2 * 196 + 2 * rimW + 180,
+    R = s.phone ? Math.min(136, s.w / 2 - rimW) : Math.min(196, s.w / 2 - rimW),
     front = set(g, "front", false),
     top = sz * LEAD + 6,
-    cx = s.phone ? s.w / 2 : R + 84,
+    cx = slim ? s.w / 2 : R + rimW,
     cy = top + R + 2,
     r = ring(g, cx, cy, R),
     named = namedIn(g),
@@ -327,8 +332,13 @@ function draw(s: Scene, g: Graph): void {
     way = [0, 45, 315, 135, 225, 90, 270].map((a) => ({ a, n: clear(a) })).sort((a, b) => a.n - b.n)[0]!.a;
   // A ring's number that a reading covers can't be read, and the rings either side of it say it.
   const seen = T.filter((v) => {
-    const [x, y] = spot(r, way, v);
-    return (v - r.lo) / (r.hi - r.lo) >= 0.12 && !P.some((q) => Math.abs(q.x - x) < 16 && Math.abs(q.y - y) < sz * 0.8);
+    const [x, y] = spot(r, way, v),
+      w = s.m(shown(g, v, Number.isInteger(v) ? 0 : 1), sz, "r");
+    return (
+      (v - r.lo) / (r.hi - r.lo) >= 0.12 &&
+      s.room.free({ x: x - w / 2, y: y - sz * 0.62, w, h: sz * 1.2 }, 1) &&
+      !P.some((q) => Math.abs(q.x - x) < w / 2 + 4 && Math.abs(q.y - y) < sz * 0.8)
+    );
   });
   for (const v of seen) {
     const [x, y] = spot(r, way, v),
@@ -350,18 +360,15 @@ function draw(s: Scene, g: Graph): void {
         what = db(g) ? `${v <= 0 ? "quieter" : "louder"} ${A.said}${front ? " than in front" : " than at 0\u00b0"}` : A.said,
         of = C.length > 1 ? `, at ${low(H.name) === H.name.toLowerCase() ? H.name : H.name}` : "",
         make = (w: number): Line[] => [{ text: val, size: big, weight: "f" }, ...fitRows(s, `${what}${of}`, w, "r", 4).map((text) => ({ text }))];
-      if (s.phone) {
+      if (slim) {
         s.write("finding", make(s.w), 0, s.h + 2);
         s.h += 2 + s.size(make(s.w)).h;
       } else {
-        const L = make(230),
+        const L = make(s.w - (cx + R + rimW + 12)),
           b = s.size(L),
-          x = cx + R + 62,
+          x = cx + R + rimW + 12,
           y = Math.min(cy + R - b.h + 4, Math.max(cy + 30, q.y - b.h / 2 + 40));
         s.write("finding", L, x, y, "start");
-        // The line goes from the ring to the words, round the outside where it would cross a name.
-        s.line("finding", `M${r1(q.x + 9)} ${r1(q.y)}L${r1(x - 9)} ${r1(y + big * 0.62)}`, "gx-lead");
-        s.room.line([q.x + 9, q.y], [x - 9, y + big * 0.62], 2);
       }
       // The same place on the lines that aren't the title's: the comparison a reader makes next.
       const rest = C.filter((c) => c !== H && at(c, A.a));
@@ -384,7 +391,7 @@ function draw(s: Scene, g: Graph): void {
             q,
             d:
               Math.min(...P.filter((o) => o.c !== c).map((o) => Math.hypot(o.x - q.x, o.y - q.y)), 40) -
-              (q.p.a > 180 && !s.phone ? 12 : 0) +
+              (q.p.a > 180 && !slim ? 12 : 0) +
               ((q.p.v - r.lo) / (r.hi - r.lo)) * 8,
           }))
           .sort((a, b) => b.d - a.d)
@@ -555,11 +562,11 @@ export const round: Form = {
     if (db(g) && back.length) {
       const c = back.reduce((a, b) => (b.at.get(180)! < a.at.get(180)! ? b : a)),
         v = c.at.get(180)!;
-      return `${c.name ? `At ${c.name}, it` : "It"} was ${shown(g, Math.abs(v))} ${v < 0 ? "quieter" : "louder"} at 180\u00b0 than at 0\u00b0`;
+      return `It was ${shown(g, Math.abs(v))} ${v < 0 ? "quieter" : "louder"} ${set(g, "front", false) ? "behind than in front" : "half way round than at the start"}${c.name && !/\d/.test(c.name) ? `, ${low(c.name)}` : ""}`;
     }
     const c = C[0]!,
       l = [...c.at].sort((a, b) => a[1] - b[1])[0]!;
-    return `${c.name ? `${c.name} was` : "It was"} lowest at ${number(l[0], 0)}\u00b0, ${shown(g, l[1])}`;
+    return `${c.name && !/\d/.test(c.name) ? `${c.name} was` : "It was"} lowest at ${number(l[0], 0)}\u00b0, ${shown(g, l[1])}`;
   },
   means(g, a): Fault[] {
     const t = a.title ?? titleOf(g),
@@ -578,6 +585,23 @@ export const round: Form = {
       f = (c: Curve) => c.at.get(0);
     if (N.length === 1 && less && !more && v(N[0]!) !== undefined && f(N[0]!) !== undefined && v(N[0]!)! > f(N[0]!)!)
       return bad(`the title says it was less ${A.said}, and it was more`);
+    const H = N.length === 1 ? N[0]! : C.length === 1 ? C[0]! : null;
+    if (H && v(H) !== undefined) {
+      const l = [...H.at.values()],
+        lo = Math.min(...l),
+        up = (v(H)! - lo) / (Math.max(...l) - lo || 1),
+        front = f(H);
+      if (
+        /\bthan (?:it was )?(?:in|at|from) (?:the )?front\b/i.test(t) &&
+        front !== undefined &&
+        more !== less &&
+        (more ? v(H)! < front : v(H)! > front)
+      )
+        return bad(`the title has it the wrong way round: ${A.said} it was ${more ? "less" : "more"}`);
+      if (C.length === 1 && /\b(?:most|loudest|strongest|highest|brightest|best)\b/i.test(t) && up < 0.5)
+        return bad(`it was near its least ${A.said}`);
+      if (C.length === 1 && /\b(?:least|quietest|weakest|lowest|dimmest|worst)\b/i.test(t) && up > 0.5) return bad(`it was near its most ${A.said}`);
+    }
     // "Picks up more from behind at 250 Hz": more than at the others.
     if (
       N.length === 1 &&

@@ -142,8 +142,14 @@ function sums(g: Graph): Sums | null {
 }
 const LEAN =
   /\b(?:small|smaller|smallest|large|larger|largest|bigger|biggest|tiny|precise|exact)\b(?:\W+[\w-]+){0,3}?\W+(?:trials?|studies|study|samples?|surveys?|experiments?|papers?|ones|reports?)\b|\b(?:lean\w*|lopsided|asymmetr\w+|one-sided|small[- ]study|missing|publication bias)\b/i;
-/** Which trials a title is about: the smaller, the larger or none by size. */
-const about = (t: string): "small" | "large" | null => (!LEAN.test(t) ? null : /^\W*(?:the )?(?:larg|bigg)/i.test(t) ? "large" : "small");
+/** Which studies a title is about: the ones it names first. */
+const about = (t: string): "small" | "large" | null => {
+  if (!LEAN.test(t)) return null;
+  const w =
+    /\b(small|larg|bigg)er\b(?=(?:\s\w+){0,2}\s(?:trials|studies|ones|samples|programmes|experiments|surveys))/i.exec(t)?.[1] ??
+    (/^\W*(?:the )?(?:larg|bigg)/i.test(t) ? "larg" : "small");
+  return /small/i.test(w) ? "small" : "large";
+};
 const COUNTS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 
 function build(f: Found, told: Told, t: Table, m: Material) {
@@ -258,7 +264,7 @@ function field(s: Scene, g: Graph, L: Lay, rad: number): { r: T; x: number; y: n
     c = lin(g, q.all),
     hot = about(titleOf(g)),
     X = (v: number) => x.at(back(g, v)),
-    P = q.R.map((r) => ({ r, x: x.at(r.v), y: y(r.se), hot: hot !== null && (hot === "small") === r.small }));
+    P = q.R.map((r) => ({ r, x: x.at(r.v), y: y(r.se), hot: hot === null || (hot === "small") === r.small }));
   s.line("ground", `M${r1(X(c - 1.96 * deep))} ${r1(y(deep))}L${r1(X(c))} ${r1(y(0))}L${r1(X(c + 1.96 * deep))} ${r1(y(deep))}`, "gx-axis gx-gap");
   s.line("guides", `M${r1(X(c))} ${r1(y(0))}V${r1(y(deep))}`, hot ? "gx-axis" : "gx-guide");
   s.marks(
@@ -326,7 +332,10 @@ function draw(s: Scene, g: Graph): void {
       const lines = [
           { text: number(v, 2), size: s.phone ? 23 : 28, weight: "f" as const, ...(lead ? {} : { tone: "muted" as const }) },
           {
-            text: g.brief ? `${l.length} ${small ? "smaller" : "larger"}, averaged` : `average of the ${l.length} ${small ? "smaller" : "larger"}`,
+            text:
+              g.brief || s.phone
+                ? `average, ${l.length} ${small ? "smaller" : "larger"}`
+                : `average of the ${l.length} ${small ? "smaller" : "larger"}`,
             dot: lead ? ("strong" as const) : ("soft" as const),
           },
         ],
@@ -344,6 +353,8 @@ function draw(s: Scene, g: Graph): void {
               const xs = side > 0 ? [right - w.w, x + 14] : [left + 6, x - w.w - 14];
               const at = xs.find(
                 (u) =>
+                  u >= left &&
+                  u + w.w <= right + 1 &&
                   s.room.free({ x: u, y: y0, w: w.w, h: w.h }, 5) &&
                   !P.some((p) => p.x > u - 8 && p.x < u + w.w + 8 && p.y > y0 - 8 && p.y < y0 + w.h + 8),
               );
@@ -533,11 +544,11 @@ export const funnel: Form = {
     if (g.r.origin === "code") return [];
     const hot = about(t),
       more =
-        /\b(?:bigger|larger|stronger|higher|greater|more|better)\b(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|drops?|falls?|falling|changes?|improvements?))|\b(?:exaggerat\w+|overstat\w+)\b/i.test(
+        /\b(?:bigger|larger|stronger|higher|greater|more|better)\b(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|drops?|falls?|falling|changes?|improvements?))|\b(?:bigger|larger|stronger|higher|greater|better)\s(?:in|among|for)\b|\b(?:exaggerat\w+|overstat\w+)\b/i.test(
           t,
         ),
       less =
-        /\b(?:smaller|weaker|lower|less)\b(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|drops?|falls?|changes?|improvements?))/i.test(
+        /\b(?:smaller|weaker|lower|less)\b(?=(?:\W+\w+){0,4}?\W+(?:effects?|results?|gains?|benefits?|drops?|falls?|changes?|improvements?))|\b(?:smaller|weaker|lower)\s(?:in|among|for)\b/i.test(
           t,
         ),
       no = /\b(?:no|not|n't|never|hardly|barely)\b|n't\b/i.test(t);
@@ -545,8 +556,10 @@ export const funnel: Form = {
       const up = hot === "small" ? q.small > q.large : q.large > q.small,
         // Where a good result is below nothing, a larger effect is further below it.
         far = hot === "small" ? Math.abs(lin(g, q.small)) > Math.abs(lin(g, q.large)) : Math.abs(lin(g, q.large)) > Math.abs(lin(g, q.small));
-      if (more && !up && !far) return bad("the title says those found more and they found less");
-      if (less && up && far) return bad("the title says those found less and they found more");
+      // "Stronger" and "weaker" are how far from no effect, whichever side the good one is.
+      const force = /\b(?:stronger|weaker)\b/i.test(t);
+      if (more && !far && (!up || force)) return bad("the title says those found more and they found less");
+      if (less && far && (up || force)) return bad("the title says those found less and they found more");
     }
     return [];
   },

@@ -255,7 +255,8 @@ function lay(g: Graph, left: number, right: number, top: number, foot: number): 
 }
 function sky(s: Scene, g: Graph, L: Lay, r: number): Mark[] {
   const R = rowsOf(g),
-    hot = new Set(atTurn(g).map((q) => q.i)),
+    // With no turn-off to point at, the finding is the cluster itself.
+    hot = new Set((turn(g) ? atTurn(g) : R.filter((q) => q.own)).map((q) => q.i)),
     at = (l: T[]) => l.map((q): [number, number] => [L.x(q.c), L.y(q.v)]);
   s.marks("marks", "quiet", at(R.filter((q) => !q.own)), r * 0.8, { halo: false, grey: true });
   s.marks("marks", "soft", at(R.filter((q) => q.own && !hot.has(q.i))), r, { halo: R.length < 900 });

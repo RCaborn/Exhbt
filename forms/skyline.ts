@@ -65,7 +65,7 @@ function find(t: Table): Found | null {
   if (!at) return null;
   const on = C.find((c) => c !== at && c !== p && STRETCH.test(headOf(c)) && new Set(c.raw.filter(Boolean)).size <= 40);
   // A place along nothing named is a place all the same, but only where the tests are of a genome's.
-  if (!on && !/\b(?:bp|mb|kb|cm)\b/i.test(`${headOf(at)} ${at.unit ?? ""}`)) return null;
+  if (!on && !/\b(?:bp|Bp|BP|[Mm]b|[Kk]b|cM)\b/.test(`${headOf(at)} ${at.unit ?? ""}`)) return null;
   const f: Found = { ...(on ? { on } : {}), at, p, way: LOGP.test(p.name) ? "log" : LOD.test(headOf(p)) ? "lod" : "p" },
     got = kept(t).filter((i) => !Number.isNaN(pOf(f, i)) && has(at, i)).length;
   if (got < 150 || got < t.n * 0.5) return null;
@@ -584,7 +584,7 @@ export const skyline: Form = {
       n = hitsOf(g).length,
       most = F.length > 1 && F[0]!.hits.length > F[1]!.hits.length && along(g);
     return n
-      ? `${number(n, 0)} of ${number(total(g), 0)} ${many(g)} passed the line${most ? `, ${number(F[0]!.hits.length, 0)} on ${stretch(g, F[0]!.k)}` : ""}`
+      ? `${number(n, 0)} of ${number(total(g), 0)} ${many(g)} passed the line${most ? `, ${number(F[0]!.hits.length, 0)} of them on one ${along(g)}` : ""}`
       : `None of the ${number(total(g), 0)} ${many(g)} passed the line`;
   },
   means(g, a): Fault[] {
@@ -598,7 +598,12 @@ export const skyline: Form = {
       NONE.test(t) &&
       !/\bnot\b/i.test(t) &&
       F.length &&
-      /\b(?:no|none|nothing|not one)\b (?:\w+ ){0,3}(?:pass|link|signific|stood|reach|survive)/i.test(t)
+      (/\b(?:no|none|nothing|not one)\b (?:\w+ ){0,3}(?:pass|link|signific|stood|reach|survive)/i.test(t) ||
+        // "No SNPs went with height" is about all of them, where "No SNPs on chromosome 1" is about some.
+        (new RegExp(`^(?:no|none of the|not one)\\s(?:\\w+\\s)?(?:${rx(many(g))}|${rx(one(g))})\\s(?!on\\b|in\\b|outside\\b|beyond\\b)`, "i").test(
+          t,
+        ) &&
+          !/\b(?:except|apart|beyond|outside|other)\b/i.test(t)))
     )
       return bad(`the title says none passed and ${hitsOf(g).length} did`);
     const L = g.col("on")?.levels ?? [],
