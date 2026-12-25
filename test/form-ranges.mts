@@ -33,4 +33,10 @@ is("a row whose range takes in no difference made none", !/Strength/.test(say("b
 keeps("two of many", drawn("ranges", all.long!.m, { ...all.long!.v, title: "Lunt 2010 and Mori 2011 came out much alike", strong: ["Lunt 2010", "Mori 2011"] }), { /* its title gives no number for an edit to change */ spare: ["edit"] });
 /* an edit */
 { const g = all.review!.g!, next = recounted(edited(g, { part: "est", row: 6, to: 0.8 })); is("an edited estimate changes the percentage in the title", /20%/.test(title(next)), title(next)); const none = recounted(edited(g, { part: "high", row: 6, to: 1.2 })); is("a range that comes to take in no difference takes the title down", !/cut the risk/.test(title(none)), title(none)); }
+
+/* from an answer that names the offer, through graphOf, as a real one arrives */
+{ const { file } = await import("./book"), { graphOf, planOf } = await import("../graph5"), cell = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ""));
+  for (const [k, v] of Object.entries(TABLES)) { const { paper } = await planOf([file(`${k}.csv`, v.rows.map((r) => r.map(cell).join(",")).join("\n")), file("report.md", v.report ?? "")]), offer = (paper.offers ?? []).find((o) => o.form === "ranges");
+    const d = graphOf(paper.m, paper, { finding: v.title, kind: "dots", measure: v.measure ?? "", across: [], acrossName: "", rows: [], rowIs: v.rowIs ?? "", rowsAre: v.rowsAre ?? "", strong: v.strong ?? [], limit: { value: "", name: "", on: "" }, title: v.title, note: { text: "", on: "", at: "" }, tested: "", file: { table: "", form: offer?.id ?? "", x: "", y: [], by: "" } }), g = d.show === "none" ? null : d[d.show];
+    is(`${k}: offered, picked and drawn under its own title`, !!offer && g?.recipe.form === "ranges" && g.recipe.origin !== "code" && title(g) === v.title, `${offer?.says} | ${d.show} ${g?.recipe.form} | ${g ? title(g) : JSON.stringify(d.misses)}`); } }
 end();
