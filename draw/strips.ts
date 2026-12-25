@@ -157,7 +157,7 @@ export function strips(s: Scene, g: Graph) {
     if (fold && k && k % m2 === 0) y += s.phone ? 16 : 14; if (moves[k]) { bands[k] = y - 4; y += moveSize(k) * LEAD - (side ? 2 : 0); } const above = y;
     y += side ? (heads[k]!.length ? heads[k]!.length - 1 + (nameOf[k]!.length - 1) / 2 : 0) * line : heads[k]!.length * line + (heads[k]!.length ? 1 : 0); const top = side ? above : y;
     // On a phone a name shares its line with the number over the marks, where the two stand clear of each other.
-    const wide1 = large.has(k) ? s.m(printed[k]!, big, "f") : s.m(printed[k] || "", s.tag, "b"), tuck = !side && !!q.name && nameOf[k]!.length === 1 && mid && !!printed[k] && k !== star && k !== lane && middles[k] !== undefined && s.m(nameOf[k]![0]!, s.tag, bolder(q)) + (q.count ? 7 + s.m(q.count, z, "r") : 0) + 34 < x(middles[k]!) - wide1 / 2;
+    const wide1 = large.has(k) ? s.m(printed[k]!, big, "f") : s.m(printed[k] || "", s.tag, "b"), /* Words about the gap between two rows stand in that gap, so it is left open for them. */ gapSaid = !!note && star < 0 && !moved && !(noted && about.length), tuck = !gapSaid && !side && !!q.name && nameOf[k]!.length === 1 && mid && !!printed[k] && k !== star && k !== lane && middles[k] !== undefined && s.m(nameOf[k]![0]!, s.tag, bolder(q)) + (q.count ? 7 + s.m(q.count, z, "r") : 0) + 34 < x(middles[k]!) - wide1 / 2;
     y += !side && q.name && !tuck ? line * nameOf[k]!.length + 4 : 0;
     y += mid && s.words ? over(k) + (tuck ? 4 : 0) + 9 + stub : up ? 4 : 0;
     base.push(y + reach[k]!); tops.push(top);
