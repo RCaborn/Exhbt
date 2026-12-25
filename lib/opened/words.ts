@@ -140,7 +140,7 @@ export const W = {
   who: "We can show you when a link is opened, but not who opened it.",
   how: "Each job gets its own link to your page, so you know which one was opened. The page tells whoever opens it that you can see when, but not who.",
   self: "If you open a link yourself, it counts unless you’re logged in to Exhbt in the same browser. Some apps, such as Instagram and LinkedIn, open links in a browser of their own.",
-  missed: "We miss a look of only a second or two, and anyone whose browser blocks us or asks not to be counted.",
+  missed: "We miss a look of only a few seconds, and anyone whose browser blocks us or asks not to be counted.",
   none: "You have no job links yet",
   make: "New job link",
   back: "Job links",
