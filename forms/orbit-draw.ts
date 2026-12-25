@@ -7,6 +7,7 @@ import {
   at,
   bends,
   darkRuns,
+  restIsIt,
   dpOf,
   lead,
   lieOf,
@@ -437,7 +438,8 @@ function traced(g: Graph, F: Frame, L: Lie, r: Run): P[] {
   return out;
 }
 function drawRuns(s: Scene, g: Graph, L: Lie, F: Frame): void {
-  const first = lead(g),
+  const own = restIsIt(g),
+    first = own ? -1 : lead(g),
     dark = darkRuns(g),
     field = L.grid.length > 0,
     order = [...L.runs].sort((a, b) => Number(dark.has(a.k)) - Number(dark.has(b.k))),
@@ -458,6 +460,21 @@ function drawRuns(s: Scene, g: Graph, L: Lie, F: Frame): void {
     if (q.end < 0) F.ink.dot(F.x(q.x), F.y(q.y), q.saddle ? 7 : 4);
   });
   // Words first: the field of arrows or dots under them leaves them room.
+  const mid = parting(L);
+  if (own && mid)
+    put(
+      s,
+      F,
+      [
+        [
+          { text: `${number(L.stay!)} of ${number(L.of!)}`, weight: "f", size: s.phone ? 21 : 25 },
+          { text: set(g, "alive", false) ? "kept both" : "stayed put", weight: "b" },
+        ],
+      ],
+      { x: F.x(mid.x), y: F.y(mid.y), r: 10 },
+      F.plot,
+      { way: [0.6, 0.8], far: 220, pad: s.phone ? 0 : 4 },
+    );
   const each = new Map(L.ends.map((e, k) => [k, e] as const));
   for (const [k, e] of [...each].sort((a, b) => Number(b[0] === first) - Number(a[0] === first))) {
     if (!e.runs) continue;
@@ -495,8 +512,7 @@ function drawRuns(s: Scene, g: Graph, L: Lie, F: Frame): void {
       last: name.length && count.length ? 120 : 0,
     });
   }
-  const mid = parting(L);
-  if (mid) {
+  if (mid && !own) {
     const px = F.x(mid.x),
       py = F.y(mid.y),
       alive = set(g, "alive", false),
@@ -614,7 +630,8 @@ function drawRuns(s: Scene, g: Graph, L: Lie, F: Frame): void {
   L.ends.forEach((e, k) => {
     if (e.runs) full(s, "finding", k === first ? "strong" : "soft", F.x(e.x), F.y(e.y), s.phone ? 6 : 7);
   });
-  for (const q of L.rests) if (q.end < 0) open(s, "finding", F.x(q.x), F.y(q.y), q.saddle ? (s.phone ? 5.4 : 6.4) : 2.6);
+  if (own && mid) s.marks("finding", "strong", [[F.x(mid.x), F.y(mid.y)]], s.phone ? 7 : 8, { halo: true });
+  for (const q of L.rests) if (q.end < 0 && !(own && q.saddle)) open(s, "finding", F.x(q.x), F.y(q.y), q.saddle ? (s.phone ? 5.4 : 6.4) : 2.6);
 }
 
 /* ---------------- a loop gone round ---------------- */

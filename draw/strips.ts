@@ -377,7 +377,9 @@ export function strips(s: Scene, g: Graph) {
       : 0;
   let y = head + guided + (s.words && note && !dated ? 8 : 2) + (named ? laneY(-1) + 10 : 0);
   // The change is the finding, so it is the large number: of the one pair the plan names, or of them all. It has a band of its own between the two rows it joins.
-  const mainOf = moved && leads?.length ? new Set(leads.map((k) => Math.floor(rowOf(k) / 2))) : null,
+  // Where the plan names none and the title some of them by name, "Evening queues shrank as Saturday's grew", it is of those.
+  const called1 = moved && fold && !leads?.length && fold.things.length > 2 ? inTitle(g, fold.things) : [],
+    mainOf = moved && leads?.length ? new Set(leads.map((k) => Math.floor(rowOf(k) / 2))) : called1.length ? new Set(called1) : null,
     wide = (k: number) => !mainOf || mainOf.has(Math.floor(k / 2)),
     ample = sets.every((_, k) => !moves[k] || !wide(k) || !!beside(k, big, "f")),
     moveSize = (k: number) => (wide(k) && ample ? big : s.tag),

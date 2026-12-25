@@ -2,6 +2,7 @@ import { again5 } from "./again5";
 import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, readAs, unclocked, type Ask, type Read } from "./copied";
+import { aimed } from "./aimed";
 import { layout, type Checked } from "./draw";
 import { uncoded } from "./coded";
 import { again, doubtThere, ownTitle, spotOf, sureOf, titled } from "./headline";
@@ -700,6 +701,9 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   answer = inWordsOf(answer, paper);
   second = inWordsOf(second, paper);
   const d = graphed(material, paper, answer, second, looked);
+  const finding = [second, answer].map((a) => (a === undefined ? "" : (safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null)?.finding ?? ""))).find(Boolean) ?? "";
+  for (const k of ["plain", "every"] as const)
+    if (d[k]) d[k] = safe(d.misses, "the place it is about", () => aimed(d[k]!, finding, material), d[k]) ?? d[k];
   for (const k of ["plain", "every"] as const) if (d[k]) d[k] = withOut(d[k], material, d.behind);
   return safe(d.misses, "the doubt", () => doubtsDown(d, material.sentences), d);
 }
