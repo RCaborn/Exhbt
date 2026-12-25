@@ -222,18 +222,6 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   const none = tickedNone(rows, alone, said);
   if (width > 2) rows = rows.filter((r) => none.has(r) || r.filter((c) => c.trim()).length > 1);
   // A name with nothing beside it is a row with no readings. A sentence is a note.
-  for (const r of alone
-    .filter(
-      (q) =>
-        !none.has(q) &&
-        q[0]?.trim() &&
-        /[a-z]/i.test(q[0]) &&
-        q[0].trim().length <= 30 &&
-        q[0].trim().split(/\s+/).length <= 4 &&
-        !/[.:]$/.test(q[0].trim()),
-    )
-    .slice(0, 3))
-    notes.push(`${tame(r[0]!)} is missing: its row has no values.`);
   // A total isn't a measurement. Its row is dropped wherever it sits.
   const words = (r: string[]) =>
     r
@@ -274,7 +262,6 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   for (let c = 0; c < width; c++) {
     const cells = rows.map((r) => (r[c] ?? "").trim()).map((x) => (crossed[c] ? (x ? "Yes" : "No") : x));
     if (cells.every((x) => isGap(x))) {
-      if (head[c]?.trim()) notes.push(`${shortHead(tame(head[c]!))} is missing: its column has no values.`);
       continue;
     }
     let name = shortHead(tame(head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;

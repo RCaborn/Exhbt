@@ -13,7 +13,6 @@ import {
   level,
   lighter,
   listed,
-  missing,
   noteWords,
   R,
   rowsOf,
@@ -62,7 +61,6 @@ export type Row = {
   name: string;
   strong: boolean;
   dots: Dot[];
-  /** Said in place of a dot where the cell is blank. */ blank?: string;
   note?: { text: string; v: number };
 };
 type Sheet = {
@@ -393,7 +391,6 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
         0,
         side ? c - tall / 2 : y,
       );
-    if (s.words && r.blank) s.write("marks", [{ text: r.blank, tone: "muted" }], edge, c - tag * 0.62);
     y =
       c +
       (side
@@ -733,7 +730,7 @@ export function names(s: Scene, g: Graph) {
             strong: false,
             dots: V[i] === null ? [] : [{ v: V[i]!, side: 1, label: { text: "", size: s.tag, weight: "r" } }],
           };
-        if (V[i] === null) return { name: shown[at]!, strong: hot.has(i), dots: [], blank: `No ${missing(c.unit, axis)}` };
+        if (V[i] === null) return { name: shown[at]!, strong: hot.has(i), dots: [] };
         const big = large.has(i);
         return {
           name: shown[at]!,
@@ -1104,7 +1101,7 @@ export function pair(s: Scene, g: Graph) {
         strong = hot.has(i) || i === AVG,
         la1 = () => ({ ...label(i, an, bigA(i)), ...foot(i, "a") }),
         lb = () => ({ ...label(i, bn, bigB(i)), ...foot(i, "b") });
-      if (a === null && b === null) return { name, strong, dots: [], blank: `No ${missing(u, axis)}s` };
+      if (a === null && b === null) return { name, strong, dots: [] };
       const dots: Dot[] =
         a === null
           ? [{ v: b, side: 1, label: lb() }]
@@ -1161,14 +1158,6 @@ export function pair(s: Scene, g: Graph) {
         ? []
         : [{ i, t: T.tight.has(k), a: a === null ? null : ([x(a), mid[k]!] as Pt), b: b === null ? null : ([x(b), mid[k]!] as Pt) }];
     });
-  for (const [col, V, W, name] of [
-    [an, A, B, wa],
-    [bn, B, A, wb],
-  ] as const) {
-    const gone = rows.filter((i) => V[i] === null && W[i] !== null);
-    void col;
-    if (gone.length && s.words) s.said.push(`No ${name} ${missing(u, axis)} for ${listed(gone.map(called))}`);
-  }
   const under1 = own ? whole(s, F, own, mid) : cutFoot(s, F, u);
   if (!own) for (const y of mid) level(s, "ground", y, F.left - rad, F.right + rad, "gx-grid");
   // From the edge of one dot to the edge of the other, so neither has a line across it.
@@ -1571,7 +1560,6 @@ export function sides(s: Scene, g: Graph) {
         0,
         beside ? (s.tall ? from + (pitch - nameH) / 2 : from + (tall - nameH) / 2) : y,
       );
-    if (!l.length && s.words) s.write("marks", [{ text: `No ${missing(u, axis)}s`, tone: "muted" }], left0, from + tall / 2 - tag * 0.62);
     l.forEach((q, j) => {
       const c = y1 + j * apart,
         px = x(q.v),
@@ -1680,10 +1668,6 @@ export function sides(s: Scene, g: Graph) {
           );
   spotsAt.push(...fine);
   spotsAt.sort((a, b) => a.p[1] - b.p[1]);
-  for (const q of [one, two]) {
-    const gone = rows.filter((i) => val(q, i) === null && val(q === one ? two : one, i) !== null);
-    if (gone.length && s.words) s.said.push(`No ${q.w} ${missing(u, axis)} for ${listed(gone.map(called))}`);
-  }
   s.h = s.tall ? Math.max(s.tall, y) : Math.max(s.h, y - 6);
   if (words && !done && !s.tall) under(s, words);
   s.list = { rows: list.filter((i) => i >= 0), dark: strong };

@@ -367,10 +367,10 @@ for (const [n, files] of [
   ];
   const { paper } = await planOf(slope),
     d = graphOf(paper.m, paper, "sorry");
-  sound("code's own choice", d);
+  sound("no answer to draw", d);
   is(
-    "an answer nobody can use gives way to code's own choice",
-    d.show !== "none" && d.misses.some((m) => m.id === "code") && printed(d[d.show as "every"]).includes(avg("Rough")),
+    "an answer nobody can use draws nothing, and the person is asked",
+    d.show === "none" && d.questions.length > 0,
     `${d.show} ${JSON.stringify(d.misses)}`,
   );
   const own = graphOf(

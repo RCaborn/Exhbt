@@ -515,11 +515,6 @@ export function fronted(name: string, note: string): string {
   return `${name}${/[:.]\s/.test(note) ? "." : ":"} ${/[:.]\s/.test(note) || !soft(note) ? note : note.charAt(0).toLowerCase() + note.slice(1)}`;
 }
 
-/** What a blank cell is missing: a reading where something was measured, a figure where it was counted or worked out. The unit is the column's own, or the one its name ends with ("Nitrate, mg/l as N"). */
-const MEASURED =
-  /^(?:°[CF]?|[µumcdkMG]?(?:m|g|l|s|A|V|W|N|J|Pa|Hz|T|F|H|Wh|eV)|min|h|hrs?|hours?|secs?|seconds?|minutes?|mins|mmHg|dB|ohms?|Ω|lux|pH|ppm|ppb|knots?|mph|rpm|bpm|kcal|N\/mm²|mol)(?=$|[\s\/²³·⁻])/;
-export const missing = (u?: string, name = "") =>
-  MEASURED.test((u ?? "").trim()) || MEASURED.test((/(?:,\s*|\()([^,()]+)\)?$/.exec(name)?.[1] ?? "").trim()) ? "reading" : "figure";
 const FULL: Record<string, string> = book({
   jan: "January",
   feb: "February",

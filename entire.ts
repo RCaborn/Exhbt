@@ -20,8 +20,7 @@ import { written } from "./written";
 export type Entire = {
   p: Copied;
   b: Behind | null;
-  /** The names of the rows that were added, and of the cells that were filled. */ added: string[];
-  filled: string[];
+  /** The names of the rows that were added. */ added: string[];
 };
 /** The most rows a list of names may hold. */
 export const MOST = 16;
@@ -212,7 +211,6 @@ function workedOut(p: Copied, b: Behind, paper: Paper, m: Material): Entire | nu
     got = apart(split, plan, m);
   if (!got) return null;
   const added: string[] = [],
-    filled: string[] = [],
     /* One reading alone is no average to stand beside averages of many. */ thin =
       (b.stat === "mean" || b.stat === "median") && got.cells.every((c) => !plan.rows[c.i]!.cells[c.j] || c.rows.length > 1),
     cells = new Map(got.cells.map((c) => [`${c.i}|${c.j}`, c])),
@@ -223,9 +221,9 @@ function workedOut(p: Copied, b: Behind, paper: Paper, m: Material): Entire | nu
             c = cells.get(`${i}|${j}`);
           /* "About 2.6" in the write-up, and the file comes to 2.6: nothing about it is rough. */ if (had)
             return had.bound === "~" && c && had.dp > 0 && same(c.v, had) ? exact(had) : had;
-          if (!c || !c.rows.length || (thin && !mine && c.rows.length < 2) || !Number.isFinite(c.v)) return null;
+          // A gap in a copied row stays a gap: only a row nobody copied is worked out.
+          if (mine || !c || !c.rows.length || (thin && c.rows.length < 2) || !Number.isFinite(c.v)) return null;
           const v = Number(c.v.toFixed(d));
-          if (mine) filled.push(p.across[j]?.name ?? r.name);
           return { v, dp: d, text: unitText(v.toFixed(d), shown, p) };
         });
       if (!mine) {
@@ -242,9 +240,9 @@ function workedOut(p: Copied, b: Behind, paper: Paper, m: Material): Entire | nu
     })
   )
     return null;
-  if (!added.length && !filled.length) return null;
+  if (!added.length) return null;
   const by = names ? { ...split, rows: w!.split(levels!.filter((_, i) => rows.some((r) => r.name === names[i]))) } : split;
-  return { p: { ...p, rows }, b: by, added, filled };
+  return { p: { ...p, rows }, b: by, added };
 }
 const exact = ({ bound, ...c }: Cell): Cell => {
   void bound;
@@ -289,7 +287,6 @@ function asWritten(p: Copied, paper: Paper): Entire | null {
     p: { ...rest, rows: order.map((i) => rows[i]!), ...(left.length ? { others: left } : {}), leftOut: without(p.leftOut, named) },
     b: null,
     added: more.map((o) => cap(o.name)),
-    filled: [],
   };
 }
 /** "Rows not shown: Elm Grove, Oak Lane", less the ones that are shown now. */

@@ -483,7 +483,7 @@ async function pairs(
   is("significant figures stay", plainly("Read to three significant figures") === "Read to three significant figures");
   is("and so does a significant building", plainly("The most significant building in town") === "The most significant building in town");
 }
-/* ---------------- why a reading is missing stands beside the words that say it is ---------------- */
+/* ---------------- a blank is a break in the line and no words (ASKED.md, rule 2); a note on one has no point to stand beside ---------------- */
 {
   const g = async (text: string, at: string) =>
     words(
@@ -499,8 +499,8 @@ async function pairs(
       ),
     );
   is(
-    "the reason ends the line",
-    /No figure for Mothers in November: page torn, unreadable\./.test(await g("Page torn, unreadable", "Nov")),
+    "a blank is a break in the line, and no words of ours stand for it",
+    !/No figure/.test(await g("Page torn, unreadable", "Nov")),
     await g("Page torn, unreadable", "Nov"),
   );
   is("a reason with a number of its own is left out", !/page 41/.test(await g("page 41 torn", "Nov")));

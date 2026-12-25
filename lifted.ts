@@ -34,7 +34,7 @@ const content = (s: string): string[] =>
     .map((w) => w.w.slice(0, 5));
 /** "0.4 seconds (95% CI -0.3 to 1.1)": a difference, its unit and the two ends of the range it could be. */
 const RANGE =
-    /(?:\d(?:\s?(%)|\s([a-z]{1,12}))?\s*)?[([]\s*(?:the )?(?:9\d ?% )?(?:CI|confidence interval|interval)[:,=]?\s*(?:was |is |from |of )?\[?([-\u2212+]?\d[\d.]*)\s*(?:to|,|;|\u2013)\s*([-\u2212+]?\d[\d.]*)\]?\s*[)\]]/gi,
+    /(?:\d(?:\s?(%)|\s([a-z]{1,12}))?\s*)?[([]\s*(?:the )?(?:(?:9\d ?% )?(?:CI|confidence interval|interval)|9\d ?% (?:range|limits))[:,=]?\s*(?:was |is |from |of )?\[?([-\u2212+]?\d[\d.]*)\s*(?:to|,|;|\u2013)\s*([-\u2212+]?\d[\d.]*)\]?\s*[)\]]/gi,
   num = (s: string): number => Number(s.replace("\u2212", "-"));
 const P_VALUE = /\bp(?:[ -]?values?)?\s*(?:[<>=\u2264\u2265]|was|of)\s*\.?\d/i;
 /** 0.238 is read as 0.24. Under a tenth the third place is what says on which side of the usual line it falls. */
@@ -97,7 +97,7 @@ function clause(tested: string, title: string, about: About): { rest: string; ow
   };
 }
 /** What the graph is of, to tell the title's own gap from another: "honey against beer could be chance" is no doubt about banana. */
-function aboutOf(g: Checked): About {
+export function aboutOf(g: Checked): About {
   const r = g.recipe,
     y = r.y[0] ?? "",
     by = r.by ?? (r.small || r.form === "shares" ? r.x : undefined),
@@ -123,9 +123,7 @@ export function lifted<T extends Checked>(g: T, sentences: Sentence[]): T {
   // A title that says there is nothing in it needs no doubt of code's own, but the student's words about the test are still theirs.
   const plain =
       !own || onlyDoubt(own, title, false, scale) || /\b(?:the|this|a) (?:gap|difference|change|result|effect) (?:could|may|might)\b/i.test(own),
-    says = plain
-      ? CAUTION
-      : `${own.charAt(0).toUpperCase()}${own.slice(1)}${/* "The error bars overlap" tells most people nothing. */ /\b(?:chance|luck|fluke|coincidence|random\w*)\b/i.test(own) ? "" : `, so ${CAUTION.charAt(0).toLowerCase()}${CAUTION.slice(1)}`}`,
+    says = plain ? CAUTION : `${own.charAt(0).toUpperCase()}${own.slice(1)}`,
     { p, range, untested } = chanceOf(`${title} ${scale} ${Object.values(r.names).join(" ")} ${own}`, sentences),
     low = says.charAt(0).toLowerCase() + says.slice(1);
   // "Did not clearly change" has said it already, so without a number of its own the line would only say it again.

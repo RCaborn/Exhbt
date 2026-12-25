@@ -58,6 +58,8 @@ function sharesIn(w0: Wide, m: Material): Shares | null {
     pct = (k: number, j: number) => (100 * (w.Y[k]![j] ?? 0)) / all[j]!;
   // Amounts are only cut up as a whole where the write-up did it, and where its own shares come back.
   if (!direct) {
+    // Where the parts make up 100 an empty cell can only be nothing. Among amounts nobody knows what it was.
+    if (w.Y.flat().includes(null)) return null;
     if (!m.sentences.some((q) => /\b(?:shares?|per ?cent(?:age)?s?|proportions?|mix|make-?up|composition)\b|\d\s?%/i.test(q.text))) return null;
     const P = pctIn(m),
       at = [0, w.steps.length - 1],
@@ -213,8 +215,7 @@ export const parts: Kin = {
       cells = w.whos.flatMap((n, k) => w.Y[k]!.flatMap((v, j) => (v === null ? [] : [{ n, j, v }]))),
       [one, many] = nounsOf(told, w.who),
       dp = Math.min(3, w.dp),
-      unit = w.unit ?? unitOver(t),
-      blanks = w.Y.flat().filter((v) => v === null).length;
+      unit = w.unit ?? unitOver(t);
     return finish(
       f,
       {
@@ -250,7 +251,6 @@ export const parts: Kin = {
         notes: [
           ...(q.direct ? [] : [`Each share is the amount divided by everything in that ${low(w.step || "year")}.`]),
           ...(q.cut.length ? [`${list(q.cut)} ${q.cut.length === 1 ? "is" : "are"} left out, because not every ${one} was counted then.`] : []),
-          ...(blanks ? [`${count(blanks, "empty cell is", "empty cells are")} drawn as nothing.`] : []),
         ],
       },
       sum ? { ...told, strong: [] } : told,

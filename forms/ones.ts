@@ -15,7 +15,7 @@ const ODD: Record<string, string> = {
   feet: "foot",
   teeth: "tooth",
 };
-const singular = (w: string): string =>
+export const singularOf = (w: string): string =>
   ODD[w] ??
   (/(?:ss|us|is|series|species|news|less|does|sales|premises)$/.test(w) || !/s$/.test(w) || w.length < 4
     ? w
@@ -28,7 +28,7 @@ function things(g: Graph): Set<string> {
   if (had) return had;
   const said = [...Object.values(g.r.names), ...Object.values(g.r.set ?? {}).flat(), ...g.data.cols.flatMap((c) => c.levels ?? [])],
     out = new Set<string>();
-  for (const t of said) if (typeof t === "string") for (const w of t.toLowerCase().match(/[a-z]+/g) ?? []) if (singular(w) !== w) out.add(w);
+  for (const t of said) if (typeof t === "string") for (const w of t.toLowerCase().match(/[a-z]+/g) ?? []) if (singularOf(w) !== w) out.add(w);
   HAD.set(g.r, out);
   return out;
 }
@@ -50,7 +50,7 @@ export function oneOf1(g: Graph, text: string): string {
         "gm",
       )),
     );
-  return text.replace(by, (_, before: string, mid: string, word: string, be?: string) => `${before}1 ${mid}${singular(word)}${be ? BE[be] : ""}`);
+  return text.replace(by, (_, before: string, mid: string, word: string, be?: string) => `${before}1 ${mid}${singularOf(word)}${be ? BE[be] : ""}`);
 }
 /** What a mark says when it is pressed, one of a thing said as one. */
 export const read1 = <R extends { title: string; rows: { text: string }[] }>(g: Graph, r: R): R => ({

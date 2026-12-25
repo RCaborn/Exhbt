@@ -308,10 +308,6 @@ export const tracks: Kind = {
       notes.push(
         `The averages of ${low(wordsFor(y.col))} count the reading of ${[...y.out].map((i) => number(y.V[i]!, y.col.dp)).join(" and ")} that isn't drawn, as the write-up's do`,
       );
-    for (const y of ys) {
-      const n = y.V.filter((v) => v === null).length;
-      if (n) notes.push(`${n === 1 ? "One place has" : `${number(n, 0)} places have`} no reading of ${low(wordsFor(y.col))} in the file`);
-    }
     const data = { rows: rows.length, cols: [column("x", X, x.dp, clockUnit(x)), ...ys.map((y) => column(y.part, y.V, y.col.dp, y.col.unit))] },
       names: Record<string, string> = {
         x: x.unit || !clockUnit(x) ? cap(wordsFor(x)) : "Time",

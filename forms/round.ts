@@ -8,7 +8,6 @@ import {
   has,
   kept,
   LEAD,
-  list,
   low,
   made,
   number,
@@ -213,7 +212,6 @@ function build(f: Found, told: Told, t: Table, m: Material) {
         }))
       : f.vs.flatMap((c, k) => rows.map((i) => ({ a: f.angle.num![i]!, v: has(c, i) ? c.num![i]! : null, k: names[k]! }))),
     fronted = dB && cells.some((c) => c.a === 0 && c.v !== null),
-    lost = cells.filter((c) => c.v === null),
     many = f.by ? new Set(cells.map((c) => c.k)).size > 1 : f.vs.length > 1;
   const measure = squash((told.measure || "").split(/[,;(]/)[0]!) || (dB ? "Level" : cap(low(f.vs[0]!.say ?? plainName(headOf(f.vs[0]!)))));
   return finish(
@@ -265,14 +263,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
         ...(BACK.test(text) && /\b(?:front|facing|on-?axis|forwards?)\b/i.test(text) ? { front: true } : {}),
         ...(dB ? { u: "dB" } : u0 ? { u: u0 } : {}),
       },
-      notes: [
-        ...(fronted ? [`Each line starts from its own reading at 0\u00b0, so 0 dB is as loud as from the front.`] : []),
-        ...(lost.length && lost.length < 6
-          ? [
-              `There is no reading at ${list(lost.map((c) => `${number(c.a, 0)}\u00b0${c.k && many ? ` for ${c.k}` : ""}`))}, so the line stops either side of it.`,
-            ]
-          : []),
-      ],
+      notes: [...(fronted ? [`Each line starts from its own reading at 0\u00b0, so 0 dB is as loud as from the front.`] : [])],
     },
     { ...told, rowIs: "reading", rowsAre: "readings" },
     text,

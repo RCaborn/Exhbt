@@ -91,8 +91,8 @@ for (const [n, f] of Object.entries({
 }))
   is(`the code may be written ${n}`, form(run(view(f))) === "ranges");
 is(
-  "a code that was never offered names nothing, so the picture that bears the title out is drawn",
-  isOffer("O7") && !named({ form: "O7", table: "" }, paper.offers!).length && form(run(view({ form: "O7" }))) === "ranges",
+  "a code that was never offered names nothing, and nothing is drawn in its place",
+  isOffer("O7") && !named({ form: "O7", table: "" }, paper.offers!).length && run(view({ form: "O7" })).show === "none",
 );
 is(
   "and none is under a title that no picture bears out",
@@ -137,10 +137,7 @@ is(
   form(run({ ...taken, file: { table: "O1", form: "", x: "", y: [], by: "" } })) === "ranges" && form(run({ ...taken, file: "O1" })) === "ranges",
 );
 const blank = { table: "", form: "", x: "", y: [], by: "" };
-is(
-  "taken and not named, the one that bears the title out is drawn",
-  form(run({ ...taken, file: blank })) === "ranges" && title(run({ ...taken, file: blank })) === plan.title,
-);
+is("taken and not named, nothing is chosen for it", run({ ...taken, file: blank }).show === "none");
 const made = {
     ...plan,
     file: blank,
@@ -152,8 +149,8 @@ const made = {
   },
   saved = run(made);
 is(
-  "numbers from nowhere are not drawn, and the picture of the file is",
-  form(saved) === "ranges" && title(saved) === plan.title && !saved.questions.length,
+  "numbers from nowhere are not drawn, and neither is a picture nobody asked for",
+  saved.show === "none" && saved.questions.length > 0,
   `${form(saved)}: ${title(saved)} | ${saved.questions.join(" | ")}`,
 );
 const stray = run({ ...made, title: "Pottery classes sold out by Tuesday", finding: "Pottery classes sold out." });

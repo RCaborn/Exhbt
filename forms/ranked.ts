@@ -54,6 +54,7 @@ type Rank = {
   every: Row[];
   all: number;
   several: boolean;
+  /** More are drawn than there are cases, so some case is in more than one row. */ both: boolean;
   few: number;
   /** Whether the title is about those few. */ sum: boolean;
   lead: Set<number>;
@@ -103,7 +104,18 @@ function rank(g: Graph): Rank {
   // "Eleven categories had fewer than ten each" is about the short end of the list.
   const under = Number(/^under:(\d+)$/.exec(keys.find((k) => k.startsWith("under:")) ?? "")?.[1] ?? 0),
     low1 = under && !named.length && !sum ? rows.filter((q) => q.n < under).map((q) => q.k) : [];
-  return { rows, foot, every, all, several, few, sum, lead: low1.length ? new Set(low1) : lead, raw };
+  return {
+    rows,
+    foot,
+    every,
+    all,
+    several,
+    both: several && every.reduce((a, q) => a + q.n, 0) > all,
+    few,
+    sum,
+    lead: low1.length ? new Set(low1) : lead,
+    raw,
+  };
 }
 const top = (q: Rank, k: number): number => q.rows.slice(0, k).reduce((a, r) => a + r.n, 0),
   pct = (n: number, all: number): number => (all ? (100 * n) / all : 0),
@@ -523,7 +535,7 @@ function draw(s: Scene, g: Graph): void {
   s.h = foot + 2;
   if (per > 1) under(s, `Each row is rounded to the nearest ${number(per)}, and one with fewer still has its dot.`, true);
   if (rest.length) under(s, `Each of the ${rest.length} more is a block of its own, the largest first.`, true);
-  if (q.several) under(s, `One ${of(g, 1)} can have several, so the rows add up to more than ${number(q.all)}.`, true);
+  if (q.both) under(s, `One ${of(g, 1)} can have several, so the rows add up to more than ${number(q.all)}.`, true);
   if (q.foot.length) under(s, `${cap(q.foot.map((r) => inside(r.name)).join(" and "))} ${q.foot.length > 1 ? "aren't" : "isn't"} ranked.`, true);
   answers(s, ranked, g, marks, hot);
 }
@@ -638,9 +650,9 @@ export const ranked: Form = {
     if (q.several)
       return wholeOf(q, per)
         ? brief
-          ? `Each row is all ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}. ${cap(article(of(g, 1)))} can have several.`
-          : `Every row is the same ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}. Coloured dots have it, and one can have several.`
-        : `${cap(dot.replace(/ each$/, ""))} for each of ${number(q.all)} ${many}. One can have several.`;
+          ? `Each row is all ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}.${q.both ? ` ${cap(article(of(g, 1)))} can have several.` : ""}`
+          : `Every row is the same ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}. Coloured dots have it${q.both ? ", and one can have several" : ""}.`
+        : `${cap(dot.replace(/ each$/, ""))} for each of ${number(q.all)} ${many}.${q.both ? " One can have several." : ""}`;
     return brief
       ? `${number(q.all)} ${many}, ${dot}.`
       : `${number(q.all)} ${many}, ${dot}${q.few ? ". The line on the right adds them up" : ", the most at the top"}.`;

@@ -1,4 +1,4 @@
-import { kept, low, squash } from "./kit";
+import { kept, low, plural, squash } from "./kit";
 import { inWords, stepOrder, UNSAID } from "./step-order";
 import type { Col } from "../table";
 import type { Material, Table } from "./types";
@@ -74,7 +74,7 @@ function thingOf(t: Table, text: string, n: number): string {
   const w = m?.[2]?.toLowerCase() ?? "";
   if (/^(?:people|children|men|women|staff)$/.test(w)) return w;
   if (w) return w.replace(/s?$/, "s");
-  return /^(?:row|name|id|no|number)$/i.test(t.rowName) || !/^[a-z]{3,}$/i.test(t.rowName) ? "answers" : `${low(t.rowName)}s`;
+  return /^(?:row|name|id|no|number)$/i.test(t.rowName) || !/^[a-z]{3,}$/i.test(t.rowName) ? "answers" : plural(low(t.rowName), 2);
 }
 const sentenceAt = (text: string, at: number): string => {
     const a = Math.max(text.lastIndexOf(". ", at), text.lastIndexOf("\n", at)),

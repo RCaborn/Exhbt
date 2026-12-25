@@ -149,7 +149,7 @@ const pots = (over: any, n = 20): Checked =>
       [
         file(
           "report.md",
-          `# Thank-yous on the bill\n\n${o.more ?? "Every table paid once."} The average tip was 8% higher with a thank-you on the bill.\n\n| Bill | Average tip, \u00a3 |\n|---|---|\n| Plain bill | 2.25 |\n| Thank-you written | 2.43 |\n\n${o.title}. ${o.tested}.${o.note ? ` ${o.note}.` : ""}\n`,
+          `# Thank-yous on the bill\n\n${o.more ?? "Every table paid once. A gap this size could be chance."} The average tip was 8% higher with a thank-you on the bill.\n\n| Bill | Average tip, \u00a3 |\n|---|---|\n| Plain bill | 2.25 |\n| Thank-you written | 2.43 |\n\n${o.title}. ${o.tested}.${o.note ? ` ${o.note}.` : ""}\n`,
         ),
         ...(o.file === false ? [] : [file("tips.csv", `Table,Bill,Tip (\u00a3)\n${rows.join("\n")}\n`)]),
       ],
@@ -1545,7 +1545,8 @@ const pots = (over: any, n = 20): Checked =>
     );
     for (const [what, g, one] of [
       ["a page with room for half that line", tight, "readings"],
-      ["a line about the test that wants the room", asked, "dips"],
+      // "Three dips at each depth" never says that there were thirty, so they are readings (ASKED.md, B2).
+      ["a line about the test that wants the room", asked, "readings"],
       ["a page that is full with it", full, "readings"],
     ] as const) {
       const own = (t: string) => t.replace("readings", one);

@@ -130,7 +130,7 @@ for (const [n, c] of Object.entries(CASES)) {
     );
   is(
     "the lengths by themselves aren't drawn under a title about what they held",
-    g.every((q) => !leaves(q, m).length) && d.misses.some((x) => /the title names 35 and 50/.test(x.what)),
+    !g.length && d.questions.length > 0,
     d.misses.map((x) => x.what).join(" | "),
   );
 }

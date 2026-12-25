@@ -208,7 +208,7 @@ function loud(g: Graph, l: Lot): { big: string; words: string; more?: string } |
       clock = /^(?:hour|minute|day|week)s?$/i.test(as);
     return {
       big: say(Math.abs(w), dpOf(g, l, "per", w), v),
-      words: `${w < 0 ? "lower" : "higher"} for every ${clock ? `extra ${as.toLowerCase()}` : `${n === 1 ? "" : `${number(n, 0)} `}${n === 1 && !u ? "one" : u === "%" ? "points" : (u ?? "")}${n === 1 && u && u !== "%" ? "" : " more"}`.trim()}${u === "%" ? ` ${xWord(g)}` : ""}`,
+      words: `${w < 0 ? "lower" : "higher"} for every ${clock ? `extra ${as.toLowerCase()}` : `${n === 1 ? "" : `${number(n, 0)} `}${n === 1 && !u ? "one" : u === "%" ? "points" : (u ?? "")}${n === 1 && u && u !== "%" ? "" : " more"}`.trim()}${u === "%" ? ` ${xWord(g)}` : /* No unit is known, so it says one more of what. */ u || clock ? "" : ` of ${xWord(g)}`}`,
       ...(more ? { more } : {}),
     };
   }
@@ -1036,7 +1036,6 @@ export const fitted: Kind = {
       far = set(g, "far", 0),
       head = `${number(n, 0)}${far ? ` of ${number(n + far + L.reduce((k, l) => k + l.off.length, 0), 0)}` : ""} ${low(rows)}, one dot each`;
     if (fam === "filt") return brief ? "Dots are measured, the line is calculated." : `${head}. The line is what the design should do.`;
-    const line = many ? "The lines are the project\u2019s own fits" : "The line is the project\u2019s own fit";
     if (fam === "arr" && brief && L[0]) {
       const v = tenMore(g, L[0]);
       if (v)
@@ -1048,31 +1047,25 @@ export const fitted: Kind = {
             .join(" ") || "amount"
         } for every 10 \u00b0C.`;
     }
-    if (brief)
-      return far
-        ? `${head.replace(/, one dot each$/, "")} and the fitted line.`
-        : many
-          ? `${head.replace(/, one dot each$/, "")} and the fitted lines.`
-          : `${head}, and the fitted line.`;
-    if (fam === "arr" && L[0]) {
-      const v = tenMore(g, L[0]);
-      if (v)
-        return `${head}. ${line}: each 10 \u00b0C warmer gives ${number(v, 1)} times the ${
-          yWord(g)
-            .split(" ")
-            .slice(0, 3)
-            .filter((q) => /^\p{L}{3}/u.test(q))
-            .join(" ") || "amount"
-        }.`;
-    }
-    return `${head}. ${line}.`;
+    // The line is worked out here, from these very dots, so that is all that is said of it.
+    const all = `${far ? head.replace(/, one dot each$/, "") : head}${far ? " and" : ", and"} ${many ? "fitted lines" : "a fitted line"}.`;
+    const ten = !brief && fam === "arr" && L[0] ? tenMore(g, L[0]) : null;
+    if (ten)
+      return `${all} Each 10 \u00b0C warmer gives ${number(ten, 1)} times the ${
+        yWord(g)
+          .split(" ")
+          .slice(0, 3)
+          .filter((q) => /^\p{L}{3}/u.test(q))
+          .join(" ") || "amount"
+      }.`;
+    return all;
   },
   speak(g) {
     const L = lotsOf(g).filter((l) => l.c);
     return `${cap(g.name("y"))} along ${low(g.name("x"))}, ${number(
       L.reduce((n, l) => n + l.on.length, 0),
       0,
-    )} ${low(g.name("rows"))}${famOf(g) === "filt" ? " beside the calculated curve" : " with the curve the project fitted"}. ${L.map((l) => {
+    )} ${low(g.name("rows"))}${famOf(g) === "filt" ? " beside the calculated curve" : " with a fitted curve"}. ${L.map((l) => {
       const q = loud(g, l);
       return q
         ? `${several(g) ? `${l.name}: ` : ""}${q.big} ${q.words}${q.more ? `, ${q.more}` : ""}${valueOf(g, l, "top") !== null && famOf(g) === "sat" ? `, top ${yWord(g)} ${print(g, l, "top", uy(g))}` : ""}.`

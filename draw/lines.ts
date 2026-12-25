@@ -11,8 +11,6 @@ import {
   fronted,
   held,
   lighter,
-  listed,
-  missing,
   noteWords,
   path,
   R,
@@ -631,10 +629,9 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
         alone && behind
           ? Math.min(sideways * 0.46, Math.max(11, ...[...spread1.values()].flat().map((q) => Math.abs(q) + fine + 3.5)))
           : Math.min(11, sideways * 0.24);
-      // The stretches each line is drawn in: a blank step ends one. Over a time that no step covers, "1600\u201343" and then "1660\u201399", it is dashed.
+      // The stretches each line is drawn in: a blank step ends one, and so does a time that no step covers, "1600\u201343" and then "1660\u201399". The break says it all: no words go with it.
       const stretches = lines.map((l) => {
-        const out: Pt[][] = [],
-          over: Pt[][] = [];
+        const out: Pt[][] = [];
         let open: Pt[] = [],
           was = 0;
         for (const q of l.at) {
@@ -645,7 +642,6 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
             const p: Pt = [x(q.x), y(q.v)],
               j = steps.indexOf(q.x);
             if (open.length && lapses.some((h) => was <= h.after && j > h.after)) {
-              over.push([open.at(-1)!, p]);
               out.push(open);
               open = [];
             }
@@ -654,12 +650,10 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
           }
         }
         if (open.length) out.push(open);
-        return { k: l.k, runs: out, over };
+        return { k: l.k, runs: out };
       });
       const flats = levels.filter((v) => v >= Math.min(geo.lo, geo.hi) - 1e-9 && v <= Math.max(geo.lo, geo.hi) + 1e-9).map(y),
-        joins = stretches.flatMap((q) =>
-          [...q.runs, ...q.over].flatMap((p) => p.slice(1).map((b, j) => [p[j]!, b, shade(q.k) === "quiet"] as [Pt, Pt, boolean])),
-        );
+        joins = stretches.flatMap((q) => q.runs.flatMap((p) => p.slice(1).map((b, j) => [p[j]!, b, shade(q.k) === "quiet"] as [Pt, Pt, boolean])));
 
       const strong1 = (q: { i: number }) => spot.has(q.i) && !(printed && apart && q.i === noteRow && !whole && !named1.length),
         /* A first number in the size of the names, weighed as the last one is. */ start = (q: (typeof pts)[number]): Line =>
@@ -875,7 +869,6 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
             .join("");
         if (d && alone) s.behind("guides", d, "gx-run gx-ink");
         else if (d) s.line(layer, d, `gx-run gx-s-${sh}`);
-        if (l.over.length) s.line(alone ? "guides" : layer, l.over.map(path).join(""), `gx-run gx-gap ${alone ? "gx-ink" : `gx-s-${sh}`}`);
         // One line among its own readings is ink. Two or more keep their shades and a larger mark.
         // Each average lies behind its own readings and reaches out past them at both sides. The ones behind the strong dots come with them.
         if (alone) {
@@ -1307,9 +1300,6 @@ export function run(s: Scene, g: Graph, behind?: Behind) {
         else under(s, fronted(noteAt && many ? lineOf(noteAt.i).name : "", printed1));
       }
       if (across === null && r.guide?.axis === "x" && g.limit()) under(s, g.limit());
-      const lost = [...gaps(every, steps, lab, y0.unit, title), ...lapsed(lapses, `${g.words(r.title)} ${g.words(r.note)}`, missing(y0.unit, title))];
-      // One line says what is missing, and the write-up says why.
-      for (const t of lost) s.said.push(r.gap && lost.length === 1 ? `${t}: ${r.gap.charAt(0).toLowerCase()}${r.gap.slice(1)}` : t);
       hits();
       return true;
     };
@@ -1731,51 +1721,6 @@ function stepsSaid(title: string, lab: Labels, steps: number[], name: string, u?
     );
   });
 }
-/** What the blank steps are, in the write-up's own words: "No readings in February". */
-function gaps(lines: Ln[], steps: number[], lab: Labels, u: string | undefined, name: string): string[] {
-  const word = missing(u, name),
-    gone = lines.map((l) => ({
-      name: l.name,
-      x: l.at.filter((q) => q.v === null && !l.at.some((p) => p.x === q.x && p.v !== null)).map((q) => q.x),
-      all: l.at.every((q) => q.v === null),
-    })),
-    whole = steps.filter((x) => lines.every((l) => l.at.some((q) => q.x === x && q.v === null) && !l.at.some((q) => q.x === x && q.v !== null))),
-    join = (xs: number[]) => {
-      const t = xs.map(lab.say),
-        pre = /^(in|on|at|for) (?:(?:week|day|month|year|term|session|lesson|round) )?/.exec(t[0]!)?.[0] ?? "";
-      return listed(t.map((v, i) => (i && pre && v.startsWith(pre) ? v.slice(pre.length) : v)));
-    };
-  const out: string[] = [];
-  if (whole.length) out.push(`No ${word}s ${join(whole)}`);
-  // "No figure for Mothers or Under fives on 25 Nov 1939", and not the same words twice.
-  const same = new Map<string, { names: string[]; rest: number[]; all: boolean }>();
-  for (const l of gone) {
-    const rest = l.x.filter((x) => !whole.includes(x)),
-      id = `${l.all}|${rest.join("|")}`;
-    if (rest.length) (same.get(id) ?? same.set(id, { names: [], rest, all: l.all }).get(id)!).names.push(l.name);
-  }
-  for (const { names, rest, all } of same.values()) {
-    const who = names.filter(Boolean),
-      of = who.length > 3 ? ` for ${who.length} of the lines` : who.length ? ` for ${listed(who).replace(/ and (?=[^,]*$)/, " or ")}` : "";
-    out.push(all ? `No ${word}s${of}` : `No ${rest.length > 1 ? `${word}s` : word}${of} ${join(rest)}`);
-  }
-  return out.length > 4 ? [...out.slice(0, 3), `${out.length - 3} more lines have a ${word} missing`] : out;
-}
-/** The times that no step covers, said once, unless the title or the note has it already: "No figures between 1643 and 1660". */
-function lapsed(at: ReturnType<typeof holes>["list"], words: string, word: string): string[] {
-  const l = at.filter((h) => {
-    const [a, b] = [h.from, h.to].map((t) => Number(/\d{4}/.exec(t)?.[0]));
-    return !(
-      /\b(?:gap|missing|nothing|no|not|lost|torn|blank|unrecorded)\b/i.test(words) &&
-      (words.match(/\b\d{4}\b/g) ?? []).some((t) => a! <= Number(t) && Number(t) <= b!)
-    );
-  });
-  return !l.length
-    ? []
-    : l.length > 2
-      ? [`No ${word}s where a line is dashed`]
-      : [`No ${word}s ${l.map((h) => `between ${h.from} and ${h.to}`).join(", or ")}`];
-}
 /** Every name's own code, "R1" of "R1 Spring head", when each has one and no two are the same. */
 /** Names beside the lines, at most. */
 export const NAMED = 6;
@@ -2062,25 +2007,6 @@ export function points(s: Scene, g: Graph) {
   for (const v of stand.map(x)) upright(s, "guides", v, sign1 ? (sign1.over ? stripY + sign1.h + 2 : stripY + 3) : top, foot, "gx-guide");
   s.h = Math.max(s.h, end + 2);
   if (!said) under(s, fronted(noteAt >= 0 ? name(noteAt) : "", words));
-  const blanks = Array.from({ length: g.n }, (_, i) => i).filter(
-    (i) => (X[i] === null) !== (Y[i] === null) || (X[i] === null && Y[i] === null && name(i)),
-  );
-  if (blanks.length && s.words && blanks.every((i) => name(i))) {
-    const sayFor = (n: string, u: string | undefined, is: number[]) => {
-      if (is.length) s.said.push(`No ${short(g.name(n)).toLowerCase()} for ${listed(is.map(name))}`);
-      void u;
-    };
-    sayFor(
-      yn,
-      yc.unit,
-      blanks.filter((i) => Y[i] === null),
-    );
-    sayFor(
-      xn,
-      xc.unit,
-      blanks.filter((i) => X[i] === null && Y[i] !== null),
-    );
-  }
   s.hits = {
     x: P.map((p) => p[0]),
     y: P.map((p) => p[1]),

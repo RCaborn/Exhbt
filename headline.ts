@@ -413,7 +413,7 @@ export function spotOf(p: Copied): Spot | null {
   const end = row.findLastIndex(Boolean);
   return end < 0 ? null : { i, j: end };
 }
-type Said = { text?: string; miss?: string; /** It is about a reading that isn't there, and says why. */ gap?: string };
+type Said = { text?: string; miss?: string };
 /** The note with its numbers tied, when it is true of its point. */
 export function noted(p: Copied, slots: Slots, others: string[], paper?: Paper, seen?: Seen): Said {
   if (!p.note?.text) return {};
@@ -441,10 +441,7 @@ export function noted(p: Copied, slots: Slots, others: string[], paper?: Paper, 
   )
     return no("it only says again the two numbers beside it");
   const at = spotOf(p);
-  if (!at) {
-    const j = p.across.findIndex((a) => a.name === p.note!.at);
-    return seen && p.kind === "lines" && row && j >= 0 && !row.cells[j] && !/\d/.test(t) ? { gap: t } : no("it isn't about a point on the graph");
-  }
+  if (!at) return no("it isn't about a point on the graph");
   if (seen) {
     const tied = slots.tie(t, { at });
     return tied.bad.length ? no(typedBad(tied.bad)) : { text: cap(tied.text) };

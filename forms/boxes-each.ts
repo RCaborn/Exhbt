@@ -26,6 +26,7 @@ import {
   short,
   titleOf,
   type Axis,
+  plural,
 } from "./kit";
 import type { Around, Fault, Form, Graph, Made, Material, Offer, Readout, Scene, Sheet, Table, Told, Vouched } from "./types";
 
@@ -137,7 +138,7 @@ export function fromFile(f: Form, o: Offer, told: Told, m: Material, t: Table): 
             }
           : {}),
         row: t.rowName === "row" ? "reading" : low(t.rowName),
-        rows: t.rowName === "row" ? "readings" : `${low(t.rowName)}s`,
+        rows: t.rowName === "row" ? "readings" : plural(low(t.rowName), 2),
         ...(s ? { set: "Set" } : {}),
       },
       data: {

@@ -30,6 +30,7 @@ import {
   word,
   BIG,
   LEAD,
+  plural,
 } from "./kit";
 import type { Line } from "../draw/scene";
 import type { Form, Graph, Made, Material, Offer, Scene, Shade, Table, Told, Vouched } from "./types";
@@ -266,7 +267,7 @@ function build(p: Spots, told: Told, t: Table, m: Material): Made {
       ...(p.parts.by ? { by: plain(p.parts.by) } : {}),
       ...(p.parts.name ? { name: cap(row) } : {}),
       row,
-      rows: mark?.rows ?? (told.rowsAre ? low(told.rowsAre) : /s$/.test(row) ? row : `${row}s`),
+      rows: mark?.rows ?? (told.rowsAre ? low(told.rowsAre) : /s$/.test(row) ? row : plural(row, 2)),
     };
   return finish(
     placed,

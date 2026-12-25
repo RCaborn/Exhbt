@@ -1,4 +1,4 @@
-/** The title code writes when nobody else's stands: what was measured, where, and the numbers, in the write-up's own words. Every project here is made up. */
+/** With no answer to draw, code chooses no picture and writes no title of its own, however plain the file is: the person is asked. Every project here is made up. */
 import { graphOf, planOf } from "../graph5";
 import { fill } from "../draw/text";
 import { end, is } from "./ok";
@@ -23,8 +23,12 @@ async function go(
     d = graphOf(paper.m, paper, undefined),
     gr = d.show === "none" ? undefined : d[d.show],
     t = gr ? fill(gr.recipe.title, gr.recipe) : "";
-  is(`${name}: the title says it as the write-up does`, t.includes(want), t);
-  is(`${name}: and nobody is asked for one`, !d.questions.some((q) => /one sentence/.test(q)), d.questions.join(" "));
+  is(`${name}: nothing is drawn that nobody asked for`, d.show === "none" && !t.includes(want), t);
+  is(
+    `${name}: and the person is asked what they found`,
+    d.questions.some((q) => /one sentence/.test(q)),
+    d.questions.join(" "),
+  );
 }
 const R = (n: number, fn: (i: number) => (string | number)[]) => Array.from({ length: n }, (_, i) => fn(i));
 await go(

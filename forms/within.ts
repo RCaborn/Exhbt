@@ -380,7 +380,7 @@ export const within: Form = {
   },
   count(g, short) {
     const N = groupsOf(g).reduce((a, q) => a + q.n, 0);
-    return short ? `Each dot is one ${g.name("row")}.` : `${number(N, 0)} ${things(g)}, a dot each. Every group is as wide as its whole.`;
+    return short ? `Each dot is one ${g.name("row")}.` : `${number(N, 0)} ${things(g)}, a dot each.`;
   },
   speak(g) {
     return `${cap(pickedSay(g))}: ${list(groupsOf(g).map((q) => `${q.name} ${number(q.on, 0)} of ${number(q.n, 0)}${q.small ? ", too few for a share" : `, ${number(Math.round(q.share), 0)}%`}`))}.`;

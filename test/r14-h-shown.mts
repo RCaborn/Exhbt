@@ -74,7 +74,7 @@ await passing("hall, no time", H2, hall, T2, "Stale air went over its limit", nu
 await passing("kiln, only highest", H1, kiln, T1, "The kiln was hottest in the late shift", null);
 await passing("hall, how far over", H2, hall, T2, "Stale air went far over its limit", null);
 
-/* An empty box along a line of quadrats, wards or hours is a ring with its words, and a nought is nothing at all. */
+/* An empty box along a line of quadrats, wards or hours is a gap with no words (ASKED.md, rule 2). */
 const belt = async (what: string, line: string, kinds: string[], hole: [number, number] | null) => {
   const rows: Rows = [
       [line, ...kinds],
@@ -86,7 +86,7 @@ const belt = async (what: string, line: string, kinds: string[], hole: [number, 
     m = await material(`${what}.csv`, rows, `# ${what}\n\nHow much of each kind there was in a square every 5 m along a transect.`),
     g = drawn("tracks", m, { title: "Each kind had its own place along the line" });
   is(`${what}: drawn`, !!g);
-  if (g) is(`${what}: ${hole ? "the ring has its words" : "there are none"}`, /no reading/.test(seen(g)) === !!hole, seen(g).slice(0, 300));
+  if (g) is(`${what}: ${hole ? "the gap has no words" : "there are none"}`, !/no reading/i.test(seen(g)), seen(g).slice(0, 300));
 };
 await belt("dune", "Distance (m)", ["Marram (%)", "Fescue (%)", "Heather (%)"], [1, 6]);
 await belt("bog", "Distance (m)", ["Moss (%)", "Sedge (%)", "Bracken (%)"], [2, 9]);

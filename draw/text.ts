@@ -354,15 +354,36 @@ export function forEach(step = 1, u?: string, spoken = false, name = ""): string
     : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}${!u && TOLD.test(name) ? ` ${TOLD.exec(name)![1]!.toLowerCase()}` : ""}`;
 }
 
+const heard = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}%]+/gu, " ")
+    .trim();
+/** Whether a line may still be printed: no line that was found untrue is (`hushed` in the recipe). */
+export const maySay = (line: string, hushed: readonly string[] = []): boolean => !hushed.some((h) => heard(h) === heard(line));
+/** A few sentences without those that may not be said. */
+export const saidOnly = (text: string, hushed: readonly string[] = []): string =>
+  hushed.length
+    ? text
+        .split(/(?<=[.!?])\s+/)
+        .filter((s) => maySay(s, hushed))
+        .join(" ")
+    : text;
+
 /** One word or a few for several things: "part of the house" is "parts of the house". */
 export function plural(w: string, n: number): string {
   if (n === 1) return w;
   // "Team of" heads a column of teams, and a note in brackets isn't part of the noun: "teams", "age groups (years)".
   const cut = /^(\S.*?)(?: (?:of|in|on|at|to|for|from|with|by)| (\([^()]*\)))$/i.exec(w);
   // "Children in" is several already, "Paid for" names nothing to have two of, and "Check in" is all one noun.
-  if (cut && !cut[2] && (/(?:^|\s)(?:people|children|women|men)$/i.test(cut[1]!) || /^(?:paid|went|came|sent|sold|made|lent|[a-z]{2,}[^e\s]ed)$/i.test(cut[1]!)))
+  if (
+    cut &&
+    !cut[2] &&
+    (/(?:^|\s)(?:people|children|women|men)$/i.test(cut[1]!) || /^(?:paid|went|came|sent|sold|made|lent|[a-z]{2,}[^e\s]ed)$/i.test(cut[1]!))
+  )
     return /ed$|^(?:paid|went|came|sent|sold|made|lent)$/i.test(cut[1]!) ? w : cut[1]!;
-  if (cut && !/^(?:log|check|sign|drop|plug|add|trade|walk|break|stand|sit) (?:in|on)$/i.test(w)) return `${/[^s]s$/i.test(cut[1]!) && !cut[2] ? cut[1]! : plural(cut[1]!, n)}${cut[2] ? ` ${cut[2]}` : ""}`;
+  if (cut && !/^(?:log|check|sign|drop|plug|add|trade|walk|break|stand|sit) (?:in|on)$/i.test(w))
+    return `${/[^s]s$/i.test(cut[1]!) && !cut[2] ? cut[1]! : plural(cut[1]!, n)}${cut[2] ? ` ${cut[2]}` : ""}`;
   const of = /^(\S.*?)( (?:of|in|on|at|for|from|with|per) .+)$/.exec(w);
   if (of) return plural(of[1]!, n) + of[2]!;
   return oddPlural(w)

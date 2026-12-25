@@ -1,7 +1,9 @@
 /** Two scores of each thing stand in four corners, once each; and small words about one reading and many. None is one of the sixty. */
 import { ofOne } from "../entire";
 import { setAside } from "../headline";
-import { byReading, graphOf, planOf } from "../graph5";
+import { graphOf, planOf } from "../graph5";
+import { rightNouns } from "../proven";
+import { material } from "./forms-kit";
 import type { Copied } from "../plan";
 import type { Paper } from "../paper";
 import type { Checked } from "../draw";
@@ -143,23 +145,46 @@ for (const [t, m] of [
 ] as const)
   is(`"${t}" stays, on ${m}`, !!ofOne(p(t, m), null).note);
 
-const g = (rows: string, x: string, v: number[]) =>
-    ({
-      recipe: { x: "x", names: { rows, row: rows.replace(/s$/, ""), x } },
-      data: { rows: v.length, cols: [{ name: "x", type: "number", v }] },
-    }) as unknown as Checked,
-  said = (rows: string, x: string, v: number[]) => {
-    const q = g(rows, x, v);
-    byReading(q);
-    return q.recipe.names.rows;
-  },
-  three = [1, 1, 1, 2, 2, 2, 3, 3, 3];
-is("nine readings at three depths", said("depths", "Depth, m", three) === "readings");
-is("nine at three doses", said("doses", "Dose, mg", three) === "readings");
-is("nine at three heights", said("heights", "Height above the floor", three) === "readings");
-is("nine at three speeds", said("speeds", "Speed, km/h", three) === "readings");
-is("nine plants at three depths are plants", said("plants", "Depth, m", three) === "plants");
-is("a depth each is a depth each", said("depths", "Depth, m", [1, 2, 3, 4]) === "depths");
-is("days are counted by day", said("days", "Hours of sun", three) === "days");
-is("readings stay readings", said("readings", "Reading, V", three) === "readings");
+const three = [1, 1, 1, 2, 2, 2, 3, 3, 3],
+  said = async (rows: string, x: string, v: number[], text = "", file = x) => {
+    const y = v.map((q, i) => q * 2 + (i % 3)),
+      m = await material("plot.csv", [[file, "Yield"], ...v.map((q, i) => [q, y[i]!])], `# Yield\n\n${text || "It went up."}`),
+      g = {
+        recipe: {
+          form: "marks",
+          title: "It went up",
+          x: "x",
+          y: ["y"],
+          names: { rows, row: rows.replace(/s$/, ""), x, y: "Yield" },
+          facts: [],
+          stated: [],
+          minis: [],
+          notes: [],
+          misses: [],
+        },
+        data: {
+          rows: v.length,
+          cols: [
+            { name: "x", type: "number", v },
+            { name: "y", type: "number", v: y },
+          ],
+        },
+      } as unknown as Checked;
+    return rightNouns(g, m).recipe.names.rows;
+  };
+is("nine readings at three depths", (await said("depths", "Depth, m", three)) === "readings");
+is("nine at three doses", (await said("doses", "Dose, mg", three)) === "readings");
+is("nine at three heights", (await said("heights", "Height above the floor", three)) === "readings");
+is("nine at three speeds", (await said("speeds", "Speed, km/h", three)) === "readings");
+is(
+  "nine plants at three depths are plants where the write-up counts nine",
+  (await said("plants", "Depth, m", three, "I grew nine plants.")) === "plants",
+);
+is("and readings where nothing does", (await said("plants", "Depth, m", three)) === "readings");
+is("a depth each is a depth each", (await said("depths", "Depth, m", [1, 2, 3, 4])) === "depths");
+is(
+  "days are counted by day where a day has one row",
+  (await said("days", "Hours of sun", three, "", "Day")) === "readings" && (await said("days", "Hours of sun", [1, 2, 3, 4], "", "Day")) === "days",
+);
+is("readings stay readings", (await said("readings", "Reading, V", three)) === "readings");
 end();

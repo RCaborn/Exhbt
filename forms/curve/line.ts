@@ -32,6 +32,7 @@ import {
   word,
   EDGE,
   LEAD,
+  plural,
 } from "../kit";
 import { thingsIn } from "../things";
 import { decadeTicks, logTicks } from "../../draw/scale";
@@ -1112,7 +1113,7 @@ export const line: Kind = {
     const runs = colOf(t, o.parts.y)?.work?.runs;
     if (o.set?.runs && runs) {
       names.row = runs.row;
-      names.rows = `${runs.row}s`;
+      names.rows = plural(runs.row, 2);
       notes.push(`${cap(plainName(colOf(t, o.parts.y)!.name))}: ${colOf(t, o.parts.y)!.made}`);
       const out1 = t.keep.filter(Boolean).length - rows.length;
       if (out1)

@@ -25,6 +25,7 @@ import {
   short,
   titleOf,
   type Axis,
+  plural,
 } from "./kit";
 import type { Around, Fault, Form, Graph, Made, Material, Offer, Readout, Scene, Sheet, Table, Told, Vouched } from "./types";
 
@@ -105,7 +106,7 @@ export function fromFile(f: Form, o: Offer, told: Told, m: Material, t: Table): 
         across: b.name,
         v: cap((told.measure || "Reading").replace(/\s*\([^)]*\)$/, "")),
         row: many1,
-        rows: /(?:s|x|ch|sh)$/.test(many1) ? `${many1}es` : `${many1}s`,
+        rows: plural(many1, 2),
       },
       data: {
         rows: rows.length,
