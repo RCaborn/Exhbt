@@ -119,7 +119,7 @@ function liveFinishOf(env: PageEditorProps, sent: ExhbtDoc, slug: string, liveBa
     path: `/${slug}`,
     url: at.startsWith("/") ? `${window.location.origin}${at}` : at,
     viewHref: at,
-    checks: liveChecks(firstNameOf(env.owner.name), Boolean(sent.evidence)),
+    checks: liveChecks(firstNameOf(env.owner.name), Boolean(sent.evidence), env.theme.set === "new"),
     preview: {
       src: previewOf(at, publishedAt),
       alt: `The link's preview picture: ${env.owner.name}, "${sent.title}"${headline ? `, ${headline.value}` : ""}.`,

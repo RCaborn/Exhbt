@@ -404,9 +404,9 @@ test.describe("in the exhbt editor", () => {
     await expect(finish.locator("[data-finish-form]")).toHaveAttribute("data-finish-form", "dialog");
     await expect(finish.getByRole("heading", { level: 2, name: liveLine(false, false) })).toBeFocused();
     // The exhbt's own facts: its author's first name, its file, its address and its link.
-    const owner = (await page.locator('[data-editor="page"] article').getByText(/^Confirmed by /).first().textContent())!.trim();
-    expect(owner).toMatch(/^Confirmed by \S+$/);
-    await expect(finish.locator("[data-finish-check]")).toHaveText([owner, ...(openBankingDoc.evidence ? ["Source attached"] : []), "Checked by exhbt"]);
+    const owner = (await page.locator('[data-editor="page"] article').getByText(/ confirmed every number$/).first().textContent())!.trim();
+    expect(owner).toMatch(/^\S+ confirmed every number$/);
+    await expect(finish.locator("[data-finish-check]")).toHaveText([owner, ...(openBankingDoc.evidence ? ["Source attached"] : []), "Exhbt checked none was missed"]);
     const href = (await finish.getByRole("link", { name: "View it" }).getAttribute("href"))!;
     expect(href).toMatch(new RegExp(`^/p/${user}/[a-z0-9-]+$`));
     const slug = href.split("/").pop()!;
@@ -418,7 +418,7 @@ test.describe("in the exhbt editor", () => {
     await expect(preview.getByRole("img")).toHaveAttribute("src", new RegExp(`^${href}/preview\\.png\\?v=\\d{13}$`));
     await expect(preview.getByRole("img")).toHaveJSProperty("complete", true);
     expect(await preview.getByRole("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1200);
-    await expect(preview).toContainText(`${openBankingDoc.title} · ${owner.replace("Confirmed by ", "")}`);
+    await expect(preview).toContainText(`${openBankingDoc.title} · ${owner.replace(" confirmed every number", "")}`);
     await expect(preview).toContainText(portfolioHost(user));
     // One green button; Copy link copies the link that opens here.
     await expect(primaries(page)).toHaveCount(1);
