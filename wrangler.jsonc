@@ -5,7 +5,9 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "observability": { "enabled": true },
+  // Cloudflare's log keeps errors and the lines our own code writes. It writes no line for each request (invocation_logs): that
+  // line can hold the visitor's IP address, and the privacy and cookie pages say a page view is kept without one.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false }, "redact_query_string": true },
   // Keep variables set in the Cloudflare dashboard when deploying from GitHub Actions.
   "keep_vars": true,
   // Not secret, so set here where a deploy can't remove them. Keys stay as Worker secrets.
@@ -27,8 +29,9 @@
     "EXHBT_TOOL_HOST": "1",
     // On for everyone since 24 Dec 2026 (Rory: "Push those 7 live for all"): the start (decision 0045), the eight themes
     // (0047), a folder of projects (0048), projects as stories (0053), tiles with a page for each job (0050, 0049), and the
-    // new Home and public pages (0051). EXHBT_GRAPHS and EXHBT_REFRESH aren't here, so the new graphs (0046) and "Refresh
-    // your page" (0055) are off for everyone but an admin trying them (0054). To switch one off in a hurry, set it to off in
+    // new Home and public pages (0051). Since 25 Dec also job links that show when they've been opened (0059; Rory: "You have approval
+    // to put all things live to all when they are done!"). EXHBT_GRAPHS, EXHBT_REFRESH and EXHBT_PLANETS aren't here, so the new graphs (0046),
+    // "Refresh your page" (0055) and Home with 12,000 planets (0060) are off for everyone but an admin trying them (0054). To switch one off in a hurry, set it to off in
     // the Worker's dashboard: that holds until the next deploy from main, which sets it back to this value.
     // e2e/live-switches.spec.ts pins this list.
     "EXHBT_START": "on",
@@ -37,6 +40,7 @@
     "EXHBT_STORY": "on",
     "EXHBT_TILES": "on",
     "EXHBT_HOME": "on",
+    "EXHBT_OPENED": "on",
     // Stripe price ids for Premium and Max (not secret). Test mode, Dec 2026.
     // Amounts and intervals live in lib/entitlements.ts. Keys stay Worker secrets.
     "STRIPE_PRICE_PREMIUM": "price_1UlT4uC2xhMb0SNGd8uxfIWe",

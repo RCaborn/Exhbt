@@ -698,7 +698,7 @@ test("the server's dots and the script's are the same picture", async ({ page, b
   expect(far).toBeGreaterThan(0);
 });
 
-test("its page sends no more script than Home does, and less than 60 KB more of page", async ({ page }) => {
+test("its page sends no more script than Home and the few lines that listen for a hand, and less than 60 KB more of page", async ({ page }) => {
   test.skip(!process.env.E2E_BUILT, "The development server sends every page the same tools of its own. A finished build tells.");
   const weigh = async () => {
     const html = await (await get(page.request, "/")).text();
@@ -727,7 +727,8 @@ test("its page sends no more script than Home does, and less than 60 KB more of 
   await page.waitForTimeout(500);
   const own = (a: Record<string, number>, b: Record<string, number>) => Object.fromEntries(Object.entries(a).filter(([f]) => !(f in b)));
   console.log("Home, and Home with the planets, in bytes", JSON.stringify({ today: { ...today, files: own(today.files, now.files) }, now: { ...now, files: own(now.files, today.files) }, hand: came }));
-  expect(now.script).toBeLessThanOrEqual(today.script + 200);
+  // The one thing Home doesn't have: what listens for a hand (PlanetsHand.tsx), about 1.4 KB, 0.3 KB zipped (decision 0060).
+  expect(now.script).toBeLessThanOrEqual(today.script + 1500);
   expect(now.page).toBeLessThanOrEqual(today.page + 60_000);
   expect(came.reduce((a, b) => a + b, 0)).toBeLessThan(40_000);
 });

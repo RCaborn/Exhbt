@@ -79,8 +79,10 @@ const WAYS_IN = /[\\/]ways-in\.spec\.ts$/;
 /** Trying a new look on (decision 0055): with a mouse and the keyboard on `desktop` and `safari`, and with a finger on the phones. */
 const REFRESH = /[\\/]refresh\.spec\.ts$/;
 const REFRESH_PHONE = /[\\/]refresh-phone\.spec\.ts$/;
+/** When a job link was opened (decision 0059): the page's own script does the counting, so it is tried on `desktop` and `safari`. */
+const OPENED = /[\\/]opened\.spec\.ts$/;
 const webkitProjects = [
-  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, START, REFRESH, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
+  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, START, REFRESH, OPENED, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
   { name: "iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, START, REFRESH_PHONE, ONLY_WEBKIT], grepInvert: LEFT_OUT },
   { name: "ipad", fullyParallel: true, use: { ...devices["iPad (gen 7)"], ...engine }, testMatch: /editor-tablet\.spec\.ts/, grepInvert: LEFT_OUT },
 ];
@@ -115,13 +117,13 @@ export default defineConfig({
   webServer: {
     // A connection a test has left idle stays open: by default the server closes it after five seconds, and a request that
     // sets off in that instant fails with ECONNRESET.
-    command: BUILT ? `npx next build --no-mangling && npx next start -p ${PORT} --keepAliveTimeout 120000` : `npx next dev -p ${PORT}`,
+    command: BUILT ? `node scripts/check-parts.mjs .next-e2e --build npx next build --no-mangling && npx next start -p ${PORT} --keepAliveTimeout 120000` : `npx next dev -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     timeout: BUILT ? 900_000 : 180_000,
     // A fresh server per run: the in-memory store (and its rate limits) starts empty.
     reuseExistingServer: false,
     // The suite builds many roadmaps from one address, more than the production per-connection cap.
-    env: { ...(BUILT ? { EXHBT_TEST_BUILD: "1" } : {}), NEXT_TELEMETRY_DISABLED: "1", NEXT_DIST_DIR: ".next-e2e", EXHBT_PER_IP_PER_DAY: "100", EXHBT_PV_PER_MINUTE: "100000", EXHBT_LOGINS_PER_HOUR: "100",
+    env: { ...(BUILT ? { EXHBT_TEST_BUILD: "1" } : {}), NEXT_TELEMETRY_DISABLED: "1", NEXT_DIST_DIR: ".next-e2e", EXHBT_PER_IP_PER_DAY: "100", EXHBT_PV_PER_MINUTE: "100000", EXHBT_OPENED_PER_MINUTE: "100000", EXHBT_LOGINS_PER_HOUR: "100",
       STRIPE_SECRET_KEY: "sk_test_dummy", STRIPE_WEBHOOK_SECRET: "whsec_test", STRIPE_PRICE_PREMIUM: "price_test_premium", STRIPE_PRICE_MAX: "price_test_max",
       // The suite tests the edit-on-page editor, which is the live site's default (DEFAULT_EDITOR in lib/editor-kind.ts),
       // and keeps it whatever the default says. e2e/editor-admin-switch.spec.ts tests the classic editor for everyone, per browser.

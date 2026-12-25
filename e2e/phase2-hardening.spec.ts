@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { BILLING_PERIODS, PLAN_NAMES, priceEach } from "../lib/entitlements";
 import { CHANGE_OF_MIND_DAYS, legalUpdatedLabel } from "../lib/legal";
+import { liveConfig } from "./live-vars";
 
 // Phase 2 hardening (docs/phase-2.md section 9): the account export covers the portfolio, and the
 // privacy policy and terms describe what Phase 2 does. The in-memory store starts empty each run.
@@ -145,7 +146,9 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/creates an account for that address straight away/)).toBeVisible();
     // The log-in hashes (app/(app)/login/actions.ts), the page-view skip and where portfolio pictures load from.
     await expect(page.getByText(/combined with the email address or username typed/)).toBeVisible();
-    await expect(page.getByText(/Do Not Track or Global Privacy Control/)).toBeVisible();
+    // Said of our own page views, and of the times a job link was opened (asksNotToBeCounted in lib/page-views.ts).
+    await expect(page.getByText(/^Anonymous page-view counts:/)).toContainText(/Do Not Track or Global Privacy Control/);
+    await expect(page.getByText(/We skip an opening if the browser sends Do Not Track or Global Privacy Control\./)).toBeVisible();
     await expect(page.getByText(/straight from Supabase’s storage/)).toBeVisible();
   });
 
@@ -175,7 +178,7 @@ test.describe("Privacy policy and terms", () => {
     await page.goto("/legal/privacy");
     // Cleared after about 48 hours, never said exactly (IP_HASH_KEEP_HOURS in lib/ip-hashes.ts), the hashes with a typed address too.
     await expect(page.getByText(/combined with the email address or username typed\. We clear these hashes after about 48 hours\./)).toBeVisible();
-    await expect(page.getByText(/^Until you delete it or your account, apart from the IP address hashes, which we clear after about 48 hours\./)).toBeVisible();
+    await expect(page.getByText(/^Until you delete it or your account, apart from the IP address hashes, which we clear after about 48 hours, and the times a job link was opened or copied, which we clear after a year\./)).toBeVisible();
     // A paid plan is cancelled in Stripe before anything is deleted, and nothing is deleted if it can't be (lib/account-delete.ts).
     const deletion = page.getByText(/deleting your account cancels the plan with Stripe first/);
     await expect(deletion).toContainText("If you pay for a plan, deleting your account cancels the plan with Stripe first, so it won’t renew.");
@@ -189,6 +192,15 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText(/You can download your account data/)).toContainText(
       "and your usage history: what you did while logged in, with dates, and each AI step run for your account.",
     );
+  });
+
+  test("both pages say a page view is kept without an IP address, and the host's log is told to keep none for it either", async ({ page }) => {
+    await page.goto("/legal/privacy");
+    await expect(page.getByText(/^Anonymous page-view counts:/)).toContainText("We use no cookie, store no IP address or browser details, and do not tie a view to your account.");
+    await page.goto("/legal/cookies");
+    await expect(page.getByText(/^Cloudflare Web Analytics gives us basic visit counts/)).toContainText("with no cookie and no IP address stored");
+    // Cloudflare writes a line for each request unless told not to, and says that the visitor's address can stand in it.
+    expect(liveConfig().observability).toEqual({ enabled: true, logs: { enabled: true, invocation_logs: false }, redact_query_string: true });
   });
 
   test("the privacy policy names the regulator as the Information Commission, with its old name and its website", async ({ page }) => {
@@ -212,6 +224,7 @@ test.describe("Privacy policy and terms", () => {
     await expect(page.getByText("New parts, team only (exhbt-try-own).")).toBeVisible();
     await expect(page.getByText("New parts, team only (exhbt-try-start).")).toBeVisible();
     await expect(page.getByText("New parts, team only (exhbt-try-home).")).toBeVisible();
+    await expect(page.getByText("New parts, team only (exhbt-try-planets).")).toBeVisible();
     // The portfolio's and job links' unsaved copies (components/portfolio-editor/keep.ts).
     await expect(page.getByText(/the exhbt editor \(with its job links\) keep a copy of your unsaved changes/)).toBeVisible();
   });
