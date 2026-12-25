@@ -111,7 +111,7 @@ const CODE = /^(?:(?:cond(?:ition)?|group|grp|arm|treatment|type|set|class|level
     /^(?:people|persons?|students?|pupils?|children|adults?|participants?|patients?|respondents?|responses?|answers?|cases?|rows?|records?|items?|readings?|samples?|women|men|of|were|was|and|in|from|had|who|were|years?|days?|hours?|minutes?|weeks?|months?|per)\b/i;
 /** What somebody did or how it went is an outcome that happens to be as many: "24 slept badly and 36 slept well". */
 const DID =
-  /^(?:\p{L}+ed|slept|had|has|have|said|felt|gave|took|got|went|came|made|did|chose|knew|told|saw|heard|won|lost|broke|fell|rose|grew|kept|left|ate|drank|ran|wrote|read|met|got|never|always|often|not|no|more|less|fewer|over|under|above|below|at)\b/iu;
+  /^(?:\p{L}{3,}ed|slept|had|has|have|said|felt|gave|took|got|went|came|made|did|chose|knew|told|saw|heard|won|lost|broke|fell|rose|grew|kept|left|ate|drank|ran|wrote|read|met|got|never|always|often|not|no|more|less|fewer|over|under|above|below|at)\b/iu;
 /**
  * "That left 127 (59 plain page, 68 scarcity page)": a group that is only a number in the file is the one the write-up counts just as many of. It holds only where
  * every group is found so, no two are of one size, and one sentence has them all. It doesn't hold where the write-up calls the groups by their numbers itself, or where
@@ -168,14 +168,14 @@ export function namedByCount(tables: readonly Table[], sentences: readonly { tex
 }
 
 const FOLD: [RegExp, number][] = [
-  [/\b(?:twice|double[ds]?|doubling|two times|half (?:as|the)|halved?|halving)\b/i, 2],
-  [/\b(?:three times|tripled?|trebled?|a third (?:as|of)|threefold)\b/i, 3],
-  [/\b(?:four times|quadrupled?|a quarter (?:as|of)|fourfold)\b/i, 4],
-  [/\b(?:five times|fivefold)\b/i, 5],
-  [/\b(?:ten times|tenfold)\b/i, 10],
+  [/\b(?:(?:twice|double|two times) (?:as|the|that|more)|half as|doubl(?:ed|es|ing)|halv(?:ed|es|ing)|twofold)\b/i, 2],
+  [/\b(?:three times (?:as|the|that|more)|a third as|(?:tripl|trebl)(?:ed|es|ing)|threefold)\b/i, 3],
+  [/\b(?:four times (?:as|the|that|more)|a quarter as|quadrupl(?:ed|es|ing)|fourfold)\b/i, 4],
+  [/\b(?:five times (?:as|the|that|more)|fivefold)\b/i, 5],
+  [/\b(?:ten times (?:as|the|that|more)|tenfold)\b/i, 10],
 ];
 /**
- * "The last ten overs brought runs three times as fast": how many times one number is another has to come out against at least one of the others, or against all of
+ * "The day shift packed three times as many boxes": how many times one number is another has to come out against at least one of the others, or against all of
  * them together. Null where the title says no such thing, or where it holds.
  */
 export function timesOff(title: string, lead: number, others: readonly number[]): string | null {

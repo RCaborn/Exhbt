@@ -59,11 +59,14 @@ function answersOf(N: string[]): string[] {
   const out = W.map((w) => cap(w.join(" ")));
   return new Set(out.map((w) => w.toLowerCase())).size === N.length ? out : N;
 }
-/** How many of the counts of these sets the write-up gives: each set's own, each combination's, and how many are in any. */
+/** How many of the counts of these sets the write-up gives: each set's own, each combination's, and how many are in one alone or in more than one. */
 function hitsOf(S: (0 | 1 | null)[][], K: number, said: Set<number>): number {
   const T = tally(S),
     own = Array.from({ length: K }, (_, k) => S.filter((s) => s[k] === 1).length),
-    all = [...new Set([...own, ...[...T].filter(([k]) => k.includes("1")).map(([, n]) => n)])].filter((n) => n > 5);
+    sum = (f: (on: number) => boolean) => [...T].reduce((a, [k, n]) => a + (f(k.replace(/0/g, "").length) ? n : 0), 0),
+    all = [...new Set([...own, sum((on) => on === 1), sum((on) => on > 1), ...[...T].filter(([k]) => k.includes("1")).map(([, n]) => n)])].filter(
+      (n) => n > 5,
+    );
   return all.filter((n) => said.has(n)).length;
 }
 function thingOf(t: Table, row: Col | undefined): string {

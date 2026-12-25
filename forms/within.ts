@@ -32,11 +32,11 @@ function groupsOf(g: Graph): Group[] {
     return n ? [{ ...q, n, on, share: (100 * on) / n, small: n < SMALL }] : [];
   });
 }
-const words1 = (s: string) => low(s).match(/\b(?!(?:the|and|for|not|who|own|was|are|per|all|any|out|off|one|two)\b)[a-z]{3,}/g) ?? [],
+const words1 = (s: string) => s.toLowerCase().match(/\b(?!(?:the|and|for|not|who|own|was|are|per|all|any|out|off|one|two)\b)[a-z]{3,}/g) ?? [],
   near1 = (a: string, b: string) => a.slice(0, 5) === b.slice(0, 5);
 /** Where a title names each group, by the words no other group has: "living with family" is the family home. -1 where it doesn't. */
 function namedAt(t: string, G: readonly Group[]): number[] {
-  const T = [...low(t).matchAll(/[a-z]{3,}/g)].map((q) => ({ w: q[0], at: q.index }));
+  const T = [...t.toLowerCase().matchAll(/[a-z]{3,}/g)].map((q) => ({ w: q[0], at: q.index }));
   return G.map((q) => {
     const own = words1(q.name).filter((w) => !G.some((o) => o !== q && words1(o.name).some((v) => near1(v, w)))),
       at = T.filter((x) => own.some((w) => near1(x.w, w))).map((x) => x.at);
@@ -434,7 +434,9 @@ export const within: Form = {
         .filter((x) => x.at >= 0)
         .sort((x, y) => x.at - y.at)
         .map((x) => x.q),
-      up = MORE.test(t),
+      ends = steps(g).map((l) => l.toLowerCase().split(" ").at(-1)!),
+      // "Quieter" is more quiet, where quiet is one of the steps.
+      up = MORE.test(t) || (t.toLowerCase().match(/[a-z]{4,}r\b/g) ?? []).some((w) => ends.includes(w.slice(0, -1)) || ends.includes(w.slice(0, -2))),
       down = LESS.test(t);
     if (!named.length || NOT.test(t)) return [];
     // A title that speaks of the steps at the other end counts the other share: "less safe" over the people who felt unsafe.
@@ -442,15 +444,15 @@ export const within: Form = {
         (t.toLowerCase().match(/[a-z]{3,}/g) ?? []).flatMap((w) => [w, w.replace(/ier$/, "y"), w.replace(/r$/, ""), w.replace(/er$/, "")]),
       ),
       says = (L: string[]) => L.some((l) => T.has(l.toLowerCase().split(" ").at(-1)!)),
-      ends = says(steps(g).slice(takeOf(g))) && !says(steps(g).slice(0, takeOf(g))),
+      other = says(steps(g).slice(takeOf(g))) && !says(steps(g).slice(0, takeOf(g))),
       far =
-        ends ||
+        other ||
         (steps(g)
           .slice(takeOf(g))
-          .some((l) => low(t).includes(low(l))) &&
+          .some((l) => t.toLowerCase().includes(l.toLowerCase())) &&
           !steps(g)
             .slice(0, takeOf(g))
-            .some((l) => low(t).includes(low(l)))),
+            .some((l) => t.toLowerCase().includes(l.toLowerCase()))),
       [x, ...rest] = named,
       others = rest.length ? rest : B.filter((q) => q !== x),
       of = (q: Group) => (far ? 100 - q.share : q.share),

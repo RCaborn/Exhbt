@@ -119,7 +119,8 @@ function pathsOf(g: Graph): Path[] {
 }
 const WITHOUT = /\b(?:without|no|un[a-z]+ed|none|bare|absence)\b/i,
   content = (s: string) =>
-    low(s)
+    s
+      .toLowerCase()
       .match(/[a-z]{4,}/g)
       ?.filter((w) => !/^(?:with|without|route|path|pathway|reaction|energy|barrier)$/.test(w)) ?? [];
 /** The path the title is about: the one it names, and of a pair told apart by "with" and "without" the one with, unless it says without. */
@@ -127,7 +128,12 @@ function leadOf(g: Graph, P = pathsOf(g)): number {
   if (P.length < 2) return P[0]?.k ?? -1;
   const t = titleOf(g),
     strong = P.filter((p) => (g.r.strongs ?? []).includes(p.name)),
-    n = P.map((p) => ({ p, n: content(p.name).filter((w) => low(t).includes(w.slice(0, 6))).length, out: WITHOUT.test(p.name) })),
+    T = t.toLowerCase(),
+    /* "L16A protein" beside "normal protein" is told apart by L16A. */ tokens = (p: Path) => p.name.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [],
+    own = (p: Path) =>
+      tokens(p).filter((w) => !/^(?:with|without)$/.test(w) && !P.some((q) => q !== p && tokens(q).includes(w)) && new RegExp(`\\b${w}\\b`).test(T))
+        .length,
+    n = P.map((p) => ({ p, n: content(p.name).filter((w) => T.includes(w.slice(0, 6))).length + own(p), out: WITHOUT.test(p.name) })),
     top = Math.max(...n.map((q) => q.n)),
     best = n.filter((q) => q.n === top && top > 0);
   if (n.some((q) => q.out) && n.some((q) => !q.out && q.n) && !WITHOUT.test(t)) return n.filter((q) => !q.out).sort((a, b) => b.n - a.n)[0]!.p.k;

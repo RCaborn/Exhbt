@@ -10,7 +10,7 @@ import type { Material, Table } from "./types";
 
 /** Things that come one after another. A patient, a site or a sample is numbered and doesn't. */
 const TURN =
-    /\b(?:shots?|chapters?|pages?|scenes?|verses?|lines?|bars?|measures?|minutes?|laps?|overs?|balls?|trials?|attempts?|games?|rounds?|turns?|steps?|days?|weeks?|months?|hours?|sessions?|episodes?|paragraphs?|sentences?|questions?|frames?|innings|ends?|bouts?|nights?|flights?|orders?|sequence|issues?|deliver(?:y|ies)|poems?|tracks?|stanzas?|movements?|sections?|speech(?:es)?|strides?|breaths?)\b/i,
+    /\b(?:shots?|chapters?|pages?|scenes?|verses?|lines?|bars?|measures?|minutes?|laps?|overs?|balls?|trials?|attempts?|games?|rounds?|turns?|steps?|days?|weeks?|months?|hours?|sessions?|episodes?|paragraphs?|sentences?|questions?|frames?|innings|ends?|bouts?|nights?|flights?|orders?|sequence|issues?|deliver(?:y|ies)|poems?|tracks?|stanzas?|movements?|sections?|speech(?:es)?|strides?|breaths?|trips?|journeys?|shifts?|dives?|waves?|rall(?:y|ies))\b/i,
   WHO = /\b(?:id|participant|patient|subject|person|respondent|sample|specimen|site|plot|code|ref|student|pupil|player|customer)\b/i;
 const tidy = (s: string): string => squash(plainName(s).replace(/[_./()#]/g, " "));
 
