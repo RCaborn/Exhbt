@@ -4,7 +4,9 @@
  */
 import { end, is as check } from "./ok";
 import type { Checked } from "../draw";
-import { figure } from "../draw/figure";
+import { countAlone } from "../draw/counted";
+import { CAUTION } from "../draw/doubt";
+import { countWords, figure } from "../draw/figure";
 import { guess, type Measure } from "../draw/text";
 import { linesOf, wordsOf, type Word } from "./clear";
 import { dice, fact, group, num, order, recipe, rows, says } from "./made";
@@ -115,5 +117,42 @@ const FRAMES = Array.from({ length: 60 }, (_, k) => k + 1).flatMap((i) => [...PH
   // Where there is no such room, a name beside a number is still better than one with a pointer.
   for (const [i, w] of [[9, 340], [11, 390], [1, 390]] as const) { const q = named(bends(i).g, w, PAGE); is(`3 must not: a name leaves its line for it, frame ${i} at ${w}`, q.at === "line" && q.row < 30, q.say); }
   is("3 must not: nor do the rest", at.length >= 230, at.length);
+}
+
+/* ---- the words of a page: in view, behind the press, and heard ---- */
+const clean = (t: string) => t.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;|&rsquo;/g, "\u2019").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+function page(g: Checked, w: number) {
+  const { html, drawings } = figure(g, [w]), part = (re: RegExp) => [...html.matchAll(re)].map((m) => clean(m[1]!)).filter(Boolean).join(" "), on = [...drawings.map((d) => d.svg).join(" ").matchAll(/<text\b(?![^>]*gx-tk)[^>]*>([\s\S]*?)<\/text>/g)].map((m) => clean(m[1]!)).join(" ");
+  const head = part(/(<h3[\s\S]*?<\/h3>)/g), over = part(/<p class="gx-each">([\s\S]*?)<\/p>/g), tested = part(/<p data-tested>([\s\S]*?)<\/p>/g), told = part(/<p class="gx-told">([\s\S]*?)<\/p>/g), press = [...html.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => clean(m[1]!));
+  return { over, on, tested, told, press, shown: [head, over, on, tested, told].join(" "), label: [...drawings[0]!.svg.matchAll(/aria-label="([^"]*)"/g)].map((m) => clean(m[1]!)).join(" "), count: countWords([head, over, tested, told, "How the data was read"].join(" ") + drawings.map((d) => d.svg).join(" ")) };
+}
+const both = (what: string, good: (p: ReturnType<typeof page>) => boolean, g: Checked) => { for (const w of [340, 720]) { const p = page(g, w); is(`${what}, ${w} wide`, good(p), p); } }, times = (t: string, words: string) => t.toLowerCase().split(words.toLowerCase()).length - 1;
+
+/* ================ 4. a page that says a gap could be chance says how many there were ================ */
+{
+  /** Two averages copied from a write-up, 50p apart, with a line they never reach. `more` makes the title longer, a word at a time. */
+  const van = (tested: string, more = "", over: Partial<Checked["recipe"]> = {}): Checked => {
+    const data = rows(group("Name", ["Before the stamps", "With the stamps"]), num("Average spend at the van", [6.1, 6.6], 2, "\u00a3"));
+    return { recipe: recipe({ form: "marks", small: "names", from: { kind: "typed", file: "report.md" }, y: ["Average spend at the van"], by: "Name", each: "average", unclear: true, strong: "With the stamps", title: `A stamp card lifted spend 8%${more}`, tested, guide: { kind: "level", at: "S1", axis: "y", name: "Free cake line" }, stated: [says("S1", "\u00a38", 8, "\u00a3")], names: { Name: "Name", "Average spend at the van": "Average spend at the van" }, ...over }), data };
+  };
+  const line = "412 cups over six weeks before and after; no second van to compare it with", FILL = "but each of the cards took a while to print out at the shop".split(" "), upTo = (n: number) => (n ? `, ${FILL.slice(0, n).join(" ")}` : "");
+  // From a page with room for the whole line to one with room for nothing, a word at a time.
+  const steps = FILL.map((_, n) => ({ n, all: van(line, upTo(n)), none: van("", upTo(n)) })), full = steps.filter(({ none }) => page(none, 720).count + countWords(line) > 40 && page(none, 720).count < 40);
+  is("4: some of these pages are too full for the line and have a word to spare", full.length >= 3, steps.map(({ none }) => page(none, 720).count));
+  for (const { n, all } of full) both(`4 must: ${n} words more in the title: the count stays, and so does the caution, in forty words`, (p) => times(p.shown, "412 cups") === 1 && times(p.shown, CAUTION) === 1 && p.count <= 40, all);
+  { const { all } = full[full.length - 1]!; both("4 must: the count stands alone, and what is left of the line waits behind the press", (p) => p.tested === "412 cups." && p.press.includes("Over six weeks before and after; no second van to compare it with."), all); }
+  // The same where the line itself says the doubt.
+  { const own = "412 cups over six weeks before and after; the gap could be chance", short = steps.filter(({ n }) => { const p = page(van("The gap could be chance", upTo(n)), 720); return p.count < 40 && p.count + countWords("412 cups over six weeks before and after") > 40; }); is("4: some pages have no room for the whole of that line, and a word to spare", short.length >= 3, short.length);
+    for (const { n } of short) both(`4 must: ${n} words more in the title: the count comes before the line\u2019s own doubt`, (p) => p.tested === "412 cups; the gap could be chance." && p.press.includes("Over six weeks before and after.") && !p.shown.includes(CAUTION) && p.count <= 40, van(own, upTo(n))); }
+  const last = upTo(full[full.length - 1]!.n);
+  for (const part of ["35 evenings before, 28 after", "40 cups on day one, 35 on day two after that", "11 cups on wet days against 8 on dry ones", "206 cups before and 206 cups after the change, all of them on weekdays"]) both(`4 must not: \u201c${part}\u201d opens with a part, which would read as the whole`, (p) => !p.tested && p.press.includes(`${part}.`), van(part, last));
+  both("4 must not: weeks aren\u2019t what was counted", (p) => !p.tested, van("Six weeks before and after, with no second van to compare it with", last));
+  both("4 must not: a page that says no such thing gives the whole line up, as it did", (p) => !p.tested && !p.shown.includes(CAUTION) && p.press.includes(`${line}.`), van(line, `${upTo(FILL.length)} over in the next town`, { unclear: undefined }));
+  both("4 must not: with room for it the whole line stays", (p) => p.tested === "412 cups, one van." && times(p.shown, CAUTION) === 1, van("412 cups, one van"));
+  // The line over the graph has counted them, so the line under it needn't.
+  { const pots: Checked = { recipe: recipe({ form: "marks", y: ["Height"], by: "Lamp", centre: "mean", unclear: true, title: "A red lamp over the kitchen shelf made no difference to the height of the basil in the end", tested: "40 pots, one lamp against the other on two shelves; the gap could be chance", names: { row: "pot", rows: "pots", Height: "Height after three weeks", Lamp: "Lamp" } }), data: rows(group("Lamp", Array.from({ length: 40 }, (_, i) => (i < 20 ? "White lamp" : "Red lamp"))), num("Height", Array.from({ length: 40 }, (_, i) => 20 + ((i * 7) % 11)), 0, "cm")) };
+    both("4 must not: a count over the graph moves under it", (p) => /^40 pots\b/.test(p.over) && p.tested === "The gap could be chance.", pots); }
+  for (const [t, of, want] of [["603 orders over four weeks before and after; no control group", "order", "603 orders"], ["24 pots, 12 a lamp", "pot", "24 pots"], ["62 students, 31 per group: phone on desk or in another room", "student", "62 students"], ["Forty-two children in one school", "child", "Forty-two children"], ["301 night readings on 43 nights", "reading", "301 night readings"], ["412 births in 2023", "birth", "412 births"], ["40 runs at 20 \u00b0C", "run", "40 runs"], ["Two weeks in May", "week", "Two weeks"],
+    ["Two weeks in May", "order", ""], ["412 births in 2023 and 398 in 2024", "birth", ""], ["40 runs on day 1, 35 on day 2", "run", ""], ["79 personal against 80 service calls", "call", ""], ["18 plants in the tunnel, 17 outside", "plant", ""], ["Three punctures at each of 30 workshops", "workshop", ""], ["30 springs; the others broke", "spring", ""], ["96 seeds in one tray; no other tray to compare them with", "seed", "96 seeds"], ["96 seeds in one tray, half of them in the dark", "seed", "96 seeds"], ["20 people twice each", "person", ""], ["5 of 6 springs held", "spring", ""], ["300 ms per call", "call", ""], ["Paired t-test, p = 0.4", "row", ""], ["", "row", ""]] as const) is(`4: the count of \u201c${t}\u201d, rows called ${of}, is \u201c${want}\u201d`, countAlone(t, [of]) === want, countAlone(t, [of]));
 }
 end();

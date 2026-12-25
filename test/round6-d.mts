@@ -49,9 +49,9 @@ const pots = (over: any, n = 20): Checked => ({ recipe: { v: 1, table: "T1", for
   };
   const rose = "Thank-yous on the bill lifted the average tip by 8%", long = "240 bills in one caf\u00e9 over three weeks in spring, half of them before the change; no second caf\u00e9 to compare it with";
   const full = "A thank-you on the bill put tips up by 8% in our own caf\u00e9";
-  // Our own sum says so, and the line about the test takes nine words the page hasn't got.
+  // Our own sum says so, and the line about the test takes nine words the page hasn't got. Its count is what the gap rests on, so that stays in view.
   { const d = await tips({ title: rose, tested: long }); seen("our own sum doubts it", d); is("1: both pictures are there", !!d.plain && !!d.every && title(d.every) === rose && title(d.plain) === rose, why(d));
-    for (const g of [d.plain!, d.every!]) both("1 must: the line about the test is the one to wait, and the page keeps to forty words", (w) => { const p = page(g, w); return p.press.some((t) => t.startsWith("240 bills in one caf\u00e9")) && p.count <= 40; }, (w) => page(g, w));
+    for (const g of [d.plain!, d.every!]) both("1 must: the line about the test is the one to wait, all but its count, and the page keeps to forty words", (w) => { const p = page(g, w); return p.press.some((t) => /^(?:240 bills i|I)n one caf\u00e9 over three weeks in spring, half of them before the change\.$/.test(t)) && `${p.over} ${p.tested}`.split("240 bills").length === 2 && p.count <= 40; }, (w) => page(g, w));
     is("1 must: the person is still asked, first", /^Your numbers say this gap could be chance\./.test(d.first ?? "") && d.questions[0] === d.first, d.questions); }
   // A note of theirs gives way to it, never the other way about.
   { const note = "Two parties that week tipped us very well", d = await tips({ title: full, tested: "", note }); seen("a page too full for their note as well", d);
@@ -61,7 +61,7 @@ const pots = (over: any, n = 20): Checked => ({ recipe: { v: 1, table: "T1", for
   // The student's own words, in the line about the test: at its end or before something else, those words stay however full the page is. The title has no room for them.
   for (const [what, tested] of [["at the end of the line", "240 bills in one caf\u00e9, half before the change; the gap could be chance"], ["in the middle of the line", "240 bills in one caf\u00e9; the gap could be chance. Half came before the change"]] as const) {
     const d = await tips({ title: full, tested, file: false }); seen(`their own doubt, ${what}`, d, "the gap could be chance"); is(`1 must: their own doubt, ${what}: the picture doesn\u2019t say it again`, !!d.plain && WIDE.every((w) => !page(d.plain!, w).shown.replace(/ \| /g, " ").includes(DOUBT)), d.plain && page(d.plain, 720).shown);
-    is(`1 must: their own doubt, ${what}: the rest of the line waits, and reads as it was typed`, page(d.plain!, 340).press.includes(what.startsWith("at") ? "240 bills in one caf\u00e9, half before the change." : "240 bills in one caf\u00e9. Half came before the change."), page(d.plain!, 340).press); }
+    is(`1 must: their own doubt, ${what}: it follows the count, and the rest of the line waits and reads as it was typed`, page(d.plain!, 340).tested === "240 bills; the gap could be chance." && page(d.plain!, 340).press.includes(what.startsWith("at") ? "In one caf\u00e9, half before the change." : "In one caf\u00e9. Half came before the change."), page(d.plain!, 340)); }
   // Said with a number most people can't read, or only in a sentence of the write-up: the picture says it in plain words.
   seen("p = 0.31 in the line about the test", await tips({ title: full, tested: "240 bills, p = 0.31", file: false }));
   seen("only a sentence of the write-up says it", await tips({ title: rose, tested: "", more: "Every table paid once. The rise in tips after the thank-you was not significant.", file: false }));
