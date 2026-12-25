@@ -11,7 +11,7 @@ Everything below is on the `phase-2` branch. The live site (`main`) is unchanged
 | Area | What a person can do |
 |---|---|
 | Plans | Free, Premium and Max (figures only in `lib/entitlements.ts`). Upgrade prompts appear where they're needed: publishing on Free, a full plan, drafts used up. |
-| Pricing | Free / £9 a year / £20 a month. The pricing page and home page show this once Phase 2 is switched on; the waitlist shows until then. The originality check is marked "coming soon"; per-job links are live (`JOB_LINKS_LIVE`). |
+| Pricing | Free / £9 a year / £20 a year. The pricing page and home page show this once Phase 2 is switched on; the waitlist shows until then. The originality check is marked "coming soon"; per-job links are live (`JOB_LINKS_LIVE`). |
 | Payments | Stripe Checkout, the billing portal, a billing page, and the webhook (signed, repeat-safe, ignores out-of-order events). |
 | Upload and AI draft | Upload PDF, Word, text, CSV, spreadsheets, photos or scans. Haiku drafts an exhbt from the files and flags any number it can't find in them. The progress screen shows each step. |
 | Editor | One card per section, the flowchart edited on the diagram itself, live word count against 200 (every word on the page counts), images and the work as a file, and autosave that can't lose work. Also: "Rewrite this block", "Back to the AI version", publish checks with links to the card at fault, and an "it's live" panel. |
@@ -49,7 +49,6 @@ Nothing above has run with real Stripe, real Supabase Storage, or the real Haiku
 6. **Decisions still open:**
    - **Headline number:** when a project has no headline number, one is worked out from its own graph (for example "−18%"). OK?
    - **One word:** "projects" or "exhbts" on the public pages?
-   - **Billing period:** monthly only, or annual too? Monthly is assumed.
    - **Placeholder figures** in `lib/entitlements.ts`: drafts per month, rewrites per exhbt, upload and storage caps, active job links.
    - **Originality check:** choosing a provider (it's "coming soon" until then).
 

@@ -487,14 +487,14 @@ test.describe("Billing (Phase 2)", () => {
       "",
       "You're getting this because you started a paid plan on Exhbt. Keep it as your record of what you bought.",
     ]);
-    // Max is monthly: no refund on each renewal, and no date when Stripe gave none.
+    // Max is yearly as well (Rory, 25 Dec 2026), so each renewal can be refunded too. No date when Stripe gave none.
     const max = planStartedEmail({ plan: "max", renewsAt: null, ...urls });
     expect(max.subject).toBe(`Your ${PLAN_NAMES.max} plan has started`);
     expect(max.text).toContain(
       `${PLAN_NAMES.max} is ${priceEach("max")}, paid through Stripe. Your plan is on now. It renews automatically every ${billingPeriod("max")} until you cancel.\n`,
     );
     expect(max.text).not.toContain("next renewal");
-    expect(max.text).not.toContain("each time it renews");
+    expect(max.text).toContain(`The same goes each time it renews: tell us within ${CHANGE_OF_MIND_DAYS} days of the renewal and we'll refund the renewal in full.`);
     // The HTML says the same, with each address escaped.
     const odd = planStartedEmail({ plan: "premium", renewsAt: null, ...urls, billingUrl: 'https://app.test/account/billing?a=1&b="<2>"' });
     expect(odd.html).toContain('href="https://app.test/account/billing?a=1&amp;b=&quot;&lt;2&gt;&quot;"');
@@ -529,11 +529,14 @@ test.describe("Billing (Phase 2)", () => {
     expect(priceAgreement("premium", { ...right.premium, currency: "GBP" })).toEqual(all);
     expect(priceAgreement("premium", { ...right.premium, unitAmount: PRICE_PENCE.premium + 1 })).toEqual({ ...all, amount: false });
     expect(priceAgreement("premium", { ...right.premium, currency: "eur" })).toEqual({ ...all, currency: false });
-    expect(priceAgreement("premium", { ...right.premium, interval: billingPeriod("max") })).toEqual({ ...all, interval: false });
+    for (const p of ["premium", "max"] as const) {
+      const wrong = billingPeriod(p) === "year" ? "month" : "year";
+      expect(priceAgreement(p, { unitAmount: PRICE_PENCE[p], currency: "gbp", interval: wrong, intervalCount: 1 })).toEqual({ ...all, interval: false });
+    }
     expect(priceAgreement("premium", { ...right.premium, intervalCount: 2 })).toEqual({ ...all, interval: false });
     expect(priceAgreement("max", { unitAmount: PRICE_PENCE.max, currency: "gbp", interval: billingPeriod("max"), intervalCount: 1 })).toEqual(all);
-    // One plan's right price is wrong for the other.
-    expect(priceAgreement("max", right.premium)).toEqual({ amount: false, currency: true, interval: false });
+    // One plan's right price is wrong for the other. Both are billed by the year, so only the amount is off.
+    expect(priceAgreement("max", right.premium)).toEqual({ ...all, amount: false });
     // A price with no fixed amount or no period (tiered, or one-off) agrees on neither.
     expect(priceAgreement("max", { unitAmount: null, currency: "gbp", interval: null, intervalCount: null })).toEqual({ amount: false, currency: true, interval: false });
   });
