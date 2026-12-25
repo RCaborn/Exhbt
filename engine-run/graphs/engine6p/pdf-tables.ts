@@ -149,6 +149,9 @@ export function wordsOf(items: readonly unknown[]): Word[][] {
 
 const HIGH: Record<string, string> = { "-": "\u207b", "\u2212": "\u207b", "\u2013": "\u207b", "+": "\u207a" };
 "0123456789".split("").forEach((d, i) => (HIGH[d] = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"[i]!));
+/** The elements whose isotopes are written with a raised number before them: "\u00b9\u2074C". */
+const ISOTOPE =
+  /^(?:[2-4]H|[36]He|[67]Li|1[01]B|\d\d\d?(?:[BCNOFPSKIUYV]|Al|Am|Ar|Ba|Br|Ca|Cd|Cl|Co|Cr|Cs|Cu|Fe|Ga|Hg|In|Ir|Kr|Lu|Mg|Mn|Mo|Na|Nd|Ni|Pb|Po|Pu|Ra|Rb|Rn|Se|Si|Sm|Sr|Tc|Th|Tl|Xe|Zn))(?![a-z])/;
 const RING = /^[o\u00b0\u00ba\u25e6\u2218]$/;
 /** A small raised piece after a word: a power, a star, or the letter of a note under the table. Null when it is a note's number, which would read as a digit more. */
 export function raised(base: string, s: string): string | null {
@@ -181,19 +184,26 @@ export function linesOf(words: Word[]): Line[] {
     const slight = w.fs > big * 0.86;
     let base: Word | null = null;
     if (slight && words.length > 5000) continue;
-    if (slight && !/^[-+\u2212\u2013]?\d{0,2}[-+\u2212\u2013]?$/.test(w.s)) continue;
+    if (slight && !/^(?:[-+\u2212\u2013]?\d{0,2}[-+\u2212\u2013]?|\d{3})$/.test(w.s)) continue;
     let ring: Word | null = null;
     for (let k = Math.floor((w.y - big) / step); k <= Math.floor((w.y + big) / step) && !base; k++)
       for (const b of rows.get(k) ?? []) {
-        if (b === w || gone.has(b) || b.fs < w.fs * (slight ? 1 : 1.18)) continue;
+        if (b === w || gone.has(b) || b.fs < w.fs * (slight || ISOTOPE.test(w.s + b.s) ? 1 : 1.18)) continue;
         const gap = w.x0 - b.x1,
           up = (b.y - w.y) / b.fs;
         if (slight && (gap > 0.06 * b.fs || Math.abs(up) < 0.15 || Math.abs(up) > 0.65 || !/[A-Za-z)\]\u00b5]\d?$|^10$/.test(b.s))) continue;
         // The ring of "25 \u00b0C" stands with the letter after it, where there is a space before it.
-        if (up > 0.1 && up < 0.8 && RING.test(w.s) && b.x0 - w.x1 > -0.2 * b.fs && b.x0 - w.x1 < 0.15 * b.fs && /^[CF]\b/.test(b.s)) {
+        if (
+          up > 0.1 &&
+          up < 0.8 &&
+          b.x0 - w.x1 > -0.2 * b.fs &&
+          b.x0 - w.x1 < 0.15 * b.fs &&
+          (RING.test(w.s) ? /^[CF]\b/.test(b.s) : /^\d{1,3}$/.test(w.s) && ISOTOPE.test(w.s + b.s))
+        ) {
           ring = b;
           continue;
         }
+        if (slight && w.s.length > 2 && /^\d+$/.test(w.s)) continue;
         if (gap > -0.2 * b.fs && gap < 0.22 * b.fs && up > -0.45 && up < 0.8 && b.x0 < w.x0) {
           base = b;
           break;
@@ -201,7 +211,7 @@ export function linesOf(words: Word[]): Line[] {
       }
     if (ring && !base) {
       const b = ring as Word;
-      b.s = `\u00b0${b.s}`;
+      b.s = `${raised("", w.s) ?? w.s}${b.s}`;
       b.x0 = w.x0;
       b.sp ||= w.sp;
       gone.add(w);
@@ -523,6 +533,11 @@ export function rowsOf(lines: Laid[], cols: readonly Col[], values: readonly boo
   if (!n) return [];
   const filled = (l: Laid) => l.text.flatMap((t, c) => (t ? [c] : [])),
     data = lines.map((l) => l.text.some((t, c) => values[c] && t && isValue(t) && !/^[(\u00b1[]/.test(t)) || (!values.some(Boolean) && !!l.text[0]));
+  // Money going out is written in brackets. A row of it has a name of its own, and in such a table no line of brackets stands without one, as spreads do.
+  const inBrackets = lines.map(
+    (l) => l.text.some((t, c) => c > 0 && t) && l.text.every((t, c) => !c || !t || (values[c] && /^\([\u00a3$\u20ac]?\d[\d,.]*%?\)$/.test(t))),
+  );
+  if (!lines.some((l, k) => inBrackets[k] && !l.text[0])) lines.forEach((l, k) => (data[k] ||= inBrackets[k]! && /^[A-Z\d]/.test(l.text[0]!)));
   const between = (a: number, b: number) => rules.some((y) => y > a && y < b);
   const gaps: number[] = [];
   let last = -1;
