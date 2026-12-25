@@ -252,7 +252,11 @@ export const tracks: Kind = {
       if (B.counts.length) S.counts = B.counts;
       if (B.said.length) S.said = B.said.map((q) => `${q.part}|${q.band}|${q.dp}`);
     }
-    if (gone) notes.push(gone === 1 ? "One false reading is left out" : `${gone} false readings are left out`);
+    if (gone)
+      notes.push(
+        // With two things drawn, a reader looks for the false one in both.
+        gone === 1 ? `One false reading of ${low(wordsFor(ys.find((y) => y.out.size)!.col))} is left out` : `${gone} false readings are left out`,
+      );
     for (const y of ys.filter((q) => B.counts.includes(q.part)))
       notes.push(
         `The averages of ${low(wordsFor(y.col))} count the reading of ${[...y.out].map((i) => number(y.V[i]!, y.col.dp)).join(" and ")} that isn't drawn, as the write-up's do`,

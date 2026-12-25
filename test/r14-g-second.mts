@@ -5,6 +5,7 @@ import { faced } from "../facing";
 import { askAgain } from "../graph5";
 import { tooSoon } from "../halved";
 import { rowsAt } from "../moment";
+import { headingUnit } from "../num";
 import { noFinding } from "../no-finding";
 import { codedPeople } from "../person";
 import { figure } from "../draw/figure";
@@ -231,6 +232,17 @@ for (const w of ["Generator", "Compressor", "Radiator", "Inverter", "Glacier", "
   is(`no person: ${w}`, !codedPeople([`${w[0]}1`, `${w[0]}2`], w));
 for (const w of ["Operator", "Climber", "Educator", "Volunteer"]) is(`a person: ${w}`, codedPeople([`${w[0]}1`, `${w[0]}2`], w));
 is("a long code is a code", codedPeople(["CUST0001", "CUST0002"], "customer"));
+
+// A rate in a logger's heading is a rate.
+for (const [h, unit, short] of [
+  ["leak_L_min", "L/min", "leak"],
+  ["speed_km_h", "km/h", "speed"],
+  ["wind_speed_m_s", "m/s", "wind_speed"],
+  ["dur_min", "min", "dur"],
+  ["level_db", "dB", "level"],
+] as const)
+  is(`the unit of ${h}`, headingUnit(h).unit === unit && headingUnit(h).short === short, JSON.stringify(headingUnit(h)));
+is("a least depth is no speed", headingUnit("depth_m_min").unit !== "m/min", headingUnit("depth_m_min").unit);
 
 // Titles that say something, though they begin like those that don't, and headings that say nothing.
 for (const t of [
