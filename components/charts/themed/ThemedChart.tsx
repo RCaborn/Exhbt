@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { asChart, changesOf, chartSummary, displayed, fmtValue, namesTitle, protectNote, rowName, unitOnce, valueFormatter, type Chart as ChartData, type ChartOf } from "@/lib/exhbt/charts";
-import { tied } from "@/lib/exhbt/tied";
+import { loose, tied } from "@/lib/exhbt/tied";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { HiddenTable, type DataTable } from "../ChartFrame";
 import { niceTicks, scaleFor, tickLabel, type Scale } from "../scale";
@@ -387,7 +387,7 @@ function Line({ theme, note, summary, c }: Shared & { c: ChartOf<"line"> }) {
   const crowded = pts > 6;
   // A phone's plot is about 190px and its labels may take two lines; a laptop's is 470px or more. A label is about 7.5px a letter.
   const chars = (parts: string[]) => Math.max(1, ...parts.map((x) => x.length)) * 7.5;
-  const narrow = roomy(pts, chars(c.rows.flatMap((r) => tied(r.label).split(" "))) * 1.7 + 8, 190);
+  const narrow = roomy(pts, chars(c.rows.flatMap((r) => tied(r.label).split(" ").map(loose))) * 1.7 + 8, 190);
   const wide = roomy(pts, Math.min(104, chars(c.rows.map((r) => r.label))) * 1.6 + 8, 470);
   // Each value stands clear of its line, which is steeper on a phone. The first begins at its point, and the rest stand over the middle of theirs.
   const over = c.rows.map((r) => (y(r.values[top] ?? 0) / 100) * 208);

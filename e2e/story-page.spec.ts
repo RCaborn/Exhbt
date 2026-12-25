@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { plain, wordCount, words, LIMITS, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { NEW_THEMES } from "../lib/every-theme";
+import { STEP_WORDS } from "../lib/exhbt/story";
 import { dimWords } from "./contrast";
 import { fullFixture } from "./fixtures/portfolio-pages";
 import { inLayout, stories } from "./fixtures/story";
@@ -195,7 +196,7 @@ test("the line is still on its number after the script draws the graph again", a
   }
 });
 
-test("a project says at most 66 words before a press, 16 of them on its steps, and what was found is on the first screen", async ({ browser, request, baseURL }) => {
+test("a project says at most 78 words before a press, 36 of them on its steps, and what was found is on the first screen", async ({ browser, request, baseURL }) => {
   test.setTimeout(120_000);
   await seed(request, "exhbt2");
   const page = await still(browser, baseURL!, { viewport: { width: 390, height: 664 } });
@@ -205,14 +206,14 @@ test("a project says at most 66 words before a press, 16 of them on its steps, a
     const got = await page.evaluate(() => {
       const count = (sel: string, not = "") => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility() && !(not && e.matches(not))).map((e) => { const c = e.cloneNode(true) as Element; c.querySelectorAll(".sr-only,style").forEach((s) => s.remove()); return c.textContent!; }).join(" ").split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
       const skills = document.querySelectorAll(".st-skills li").length ? [...document.querySelectorAll(".st-skills li")].map((l) => l.textContent).join(" ").split(/\s+/).length : 0;
-      const parts = { title: count("article h1"), why: count(".xp-context summary, p.xp-context"), steps: count(".st-s .st-w"), mine: count(".st-mine"), turn: count(".st-t"), found: count(".st-f"), also: count(".st-also>summary"), next: count(".st-next"), skills };
+      const parts = { title: count("article h1"), why: count(".xp-context summary, p.xp-context"), steps: count(".st-s .st-w, .st-s > .st-x"), mine: count(".st-mine"), turn: count(".st-t"), found: count(".st-f"), also: count(".st-also>summary"), next: count(".st-next"), skills };
       const top = document.querySelector("article")!.getBoundingClientRect().top;
       return { parts, found: document.querySelector(".st-f")!.getBoundingClientRect().bottom - top };
     });
     const sum = Object.values(got.parts).reduce((a, b) => a + b, 0);
     console.log(`${slug}: ${sum} words before a press, of ${wordCount((await all)[slug]!)} on the page. ${JSON.stringify(got.parts)}. Found by ${Math.round(got.found)}.`);
-    is(`${slug}: at most 66`, sum <= 66, String(sum));
-    is(`${slug}: at most 16 on its steps`, got.parts.steps <= 16, String(got.parts.steps));
+    is(`${slug}: at most 78`, sum <= 78, String(sum));
+    is(`${slug}: at most ${STEP_WORDS} on its steps`, got.parts.steps <= STEP_WORDS, String(got.parts.steps));
     is(`${slug}: found on the first screen`, got.found <= 664, String(got.found));
   }
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -271,7 +272,7 @@ test("every layout tells it, and nothing the person wrote is lost", async ({ bro
       // Every word is there, opened or not. The steps' line breaks a sentence between two parts of a tag, never inside a word.
       for (const k of kept) is(`${look} ${f}: "${k.slice(0, 40)}"`, words(k) === 0 || k.split(/\s+/).every((w) => said.includes(w)));
       is(`${look} ${f}: one title, and what was found under it`, (await page.locator("article h1").count()) === 1 && (await page.locator("article h2.st-f, article .st-f h2").count()) === 1);
-      const stops = ["gallery", "event", "research"].includes(f);
+      const stops = ["gallery", "event"].includes(f);
       for (const width of [320, 390, 768, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         sound(`${look} ${f} at ${width}`, await page.evaluate(measure), !stops);
@@ -287,7 +288,7 @@ test("a press opens and shuts a step by mouse, touch and keys, with no script, a
   for (const touch of [false, true]) {
     const p = await still(browser, baseURL!, touch ? { hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 800 } });
     await p.goto(url);
-    const press = p.locator(".st-s", { hasText: "88 days of takings" }), more = p.getByText("Typed up the till each evening");
+    const press = p.locator(".st-s", { hasText: "Took the hot days out" }), more = p.getByText("That's about £21 a day.");
     await expect(more).toBeHidden();
     const box = (await press.boundingBox())!;
     expect(box.height, "a thumb's height").toBeGreaterThanOrEqual(44);
@@ -315,7 +316,7 @@ test("a press opens and shuts a step by mouse, touch and keys, with no script, a
     await page.keyboard.press("Tab");
     order.push(await page.evaluate(() => document.activeElement!.textContent!.trim().slice(0, 24)));
   }
-  const places = ["The owner wanted", "88 days", "Then I", "3 more findings", "See the work"].map((s) => order.findIndex((o) => o.includes(s)));
+  const places = ["The owner wanted", "Then I", "Took the hot days", "3 more findings", "See the work"].map((s) => order.findIndex((o) => o.includes(s)));
   expect(places.every((p, i) => p >= 0 && (i === 0 || p > places[i - 1]!)), order.join(" | ")).toBe(true);
 });
 
@@ -329,8 +330,10 @@ test("opening a step moves nothing above it, and with less motion nothing slides
     expect(slides).toBe(reducedMotion === "no-preference");
     const tops = () => p.evaluate(() => [...document.querySelectorAll("h1,.st-bead")].map((e) => Math.round(e.getBoundingClientRect().top + scrollY)));
     const before = await tops();
-    await p.locator("summary", { hasText: "Took the hot days out" }).click();
+    // Its detail stands beside it before the press. Until 25 Dec 2026 a step that opened lost it from the page.
     await expect(p.getByText("up 4.6%")).toBeVisible();
+    await p.locator("summary", { hasText: "Took the hot days out" }).click();
+    await expect(p.getByText("That's about £21 a day.")).toBeVisible();
     expect(await tops()).toEqual(before);
     await p.context().close();
   }

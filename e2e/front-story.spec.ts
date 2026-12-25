@@ -149,9 +149,9 @@ for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
       expect(a.high.left).toBeGreaterThan(a.file.right);
     };
     await lands();
-    // A step opened above it moves the bead, and the line with it.
-    await page.locator(".front-story summary", { hasText: "5 winters" }).click();
-    await expect(page.getByText("Matched demand to weather records", { exact: true })).toBeVisible();
+    // The question opened above it moves the bead, and the line with it.
+    await page.locator(".front-story summary", { hasText: "Cold snaps push electricity demand up" }).click();
+    await expect(page.getByText("Could modelling that delay beat a calendar-only forecast?")).toBeVisible();
     await expect(lands).toPass({ timeout: 5_000 });
     await expect(page.locator(".front-story .st-hl")).toHaveText("34-hour thermal lag");
   });
@@ -159,14 +159,14 @@ for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
 
 test("the three pages tell it in the same few words, and each arrow opens a little more", async ({ page }) => {
   const { doc } = demoExhbts.find((e) => e.slug === "power-demand")!;
-  const steps = ["5 winters, half-hourly", "Built calendar-only baselines holiday flags", "34-hour thermal lag", "Back-tested on a held-out winter"];
+  const steps = ["Matched demand to weather records 5 winters, half-hourly", "Built calendar-only baselines holiday flags", "Fitted a heat-loss term 34-hour thermal lag", "Back-tested on a held-out winter"];
   for (const path of [HOME, WHAT, HOW]) {
     await page.goto(path);
     const story = page.locator(".front-story");
     await expect(story.getByRole("list", { name: "How it was done" }).locator(".st-s")).toHaveText(steps);
     await expect(story.locator(".st-t")).toHaveText("Where it turned: A clock-change bug");
     await expect(story.locator(".st-f")).toHaveText(foundTitle("power-demand"));
-    const opens = [["34-hour thermal lag", "Fitted a heat-loss term"], ["A clock-change bug", "Most early error was a clock-change bug: two days a year have 46 or 50 half-hours."]] as const;
+    const opens = [["A clock-change bug", "Most early error was a clock-change bug: two days a year have 46 or 50 half-hours."]] as const;
     for (const [press, more] of [...opens, ...(path === HOME ? [] : ([["Cold snaps push electricity demand up", "Could modelling that delay beat a calendar-only forecast?"], ["3 more findings", "The Christmas fortnight was hardest"]] as const))]) {
       const words = story.getByText(more).first();
       await expect(words, `${path}: ${more}`).toBeHidden();
@@ -178,7 +178,7 @@ test("the three pages tell it in the same few words, and each arrow opens a litt
     await expect(story.locator(".st-skills li")).toHaveText(path === HOME ? [] : doc.skills);
   }
   await page.goto(WHAT);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText([...EXAMPLES.map(foundTitle), "Drafted from your own file."]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([...EXAMPLES.map(foundTitle), "Drafted from your file."]);
   await expect(page.locator(".front-pair").getByRole("heading", { level: 3 })).toHaveText([doc.title, foundTitle("power-demand")]);
   // With today's steps and bars in it the page has 287, 224 of them before a press.
   expect(await words(page)).toBeLessThanOrEqual(400);
@@ -458,9 +458,9 @@ test("with no script it is all there, the arrows open, and nobody is told to tou
     await expect(page.locator(".front-winter-plot svg path")).toHaveCount(4);
     await expect(page.locator(".front-winter figcaption")).toHaveText(/^Forecast error on each of 182 days, October to March\..*4\.1%.*2\.6%/);
     expect(await page.locator(".front-note").nth(2).innerText()).toBe(MARKS);
-    const more = page.getByText("Fitted a heat-loss term", { exact: true });
+    const more = page.getByText("Most early error was a clock-change bug");
     await expect(more).toBeHidden();
-    await page.locator(".front-story summary", { hasText: "34-hour thermal lag" }).click();
+    await page.locator(".front-story summary", { hasText: "A clock-change bug" }).click();
     await expect(more).toBeVisible();
   } finally {
     await page.context().close();

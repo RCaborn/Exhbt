@@ -24,6 +24,7 @@ export const STORY_CSS = `
 .st-part::before,.st-turn::before{content:"";position:absolute;left:calc(var(--x) - var(--lw)/2);top:0;bottom:-1px;width:var(--lw);background:var(--line)}
 .st-steps>li:first-child>.st-part::before{top:calc(var(--row)/2)}
 .st-s{position:relative;min-height:var(--row);padding:calc((var(--row) - 1.5em)/2) 0 calc((var(--row) - 1.5em)/2) var(--gut);font-weight:600;line-height:1.5}
+.st-gap{word-spacing:.4em}
 .st-x{display:inline-block;font-weight:400;color:var(--pf-soft,var(--color-graphite))}
 .st-num{${HEAD};font-size:calc(1.28em*var(--dk));line-height:0;letter-spacing:-.02em;white-space:nowrap}
 .st-bead{position:absolute;left:calc(var(--x) - var(--bead)/2);top:calc((var(--row) - var(--bead))/2);width:var(--bead);height:var(--bead);background:var(--line);border-radius:var(--corner)}

@@ -35,7 +35,7 @@ test("it says what a licence gives, what is promised and what is asked, and its 
   await expect(main.getByText(`A licence gives every student Max, with up to ${exhbts} projects at their own address, ${roadmapsPer30Days} roadmaps a month and a link for each job.`)).toBeVisible();
   await expect(main.locator(".front-vows li")).toHaveText(["Students own their work and choose what to publish.", "Their account data and files are stored in the EU, in Paris."]);
   await expect(main.getByRole("link", { name: "Open the example" })).toHaveAttribute("href", "/demo");
-  await expect(main.getByRole("link", { name: "See what an employer can and can’t check" })).toHaveAttribute("href", "/how-to-read-an-exhbt");
+  await expect(main.getByRole("link", { name: "What an employer can check" })).toHaveAttribute("href", "/how-to-read-an-exhbt");
   const asked = ["Who owns what students write?", "Can a student stay out of search results?", "Where is student data stored?", "Does the AI make things up?"];
   expect((await main.locator(".front-qs summary").allTextContents()).map((s) => s.trim())).toEqual(asked);
   await main.getByText(asked[2]!).click();

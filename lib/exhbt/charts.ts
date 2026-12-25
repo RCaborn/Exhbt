@@ -553,13 +553,17 @@ export function unitOnce(c: { title: string; yTitle?: string; unit?: string }): 
 /** Whether a graph's values are shares of a whole: in %, or "out of 40". The change between two of them isn't printed as a % of a %. */
 export const inShares = (c: { title: string; unit?: string }): boolean => /%|\bper ?cent|\bout of\s+(?:the\s+)?\d|\bof\s+\d/i.test(`${c.title} ${c.unit ?? ""}`);
 
+/** The unit of something measured, "min", "£" or "miles", and not the name of things counted, "charts" or "people". */
+const MEASURE = /^(?:[£$€°µ%]|\p{L}{1,3}(?!\p{L})|(?:min|hour|minute|second|day|week|month|year|mile|metre|litre|gram|pound|degree)s?(?!\p{L})|pence)/iu;
+
 /**
  * What stands beside each row of a before and after: how far it changed, in per cent. Nothing beside shares of a whole, where
- * a share of a share misleads, beside several rows of small counts, where one fewer is a large share, or where a row starts at 0.
+ * a share of a share misleads, beside several rows of small counts, where a few more are a large share ("+73%" is eight more
+ * of 40), or where a row starts at 0. A count is small under 100, and a measure in whole numbers, such as minutes, under 20.
  */
 export function changesOf(c: { title: string; unit?: string; rows: { before: number; after: number }[] }): (string | undefined)[] {
   const counts = c.rows.every((r) => Number.isInteger(r.before) && Number.isInteger(r.after));
-  const few = c.rows.length > 1 && counts && c.rows.every((r) => Math.abs(r.before) < 20);
+  const few = c.rows.length > 1 && counts && c.rows.every((r) => Math.abs(r.before) < (MEASURE.test(c.unit ?? "") ? 20 : 100));
   return c.rows.map((r) => {
     if (r.before === 0 || few || inShares(c)) return undefined;
     const by = Math.round((Math.abs(r.after - r.before) / Math.abs(r.before)) * 100);

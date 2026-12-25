@@ -31,7 +31,7 @@ export type StoryLineProps = {
   /** What stands under them, before what was found. It draws its own piece of the line. */
   below?: ReactNode;
   graph?: ReactNode;
-  /** A page for a job: the step that answers the advert, by its words. The look's highlighter goes over it. */
+  /** A page for a job: the step that answers the advert, by its name or its detail. The look's highlighter goes over those words, or over the name where the detail isn't in view. */
   marked?: string;
   /** Something comes after the finding, so the line goes on, dotted. */
   goes?: boolean;
@@ -56,7 +56,7 @@ export function StoryLine({ story, theme, label, size = "page", heading: Heading
               {steps.map((s) => (
                 <li key={s.at}>
                   <div className="st-part">
-                    <Opens className="st-s" before={<i className="st-bead" />} lead={s.lead} big={page} marked={marked === s.lead} beside={page ? s.beside : ""} more={page ? s.more : []} mine={page && s.mine} />
+                    <Opens className="st-s" before={<i className="st-bead" />} lead={s.lead} big={page} marked={markedIn(s, marked, page)} beside={page ? s.beside : ""} more={page ? s.more : []} mine={page && s.mine} />
                   </div>
                   {page && s.turn && (
                     <div className="st-turn" data-turn>
@@ -173,11 +173,20 @@ const count = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).
 /** A finding of more words than this is a sentence, and is set smaller. */
 const LONG = 14;
 
-/** A line that opens, or the same line with nothing to press. */
-export function Opens({ className, before, lead, beside = "", more, big = false, marked = false, mine = false, heading: H }: { className: string; before?: ReactNode; lead: string; beside?: string; more: ReactNode[]; big?: boolean; marked?: boolean; mine?: boolean; heading?: "h2" | "h3" }) {
+/** Which half of a step the words a page marks are: its name, its detail beside it, or neither. */
+const markedIn = (s: Story["steps"][number], words: string | undefined, page: boolean): "lead" | "beside" | undefined =>
+  !words ? undefined : words === s.lead ? "lead" : page && words === s.beside ? "beside" : words === s.beside || s.more.includes(words) ? "lead" : undefined;
+
+/** A line that opens, or the same line with nothing to press. What stands beside its words is there either way. */
+export function Opens({ className, before, lead, beside = "", more, big = false, marked, mine = false, heading: H }: { className: string; before?: ReactNode; lead: string; beside?: string; more: ReactNode[]; big?: boolean; marked?: "lead" | "beside"; mine?: boolean; heading?: "h2" | "h3" }) {
   const opens = more.length > 0;
-  const line = <Line text={lead} big={big} marked={marked} end={opens} />;
-  const words = <span className="st-w">{line}</span>;
+  const line = <Line text={lead} big={big} marked={marked === "lead"} end={opens && !beside} />;
+  const quiet = beside && (
+    <>
+      <span className="st-gap"> </span>
+      <span className="st-x">{opens || marked === "beside" ? <Line text={beside} big={false} marked={marked === "beside"} end={opens} /> : beside}</span>
+    </>
+  );
   // Group work: real text after the words, so it is there on paper and to a screen reader (MineMark.tsx, decision 0048).
   const own = mine && (
     <>
@@ -192,21 +201,23 @@ export function Opens({ className, before, lead, beside = "", more, big = false,
         {own}
       </>
     ) : (
-      <p className={className} data-answers={marked || undefined}>
+      <p className={className} data-answers={Boolean(marked) || undefined}>
         {before}
-        {words}
-        {beside && (
-          <>
-            {" "}
-            <span className="st-x">{beside}</span>
-          </>
-        )}
+        <span className="st-w">{line}</span>
+        {quiet}
         {own}
       </p>
     );
+  // All of it is one press, so it is one piece: the ring that shows where Tab is goes round both halves.
+  const words = (
+    <span className="st-w">
+      {line}
+      {quiet}
+    </span>
+  );
   return (
     <details>
-      <summary className={className} data-answers={marked || undefined}>
+      <summary className={className} data-answers={Boolean(marked) || undefined}>
         {before}
         {H ? <H>{words}</H> : words}
         {own}
@@ -227,7 +238,7 @@ function Line({ text, big, marked, end }: { text: string; big: boolean; marked: 
   const drawn = all.map((w, i) => {
     const word = i === at ? <b className="st-num">{w}</b> : w;
     const last = end && i === all.length - 1;
-    const whole = last || (i !== at && w.length < WHOLE && /\p{L}-\p{L}| /u.test(w));
+    const whole = last || (i !== at && w.length < WHOLE && /\p{L}-\p{L}|\d[-\u2013]\d| /u.test(w));
     const tail = last && i !== at ? tailOf(w) : w;
     return (
       <span key={i}>

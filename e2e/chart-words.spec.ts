@@ -63,6 +63,10 @@ test("how far a row changed stands beside it, where that is a fair thing to say"
   // One failure fewer out of four isn't "25% better", and a share of a share misleads.
   expect(changesOf({ title: "Failures by test", rows: rows([9, 0], [4, 1]) })).toEqual([undefined, undefined]);
   expect(changesOf({ title: "Charts filled in, out of 40", rows: rows([38, 39], [17, 22]) })).toEqual([undefined, undefined]);
+  // Eight more of forty, with the forty said somewhere else: "+73%" would oversell it.
+  expect(changesOf({ title: "Records with a weight in them", rows: rows([11, 19], [24, 31]) })).toEqual([undefined, undefined]);
+  expect(changesOf({ title: "People through the door", unit: "people", rows: rows([48, 61], [90, 70]) })).toEqual([undefined, undefined]);
+  expect(changesOf({ title: "People through the door", unit: "people", rows: rows([148, 185], [90, 72]) })).toEqual(["+25%", "−20%"]);
 });
 
 test("the one bar, line or figure that the finding names is the one drawn darkest", () => {
@@ -85,6 +89,10 @@ test("a name keeps its number and its unit on one line", () => {
   // A short word is no unit, and nor is the start of a longer one.
   for (const s of ["Week 3 results, 2026", "Red runs fell from 37 of 50 to 11 of 50", "17 to 22 charts", "9 is a lot", "3 minutes", "4 gym visits"]) expect(tied(s)).toBe(s);
   expect(loose(tied("Drilled 8 mm holes"))).toBe("Drilled 8 mm holes");
+  // The two ends of a range stay together too, by a sign that takes no room.
+  expect(tied("Marriages in 1600-43 and 1660\u201399")).toBe("Marriages in 1600-\u206043 and 1660\u2013\u206099");
+  expect(loose(tied("Marriages in 1600-43"))).toBe("Marriages in 1600-43");
+  expect(tied("A half-term of 3-hour shifts")).toBe("A half-term of 3-hour shifts");
 });
 
 test("a value stands clear of a line that comes down to its point or goes up from it", () => {

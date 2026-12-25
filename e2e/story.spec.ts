@@ -43,6 +43,8 @@ test("the first count in a step is set larger, and not a year, a nought, one end
   expect(larger("A 34-hour thermal lag")).toBe("34-hour");
   expect(larger("Rated pain from 0 to 10 after each go")).toBe("");
   expect(larger("Took between 5 and 9 readings")).toBe("");
+  // The page ties a number to its unit, so the range's other end is one word: "5 °C".
+  expect(larger("Ice water kept between 3 and 5\u00a0°C")).toBe("");
   expect(larger("Drilled 8 mm holes in 30 blocks")).toBe("30");
   expect(larger("Read the 1851 census")).toBe("");
   expect(larger("Wrote it up")).toBe("");
@@ -69,6 +71,14 @@ test(`details sit beside their steps while all of them hold ${STEP_WORDS} words,
   expect(mixed[1]!.more).toEqual(["one more", "What I said."]);
   // Too long even so: every detail opens.
   expect(shownSteps(steps(8, () => "88 days", "Four words stand here")).every((s) => s.beside === "" && s.more[0] === "88 days")).toBe(true);
+});
+
+test("a detail that only says words of its own step again is left out, and one that adds a word stays", () => {
+  const first = (step: string, detail: string) => shownSteps([{ step, detail }])[0]!;
+  expect(first("Refitted the costume over three fittings", "three fittings")).toEqual({ lead: "Refitted the costume over three fittings", beside: "", more: [] });
+  expect(first("Refitted the costume over three fittings", "Three fittings, in June").beside).toBe("Three fittings, in June");
+  expect(first("Timed 22 walks", "22 walks, one a day").beside).toBe("22 walks, one a day");
+  expect(storyOf([{ step: "a" }, { step: "Two in three came back", detail: "two in three" }]).finding).toEqual({ at: 1, lead: "Two in three came back", more: [] });
 });
 
 test("on group work the person's own steps are marked, and only where some are theirs and some aren't", () => {

@@ -44,7 +44,10 @@ function printedBy(axis: readonly string[], detail: string): boolean {
 function halves(s: FlowStep): { lead: string; other: string } {
   const name = s.step.trim();
   const detail = (s.detail ?? "").trim();
-  return name ? { lead: name, other: detail } : { lead: detail, other: "" };
+  if (!name) return { lead: detail, other: "" };
+  // "Refitted the costume over three fittings", and beside it "three fittings": the step has said it.
+  const said = new Set(wordsOf(name));
+  return { lead: name, other: wordsOf(detail).every((w) => said.has(w)) ? "" : detail };
 }
 
 /**
@@ -76,7 +79,9 @@ const UNIT = /^[b-df-hj-np-tv-xz]{1,3}[,.]?$/i;
 export function countAt(words: readonly string[]): number {
   const number = (i: number) => COUNTED.test(words[i] ?? "");
   const joins = (i: number) => /^(to|and|\u2013)$/i.test(words[i] ?? "");
-  const range = (i: number) => (joins(i + 1) && number(i + 2)) || (joins(i - 1) && number(i - 2));
+  // The other end may carry its unit: "between 3 and 5 °C".
+  const end = (i: number) => /^[£$€]?\d/.test(words[i] ?? "");
+  const range = (i: number) => (joins(i + 1) && end(i + 2)) || (joins(i - 1) && end(i - 2));
   return words.findIndex((w, i) => number(i) && !YEAR.test(w) && !/^0[,.]?$/.test(w) && !range(i) && !UNIT.test(words[i + 1] ?? ""));
 }
 
