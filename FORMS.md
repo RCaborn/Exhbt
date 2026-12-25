@@ -2,7 +2,12 @@
 
 ## Changed since the shapes
 
-Nothing yet.
+No signature has changed. Four things behave differently:
+
+- An offer now reaches the model. `offers.ts` lists them as `O1 <file>: <says>`, three a table and eight a project at most, and none for a table code made itself. The answer names one in `file.form`, and `graphOf` draws it.
+- `fromCopied` is asked in the order of the list, before the plain rows are shown. The first graph that stands is taken.
+- `keeps` also empties each measured column in turn, as a person can in the editor. Your `facts`, `own`, `speak` and `table` must live through a picture with no rows. If `draw` can't, the page says there is nothing to draw.
+- `a.title` in `means(g, a)` is always the title standing on the graph, yours or theirs. A graph under a title of code's own has `origin: "code"`, and the student is asked what it shows.
 
 ## The short of it
 
@@ -56,6 +61,8 @@ const g = drawn("<id>", m, { title: "…", strong: ["Elm"] }); keeps("walks", g)
 ```
 
 `keeps` tries three widths, eight looks, tiles, words, numbers, an edit, the hidden table, the spoken line, the small drawing, presses and arrow keys. Run it from this folder with `/home/user/Exhbt/.claude/worktrees/rel-e/node_modules/.bin/tsx test/form-<id>.mts`. `edited(g, { part, row, to })` then `recounted(…)` from `../recount` shows what an edit does.
+
+From end to end, with a real project and an answer that names an offer: `run8.mts` in `/tmp/claude-0/s/707838359436/scratchpad/night/graphs/cover/run` (its first lines say how), and `ask8.mts` beside it prints what each project is offered. `test/offers.mts` shows the same road in a test.
 
 Types: from `/home/user/Exhbt/.claude/worktrees/rel-e`, `node_modules/.bin/tsc --noEmit -p /tmp/claude-0/s/707838359436/scratchpad/night/graphs/tsconfig.<this folder>.json`.
 
