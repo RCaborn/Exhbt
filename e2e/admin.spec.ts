@@ -185,7 +185,8 @@ test.describe("Admin panel", () => {
     await signIn(page, { admin: true });
     const before = await stat(page, "views-total");
     await context.clearCookies();
-    const sent = page.waitForRequest((r) => r.url().endsWith("/api/pv") && r.method() === "POST");
+    // Pricing's own beacon: Safari can send the admin page's late, after this has begun to listen.
+    const sent = page.waitForRequest((r) => r.url().endsWith("/api/pv") && r.method() === "POST" && (r.postData() ?? "").includes('"/pricing"'));
     await page.goto("/pricing");
     const req = await sent;
     expect(JSON.parse(req.postData() ?? "{}")).toMatchObject({ p: "/pricing" });
