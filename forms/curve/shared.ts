@@ -16,6 +16,8 @@ export interface Kind {
   offers(t: Table, m: Material): Offer[]; made(f: Form, o: Offer, told: Told, m: Material): Made;
   facts(g: Graph): Vouched[]; draw(f: Form, s: Scene, g: Graph): void; tile(f: Form, s: Scene, g: Graph): void;
   count(g: Graph, short: boolean): string; speak(g: Graph): string; table(g: Graph): Sheet; press(g: Graph, k: number): Readout; own(g: Graph): string; means(g: Graph, a: Around): Fault[];
+  /** Whether a person has emptied so much that nothing of the picture is left. */
+  gone?(g: Graph): boolean;
 }
 export type P = [number, number];
 
@@ -81,7 +83,9 @@ export const clockUnit = (c: Col): string | undefined => c.unit ?? ({ seconds: "
 /** Whether the write-up sets one measure against another: "stress against strain", "current-voltage". */
 export const against = (y: string, x: string, m: Material): boolean => { const w = (n: string) => plainName(n).toLowerCase().split(/[^\p{L}\d]+/u).filter((q) => q.length > 3)[0], a = w(y), b = w(x); return !!a && !!b && m.sentences.some((q) => { const s = q.text.toLowerCase(), i = s.indexOf(a), j = s.indexOf(b, i + 1); return i >= 0 && j > i && j - i < 60 && /\b(?:against|versus|vs|along|by)\b|^\S*\s?[-\u2013]\s?$/.test(s.slice(i, j)); }); };
 /** The marks that answer a press, the finding's before the rest whatever was drawn first. */
-export function answers(s: Scene, f: Form, g: Graph, marks: readonly { x: number; y: number; k: number; shade: "strong" | "soft" | "quiet" }[], first: readonly number[] = []): void { const on = (q: { shade: string }) => (q.shade === "strong" ? 0 : 1); reply(s, f, g, [...marks].sort((a, b) => on(a) - on(b)), first); }
+export function answers(s: Scene, f: Form, g: Graph, marks: readonly { x: number; y: number; k: number; shade: "strong" | "soft" | "quiet" }[], first: readonly number[] = []): void {
+  const on = (q: { shade: string }) => (q.shade === "strong" ? 0 : 1), all = [...marks].sort((a, b) => on(a) - on(b)), top = all[0]; reply(s, f, g, all, first.length && top?.shade === "strong" && !all.some((q) => first.includes(q.k) && q.shade === "strong") ? [top.k, ...first] : first);
+}
 
 /* ---------------- drawing ---------------- */
 

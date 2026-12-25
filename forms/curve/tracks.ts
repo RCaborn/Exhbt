@@ -18,7 +18,7 @@ const PARTS = ["a", "b", "c", "d"], CLOCK = /\b(?:time|elapsed|seconds?|minutes?
 
 type Track = { part: string; i: number[]; V: number[]; unit?: string; dp: number };
 type Band = { lo: number; hi: number; rest: boolean; name: string };
-const downward = (g: Graph) => set(g, "down", false), partsOf = (g: Graph): string[] => PARTS.filter((p) => g.col(p));
+const downward = (g: Graph) => set(g, "down", false), partsOf = (g: Graph): string[] => PARTS.filter((p) => g.col(p) && g.val(p).some((v) => v !== null));
 const BANDS = new WeakMap<Graph, Track[]>();
 function tracksOf(g: Graph): Track[] { const had = BANDS.get(g); if (had) return had; const X = g.val("x"), res = partsOf(g).map((part): Track => { const V = g.val(part), out = outOf(g, `out_${part}`), i = V.flatMap((v, k) => (v === null || X[k] === null || out.has(k) ? [] : [k])), c = g.col(part)!; return { part, i, V: i.map((k) => V[k]!), ...(c.unit ? { unit: c.unit } : {}), dp: c.dp ?? 0 }; }); BANDS.set(g, res); return res; }
 const bandsOf = (g: Graph): Band[] => { const v = set<number[]>(g, "bands", []), names = set<string[]>(g, "bandNames", []); return names.map((name, k) => ({ lo: v[2 * k]!, hi: v[2 * k + 1]!, rest: name === "the rest", name })); };
@@ -77,6 +77,7 @@ export const tracks: Kind = {
       const h = (H - pad * 2 - 10 * (T.length - 1)) / T.length, y0 = pad + k * (h + 10), x = scale(lo, hi, pad, s.w - pad), y = scale(a, b, y0 + h, y0), pts = t.i.map((i, j): P => [x(X[i]!), y(t.V[j]!)]); fine(s, on ? "finding" : "marks", on ? "strong" : "soft", joined(thinned(pts.filter((q, j) => { /* One reading that drops and comes straight back would be all a small picture showed. */ const u = pts[j - 1], v = pts[j + 1]; return !u || !v || Math.abs(q[1] - (u[1] + v[1]) / 2) < 25 || Math.abs(u[1] - v[1]) > 12; }), pts.length > 200 ? 5 : 1, 0.6)), on ? 2.6 : 1.8); bandsOf(g).forEach((q) => { const v = q.rest ? null : average(g, t, q); if (v !== null) s.line("finding", `M${r1(x(q.lo))} ${r1(y(v))}H${r1(x(q.hi))}`, "gx-span"); }); pts.forEach((p, j) => { if (j % Math.max(1, Math.floor(pts.length / 200)) === 0) marks.push({ x: p[0], y: p[1], k: t.i[j]!, shade: on ? "strong" : "soft" }); }); });
     answers(s, f, g, uniq(marks), []);
   },
+  gone: (g) => !tracksOf(g).some((t) => t.i.length),
   count(g, brief) {
     const n = g.n, down = downward(g), unit = g.col("x")?.unit, X = g.val("x").filter((v): v is number => v !== null), steps = X.slice(1).map((v, i) => v - X[i]!).sort((a, b) => a - b), step = steps[Math.floor(steps.length / 2)] ?? 0, even = steps.length > 4 && steps.filter((v) => Math.abs(v - step) < 1e-6).length > steps.length * 0.95, every = even && step > 0 ? (step === 1 && { s: "every second", min: "every minute", h: "every hour" }[unit ?? ""]) || `every ${say(step, g.col("x")?.dp ?? 0, unit)}` : "", avg = bandsOf(g).some((b) => !b.rest) && !down;
     if (down) return brief ? `Each line is one sample${every ? `, ${every}` : ""}.` : `${number(n, 0)} samples${every ? `, one ${every} down` : ""}. A longer line is more of it.`; return brief ? `${number(n, 0)} readings.${avg ? " Thick lines are averages." : ""}` : `A dot is one reading${every ? `, ${every}` : ""}.${avg ? " The thick lines are averages." : ""}`;
