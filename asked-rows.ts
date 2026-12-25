@@ -30,7 +30,10 @@ export function fromRows(p: AskedPlan, paper: Paper): Numbers | Cant {
       clockOfRows(
         j === null ? p : { ...p, measure: across[j] ?? "" },
         p.rows.flatMap((r) => (j === null ? r.values : [r.values[j] ?? ""])),
-        headingsOf(paper, p.rows.flatMap((r) => r.values)),
+        headingsOf(
+          paper,
+          p.rows.flatMap((r) => r.values),
+        ),
         `${p.measure}. ${paper.text}`,
       ),
     ),
@@ -65,7 +68,12 @@ export function fromRows(p: AskedPlan, paper: Paper): Numbers | Cant {
   if (wrong) return { cant: wrong };
   const shares = p.kind === "shares",
     cloud = p.kind === "cloud",
-    at = p.kind === "lines" ? placesOf(across, p.acrossName, paper.text) : across.length ? { v: across.map((_, j) => j), dp: 0, steps: across.map(squash) } : undefined,
+    at =
+      p.kind === "lines"
+        ? placesOf(across, p.acrossName, paper.text)
+        : across.length
+          ? { v: across.map((_, j) => j), dp: 0, steps: across.map(squash) }
+          : undefined,
     cells = values.flatMap((r, i) => (shares ? [{ i, j: 0, w: r[0] }] : cloud ? [{ i, j: 1, w: r[1] }] : r.map((w, j) => ({ i, j, w })))),
     units = new Set(cells.flatMap((c) => (c.w ? [c.w.unit ?? ""] : [])));
   return {
@@ -87,7 +95,11 @@ export function fromRows(p: AskedPlan, paper: Paper): Numbers | Cant {
     dp: days ? 0 : Math.max(...cells.map((c) => c.w?.dp ?? 0)),
     ...(days ? { days } : {}),
     from: paper.grids.find(
-      (g) => !g.inText && values.flat().every((v) => !v || g.cells.some((r) => r.some((c) => cellNumbers(c, false, clocks[0] as Clock | undefined).some((w) => same(w, v))))),
+      (g) =>
+        !g.inText &&
+        values
+          .flat()
+          .every((v) => !v || g.cells.some((r) => r.some((c) => cellNumbers(c, false, clocks[0] as Clock | undefined).some((w) => same(w, v))))),
     )?.from ?? { kind: "typed", file: "" },
     notes: [],
   };
@@ -134,7 +146,7 @@ const isShare = (p: AskedPlan): boolean => measured(p.measure).unit === "%" && !
 const countsOf = (p: AskedPlan): boolean => p.rows.every((r) => /^\d+$/.test(r.values[0] ?? "") && /^\d+$/.test(r.values[1] ?? ""));
 
 const numberOf = (raw: string, clock?: Clock): Written | null =>
-  squash(raw) ? ((clock && clocked(raw, clock)) || (cellNumbers(raw)[0] ?? written(raw)[0]) || null) : null;
+  squash(raw) ? (clock && clocked(raw, clock)) || (cellNumbers(raw)[0] ?? written(raw)[0]) || null : null;
 /** The headings of the columns these cells stand in, for what they say of the cells' unit. */
 function headingsOf(paper: Paper, cells: readonly string[]): string {
   const own = new Set(cells.map(squash).filter(Boolean));
@@ -176,8 +188,8 @@ function lost(p: AskedPlan, values: (Written | null)[][], paper: Paper, clockIn:
         !v ||
         own?.some((w) => same(w, v)) ||
         told.some((w) => same(w, v)) ||
-        (t.is !== "nowhere" && t.is !== "swap") ||
-        (p.across[j] && under(paper, p.rows[i]!.name, p.across[j]!, v, clockIn(j))) ||
+        (!own && t.is !== "nowhere" && t.is !== "swap") ||
+        (!own && p.across[j] && under(paper, p.rows[i]!.name, p.across[j]!, v, clockIn(j))) ||
         // A row of means or totals never answers for a person or a thing.
         (!own && t.is === "swap" && t.own?.sum && !isSum([p.rows[i]!.name, p.across[j] ?? ""]))
       )
@@ -203,7 +215,9 @@ function numbered(paper: Paper, name: string, j: number, across: readonly string
   let found = false;
   for (const g of paper.grids) {
     const head = g.cells[0] ?? [],
-      side = head.findIndex((h, c) => /\p{L}{3}/u.test(h) && g.cells.some((r, i) => i > 0 && bare(`${h} ${r[c] ?? ""}`) === bare(name) && bare(r[c] ?? "")));
+      side = head.findIndex(
+        (h, c) => /\p{L}{3}/u.test(h) && g.cells.some((r, i) => i > 0 && bare(`${h} ${r[c] ?? ""}`) === bare(name) && bare(r[c] ?? "")),
+      );
     if (side < 0) continue;
     const row = g.cells.find((r, i) => i > 0 && bare(`${head[side]} ${r[side] ?? ""}`) === bare(name))!;
     head.forEach((h, c) => {

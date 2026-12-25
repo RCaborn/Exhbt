@@ -19,7 +19,14 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     X = all.map((m) => m.at!),
     Y = all.map((m) => m.v!),
     theirs = frameOf(g),
-    ends = (V: number[], extra: number[], n: number, log: boolean, own?: readonly number[], across = false): { lo: number; hi: number; ticks: Tick[] } => {
+    ends = (
+      V: number[],
+      extra: number[],
+      n: number,
+      log: boolean,
+      own?: readonly number[],
+      across = false,
+    ): { lo: number; hi: number; ticks: Tick[] } => {
       const has = [...V, ...extra],
         lo = Math.min(...has),
         hi = Math.max(...has);
@@ -33,7 +40,8 @@ export function cloud(s: Scene, g: Graph): Mark[] {
       }
       return roomy(lo > 0 && lo < hi * 0.3 ? 0 : lo, hi === lo ? lo + 1 : hi, n, g, across);
     },
-    L = g.r.set?.fit ? fitLine(X, Y) : null,
+    // One line through every dot is no line of any one group's, and on a log scale it would bend.
+    L = g.r.set?.fit && !isLog(g) && !isLog(g, true) && (names(g).length < 2 || names(g).length === all.length) ? fitLine(X, Y) : null,
     // The scale holds the whole of the fitted line too.
     fitted = L ? [Math.min(...X), Math.max(...X)].map((v) => L.start + L.slope * v) : [],
     ey = ends([...Y, ...fitted], lim?.on === "values" ? [lim.low, lim.high] : [], s.phone ? 4 : 5, isLog(g), theirs?.up),
@@ -47,23 +55,27 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     dark = darkRows(g),
     each = list.length === all.length,
     // Several dots for each name are groups: three of them have a shade each, and past that the finding's own stands out from the rest. Every shade is named.
-    groups = !each && list.length > 1 ? [...list.keys()].sort((a, b) => Number(dark.includes(b)) - Number(dark.includes(a)) || a - b) : [],
+    groups =
+      !each && list.length > 1
+        ? [...list.keys()].sort(
+            (a, b) => (dark.includes(b) ? 1 : 0) - (dark.includes(a) ? 1 : 0) || (dark.includes(a) ? dark.indexOf(a) - dark.indexOf(b) : a - b),
+          )
+        : [],
     tone = (row: number): Exclude<Shade, "ink"> =>
       groups.length
         ? groups.length > 3
-          ? groups[0] === row
-            ? "strong"
-            : "soft"
+          ? ((["strong", dark.length > 1 ? "soft" : "strong"] as const)[dark.indexOf(row)] ?? (dark.length > 1 ? "quiet" : "soft"))
           : (["strong", "soft", "quiet"] as const)[groups.indexOf(row)]!
         : list.length > 1 && dark.length
           ? shade(g, row)
           : "strong",
-    keys = groups.length > 3 ? groups.slice(0, 2) : groups,
+    told = groups.length > 3 ? Math.max(1, Math.min(2, dark.length)) : groups.length,
+    keys = groups.slice(0, told + 1),
     under = nameRoom(s, title) + s.head,
     top = groups.length
       ? shadesNamed(
           s,
-          keys.map((row, i) => ({ shade: tone(row), name: groups.length > 3 && i ? `The other ${groups.length - 1}` : list[row]! })),
+          keys.map((row, i) => ({ shade: tone(row), name: i === told ? `The other ${groups.length - told}` : list[row]! })),
           under,
         ) + 4
       : under,

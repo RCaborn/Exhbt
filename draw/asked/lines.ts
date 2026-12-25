@@ -69,7 +69,7 @@ export function sideScale(g: Graph, all: readonly number[], n: number): { lo: nu
     const [a, b] = decades(lo, hi),
       T = decadeTicks(a, b),
       by = Math.ceil(T.length / (n + 1));
-    return { lo: a, hi: b, ticks: T.filter((_, i) => i % by === 0).map((t) => ({ v: t.v, text: t.v < 0.001 ? plain(t.v, 0, true) : t.text })) };
+    return { lo: a, hi: b, ticks: T.filter((_, i) => (T.length - 1 - i) % by === 0) };
   }
   const theirs = frameOf(g)?.up;
   if (theirs) {
@@ -247,7 +247,10 @@ export function lines(s: Scene, g: Graph): Mark[] {
   const // A title about a peak has its number at the top of each dark line.
     tops = /\bpeak(?:s|ed|ing)?\b/i.test(titleOf(g)) ? dark.map((k) => pts.filter((p) => p.m.row === k).sort((a, b) => a.y - b.y)[0]) : [];
   const box1 = { ...box, w: s.w - box.x },
-    first = saidInTitle(g, pts.map((p) => p.m)),
+    first = saidInTitle(
+      g,
+      pts.map((p) => p.m),
+    ),
     named1 = new Set<number>();
   // A number the title gives stands at its own mark before any other finds a place.
   for (const p of pts)

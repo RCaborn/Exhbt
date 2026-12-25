@@ -3,7 +3,7 @@ import { type AskedPlan, bare, type Cant, isCant, listed, meant } from "./asked-
 import { has } from "./col";
 import { mean, median } from "./draw/scale";
 import { number } from "./draw/text";
-import { plainName, squash } from "./num";
+import { isUnit, plainName, squash } from "./num";
 import type { Paper } from "./paper";
 import { clockSaid, colons, timeOf, unclear } from "./clock";
 import { type Clock, written } from "./written";
@@ -40,7 +40,11 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
   }
   let clock: Clock | undefined, clockAt: "min" | undefined;
   if (!["count", "share"].includes(q.how) && Y.length && Y.every(isClock)) {
-    const as = clockSaid(Y.flatMap((c) => c.raw), `${p.measure}. ${Y.map((c) => c.name).join(". ")}`, text);
+    const as = clockSaid(
+      Y.flatMap((c) => c.raw),
+      `${p.measure}. ${Y.map((c) => c.name).join(". ")}`,
+      text,
+    );
     if (!as) return unclear(Y[0]!.raw.find((r) => /:/.test(r)) ?? "");
     Y.forEach((c, k) => (Y[k] = inClock(c, as)));
     if (!squash(q.over) && !squash(q.times)) clock = as;
@@ -145,8 +149,21 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     place = (v: number[]) => (A ? { at: { v, dp: A.dp, ...(A.date ? { date: true } : {}), ...(A.steps ? { steps: A.steps } : {}) } } : {});
   if (!rows.length) return { cant: "Nothing is left in the file once those rows are left out." };
   const cells = groupsOf(rows),
-    own = over && ["average", "median", "sum"].includes(how) ? ownRates(cells.map((c) => c.is.map((e) => ({ v: top(e), u: under(e.i) }))), how, rate.times, `${text}\n${p.finding}`) : null;
-  if (own) base.notes.splice(base.notes.indexOf(base.notes.find((s) => s.startsWith("Each number is "))!), 1, `Each reading is ${listed(Y.map((c) => plainName(c.name)))} divided by ${plainName(over!.name)}${rate.times === 1 ? "" : `, times ${number(rate.times)}`}. The numbers are the ${how === "median" ? "middle" : "average"} of those.${own.other ? ` The total of one divided by the total of the other gives other numbers.` : ""}`);
+    own =
+      over && ["average", "median", "sum"].includes(how)
+        ? ownRates(
+            cells.map((c) => c.is.map((e) => ({ v: top(e), u: under(e.i) }))),
+            how,
+            rate.times,
+            `${text}\n${p.finding}`,
+          )
+        : null;
+  if (own)
+    base.notes.splice(
+      base.notes.indexOf(base.notes.find((s) => s.startsWith("Each number is "))!),
+      1,
+      `Each reading is ${listed(Y.map((c) => plainName(c.name)))} divided by ${plainName(over!.name)}${rate.times === 1 ? "" : `, times ${number(rate.times)}`}. The numbers are the ${how === "median" ? "middle" : "average"} of those.${own.other ? ` The total of one divided by the total of the other gives other numbers.` : ""}`,
+    );
 
   if (how === "each") {
     const twice = p.kind === "cloud" || p.kind === "dates" ? undefined : cells.find((c) => c.is.length > 1);
@@ -230,7 +247,10 @@ function ownRates(cells: readonly { v: number | null; u: number | null }[][], ho
   return (how === "sum" ? mine > whole : mine >= whole) ? { other: apart.length > 0 } : null;
 }
 /** The rows a plan leaves out that hold a number it measures, and how many stay. Another picture of the same table has to leave the same ones out. */
-export function leftOut(tables: readonly Table[], file: { table: string; y: string[]; leaveOut?: AskedPlan["file"]["leaveOut"] }): { gone: number; stay: number } {
+export function leftOut(
+  tables: readonly Table[],
+  file: { table: string; y: string[]; leaveOut?: AskedPlan["file"]["leaveOut"] },
+): { gone: number; stay: number } {
   const t = file.leaveOut?.length ? tableOf(tables, file.table) : undefined,
     kept = t ? leftIn(t, file.leaveOut!) : [];
   if (!t || isCant(kept)) return { gone: 0, stay: 0 };
@@ -380,14 +400,21 @@ function levelsOf(c: Col, rows: readonly number[], said: readonly string[]): { n
           ),
     at = new Map(raw.map((r, k) => [r, k])),
     // "1", "2" and "3", or "Y" and "N", say nothing by themselves: the column's own heading, or its unit, goes with them.
-    bareCodes = /\p{L}{3}/u.test(head) && whole.every((n) => /^(?:\d{1,3}|\p{L}|yes|no)$/iu.test(n)),
+    bareCodes = /\p{L}{3}/u.test(head) && whole.every((n) => /^(?:\d{1,3}(?:\.\d+)?|\p{L}|yes|no)$/iu.test(n)),
+    // "band_GHz" gives 2.4 and 5 their unit.
+    tail =
+      c.unit ??
+      /[_\s([]([^\s_()[\]]{1,8})[)\]]?$/
+        .exec(c.name)
+        ?.slice(1)
+        .find((u) => (isUnit(u) && /\p{Lu}|\//u.test(u)) || /^[kMGTm\u00b5n]?(?:Hz|W|V|A|J|N|Pa|Wh)$/.test(u)),
     Head = headed1[0]!.slice(0, headed1[0]!.length - raw[0]!.length).trim(),
     clear = !bareCodes
       ? whole
       : whole.every((n) => /^(?:y|n|yes|no)$/i.test(n))
         ? whole.map((n) => `${Head}: ${/^y/i.test(n) ? "yes" : "no"}`)
-        : c.unit
-          ? whole.map((n) => `${n} ${c.unit}`)
+        : tail
+          ? whole.map((n) => `${n} ${tail}`)
           : whole.map((n) => `${Head} ${n}`);
   // Among worded answers a bare number is one the codebook gives no word for, and as a rule it means that nobody answered.
   const odd = clear.filter((n) => /^-?\d{1,4}$/.test(n));

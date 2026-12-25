@@ -65,7 +65,11 @@ const MOST = 4,
 
 /** At most four finished pictures under the plan's own title: the one as asked, the same numbers with every record drawn, and the special kinds that draw the very columns the plan measures. */
 export function candidates(material: Material, paper: Paper, plan: EyePlan, asked: AskedAnswer): Candidate[] {
-  if ("cant" in asked) return [];
+  // What can't be drawn as asked has no second picture either, but for one that Haiku asked for by its code.
+  if ("cant" in asked)
+    return named(material, paper, plan)
+      .slice(0, 1)
+      .map((g) => ({ letter: "A", from: "special" as const, g: raisedWords(rightWords(g, material)) }));
   const first = rightWords(asked.g, material),
     every = everyRecord(material, paper, plan),
     // A picture with the rows the plan leaves out is of other numbers.
@@ -95,7 +99,9 @@ function recounted(material: Material, plan: EyePlan, g: Checked): boolean {
   const form = formOf(g.recipe.form),
     pair = /(?<![\d.,])(\d[\d,]*)\s(?:out\s)?of\s(?:the\s)?(\d[\d,]*)(?![\d%]|[.,]\d)/g,
     text = [material.wrote ?? material.text, plan.finding, plan.title, ...plan.rows.flatMap((r) => r.values)].join("\n"),
-    theirs = [...text.matchAll(pair)].map((m) => [m[1]!, m[2]!].map((t) => Number(t.replace(/,/g, ""))) as [number, number]).filter(([a, b]) => b >= 20 && a <= b);
+    theirs = [...text.matchAll(pair)]
+      .map((m) => [m[1]!, m[2]!].map((t) => Number(t.replace(/,/g, ""))) as [number, number])
+      .filter(([a, b]) => b >= 20 && a <= b);
   if (!form || !theirs.length) return false;
   return form.facts(read(g)).some((f) => {
     const n = Math.abs(f.value),
@@ -156,6 +162,9 @@ function measures(material: Material, plan: EyePlan, o: Offer, g: Checked): bool
     y = ys[0],
     parts = [...Object.values(o.parts), ...(o.view?.y ?? [])];
   if (ys.some((c) => parts.includes(c.name))) return true;
+  // A plan that counts rows names no column of numbers: a picture is of the same thing when it has the columns that stand along it and split it.
+  const by = own && !plan.file.y.length ? [plan.file.x, plan.file.by].filter(Boolean) : [];
+  if (by.length > 1 && o.table === own!.id && by.every((n) => parts.includes(n))) return true;
   const wanted = y?.num ? [...y.num].filter(Number.isFinite).map((v) => ({ row: "", v, dp: y.dp ?? 0 })) : copied(plan),
     held = material.tables
       .filter((t) => t.id === o.table)

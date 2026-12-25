@@ -52,7 +52,7 @@ export function askedOf(
     ...p0,
     // The two of a cloud are the names of its scales, and keep theirs.
     across: p0.kind === "cloud" ? p0.across.map(squash) : p0.across.map((a) => a.replace(/\s*\((?:%|[^\d\s()]{1,3})\)$/, "")),
-    measure: unsaid(p0.measure),
+    measure: unsaid(measureAlone(p0.measure)),
     acrossName: unsaid(p0.acrossName),
     title: squash(p0.title).replace(/(?<!\.)\.$/, ""),
   };
@@ -61,6 +61,16 @@ export function askedOf(
     copied = p.rows.some((r) => r.values.some((v) => squash(v))) || !p.file.table,
     n = copied ? fromRows(p, paper) : fromFile(p, paper);
   if (isCant(n)) return n;
+  if (
+    !copied &&
+    !["shares", "whole"].includes(p.kind) &&
+    (p.file.how === "count" || (!p.file.how && !p.file.y.length)) &&
+    NO_COUNT.test(p.measure) &&
+    !A_COUNT.test(p.measure)
+  )
+    return {
+      cant: `The measure is "${squash(p.measure)}", and a count of the file's rows is not that. Ask for the number the measure names, or name what is counted.`,
+    };
   n.names = n.names.map(capital);
   if (n.at?.steps) n.at.steps = n.at.steps.map(capital);
   const few = tooFew(p.kind, n);
@@ -121,12 +131,8 @@ export function askedOf(
         : p.kind === "lines"
           ? []
           : ["sides", "pairs"].includes(p.kind) && (!darkAt.length || darkAt.length === sides.length)
-            ? found(
-                sides,
-                titled(sides, p.title),
-                !darkAt.length ? [] : p.kind === "pairs" ? [sides.length - 1] : first(sides, darkAt, p.title),
-              )
-              : first(sides, darkAt, p.title);
+            ? found(sides, titled(sides, p.title), !darkAt.length ? [] : p.kind === "pairs" ? [sides.length - 1] : first(sides, darkAt, p.title))
+            : first(sides, darkAt, p.title);
   const tens = /^log/.test(p.scale),
     atOnce =
       SPOKEN.test(text) ||
@@ -145,7 +151,9 @@ export function askedOf(
     ...(tens && atOnce ? { log: p.scale } : {}),
     ...(n.at?.said ? { stepsSaid: n.at.said } : {}),
     ...(parts.length ? { darkAt: parts.map((k) => sides[k]!) } : along.length ? { darkAt: along } : {}),
-    ...(lim ? { low: lim.low, high: lim.high, limit: lim.name ?? squash(p.limit.name), limitOn: lim.on, ...(lim.name ? { limitDay: true } : {}) } : {}),
+    ...(lim
+      ? { low: lim.low, high: lim.high, limit: lim.name ?? squash(p.limit.name), limitOn: lim.on, ...(lim.name ? { limitDay: true } : {}) }
+      : {}),
     ...(p.kind === "cloud" && FITS.test(text) ? { fit: true } : {}),
   };
   if (tens && atOnce && n.v.some((v) => v !== null && v <= 0))
@@ -189,7 +197,7 @@ export function askedOf(
     // Everything dark is nothing dark: where the finding is about them all, the one the title names first is.
     ...(dark.length ? { strongs: dark.map((k) => n.names[k]!) } : {}),
   };
-  const noted = noteAt(p, n);
+  const { noteWrong, ...noted } = noteAt(p, n);
   Object.assign(set, noted);
   if (p.kind === "whole" && parts.length > 1) {
     const mine = { recipe: base, data },
@@ -201,7 +209,12 @@ export function askedOf(
   if (isCant(said)) return said;
   const recipe = said.recipe;
   // A note about no one mark of the picture is still the student's own word on the numbers, and is kept with how they were read.
-  if (squash(p.note.text) && !noted.noteText && !new Ties(form.facts(read({ recipe: base, data })), text, "T1", callings(data)).tie(squash(p.note.text)).loose.length) {
+  if (
+    squash(p.note.text) &&
+    !noted.noteText &&
+    !noteWrong &&
+    !new Ties(form.facts(read({ recipe: base, data })), text, "T1", callings(data)).tie(squash(p.note.text)).loose.length
+  ) {
     const where = [p.note.on, p.note.at].map(squash).filter((w, k, all) => w && !(k === 0 && all[1] && n.names.length === 1));
     recipe.notes = [...(recipe.notes ?? []), `${squash(p.note.text).replace(/\.$/, "")}${where.length ? ` (${where.join(", ")})` : ""}.`];
   }
@@ -209,7 +222,7 @@ export function askedOf(
   const second = tens && !atOnce && n.v.every((v) => v === null || v > 0);
   return {
     g,
-    differs: copied || n.clock ? [] : differing(p, g, unit),
+    differs: [...(noteWrong ? [squash(p.note.text)] : []), ...(copied || n.clock ? [] : differing(p, g, unit))],
     ...(second ? { how: { recipe: { ...g.recipe, set: { ...g.recipe.set, log: p.scale } }, data: g.data } } : {}),
   };
 }
@@ -284,6 +297,21 @@ function unproven(line: string, n: Pick<Numbers, "names" | "v" | "at" | "of">, t
 /** A straight line is drawn where the write-up speaks of one. */
 const FITS =
   /\b(?:(?:best|straight|fitted|regression|trend)[\s-]*(?:fit(?:ting)?\s*)?line|line of best fit|linear (?:fit|regression|model)|regression(?! test)|least squares|trend ?line|(?:gradient|slope) (?:of|was|is) (?:(?:the|a|this|that|our|my) )?(?:line|fit|graph|plot|[-\u2212]?\d))/i;
+/** What a plan says to code, or about the picture itself, inside the name of its measure: "(code must run the survival method)", "CNR is not on this graph". A reader gets the measure alone. */
+const TO_CODE =
+  /^\W*(?:the )?code (?:must|should|will|needs?|has to|counts?|sums?|adds?|shows?|works?|runs?|draws?|computes?|calculates?|splits?)\b|\b(?:not|isn't|aren't) (?:shown )?(?:on|in) (?:this|the) (?:graph|chart|picture|plot|figure)\b/i;
+export function measureAlone(t: string): string {
+  const out = t
+    .replace(/\s*\(([^()]*)\)/g, (all, inside: string) => (TO_CODE.test(inside) ? "" : all))
+    .split(/(?<=[.;])\s+(?=\p{L})/u)
+    .filter((s) => !TO_CODE.test(s))
+    .join(" ")
+    .trim();
+  return /\p{L}{3}/u.test(out) ? (out === t.trim() ? t : out.replace(/[;.,]$/, "")) : t;
+}
+/** A count of rows under the name of a share, or of an average, is another number than the scale says. */
+const NO_COUNT = /^\W*(?:[\p{L}'\u2019-]+\s){0,2}(?:share|percentage|proportion|per ?cent|mean|average|median)\b/iu,
+  A_COUNT = /\b(?:counts?|numbers? of|total|how many|tally)\b/i;
 export const capital = (t: string): string => squash(t).replace(/^[a-z](?=[a-z]+(?:['\u2019][a-z]+)?(?:[\s,-]|$))/, (c) => c.toUpperCase());
 const cardsText = (paper: Paper): string =>
   paper.grids
@@ -488,7 +516,12 @@ function dataOf(n: Numbers): PlotData {
 const figures = (t: string): number => t.replace(/e.*$/i, "").replace(/\D/g, "").replace(/^0+/, "").length;
 
 /** The limit's two ends, each of them in the source. */
-function limitIn(p: AskedPlan, n: Numbers, text: string, paper: Paper): { low: number; high: number; on: "values" | "across"; name?: string; note?: string } | Cant | null {
+function limitIn(
+  p: AskedPlan,
+  n: Numbers,
+  text: string,
+  paper: Paper,
+): { low: number; high: number; on: "values" | "across"; name?: string; note?: string } | Cant | null {
   const { low, high, on } = p.limit;
   if (!squash(low) && !squash(high)) return null;
   const across = on === "across",
@@ -519,9 +552,10 @@ function limitIn(p: AskedPlan, n: Numbers, text: string, paper: Paper): { low: n
   if (across && n.at?.steps && (meant(n.at.steps, low || high) < 0 || meant(n.at.steps, high || low) < 0))
     return { cant: `The limit is at "${low || high}", which is no place along the bottom.` };
   if (across ? !n.at?.steps && !n.at?.date : true) {
-    const there = [...written(`${text}\n${p.measure}`), ...paper.grids.flatMap((g) => g.cells.flat().flatMap((c) => cellNumbers(c, false, across ? n.clockAt : n.clock)))].map((w) =>
-        Math.abs(w.v),
-      ),
+    const there = [
+        ...written(`${text}\n${p.measure}`),
+        ...paper.grids.flatMap((g) => g.cells.flat().flatMap((c) => cellNumbers(c, false, across ? n.clockAt : n.clock))),
+      ].map((w) => Math.abs(w.v)),
       // Nought is where a loss begins, and 100% is the very thing that others are a percentage of.
       plainly = (v: number) => !across && (v === 0 || (v === 100 && (n.unit === "%" || measured(p.measure).unit === "%"))),
       lost = [a, b].find((v) => !plainly(v) && !there.some((w) => Math.abs(w - Math.abs(v)) < 1e-9));
@@ -613,6 +647,17 @@ export function noteAt(p: Pick<AskedPlan, "note" | "kind">, n: Numbers): NonNull
     n.at?.v.includes(place) &&
     n.v.some((v, i) => v !== null && n.row[i] === row);
   if (!mine.length && !blank) return {};
+  // "Only 44 people in this group" beside "22 of 45": one of the two is wrong, and the picture can't say which.
+  if (
+    n.of &&
+    mine.some((i) =>
+      written(text).some(
+        (w) =>
+          w.dp === 0 && !w.unit?.includes("%") && w.v >= 10 && n.of![i] !== null && w.v !== n.of![i] && Math.abs(w.v - n.of![i]!) <= 0.1 * n.of![i]!,
+      ),
+    )
+  )
+    return { noteWrong: true };
   const where = place ?? (mark === undefined ? undefined : (n.at?.v[mark] ?? undefined));
   return {
     noteText: squash(text),
