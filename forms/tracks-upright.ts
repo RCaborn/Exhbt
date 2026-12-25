@@ -28,8 +28,9 @@ export function shownOf(g: Graph, most: number): { L: Strip[]; dark: Set<string>
     t = titleOf(g),
     A = aboutOf(g, S, t),
     order = set<number[]>(g, "order", []),
-    rank = (s: Strip) => (A.named.includes(s) ? -100 : s.key === "sum" ? -50 : order.includes(s.k) ? order.indexOf(s.k) : 50),
+    part = (s: Strip) => s.k >= set(g, "sumFrom", 1e3) && s.k <= set(g, "sumTo", -1),
     // A part of the sum stands behind the things that are outside it, which nothing else shows.
+    rank = (s: Strip) => (A.named.includes(s) ? -100 : s.key === "sum" ? -50 : (order.includes(s.k) ? order.indexOf(s.k) : 50) + (part(s) ? 60 : 0)),
     L = [...S].sort((a, b) => rank(a) - rank(b) || a.k - b.k).slice(0, most);
   return { L: S.filter((s) => L.includes(s)), dark: new Set(A.dark.map((s) => s.key)), more: S.filter((s) => s.key !== "sum").length - L.filter((s) => s.key !== "sum").length };
 }
@@ -45,8 +46,11 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     share = shares(g),
     up = set(g, "up", false),
     words = s.words,
-    [lo, hi] = nice(Math.min(...xs) < Math.max(...xs) * 0.35 ? Math.min(0, ...xs) : Math.min(...xs), Math.max(...xs), 5),
-    T = ticks(lo, hi, 6),
+    low0 = nice(Math.min(...xs), Math.max(...xs), 5)[0],
+    lo = Math.min(...xs) < Math.max(...xs) * 0.35 ? Math.min(0, ...xs) : low0,
+    // The line ends a little under its last level: an empty stretch would look like ground nobody found anything in.
+    hi = Math.max(...xs) + (Math.max(...xs) - lo) * 0.03,
+    T = ticks(lo, hi, 6).filter((t) => t.v >= lo - 1e-9 && t.v <= hi + 1e-9),
     left = words ? Math.ceil(Math.max(...T.map((t) => s.m(t.text, z, "r")))) + 11 : 3,
     gap = s.phone ? 12 : 22,
     room = s.w - EDGE - left - gap * (L.length - 1),
@@ -78,9 +82,10 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
   const hits: Hit[] = [],
     first: number[] = [],
     ends: { q: Strip; i: number; at: (v: number) => number; x0: number; w: number }[] = [];
-  let x0 = left;
+  let edge = left;
   L.forEach((q, j) => {
-    const w = wides[j]!,
+    const x0 = edge,
+      w = wides[j]!,
       on = dark.has(q.key),
       shade: Shade = on ? "strong" : "soft",
       own = share ? null : nice(q.lo < q.hi * 0.35 ? Math.min(0, q.lo) : q.lo, q.hi === q.lo ? q.lo + 1 : q.hi, 2),
@@ -115,7 +120,7 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
         reach = q.hi - Math.min(...ok.map((i) => q.v[i]!));
       for (const i of Math.abs(q.v[last]! - q.v[start]!) > reach * 0.4 ? [last, start] : [m, ...(m === last ? [start] : [last])]) ends.push({ q, i, at, x0, w });
     }
-    x0 += w + gap;
+    edge += w + gap;
   });
   for (const e of ends) {
     const px = e.at(e.q.v[e.i]!),
@@ -176,18 +181,19 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
     beside = words && !s.phone,
     // A name stands before its shape on a wide page and over it on a phone.
     cut = S.map((q) => (words ? fitRows(s, q.name, beside ? 130 : s.w, "b", 2) : [])),
-    left = beside ? Math.ceil(Math.max(...cut.flatMap((l) => l.map((w) => s.m(w, z, "b"))))) + 18 : 4,
+    left = beside ? Math.ceil(Math.max(...cut.flatMap((l) => l.map((w) => s.m(w, z, "b"))), ...S.map((q) => s.m(`${say(q.hi, dpOf(q), q.unit)} at ${whereOf(g, rowOf(q, q.hi))}`, z, "r")))) + 18 : 4,
     at = scale(lo, hi, left + 6, s.w - EDGE - 6),
     units = [...new Set(S.map((q) => q.unit ?? ""))],
     top = new Map(units.map((u) => [u, Math.max(...S.filter((q) => (q.unit ?? "") === u).map((q) => q.hi), 1e-9)])),
     half = tile && s.tall ? (s.tall - 12) / S.length / 2.15 : s.phone ? 25 : 29,
     head = words && !beside ? z * LEAD + 1 : 0,
-    gap = tile ? half * 0.15 : 11;
+    gap = tile ? half * 0.15 : beside ? 13 : 11,
+    least = words ? (beside ? z * LEAD * 1.1 : 0) : 0;
   let y = words ? 4 : 5;
   const hits: Hit[] = [],
     first: number[] = [];
   const mids = S.map((q) => {
-    const h = Math.max((q.hi / top.get(q.unit ?? "")!) * half, half * 0.3),
+    const h = Math.max((q.hi / top.get(q.unit ?? "")!) * half, half * 0.3, least),
       mid = y + head + h;
     y = mid + h + gap;
     return mid;
@@ -202,7 +208,14 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
       ok = q.v.flatMap((v, i) => (v === null || X[i] === null || q.out.has(i) ? [] : [i])),
       gaps = q.v.flatMap((v, i) => (v === null && X[i] !== null ? [i] : [])),
       m = rowOf(q, q.hi);
-    if (words) s.write("groups", cut[j]!.map((text) => ({ text, weight: "b" as const })), 0, beside ? mid - (cut[j]!.length * z * LEAD) / 2 : mid - Math.max(per * q.hi, half * 0.3) - head);
+    // Where it was most, and how much, goes with its name: beside its own shape there is no room that another doesn't need.
+    if (words) {
+      const top1 = `${say(q.hi, dpOf(q), q.unit)} at ${whereOf(g, m)}`,
+        l = cut[j]!.map((text) => ({ text, weight: "b" as const, row: true })),
+        up = beside ? mid - ((l.length + 1) * z * LEAD) / 2 : mid - Math.max(per * q.hi, half * 0.3) - head;
+      const b = s.write("groups", beside ? [...l, { text: top1, row: true }] : l, 0, up);
+      if (!beside) s.write("groups", [{ text: top1, row: true }], b.w + 7, up);
+    }
     s.line("ground", `M${r1(at(lo))} ${r1(mid)}H${r1(at(hi))}`, "gx-frame");
     // Its outline, broken where a stop has no figure.
     let part: number[] = [];
@@ -234,10 +247,6 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
     for (const i of gaps) {
       s.add("marks", `<circle class="gx-m gx-ring" cx="${r1(at(X[i]!))}" cy="${r1(mid)}" r="3"/>`);
       s.room.dot(at(X[i]!), mid);
-    }
-    if (words) {
-      const box = { x: at(lo), y: mid - half - 6, w: s.w - EDGE - at(lo), h: 2 * half + 10 };
-      near(s, "finding", `${say(q.hi, dpOf(q), q.unit)} at ${whereOf(g, m)}`, { x: at(X[m]!), y: mid, r: 3 }, box, { far: 150, prefer: [1, 0] });
     }
   });
   if (!words) {

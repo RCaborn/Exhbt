@@ -28,8 +28,8 @@ function stepsOf(X: readonly number[], c: Col): string {
 function lineName(c: Col, m: Material): string {
   const h = called(c, m);
   if (!/^x$/i.test(h.name)) return h.name;
-  const q = /\balong (?:the|its|a|this) (?:whole )?([a-z]{3,12})\b/i.exec(m.wrote ?? m.text)?.[1]?.toLowerCase();
-  return `Distance${q && q !== "length" ? ` along the ${q}` : ""}`;
+  const q = [...(m.wrote ?? m.text).matchAll(/\balong (?:the|its|a|this) (?:whole )?([a-z]{3,12})\b/gi)].map((w) => w[1]!.toLowerCase()).find((w) => !/^(?:length|line|way|axis|same|top|bottom)$/.test(w));
+  return `Distance${q ? ` along the ${q}` : ""}`;
 }
 function rawOf(o: Offer, told: Told, m: Material): Raw | null {
   const t = m.tables.find((q) => q.id === o.table);

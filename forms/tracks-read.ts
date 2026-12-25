@@ -178,18 +178,26 @@ export function placesOf(C: readonly Col[], m: Material): { places: string[]; th
   if (C.length < 4 || C.length > 9) return null;
   const H = C.map((c) => ({ c, ...called(c, m) })),
     W = H.map((h) => h.name.split(" "));
-  for (const k of [1, 2, 3]) {
-    const by = new Map<string, typeof H>();
-    H.forEach((h, i) => W[i]!.length > k && by.set(W[i]!.slice(0, k).join(" "), [...(by.get(W[i]!.slice(0, k).join(" ")) ?? []), h]));
-    const P = [...by];
-    if (P.length < 2 || P.length > 3 || P.some(([, l]) => l.length !== P[0]![1].length || l.length < 2) || P.length * P[0]![1].length !== C.length) continue;
-    const rest = (p: string, h: (typeof H)[number]) => h.name.slice(p.length + 1).replace(/^(?:mean|total|average|monthly) /i, "").toLowerCase(),
-      things = P[0]![1].map((h) => rest(P[0]![0], h));
-    if (new Set(things).size < things.length || !P.every(([p, l]) => things.every((q) => l.some((h) => rest(p, h) === q)))) continue;
-    const at = P.map(([p, l]) => things.map((q) => l.find((h) => rest(p, h) === q)!));
-    return { places: P.map(([p]) => p), things: things.map((q, j) => ({ name: whole(cap(q), m), ...(at.map((l) => l[j]!.unit).find(Boolean) ? { unit: at.map((l) => l[j]!.unit).find(Boolean)! } : {}) })), at: at.map((l) => l.map((h) => h.c)) };
-  }
-  return null;
+  // A place's name may be one word or two, so each beginning that several columns share is tried with each other one.
+  const by = new Map<string, typeof H>();
+  for (const k of [1, 2, 3])
+    H.forEach((h, i) => {
+      const p = W[i]!.slice(0, k).join(" ");
+      if (W[i]!.length > k) by.set(p, [...(by.get(p) ?? []), h]);
+    });
+  const P = [...by].filter(([, l]) => l.length > 1 && l.length < C.length),
+    rest = (p: string, h: (typeof H)[number]) => h.name.slice(p.length + 1).replace(/^(?:mean|total|average|monthly) /i, "").toLowerCase(),
+    fits = (S: typeof P) => {
+      const n = S[0]![1].length,
+        things = S[0]![1].map((h) => rest(S[0]![0], h));
+      return S.every(([, l]) => l.length === n) && n * S.length === C.length && new Set(S.flatMap(([, l]) => l)).size === C.length && new Set(things).size === n && S.every(([p, l]) => things.every((q) => l.some((h) => rest(p, h) === q)));
+    },
+    sets = P.flatMap((a, i) => P.slice(i + 1).flatMap((b, j) => [[a, b], ...P.slice(i + j + 2).map((c) => [a, b, c])])),
+    S = sets.find(fits);
+  if (!S) return null;
+  const things = S[0]![1].map((h) => rest(S[0]![0], h)),
+    at = S.map(([p, l]) => things.map((q) => l.find((h) => rest(p, h) === q)!));
+  return { places: S.map(([p]) => p), things: things.map((q, j) => ({ name: whole(cap(q), m), ...(at.map((l) => l[j]!.unit).find(Boolean) ? { unit: at.map((l) => l[j]!.unit).find(Boolean)! } : {}) })), at: at.map((l) => l.map((h) => h.c)) };
 }
 const RAIN = /\b(?:rain|rainfall|precipitation|snowfall)\b/i,
   ANSWERS = /\b(?:flow|discharge|stage|level|depth|turbidity|moisture|runoff)\b/i,

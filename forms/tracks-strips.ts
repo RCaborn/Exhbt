@@ -2,6 +2,7 @@ import { date, dateShow } from "../draw/text";
 import { answers, beside, dateTicks, fine, footAxis, LEAD, nice, number, r1, scale, set, tickSize, ticks, titleOf, upright, EDGE, type Axis } from "./kit";
 import { logTicks, type Scale } from "../draw/scale";
 import { near } from "./kit";
+import { spokenAt } from "./tracks-read";
 import { aboutOf, alongOf, dated, lagSaid, marksIn, pastOf, placesIn, rowOf, saidOf, stripsOf, sumOf, whereOf, type Mark, type Strip } from "./tracks-say";
 import type { Box } from "../draw/place";
 import type { Form, Graph, Mark as Hit, Scene, Shade } from "./types";
@@ -95,6 +96,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
   for (const r of rows) {
     for (const p of panes)
       for (const t of r.ticks) {
+        if (tile && t.v !== 0) continue;
         s.line("ground", `M${r1(p.x0)} ${r1(r.y(t.v))}H${r1(p.x1)}`, t.v === 0 && r.S[0]!.way !== "line" ? "gx-frame" : "gx-grid");
         s.room.grids.push([p.x0, p.x1, r.y(t.v)]);
       }
@@ -155,7 +157,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
         }
       });
       s.line("marks", d, `gx-run gx-s-${shade}`);
-      const dot = roomy(s, xs, p) ? Math.min(s.phone ? 2.4 : 3, ((p.x1 - p.x0) / xs.length) * 0.3 + 0.9) * (many && !dark ? 0.85 : 1) : 0;
+      const dot = roomy(s, xs, p) && !(tile && xs.length > 40) ? Math.min(s.phone ? 2.4 : 3, ((p.x1 - p.x0) / xs.length) * 0.3 + 0.9) * (many && !dark ? 0.85 : 1) : 0;
       if (dot) {
         s.marks("marks", shade as Exclude<Shade, "ink">, ok.filter((i) => !past.has(i)).map((i) => at[i]!), dot);
         if (past.size) s.marks("finding", "strong", [...past].map((i) => at[i]!), dot * 1.35);
@@ -174,24 +176,26 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
       if (gone.length && words) near(s, "marks", "left out", { x: gone[0]![0], y: gone[0]![1], r: 4 }, { x: p.x0, y: r.top, w: p.x1 - p.x0, h: r.h }, { far: 24 });
     }
 
-  /* levels to pass */
+  /* levels to pass: the one the title speaks of in ink, any other quiet */
   for (const r of rows)
-    for (const q of r.S)
-      for (const l of q.levels) {
+    for (const q of r.S) {
+      const said = q.levels.filter((l) => spokenAt(l.name, [], title) >= 0);
+      q.levels.forEach((l, j) => {
         const p = panes[q.place]!,
-          yy = r.y(l.v);
-        const text = `${l.name}, ${saidOf(q, l.v)}`,
-          up = down(q.way) ? yy + 3 : yy - s.tag * LEAD - 1,
+          yy = r.y(l.v),
+          main = said.length !== 1 || said[0] === l,
+          text = `${l.name}, ${saidOf(q, l.v)}`,
+          // Of two levels, the lower one's name goes under its line and the higher one's over it.
+          below = down(q.way) !== (q.levels.length > 1 && j === 0),
+          up = below ? yy + 3 : yy - s.tag * LEAD - 1,
           w = s.m(text, s.tag, "r"),
-          box = (x: number) => ({ x, y: up, w, h: s.tag * LEAD }),
-          free = (x: number) => !s.room.held.some((b) => b.x < x + w + 4 && b.x + b.w > x - 4 && b.y < up + box(x).h && b.y + b.h > up);
-        if (words) {
-          const x = [p.x1 - w, p.x0 + 6, (p.x0 + p.x1) / 2].find(free);
-          s.write("guides", [{ text }], x ?? p.x1 - w, up, "start", { halo: true });
-        }
-        fine(s, "guides", "ink", `M${r1(p.x0)} ${r1(yy)}H${r1(p.x1)}`, 1.1);
+          h = s.tag * LEAD,
+          free = (x: number) => !s.room.held.some((b) => b.x < x + w + 4 && b.x + b.w > x - 4 && b.y < up + h - 2 && b.y + b.h > up + 2);
+        if (words) s.write("guides", [{ text, ...(main ? {} : { tone: "muted" as const }) }], [p.x1 - w, (p.x0 + p.x1) / 2, p.x0 + 6].find(free) ?? p.x1 - w, up, "start", { halo: true });
+        fine(s, "guides", main ? "ink" : "quiet", `M${r1(p.x0)} ${r1(yy)}H${r1(p.x1)}`, main ? 1.2 : 1);
         s.room.line([p.x0, yy], [p.x1, yy], 1, true);
-      }
+      });
+    }
 
   /* the places the title speaks of */
   const spot = (m: Mark): [number, number] => pts.get(`${m.s.k}:${m.i}`) ?? [0, 0],
@@ -230,6 +234,15 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
       within: Box = { x: p.x0, y: lag ? r.top - 4 : r.top - (r.head > 0 ? 2 : 0), w: p.x1 - p.x0, h: r.h + 4 };
     near(s, "finding", text, { x: px, y: py, r: bigDot + 1 }, within, { bold: true, far: 70, max: s.phone ? 130 : 220, prefer: down(m.s.way) ? [1, 1] : [1, -1] });
   }
+  /* the furthest each of the others went, where there are few enough to say so */
+  if (words && !lag && !P.length && rows.length <= 3 && !g.brief)
+    for (const r of rows)
+      for (const q of r.S) {
+        if (marks.some((m) => m.s === q) || q.out.size) continue;
+        const i = q.v.reduce((a: number, v, j) => (v !== null && Math.abs(v) > Math.abs(q.v[a] ?? 0) ? j : a), 0),
+          at = pts.get(`${q.k}:${i}`);
+        if (at) near(s, "groups", `${saidOf(q, q.v[i]!)} at ${whereOf(g, i, true)}`, { x: at[0], y: at[1], r: 4 }, { x: panes[0]!.x0, y: r.top - 6, w: panes[0]!.x1 - panes[0]!.x0, h: r.h + 8 }, { far: 60, prefer: [1, -1] });
+      }
   /* what fell in all, where two places are held side by side */
   if (P.length && words)
     for (const r of rows)
@@ -262,6 +275,8 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
       const y0 = date(lo, "year"),
         y1 = date(hi, "year");
       name = T.some((t) => /\d{4}$/.test(t.text)) ? "" : y0 === y1 ? y0 : `${y0} to ${y1}`;
+      // Days are said from the first to the last: the first often has no mark of its own, where it starts late.
+      if (dateShow(c.v ?? []) === "moment" && T.every((t) => /^\d/.test(t.text)) && date(lo, "day") !== date(hi, "day")) name = `${date(lo, "day").replace(y0 === y1 ? / \d{4}$/ : /^$/, "")} to ${date(hi, "day")}`;
       if (T.every((t) => /^\d\d:\d\d$/.test(t.text))) name = date(lo, "day");
     } else {
       T = log ? logTicks(lo, hi, few ? 4 : 7) : ticks(lo, hi, few ? 5 : 9).filter((t) => t.v >= lo - 1e-9 && t.v <= hi + 1e-9);
@@ -269,7 +284,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
     }
     if (T.length) for (const [k, p] of panes.entries()) end = Math.max(end, footAxis(s, p.at, T, foot, p.x0, p.x1, k === panes.length - 1 ? name : "", { gap: 4 }));
   }
-  for (const m of lag ? [] : marks.filter((q) => !P.length && rows.length > 1)) upright(s, "guides", xOf(m), top, foot, "gx-guide gx-s-ink", true);
+  for (const m of lag ? [] : marks.filter((q) => !P.length && rows.length > 1)) upright(s, "guides", xOf(m), top, foot, "gx-guide gx-s-quiet", true);
   s.h = Math.ceil(tile && s.tall ? s.tall : end + 4);
   answers(s, f, g, hits, first);
   void beside;

@@ -82,7 +82,8 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
     H = tile && s.tall ? s.tall - 12 : s.phone ? 430 : 500,
     foot = top + H,
     y = scale(0, all, foot, top),
-    side = words ? (s.phone ? 92 : 210) : Math.min(46, s.w * 0.2),
+    runName = (r: Bed[]) => `beds ${r[0]!.name} to ${r.at(-1)!.name}`,
+    side = !words ? Math.min(46, s.w * 0.2) : s.phone ? 14 + 13 + 8 + Math.max(0, ...R.map((r) => s.m(runName(r), s.tag, "r")), s.m("Coarser", s.tag, "b")) + 2 : 210,
     wide = s.w - EDGE - left - side,
     step = wide / (most - fine0 + 1),
     x = (b: Bed) => left + step * ((b.grain ?? fine0) - fine0 + (b.grain === null ? 0.72 : 1));
@@ -141,7 +142,7 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
     if (words) {
       const l = [
         { text: s.phone ? "Coarser" : `${way > 0 ? "Coarser" : "Finer"} upwards`, weight: "b" as const },
-        { text: `beds ${r[0]!.name} to ${r.at(-1)!.name}` },
+        { text: runName(r) },
       ];
       if (s.phone && way < 0) l[0]!.text = "Finer";
       s.write("finding", l, mx + mw + 8, (a + b) / 2 - s.tag * LEAD, "start", { halo: true });
@@ -153,9 +154,13 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
       const w = s.m(cap(low(rock)), z, "r"),
         h = z * LEAD;
       for (const b of B.filter((q) => q.rock === rock).sort((p, q) => q.to - q.from - (p.to - p.from))) {
-        const at = { x: x(b) + 7, y: (y(b.from) + y(b.to)) / 2 - h / 2, w, h };
+        const mid = (y(b.from) + y(b.to)) / 2,
+          // A thin bed's name stands clear of the wider beds over and under it, with a line back to its own.
+          clear = Math.max(...B.filter((q) => y(q.to) < mid + h / 2 - 3 && y(q.from) > mid - h / 2 + 3).map(x)),
+          at = { x: clear + (clear > x(b) + 2 ? 15 : 7), y: mid - h / 2, w, h };
         if (at.x + w > left + wide + (s.phone ? 4 : 8) || s.room.held.some((q) => q.x < at.x + w + 2 && q.x + q.w > at.x - 2 && q.y < at.y + h - 3 && q.y + q.h > at.y + 3)) continue;
         s.write("groups", [{ text: cap(low(rock)), size: z }], at.x, at.y, "start", { halo: true });
+        if (clear > x(b) + 2) s.line("groups", `M${r1(x(b) + 1)} ${r1(mid)}H${r1(at.x - 4)}`, "gx-lead");
         break;
       }
     }
