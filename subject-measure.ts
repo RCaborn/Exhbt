@@ -1,0 +1,80 @@
+import { wordsOf, type Word } from "./alike";
+import type { Checked } from "./draw";
+import { formOf, read } from "./forms";
+import type { Fault } from "./means";
+import { headingUnit, plainName, squash } from "./num";
+import type { Material } from "./read-all";
+import { same } from "./said";
+import { namesRow, placesRow } from "./serial";
+import type { Col } from "./table";
+
+/**
+ * The measure the title is about is in the picture. "Smaller studies found larger effects" over a ranking of how many took part is true twice and shows nothing: the effects are
+ * a column nobody drew. This looks for a clear mismatch only: the title uses the words of a measure the files have and the picture hasn't, and not one word that is on the picture.
+ */
+/** Words that a heading has and that say nothing of what was measured. */
+const VAGUE =
+    /^(?:number|total|mean|average|median|value|figure|amount|count|size|level|score|rate|result|reading|measure\w*|percent\w*|share|per|each|time|date|year|month|week|day|hour|minute|second|name|type|group|n|sd|se|error|low\w*|high\w*|upper|small\w*|large\w*|big\w*|before|after|first|last|start|end|new|old|all|other|change|difference|test|data|sample|people|person|participant|student)s?$/i,
+  told = (s: string): Word[] => wordsOf(s).filter((w) => !w.small && w.n === undefined && !w.code && w.w.length > 2);
+const headOf = (c: Col): Word[] =>
+  told(`${headingUnit(plainName(c.name).replace(/\([^)]*\)/g, " ")).short} ${c.say ?? ""}`).filter((w) => !VAGUE.test(w.w));
+/** Which of the file's columns a column of the picture holds: the same numbers, however it is called there. */
+function drawnFrom(g: Checked, C: readonly Col[]): Set<Col> {
+  const out = new Set<Col>();
+  for (const d of g.data?.cols ?? []) {
+    if (d.levels || !d.v) continue;
+    const by = 10 ** (d.dp ?? 0),
+      v = [...new Set(d.v.filter((x): x is number => x !== null))].slice(0, 60).map((x) => x / by);
+    if (v.length < 2) continue;
+    for (const c of C) {
+      const has = new Set([...c.num!].map((x) => x.toFixed(6)));
+      if (v.every((x) => has.has(x.toFixed(6)))) out.add(c);
+    }
+  }
+  return out;
+}
+/** The measures of the files that the title names and the picture leaves out, where it names nothing that is there. */
+export function leftUndrawn(g: Checked, title: string, m: Material): string[] {
+  const T = told(title),
+    cols = m.tables.flatMap((t) =>
+      t.made ? [] : t.cols.filter((c) => !c.made && !!c.num && c.type !== "date" && !namesRow(t, c) && !placesRow(t, c)),
+    );
+  if (T.length < 2 || cols.length < 2) return [];
+  const f = formOf(g.recipe.form),
+    q = f ? read(g) : null,
+    /* Everything a reader can read off the picture: its names, its groups and its rows, what it counts and what its numbers are of. */ shown = told(
+      [
+        ...Object.values(g.recipe.names),
+        ...g.recipe.y,
+        g.recipe.x ?? "",
+        g.recipe.by ?? "",
+        g.recipe.note ?? "",
+        g.recipe.guide?.name ?? "",
+        ...(g.data?.cols.flatMap((c) => (c.levels ?? c.text ?? []).slice(0, 80)) ?? []),
+        ...(f && q ? [f.count(q, false), ...f.facts(q).map((v) => v.says), ...f.table(q).heads] : []),
+      ].join(" ; "),
+    ),
+    from = drawnFrom(g, cols),
+    on = [...shown, ...[...from].flatMap(headOf)];
+  if (T.some((w) => !VAGUE.test(w.w) && on.some((x) => same(x, w)))) return [];
+  // A word that is also a name in the files, a kind of tree or a town, is said of that and not of a measure.
+  const names = m.tables.flatMap((t) => t.cols.filter((c) => !c.num && c.levels).flatMap((c) => c.levels!.slice(0, 60))).slice(0, 600),
+    N = names.length ? told(names.join(" ; ")) : [];
+  return [
+    ...new Set(
+      cols
+        .filter((c) => !from.has(c) && headOf(c).some((w) => T.some((t) => same(t, w) && !N.some((x) => same(x, t)))))
+        .map((c) => squash(headingUnit(plainName(c.name)).short || c.name)),
+    ),
+  ];
+}
+export function measureMissing(g: Checked, title: string, m: Material): Fault | null {
+  const l = title ? leftUndrawn(g, title, m) : [];
+  return l.length
+    ? {
+        rule: "M5",
+        what: `the title is about ${l.slice(0, 2).join(" and ")}, which the files measure and the picture doesn't draw`,
+        ask: `Which numbers of your ${l[0]!.toLowerCase()} show \u201c${squash(title).replace(/[.]$/, "")}\u201d?`,
+      }
+    : null;
+}

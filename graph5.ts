@@ -1,4 +1,4 @@
-import { again5 } from "./again5";
+import { again5, END as AGAIN_END } from "./again5";
 import { above, asks, behind } from "./behind";
 import { byCode, TITLE_ASK } from "./check";
 import { cellKey, copied, readAs, unclocked, type Ask, type Read } from "./copied";
@@ -45,6 +45,10 @@ import { noRange, shareScale, worthy } from "./worthy";
 import { doubtsDown } from "./lifted";
 import { gainsaid } from "./gainsaid";
 import { allEqual, atLevel } from "./gates";
+import { limitApart } from "./ceiling";
+import { fewNumbers, holdsAll } from "./fuller";
+import { halvings, tooSoon } from "./halved";
+import { measureMissing } from "./subject-measure";
 import { settled } from "./settled";
 import { stepsSaid } from "./steps-said";
 import { split } from "./splitting";
@@ -97,12 +101,36 @@ export async function planOf(files: InFile[]): Promise<Message> {
 /** The one follow-up message, or null when the answer can stand. Only the first answer is ever sent back. */
 export function askAgain(answer: unknown, paper: Paper): string | null {
   try {
-    if (offerIn(answer, paper)) return null;
-    return again5(copied(answer, paper));
+    const why = safe<string[]>([], "what is asked again", () => reAsked(answer, paper), []),
+      base = offerIn(answer, paper) ? null : again5(copied(answer, paper)),
+      both = [...why, base ?? AGAIN_END].join(" ");
+    return !why.length ? base : both.split(/\s+/).length <= PLOT_LIMITS.againWords ? both : [...why, AGAIN_END].join(" ");
   } catch {
     return null;
   }
 }
+/** What only the finished picture shows to be wrong, in words for the model: a title that says the end was reached in the time to halve, and one about a measure that isn't drawn. */
+function reAsked(answer: unknown, paper: Paper): string[] {
+  const a = mend(answer);
+  if (!a?.title || a.kind === "none") return [];
+  const soon = tooSoon(a.title, paper.text, halvings(paper.m)),
+    out = soon ? [SOON[soon.kind]] : [];
+  if (a.file) {
+    const d = graphOf(paper.m, paper, answer),
+      g = d.show === "none" ? undefined : d[d.show],
+      not = d.misses.map((m) => /the title is about (.+), which the files measure/.exec(m.what)?.[1]).find(Boolean);
+    if (not && (!g || g.recipe.origin === "code"))
+      out.push(
+        `Your title is about ${short(not, 60)}, and the picture you named doesn't draw that. Name a picture or a view that does, or copy its rows.`,
+      );
+  }
+  return out;
+}
+const SOON = {
+  halve: "Your title says it was gone in the time it took to fall by half. Say that it halved in that time.",
+  double: "Your title says it was full in the time it took to double. Say that it doubled in that time.",
+  constant: "Your title says it was over after one time constant, when about a third is still to go. Say how far it had got by then.",
+};
 
 /** What the second look is sent about the answer that will be drawn, or null when no rows of it can be. */
 export function lookAt(paper: Paper, answer: unknown, second?: unknown): { system: string; user: string; lines: Line[] } | null {
@@ -214,6 +242,7 @@ const heads = (paper: Paper, table: string, y: string): Word[] =>
 type Door = Around & {
   /** The picture the second look refused. */ skip?: string;
   /** Code found this picture by itself among these files, so it has to hold everything the title names. */ found?: Material;
+  /** The files, for what only they can tell: which of their measures the title speaks of. */ m?: Material;
   /** What has been refused so far, shared by every picture of one answer. */ kept: { failed: boolean; faults: Fault[] };
 };
 const keyOf = (g: Checked): string => `${g.recipe.form}/${g.recipe.small ?? ""}`;
@@ -252,7 +281,8 @@ function stands(
           return undefined;
         }
       const equal = door ? allEqual(g) : null,
-        faults = door ? [...means(g, door), ...(equal ? [equal] : [])] : [];
+        undrawn = door?.m && g.recipe.origin !== "code" ? measureMissing(g, fill(g.recipe.title, g.recipe), door.m) : null,
+        faults = door ? [...means(g, door), ...[equal, undrawn].flatMap((f) => (f ? [f] : []))] : [];
       if (faults.length) {
         misses.push(...faults.map((f) => ({ id: "means", what: `${what}: ${f.rule}: ${f.what}` })));
         door!.kept.failed = true;
@@ -736,7 +766,9 @@ const inWordsOf = (a: unknown, paper: Paper): unknown => {
 export function graphOf(material: Material, paper: Paper, answer: unknown, second?: unknown, looked?: unknown): Drawn {
   answer = inWordsOf(answer, paper);
   second = inWordsOf(second, paper);
-  const d = safe([], "the opposite", () => unlike(material, paper, answer, second, looked), null) ?? graphed(material, paper, answer, second, looked);
+  const first1 =
+      safe([], "the opposite", () => unlike(material, paper, answer, second, looked), null) ?? graphed(material, paper, answer, second, looked),
+    d = safe(first1.misses, "the file's own picture", () => fuller(material, paper, answer, second, first1), first1);
   const finding =
     [second, answer]
       .map((a) => (a === undefined ? "" : (safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null)?.finding ?? "")))
@@ -752,18 +784,61 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   safe(d.misses, "the doubt", () => settled(d, titlesOf([answer, second])), d);
   return safe(d.misses, "the doubt", () => doubtsDown(d, material.sentences), d);
 }
+/** Two or three dots give way to a picture of the file that has the same numbers on it and bears the same title out. The dots stay as the plainer of the two. */
+function fuller(material: Material, paper: Paper, answer: unknown, second: unknown, d: Drawn): Drawn {
+  const nums = d.show === "plain" && d.plain && !d.every && d.plain.recipe.origin !== "code" ? fewNumbers(d.plain) : null;
+  if (!nums || !d.plain) return d;
+  const title = fill(d.plain.recipe.title, d.plain.recipe),
+    a = [second, answer]
+      .map((q) => (q === undefined ? null : safe<ReturnType<typeof mend>>([], "the answer", () => mend(q), null)))
+      .find((q) => q?.title);
+  for (const o of a ? (paper.offers ?? []) : []) {
+    if (o.view || !o.id) continue;
+    const next = graphed(material, paper, {
+        ...a,
+        title,
+        kind: "picture",
+        rows: [],
+        across: [],
+        measure: "",
+        file: { table: o.table, form: o.id, x: "", y: [], by: "" },
+      }),
+      g = next.every;
+    if (g?.recipe.form !== o.form || g.recipe.origin === "code" || !holdsAll(g, nums)) continue;
+    return {
+      ...d,
+      every: g,
+      show: "every",
+      misses: [
+        ...d.misses,
+        { id: "show", what: `${o.id}, ${o.form} has every number of the plain picture and the rest of the file, so it comes first` },
+      ],
+    };
+  }
+  return d;
+}
 /** The picture as it comes out, and drawn again with no title from the answer where it plainly shows the opposite of the one it was given: code writes one, and the person is asked. */
 function unlike(material: Material, paper: Paper, answer: unknown, second: unknown, looked: unknown): Drawn {
   const d = graphed(material, paper, answer, second, looked),
     g = d.show === "none" ? undefined : d[d.show],
-    why = g && g.recipe.origin !== "code" ? safe([], "the opposite", () => gainsaid(g, fill(g.recipe.title, g.recipe)), null) : null;
+    title = g ? fill(g.recipe.title, g.recipe) : "",
+    against = g && g.recipe.origin !== "code" ? safe([], "the opposite", () => gainsaid(g, title), null) : null,
+    soon =
+      g && !against && g.recipe.origin !== "code"
+        ? safe([], "the time to halve", () => tooSoon(title, paper.text, halvings(material, g)), null)
+        : null,
+    why = against
+      ? `the title says the opposite of the picture: ${against}`
+      : soon
+        ? `the title says the end was reached too soon: ${soon.why}`
+        : null;
   if (!why) return d;
   const bare = (a: unknown) => {
       const m = a === undefined || a === null ? null : safe<ReturnType<typeof mend>>([], "the title", () => mend(a), null);
       return m ? { ...m, title: "" } : a;
     },
     next = graphed(material, paper, bare(answer), bare(second), looked);
-  next.misses.unshift({ id: "words", what: `M11: the title says the opposite of the picture: ${why}` });
+  next.misses.unshift({ id: "words", what: `M11: ${why}` });
   return next.show === "none" ? d : next;
 }
 /** The titles as the answers gave them, before any check put a word in. */
@@ -800,7 +875,7 @@ function drawnOnce(
   skip?: string,
 ): Drawn {
   const text = paper?.text ?? "",
-    door: Door = { text, kept: { failed: false, faults: [] }, ...(skip ? { skip } : {}) },
+    door: Door = { text, m: material, kept: { failed: false, faults: [] }, ...(skip ? { skip } : {}) },
     misses: Misses = [],
     none = (questions: string[] = [door.kept.faults.find((f) => f.ask)?.ask ?? FOUND_ASK]): Drawn => ({ show: "none", questions, misses }),
     told0 = () => {
@@ -1119,7 +1194,7 @@ function drawnOnce(
     marked: string[] = [...(r.doubt?.ours ? [r.doubt.ours] : []), ...(r.doubt?.loose ?? [])];
   if (look) p = righted(p, paper, look, misses, marked, r.doubt?.names);
   if (look?.meant) seen0.meant = look.meant;
-  p = exceptNamed(p, text);
+  p = exceptNamed(limitApart(p), text);
   {
     const w = worthy(p, text);
     p = w.p;

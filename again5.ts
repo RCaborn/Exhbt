@@ -6,7 +6,7 @@ import { PLOT_LIMITS } from "./recipe";
  * The one follow-up message: which numbers aren't in the source or stand beside another name, which name in the
  * title isn't on the graph, and what was left out. At most ninety words, however much is wrong. `null` when nothing is.
  */
-const END = "Read the source again and send the whole object again.";
+export const END = "Read the source again and send the whole object again.";
 const words = (s: string): number => s.split(/\s+/).filter(Boolean).length;
 const short = (s: string, most = 36): string => (s.length <= most ? s : `${s.slice(0, most - 1).replace(/[\s,;]+\S*$/, "")}…`),
   quoted = (s: string): string => `"${short(s).replace(/"/g, "'")}"`;

@@ -752,7 +752,12 @@ export function names(s: Scene, g: Graph) {
         axis,
         limits: limits.length ? limits : mids.map((q) => q.value * sign),
         limit: line,
-        loose: /^(?:number|share|total|count)\b/i.test(yn) || LEVEL.test(g.words(r.title)) ? 1 : 0.75,
+        /* One thing beside its limit: how far past is only seen from nothing. Degrees, decibels and pH have no nothing to start at. */ loose:
+          /^(?:number|share|total|count)\b/i.test(yn) ||
+          LEVEL.test(g.words(r.title)) ||
+          (rows.length === 1 && !!limits.length && !/^(?:\u00b0|pH$|dB)/i.test(c.unit ?? "") && !/\bpH\b/.test(yn))
+            ? 1
+            : 0.75,
         ...(T.first ? { first: T.first } : {}),
         ...(typedClock(g, r.y) ? { clock: true } : {}),
         ...(own ? { span: own, reach: 4 } : {}),

@@ -1,3 +1,5 @@
+import { bothMove } from "../both";
+import { rowsAt } from "../moment";
 import { CUT, cutsOf } from "./tracks-bode";
 import { date, dateShow, type DateShow } from "../draw/text";
 import { cap, number, plainDp, say, set, titleOf } from "./kit";
@@ -189,12 +191,17 @@ export function aboutOf(g: Graph, S: readonly Strip[], title: string): About {
     return { named: [], dark: lit.length === 1 ? lit : [], every };
   }
   const dark = [at[0]!.s];
-  for (let j = 1; j < at.length; j++) if (!HELD.test(title.slice(at[j - 1]!.at, at[j]!.at).replace(/^\w+/, ""))) dark.push(at[j]!.s);
+  for (let j = 1; j < at.length; j++)
+    if (
+      !HELD.test(title.slice(at[j - 1]!.at, at[j]!.at).replace(/^\w+/, "")) ||
+      bothMove(title, { at: at[0]!.at, name: at[0]!.s.name }, { at: at[j]!.at, name: at[j]!.s.name })
+    )
+      dark.push(at[j]!.s);
   return { named: at.map((q) => q.s), dark, every };
 }
 
 /** The strip and row a title speaks of, and why it is marked. */
-export type Mark = { s: Strip; i: number; why: "max" | "min" | "over" };
+export type Mark = { s: Strip; i: number; why: "max" | "min" | "over" | "at" };
 export type Lag = { a: Mark; b: Mark; by: number; unit: string };
 const WHEN = /\b(?:first|by|day|at \d|within|after|hour|night|morning|evening|week|month|when)\b/i,
   PASSED = /\b(?:reach\w*|cross\w*|pass\w*|past|over|above|exceed\w*|broke|breach\w*|beyond|hit|fail\w*|below|under)\b/i,
@@ -254,8 +261,19 @@ export function marksIn(g: Graph, S: readonly Strip[], A: About, title: string):
       d = X[b.i]! - X[a.i]!;
     if (d) return { marks: [a, b], lag: { a, b, ...gapOf(g, Math.abs(d)) } };
   }
-  const out: Mark[] = [];
+  const out: Mark[] = [],
+    c = g.col("x"),
+    named = placesIn(g).length ? [] : rowsAt(title, { at: X, dated: dated(g), ...(c?.unit ? { unit: c.unit } : {}), name: g.name("x") });
   for (const s of A.dark) {
+    // The reading at the moment the title names is the one it is about. The farthest one keeps its place after it.
+    const here = named.find((i) => s.v[i] !== null && !s.out.has(i));
+    if (here !== undefined) {
+      const l = s.levels.find((q) => pastOf(s, q)[0] === here),
+        far = top(s);
+      out.push({ s, i: here, why: l ? "over" : here === far.i ? "max" : "at" });
+      if (l && far.i !== here) out.push(far);
+      continue;
+    }
     const l = [...s.levels].reverse().find((q) => spokenAt(q.name, [], title) >= 0) ?? s.levels[0],
       past = l ? pastOf(s, l) : [];
     if (l && past.length && (PASSED.test(title) || !A.named.length)) {
