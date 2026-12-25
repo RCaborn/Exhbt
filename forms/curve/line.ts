@@ -92,19 +92,21 @@ const CUES: { kind: string; axis: "x" | "y"; re: RegExp; say: (w: Say) => string
   { kind: "end", axis: "x", re: /\b(?:broke|breaks?|breaking|fractur\w+|snapped|failed|failure|ruptur\w+)\b/i, say: () => "broke" },
   { kind: "max", axis: "y", re: /\b(?:high(?:est)?|max\w*|peak\w*|strongest|greatest|largest|most|ultimate|top\w*|tensile strength|rose to|reach\w*|up to)\b/i, say: (w) => (/\b(?:tensile|strongest|strength|ultimate)\b/i.test(w.s) ? "at its strongest" : /\bpeak/i.test(w.s) ? "at its peak" : "highest") },
   { kind: "max", axis: "x", re: /\b(?:peak\w*|max\w*|highest|\u03bb|lambda|absorb\w* most|strongest|resonan\w+|optim\w+|best)\b/i, say: (w) => (/\boptim|best\b/i.test(w.s) ? "the best" : "the peak") },
-  { kind: "min", axis: "y", re: /\b(?:lowest|min\w*|smallest|least|fell to|dropped to|down to)\b/i, say: () => "lowest" },
-  { kind: "min", axis: "x", re: /\b(?:lowest|min\w*|dip\w*|trough|least)\b/i, say: () => "the lowest point" },
+  { kind: "min", axis: "y", re: /\b(?:lowest|min(?:im\w+)?|smallest|least|fell to|dropped to|down to)\b/i, say: () => "lowest" },
+  { kind: "min", axis: "x", re: /\b(?:lowest|min(?:im\w+)?|dip\w*|trough|least)\b/i, say: () => "the lowest point" },
   { kind: "zero", axis: "x", re: /\b(?:cross\w*|zero|stopping|reverses?|open[- ]circuit|turn-?on|intercept)\b/i, say: () => "crosses zero" },
 ];
 /** The words before a number that say what stands there: "the C=O stretch at 1,715" is "C=O stretch". */
 const namedAt = (w: Say): string => { const q = /(?:^|[\s(])(?:the|a|an|its|and|one)\s+((?:[^\s,.;]+\s){0,3}?(?:peak|band|line|stretch|bend|shoulder|signal|dip|trough|step|jump))s?\s(?:was |is |sits |stood |shows |appeared )?(?:at|near|of|around)\s(?:about |around )?$/i.exec(w.s.slice(0, w.at)); return q ? low(q[1]!.replace(/^(?:strong|sharp|broad|main|clear|big|large|small|tall)\s+/i, "").trim()) : ""; };
 
+/** A curve that only falls has its lowest reading where the readings stop, and that is no trough. */
+const atEdge = (c: Curve, x: number): boolean => { const T = through(c); return x === T[0]!.x || x === T[T.length - 1]!.x; };
 function pinsFor(g: Graph, m: Material, o: { bar: boolean; title: string }): Mark[] {
   const C = curvesOf(g), says = saysOf(m), out: (Mark & { s: number; w: Say })[] = [], unit = (a: "x" | "y") => unitOf(g, a), add = (q: Mark, w: Say) => { const p = place(C.find((c) => c.k === q.of)!, q.kind, q.at); if (!p || out.some((e) => { const r = place(C.find((c) => c.k === e.of)!, e.kind, e.at); return e.of === q.of && (e.kind === q.kind || r && Math.abs(r.x - p.x) < 1e-9 && Math.abs(r.y - p.y) < 1e-9); })) return; out.push({ ...q, w, s: (o.title.includes(w.text) ? 0 : 20) + out.length }); };
   // Where several curves are named, a sentence is about the one it names.
   const whose = (s: string): Curve[] => { if (C.length < 2) return C; const named = C.filter((c) => c.name.length > 1 && s.toLowerCase().includes(c.name.toLowerCase())); return named.length ? named : C.length <= 6 ? C : []; };
   for (const cue of CUES) { const have = new Set<number>(); if (cue.only === "bar" && !o.bar) continue;
-    for (const w of says) { if (!cue.re.test(w.s) || !alikeUnits(w.unit, unit(cue.axis)) || !w.unit && unit(cue.axis) && /^[%\u00b0]/.test(unit(cue.axis)!)) continue; let at = cue.at; const c = whose(w.s).find((q) => !have.has(q.k) && (cue.kind === "half" && set(g, "dose", false) ? [1, undefined] : [cue.at]).some((a) => { const p = place(q, cue.kind, a); at = a; return p && fits(cue.axis === "x" ? p.x : p.y, w, { ...cue, at: a }, q); })); if (!c) continue;
+    for (const w of says) { if (!cue.re.test(w.s) || !alikeUnits(w.unit, unit(cue.axis)) || !w.unit && unit(cue.axis) && /^[%\u00b0]/.test(unit(cue.axis)!)) continue; let at = cue.at; const c = whose(w.s).find((q) => !have.has(q.k) && (cue.kind === "half" && set(g, "dose", false) ? [1, undefined] : [cue.at]).some((a) => { const p = place(q, cue.kind, a); at = a; return p && !(cue.axis === "x" && ["max", "min"].includes(cue.kind) && atEdge(q, p.x)) && fits(cue.axis === "x" ? p.x : p.y, w, { ...cue, at: a }, q); })); if (!c) continue;
       // Between two readings the place is worked out finer than they are, so it is given finer where its own rounding would differ from the write-up's.
       const v = place(c, cue.kind, at)!.x, more = ["steep", "half", "zero"].includes(cue.kind) && number(v, w.dp) !== number(w.v, w.dp) ? 1 : 0; have.add(c.k); add({ kind: cue.kind, ...(at !== undefined ? { at } : {}), axis: cue.axis, dp: w.dp + more, words: o.bar && cue.kind === "max" ? "at its strongest" : cue.say(w), of: c.k }, w); if (C.length < 2 || !["steep", "half", "zero"].includes(cue.kind)) break; }
   }
@@ -114,6 +116,13 @@ function pinsFor(g: Graph, m: Material, o: { bar: boolean; title: string }): Mar
   const xs = C.flatMap((c) => c.X), lo = Math.min(...xs), hi = Math.max(...xs);
   for (const w of says) { if (w.v < lo || w.v > hi || !alikeUnits(w.unit, unit("x"))) continue; const words = namedAt(w); for (const c of whose(w.s)) { if (words || /\b(?:peak|band|stretch|dip|signal|absor\w+|spike)/i.test(w.s) && w.unit !== undefined) { const kind = ["top", "dip"].find((k) => { const p = place(c, k, w.v); return p && Math.abs(p.x - w.v) <= Math.max(0.5 * 10 ** -w.dp, (hi - lo) * 0.006); }); if (kind) { add({ kind, at: w.v, axis: "x", dp: w.dp, words: words || (kind === "top" ? "a peak here" : "a dip here"), of: c.k }, w); break; } }
       if (w.unit === undefined || !unit("x") || !sameUnit(w.unit, unit("x"))) continue; const p = place(c, "at", w.v), y = p && Math.abs(p.x - w.v) <= (hi - lo) * 0.01 ? says.find((q) => q.k === w.k && q !== w && alikeUnits(q.unit, unit("y")) && (q.unit !== undefined || !unit("y")) && agrees(p.y, q)) : undefined; if (p && y) { add({ kind: "at", at: w.v, axis: "y", dp: y.dp, words: `at ${say(w.v, w.dp, unit("x"))}`, of: c.k }, y); break; } } }
+  // "At 1% it is 21.6 while the other still gets 87.4": a place where one sentence gives each curve its own number says more than any curve's alone, whoever "it" is.
+  const both: typeof out = [];
+  if (C.length > 1 && C.length <= 3) for (const w of says) { if (both.length >= 3 || w.v < lo || w.v > hi || both.some((e) => e.at === w.v) || (w.unit === undefined) !== !unit("x") || !alikeUnits(w.unit, unit("x"))) continue;
+    const got = C.map((c) => { const p = place(c, "at", w.v); return p && Math.abs(p.x - w.v) <= (hi - lo) * 0.005 ? says.find((q) => q.k === w.k && q !== w && (q.unit === undefined || !!unit("y") && sameUnit(q.unit, unit("y")!)) && q.text.replace(/\D/g, "").length >= 2 && agrees(p.y, q)) : undefined; }); if (!got.every(Boolean) || new Set(got).size < C.length) continue;
+    // Curves that stand together there have nothing to be told apart by.
+    const ys = got.map((q) => q!.v), top = Math.max(...C.flatMap((c) => c.Y)), low1 = Math.min(...C.flatMap((c) => c.Y)); if (Math.max(...ys) - Math.min(...ys) < (top - low1) * 0.1) continue; C.forEach((c, i) => both.push({ kind: "at", at: w.v, axis: "y", dp: got[i]!.dp, words: `at ${say(w.v, w.dp, unit("x"))}`, of: c.k, w: got[i]!, s: both.length })); }
+  if (both.length) out.splice(0, out.length, ...both);
   return out.sort((a, b) => a.s - b.s).slice(0, 4).map(({ s: _s, w: _w, ...q }) => q);
 }
 const sameUnit = (a: string, b?: string): boolean => !!b && normaliseUnit(a).toLowerCase() === normaliseUnit(b).toLowerCase();
