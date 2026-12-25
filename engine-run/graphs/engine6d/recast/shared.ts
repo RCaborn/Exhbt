@@ -118,3 +118,19 @@ export function usable(t: Table, m: Material): { rows: number[]; note: string[] 
     note: gone.size ? [`${[...gone.values()].join(" and ")} ${gone.size > 1 ? "are" : "is"} left out, as in the write-up.`] : [],
   };
 }
+/** The two ends of a scale the file or the write-up names, with what each means: "5 = no change, 1 = severe". */
+export function endsOf(t: Table, m: Material): { from: number; to: number; low: string; high: string } | null {
+  for (const l of [...(t.over ?? []), ...m.sentences.map((s) => s.text)]) {
+    const q = [
+      ...l.matchAll(
+        /(?<![\d.-])(\d{1,2})\s*(?:=|means|meant|being|is|was|for)\s+((?:an? |the )?[a-z][a-z -]{2,24}?)(?=\s*(?:[,;.()]|$|\band\b|\bto\b|\bup\b))/gi,
+      ),
+    ]
+      .map((r) => ({ v: Number(r[1]), w: r[2]!.trim() }))
+      .sort((a, b) => a.v - b.v);
+    const a = q[0],
+      b = q.at(-1);
+    if (a && b && b.v - a.v >= 2 && b.v <= 10) return { from: a.v, to: b.v, low: a.w, high: b.w };
+  }
+  return null;
+}
