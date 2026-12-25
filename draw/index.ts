@@ -158,12 +158,12 @@ export const draw = (g: Checked, width: number, o: Options = {}): string => layo
 
 /** What a screen reader hears first. */
 export function speak(g: Checked, marks?: Marks): string {
-  const r = g.recipe, G = new Graph(r, rowsOf(g)), own1 = formOf(r.form); if (own1) return `${G.words(r.title)}. ${own1.speak(G)}`; const n = r.thin?.of ?? drawn(g), said = counts(g, n, false, true, marks);
+  const r = g.recipe, G = new Graph(r, rowsOf(g)), own1 = formOf(r.form); if (own1) return `${G.words(r.title)}.${r.chance ? ` ${r.chance}.` : ""} ${own1.speak(G)}`; const n = r.thin?.of ?? drawn(g), said = counts(g, n, false, true, marks);
   if (r.form === "whole") return drawable(r, rowsOf(g)) ? `${G.words(r.title)}. ${wholeCount(G, false, marks?.one ?? "dot")} ${wholeSaid(G)}` : `${G.words(r.title)}.`;
   const cells = r.form === "shares" && drawable(r, rowsOf(g)) ? shareCells(G) : [], groups = new Set(cells.map((c) => c.x)).size, xc = G.col(r.x);
   // Shares are read out as they are printed: "Old window 1 of 6, New signs 5 of 6".
   const what = cells.length && cells.length <= 4 && xc?.levels ? cells.map((c) => `${G.called(xc.levels![c.x]!, r.x!)}${r.by && G.col(r.by)?.levels ? `, ${G.called(G.col(r.by)!.levels![c.k]!, r.by)}` : ""} ${ofWhole(G, c)}`).join(", ") : cells.length && r.y[1] ? `${number(cells.length)} shares${r.x && !xc?.levels ? `, by ${G.name(r.x).toLowerCase().replace(/,.*$/, "")}` : ` in ${number(groups)} groups`}` : r.form === "few" ? r.y.map((id) => `${own(r.names, id) ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ") : `${number(n)} ${r.names.row ? (n > 1 && r.names.rows) || plural(r.names.row, n) : "rows"}`;
-  return `${G.words(r.title)}. ${said || `${what}.`}`;
+  return `${G.words(r.title)}.${r.chance ? ` ${r.chance}.` : ""} ${said || `${what}.`}`;
 }
 /** Rows with a value on every scale the graph has. */
 export function drawn(g: Checked): number {

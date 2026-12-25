@@ -579,6 +579,8 @@ export const RecipeSchema = z.object({
   steps: z.array(z.string()).max(8).optional(),
   /** The gap in the words is no bigger than the scatter could make by chance. The graph says so beside the number, unless the note already does. */
   unclear: z.boolean().optional(),
+  /** The line under the title that says so, with its number where the write-up has one: "p = 0.31: a gap this size could be chance". Where it stands, neither the title nor the picture says it again. */
+  chance: z.string().max(160).optional(),
   /** What each mark is where it isn't one reading: the average or the median of several, by our own sums or by the source's own word for it, or "unsure" for a number typed with a ± that nothing says more of. The page never calls it one reading. */
   each: z.enum(["average", "median", "unsure"]).optional(),
   /** Whether each group's tick is its median or its mean: the mean only when the write-up's own figures are means and they stand for the rows. Median when unset. */

@@ -86,7 +86,7 @@ export class Graph {
     // With no number over it the note is a sentence of its own, and starts like one.
     if (!big && /^[a-z][a-z]+ /.test(text)) text = text.charAt(0).toUpperCase() + text.slice(1);
     // A note that says no more than "This gap could be chance" goes where the title or the line under the graph says so.
-    const title = this.words(r.title), told = doubtIn(r.tested, title, this.scaleOf()); if (text && (saysChance(title) || told) && onlyDoubt(text, title, true)) text = "";
+    const title = this.words(r.title), told = r.chance || doubtIn(r.tested, title, this.scaleOf()); if (text && (saysChance(title) || told) && onlyDoubt(text, title, true)) text = "";
     // Our own doubt, or the write-up's: said here unless the words over the graph, beside the mark or under it have said it of this very gap.
     const chance = r.unclear && !told && !saidAlready(title, this.words(r.note), this.scaleOf()) ? CAUTION : undefined;
     const apart = !big && !!r.note && !r.note.includes("{") && / went from \S+ to /.test(r.note);
