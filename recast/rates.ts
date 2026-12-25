@@ -13,7 +13,7 @@ const PER =
     /\b(?:per|for every|in every|out of every|in each|for each)\s+(?:(\d[\d,]*|hundred|thousand|ten thousand|hundred thousand|million)\s+)?([a-z][a-z-]{2,})/gi,
   NUM: Record<string, number> = { hundred: 100, thousand: 1000, "ten thousand": 1e4, "hundred thousand": 1e5, million: 1e6 };
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-/** What the write-up calls a group the file has in other letters: "Technologie" where it writes technology. Only the word beside that group's own number will do. */
+/** What the write-up calls a group the file has in other letters: "Biologie" where it writes biology. Only the word beside that group's own number will do. */
 export function calledIn(level: string, v: { v: number; dp: number }[], sentences: readonly string[]): string {
   const w = level.toLowerCase();
   if (
@@ -72,7 +72,7 @@ function rateOf(t: Table, m: Parameters<Reading>[0]): Rate | null {
           of = L.map((l) => rows.filter((i) => g.raw[i] === l));
         if (of.filter((r) => r.length >= 3).length < Math.max(2, L.length * 0.6)) continue;
         for (const p of list) {
-          // "Per 10,000 words" is about the column of words, or of nothing the file names in English.
+          // "Per 1,000 bed days" is about the column of bed days, or of nothing the file names in English.
           if (p.per === 100 && !p.word && rows.some((i) => a.num![i]! > b.num![i]!)) continue;
           const got = L.map((l, k) => {
               const r = of[k]!,

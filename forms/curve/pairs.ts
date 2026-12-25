@@ -14,7 +14,7 @@ const mid = (v: readonly number[]): number => {
 const BUT = /\b(?:but|while|whereas|only|except|though|although|yet|barely|hardly|unchanged|stayed)\b/i;
 
 /**
- * The place where the two stand furthest apart prints both its numbers. Where the title sets one part against another ("but barely touched the bass"), so does
+ * The place where the two stand furthest apart prints both its numbers. Where the title sets one part against another ("but hardly changed the coldest hour"), so does
  * the place where they stand closest. A place whose two numbers the write-up prints comes before one that has none of its own.
  */
 export function pairSpots(
@@ -51,7 +51,7 @@ export function pairSpots(
         (k): Spot => ({ kind: "at", at: p.x, axis: "y", dp: Math.min(dp(p.x), o.dp || 1), of: k, words: `at ${say(p.x, dpOf(p.x), o.unit)}` }),
       ),
     );
-  // "63 Hz, position 2": the one reading the student has a word for.
+  // "20 cm, core 3": the one reading the student has a word for.
   const n = told.note;
   if (n?.text && n.on && from) {
     const key = (s: string) =>
@@ -72,10 +72,10 @@ export function pairSpots(
   return out;
 }
 const dpOf = (v: number): number => Math.min(3, String(v).split(".")[1]?.length ?? 0);
-/** Whether the steps along a scale go up by times: 63, 125, 250, 500. */
+/** Whether the steps along a scale go up by times: 50, 100, 200, 400. */
 export const steps = (X: readonly number[]): number[] | null => {
   const s = [...new Set(X)].sort((a, b) => a - b);
-  // 63 to 125 is an octave though it isn't quite twice.
+  // Rounded steps count as well: 31 to 63 isn't quite twice.
   return s.length >= 4 &&
     s.length <= 12 &&
     s[0]! > 0 &&

@@ -118,7 +118,7 @@ export function usable(t: Table, m: Material): { rows: number[]; note: string[] 
     note: gone.size ? [`${[...gone.values()].join(" and ")} ${gone.size > 1 ? "are" : "is"} left out, as in the write-up.`] : [],
   };
 }
-/** The two ends of a scale the file or the write-up names, with what each means: "5 = no change, 1 = severe". */
+/** The two ends of a scale the file or the write-up names, with what each means: "1 = dense, 5 = open". */
 export function endsOf(t: Table, m: Material): { from: number; to: number; low: string; high: string } | null {
   for (const l of [...(t.over ?? []), ...m.sentences.map((s) => s.text)]) {
     const q = [

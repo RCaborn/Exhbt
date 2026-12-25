@@ -21,7 +21,7 @@ const bits = (s: string): string[] =>
     .replace(/([A-Za-z])(\d{4})(?!\d)/g, "$1 $2")
     .split(/[\s_.,;:()[\]-]+/)
     .filter(Boolean);
-/** What two names don't share: "after acoustic panels" and "before acoustic panels" are after and before. A lone letter keeps the word it stands with: "Site A". */
+/** What two names don't share: "after the mulch" and "before the mulch" are after and before. A lone letter keeps the word it stands with: "Site A". */
 export function unlike(a: string, b: string): [string, string] | null {
   const A = bits(a),
     B = bits(b),
@@ -35,7 +35,7 @@ export function unlike(a: string, b: string): [string, string] | null {
   let p = A.slice(i, A.length - j),
     q = B.slice(i, B.length - j);
   if (!p.length || !q.length) {
-    // "with panels" against "without panels" differ by a word on each side; "panels" against "no panels" by one alone.
+    // "with a rib" against "without a rib" differ by a word on each side; "rib" against "no rib" by one alone.
     if (i && p.length + q.length) [p, q] = [A.slice(i - 1, A.length - j), B.slice(i - 1, B.length - j)];
     else if (j && p.length + q.length) [p, q] = [A.slice(i, A.length - j + 1), B.slice(i, B.length - j + 1)];
     else return null;

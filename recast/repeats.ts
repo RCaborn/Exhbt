@@ -5,12 +5,12 @@ import type { Col, Table } from "../table";
 import { mean, middle, own, printed, text, endsOf, wordsIn } from "./shared";
 
 /**
- * Goes at one thing standing across the columns, "Swatch A, Swatch B, Swatch C", with one or two things down the side that were tried: a dye and a mordant, a
- * soil and a dose. Every cell is a reading. A score written "3-4" where a sample fell between two steps is 3.5, and only where the write-up says so.
+ * Goes at one thing standing across the columns, "Loaf 1, Loaf 2, Loaf 3", with one or two things down the side that were tried: a flour and a proving time, a
+ * soil and a dose. Every cell is a reading. A score written "2-3" where a loaf fell between two steps is 2.5, and only where the write-up says so.
  */
 const HALF = /^\s*(\d{1,2})\s*(?:-|\u2013|\u2014|\/|to|or)\s*(\d{1,2})\s*$/i,
   BETWEEN = /\b(?:between|half ?way|in between|either side|borderline|straddl\w*|part ?way|undecided|could(?:n't| not) (?:decide|choose))\b/i;
-/** The half steps a write-up explains: "where a swatch fell between two steps I wrote it as, for example, 3-4". */
+/** The half steps a write-up explains: "a loaf between two steps got both, 2-3". */
 export function halves(cells: readonly string[], m: Material, over: readonly string[] = []): boolean {
   const T = [...m.sentences.map((s) => s.text), ...over],
     says = T.some(
@@ -133,7 +133,11 @@ export const repeats: Reading = (m) =>
             .map((c) => plainName(c.name))
             .join(", ")
             .replace(/, ([^,]*)$/, " and $1")} are ${cols.length} goes at one thing, a dot for each.`,
-          ...(half ? ["A score between two steps, such as 3-4, counts as the half way between them, as the write-up says."] : []),
+          ...(half
+            ? [
+                `A score between two steps, such as ${squash(cells.find((c) => HALF.test(c))!)}, counts as half way between them, as the write-up says.`,
+              ]
+            : []),
           ...(got < full ? [`${full - got === 1 ? `One ${squash(go)} has` : `${full - got} ${squash(go)}s have`} no reading.`] : []),
         ],
         offers: [

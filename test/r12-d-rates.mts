@@ -180,5 +180,5 @@ is(
   "two words near a number leave the file's own name",
   calledIn("Historique", [{ v: 9.1, dp: 1 }], ["The historic and historical texts had 9.1."]) === "Historique",
 );
-is("a name the write-up uses stays", calledIn("Culture", [{ v: 9.1, dp: 1 }], ["Culture had 9.1, and cultural notes none."]) === "Culture");
+is("a name the write-up uses stays", calledIn("Botany", [{ v: 9.1, dp: 1 }], ["Botany had 9.1, and botanical notes none."]) === "Botany");
 end();

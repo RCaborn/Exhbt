@@ -127,8 +127,8 @@ const misses = {
 await check("versions", versions, needs, misses);
 is(
   "what tells two names apart: words at the front",
-  JSON.stringify(unlike("before_panels.csv", "after_panels.csv")) === '["before","after"]',
-  JSON.stringify(unlike("before_panels.csv", "after_panels.csv")),
+  JSON.stringify(unlike("before_mulch.csv", "after_mulch.csv")) === '["before","after"]',
+  JSON.stringify(unlike("before_mulch.csv", "after_mulch.csv")),
 );
 is("two goes with a number each aren't told apart", unlike("run_1.csv", "run_2.csv") === null);
 is(

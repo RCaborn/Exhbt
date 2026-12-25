@@ -29,7 +29,7 @@ import {
 import type { Around, Fault, Form, Graph, Made, Material, Offer, Readout, Scene, Sheet, Table, Told, Vouched } from "./types";
 
 /**
- * Two things tried together, a dye with a mordant, a soil with a dose: a strip for every pair, all on one scale, with a dot for every go and the average as an
+ * Two things tried together, a flour with a proving time, a soil with a dose: a strip for every pair, all on one scale, with a dot for every go and the average as an
  * upright line and a number. The pair the title names is dark.
  */
 type Cell = { a: number; b: number; is: number[]; v: number[]; at: number };

@@ -35,7 +35,7 @@ import type { Around, Fault, Form, Graph, Made, Material, Offer, Readout, Scene,
  */
 export const isEach = (g: Graph): boolean => set<string>(g, "way", "quarters") === "each" || X.isCross(g);
 /**
- * With `per` on the recipe a dot is a rate worked out from two columns, 6 borrowed words in 645 as 93 in 10,000, and a group's line is the rate of everything in it
+ * With `per` on the recipe a dot is a rate worked out from two columns, 4 falls in 250 bed days as 16 in 1,000, and a group's line is the rate of everything in it
  * taken together: all its counts over all its words. That isn't the average of the dots, so the line under the title says which it is.
  */
 const perOf = (g: Graph): number => set(g, "per", 0);
@@ -467,7 +467,7 @@ export const own = (g: Graph): string => {
   const q = [...L].sort((a, b) => b.at - a.at)[0]!;
   return perOf(g) ? `${N[q.name]} had the highest rate, ${said(g, q.at)}` : `${N[q.name]} had the highest average, ${said(g, q.at)}`;
 };
-/** "Technology the most, politics the fewest": a group a part of the title calls the most has to have the highest line, unless the word is hedged. */
+/** "Crossroads the most, roundabouts the fewest": a group a part of the title calls the most has to have the highest line, unless the word is hedged. */
 function ends(L: readonly Lane[], N: readonly string[], t: string): string[] {
   const by = [...L].sort((a, b) => b.at - a.at);
   return t.split(/,|;|\bbut\b|\band\b|\bwhile\b/i).flatMap((part) => {
