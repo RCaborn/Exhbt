@@ -2,6 +2,7 @@ import { besideOf, FLOW_ID, formatLimits, isContent, type ContentSection, type E
 import { formatOf, FORMAT_RULES, type Format } from "../../lib/exhbt/formats";
 import { applyTemplate, insertBlock, insertImage, moveItem, pageItems, removeItem, type BlockKind } from "../../lib/exhbt/layouts";
 import { sectionLabel } from "../../lib/exhbt/sections";
+import { holdsNumber } from "../../lib/exhbt/verify";
 import { applyUndo, canUndo, diffEntry, structuralEntry, undoneWords, UNDO_LIMIT, type Entry, type UndoResult } from "./undo";
 
 /*
@@ -137,6 +138,7 @@ export function createStore(initial: ExhbtDoc, opts: { onChange?: (doc: ExhbtDoc
   let doc = initial;
   let shellDoc = initial;
   let sig = layoutSig(initial);
+  let numbered = holdsNumber(initial);
   let ver = 0;
   let keys: string[] = initial.flow.map(() => newKey());
   let stack: Entry[] = [];
@@ -158,10 +160,13 @@ export function createStore(initial: ExhbtDoc, opts: { onChange?: (doc: ExhbtDoc
     doc = next;
     ver++;
     syncKeys();
-    // The shell changes only when one of its fields or the page's structure does.
+    // The shell changes only when one of its fields or the page's structure does, or when the page's first number is typed or
+    // its last one goes: its tick says "Vera confirmed every number" only of a page that holds one (ProjectView.tsx).
+    const nowNumbered = holdsNumber(next);
     const nextSig = prev.sections === next.sections && prev.format === next.format && prev.flowOff === next.flowOff && (prev.flow.length === 0) === (next.flow.length === 0) ? sig : layoutSig(next);
-    if (redrawShell || nextSig !== sig || SHELL_KEYS.some((k) => prev[k] !== next[k])) shellDoc = next;
+    if (redrawShell || nextSig !== sig || nowNumbered !== numbered || SHELL_KEYS.some((k) => prev[k] !== next[k])) shellDoc = next;
     sig = nextSig;
+    numbered = nowNumbered;
     if (entry) push(entry);
     opts.onChange?.(next);
     for (const fn of [...listeners]) fn();

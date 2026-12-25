@@ -34,15 +34,15 @@ test.beforeEach(({ page }) => on(page));
 test("What is an exhbt?: all four projects, the file, the promises, the question and two rows", async ({ page }) => {
   await page.goto(WHAT);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("An exhbt is your work, at your own address.");
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText([...EXAMPLES.map(foundTitle), "Drafted from your own file."]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([...EXAMPLES.map(foundTitle), "Drafted from your file."]);
   await expect(page.locator("mark")).toHaveText("26% more");
   // The one line about what is made up is under each picture of the example.
   await expect(page.getByText("Example. Only the name and degree are real.", { exact: true })).toHaveCount(2);
   await expect(page.locator(".front-vows li")).toHaveText([
-    "The AI is told to use only your file, and a number it can’t find there is flagged.",
-    "Change anything, then confirm it’s accurate and your own.",
+    "The AI is told to use only your file, and we flag any number not in it.",
+    "Change anything, then confirm it’s accurate and yours.",
     "Nobody else sees it until you publish.",
-    "We don’t grade your work, and we don’t yet check that it’s original.",
+    "We don’t grade your work, or check yet that it’s original.",
   ]);
   const answer = page.getByText(/^They’re stored in your account/);
   await expect(answer).toBeHidden();
@@ -50,7 +50,7 @@ test("What is an exhbt?: all four projects, the file, the promises, the question
   await expect(answer).toBeVisible();
   await expect(answer).toContainText("goes only if you say so.");
   const rows = page.locator(".front-rows a");
-  await expect(rows).toHaveText(["Open the example", "See what an employer can and can’t check"]);
+  await expect(rows).toHaveText(["Open the example", "What an employer can check"]);
   expect(await rows.evaluateAll((a) => a.map((l) => l.getAttribute("href")))).toEqual(["/demo", HOW]);
   expect(await words(page)).toBeLessThanOrEqual(292);
 });
@@ -107,12 +107,13 @@ test("How to read an exhbt: the project with its notes, the ticks and what we do
   const { doc, checkedOn } = demoExhbts.find((e) => e.slug === "power-demand")!;
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([doc.title, foundTitle("power-demand"), "What the ticks mean", "What we don’t check"]);
   await expect(page.locator(".front-note")).toHaveText(["The question it set out to answer.", "What they did, in order.", "The main result, with every value printed."]);
-  await expect(page.locator(".front-ticks dt")).toHaveText(["Confirmed by Alex", "Source attached", `Checked by exhbt, ${checkedOn}`]);
+  await expect(page.locator(".front-ticks dt")).toHaveText([`Alex confirmed every number, ${checkedOn}`, "Source attached"]);
   await expect(page.locator(".front-ticks dd")).toHaveText([
     "Alex ticked “This is my work, and the numbers are true”.",
     "There’s a file or a link to open. We don’t check what’s in it.",
-    "That day it kept to our length limits, no number was left flagged, and Alex had confirmed it.",
   ]);
+  // Every tick on a student's page is named here, in the new looks' words and in the earlier ones'.
+  await expect(page.locator("#checks")).toContainText("Some pages say “Confirmed by” and “Checked by exhbt” instead.");
   await expect(page.locator(".front-vows li")).toHaveText([
     "We don’t grade the work, and nobody outside confirms the results.",
     "We don’t check who the author is. The name is the one the author gave us.",

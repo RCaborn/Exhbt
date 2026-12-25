@@ -30,6 +30,8 @@ async function saved(page: Page) {
   await expect(status(page)).toHaveText("Saved");
 }
 async function axe(page: Page) {
+  // A step changes the page's title, and for a moment there is none.
+  await expect(page).toHaveTitle(/./);
   const r = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(r.violations, JSON.stringify(r.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })))).toEqual([]);
 }

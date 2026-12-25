@@ -34,7 +34,7 @@ export const CHART_LIMITS = {
   titleChars: 80,
   /** Any one label: a row, a series, an axis, a tile or a table cell. */
   labelChars: 40,
-  beforeAfter: { rows: { min: 1, max: 3 } },
+  beforeAfter: { rows: { min: 1, max: 8 } },
   bar: { rows: { min: 2, max: 8 } },
   groupedBar: { series: { min: 2, max: 4 }, rows: { min: 1, max: 6 } },
   stackedBar: { series: { min: 2, max: 4 }, rows: { min: 1, max: 8 } },
@@ -62,6 +62,8 @@ export const BeforeAfterSchema = z.object({
   beforeLabel: z.string(),
   afterLabel: z.string(),
   lowerIsBetter: z.boolean(),
+  /** What the values measure, "Charts completed out of 40". Only the new looks print it, by the scale. */
+  yTitle: opt,
   unit: opt,
   protect: ProtectSchema.optional(),
   rows: z.array(z.object({ label: z.string(), before: z.number(), after: z.number() })),
@@ -251,7 +253,7 @@ export function chartTexts(raw: Chart): string[] {
   const unit = "protect" in c && c.protect ? "" : ("unit" in c ? (c.unit ?? "") : "");
   switch (c.kind) {
     case "beforeAfter":
-      return [c.title, c.beforeLabel, c.afterLabel, unit, ...c.rows.map((r) => r.label)];
+      return [c.title, c.yTitle ?? "", c.beforeLabel, c.afterLabel, unit, ...c.rows.map((r) => r.label)];
     case "bar":
       return [c.title, c.xTitle ?? "", c.yTitle ?? "", unit, ...c.rows.map((r) => r.label)];
     case "groupedBar":
@@ -320,7 +322,8 @@ export function chartIssues(raw: Chart, p: string): Issue[] {
     case "beforeAfter":
       count(c.rows.length, L.beforeAfter.rows, `${p}.rows`, `A before-and-after graph has ${L.beforeAfter.rows.min} to ${L.beforeAfter.rows.max} rows.`);
       numbers(c.rows.flatMap((r) => [r.before, r.after]), `${p}.rows`);
-      c.rows.forEach((r, j) => short(r.label, `${p}.rows.${j}.label`));
+      // One row alone may leave its name to the title.
+      c.rows.forEach((r, j) => (c.rows.length > 1 ? named(r.label, `${p}.rows.${j}.label`, "Name this row or remove it.") : short(r.label, `${p}.rows.${j}.label`)));
       short(c.beforeLabel, `${p}.beforeLabel`);
       short(c.afterLabel, `${p}.afterLabel`);
       break;
@@ -495,7 +498,7 @@ const NF = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 });
 /** A number as printed on a graph: as typed, with thousands separators and a real minus sign. */
 export const fmtNumber = (v: number): string => `${v < 0 ? "−" : ""}${NF.format(Math.abs(v))}`;
 
-/** A value with its unit: "£1,250", "18%", "4 min". `signed` adds a + to rises (for changes). */
+/** A value with its unit: "£1,250", "18%", "4 min". `signed` adds a + to rises (for changes). The looks from before 24 Dec 2026 print it so, and their pages stay as they were. */
 export function fmtValue(v: number, unit?: string, signed = false): string {
   const u = unit?.trim() ?? "";
   const sign = v < 0 ? "−" : signed && v > 0 ? "+" : "";
@@ -505,21 +508,161 @@ export function fmtValue(v: number, unit?: string, signed = false): string {
   return `${sign}${n}${u.length > 1 && /^\p{L}/u.test(u) ? " " : ""}${u}`;
 }
 
+/** Letters set tight against their number: "45p", "3x", "12k". Before any other unit of letters there is a space: "3.58 m". */
+const TIGHT = /^[xpkKM]$/;
+
+/** The same as the eight new looks print it: "£1,250", "£47.30", "£1,250 per m²", "3.58 m". */
+export function fmtMeasure(v: number, unit?: string, signed = false): string {
+  const u = unit?.trim() ?? "";
+  const sign = v < 0 ? "−" : signed && v > 0 ? "+" : "";
+  const n = NF.format(Math.abs(v));
+  if (!u) return `${sign}${n}`;
+  if (/^[£$€]/.test(u)) {
+    const rest = u.slice(1);
+    // Pence have two figures. A price in thousands or millions ("£m") keeps the one it has: "£2.5m".
+    const pence = (!rest || /^\s/.test(rest)) && /\.\d$/.test(n);
+    return `${sign}${u[0]}${n}${pence ? "0" : ""}${rest}`;
+  }
+  return `${sign}${n}${/^\p{L}/u.test(u) && !TIGHT.test(u) ? " " : ""}${u}`;
+}
+
 /** How a graph prints a value: protected changes get a sign, so a rise reads "+12%". */
-export const valueFormatter = (c: Chart) => {
+export const valueFormatter = (c: Chart, fmt = fmtValue) => {
   const unit = "unit" in c ? c.unit : undefined;
   const signed = "protect" in c && c.protect === "change";
-  return (v: number) => fmtValue(v, unit, signed);
+  return (v: number) => fmt(v, unit, signed);
 };
+
+/** The words a unit is made of, so that "mg/100cm3" and "mg per 100 cm³" are one. */
+const wordsIn = (s: string): string[] =>
+  (s.toLowerCase().replaceAll("²", "2").replaceAll("³", "3").match(/[£$€%°]|\d+(?:[.,]\d+)*|\p{L}+\d?/gu) ?? []).filter((w) => w !== "per" && w !== "of" && w !== "the");
+/** Whether one piece of a graph's text says already what another would. */
+const saysIt = (text: string, what: string): boolean => {
+  const has = new Set(wordsIn(text)), want = wordsIn(what);
+  return want.length > 0 && want.every((w) => has.has(w));
+};
+
+/** What a new look prints over a graph's names: nothing where every name says it already, as "Day" does over "Day 0", "Day 1" and "Day 3". */
+export const namesTitle = (title: string | undefined, names: readonly string[]): string | undefined => (names.length > 1 && title && names.every((n) => saysIt(n, title)) ? undefined : title);
+/** The name of a graph's only row, which isn't printed where the title says it. */
+export const rowName = (label: string, title: string, rows: number): string => (rows === 1 && saysIt(title, label) ? "" : label);
+
+/**
+ * Where a new look prints a graph's unit (components/charts/themed). `mark` stands after each value, and `axis` is the title of
+ * the axis the values are read along. A long unit after every value ran into the next one: "17 charts out of 40" and "22 charts
+ * out of 40" shared a row. So a mark keeps a short unit, and a long one is said once, by the axis, unless the graph's title or the
+ * axis's own title says it already.
+ */
+export function unitOnce(c: { title: string; yTitle?: string; unit?: string }): { mark?: string; axis?: string } {
+  const unit = c.unit?.trim() ?? "";
+  const axis = c.yTitle?.trim() || undefined;
+  if (!unit || (unit.length <= 4 && !/\s/.test(unit))) return { mark: unit || undefined, axis };
+  const mark = /^[£$€]/.test(unit) ? unit[0] : undefined;
+  if (saysIt(c.title, unit) || (axis && saysIt(axis, unit))) return { mark, axis };
+  // "Charts out of 40", and "km per hour" as it is.
+  return { mark, axis: axis ? `${axis} (${unit})` : large(unit) };
+}
+
+/** Whether an axis's title says the unit already, so the values along it needn't: "3.58" under "Bare width (m)". A sign such as % or £ stays. */
+export const saidByAxis = (axis: string | undefined, unit: string | undefined): boolean => Boolean(axis && unit && /^\p{L}/u.test(unit) && saysIt(axis, unit));
+/** Whether a graph's title already says what its values measure, word for word: "Vitamin C by storage, mg per 100 cm3" over "mg per 100 cm3". */
+export const saidByTitle = (title: string, axis: string): boolean => saysIt(title, axis);
+
+/* ---------------- The places along a line graph ---------------- */
+
+/** A name that is one number with the words round it: "Day 3", "50 m", "2019". Two numbers, as in "1600-43", are a band. */
+const NUMBERED = /^((?:\D*[^\d\s+\u2212-])?\s*)([+\u2212-]?)(\d[\d,]*(?:\.\d+)?|\.\d+)(\s*)(\D*)$/u;
+const MONTH = /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
+const bareWord = (s: string) => s.trim().toLowerCase().replace(/(?<=\p{L}{3})s$/u, "");
+const large = (s: string) => s.replace(/^\p{Ll}(?=\p{Ll}{3})/u, (x) => x.toUpperCase());
+
+export type Along = { /** Where each point stands, from 0 to 1. */ at: number[]; /** What is printed under it. */ names: string[]; title?: string; /** What the foot says, where the places aren't plainly to scale. */ note?: string };
+
+/**
+ * Where a new look puts the points of a line graph. Where every name is a number with the same word or unit, they stand to scale,
+ * so the two days from "Day 1" to "Day 3" are twice as wide as the one before, and the word is said once, in the title under the axis.
+ * Bands, months and words are evenly spaced. So are numbers that would then lie on top of each other, and the graph says so.
+ */
+export function alongOf(labels: readonly string[], xTitle?: string): Along {
+  const n = labels.length, own = xTitle?.trim() || undefined, even = labels.map((_, j) => (n < 2 ? 0.5 : j / (n - 1)));
+  const plain: Along = { at: even, names: [...labels], title: namesTitle(own, labels) };
+  const read = labels.map((l) => NUMBERED.exec(l.trim().replaceAll("\u00a0", " ")));
+  if (n < 2 || !read.every((m): m is RegExpExecArray => m !== null)) return plain;
+  const [first] = read as [RegExpExecArray], word = first[1]!.trim(), unit = read[n - 1]![5]!.trim();
+  if (read.some((m) => bareWord(m[1]!) !== bareWord(word) || bareWord(m[5]!) !== bareWord(unit) || (m[2] && m[1] && !/\s$/.test(m[1])))) return plain;
+  const v = read.map((m) => Number(m[3]!.replaceAll(",", "")) * (m[2] && m[2] !== "+" ? -1 : 1)), up = v[n - 1]! > v[0]! ? 1 : -1;
+  if (v.some((x, j) => !Number.isFinite(x) || (j > 0 && (x - v[j - 1]!) * up <= 0))) return plain;
+
+  const places = (q: number[]) => q.map((x) => Math.abs((x - q[0]!) / (q[n - 1]! - q[0]!))), tight = (p: number[]) => p.some((x, j) => j > 0 && x - p[j - 1]! < 0.03);
+  let at = places(v), note: string | undefined;
+  if (tight(at)) {
+    const times = v[0]! > 0 && v[n - 1]! > 0 ? places(v.map(Math.log)) : at, step = v[1]! / v[0]!;
+    if (tight(times)) {
+      at = even;
+      note = "The points are evenly spaced across, not to scale.";
+    } else {
+      at = times;
+      const same = v.every((x, j) => j === 0 || Math.abs(x / v[j - 1]! / step - 1) < 0.02);
+      note = same && up > 0 ? `Each step across is ${fmtNumber(Number(step.toPrecision(3)))} times the one before.` : "The scale across is logarithmic.";
+    }
+  }
+  // The word is said once, where there is a title for it to stand in and the number reads on its own without it.
+  const numbers = read.map((m) => `${m[2]!.replace("-", "\u2212")}${m[3]!}`);
+  const says = (t: string, w: string) => [w, `${w}s`, bareWord(w)].some((x) => saysIt(t, x));
+  const titled = (w: string) => (own ? (says(own, w) ? own : `${own} (${w})`) : undefined);
+  if (word && !unit && /\s$/.test(first[1]!) && !MONTH.test(word)) return { at, note, names: numbers, title: titled(word.toLowerCase()) ?? word };
+  if (unit && !word && /^[\p{L}°]/u.test(unit) && !MONTH.test(unit) && !/^(?:st|nd|rd|th|am|pm|bce?|ce|ad)\b/i.test(unit) && (own || unit.length > 3)) return { at, note, names: numbers, title: titled(unit) ?? large(unit) };
+  return { ...plain, at, note };
+}
+
+/** Whether a graph's values are shares of a whole: in %, or "out of 40". The change between two of them isn't printed as a % of a %. */
+export const inShares = (c: { title: string; yTitle?: string; unit?: string }): boolean => /%|\bper ?cent|\bout of\s+(?:the\s+)?\d|\bof\s+\d/i.test(`${c.title} ${c.yTitle ?? ""} ${c.unit ?? ""}`);
+
+/** The unit of something measured, "min", "£" or "miles", and not the name of things counted, "charts" or "people". */
+const MEASURE = /^(?:[£$€°µ%]|\p{L}{1,3}(?!\p{L})|(?:min|hour|minute|second|day|week|month|year|mile|metre|litre|gram|pound|degree)s?(?!\p{L})|pence)/iu;
+
+/**
+ * What stands beside each row of a before and after: how far it changed, in per cent. Nothing beside shares of a whole, where
+ * a share of a share misleads, beside several rows of small counts, where a few more are a large share ("+73%" is eight more
+ * of 40), or where a row starts at 0. A count is small under 100, and a measure in whole numbers, such as minutes, under 20.
+ * Whole numbers, unless two different changes would then read the same and one decimal place tells them apart.
+ */
+export function changesOf(c: { title: string; yTitle?: string; unit?: string; rows: { before: number; after: number }[] }): (string | undefined)[] {
+  const counts = c.rows.every((r) => Number.isInteger(r.before) && Number.isInteger(r.after));
+  const few = c.rows.length > 1 && counts && c.rows.every((r) => Math.abs(r.before) < (MEASURE.test(c.unit ?? "") ? 20 : 100));
+  const changed = c.rows.map((r) => (r.before === 0 || few || inShares(c) ? undefined : ((r.after - r.before) / Math.abs(r.before)) * 100));
+  const said = (places: number) =>
+    changed.map((v) => {
+      const by = v === undefined ? "" : Math.abs(v).toFixed(places);
+      return v === undefined ? undefined : `${Number(by) === 0 ? "" : v < 0 ? "−" : "+"}${Number(by) === 0 ? "0" : by}%`;
+    });
+  const whole = said(0), fine = said(1);
+  return whole.some((w, i) => w !== undefined && whole.some((x, j) => j < i && x === w && fine[j] !== fine[i])) ? fine : whole;
+}
+
+/**
+ * The one bar, line, point or figure that a sentence names, for the graph to draw darkest: "The 8 mm holes were sealed most"
+ * names the bar "8 mm". Undefined where it names none of them, or more than one.
+ */
+export function namedIn(c: Chart, sentence: string): number | undefined {
+  const words = (s: string) => s.toLowerCase().match(/\p{L}+|\d+(?:[.,]\d+)*/gu) ?? [];
+  const names = c.kind === "bar" ? c.rows.map((r) => r.label) : c.kind === "scatter" ? c.points.map((p) => p.label ?? "") : c.kind === "numbers" ? c.tiles.map((t) => t.label) : "series" in c ? c.series : [];
+  const said = ` ${words(sentence).join(" ")} `;
+  const named = names.flatMap((n, i) => (words(n).length && said.includes(` ${words(n).join(" ")} `) ? [i] : []));
+  return named.length === 1 ? named[0] : undefined;
+}
+
+/** Whether a graph has a shape to show without its words. A table and a set of numbers are their words. */
+export const hasShape = (raw: Chart): boolean => !["table", "numbers"].includes(asChart(raw).kind);
 
 /* ---------------- A short summary, for screen readers ---------------- */
 
 const list = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /** One or two sentences describing the graph, for its role="img" label. The data table carries every figure. */
-export function chartSummary(raw: Chart): string {
+export function chartSummary(raw: Chart, fmt = fmtValue): string {
   const c = displayed(raw);
-  const f = valueFormatter(c);
+  const f = valueFormatter(c, fmt);
   const name = (s: string | undefined, fallback: string) => (s?.trim() ? s.trim() : fallback);
   let s: string;
   switch (c.kind) {
@@ -554,7 +697,7 @@ export function chartSummary(raw: Chart): string {
       s = `Scatter graph of ${c.points.length} points: ${name(c.yTitle, "the up axis")} against ${name(c.xTitle, "the across axis")}.`;
       break;
     case "numbers":
-      s = c.tiles.map((t) => `${fmtValue(t.value, t.unit)} ${t.label}${t.from !== undefined ? `, from ${fmtValue(t.from, t.unit)}` : ""}`).join(". ") + ".";
+      s = c.tiles.map((t) => `${fmt(t.value, t.unit)} ${t.label}${t.from !== undefined ? `, from ${fmt(t.from, t.unit)}` : ""}`).join(". ") + ".";
       break;
     case "table":
       s = `Table of ${c.rows.length} rows.`;
@@ -625,7 +768,7 @@ export function convertChart(raw: Chart, kind: ChartKind): Chart {
         beforeLabel: g.names[0] || "Before",
         afterLabel: g.names[1] || "After",
         lowerIsBetter: lowerIsBetter ?? false,
-        ...optional({ unit, protect: keepProtect }),
+        ...optional({ yTitle, unit, protect: keepProtect }),
         rows: g.rows.slice(0, CHART_LIMITS.beforeAfter.rows.max).map((r) => ({ label: r.label, before: v(r, 0), after: r.values.length > 1 ? v(r, 1) : v(r, 0) })),
       };
     case "bar":

@@ -3,27 +3,23 @@ import { flowShown } from "./formats";
 import { someMarked } from "./marks";
 
 /**
- * A project told as a story (decision 0053): what its line of steps shows, and what opens at a press. Pure, so the
- * page, the tiles, the job page and the editor share it. Nothing stored is ever cut: a word this doesn't show is
- * behind a press, or already printed by the graph. Pinned by e2e/story.spec.ts.
+ * A project told as a story (decision 0053): what its line of steps shows, and the one thing that opens at a press, the
+ * person's own sentence behind a step. Pure, so the page, the tiles, the job page and the editor share it. Nothing stored
+ * is ever cut: a word this doesn't show is behind that press, or already printed by the graph. Pinned by e2e/story.spec.ts.
  */
-
-/** The most words the steps show together before a press. */
-export const STEP_WORDS = 16;
 
 /** A turn: what changed the work, in a few words, and the student's own sentence about it, which may be none. */
 export type ShownTurn = { words: string; said: RichText };
 /**
- * One step. `lead` is always shown, `beside` follows it more quietly ("" for none), and `more` opens under it, with
- * nothing to press when it is empty. `at` is its place in the stored flow, for the editor. `mine` is a step the person
+ * One step. `lead` is its own name and always shown, `beside` follows it more quietly ("" for none), and `more` is the
+ * person's own sentence, which opens under it, with nothing to press when it is empty. `at` is its place in the stored flow, for the editor. `mine` is a step the person
  * marked as theirs on group work (decision 0048), and is there only where some are marked and some aren't.
  */
 export type ShownStep = { at: number; lead: string; beside: string; more: string[]; mine?: true; turn?: ShownTurn };
-/** What was found, from the last box: the heading the line runs to, and what opens under it. */
+/** What was found, from the last box: the heading the line runs to, and the quieter words under it. */
 export type ShownFinding = { at: number; lead: string; more: string[]; mine?: true };
 export type Story = { steps: ShownStep[]; finding: ShownFinding | null; next: RichText };
 
-const count = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 // A pattern that ends a word or a sentence starts only where its run of marks does (the look behind). Without that, a run of
 // n marks takes n times n steps, and one published page of them could hold the server for half a minute.
 const bare = (w: string) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|(?<![^\p{L}\p{N}%])[^\p{L}\p{N}%]+$/gu, "");
@@ -36,37 +32,72 @@ function printedBy(axis: readonly string[], detail: string): boolean {
   return said.length > 0 && said.every((w) => there.has(w));
 }
 
-const TIES = new Set("a an the of in on at by to for from until till since during with without within before after up down over under about and or per than them it that this week month year day term january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec".split(" "));
 /**
- * Does a detail say something by itself: a number, and what it counts? "5 winters, half-hourly" does. "up 4.6%", "on 3 July"
- * and "for 26 weeks" only finish what their step says, so with the step's name shut away they would tell a reader nothing.
+ * The half that leads, and the other. A step's name always leads. Until 24 Dec 2026 a detail with a number led when it seemed
+ * to stand alone, and real drafts read "16 participants" and "22 Sundays" where the student had timed hands in ice water and
+ * checked every hole each Sunday. A stranger learned nothing of what was done.
  */
-const standsAlone = (detail: string): boolean =>
-  /\d/.test(detail) && !/^(in|on|at|by|to|for|from|until|till|since|during|with|within|before|after|up|down|of)\b/i.test(detail) && wordsOf(detail).some((w) => /\p{L}{2}/u.test(w) && !TIES.has(w) && !/^\d+(st|nd|rd|th)$/.test(w));
-
-/** The half that leads: the detail when it holds a number and stands alone, and the step doesn't hold one. The step's name then opens under it. */
-function halves(s: FlowStep): { lead: string; other: string; turned: boolean } {
+function halves(s: FlowStep): { lead: string; other: string } {
   const name = s.step.trim();
   const detail = (s.detail ?? "").trim();
-  if (!name) return { lead: detail, other: "", turned: false };
-  if (standsAlone(detail) && !/\d/.test(name)) return { lead: detail, other: name, turned: true };
-  return { lead: name, other: detail, turned: false };
+  if (!name) return { lead: detail, other: "" };
+  // "Refitted the costume over three fittings", and beside it "three fittings": the step has said it.
+  return { lead: name, other: holds(name, detail) ? "" : detail };
+}
+
+/** What makes the words beside it part of something longer: a letter, a figure, a decimal point or a sign. Asked of two characters, so an endless line costs nothing. */
+const JOINED_BEFORE = /(?:[\p{L}\p{N}]|\p{N}[.,]|[^\p{L}\p{N}\s"'‘“([,;:])$/u;
+const JOINED_AFTER = /^(?:[\p{L}\p{N}]|[.,]\p{N}|[^\p{L}\p{N}\s"'’”)\].,;:!?])/u;
+/** Small letters, single spaces and no stop at the end, counted back from the end: a pattern that looks for the last stop reads a line of stops once for each of them. */
+function evened(s: string): string {
+  const t = s.toLowerCase().replace(/\s+/g, " ").trim();
+  let n = t.length;
+  while (n > 0 && ".,;:".includes(t[n - 1]!)) n--;
+  return t.slice(0, n).trimEnd();
+}
+/** Whether a line has these words in it, letter for letter, with nothing joined on at either end: "C" isn't "C++", nor "from 5 to 3" the same as "3 to 5", nor "5 °C" the same as "−5 °C". */
+function holds(line: string, words: string): boolean {
+  const all = evened(line), want = evened(words);
+  if (!want) return true;
+  for (let i = all.indexOf(want); i >= 0; i = all.indexOf(want, i + want.length)) {
+    const end = i + want.length;
+    if (!JOINED_BEFORE.test(all.slice(Math.max(0, i - 2), i)) && !JOINED_AFTER.test(all.slice(end, end + 2))) return true;
+  }
+  return false;
 }
 
 /**
- * What each step shows, in order, without its turn. A detail that doesn't lead sits beside its step while all of them
- * together stay within STEP_WORDS, else it opens under it. `axis` is what the graph the line runs into prints along
- * its edge, and is given only where that graph is drawn.
+ * What each step shows, in order, without its turn: its name, its detail beside it, and the person's own sentence, which
+ * opens. `axis` is what the graph the line runs into prints along its edge, and is given only where that graph is drawn.
+ * Until 25 Dec 2026 a detail opened too once the steps passed 36 words, and nobody who judged a page pressed.
  */
 export function shownSteps(steps: readonly FlowStep[], axis: readonly string[] = []): Omit<ShownStep, "at" | "mine" | "turn">[] {
-  const all = steps.map((s) => {
-    const h = halves(s);
-    return { ...h, soft: !h.turned && h.other && !printedBy(axis, h.other) ? h.other : "", said: (s.said ?? "").trim() };
+  return steps.map((s) => {
+    const { lead, other } = halves(s);
+    return { lead, beside: other && !printedBy(axis, other) ? other : "", more: [(s.said ?? "").trim()].filter(Boolean) };
   });
-  const fits = all.reduce((n, q) => n + count(q.lead) + count(q.soft), 0) <= STEP_WORDS;
-  return all.map((q) => ({ lead: q.lead, beside: fits ? q.soft : "", more: [q.turned ? q.other : fits ? "" : q.soft, q.said].filter(Boolean) }));
 }
 
+const COUNTED = /^\d[\d,.]*(%|-\p{L}+)?[,.]?$/u;
+const YEAR = /^(1[5-9]|20)\d\d[,.]?$/;
+/** No vowel in it: "mm", "kg", "ml", "s". */
+const UNIT = /^[b-df-hj-np-tv-xz]{1,3}[,.]?$/i;
+
+/**
+ * Which of a step's words is set larger: the first that says how many there were, or -1. A year isn't that, nor is a nought,
+ * one end of a range ("Rated pain from 0 to 10") or a size ("Drilled 8 mm holes").
+ */
+export function countAt(words: readonly string[]): number {
+  const number = (i: number) => COUNTED.test(words[i] ?? "");
+  const joins = (i: number) => /^(to|and|\u2013)$/i.test(words[i] ?? "");
+  // The other end may carry its unit: "between 3 and 5 °C".
+  const end = (i: number) => /^[£$€]?\d/.test(words[i] ?? "");
+  const range = (i: number) => (joins(i + 1) && end(i + 2)) || (joins(i - 1) && end(i - 2));
+  return words.findIndex((w, i) => number(i) && !YEAR.test(w) && !/^0[,.]?$/.test(w) && !range(i) && !UNIT.test(words[i + 1] ?? ""));
+}
+
+/** A sentence that only says the turn again adds nothing under it: "On the second night it rained" and "On the second night it rained." */
+const again = (turn: string, said: string) => bare(turn.trim()) === bare(said.trim());
 const turnOf = (s: FlowStep | undefined): ShownTurn | null => (s?.turn?.trim() ? { words: s.turn.trim(), said: text((s.turnSaid ?? "").trim()) } : null);
 
 /**
@@ -92,13 +123,13 @@ export function storyOf(flow: readonly FlowStep[], { axis = [], reflection = [] 
   const late = turnOf(box);
   const end = steps.at(-1);
   if (late && end && !end.turn) end.turn = late;
-  // Nowhere to draw it, which a published project never comes to: its words still open.
+  // Nowhere to draw it, which a published project never comes to: its words stand under what was found.
   else if (late) finding.more.push(late.words, ...(late.said.length ? [plain(late.said)] : []));
 
   const waiting = steps.find((s) => s.turn && s.turn.said.length === 0)?.turn;
-  if (!waiting) return { steps, finding, next: reflection };
-  const { why, next } = splitReflection(reflection, waiting.words);
-  waiting.said = why;
+  const { why, next } = waiting ? splitReflection(reflection, waiting.words) : { why: [], next: reflection };
+  if (waiting) waiting.said = why;
+  for (const { turn } of steps) if (turn && again(turn.words, plain(turn.said))) turn.said = [];
   return { steps, finding, next };
 }
 
@@ -108,6 +139,11 @@ export function storyOf(flow: readonly FlowStep[], { axis = [], reflection = [] 
  * found, isn't a step.
  */
 export const stepLines = (doc: Pick<ExhbtDoc, "flow" | "flowOff" | "sections">): string[] => (flowShown(doc) ? storyOf(filledFlow(doc.flow)).steps.map((s) => s.lead) : []);
+/** What a stored match may still quote: the lines, and each step's detail, which led some of them until 24 Dec 2026. */
+export const stepWords = (doc: Pick<ExhbtDoc, "flow" | "flowOff" | "sections">): string[] => {
+  const lines = stepLines(doc);
+  return lines.length ? [...lines, ...doc.flow.flatMap((s) => (s.detail?.trim() ? [s.detail.trim()] : []))] : [];
+};
 
 /* ---------- the reflection ---------- */
 
@@ -154,18 +190,6 @@ function ends(all: string): number[] {
 export function withoutLastSentence(rt: RichText): RichText | null {
   const at = ends(plain(rt)).at(-1);
   return at ? slice(rt, 0, at) : null;
-}
-
-/**
- * The line under the title in two parts: its first sentence, which is always shown, and the rest, which opens. A line
- * of one sentence has no rest. One whose first sentence holds a link stays whole, since a press can't sit on a press.
- */
-export function openingOf(line: RichText): { lead: RichText; rest: RichText } {
-  const all = plain(line);
-  const at = ends(all)[0];
-  if (!at) return { lead: line, rest: [] };
-  const lead = slice(line, 0, at);
-  return lead.some((r) => r.href) ? { lead: line, rest: [] } : { lead, rest: slice(line, at, all.length) };
 }
 
 /* ---------- the turn's place ---------- */

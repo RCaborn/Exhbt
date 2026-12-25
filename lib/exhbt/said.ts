@@ -1,12 +1,12 @@
 import { materialWords } from "./emphasis";
 
 /**
- * What the person's file says, found word for word, for a story's sentences and turn (decision 0053) and a tile's
- * title and line (decision 0050). The AI copies them out; this finds each in the material and answers with the words
- * as they stand there, or null. Pure, and pinned by e2e/story-draft.spec.ts.
+ * What the person's file says, found word for word, for a story's sentences and turn (decision 0053). The AI copies them
+ * out; this finds each in the material and answers with the words as they stand there, or null. Pure, and pinned by
+ * e2e/story-draft.spec.ts.
  *
  * Finding the words isn't enough, because a run of words can be true to the letter and say what the file doesn't:
- * "halved the queue" out of "It never halved the queue", or "cut costs by 5" out of "cut costs by 5 per cent". So a run
+ * "a fault in the sensor" out of "it was never a fault in the sensor", or "5" out of "5 per cent". So a run
  * stays inside one sentence, starts and ends on whole words, and is refused where what is left out would change it.
  * One lost to this is typed by the student. One kept wrongly would be a claim they never made.
  */
@@ -60,32 +60,16 @@ const readings = (source: string) => new Set([materialWords(source), source]);
 
 /** Words that turn a sentence round or make it a wish, a plan or a guess. */
 const TURNS = /^(not|no|never|none|neither|nor|without|cannot|failed|fails|unable|if|whether|unless|would|could|might|should|hope[ds]?|hoping|aim(ed|s|ing)?|expect(ed|s|ing)?|hypothes[ie]s|hypothesi[sz]ed|plan(ned|s)?|target(ed|s)?|goal|supposed|assum(e|ed|ing)|almost|nearly|barely|hardly|\p{L}+n't)$/u;
-/** A word that softens or bounds what comes after it: "about half", "up to 40%". Left out, it would make the claim a firmer one. */
-const HEDGES = new Set(["about", "around", "roughly", "approximately", "under", "over", "than", "only", "partly", "least", "most", "minus", "to"]);
 /** Nothing may end on one of these: the rest of it has been left out. */
 const DANGLES = new Set(["a", "an", "the", "of", "to", "from", "by", "in", "on", "at", "for", "with", "than", "and", "or", "but", "as", "was", "were", "is", "are", "that", "which", "between", "into"]);
 /** After a figure, only one of these can follow outside the run: anything else may be its unit, or the rest of a range. */
 const AFTER_FIGURE = new Set(["in", "on", "at", "over", "after", "before", "for", "when", "while", "with", "across", "during", "and", "but", "which", "because", "once", "within", "against", "by", "from", "compared"]);
 
-/** Left out of a result, one of these would have taken some of it back: "but", "only in one test", "I thought", "the paper claims", "by chance". */
-const TAKES_BACK = /^(but|except|only|however|although|though|thought|think|believed?|claim(s|ed)?|said|says|chance|luck|apparently|supposedly)$/;
-/** A verb a sentence of results starts with once its subject is left out. */
-const ACTS = /^(?!(?:speed|need|seed|feed|breed|indeed|hundred)$)(\p{L}{2,}ed|beat|beats|began|brought|built|came|caught|cut|drew|drove|fell|found|gave|got|grew|held|hit|kept|led|left|lost|made|met|outdid|put|ran|rose|sank|saw|sent|set|shrank|shrunk|sold|spent|took|taught|went|won|wrote)$/u;
-/** What may stand between I or we and what they did. */
-const BETWEEN = /^(have|had|has|also|then|first|finally|later|soon|both|and|so)$/;
 /** A number written as a word. "Half" may be half of anything, so what follows it counts as its unit, as it does for a figure. */
 const NUMBER_WORD = /^(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen|half|halves|thirds?|quarters?|fifths?|sixths?|tenths?)$/;
 
 const endsClause = (t: Token) => /[,;:.!?)\]]["')]*$/.test(t.raw);
 const isFigure = (t: Token | undefined) => t !== undefined && (/\d%?$/.test(t.bare) || NUMBER_WORD.test(t.bare.split("-").at(-1)!));
-
-/** Does the run say who did it, or was it the student? "Cut costs by 30%" out of "My manager cut costs by 30%" would give them the credit. */
-function theirsToSay(sentence: Token[], at: number): boolean {
-  if (!ACTS.test(sentence[at]!.bare)) return true;
-  let i = at - 1;
-  while (i >= 0 && BETWEEN.test(sentence[i]!.bare)) i--;
-  return i < 0 || /^(i|we)$/.test(sentence[i]!.bare) || /^i've$|^we've$|^i'd$|^we'd$/.test(sentence[i]!.bare);
-}
 
 function* runs(source: string, words: string): Generator<{ sentence: Token[]; at: number; n: number }> {
   const want = tokens(words);
@@ -99,11 +83,9 @@ function* runs(source: string, words: string): Generator<{ sentence: Token[]; at
   }
 }
 
-/** The words as the file has them, starting with a capital. A name that starts small and has a capital in it ("iPhone") is left. */
-function written(run: Token[]): string {
-  const s = run.map((t) => t.raw).join(" ").trim();
-  return /^\p{Ll}[^\s\p{Lu}]*(?=\s|$)/u.test(s) ? s[0]!.toUpperCase() + s.slice(1) : s;
-}
+const asIs = (run: Token[]) => run.map((t) => t.raw).join(" ").trim();
+/** Starting with a capital. A name that starts small and has a capital in it ("iPhone") is left. */
+const capital = (s: string) => (/^\p{Ll}[^\s\p{Lu}]*(?=\s|$)/u.test(s) ? s[0]!.toUpperCase() + s.slice(1) : s);
 /** Out of a sentence, a run loses the marks at its two ends: brackets, quotation marks, a comma or a stop. */
 const trimmed = (s: string) => s.replace(/^["'([]+/, "").replace(/["')\].,;:!?]+$/, "").trim();
 
@@ -122,30 +104,10 @@ export function sentenceSaid(source: string, words: string, max: number): string
         for (const skip of new Set([label, 0])) {
           const run = block[first]!.slice(skip);
           for (let next = first + 1; run.length < want.length && next < block.length; next++) run.push(...block[next]!);
-          if (run.length === want.length && want.every((w, i) => w.bare === run[i]!.bare)) return written(run);
+          if (run.length === want.length && want.every((w, i) => w.bare === run[i]!.bare)) return capital(asIs(run));
         }
       }
     }
-  }
-  return null;
-}
-
-/**
- * A run of the person's own words that states something: the result, or the line under it. Refused in a question, in a
- * sentence with a word left out that turns it round, takes some of it back or makes it a plan, just after a word that
- * softens it, where it stops in the middle of a figure or a range, and where it leaves out that someone else did it.
- */
-export function claimSaid(source: string, words: string, max: number): string | null {
-  for (const { sentence, at, n } of runs(source, words)) {
-    if (n > max || n < 2) continue;
-    const run = sentence.slice(at, at + n);
-    const left = [...sentence.slice(0, at), ...sentence.slice(at + n)];
-    if (/\?["')]*$/.test(sentence.at(-1)!.raw) || left.some((t) => TURNS.test(t.bare) || TAKES_BACK.test(t.bare) || t.raw === "may")) continue;
-    if (!theirsToSay(sentence, at)) continue;
-    if (HEDGES.has(sentence[at - 1]?.bare ?? "")) continue;
-    if (!whole(sentence, at, n)) continue;
-    const s = trimmed(written(run));
-    if (s) return s;
   }
   return null;
 }
@@ -159,9 +121,23 @@ function whole(sentence: Token[], at: number, n: number): boolean {
   return !next || endsClause(last) || !isFigure(last) || (AFTER_FIGURE.has(next.bare) && !(next.bare === "in" && isFigure(sentence[at + n + 1])));
 }
 
+/** Whether the words stand in quotation marks, so that somebody said them. A mark may open in the sentence before, or close in the one after. */
+function spoken(sentence: readonly Token[], at: number): boolean {
+  const raw = (ws: readonly Token[]) => ws.map((w) => w.raw).join(" ");
+  const before = raw(sentence.slice(0, at)) + (/^["\u201c]*/.exec(sentence[at]!.raw)?.[0] ?? "");
+  const of = (s: string, mark: RegExp) => (s.match(mark) ?? []).length;
+  const all = raw(sentence);
+  const open = of(before, /"/g) % 2 === 1 || of(before, /\u201c/g) > of(before, /\u201d/g);
+  return open || (!/["\u201c]/.test(before) && (of(all, /"/g) % 2 === 1 || of(all, /\u201d/g) > of(all, /\u201c/g)));
+}
+
+/** It says that something was a surprise, and not what. */
+const UNSAID = /^(?:this|that|it|which|these|those|i|we|the results?)\b.*\b(?:expect\w*|surpris\w*)\b/i;
+
 /**
  * What changed the work, in a few of the person's own words. It names a thing ("A clock-change bug"), so only a word
- * close to it can turn it round: "it wasn't a clock-change bug", "a clock-change bug was not the cause".
+ * close to it can turn it round: "it wasn't a clock-change bug", "a clock-change bug was not the cause". A remark somebody
+ * made, or words that only say it was a surprise, tell a stranger nothing, so they are no turn.
  */
 export function turnSaid(source: string, words: string, max: number): string | null {
   for (const { sentence, at, n } of runs(source, words)) {
@@ -170,9 +146,9 @@ export function turnSaid(source: string, words: string, max: number): string | n
     const before = sentence.slice(Math.max(0, at - 3), at);
     const after = endsClause(sentence[at + n - 1]!) ? [] : sentence.slice(at + n, at + n + 3);
     if (before.some((t) => TURNS.test(t.bare) && !endsClause(t)) || after.some((t) => TURNS.test(t.bare))) continue;
-    if (!whole(sentence, at, n)) continue;
-    const s = trimmed(written(sentence.slice(at, at + n)));
-    if (s) return s;
+    if (!whole(sentence, at, n) || spoken(sentence, at)) continue;
+    const s = capital(trimmed(asIs(sentence.slice(at, at + n))));
+    if (s && !UNSAID.test(s)) return s;
   }
   return null;
 }
