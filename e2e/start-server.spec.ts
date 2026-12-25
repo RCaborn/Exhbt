@@ -6,6 +6,7 @@ import { canClaimLink, FREE_KEEPS_ONE } from "../lib/link-rules";
 import { canClaimUsername } from "../lib/plan-rules";
 import { StartEventSchema } from "../lib/start-events";
 import type { LinkChecked, StartDraft, StartState } from "../lib/start-types";
+import { AS_IT_WAS } from "./as-it-was";
 import { buildAhead } from "./helpers";
 
 /**
@@ -146,7 +147,7 @@ test.describe("one link on Free", () => {
     expect(said.why).toBe("limit");
     // Another person on the same day isn't held by it, and somebody paying is told which it is, as before.
     const paid = await someone(baseURL!, { as: unique("paid"), plan: "premium" });
-    expect((await claim(paid, "admin")).error).toContain("reserved");
+    expect((await claim(paid, "admin")).error).toContain("isn’t available");
     expect((await claim(paid, held)).error).toContain("taken");
   });
 
@@ -254,28 +255,31 @@ test.describe("what the server says about an account", () => {
 });
 
 test.describe("a draft with a buildId", () => {
-  test("asked again it answers with the project it made, and spends nothing more", async ({ baseURL }) => {
-    const me = await someone(baseURL!, { as: unique("twice") });
-    const buildId = randomUUID();
-    expect((await state(me, buildId)).build).toEqual({ state: "none" });
-    const first = await draft(me, { buildId });
-    expect(first.status()).toBe(200);
-    const made = (await first.json()) as StartDraft;
-    expect(Object.keys(made).sort()).toEqual(["format", "formatReason", "home", "id", "numbers", "unverified", "work"]);
-    expect(made.home).toMatchObject({ id: made.id, checked: false });
-    expect(made.numbers.flagged).toBe(made.unverified.length);
-    expect(made.numbers.found).toBeGreaterThanOrEqual(made.numbers.flagged);
-    // How many wait for the person: today, the ones that weren't found.
-    expect(made.numbers.toCheck).toBe(made.unverified.length);
+  test.describe("as it was", () => {
+    test.use({ storageState: AS_IT_WAS });
+    test("asked again it answers with the project it made, and spends nothing more", async ({ baseURL }) => {
+      const me = await someone(baseURL!, { as: unique("twice") });
+      const buildId = randomUUID();
+      expect((await state(me, buildId)).build).toEqual({ state: "none" });
+      const first = await draft(me, { buildId });
+      expect(first.status()).toBe(200);
+      const made = (await first.json()) as StartDraft;
+      expect(Object.keys(made).sort()).toEqual(["format", "formatReason", "home", "id", "numbers", "unverified", "work"]);
+      expect(made.home).toMatchObject({ id: made.id, checked: false });
+      expect(made.numbers.flagged).toBe(made.unverified.length);
+      expect(made.numbers.found).toBeGreaterThanOrEqual(made.numbers.flagged);
+      // How many wait for the person: today, the ones that weren't found.
+      expect(made.numbers.toCheck).toBe(made.unverified.length);
 
-    // With nothing but the id: the answer was lost, and Free's one project and one draft are both used by it.
-    const again = await me.post("/api/exhbts/draft", { data: { buildId } });
-    expect(again.status()).toBe(200);
-    expect(await again.json()).toEqual(made);
-    const now = await state(me, buildId);
-    expect(now).toMatchObject({ projects: 1, newest: { id: made.id }, build: { state: "done", id: made.id }, draft: { ok: false } });
-    expect((await eventsOf(me, "exhbt_drafted")).filter((e) => e.props.buildId === buildId)).toHaveLength(1);
-    expect((await eventsOf(me, "build_draft_held")).filter((e) => e.props.buildId === buildId)).toHaveLength(0);
+      // With nothing but the id: the answer was lost, and Free's one project and one draft are both used by it.
+      const again = await me.post("/api/exhbts/draft", { data: { buildId } });
+      expect(again.status()).toBe(200);
+      expect(await again.json()).toEqual(made);
+      const now = await state(me, buildId);
+      expect(now).toMatchObject({ projects: 1, newest: { id: made.id }, build: { state: "done", id: made.id }, draft: { ok: false } });
+      expect((await eventsOf(me, "exhbt_drafted")).filter((e) => e.props.buildId === buildId)).toHaveLength(1);
+      expect((await eventsOf(me, "build_draft_held")).filter((e) => e.props.buildId === buildId)).toHaveLength(0);
+    });
   });
 
   test("two tabs at once write it once", async ({ baseURL }) => {
@@ -360,18 +364,21 @@ test.describe("a draft with a buildId", () => {
     expect(await (await draft(me, { buildId: randomUUID() })).json()).toMatchObject({ why: "used" });
   });
 
-  test("without one, or with the switch off, the answer is the one it was", async ({ baseURL }) => {
-    const today = ["format", "formatReason", "id", "unverified"];
-    const plain = await draft(await someone(baseURL!, { as: unique("plain") }), {});
-    expect(plain.status()).toBe(200);
-    expect(Object.keys((await plain.json()) as object).sort()).toEqual(today);
-    const off = await someone(baseURL!, { as: unique("plainoff"), to: "off" });
-    const ignored = await draft(off, { buildId: "not even a uuid" });
-    expect(ignored.status()).toBe(200);
-    expect(Object.keys((await ignored.json()) as object).sort()).toEqual(today);
-    const refused = (await (await draft(off, { text: "short" })).json()) as object;
-    // Every refusal says why, whatever the switches say (decision 0048).
-    expect(refused).toEqual({ error: expect.any(String), why: "thin" });
+  test.describe("as it was", () => {
+    test.use({ storageState: AS_IT_WAS });
+    test("without one, or with the switch off, the answer is the one it was", async ({ baseURL }) => {
+      const today = ["format", "formatReason", "id", "unverified"];
+      const plain = await draft(await someone(baseURL!, { as: unique("plain") }), {});
+      expect(plain.status()).toBe(200);
+      expect(Object.keys((await plain.json()) as object).sort()).toEqual(today);
+      const off = await someone(baseURL!, { as: unique("plainoff"), to: "off" });
+      const ignored = await draft(off, { buildId: "not even a uuid" });
+      expect(ignored.status()).toBe(200);
+      expect(Object.keys((await ignored.json()) as object).sort()).toEqual(today);
+      const refused = (await (await draft(off, { text: "short" })).json()) as object;
+      // Every refusal says why, whatever the switches say (decision 0048).
+      expect(refused).toEqual({ error: expect.any(String), why: "thin" });
+    });
   });
 });
 

@@ -204,6 +204,13 @@ export function graphsAsDrafted(doc: Pick<ExhbtDoc, "sections">, drafted: Chart[
   return doc.sections.every((s) => s.kind !== "graph" || drewIt(s.chart));
 }
 
+/** Whether the exhbt is still the draft as the AI left it: every graph, and every part kept in the AI version. Nobody has typed in it. */
+export const asDrafted = (doc: ExhbtDoc, ai: Pick<AiVersion, "blocks" | "drafted"> | null): boolean =>
+  graphsAsDrafted(doc, ai?.drafted) && DRAFT_BLOCKS.every((k) => ai?.blocks[k] !== undefined && sameBlock(ai.blocks[k], blockValue(doc, k)));
+
+/** The AI version with its parts taken from a doc that code has made shorter since. */
+export const blocksOf = (doc: ExhbtDoc): AiVersion["blocks"] => Object.fromEntries(DRAFT_BLOCKS.map((k) => [k, structuredClone(blockValue(doc, k))]));
+
 /** Every block's AI version from a freshly drafted doc. */
 export function aiVersionOf(doc: ExhbtDoc, source: string, extraUnverified: string[] = []): AiVersion {
   const out = emptyAiVersion();

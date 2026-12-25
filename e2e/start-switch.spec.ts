@@ -3,12 +3,13 @@ import { APP_HOST, toolRedirectUrl } from "../lib/hosts";
 import { legalUpdatedLabel } from "../lib/legal";
 import { startSwitchFor, type StartFacts, type StartSwitch } from "../lib/start-switch";
 import { backToBuild } from "../lib/start-types";
+import { asItWas } from "./as-it-was";
 import { buildAhead, buildRoadmap, NO_ONES_ID, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 
 /**
  * The switch for the start at /build (decision 0045): the rule as production runs it, then what each of its three
  * places changes, through /dev/start, a development-only cookie that stands in for EXHBT_START for one browser. The
- * test server runs without EXHBT_START, so a test that sets no cookie has the site as it is with the switch off.
+ * tests' server has it on, as the live site has, so a test of the switch off says so (as-it-was.ts).
  */
 
 /** Everything a page's answer says. Next sends a piece of its data in base64 when the piece ends inside a letter such as a curly quote. */
@@ -66,6 +67,7 @@ test.describe("what each place changes", () => {
   });
 
   test("off: /build and its routes aren't there, and no page says a word about it", async ({ page }) => {
+    await asItWas(page);
     const missing = async () => {
       expect((await page.request.get("/build")).status()).toBe(404);
       expect((await page.request.get("/api/build/state")).status()).toBe(404);
@@ -77,6 +79,7 @@ test.describe("what each place changes", () => {
     await page.request.get(`/auth/dev?email=${encodeURIComponent(uniqueEmail("off"))}&next=/account`);
     await missing();
     await page.context().clearCookies();
+    await asItWas(page);
 
     await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 });
     for (const path of ["/", "/legal/privacy", "/legal/cookies", "/legal/terms", "/login/new"]) {

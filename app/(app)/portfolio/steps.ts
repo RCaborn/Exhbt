@@ -23,9 +23,10 @@ export type BuilderState = { profile: ProfileDraft; arrangement: CustomiseState 
 /**
  * One of the person's exhbts as a tile on their page. `left` is what an AI draft still has to have checked (thingsLeft,
  * decision 0048): null once it is published, and for work written by hand or drafted before then. `tile` is what a wall of
- * tiles draws besides `home` (decision 0050), sent to the one-page editor where there can be one.
+ * tiles draws besides `home` (decision 0050), sent to the one-page editor where there can be one. `published` is what they
+ * did; `live` is that and a plan that opens it, so on Free a project can be published and not live.
  */
-export type BuilderProject = { id: string; title: string; home: HomeProject; live: boolean; left: Left | null; tile?: Omit<TileProject, "project"> };
+export type BuilderProject = { id: string; title: string; home: HomeProject; published: boolean; live: boolean; left: Left | null; tile?: Omit<TileProject, "project"> };
 
 /** Why a look is locked for this person, and which plan opens it (from canUseTheme on the server). */
 export type ThemeLock = { reason: string; upgradeTo?: Plan; planName: string };

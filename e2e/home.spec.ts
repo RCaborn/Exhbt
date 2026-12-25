@@ -6,6 +6,10 @@ import { LIMITS, validateForPublish, wordCount } from "../lib/exhbt/blocks";
 import { portfolioHost, portfolioUrl } from "../lib/hosts";
 import { PORTFOLIO_KIND_COOKIE } from "../lib/portfolio-kind";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
+import { AS_IT_WAS } from "./as-it-was";
+
+// Home before the new one (decision 0051).
+test.use({ storageState: AS_IT_WAS });
 
 /**
  * The home page as decision 0033 tells it (job 6a, 28 Nov 2026): seven beats, the real portfolio in the

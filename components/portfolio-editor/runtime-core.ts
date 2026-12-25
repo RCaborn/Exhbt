@@ -321,7 +321,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
       if (ui.get().visitor === on) return;
       ui.set((u) => ({ ...u, visitor: on }));
       const job = ui.get().job !== null;
-      say(on ? (job ? "This is the job link's page as the employer sees it." : "This is your exhbt as an employer sees it.") : job ? "Back to editing the job link's page." : "Back to editing your exhbt.");
+      say(on ? (job ? "This is the job link's page as the employer would see it." : "This is your exhbt as an employer would see it.") : job ? "Back to editing the job link's page." : "Back to editing your exhbt.");
     },
     showJob: (id) => {
       if (ui.get().job === id) return;

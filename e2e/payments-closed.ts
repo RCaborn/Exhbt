@@ -219,11 +219,11 @@ export async function nameCardWithNoName(page: Page, email: string, start?: () =
   });
   expect(colours.hint).toBe(colours.muted);
   expect(colours.hint).not.toBe(colours.ink);
-  // Where the initials would be, an empty circle in the same hint colour: no "?" (Avatar's own fallback with no name).
+  // Where the initials would be, an empty circle in the same hint colour, or in the ink a new look draws its ring with: no "?" (Avatar's own fallback with no name).
   const avatar = article.locator(".xp-card .xp-avatar > *");
   await expect(avatar).toHaveAttribute("data-avatar", "empty");
   await expect(avatar).toHaveText("");
-  expect(await avatar.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(colours.muted);
+  expect([colours.muted, colours.ink]).toContain(await avatar.evaluate((el) => getComputedStyle(el).borderTopColor));
   await expect(article.locator(".xp-card")).not.toContainText("?");
   await expect(article).not.toContainText(local);
   await expect(article).not.toContainText("'s work");

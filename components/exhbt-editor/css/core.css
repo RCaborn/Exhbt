@@ -83,6 +83,11 @@
     overflow-wrap: break-word;
     cursor: text;
   }
+  /* While it has no words, Safari's engine finds no place for the cursor in an inline span: a press puts it nowhere, and what is
+     typed is lost. A box of its own, still in the line, has one. */
+  .xe-inline:empty {
+    display: inline-block;
+  }
   .xe-inline:empty::before {
     content: attr(data-placeholder);
     color: var(--xp-muted);

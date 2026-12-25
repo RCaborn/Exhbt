@@ -4,13 +4,17 @@ import { NEW_THEMES } from "../lib/every-theme";
 import { LOOK_NOT_SAVED } from "../lib/plan-rules";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { TRY_OWN_COOKIE } from "../lib/try-first";
+import { AS_IT_WAS } from "./as-it-was";
 import { FULL } from "./fixtures/portfolio-pages";
 import { expect, fresh, openEditor, READY, saveState, signIn, test, typeIn, waitReady, waitSaved } from "./portfolio-editor";
+
+// An admin's own trying matters only while the themes are off for everyone (decision 0054).
+test.use({ storageState: AS_IT_WAS });
 
 /*
  * Trying the themes first (decision 0054): an admin turns them on at /admin/try, in their own browser, while they
  * are off for everyone, and nobody else gets anything from the same cookie. The rule itself is e2e/try-first-rules.spec.ts.
- * /dev/admin stands in for the role, as in e2e/admin.spec.ts. The test server has no EXHBT_THEMES, so they are off.
+ * /dev/admin stands in for the role, as in e2e/admin.spec.ts. They are off here (as-it-was.ts).
  */
 
 const DAY = 24 * 60 * 60;

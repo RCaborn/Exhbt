@@ -129,7 +129,10 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
    npx wrangler secret put STRIPE_WEBHOOK_SECRET
    ```
    Never put either in `wrangler.jsonc` or in chat.
-7. **Settings > Billing > Customer portal**: turn it on, and allow customers to update payment methods, see invoices, cancel, and **switch plans** between Premium and Max (add both products). The "Manage billing" and "Switch to" buttons on `/account/billing` open this page.
+7. **Settings > Billing > Customer portal**: turn it on, and allow customers to update payment methods, see invoices, cancel, and **switch plans** between Premium and Max (add both products). The "Manage billing" and "Switch to" buttons on `/account/billing` open this page. Then two settings the site depends on, and one habit:
+   - Set the portal to cancel **at the end of the paid period**. The terms promise that.
+   - Set Stripe to **cancel a subscription once every retry has failed**. If it is left past due, the plan and the address stay open for good.
+   - To refund somebody, open their subscription in Stripe, cancel it **immediately**, and refund the last payment there. A refund alone leaves the plan and the address open. Do the same if a payment is disputed.
 8. Optional, for a new-joiner discount later: **Product catalogue > Coupons**, then add a **promotion code**. Checkout already shows a box for codes.
 9. Open `/api/health`. Under `phase2`, every setting should be `true` and `stripe.ok` should be `true`. (This section doesn't change the overall `ok` until payments are meant to be live.)
 10. Try it in test mode: sign in, open `/account/billing`, choose Premium and pay with card `4242 4242 4242 4242`, any future date and any CVC. Back on the billing page the plan should read Premium within a minute. **Manage billing** should open Stripe's page, where you can cancel; the plan should go back to Free when the subscription ends.

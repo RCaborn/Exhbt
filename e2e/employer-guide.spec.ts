@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { JOB_LINKS_LIVE } from "../lib/entitlements";
 import { demoExhbts, demoNotes, demoOwner } from "../lib/exhbt";
+import { AS_IT_WAS } from "./as-it-was";
+
+// The guide before the new public pages (decision 0051).
+test.use({ storageState: AS_IT_WAS });
 
 /**
  * The employer guide, where every "Checked by exhbt" link lands (audit H2, Y3, H13, H16): its example is today's

@@ -1,3 +1,4 @@
+import { HIDDEN_PRIVATE } from "@/lib/link-rules";
 import { SECTION_NAMES, type SectionKey } from "@/lib/portfolio-layout";
 
 /*
@@ -60,6 +61,8 @@ export const W = {
   unstar: (t: string) => `Take the star off ${t}`,
   hide: (t: string) => `Hide ${t}`,
   hideTip: "Take it off your exhbt. It keeps its link.",
+  /** On a plan with no public page, where nothing has a link that opens. */
+  hideTipPrivate: "Take it off your exhbt.",
   show: (t: string) => `Show ${t}`,
   tileMore: (t: string) => `More for ${t}`,
   tileUp: "Move up",
@@ -94,6 +97,7 @@ export const W = {
   showShort: "Show",
   hiddenHeading: "Hidden from your exhbt",
   hiddenWhy: "Visitors don't see these here. Each one still works at its link.",
+  hiddenWhyPrivate: HIDDEN_PRIVATE,
 
   /* ---------- Add an exhbt ---------- */
   addHeading: "Your next project goes here",

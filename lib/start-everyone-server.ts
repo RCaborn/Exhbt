@@ -28,6 +28,14 @@ export async function startForEveryone(): Promise<StartSwitch> {
 }
 
 /**
+ * Whether Home and Pricing say that Free reserves an address: once the switch is "on". While it is "quiet" the rule already
+ * holds for whoever finds /build, and those pages stay as they are (e2e/start-switch.spec.ts).
+ */
+export async function saysReserved(): Promise<boolean> {
+  return (await startForEveryone()) === "on";
+}
+
+/**
  * Whether the site's own buttons lead to /build: the switch is "on", and everyone has the one-page editor, which is
  * where the start ends.
  */

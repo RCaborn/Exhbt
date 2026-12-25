@@ -1556,7 +1556,8 @@ function supabaseStore(): Store {
         return true;
       }
       // Out-of-order events: update only when this event is as new as the stored one or newer.
-      // One conditional update, so two deliveries racing can't let the older one win.
+      // One conditional update, so two deliveries racing can't let the older one win. A cancelled subscription is over for
+      // good at Stripe (coming back makes a new one), so no event changes its row again, whatever its time says.
       const newer = async () =>
         (
           check(
@@ -1564,6 +1565,7 @@ function supabaseStore(): Store {
               .from("subscriptions")
               .update(row)
               .eq("provider_subscription_id", sub.subscriptionId)
+              .neq("status", "canceled")
               .or(`last_event_at.is.null,last_event_at.lte."${sub.lastEventAt}"`)
               .select("id"),
           ) as { id: string }[]
@@ -1572,7 +1574,7 @@ function supabaseStore(): Store {
       const exists = check(
         await db.from("subscriptions").select("id").eq("provider_subscription_id", sub.subscriptionId).maybeSingle(),
       ) as { id: string } | null;
-      if (exists) return false; // a newer event has already been applied
+      if (exists) return false; // a newer event has already been applied, or it is cancelled
       const ins = await db.from("subscriptions").insert(row);
       if (!ins.error) return true;
       // Another delivery inserted the row first: compare against it.
@@ -3014,6 +3016,8 @@ function memoryStore(): Store {
     /* billing */
     async upsertSubscription(sub) {
       const cur = m.subscriptions.get(sub.subscriptionId);
+      // As the database does: nothing Stripe sends changes a cancelled subscription.
+      if (sub.lastEventAt && cur?.status === "canceled") return false;
       if (cur?.lastEventAt && sub.lastEventAt && Date.parse(sub.lastEventAt) < Date.parse(cur.lastEventAt)) return false;
       m.subscriptions.set(sub.subscriptionId, { ...sub, lastEventAt: sub.lastEventAt ?? cur?.lastEventAt ?? null });
       return true;

@@ -3,6 +3,7 @@ import { expect, request as playwrightRequest, test, type APIRequestContext } fr
 import { ENTITLEMENTS } from "../lib/entitlements";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import type { FolderSwitch } from "../lib/folder/switch";
+import { AS_IT_WAS } from "./as-it-was";
 import { buildAhead } from "./helpers";
 
 /**
@@ -47,9 +48,11 @@ test.afterEach(async () => {
 });
 
 test.describe("with the switch off", () => {
+  test.use({ storageState: AS_IT_WAS });
+
   test("the folder's address is the chooser, and health says off", async ({ baseURL }) => {
-    for (const set of [undefined, "off"] as const) {
-      const me = await someone(baseURL!, { as: unique("off"), set });
+    {
+      const me = await someone(baseURL!, { as: unique("off"), set: "off" });
       expect(await (await me.get("/api/health?only=folder")).json()).toEqual({ folder: "off" });
       const page = await (await me.get("/exhbts/new?start=folder")).text();
       expect(page).toMatch(/<title>Add a project/);
@@ -58,7 +61,7 @@ test.describe("with the switch off", () => {
   });
 
   test("a draft's answer and what is stored are what they were, whatever is sent with it", async ({ baseURL }) => {
-    const me = await someone(baseURL!, { as: unique("same"), plan: "premium" });
+    const me = await someone(baseURL!, { as: unique("same"), plan: "premium", set: "off" });
     for (const data of [{}, { buildId: "not even a uuid", from: "folder" }]) {
       const made = await drafted(me, data);
       expect(Object.keys(made).sort()).toEqual(TODAY);

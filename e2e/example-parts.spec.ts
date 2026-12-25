@@ -2,7 +2,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { demoExhbts } from "../lib/exhbt";
 import { chartsOf } from "../lib/exhbt/blocks";
+import { AS_IT_WAS } from "./as-it-was";
 import { warm, withoutFinish } from "./helpers";
+
+// The public pages before the new ones (decision 0051), and their one picture.
+test.use({ storageState: AS_IT_WAS });
 
 /*
  * The example exhbt beside the list of its parts, on Home and on What is an exhbt (decision 0036). Pointing to a part

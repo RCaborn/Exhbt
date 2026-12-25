@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import { LOOK_NOT_SAVED } from "../lib/plan-rules";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
+import { asItWas } from "./as-it-was";
 import { FULL, fullFixture } from "./fixtures/portfolio-pages";
 import { expect, fresh, openEditor, READY, saveState, seed, setKind, settle, signIn, test, typeIn, valueAt, waitSaved } from "./portfolio-editor";
 
@@ -204,6 +205,7 @@ test.describe("The step builder, with the new themes on", () => {
 
 test.describe("Home's picture", () => {
   test("on, it offers the eight new themes in their dock and starts on the new Exhbt; off, today's looks", async ({ page }) => {
+    await asItWas(page);
     await themes(page, "on");
     await page.goto("/");
     const dock = page.locator("[data-theme-dock]");
