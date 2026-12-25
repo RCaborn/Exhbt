@@ -1,3 +1,4 @@
+import { REDONE, whenOf } from "./draw/order";
 import { isMonth, wordsOf } from "./alike";
 import { parseDay, squash } from "./num";
 import type { Copied } from "./plan";
@@ -37,6 +38,8 @@ function namesSay(a: string, b: string): boolean {
   const x = numbered(a), y = numbered(b); if (x && y && x.of === y.of && x.n !== y.n && x.unit === y.unit && !/\d|^(?:and|to|or|%|per ?cent)|\bover\b|\bup\b|\bolder\b/.test(x.of)) return x.unit ? !/^(?:year|people|persons?|students?|pupils?|children|jobs?|hours?|bedrooms?|cars?)\b/.test(x.of) : isGo(x.of) && !/^year$/.test(x.of);
   const folk = FOLK.test(a) || FOLK.test(b), when = (s: string) => { const m = STAGE.exec(s)?.[0]; return m && (!LOOSE.test(m) || s === m || isGo(s.split(" ").at(-1)!)) ? m : ""; }, p = when(a), q = when(b);
   if (p && q && p !== q && (!folk || /^(?:before|after|pre|post)/.test(p) || /^(?:before|after|pre|post)/.test(q))) return true;
+  // "Baseline" and "Re-audit", "Survey" and "Re-survey".
+  if (!folk && (REDONE.test(a) || REDONE.test(b)) && whenOf([a, b])) return true;
   if (/^(?:before|pre)\b/.test(a) && !folk || /^after\b/.test(b) && !folk) return true;
   if (folk) return false;
   // "Old form" and "New form" are two versions of the one thing. "Old houses" and "New houses" are two lots of houses.

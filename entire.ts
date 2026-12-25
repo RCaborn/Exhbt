@@ -29,6 +29,11 @@ function told(paper: Paper, levels: string[]): Map<string, string[]> {
 }
 /** Answers that name no thing of their own: they were compared with nothing. */
 const NOBODY = /^(?:n\/?a|none given|not (?:known|given|stated|recorded|applicable|sure)|unknown|missing|blank|no (?:answer|reply|response|data)|prefer not to say|other|others|\?+|-+|x)$/i;
+/** A row for all of them, whatever it is called: 100% of everything, and "Whole site" beside its parts. */
+const ALL = /^(?:the )?(?:whole|entire|full|combined|every(?:one|body|thing)|all (?:of|the|together))\b/i;
+const sumOf = (name: string, cells: readonly (Cell | null)[], unit?: string): boolean => isSum([name]) || ALL.test(name.trim()) || cells.length > 1 && cells.every((c) => !!c && c.v === 100 && (unit === "%" || /%/.test(c.text)));
+/** A row that lacks what the copied ones have, a number under each heading and how sure each is, can't be compared with them. */
+const asFull = (cells: readonly (Cell | null)[], p: Copied): boolean => cells.length === Math.max(1, p.across.length) && cells.every(Boolean) && /* One number of a list, read under both headings, is no pair. */ new Set(cells.map((c, i) => (c!.place?.row === undefined ? `${i}` : `${c!.place.file}|${c!.place.part ?? ""}|${c!.place.row}|${c!.place.col ?? i}`))).size === cells.length && (!p.rows.every((r) => r.cells.every((c) => !!c?.out)) || cells.every((c) => !!c!.out));
 /** "3" and "SIGN" tell a stranger nothing unless a key says what they are. */
 const CODE = /^(?:[A-Z]{1,8}\d{0,3}|[a-z]{1,3}\d{1,3}|[A-Za-z]|\d{1,3}|[A-Z\d]+(?:_[A-Z\d]+)+)$/;
 
@@ -37,7 +42,7 @@ const CODE = /^(?:[A-Z]{1,8}\d{0,3}|[a-z]{1,3}\d{1,3}|[A-Za-z]|\d{1,3}|[A-Z\d]+(
 /** The same search over the sheets laid out long, for numbers no table gives back as it stands. Two numbers alone need the write-up's own words, and others it prints that come back the same way. */
 export function behindLong(p: Copied, m: Material): Behind | null {
   const made = melted(p, m); if (!made.length) return null; const at = { ...m, tables: made }, home = (b: Behind): Behind => { const t = made.find((q) => q.id === b.table); return t ? { ...b, made: b.made ?? t } : b; }, b = behind(p, at); if (b) return b.miss ? null : home(b);
-  const q = hunt(p, at).all.find((x) => x.hit === x.of && x.named >= 0.9 && x.sure > 0 && !x.only && x.rows?.kind === "levels" && !x.across); if (!q) return null; const { table, y, stat, rows, scale, n, hit, of, sure } = q, own = home({ table, y, stat, rows: rows!, ...(scale !== undefined ? { scale } : {}), n, hit, of, sure }); return borne(own, m) ? own : null;
+  const q = hunt(p, at).all.find((x) => x.hit === x.of && x.named >= 0.9 && !x.only && x.rows?.kind === "levels" && (x.across ? x.of > 3 : x.sure > 0)); if (!q) return null; const { table, y, stat, rows, across, scale, n, hit, of, sure } = q, own = home({ table, y, stat, rows: rows!, ...(across ? { across } : {}), ...(scale !== undefined ? { scale } : {}), n, hit, of, sure }); return /* Four numbers or more, each at its own row and under its own heading. */ across || borne(own, m) ? own : null;
 }
 /** "Iron averaged 3.5, alum 3.0 and no mordant 2.2": two or more other averages that the write-up prints beside the names they are of, and that come back from the same readings. */
 function borne(b: Behind, m: Material): boolean {
@@ -76,10 +81,10 @@ function wide(b: Behind, m: Material): { all: string[]; had: string[]; split: (l
 /** The rest of the rows by the way the copied ones came back, and the gaps in those that were copied. */
 function workedOut(p: Copied, b: Behind, paper: Paper, m: Material): Entire | null {
   if (b.miss || b.hit < b.of || !["dots", "pairs", "sides", "lines"].includes(p.kind)) return null; const dp = p.across.length ? p.across.map((_, j) => Math.max(0, ...p.rows.map((r) => r.cells[j]?.dp ?? 0))) : [Math.max(0, ...p.rows.map((r) => r.cells[0]?.dp ?? 0))], shown = p.rows.flatMap((r) => r.cells).find((c) => !!c)!;
-  const w = wide(b, m), key = told(paper, w?.all ?? []), out = p.kind !== "lines" && w ? w.all.filter((l) => !w.had.some((h) => low(h) === low(l)) && !NOBODY.test(l.trim()) && !isSum([l]) && !setAside(l, paper)) : [], levels = w && out.length && p.rows.length + out.length <= MOST ? w.all.filter((l) => out.includes(l) || w.had.some((h) => low(h) === low(l))) : null, names = levels ? called(levels, w!.had, p.rows.map((r) => r.name), key) : null;
+  const w = wide(b, m), key = told(paper, w?.all ?? []), out = p.kind !== "lines" && w ? w.all.filter((l) => !w.had.some((h) => low(h) === low(l)) && !NOBODY.test(l.trim()) && !isSum([l]) && !ALL.test(l.trim()) && !setAside(l, paper)) : [], levels = w && out.length && p.rows.length + out.length <= MOST ? w.all.filter((l) => out.includes(l) || w.had.some((h) => low(h) === low(l))) : null, names = levels ? called(levels, w!.had, p.rows.map((r) => r.name), key) : null;
   const plan: Copied = names ? { ...p, rows: names.map((name) => p.rows.find((r) => r.name === name) ?? { name, cells: dp.map(() => null) }) } : p, split = names ? { ...b, rows: w!.split(levels!) } : b, got = apart(split, plan, m); if (!got) return null;
-  const added: string[] = [], filled: string[] = [], cells = new Map(got.cells.map((c) => [`${c.i}|${c.j}`, c])), rows = plan.rows.flatMap((r, i) => {
-    const mine = p.rows.includes(r), l = dp.map((d, j): Cell | null => { const had = r.cells[j]; if (had) return had; const c = cells.get(`${i}|${j}`); if (!c || !c.rows.length || !Number.isFinite(c.v)) return null; const v = Number(c.v.toFixed(d)); if (mine) filled.push(p.across[j]?.name ?? r.name); return { v, dp: d, text: unitText(v.toFixed(d), shown, p) }; }); if (!mine) { if (l.some((c) => !c)) return []; added.push(r.name); } return [{ ...r, cells: l }];
+  const added: string[] = [], filled: string[] = [], /* One reading alone is no average to stand beside averages of many. */ thin = (b.stat === "mean" || b.stat === "median") && got.cells.every((c) => !plan.rows[c.i]!.cells[c.j] || c.rows.length > 1), cells = new Map(got.cells.map((c) => [`${c.i}|${c.j}`, c])), rows = plan.rows.flatMap((r, i) => {
+    const mine = p.rows.includes(r), l = dp.map((d, j): Cell | null => { const had = r.cells[j]; if (had) return had; const c = cells.get(`${i}|${j}`); if (!c || !c.rows.length || thin && !mine && c.rows.length < 2 || !Number.isFinite(c.v)) return null; const v = Number(c.v.toFixed(d)); if (mine) filled.push(p.across[j]?.name ?? r.name); return { v, dp: d, text: unitText(v.toFixed(d), shown, p) }; }); if (!mine) { if (l.some((c) => !c)) return []; added.push(r.name); } return [{ ...r, cells: l }];
   });
   // A copied row the plain working gives another number for is no table to go on with.
   if (got.cells.some((c) => { const own = plan.rows[c.i]!.cells[c.j]; return !!own && !own.bound && !same(c.v, own); })) return null;
@@ -91,7 +96,7 @@ function unitText(t: string, like: Cell, p: Copied): string { const s = like.tex
 /* ---------------- as they stand in the write-up's own table ---------------- */
 
 function asWritten(p: Copied, paper: Paper): Entire | null {
-  if (!["dots", "pairs", "sides"].includes(p.kind) || !p.others?.length) return null; const more = p.others.filter((o) => o.cells.every(Boolean) && !NOBODY.test(o.name.trim()) && !isSum([o.name]) && !setAside(o.name, paper) && !p.rows.some((r) => low(r.name) === low(o.name))); if (!more.length || more.length < p.others.length * 0.6 || p.rows.length + more.length > MOST) return null;
+  if (!["dots", "pairs", "sides"].includes(p.kind) || !p.others?.length) return null; const more = p.others.filter((o) => asFull(o.cells, p) && !NOBODY.test(o.name.trim()) && !sumOf(o.name, o.cells, p.unit) && !setAside(o.name, paper) && !p.rows.some((r) => low(r.name) === low(o.name))); if (!more.length || more.length < p.others.length * 0.6 || p.rows.length + more.length > MOST) return null;
   const at = (cells: (Cell | null)[]) => { const q = cells.find((c) => c?.place?.row !== undefined)?.place; return q?.row ?? NaN; }, rows = [...p.rows, ...more.map((o) => ({ name: cap(o.name), cells: o.cells }))], places = rows.map((r) => at(r.cells)), named = new Set(more.map((o) => low(o.name)));
   const order = places.every((v) => !Number.isNaN(v)) && new Set(places).size === places.length ? rows.map((_, i) => i).sort((a, b) => places[a]! - places[b]!) : rows.map((_, i) => i), { others, ...rest } = p, left = others!.filter((o) => !more.includes(o)); return { p: { ...rest, rows: order.map((i) => rows[i]!), ...(left.length ? { others: left } : {}), leftOut: without(p.leftOut, named) }, b: null, added: more.map((o) => cap(o.name)), filled: [] };
 }

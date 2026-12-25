@@ -73,10 +73,13 @@ export function stepsOf(names: readonly string[]): number[] | null {
 /** "30 min to 1 hour" starts in minutes. */
 const firstUnit = (t: string) => { const u = /^[^\d]*\d[\d,.]*\s*(seconds?|secs?|s|min(?:ute)?s?|hours?|hrs?|h|days?|weeks?|months?|years?)\b/i.exec(t)?.[1]?.toLowerCase().replace(/s$/, ""); return u ? TIME[u || "s"] : undefined; };
 
+/** A check done again: "Re-audit" comes after the audit, or after the baseline. */
+const AGAIN = "re-?(?:audit|test|check|count|measure(?:ment)?|survey|assessment|inspection|visit|sit|run|scan|weigh|examination)(?:ed|ing|s)?";
+export const REDONE = new RegExp(`^(?:the |first )?${AGAIN}\\b|\\b(?:second|repeat|final) (?:audit|check|count|survey|assessment|inspection|measurement)\\b`, "i");
 const EARLY = /^pre\b|\b(?:before|pre[- ]?test|baseline|at the start)\b/i, LATE = /^post\b|\b(?:after|post[- ]?test|follow[- ]?up|at the end)\b/i;
 /** "Before the offer" is 0 and "After the offer" is 1, when every name says which it is and both are there. */
 export function whenOf(names: readonly string[]): number[] | null {
-  const at = names.map((n) => (EARLY.test(n) === LATE.test(n) ? -1 : LATE.test(n) ? 1 : 0)); return at.includes(-1) || !at.includes(0) || !at.includes(1) ? null : at;
+  const later = (n: string) => LATE.test(n) || REDONE.test(n), once = names.some((n) => REDONE.test(n)), early = (n: string) => EARLY.test(n) || once && /^(?:the )?(?:first |initial |original )?(?:audit|test|check|count|survey|assessment|inspection|visit|run|scan|measurement)$/i.test(n.trim()), at = names.map((n) => (early(n) === later(n) ? -1 : later(n) ? 1 : 0)); return at.includes(-1) || !at.includes(0) || !at.includes(1) ? null : at;
 }
 /** The rows in the order they are drawn. What came before is read before what came after, whichever is larger. Steps of a scale that the source has in order, either way, stay as they are; shuffled, they go from the lowest. */
 export function inOrder(names: readonly string[], rank: (i: number) => number): number[] {
