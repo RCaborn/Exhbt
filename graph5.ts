@@ -20,6 +20,7 @@ import { behindLong, crossed, entire, lessMost, ofOne, ofTwo } from "./entire";
 import { withRecasts } from "./recast";
 import { anothers } from "./anothers";
 import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";
+import { withLevels } from "./stretches";
 import { withOut } from "./out";
 import { bears, exceptNamed, marksOf, means, onlyTitle, tallied, type Around, type Fault } from "./means";
 import { mend } from "./mend";
@@ -919,7 +920,7 @@ function drawnOnce(
             ? safe(
                 misses,
                 "the number printed large",
-                () => saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material),
+                () => withLevels(saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), material),
                 one.every,
               )
             : null;
@@ -1074,7 +1075,7 @@ function drawnOnce(
           ? safe(
               misses,
               "the number printed large",
-              () => saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material),
+              () => withLevels(saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), material),
               one.every,
             )
           : null,

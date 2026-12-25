@@ -100,6 +100,66 @@ const CURVE: Record<string, Line> = {
 };
 /** Where one kind of curve means something else by a word that others use too. */
 const KINDS: Record<string, Record<string, Line>> = {
+  standings: {
+    first: "{0}, place at the start",
+    last: "{0}, place at the end",
+    early: "{0}, average place in the first half",
+    late: "{0}, average place in the last half",
+    top: "{0}, times it came first",
+    up: "{0}, places moved from start to end",
+    winners: "How many different ones came first",
+    at: "{1}, place in {2}",
+  },
+  powers: {
+    slope: "{0}, slope of the line",
+    tens: "{0}, times as much for ten times {col.x}",
+    theory: "{0}, slope that theory gives",
+    used: "{0}, dots the slope is fitted to",
+    least: "{0}, smallest {col.y}",
+  },
+  pattern: {
+    apart: "How far apart the fit puts the slits",
+    wide: "How wide the fit makes each slit",
+    mid: "Middle of the pattern",
+    peak: "Height of the tallest peak",
+    rms: "What the curve missed, root mean square",
+    fringe: "Distance from one bright band to the next",
+    zero: "How far from the middle the pattern first dies out",
+    half: "Width at half the height",
+    sd: "Width of the fitted curve, its own measure",
+    sharp: "Quality factor of the peak",
+  },
+  between: {
+    drop: (g) => (set<boolean>(g, "apart", false) ? "The most the one line is under the other" : "The largest drop in {col.y}"),
+    dropAt: (g) => (set<boolean>(g, "apart", false) ? "Where it is furthest under" : "Where the largest drop is"),
+    rise: (g) => (set<boolean>(g, "apart", false) ? "The most the one line is over the other" : "The largest gain in {col.y}"),
+    riseAt: (g) => (set<boolean>(g, "apart", false) ? "Where it is furthest over" : "Where the largest gain is"),
+    lost: "Area lost between the two lines",
+    gained: "Area gained between the two lines",
+    net: "Gained less lost",
+    turn: (g) => (set<boolean>(g, "apart", false) ? "Where the two lines cross" : "Where the loss turns to gain"),
+  },
+  halving: {
+    mean: (g) => `Average ${Number(set(g, "way", -1)) < 0 ? "half-life" : "doubling time"}`,
+    shortest: "The shortest of them",
+    longest: "The longest of them",
+    middle: "The middle one of them",
+    time: (g) => `{0}, ${Number(set(g, "way", -1)) < 0 ? "half-life" : "doubling time"}`,
+    peak: "{0}, highest {col.y}",
+    peakAt: "{0}, when it was highest",
+  },
+  starts: {
+    start: (g) => `{0}, ${low(g.name("y"))} ${set<string>(g, "read", "first") === "first" ? "where the curve starts" : "at its highest"}`,
+    each: "{col.y} for each step of the setting",
+    r2: "R squared, how straight the line is",
+    times: "How many times the lowest the highest is",
+    timesZ: "How many times the lowest setting the highest is",
+  },
+  parts: {
+    sum: (g, v) => `${at(g, "sumName", "The ones in the title together")}, share ${rest(v) ? `at ${rest(v)}` : ""}`.trim(),
+    fell: (g) => `${at(g, "sumName", "The ones in the title together")}, change in share`,
+    share: "{1}, share at {2}",
+  },
   line: Object.fromEntries(
     Object.entries({
       max: "the highest point",
@@ -726,6 +786,10 @@ const NAMES: Record<string, Record<string, Line>> = {
     n: "{rows} in all",
     vowels: "Vowels in all",
     who: (g, v) => `Speakers, ${g.name("set")} ${rest(v)}`,
+  },
+  family: {
+    n: "{rows} in all",
+    steps: "Steps in all",
   },
   volcano: {
     hits: "{rows} that changed",

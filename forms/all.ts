@@ -10,6 +10,7 @@ import { course } from "./course";
 import { curve } from "./curve";
 import { evens } from "./evens";
 import { events } from "./events";
+import { family } from "./family";
 import { field } from "./field";
 import { grid } from "./grid";
 import { levels } from "./levels";
@@ -80,6 +81,7 @@ export const LIST: readonly Form[] = hold(
   ranked,
   grid,
   scale,
+  family,
   curve,
   places,
   sift,

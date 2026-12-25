@@ -80,6 +80,7 @@ export type Table = {
   from: Source;
   /** The words over it in the document. */ caption?: string;
   /** The lines its file opens with, over the headings. */ over?: string[];
+  /** One plain title line over the headings, kept apart from those: nothing is told of it to the AI. */ above?: string;
   n: number;
   cols: Col[];
   /** Rows not used in any sum, by the person's own word. */ /** A table recast.ts made for a picture alone, and how. Only an offer names one. */ recast?: string[];
@@ -260,6 +261,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   const t: Table = {
     id,
     ...(raw.caption ? { caption: tame(raw.caption).slice(0, 120) } : {}),
+    ...(raw.above ? { above: tame(raw.above).slice(0, 240) } : {}),
     ...(raw.over?.length || form.q.length ? { over: [...(raw.over ?? []), ...form.q].map((q) => tame(q).slice(0, 240)) } : {}),
     from: { ...raw.from, file: tame(raw.from.file).slice(0, 80) },
     n,

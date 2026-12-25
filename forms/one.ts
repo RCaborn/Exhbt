@@ -29,6 +29,7 @@ const WAYS: Record<string, () => Promise<Form>> = {
   round: async () => (await import("./round")).round,
   stars: async () => (await import("./stars")).stars,
   vowels: async () => (await import("./vowels")).vowels,
+  family: async () => (await import("./family")).family,
   cases: async () => (await import("./cases")).cases,
   course: async () => (await import("./course")).course,
   curve: async () => (await import("./curve")).curve,

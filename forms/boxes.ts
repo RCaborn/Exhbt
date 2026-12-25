@@ -748,7 +748,7 @@ export const boxes: Form = {
         { shade, text: `${cap(what(g))} ${said(g, r.mid)}` },
         { text: quarters(g) ? `Half lie between ${bare(g, r.q1!)} and ${said(g, r.q3!)}` : `Standard deviation ${said(g, r.sd!)}` },
         ...(r.lo !== undefined && r.hi !== undefined ? [{ text: `Least ${bare(g, r.lo)}, most ${said(g, r.hi)}` }] : []),
-        ...(r.n ? [{ text: `${number(r.n)} in all` }] : []),
+        ...(r.n ? [{ text: `${number(r.n)} values` }] : []),
       ],
     };
   },

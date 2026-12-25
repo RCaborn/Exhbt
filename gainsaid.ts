@@ -336,8 +336,14 @@ function theirs(g: Checked, title: string): string | null {
 }
 /** Strips along one line: which peaked first, which place had more, whether the level was reached, and which way each went. */
 const tracked = (g: Checked, title: string): string | null => (g.recipe.form === "tracks" && g.data ? tracksAgainst(new Graph(g.recipe, g.data), title) : null);
+/** The pictures of `family` hold their own runs, places and fits, so each says itself what of a title it can't bear out. */
+function kin(g: Checked, title: string): string | null {
+  if (g.recipe.form !== "family" || !g.data) return null;
+  const f = formOf("family")?.means(new Graph(g.recipe, g.data), { title } as Parameters<NonNullable<ReturnType<typeof formOf>>["means"]>[1]) ?? [];
+  return f.find((q) => q.rule === "M11")?.what ?? null;
+}
 export function gainsaid(g: Checked, title: string): string | null {
-  for (const f of [theirs, moved, steady, apart, few, through, mistaken, carried, tracked]) {
+  for (const f of [theirs, moved, steady, apart, few, through, mistaken, carried, tracked, kin]) {
     const why = f(g, title);
     if (why) return why;
   }
