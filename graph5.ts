@@ -273,20 +273,28 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
     if (told && !g.recipe.y.some((y) => about(told, g.recipe.names?.[y] ?? y) >= 0.5) && !(mark.replace(/\D/g, "").length > 1 && told.includes(mark))) { misses.push({ id: "code", what: `Code's own graph is of "${g.recipe.y.map((y) => g.recipe.names?.[y] ?? y).join(" and ")}", and the finding isn't, so nothing is drawn.` }); return none(); }
     misses.push({ id: "code", what: "The graph is code's own choice." }); return { ...(g.recipe.small ? { plain: g, show: "plain" as const } : { every: g, show: "every" as const }), questions: o.questions.slice(0, PLOT_LIMITS.questions), misses };
   };
-  // A picture code offered to draw: the one that was named, or another of the same table that can stand under these very words.
-  const took = offerIn(second, paper) ?? offerIn(answer, paper); if (took) {
-    const { a: f, list } = took, sure = safe(misses, "the title's doubt", () => sureOf(f.title, f.tested, 0, f), null) ?? (() => { const asks = safe(misses, "the write-up's doubt", () => doubtThere(f.title, f.tested, f, material.sentences), undefined); return asks ? { title: f.title, asks } : null; })();
+  /** The pictures code offered, in turn, under an answer's own words. `free`: where none bears them out, the first may stand under a title of code's own. */
+  const under = (f: NonNullable<ReturnType<typeof mend>>, list: ReturnType<typeof named>, free: boolean, last: Door): Drawn | null => {
+    const sure = safe(misses, "the title's doubt", () => sureOf(f.title, f.tested, 0, f), null) ?? (() => { const asks = safe(misses, "the write-up's doubt", () => doubtThere(f.title, f.tested, f, material.sentences), undefined); return asks ? { title: f.title, asks } : null; })();
     const told: Told = { title: sure?.title ?? f.title, strong: f.strong, measure: f.measure, rowIs: f.rowIs, rowsAre: f.rowsAre, ...(f.note.text ? { note: { text: f.note.text, on: f.note.on } } : {}), ...(f.tested ? { tested: f.tested } : {}) };
-    for (const o of list) { const g = formed(() => formOf(o.form)!.fromFile(o, told, material), misses, `${o.id}, ${o.form}`, { ...door, title: f.title, finding: f.finding, measure: f.measure }), code = g?.recipe.origin === "code"; if (g && !(code && o !== list[0])) return { every: warned(g, !!sure?.asks), show: "every", questions: [...(sure?.asks ? [sure.asks] : []), ...(code ? [TITLE_ASK] : [])], ...(sure?.asks ? { first: sure.asks } : {}), misses }; }
-  }
+    for (const o of list) { const g = formed(() => formOf(o.form)!.fromFile(o, told, material), misses, `${o.id}, ${o.form}`, { ...last, title: f.title, finding: f.finding, measure: f.measure }), code = g?.recipe.origin === "code"; if (g && !(code && (!free || o !== list[0]))) return { every: warned(g, !!sure?.asks), show: "every", questions: [...(sure?.asks ? [sure.asks] : []), ...(code ? [TITLE_ASK] : [])], ...(sure?.asks ? { first: sure.asks } : {}), misses }; }
+    return null;
+  };
+  // The one that was named, or another of the same table that can stand under these very words.
+  const took = offerIn(second, paper) ?? offerIn(answer, paper), named1 = took && under(took.a, took.list, true, door); if (named1) return named1;
+  /** What an answer gave can't be drawn: every other picture code can draw of these files is held against its words, and only one that bears the title out is taken. Then code's own choice. */
+  const last = (): Drawn => {
+    const left = (paper?.offers ?? []).filter((o) => !took?.list.includes(o)); if (left.length) for (const a of [second, answer]) { const f = a === undefined ? null : safe<ReturnType<typeof mend>>(misses, "the answer", () => mend(a), null), d = f?.title && f.kind !== "none" ? under(f, left, false, { ...door, kept: { failed: false, faults: [] } }) : null; if (d) { misses.push({ id: "offer", what: "what the answer gave can't be drawn, and a picture of the files bears its title out" }); return d; } }
+    return own();
+  };
   let { best, many } = better(paper, answer, second, misses);
   // Numbers given twice stand only when the look finds each of them in the write-up under that very name.
   if (best?.r.doubt?.twice.length) { const seen = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(gapped(best!.r.plan!, best!.r.ask?.numbers ?? []) ?? best!.r.plan!, best!.r.doubt, "marks")), null); if (!seen?.cells?.length || seen.cells.some((c) => c.seen.answer !== "true")) { misses.push({ id: "again", what: "A number given twice isn't borne out." }); ({ best, many } = better(paper, answer, second, misses, true)); } }
-  if (!best) return own(); const { r, a } = best; misses.push(...r.misses); if (many && best.first) misses.push({ id: "again", what: "The first answer was the better of the two." });
+  if (!best) return last(); const { r, a } = best; misses.push(...r.misses); if (many && best.first) misses.push({ id: "again", what: "The first answer was the better of the two." });
 
   if (!r.plan) {
     if (r.misses.some((m) => m.id === "none")) return none([]);
-    const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return own();
+    const f = r.misses.some((m) => m.id === "file") ? safe(misses, "the answer", () => mend(a), null) : null; if (!f?.file) return last();
     const sure = sureOf(f.title, f.tested, 0, f) ?? (() => { const asks = doubtThere(f.title, f.tested, f, material.sentences); return asks ? { title: f.title, asks } : null; })(), parts = f.file.form === "whole" ? stands(safe(misses, "the file's whole", () => WHOLES.wholeFile(f.file!, { title: sure?.title ?? f.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}), strong: f.strong }, material), null), misses, "the file's whole", door) : undefined; if (parts) return { every: warned(parts, !!sure?.asks), show: "every", questions: sure?.asks ? [sure.asks] : [], ...(sure?.asks ? { first: sure.asks } : {}), misses };
     // Two measures asked for where one can be drawn: the one the title speaks of first is drawn alone.
     const spokenAt = (y: string) => { const n = heads(paper, f.file!.table, y).map((w) => wordsOf(f.title).findIndex((q) => sameWord(q, w) >= 0.85)).filter((i) => i >= 0); return n.length ? Math.min(...n) : 99; }, views = [f.file, ...(f.file.y.length > 1 ? [...f.file.y].sort((c, d) => spokenAt(c) - spokenAt(d)).map((y) => ({ ...f.file!, y: [y] })) : [])];
@@ -295,12 +303,12 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
       const one = safe(misses, "the file's view", () => fromFile(file, told, material), null), large = one?.every ? safe(misses, "the number printed large", () => saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), one.every) : null, stood = one && stands(large && sided(large), misses, "the file's view", { ...door, file, title: f.title, finding: f.finding, measure: f.measure });
       if (one && (!o || stood)) o = one; if (stood) { g = stood; break; }
     }
-    if (o) misses.push(...o.misses); if (o?.asks && !g) return none([o.asks]); if (!o || !g) return own();
+    if (o) misses.push(...o.misses); if (o?.asks && !g) return none([o.asks]); if (!o || !g) return last();
     const ask = (sure?.asks && !o.misses.some((m) => /^title:/.test(m.what)) ? sure.asks : undefined) ?? ownDoubt(g); return { every: warned(g, !!sure?.asks), show: "every", questions: [...(ask ? [ask] : []), ...o.questions].slice(0, PLOT_LIMITS.questions), ...(ask ? { first: ask } : {}), misses };
   }
   // The scale would be named for numbers that aren't on it.
-  if (r.ask?.shape === "column") return own();
-  let p = gapped(r.plan, r.ask?.numbers ?? []); if (!p) { misses.push({ id: "shape", what: "Too many of the numbers aren't the source's." }); return own(); }
+  if (r.ask?.shape === "column") return last();
+  let p = gapped(r.plan, r.ask?.numbers ?? []); if (!p) { misses.push({ id: "shape", what: "Too many of the numbers aren't the source's." }); return last(); }
   if (p.kind === "sides" && mend(a)?.kind === "pairs") misses.push({ id: "sides", what: `${p.across.map((q) => q.name).join(" and ")} aren't one thing measured twice, so no line joins them.` });
   p = ofTheStep(p, a, paper); const look = looked === undefined ? null : safe(misses, "the second look", () => lookedAt(looked, linesOf(p!, r.doubt, "marks")), null), marked: string[] = [...(r.doubt?.ours ? [r.doubt.ours] : []), ...(r.doubt?.loose ?? [])]; if (look) p = righted(p, paper, look, misses, marked, r.doubt?.names);
   if (look?.meant) seen0.meant = look.meant; p = exceptNamed(p, text);
@@ -322,7 +330,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
   // A form that has more to show of these very numbers comes before either: an estimate copied without its range.
   let form: Checked | undefined; for (const f of LIST) { if (form || !f.fromCopied) continue; form = formed(() => f.fromCopied!(rows && rows.recipe.origin !== "code" ? worded(given, rows) : { ...given, title: "" }, paper), misses, f.id, { ...door, title: undefined }); }
   const line = form ?? w1 ?? (flat && !wholeFlat && got!.q.kind === given.kind ? safe(misses, "the run", () => wholeRun(worded(p!, rows!), rows!.recipe, b, material, paper, misses, door), undefined) : undefined);
-  if (!flat && !every && !line) return own();
+  if (!flat && !every && !line) return last();
 
   // Every reading is on the picture, and the finding can't be said of every one: the rows that say it come first.
   const untold = !!flat && !!every && rows!.recipe.origin !== "code" && fill(every.recipe.title, every.recipe) !== fill(flat.recipe.title, flat.recipe); if (untold) misses.push({ id: "show", what: "the title is true of the rows and not of every reading" });

@@ -18,7 +18,7 @@ export type Hits = { x: number[]; y: number[]; shade: Shade[]; read: (i: number)
 /** A graph with a window over a longer run: where the strip is and how to turn pixels into its values. */
 export type Zoom = { strip: Box; plot: Box; lo: number; hi: number; window: [number, number]; min: number; jumps: { name: string; at: number }[]; say: (w: [number, number]) => string };
 
-export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" | "muted"; /** A number on a scale. */ tick?: boolean; /** Words about no mark. */ apart?: boolean; /** The clear space over it, where it starts a sentence of its own. */ over?: number; /** One mark of this shade before it, so a group's name is told by its marks. */ dot?: Exclude<Shade, "ink"> };
+export type Line = { text: string; size?: number; weight?: Weight; tone?: "ink" | "muted"; /** A number on a scale. */ tick?: boolean; /** The name of a row in a list of NAMED rows or fewer: it stays, as the numbers along a scale do. */ row?: boolean; /** Words about no mark. */ apart?: boolean; /** The clear space over it, where it starts a sentence of its own. */ over?: number; /** One mark of this shade before it, so a group's name is told by its marks. */ dot?: Exclude<Shade, "ink"> };
 /** The words joined to the finding: its number large, a few words, and the caution a gap inside the scatter carries. */
 export type Note = { big?: string; /** What the number counts, where that is part of `big`: "bird species" in "4 bird species". */ noun?: string; text: string; chance?: string; /** "Pay went from £1,400 to £2,100" beside a line of rent is about no mark, so no line joins it to one. */ apart?: boolean };
 export const LEAD = 1.24;
@@ -329,7 +329,7 @@ export class Scene {
     for (const l of lines) {
       const z = l.size ?? this.tag; top += l.over ?? 0;
       if (l.dot) { const w = this.m(l.text, z, l.weight ?? "r"); this.marks(layer, l.dot, [[(anchor === "start" ? x : anchor === "end" ? x - w - DOT : x - w / 2 - DOT / 2) + 4.5, top + z * 0.64]], 4.2, { halo: !!o.halo, sole: true }); }
-      this.add(layer, `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`);
+      this.add(layer, `<text class="gx-t${l.weight === "b" ? " gx-b" : l.weight === "f" ? " gx-f" : ""}${l.tone === "muted" ? " gx-mute" : ""}${l.tick ? " gx-tk" : ""}${l.row ? " gx-nm" : ""}${o.halo ? " gx-halo" : ""}" x="${r1(x + by)}" y="${r1(top + z * 0.97)}" font-size="${z}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`}>${esc(l.text)}</text>`);
       top += z * LEAD;
     }
     const b = { x: left, y, w: s.w, h: s.h };
@@ -409,9 +409,13 @@ export class Scene {
     // The nearest place wins, whichever part of the line its pointer goes to. An end with wide space round it is worth a slightly longer one, and so is an upright one, which can only be followed one way.
     const three = wrap(text, 120, this.tag, "r", this.m).map((t): Line => ({ text: t })), forms = two && three.length > 2 ? [one, two, three] : [one, three], sizes = forms.map((v) => this.size(v)), o = { near: 10, far: 84, grid: 45, upright: true, prefer: [0, -1] as [number, number] }, half = pts.length >> 1; let to = pts[half]!, stand: true | "hung" | -1 | 1 = true, cost = Infinity;
     const aim = (p: [number, number], i: number, how: true | "hung" | -1 | 1, more: number) => { const q = this.room.place(sizes, { x: p[0], y: p[1], r: 2 }, within, { ...o, line: true, clean: true, off: how }), c = q ? q.cost + Math.abs(i - half) * 0.1 + more : Infinity; if (c < cost) { cost = c; to = p; stand = how; } }, some = pts.flatMap((p, i) => ((i - half) % 4 ? [] : [[p, i] as const]));
-    for (const [p, i] of some) if (this.room.open(p[0], p[1], 14)) { const wide = this.room.open(p[0], p[1], 24) ? 0 : 15; aim(p, i, "hung", wide); aim(p, i, true, wide + 15); }
-    // Other words may stand over the only free part of it. From under it the pointer still goes to nothing else.
-    if (cost === Infinity) for (const [p, i] of some) for (const how of [-1, 1] as const) if (this.room.open(p[0], p[1], 14, how)) aim(p, i, how, 0);
+    // Where more headroom hasn't helped, a long pointer that stands upright and crosses nothing is better than a name under the graph.
+    for (const far of this.last ? [84, 200] : [84]) {
+      if (cost < Infinity) break; o.far = far;
+      for (const [p, i] of some) if (this.room.open(p[0], p[1], 14)) { const wide = this.room.open(p[0], p[1], 24) ? 0 : 15; aim(p, i, "hung", wide); aim(p, i, true, wide + 15); }
+      // Other words may stand over the only free part of it. From under it the pointer still goes to nothing else.
+      if (cost === Infinity) for (const [p, i] of some) for (const how of [-1, 1] as const) if (this.room.open(p[0], p[1], 14, how)) aim(p, i, how, 0);
+    }
     // No part of it is both open and within reach of the words: more headroom may help, and a pointer to where a dot stands would name the dot.
     if (cost === Infinity && !full) { if (this.last) this.below.push(lineIs(text, "line across")); else { this.want = STEP; this.asks++; } return true; }
     this.callout("guides", forms, { x: to[0], y: to[1], r: 2 }, within, { ...o, off: stand, must: true, only: !full, say: lineIs(text, "line across") }); return true;

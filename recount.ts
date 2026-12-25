@@ -7,7 +7,7 @@ import type { Fact, PlotData } from "./recipe";
 import { between } from "./num";
 import { wordNumber } from "./written";
 import { formOf, read } from "./forms";
-import { about, Ties, titleOf } from "./forms/kit";
+import { about, portionAgain, Ties, titleOf } from "./forms/kit";
 
 /**
  * The same graph with its facts read off its rows again, so an edited cell changes the words that give it. A title
@@ -36,7 +36,7 @@ export function totalOf(data: PlotData, [name, by]: string[]): number | null {
 /** A form of forms/ after an edit: its numbers are worked out again by their keys, and a title the rows no longer bear out gives way to one of code's own. */
 function formAgain(g: Checked): Checked {
   const f = formOf(g.recipe.form)!, G = read(g), now = new Map(f.facts(G).map((v) => [v.key, v])); let gone = false;
-  const facts = g.recipe.facts.map((x): Fact => { const v = x.key ? now.get(x.key) : undefined; if (x.key && !v) gone = gone || g.recipe.title.includes(`{${x.id}}`); return !v || near(v.value, x.value) ? x : { ...x, value: v.value, text: again(x.text, v.value, x.value) }; }), next: Checked = { ...g, recipe: { ...g.recipe, facts } }, N = read(next); if (!gone && !f.means(N, { title: titleOf(N) }).length) return next;
+  const facts = g.recipe.facts.map((x): Fact => { const v = x.key ? now.get(x.key) : undefined; if (x.key && !v) gone = gone || g.recipe.title.includes(`{${x.id}}`); return !v || near(v.value, x.value) ? x : (() => { const part = portionAgain(x.text, v, g.recipe.title.includes(`{${x.id}} of `)); if (part === null) gone = gone || g.recipe.title.includes(`{${x.id}}`); return { ...x, value: v.value, text: part ?? again(x.text, v.value, x.value) }; })(); }), next: Checked = { ...g, recipe: { ...g.recipe, facts } }, N = read(next); if (!gone && !f.means(N, { title: titleOf(N) }).length) return next;
   const names = N.col(g.recipe.by)?.levels ?? [], title = f.own(N), ties = new Ties(f.facts(N), "", g.recipe.table), t = ties.tie(title), strongs = about(names, title), { strongs: _s, note: _n, noteOn: _o, ...rest } = next.recipe;
   return { ...g, recipe: { ...rest, origin: "code", title: t.words, ...(strongs.length ? { strongs } : {}), facts: ties.facts, stated: [] } };
 }

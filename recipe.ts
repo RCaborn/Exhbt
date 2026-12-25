@@ -297,8 +297,10 @@ export const PLOT_LIMITS = {
   againWords: 90,
   noteWords: 8,
   testedWords: 16,
-  /** Words in view at laptop width before anything is pressed, the numbers on the scales left out. */
+  /** Words in view at laptop width before anything is pressed, the numbers on the scales and the names of a list's rows left out. */
   seenWords: 40,
+  /** Rows a list can have and still name every one of them, whatever else the page says: a name beside its row is read as the numbers along a scale are. */
+  namedRows: 16,
   nameWords: 4,
   /** Supporting graphs beside the main one. */
   also: 2,

@@ -139,7 +139,7 @@ export function means(g: Checked, a: Around = {}): Fault[] {
 /** A form of forms/ answers for its own marks, under the title that stands on it. What every picture owes the finding is asked here: that it is about the same thing, by the file's own words and not by those the answer put on it. */
 function ofForm(f: Form, g: Checked, a: Around): Fault[] {
   const q = read(g), now = fill(g.recipe.title, g.recipe), out = f.means(q, { ...a, title: now }); if (out.length || !a.title) return out; const theirs = (s: string) => !!a.measure && a.measure.startsWith(s);
-  const t = f.table(q), shown = content([f.count(q, false), ...[...Object.values(g.recipe.names), ...t.heads].filter((s) => !theirs(s)), ...t.rows.slice(0, 60).flat()].join(" ")), about = content(`${a.title} ${a.finding ?? ""}`); return about.length > 1 && !about.some((w) => shown.some((x) => same(x, w))) ? [{ rule: "M5", what: `the finding is about ${about.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`, ask: askFor(a.title) }] : [];
+  const t = f.table(q), shown = content([f.count(q, false), ...[...Object.values(g.recipe.names), ...t.heads].filter((s) => !theirs(s)), ...t.rows.slice(0, 60).flat(), /* What its numbers are of, in the form's own words and the file's: "proof stress". */ ...f.facts(q).map((v) => v.says)].join(" ")), about = content(`${a.title} ${a.finding ?? ""}`); return about.length > 1 && !about.some((w) => shown.some((x) => same(x, w))) ? [{ rule: "M5", what: `the finding is about ${about.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`, ask: askFor(a.title) }] : [];
 }
 
 /* ---------------- what the marks mean, for the second look ---------------- */

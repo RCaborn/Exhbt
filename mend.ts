@@ -1,7 +1,7 @@
 import { book, isGap, parseDay, squash } from "./num";
 import { tidied } from "./measure";
 import { isOffer } from "./offers";
-import { KINDS, type Kind } from "./plan";
+import { KINDS, PICTURE, type Kind } from "./plan";
 import { cellNumbers, written } from "./written";
 
 /**
@@ -73,16 +73,16 @@ export const plainly = (s: string): string => {
 };
 export function mend(raw: unknown): Answer | null {
   const o = objectIn(raw); if (!o) return null; const bent: string[] = [], note = (s: string) => { if (!bent.includes(s)) bent.push(s); };
-  const across = list(o.across).map(nameIn).filter((s, i, all) => s || all.length === 2), kind0 = kindIn(o.kind), given = o.rows;
+  const across = list(o.across).map(nameIn).filter((s, i, all) => s || all.length === 2), taken = new RegExp(`^(?:a |the |one )?${PICTURE}s?\\b`, "i").test(said(o.kind)), kind0 = taken ? null : kindIn(o.kind), given = o.rows;
   let rows = (isMap(given) ? Object.entries(given).map(([k, v]) => (isMap(v) && (v.values ?? v.value) !== undefined ? rowIn({ ...v, name: said(v.name) || k }, across) : { name: said(k), values: many(v, across) })) : list(given).map((r) => rowIn(r, across))).filter((r): r is { name: string; values: string[] } => !!r);
   if (isMap(given)) note("rows was a map"); const filled = rows.filter((r) => r.name && r.values.some(Boolean)); if (filled.length < rows.length) note(`${rows.length - filled.length} empty rows were taken out`);
   // A row with no numbers at all is a gap the person has, when its name is the only thing missing from the rest.
   rows = rows.filter((r) => r.name && (r.values.some(Boolean) || filled.length > 1 && r.values.length === filled[0]!.values.length));
   const seen = new Set<string>(), whole = rows.length; rows = rows.filter((r) => { const k = JSON.stringify([r.name.toLowerCase(), r.values]); return !seen.has(k) && !!seen.add(k); }); if (rows.length < whole) note("a row given twice was taken once");
-  const f = isMap(o.file) ? o.file : {}, file = some(f.form) && (some(f.table) || isOffer(some(f.form))) ? { table: some(f.table), form: some(f.form), x: some(f.x), y: list(f.y).map(some).filter(Boolean), by: some(f.by) } : null;
+  const f0 = isMap(o.file) ? o.file : { form: o.file }, /* Its code beside the wrong name: { table: "O2" }. */ f = !some(f0.form) && isOffer(some(f0.table)) ? { ...f0, form: f0.table, table: "" } : f0, file = some(f.form) && (some(f.table) || isOffer(some(f.form))) ? { table: some(f.table), form: some(f.form), x: some(f.x), y: list(f.y).map(some).filter(Boolean), by: some(f.by) } : null;
   const lim = isMap(o.limit) ? o.limit : { value: o.limit }, on = some(lim.on).toLowerCase(), n = isMap(o.note) ? o.note : { text: o.note };
   for (const k of ["kind", "measure", "across", "rows", "title", "note", "limit"]) if (o[k] === undefined) note(`${k} was missing`);
-  const wide = Math.max(0, ...rows.map((r) => r.values.length)); /* "file", with a view of a long file and no rows */ let kind = kind0 ?? (file && !rows.length ? "dots" : "none");
+  const wide = Math.max(0, ...rows.map((r) => r.values.length)); /* "file", with a view of a long file and no rows */ let kind = kind0 ?? (file && !rows.length || taken && !rows.length ? "dots" : "none"); if (taken && !file) note("a picture was taken and not named");
   if (kind === "none" && rows.length && !(rows.every((r) => !r.values.some(Boolean)))) { kind = guessed(rows, across, wide); note(`kind was "${said(o.kind)}" over ${rows.length} rows: read as ${kind}`); }
   if (kind !== "none" && !rows.length && !file) note("rows were empty");
   return {
