@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties } from "react";
 import { showsOf } from "@/lib/tiles/hang";
-import { bands, capFor, phone, showing, sizesOf } from "@/lib/tiles/lay";
+import { bands, capFor, FULL, phone, showing, sizesOf } from "@/lib/tiles/lay";
 import { Tile } from "./Tile";
 import { waits } from "./waits";
 import { WALL_CSS, wallCss } from "./wall-css";
@@ -13,9 +13,11 @@ import type { TileProps, WallProps, WallSlot } from "./tile-ctx";
  */
 export function Wall({ tiles, hang, theme, label, heading = "h3", job, edit, draw }: WallProps) {
   const byId = new Map(tiles.map((t) => [t.project.id, t]));
-  const sizes = sizesOf([...byId.keys()], hang.size, Boolean(job), (id) => capFor(byId.get(id)!.has));
+  const sizes = sizesOf([...byId.keys()], hang.size, Boolean(job), (id) => capFor(byId.get(id)!.has, byId.get(id)!.work.steps.length));
   const wide = bands(sizes);
   const slim = phone(sizes);
+  // A Full tile has the wall to itself, so its five rows are drawn as one, which is as tall as what is in it.
+  const over = (r: number) => (wide.filter((t, i) => sizes[i] === 4 && t.r < r).length * (FULL - 1));
   const Waits = waits.Tile ?? Tile;
   return (
     <>
@@ -33,7 +35,7 @@ export function Wall({ tiles, hang, theme, label, heading = "h3", job, edit, dra
           const props: TileProps = { tile, size, ...at, shows, pair: job?.matches.find((m) => m.id === id), theme, heading, inert: Boolean(edit) };
           const drawn = draw ? <Tile {...props} draw={draw} /> : <Waits {...props} />;
           const { c, w, r, h } = at.wide;
-          const style = { "--c": c, "--w": w, "--r": r, "--h": h, "--sw": at.phone.w } as CSSProperties;
+          const style = { "--c": c, "--w": w, "--r": r - over(r), "--h": size === 4 ? 1 : h, "--sw": at.phone.w } as CSSProperties;
           const slot: WallSlot = { id, index, count: tiles.length, title: tile.project.title, size, shows, ...at, className: "hg-slot", style };
           return edit ? (
             <Fragment key={id}>{edit.tile(slot, drawn)}</Fragment>

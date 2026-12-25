@@ -16,7 +16,9 @@ import type { Plan } from "./entitlements";
 import { cleanPick, keptAfter, linkOfRanking, rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
 import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
-import { accountPlan, cleanQuery, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
+import { withRefresh, type RefreshNote } from "./refresh-note";
+import type { Answered } from "./updates";
+import { accountPlan, cleanQuery, VISITORS_EVENTS, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
 import { claimOnce } from "./claim-once";
 import { storableFetch } from "./storable";
@@ -130,11 +132,14 @@ export type PortfolioProfile = {
   layout: PublicLayout;
 };
 
-/** A profile as its owner's builder reads it: with the job or industry they told us they want ("" for none), which no one else sees (lib/aim.ts). */
-export type OwnPortfolioProfile = PortfolioProfile & { aim: string } & Joined;
+/**
+ * A profile as its owner's builder reads it: with the job or industry they told us they want ("" for none), which no one
+ * else sees (lib/aim.ts), and what they last answered when they were offered a refresh, if they have (lib/refresh-note.ts).
+ */
+export type OwnPortfolioProfile = PortfolioProfile & { aim: string; refresh?: RefreshNote } & Joined;
 /** When the account was made, for what a new account is offered (lib/themes-switch.ts). Null when nothing says. */
 type Joined = { createdAt: string | null };
-/** A profile as it is stored, the private aim still in its layout. */
+/** A profile as it is stored, the private aim and the refresh's note still in its layout. */
 type StoredProfile = Omit<PortfolioProfile, "layout"> & { layout: PortfolioLayout } & Joined;
 /** `shown`: the projects on their page, which is all a visitor's copy says of how they are hung. Read only for a page that has a hang. */
 const forAnyone = ({ createdAt, ...p }: StoredProfile, shown?: Iterable<string>): PortfolioProfile => {
@@ -142,9 +147,9 @@ const forAnyone = ({ createdAt, ...p }: StoredProfile, shown?: Iterable<string>)
   return { ...p, layout: publicLayout(p.layout, shown) };
 };
 const forOwner = (p: StoredProfile): OwnPortfolioProfile => {
-  const { hang } = p.layout;
+  const { hang, refresh } = p.layout;
   const open = forAnyone(p);
-  return { ...open, layout: hang ? { ...open.layout, hang } : open.layout, aim: p.layout.aim ?? "", createdAt: p.createdAt };
+  return { ...open, layout: hang ? { ...open.layout, hang } : open.layout, aim: p.layout.aim ?? "", ...(refresh ? { refresh } : {}), createdAt: p.createdAt };
 };
 
 /**
@@ -328,7 +333,13 @@ export type EventName =
   | "job_match_failed"
   | "intro_failed"
   | "swap_failed"
-  | "file_read_failed";
+  | "file_read_failed"
+  // Job links that show when they've been opened (decision 0059, lib/opened/). All are under the link's owner, and none says
+  // anything of a visitor. A person had the page on their screen, and the owner pressed Copy link: props linkId, kept for a year.
+  // When we began to keep times for this person: no props.
+  | "job_link_opened"
+  | "job_link_copied"
+  | "job_link_times_began";
 
 /** A Stripe subscription as we keep it (the `subscriptions` table). No amounts or card details. */
 export type SubscriptionRecord = {
@@ -541,9 +552,16 @@ export interface Store {
   /**
    * Saves the customiser's arrangement in one go (decision 0014): the layout and the featured exhbt
    * on the profile, which of their exhbts are hidden, and the portfolio order (`order` is every one
-   * of their exhbts' ids). The caller has checked it all against the plan and ownership.
+   * of their exhbts' ids). The star and the order stay as they are stored when they are left out. The caller has
+   * checked it all against the plan and ownership.
    */
-  savePortfolioLayout(userId: string, change: { layout: PortfolioLayout; featuredExhbtId: string | null; hiddenIds: string[]; order: string[] }): Promise<void>;
+  savePortfolioLayout(userId: string, change: { layout: PortfolioLayout; featuredExhbtId?: string | null; hiddenIds: string[]; order?: string[] }): Promise<void>;
+  /**
+   * Stores an answer to a refresh (decision 0055) and nothing else of the page. `next` is given the note and the look as
+   * they are stored now, and says which note to store. Gives back the note the page has then: the one it had, if there is
+   * no room for another.
+   */
+  answerRefresh(userId: string, next: (stored: Answered) => RefreshNote): Promise<RefreshNote | undefined>;
   deleteExhbt(id: string, userId: string): Promise<boolean>;
   getFile(id: string): Promise<StoredFile | null>;
   /** Which of these file ids are stored records belonging to this user. The one ownership question. */
@@ -579,6 +597,10 @@ export interface Store {
   recentEventTimes(name: EventName, userId: string, hours: number): Promise<string[]>;
   /** This user's newest event with this name and this value of one of its props, or null. */
   latestEventWith(name: EventName, userId: string, prop: string, value: string): Promise<{ props: Record<string, unknown>; at: string } | null>;
+  /** Every event of this user's with one of these names, oldest first. */
+  eventsNamed(names: readonly EventName[], userId: string): Promise<{ name: EventName; props: Record<string, unknown>; at: string }[]>;
+  /** Deletes everyone's events with one of these names that are older than `hours`. */
+  clearOldEvents(names: readonly EventName[], hours: number): Promise<void>;
   /**
    * Logs an event only if this user has none with this name yet, and returns its claim token (also in the event's
    * props as `claim`) to the caller that logged it, null to every other. For a thing that must happen once per
@@ -627,6 +649,7 @@ export interface Store {
   getJobLinkBySlug(userId: string, slug: string): Promise<JobLink | null>;
   /** Changes the fields given. False if the link isn't theirs. */
   updateJobLink(id: string, userId: string, changes: JobLinkChanges): Promise<boolean>;
+  /** Takes the times it was opened and copied with it (decision 0059). False if the link isn't theirs. */
   deleteJobLink(id: string, userId: string): Promise<boolean>;
   /** Links that are switched on, for the plan's jobLinksActive cap. */
   countActiveJobLinks(userId: string): Promise<number>;
@@ -868,9 +891,12 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
  * The keys in an event's props that point back to a person or to something of theirs (audit Z4): an IP hash (or the
  * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap, a Stripe subscription (the plan
  * confirmation's events: plan_confirmation_emailed and plan_confirmation_failed) and a start's buildId, which the
- * person's browser keeps too, and a graph's turn (its project and draft, lib/graph-planning.ts). Deleting an account takes them out of its events, which stay for the counts with no user.
+ * person's browser keeps too, a graph's turn (its project and draft, lib/graph-planning.ts) and a job link. Deleting an account takes them out of its events, which stay for the counts with no user.
  */
-const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "buildId", "turn"] as const;
+const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "buildId", "turn", "linkId"] as const;
+
+/** What a job link's row in `events` is called. They go with the link, and with the account: each is about one link and says nothing else. */
+const JOB_LINK_EVENTS: EventName[] = ["job_link_opened", "job_link_copied"];
 
 type EventRow = { id: number; name: string; props: Record<string, unknown> | null; created_at: string };
 
@@ -1310,6 +1336,8 @@ function supabaseStore(): Store {
       // the step, model, tokens and cost. Only events recorded under this account change: one recorded under another
       // account, or none, keeps any id it holds of this person's exhbts or roadmaps (a teammate's teammate_joined, a
       // roadmap's failures from before sign-in), and the privacy policy promises only the account's own.
+      // The times a job link was opened and copied go with the link, as they do when it is deleted alone.
+      check(await db.from("events").delete().eq("user_id", userId).in("name", JOB_LINK_EVENTS));
       await sbStripEventKeys(db, await sbEventsOf(db, userId), IDENTIFYING_EVENT_KEYS);
       const { error } = await db.auth.admin.deleteUser(userId);
       if (error) throw new Error(error.message);
@@ -1492,12 +1520,30 @@ function supabaseStore(): Store {
       await Promise.all(ids.map((id, position) => db.from("exhbts").update({ position }).eq("id", id).eq("user_id", userId)));
     },
     async savePortfolioLayout(userId, c) {
-      check(await db.from("profiles").update({ portfolio_layout: c.layout, featured_exhbt_id: c.featuredExhbtId }).eq("id", userId));
+      check(await db.from("profiles").update({ portfolio_layout: marked(c.layout), ...(c.featuredExhbtId === undefined ? {} : { featured_exhbt_id: c.featuredExhbtId }) }).eq("id", userId));
       // Unhide whatever is not in the list, then hide what is (never everything at once, so a reader never sees a gap).
       const unhide = db.from("exhbts").update({ hidden_on_portfolio: false }).eq("user_id", userId).eq("hidden_on_portfolio", true);
       check(c.hiddenIds.length ? await unhide.not("id", "in", `(${c.hiddenIds.join(",")})`) : await unhide);
       if (c.hiddenIds.length) check(await db.from("exhbts").update({ hidden_on_portfolio: true }).eq("user_id", userId).in("id", c.hiddenIds));
-      await Promise.all(c.order.map((id, position) => db.from("exhbts").update({ position }).eq("id", id).eq("user_id", userId)));
+      await Promise.all((c.order ?? []).map((id, position) => db.from("exhbts").update({ position }).eq("id", id).eq("user_id", userId)));
+    },
+    async answerRefresh(userId, next) {
+      let had: RefreshNote | undefined;
+      // Written only over what was just read, so a save that lands in between is never lost to an answer. Then it is read again.
+      for (let tries = 0; tries < 3; tries++) {
+        const row = check(await db.from("profiles").select("portfolio_layout, portfolio_theme").eq("id", userId).maybeSingle()) as Pick<ProfileRow, "portfolio_layout" | "portfolio_theme"> | null;
+        if (!row) return undefined;
+        const { layout, mark, note } = answering(row.portfolio_layout);
+        had = note;
+        const after = next({ note, look: row.portfolio_theme });
+        const both = withRefresh(layout, after);
+        if (both === layout) return had;
+        const mine = db.from("profiles").update({ portfolio_layout: marked(both) }).eq("id", userId);
+        // The mark goes in the request's address, and nothing of the page does. One nobody has written since there were marks has none.
+        const written = check(await (mark === undefined ? mine.is(MARK_AT, null) : mine.eq(MARK_AT, mark)).select("id")) as { id: string }[];
+        if (written.length > 0) return after;
+      }
+      return had;
     },
     async deleteExhbt(id, userId) {
       const rows = check(await db.from("exhbts").delete().eq("id", id).eq("user_id", userId).select("id")) as { id: string }[];
@@ -1636,6 +1682,20 @@ function supabaseStore(): Store {
           .maybeSingle(),
       ) as { props: Record<string, unknown> | null; created_at: string } | null;
       return row ? { props: row.props ?? {}, at: row.created_at } : null;
+    },
+    async eventsNamed(names, userId) {
+      const rows: { id: number; name: EventName; props: Record<string, unknown> | null; created_at: string }[] = [];
+      // PostgREST returns 1000 rows at most.
+      for (let after = 0; ; after = rows.at(-1)!.id) {
+        const page = check(
+          await db.from("events").select("id, name, props, created_at").eq("user_id", userId).in("name", [...names]).gt("id", after).order("id").limit(1000),
+        ) as typeof rows;
+        rows.push(...page);
+        if (page.length < 1000) return rows.map((r) => ({ name: r.name, props: r.props ?? {}, at: r.created_at }));
+      }
+    },
+    async clearOldEvents(names, hours) {
+      check(await db.from("events").delete().in("name", [...names]).lt("created_at", since(hours)));
     },
     async claimEventOnce(name, userId, props = {}, per) {
       // "Only row wins", and a caller that backs off looks again (lib/claim-once.ts). Each try writes a row with the same
@@ -1783,6 +1843,8 @@ function supabaseStore(): Store {
       return rows.length > 0;
     },
     async deleteJobLink(id, userId) {
+      // Its times first: if they can't be deleted, nothing is, and pressing Delete again does both.
+      check(await db.from("events").delete().eq("user_id", userId).in("name", JOB_LINK_EVENTS).eq("props->>linkId", id));
       const rows = check(await db.from("curated_links").delete().eq("id", id).eq("user_id", userId).select("id")) as { id: string }[];
       return rows.length > 0;
     },
@@ -2307,6 +2369,18 @@ type ProfileRow = {
   contact_email?: string | null;
   created_at?: string | null;
 };
+/**
+ * A stored arrangement's mark: eight letters, new with every write of it, so an answer to a refresh can be written over
+ * the very arrangement it was made from and no other (`answerRefresh`). It is for the database alone: reading an
+ * arrangement leaves it out (normaliseLayout), so no page, visitor or editor is given it.
+ */
+const MARK_AT = "portfolio_layout->>mark";
+const marked = (layout: object): object => ({ ...layout, mark: Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => String.fromCharCode(97 + (n % 26))).join("") });
+/** A stored arrangement, with whatever else is in it, its mark, and the note as it is read. */
+const answering = (raw: unknown): { layout: object; mark: string | undefined; note: RefreshNote | undefined } => {
+  const layout: { mark?: unknown } = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+  return { layout, mark: typeof layout.mark === "string" ? layout.mark : undefined, note: normaliseLayout(raw).refresh };
+};
 const fromProfileRow = (r: ProfileRow): StoredProfile => ({
   userId: r.id,
   username: r.username,
@@ -2814,6 +2888,7 @@ function memoryStore(): Store {
       m.referralCodes.delete(userId);
       // As the Supabase store does: usage events stay for the counts with no user and without the keys that point back
       // to the person (audit Z4), and AI calls stay for the costs with no user (both user_id on delete set null).
+      m.events = m.events.filter((e) => !(e.userId === userId && (JOB_LINK_EVENTS as string[]).includes(e.name)));
       for (const e of m.events) {
         if (e.userId !== userId) continue;
         e.userId = null;
@@ -2943,13 +3018,22 @@ function memoryStore(): Store {
       });
     },
     async savePortfolioLayout(userId, c) {
-      m.profiles.set(userId, { ...profile(userId), layout: structuredClone(c.layout), featuredExhbtId: c.featuredExhbtId });
+      m.profiles.set(userId, { ...profile(userId), layout: structuredClone(c.layout), ...(c.featuredExhbtId === undefined ? {} : { featuredExhbtId: c.featuredExhbtId }) });
       const hidden = new Set(c.hiddenIds);
       for (const e of m.exhbts.values()) if (e.userId === userId) e.hiddenOnPortfolio = hidden.has(e.id);
-      c.order.forEach((id, position) => {
+      c.order?.forEach((id, position) => {
         const e = own(id, userId);
         if (e) e.position = position;
       });
+    },
+    async answerRefresh(userId, next) {
+      const p = profile(userId);
+      const { note } = answering(p.layout);
+      const after = next({ note, look: p.themeId });
+      const both = withRefresh(p.layout, after);
+      if (both === p.layout) return note;
+      m.profiles.set(userId, { ...p, layout: structuredClone(both) });
+      return after;
     },
     async deleteExhbt(id, userId) {
       if (!own(id, userId)) return false;
@@ -3006,6 +3090,13 @@ function memoryStore(): Store {
     async latestEventWith(name, userId, prop, value) {
       const e = m.events.findLast((x) => x.name === name && x.userId === userId && String(x.props[prop]) === value);
       return e ? { props: { ...e.props }, at: e.at } : null;
+    },
+    async eventsNamed(names, userId) {
+      return m.events.filter((e) => e.userId === userId && (names as readonly string[]).includes(e.name)).map((e) => ({ name: e.name as EventName, props: { ...e.props }, at: e.at })).sort((a, b) => a.at.localeCompare(b.at));
+    },
+    async clearOldEvents(names, hours) {
+      const after = Date.now() - hours * 3_600_000;
+      m.events = m.events.filter((e) => !(names as readonly string[]).includes(e.name) || Date.parse(e.at) >= after);
     },
     async claimEventOnce(name, userId, props = {}, per) {
       // No await between the check and the push: one JavaScript thread, so two callers cannot both pass the check.
@@ -3103,7 +3194,9 @@ function memoryStore(): Store {
     },
     async deleteJobLink(id, userId) {
       const l = m.jobLinks.get(id);
-      return l && l.userId === userId ? m.jobLinks.delete(id) : false;
+      if (!l || l.userId !== userId) return false;
+      m.events = m.events.filter((e) => !(e.userId === userId && (JOB_LINK_EVENTS as string[]).includes(e.name) && e.props.linkId === id));
+      return m.jobLinks.delete(id);
     },
     async countActiveJobLinks(userId) {
       return [...m.jobLinks.values()].filter((l) => l.userId === userId && l.status === "live").length;
@@ -3377,7 +3470,7 @@ function memAccounts(m: Mem): MemAccount[] {
   for (const r of m.roadmaps.values()) see(r.userId, r.createdAt);
   for (const e of m.exhbts.values()) see(e.userId, e.updatedAt);
   for (const s of m.subscriptions.values()) see(s.userId, s.lastEventAt ?? undefined);
-  for (const e of m.events) if (e.userId && e.name !== "page_view") see(e.userId, e.at);
+  for (const e of m.events) if (e.userId && !VISITORS_EVENTS.includes(e.name)) see(e.userId, e.at);
   return [...first.entries()].map(([id, createdAt]) => ({ id, email: emailFromDevUser(id) ?? id, createdAt }));
 }
 
@@ -3416,7 +3509,7 @@ function memAdminRows(m: Mem, table: AdminTable, since: string | null): AdminRow
           .map((e) => ({ id: e.id, userId: e.userId, status: e.status, createdAt: e.updatedAt, publishedAt: e.publishedAt }));
       case "events":
         return m.events
-          .filter((e) => e.name !== "page_view" && after(e.at))
+          .filter((e) => !VISITORS_EVENTS.includes(e.name) && after(e.at))
           .map((e) => ({
             name: e.name,
             userId: e.userId,
@@ -3470,7 +3563,7 @@ function memAccountRow(m: Mem, a: MemAccount): AdminAccountRow {
   const { plan, comp } = accountPlan(mine, false, LIVE_SUBSCRIPTION_STATUSES);
   const roadmaps = [...m.roadmaps.values()].filter((r) => r.userId === a.id);
   const exhbts = [...m.exhbts.values()].filter((e) => e.userId === a.id);
-  const times = [...roadmaps.map((r) => r.createdAt), ...exhbts.map((e) => e.updatedAt), ...m.events.filter((e) => e.userId === a.id).map((e) => e.at)];
+  const times = [...roadmaps.map((r) => r.createdAt), ...exhbts.map((e) => e.updatedAt), ...m.events.filter((e) => e.userId === a.id && !VISITORS_EVENTS.includes(e.name)).map((e) => e.at)];
   return {
     id: a.id,
     email: a.email,
@@ -3508,7 +3601,7 @@ function memAdminAccount(m: Mem, userId: string): AdminAccountDetail | null {
       .sort((x, y) => y.createdAt.localeCompare(x.createdAt)),
     exhbtList: [...m.exhbts.values()].filter((e) => e.userId === userId).map((e) => ({ id: e.id, status: e.status, createdAt: e.updatedAt })),
     events: m.events
-      .filter((e) => e.userId === userId && e.name !== "page_view")
+      .filter((e) => e.userId === userId && !VISITORS_EVENTS.includes(e.name))
       .map((e) => ({ name: e.name, at: e.at }))
       .sort((x, y) => y.at.localeCompare(x.at))
       .slice(0, 100),

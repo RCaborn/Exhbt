@@ -6,9 +6,9 @@ import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } 
 import { marketingMetadata } from "@/lib/seo";
 import { KEEP_MS } from "@/lib/start/keep";
 import { folderSwitch, type FolderSwitch } from "@/lib/folder-switch";
-import { tilesSwitch } from "@/lib/pages-switch-server";
+import { refreshSwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
-import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, priceEach } from "@/lib/entitlements";
+import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, billedLine, priceEach } from "@/lib/entitlements";
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
 /** The paid plans billed once a year, by name: each renewal of one has its own days to change your mind. */
@@ -36,8 +36,9 @@ const hashedWhen = (start: boolean) =>
  * `start`: the start at /build is open (lib/start-switch.ts), so the pages also say what it collects and keeps (decision 0045).
  * `folder`: the folder import's switch (lib/folder/switch.ts, decision 0048). Not off, the privacy page says what it reads, sends
  * and keeps; "on", when every AI draft follows the new rules, it also says that every number waits to be checked.
+ * `refresh`: "Refresh your page" is on for everyone (decision 0055), so the cookie page names its cookie.
  */
-const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean): Record<LegalKey, Doc> => ({
+const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean): Record<LegalKey, Doc> => ({
   privacy: {
     title: "Privacy policy",
     updated: legalUpdatedLabel("privacy", start),
@@ -262,14 +263,16 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean): Record<L
             </>
           )}{" "}
           A visit to the link
-          adds one to a view count, with no cookie and nothing recorded about the visitor. Search engines are told not
-          to list job links.
+          adds one to a view count. When somebody opens a job link, we keep the time, so that the person who sent it can
+          see it was opened. We keep nothing about who opened it: no name, no address and no cookie. If you&rsquo;re
+          logged in we use that to leave out your own openings. We also keep the days you press &ldquo;Copy link&rdquo;. We keep the times for a year, and delete them when the link is
+          deleted. We skip an opening if the browser sends Do Not Track or Global Privacy Control. Search engines are told not to list job links.
         </p>
 
         <h2>Why, and on what lawful basis</h2>
         <p>
           We process this data to provide the service you asked for (contract). We use usage records, the IP address
-          hashes and the page-view counts to run, secure and improve Exhbt (legitimate interests). We email you about
+          hashes, the page-view counts and the times a job link was opened to run, secure and improve Exhbt (legitimate interests). We email you about
           new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
           such as accounts, roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees
           counts of activity, never the content of your CV or projects.
@@ -303,7 +306,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean): Record<L
 
         <h2>How long we keep it</h2>
         <p>
-          Until you delete it or your account, apart from the IP address hashes, which we clear after about 48 hours.
+          Until you delete it or your account, apart from the IP address hashes, which we clear after about 48 hours, and
+          the times a job link was opened or copied, which we clear after a year.
           We plan to delete project source material automatically 30 days after upload, but that isn&rsquo;t built
           yet: for now it stays with its project until you delete the project or your account.
         </p>
@@ -311,7 +315,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean): Record<L
           If you pay for a plan, deleting your account cancels the plan with Stripe first, so it won&rsquo;t renew. If
           Stripe can&rsquo;t cancel it, we delete nothing and the Account page tells you what to do. Otherwise,
           deleting your account from the Account page removes your profile, exhbt, projects, roadmaps, teammate records, saved
-          ideas, job links, subscription records and every stored file from our live systems straight away. Copies in
+          ideas, job links and the times they were opened or copied, subscription records and every stored file from our live systems straight away. Copies in
           Supabase backups age out afterwards. The usage events recorded under your account stay for our counts,
           without the link to it and without any IP address hash or any reference to a project, file, roadmap or
           Stripe subscription. AI usage logs stay, with the link to your account removed. Stripe keeps its own
@@ -389,8 +393,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean): Record<L
         <h2>Paid plans</h2>
         <p>
           {PLAN_NAMES.premium} costs {priceEach("premium")} and {PLAN_NAMES.max} costs {priceEach("max")}.{" "}
-          {PLAN_NAMES.premium} is billed once a {BILLING_PERIODS.premium} and {PLAN_NAMES.max} once a {BILLING_PERIODS.max}, through
-          Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them or
+          {billedLine()}, through Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them or
           change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again.
         </p>
         <p>
@@ -476,6 +479,14 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean): Record<L
             <strong>New names (exhbt_names_told).</strong> Set only if you close the note in the exhbt editor about our
             new names, so it doesn&rsquo;t come back. It holds your account&rsquo;s id and lasts 90 days.
           </li>
+          {refresh && (
+            <li>
+              <strong>New looks (exhbt_refresh_told).</strong> Set only if you answer when the exhbt editor offers you a
+              new look, so we don&rsquo;t offer it again. Using one is an answer. So is Not now, and so is closing the new
+              looks with Keep mine, the cross, Escape or your browser&rsquo;s Back. It holds which offer it was and your
+              account&rsquo;s id, and lasts a year.
+            </li>
+          )}
           <li>
             <strong>Editor choice, team only (exhbt-editor-own and exhbt-portfolio-own).</strong> Set only for a
             member of the Exhbt team who is logged in, never for anyone else, to remember which editor they chose.
@@ -530,7 +541,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean): Record<L
         <h2>Statistics</h2>
         <p>
           Cloudflare Web Analytics gives us basic visit counts without cookies or fingerprinting your device. Visits to
-          a job link are counted as a number, with no cookie. We also count page views ourselves, anonymously: the page
+          a job link are counted as a number, and we can keep the time of one, with no cookie and nothing about who it was. If
+          you&rsquo;re logged in, the job link reads your log-in cookie to leave out your own visits. We also count page views ourselves, anonymously: the page
           and the site that sent you, with no cookie and no IP address stored. If we ever add optional cookies, they
           will be off until you turn them on.
         </p>
@@ -558,8 +570,8 @@ export async function generateMetadata({ params }: { params: Promise<{ doc: stri
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isDoc(doc)) notFound();
-  const [start, folder, tiles] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch()]);
-  const d = docsFor(start !== "off", folder, tiles)[doc];
+  const [start, folder, tiles, refresh] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch(), refreshSwitch()]);
+  const d = docsFor(start !== "off", folder, tiles, refresh)[doc];
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}

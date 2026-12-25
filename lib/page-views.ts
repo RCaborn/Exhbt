@@ -1,4 +1,4 @@
-import { APEX, parseHost } from "./hosts";
+import { APEX } from "./hosts";
 
 /**
  * Anonymous page views (decision 0021). A view is a path with nothing personal in it, the site
@@ -52,21 +52,16 @@ export const isBot = (ua: string | null) => !ua || BOT.test(ua);
 
 /**
  * Whether opening a job link's page is a visit to count (loadJobLink). These are not: a robot, or a chat drawing a preview
- * of a link that was only pasted; a page fetched before anybody pressed; a move inside the site, such as going back from a
- * project, which is the same visit; and its owner looking at it from the tool, whose address is all a browser tells the
- * next site. A browser that says nothing of these is counted. Prerendering is counted: the person has typed the address.
+ * of a link that was only pasted; a page fetched before anybody pressed; and a move inside the site, such as going back
+ * from a project, which is the same visit. A browser that says nothing of these is counted. Prerendering is counted: the
+ * person has typed the address. Its owner opening the link is counted too, since nothing here says who is looking.
  */
 export function isVisit(headers: Pick<Headers, "get">): boolean {
   if (isBot(headers.get("user-agent"))) return false;
   const fetched = headers.get("sec-fetch-dest"),
     ahead = headers.get("sec-purpose") ?? headers.get("purpose") ?? "";
   if (fetched && fetched !== "document") return false;
-  if (/prefetch/i.test(ahead) && !/prerender/i.test(ahead)) return false;
-  try {
-    return parseHost(new URL(headers.get("referer") ?? "").host).kind !== "app";
-  } catch {
-    return true;
-  }
+  return !/prefetch/i.test(ahead) || /prerender/i.test(ahead);
 }
 
 /**

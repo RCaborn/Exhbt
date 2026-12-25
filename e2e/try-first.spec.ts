@@ -193,7 +193,7 @@ test("once everyone has it the page says so, and has no button", async ({ page }
   // The other parts are still only theirs, until everyone has every one, and come before the one everyone has.
   await expect(page.getByText("Only you see a part you turn on here, in this browser.")).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 }).last()).toHaveText("The new start");
-  for (const part of ["themes?set=on", "folder?set=on", "pages?set=story.tiles.graphs", "home?switch=on"]) await page.request.get(`/dev/${part}`, { maxRedirects: 0 });
+  for (const part of ["themes?set=on", "folder?set=on", "pages?set=story.tiles.graphs.refresh.opened", "home?switch=on"]) await page.request.get(`/dev/${part}`, { maxRedirects: 0 });
   await page.goto("/admin/try");
   await expect(page.getByText("On for everyone", { exact: true })).toHaveCount(TRY_PARTS.length);
   await expect(page.getByText(/^Only you see/)).toHaveCount(0);

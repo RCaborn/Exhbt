@@ -76,9 +76,12 @@ const PORTFOLIO_SAFARI = /[\\/]portfolio-(core|arrange|bar|editor|sheet-focus|le
 const START = /[\\/]start-(screens|walk)\.spec\.ts$/;
 /** The ways into an account a new person meets (e2e/ways-in.spec.ts): on `desktop`, and by touch on `touch`, a phone's width. */
 const WAYS_IN = /[\\/]ways-in\.spec\.ts$/;
+/** Trying a new look on (decision 0055): with a mouse and the keyboard on `desktop` and `safari`, and with a finger on the phones. */
+const REFRESH = /[\\/]refresh\.spec\.ts$/;
+const REFRESH_PHONE = /[\\/]refresh-phone\.spec\.ts$/;
 const webkitProjects = [
-  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, START, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
-  { name: "iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, START, ONLY_WEBKIT], grepInvert: LEFT_OUT },
+  { name: "safari", fullyParallel: true, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, ...engine }, testMatch: [/[\\/]editor-[a-z-]+\.spec\.ts$/, /[\\/]your-way\.spec\.ts$/, /[\\/]phase2-draft-tools\.spec\.ts$/, PORTFOLIO_SAFARI, MOTION, START, REFRESH, ONLY_WEBKIT], testIgnore: /editor-(phone|tablet)\.spec\.ts/, grepInvert: [...LEFT_OUT, MOTION_UNTAGGED] },
+  { name: "iphone", fullyParallel: true, use: { ...devices["iPhone 14"], ...engine }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, START, REFRESH_PHONE, ONLY_WEBKIT], grepInvert: LEFT_OUT },
   { name: "ipad", fullyParallel: true, use: { ...devices["iPad (gen 7)"], ...engine }, testMatch: /editor-tablet\.spec\.ts/, grepInvert: LEFT_OUT },
 ];
 
@@ -103,9 +106,9 @@ export default defineConfig({
   // The edit-on-page editor's drag and flowchart specs run with a mouse and by touch; its phone and
   // tablet specs only on their own devices (docs/briefs/edit-on-page/README.md).
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: [/editor-(phone|tablet)\.spec\.ts/, PORTFOLIO_PHONE] },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: [/editor-(phone|tablet)\.spec\.ts/, PORTFOLIO_PHONE, REFRESH_PHONE] },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /responsive\.spec\.ts/ },
-    { name: "touch", use: { ...devices["Pixel 7"] }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, WAYS_IN] },
+    { name: "touch", use: { ...devices["Pixel 7"] }, testMatch: [/editor-(drag|flow|phone|figures)\.spec\.ts/, PORTFOLIO_TOUCH, WAYS_IN, REFRESH_PHONE] },
     { name: "tablet", use: { browserName: "chromium", viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, testMatch: /editor-tablet\.spec\.ts/ },
     ...(WEBKIT ? webkitProjects : []),
   ],
@@ -118,7 +121,7 @@ export default defineConfig({
     // A fresh server per run: the in-memory store (and its rate limits) starts empty.
     reuseExistingServer: false,
     // The suite builds many roadmaps from one address, more than the production per-connection cap.
-    env: { ...(BUILT ? { EXHBT_TEST_BUILD: "1" } : {}), NEXT_TELEMETRY_DISABLED: "1", NEXT_DIST_DIR: ".next-e2e", EXHBT_PER_IP_PER_DAY: "100", EXHBT_PV_PER_MINUTE: "100000", EXHBT_LOGINS_PER_HOUR: "100",
+    env: { ...(BUILT ? { EXHBT_TEST_BUILD: "1" } : {}), NEXT_TELEMETRY_DISABLED: "1", NEXT_DIST_DIR: ".next-e2e", EXHBT_PER_IP_PER_DAY: "100", EXHBT_PV_PER_MINUTE: "100000", EXHBT_OPENED_PER_MINUTE: "100000", EXHBT_LOGINS_PER_HOUR: "100",
       STRIPE_SECRET_KEY: "sk_test_dummy", STRIPE_WEBHOOK_SECRET: "whsec_test", STRIPE_PRICE_PREMIUM: "price_test_premium", STRIPE_PRICE_MAX: "price_test_max",
       // The suite tests the edit-on-page editor, which is the live site's default (DEFAULT_EDITOR in lib/editor-kind.ts),
       // and keeps it whatever the default says. e2e/editor-admin-switch.spec.ts tests the classic editor for everyone, per browser.

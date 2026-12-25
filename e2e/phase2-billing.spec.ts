@@ -487,14 +487,14 @@ test.describe("Billing (Phase 2)", () => {
       "",
       "You're getting this because you started a paid plan on Exhbt. Keep it as your record of what you bought.",
     ]);
-    // Max is monthly: no refund on each renewal, and no date when Stripe gave none.
+    // Max is yearly as well (Rory, 25 Dec 2026), so each renewal can be refunded too. No date when Stripe gave none.
     const max = planStartedEmail({ plan: "max", renewsAt: null, ...urls });
     expect(max.subject).toBe(`Your ${PLAN_NAMES.max} plan has started`);
     expect(max.text).toContain(
       `${PLAN_NAMES.max} is ${priceEach("max")}, paid through Stripe. Your plan is on now. It renews automatically every ${billingPeriod("max")} until you cancel.\n`,
     );
     expect(max.text).not.toContain("next renewal");
-    expect(max.text).not.toContain("each time it renews");
+    expect(max.text).toContain(`The same goes each time it renews: tell us within ${CHANGE_OF_MIND_DAYS} days of the renewal and we'll refund the renewal in full.`);
     // The HTML says the same, with each address escaped.
     const odd = planStartedEmail({ plan: "premium", renewsAt: null, ...urls, billingUrl: 'https://app.test/account/billing?a=1&b="<2>"' });
     expect(odd.html).toContain('href="https://app.test/account/billing?a=1&amp;b=&quot;&lt;2&gt;&quot;"');

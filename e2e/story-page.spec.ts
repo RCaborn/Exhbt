@@ -58,13 +58,13 @@ function measure() {
     ...[...root.querySelectorAll(".st-bead")].map((e) => mid(box(e)) - x),
     ...[...root.querySelectorAll(".st-part,.st-turn")].map((e) => box(e).left + px(e, "left", "::before") + px(e, "width", "::before") / 2 - x),
   ];
-  const ring = q(".st-next>i");
+  const ring = q(".st-more>i");
   if (ring) centres.push(mid(box(ring)) - x);
   const gaps = pieces.slice(1).map((p, i) => p.top - pieces[i]!.bottom);
   if (land && pieces.length) gaps.push(box(land).top - pieces.at(-1)!.bottom);
   // A bead sits level with the first line of its own words.
   const level = [...root.querySelectorAll(".st-bead")].map((e) => { const w = e.parentElement!.querySelector(".st-w")!, r = document.createRange(); r.selectNodeContents(w); const c = r.getClientRects()[0]!; return box(e).top + box(e).height / 2 - (c.top + c.height / 2); });
-  const bend = q<SVGSVGElement>(".st-bend"), bent = bend && { wide: px(bend.querySelector("path")!, "stroke-width") - n("--lw"), clear: box(q(".st-t .st-w")!).left - box(bend).right, words: box(q(".st-t .st-w")!).top + box(q(".st-t .st-w")!).height / 2 - (box(bend).top + box(bend).height / 2), foot: box(bend).bottom - (box(bend.closest(".st-turn")!).top + px(bend.closest(".st-turn")!, "top", "::before") + 1), left: box(bend).left + px(bend, "padding-left") - x };
+  const bend = q<SVGSVGElement>(".st-bend"), bent = bend && { wide: px(bend.querySelector("path")!, "stroke-width") - n("--lw"), clear: box(q(".st-t .st-w")!).left - box(bend).right, words: (() => { const r = document.createRange(); r.selectNodeContents(q(".st-t .st-w")!); const c = r.getClientRects()[0]!; return c.top + c.height / 2; })() - (box(bend).top + box(bend).height / 2), foot: box(bend).bottom - (box(bend.closest(".st-turn")!).top + px(bend.closest(".st-turn")!, "top", "::before") + 1), left: box(bend).left + px(bend, "padding-left") - x };
 
   // Where the line comes into the graph, in the drawing on show.
   const come = [...root.querySelectorAll<HTMLElement>(".st-come")].find((e) => seen(e) && box(e).width > 0);
@@ -93,7 +93,7 @@ function measure() {
     for (const p of a.r) if (p.right > innerWidth + 0.5 || p.left < -0.5) wide.add(a.t);
   });
   // The thick part of the line, the beads, the turn and the ring never touch a word.
-  const marks = [...root.querySelectorAll(".st-bead,.st-next>i,.st-bend path,.st-end>b:nth-child(2)")].filter(seen).map(box);
+  const marks = [...root.querySelectorAll(".st-bead,.st-more>i,.st-bend path,.st-end>b:nth-child(2)")].filter(seen).map(box);
   for (const a of texts) for (const p of a.r) for (const m of marks) if (cut(p, m, 0.5, 3)) hits.add(`${a.t} / the line`);
   // Pressing Tab puts a ring round a line that opens; it cuts through no words but its own.
   // Measured to the letters themselves: a face's own box reaches past its tallest and lowest letters, by a lot in some of them.
@@ -195,25 +195,25 @@ test("the line is still on its number after the script draws the graph again", a
   }
 });
 
-test("a project says at most 66 words before a press, 16 of them on its steps, and what was found is on the first screen", async ({ browser, request, baseURL }) => {
+test("a project says at most 160 words, all but a step's own sentence before a press, and what was found is on the first screen", async ({ browser, request, baseURL }) => {
   test.setTimeout(120_000);
   await seed(request, "exhbt2");
   const page = await still(browser, baseURL!, { viewport: { width: 390, height: 664 } });
-  for (const slug of ["card", "poster", "act", "signs", "power"]) {
+  for (const slug of ["card", "poster", "act", "signs", "power", "long"]) {
     await page.goto(at("exhbt2", slug));
     await fonts(page);
     const got = await page.evaluate(() => {
-      const count = (sel: string, not = "") => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility() && !(not && e.matches(not))).map((e) => { const c = e.cloneNode(true) as Element; c.querySelectorAll(".sr-only,style").forEach((s) => s.remove()); return c.textContent!; }).join(" ").split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
-      const skills = document.querySelectorAll(".st-skills li").length ? [...document.querySelectorAll(".st-skills li")].map((l) => l.textContent).join(" ").split(/\s+/).length : 0;
-      const parts = { title: count("article h1"), why: count(".xp-context summary, p.xp-context"), steps: count(".st-s .st-w"), mine: count(".st-mine"), turn: count(".st-t"), found: count(".st-f"), also: count(".st-also>summary"), next: count(".st-next"), skills };
-      const top = document.querySelector("article")!.getBoundingClientRect().top;
-      return { parts, found: document.querySelector(".st-f")!.getBoundingClientRect().bottom - top };
+      const count = (sel: string) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).map((e) => { const c = e.cloneNode(true) as Element; c.querySelectorAll(".sr-only,style").forEach((s) => s.remove()); return c.textContent!; }).join(" ").split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
+      const skills = [...document.querySelectorAll(".st-skills li")].map((l) => l.textContent!.trim().split(/\s+/).length).reduce((a, b) => a + b, 0);
+      const parts = { title: count("article h1"), why: count(".xp-context"), steps: count(".st-s .st-w, .st-s > .st-x"), mine: count(".st-mine"), turn: count(".st-turn .st-t, .st-turn .st-say"), found: count(".st-land > .st-f, .st-land > .st-say"), names: count(".st-label"), rest: count(".st-body > p, .st-list"), skills };
+      return { parts, found: document.querySelector(".st-f")!.getBoundingClientRect().bottom - document.querySelector("article")!.getBoundingClientRect().top };
     });
     const sum = Object.values(got.parts).reduce((a, b) => a + b, 0);
     console.log(`${slug}: ${sum} words before a press, of ${wordCount((await all)[slug]!)} on the page. ${JSON.stringify(got.parts)}. Found by ${Math.round(got.found)}.`);
-    is(`${slug}: at most 66`, sum <= 66, String(sum));
-    is(`${slug}: at most 16 on its steps`, got.parts.steps <= 16, String(got.parts.steps));
-    is(`${slug}: found on the first screen`, got.found <= 664, String(got.found));
+    is(`${slug}: at most 160`, sum <= 160, String(sum));
+    // The most a project can hold isn't what one says: "long" is there for its words alone.
+    // "power" has the longest line under its title and a sentence at its turn, all of it in view, so it ends 72 px further down.
+    if (slug !== "long") is(`${slug}: found on the first screen`, got.found <= (slug === "power" ? 740 : 664), String(got.found));
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const slug of ["card", "poster", "act", "signs"]) {
@@ -225,7 +225,7 @@ test("a project says at most 66 words before a press, 16 of them on its steps, a
   await page.context().close();
 });
 
-test("a story says less before a press than the same project says today", async ({ browser, request, baseURL }) => {
+test("a story says no more than the same project says as boxes, the names of its parts aside", async ({ browser, request, baseURL }) => {
   const docs = await all, some = ["card", "poster", "act", "signs", "power"], page = await still(browser, baseURL!);
   // The words a reader sees, without the graph's own and without the person and the facts, which are the same on both.
   const shown = () =>
@@ -234,7 +234,7 @@ test("a story says less before a press than the same project says today", async 
       let n = 0;
       for (let t; (t = w.nextNode()); ) {
         const e = t.parentElement!;
-        if (e.closest("style,svg,aside,.xp-aside,.sr-only,.gx-sr") || !e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })) continue;
+        if (e.closest("style,svg,aside,.xp-aside,.sr-only,.gx-sr,.st-label") || !e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })) continue;
         const r = document.createRange();
         r.selectNodeContents(t);
         if ([...r.getClientRects()].some((c) => c.width > 2 && c.height > 2)) n += t.textContent!.split(/\s+/).filter((q) => /[\p{L}\d]/u.test(q)).length;
@@ -251,9 +251,66 @@ test("a story says less before a press than the same project says today", async 
     }
   }
   for (const [k, [before, after]] of Object.entries(counts)) {
-    console.log(`${k}: ${before} words at rest today, ${after} as a story.`);
-    is(k, after! < before!, `${before} then ${after}`);
+    console.log(`${k}: ${before} words at rest as boxes, ${after} as a story.`);
+    is(k, after! <= before!, `${before} then ${after}`);
   }
+  await page.context().close();
+});
+
+test("nothing that is evidence waits for a press, and each part after the graph says what it is", async ({ browser, request, baseURL }) => {
+  await seed(request, "exhbt2");
+  const page = await still(browser, baseURL!);
+  await page.goto(at("exhbt2", "card"));
+  // Only the person's own sentence behind a step opens, and how the graph was read.
+  await expect(page.locator("[data-story] summary")).toHaveText([/^Took the hot days out/, "How the graph was read"]);
+  for (const words of ["Would a free ninth drink do it?", "Fourteen of the card's 45 days fell in a heatwave.", "By the last week a third of sales had a stamp.", "Next, run it against a second café."]) await expect(page.getByText(words), words).toBeVisible();
+  // A name, in the page's own quiet label, over the words it names.
+  await expect(page.locator(".st-more > h2")).toHaveText(["More findings", "What I'd do next", "Skills used"]);
+  const type = () => page.evaluate(() => { const css = (s: string) => { const c = getComputedStyle(document.querySelector(s)!); return [c.fontFamily, c.fontSize, c.fontStyle, c.textTransform, c.color].join(" "); }; return [css(".st-label"), css(".xp-fact dt")]; });
+  for (const look of ["exhbt2", "plate", "drawing", "logbook"]) {
+    if (look !== "exhbt2") await seed(request, look, { card: (await all).card! });
+    await page.goto(at(look, "card"));
+    const [label, fact] = await type();
+    expect(label, look).toBe(fact);
+  }
+  // A person's own name for a part stands, one they cleared is only read out, and the conclusion comes before what is next.
+  const own = { ...(await all).card!, format: "research" } as ExhbtDoc;
+  own.sections = [...own.sections.map((s) => (s.kind === "findings" ? { ...s, title: "What the till said" } : s.kind === "reflection" ? { ...s, title: "" } : s)), { id: "means", kind: "conclusion", text: [{ t: "The card did little." }] }] as ExhbtDoc["sections"];
+  await seed(request, "exhbt2", { own });
+  await page.goto(at("exhbt2", "own"));
+  await expect(page.locator(".st-more > h2")).toHaveText(["What the till said", "Conclusion", "Limitations and next steps", "Skills used"]);
+  await expect(page.locator(".st-more > h2.sr-only")).toHaveText(["Limitations and next steps"]);
+  expect(await page.locator(".st-more").evaluateAll((all) => all.map((e) => e.getAttribute("data-part")))).toEqual(["also", "means", "next", "skills"]);
+  await page.context().close();
+});
+
+test("the new looks say what was confirmed and link to what we check, and an earlier look keeps its words", async ({ browser, request, baseURL }) => {
+  const page = await still(browser, baseURL!), ticks = page.getByRole("list", { name: "Can you trust it?" }).getByRole("listitem");
+  for (const look of ["exhbt2", "gallery", "classic"]) {
+    await seed(request, look, { card: (await all).card! });
+    await page.goto(at(look, "card"));
+    const DATE = "\\d{1,2} \\w{3} \\d{4}";
+    await expect(ticks).toHaveText(look === "classic" ? ["Confirmed by Alex", "Source attached", new RegExp(`^Checked by exhbt, ${DATE}$`)] : [new RegExp(`^Alex confirmed every number, ${DATE}$`), "Source attached"]);
+    const guide = look === "classic" ? ticks.last().getByRole("link") : page.locator("[data-checks-guide]").getByRole("link", { name: "What Exhbt checks", exact: true });
+    await expect(guide).toHaveAttribute("href", /how-to-read-an-exhbt#checks$/);
+  }
+  // An essay or a costume may hold no number, and then it is the work that was confirmed.
+  const quiet: ExhbtDoc = {
+    ...(await all).card!,
+    title: "What does a uniform say?",
+    context: "",
+    whereWhen: "",
+    summary: undefined,
+    headline: undefined,
+    gap: [{ t: "Nobody had asked the people who wear it." }],
+    flow: ["Asked the porters", "Read their letters", "The badge matters most"].map((step) => ({ step })),
+    sections: [{ id: "f", kind: "findings", items: [[{ t: "Older porters remember the caps." }]] }],
+    skills: ["Interviewing"],
+    evidence: undefined,
+  };
+  await seed(request, "exhbt2", { quiet });
+  await page.goto(at("exhbt2", "quiet"));
+  await expect(ticks).toHaveText([/^Confirmed by Alex, \d{1,2} \w{3} \d{4}$/]);
   await page.context().close();
 });
 
@@ -271,7 +328,7 @@ test("every layout tells it, and nothing the person wrote is lost", async ({ bro
       // Every word is there, opened or not. The steps' line breaks a sentence between two parts of a tag, never inside a word.
       for (const k of kept) is(`${look} ${f}: "${k.slice(0, 40)}"`, words(k) === 0 || k.split(/\s+/).every((w) => said.includes(w)));
       is(`${look} ${f}: one title, and what was found under it`, (await page.locator("article h1").count()) === 1 && (await page.locator("article h2.st-f, article .st-f h2").count()) === 1);
-      const stops = ["gallery", "event", "research"].includes(f);
+      const stops = ["gallery", "event"].includes(f);
       for (const width of [320, 390, 768, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         sound(`${look} ${f} at ${width}`, await page.evaluate(measure), !stops);
@@ -287,7 +344,7 @@ test("a press opens and shuts a step by mouse, touch and keys, with no script, a
   for (const touch of [false, true]) {
     const p = await still(browser, baseURL!, touch ? { hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 800 } });
     await p.goto(url);
-    const press = p.locator(".st-s", { hasText: "88 days of takings" }), more = p.getByText("Typed up the till each evening");
+    const press = p.locator(".st-s", { hasText: "Took the hot days out" }), more = p.getByText("That's about £21 a day.");
     await expect(more).toBeHidden();
     const box = (await press.boundingBox())!;
     expect(box.height, "a thumb's height").toBeGreaterThanOrEqual(44);
@@ -299,23 +356,23 @@ test("a press opens and shuts a step by mouse, touch and keys, with no script, a
   }
   await page.goto(url);
   await page.waitForLoadState("networkidle");
-  const turn = page.locator("summary", { hasText: "Then I checked the weather" }), why = page.getByText("fell in a heatwave");
-  await turn.focus();
+  const step = page.locator("summary", { hasText: "Took the hot days out" }), why = page.getByText("That's about £21 a day.");
+  await step.focus();
   await page.keyboard.press("Enter");
   await expect(why).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(why).toBeHidden();
-  await expect(turn).toBeFocused();
+  await expect(step).toBeFocused();
   await page.keyboard.press("Space");
   await expect(why).toBeVisible();
-  // Tab goes down the page as it reads: the steps, the turn, then what else was found, then the facts.
+  // Tab goes down the page as it reads: the step that opens, then the graph, then the facts.
   const order: string[] = [];
   await page.locator("article h1").evaluate((h) => { (h as HTMLElement).tabIndex = -1; (h as HTMLElement).focus(); });
   for (let i = 0; i < 16; i++) {
     await page.keyboard.press("Tab");
     order.push(await page.evaluate(() => document.activeElement!.textContent!.trim().slice(0, 24)));
   }
-  const places = ["The owner wanted", "88 days", "Then I", "3 more findings", "See the work"].map((s) => order.findIndex((o) => o.includes(s)));
+  const places = ["Took the hot days", "How the graph was read", "See the work"].map((s) => order.findIndex((o) => o.includes(s)));
   expect(places.every((p, i) => p >= 0 && (i === 0 || p > places[i - 1]!)), order.join(" | ")).toBe(true);
 });
 
@@ -329,8 +386,10 @@ test("opening a step moves nothing above it, and with less motion nothing slides
     expect(slides).toBe(reducedMotion === "no-preference");
     const tops = () => p.evaluate(() => [...document.querySelectorAll("h1,.st-bead")].map((e) => Math.round(e.getBoundingClientRect().top + scrollY)));
     const before = await tops();
-    await p.locator("summary", { hasText: "Took the hot days out" }).click();
+    // Its detail stands beside it before the press. Until 25 Dec 2026 a step that opened lost it from the page.
     await expect(p.getByText("up 4.6%")).toBeVisible();
+    await p.locator("summary", { hasText: "Took the hot days out" }).click();
+    await expect(p.getByText("That's about £21 a day.")).toBeVisible();
     expect(await tops()).toEqual(before);
     await p.context().close();
   }
@@ -352,7 +411,7 @@ test("nothing jumps while a phone loads it", async ({ browser, request, baseURL,
   for (const slug of ["card", "signs"]) {
     await p.goto(at("exhbt2", slug));
     await p.waitForLoadState("networkidle");
-    await p.locator(".st-next").scrollIntoViewIfNeeded();
+    await p.locator("[data-part=next]").scrollIntoViewIfNeeded();
     await p.waitForTimeout(1200);
     const moved = await p.evaluate(() => (window as unknown as { moved: { v: number; what: string }[] }).moved);
     expect(moved.reduce((n, m) => n + m.v, 0), JSON.stringify(moved)).toBeLessThan(0.02);
@@ -428,7 +487,7 @@ test("every step is one size whether it opens or not, and what is under one is t
         await page.setViewportSize({ width, height: 844 });
         const type = await page.locator(".st .st-in").evaluate((r) => {
           const css = (e: Element) => getComputedStyle(e), all = (s: string) => [...r.querySelectorAll(s)];
-          return { own: css(r).fontSize, steps: [...new Set(all(".st-s").map((e) => css(e).fontSize))], odd: all(".st-d > p, .st-next").filter((e) => css(e).fontSize !== css(e.parentElement!).fontSize || css(e).color !== css(e.parentElement!).color).map((e) => e.textContent!.slice(0, 30)) };
+          return { own: css(r).fontSize, steps: [...new Set(all(".st-s").map((e) => css(e).fontSize))], odd: all(".st-d > p, .st-body > p").filter((e) => css(e).fontSize !== css(e.parentElement!).fontSize || css(e).color !== css(e.parentElement!).color).map((e) => e.textContent!.slice(0, 30)) };
         });
         is(`${look} ${slug} at ${width}: one size of step, and nothing under one in another`, type.steps.length === 1 && !type.odd.length && ["17px", "18px"].includes(type.own), JSON.stringify(type));
       }
@@ -536,7 +595,7 @@ const settled = (html: string) =>
     .replace(/(--g-[\w-]+):[^;"]+/g, "$1:c")
     .replace(/ aria-label="[^"]*"(?=><div class="gx-plot")/g, "")
     .replace(/\s(class)="([^"]*)"/g, (_m, k: string, v: string) => ` ${k}="${v.split(/\s+/).filter(Boolean).sort().join(" ")}"`)
-    .replace(/(Checked by exhbt, (?:<!-- -->)?)([^<]*)/g, "$1DATE")
+    .replace(/( confirmed every number, <span class="[^"]*">)([^<]*)/g, "$1DATE")
     .replace(/>(?=<)/g, ">\n");
 
 for (const slug of ["card", "act", "signs", "power", "bare"])

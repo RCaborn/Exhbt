@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
+import type { ExhbtDoc } from "../lib/exhbt/blocks";
+import type { Chart } from "../lib/exhbt/charts";
 import { opening, OPENING } from "../lib/jobs/phrase";
 import { NEW_THEMES } from "../lib/every-theme";
 import { JOB, jobPage, MISSING, PICKS, REASON, type JobPick } from "./fixtures/tiles/job";
@@ -65,6 +67,23 @@ test.describe("What an employer sees", () => {
     await expect(job(page).locator("h1")).toHaveText("Alex McNeil");
     await expect(job(page)).toContainText("For Skerrow Energy, demand forecaster");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  });
+
+  test("beside today's chart, the words over the step that answers the advert keep their column", async ({ page }) => {
+    const made = await jobPage(nameOf("plain"), "exhbt2", { picks: PICKS.slice(0, 2) });
+    const chart: Chart = { kind: "line", title: "Error by survey", series: ["Colours alone", "Colours and shapes"], rows: ["2023", "2024", "2025", "2026"].map((label, j) => ({ label, values: [9.1 - j, 8.4 - j * 1.6] })) };
+    const plain = (doc: ExhbtDoc) => ({ ...doc, sections: doc.sections.map((s) => (s.kind === "graph" ? { id: s.id, kind: s.kind, chart } : s)) });
+    const exhbts = made.exhbts.map((e) => (e.key === "galaxies" ? { ...e, doc: plain(e.doc as ExhbtDoc) } : e));
+    const s = await seed(page, { ...made, exhbts });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/p/${s.username}/${JOB.slug}`);
+    const tile = job(page).locator(`[data-card="${s.ids.galaxies}"] .hg-tile`);
+    await expect(tile.locator(".hg-fig[data-simple]")).toBeVisible();
+    await expect(tile).toContainText("Trained on 160,000 galaxies");
+    const [words, chartAt] = [(await tile.locator(".hg-tx").boundingBox())!, (await tile.locator(".hg-fig").boundingBox())!];
+    // They stood in 38 pixels, a letter or two to a line, and ran into the chart.
+    expect(words.width).toBeGreaterThan(200);
+    expect(words.x + words.width <= chartAt.x + 1 || words.y + words.height <= chartAt.y + 1, "side by side, or one over the other").toBe(true);
   });
 
   test("nothing the student alone is told is in the page, its data or its link picture", async ({ page }) => {

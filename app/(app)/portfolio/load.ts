@@ -16,10 +16,12 @@ import {
   visibleOnPortfolio,
 } from "@/lib/plan";
 import { knewOldNames } from "@/lib/new-names";
-import { tilesHere } from "@/lib/pages-here-server";
+import { openedHere, refreshHere, tilesHere } from "@/lib/pages-here-server";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
 import { folderHere } from "@/lib/folder-here-server";
+import { openedOf } from "@/lib/opened/server";
+import { saidShort } from "@/lib/opened/words";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
@@ -29,6 +31,7 @@ import { startOpen } from "@/lib/start-switch-server";
 import { startsOnNew, themesOffered } from "@/lib/themes-here-server";
 import { getStore, type ExhbtRecord, type JobLink, type JobLinkPick } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
+import { looksFor, updateFor, type Update } from "@/lib/updates";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import { thingsLeft, type Left } from "@/lib/exhbt/numbers";
 import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
@@ -94,6 +97,8 @@ export type JobPage = {
   slug: string;
   status: "live" | "off";
   viewCount: number;
+  /** What the row says of its being opened, in place of its views, where this person has that part (decision 0059). Absent otherwise. */
+  opened?: string;
   intro: string;
   /** In the order the employer sees them. */
   picks: JobLinkPick[];
@@ -163,6 +168,11 @@ export type PortfolioData = {
   paymentsOpen?: boolean;
   /** Whether an empty exhbt also offers to start from a folder: the folder import's switch is "on" (decision 0048). */
   folder: boolean;
+  /**
+   * The refresh to offer them (lib/updates.ts, decision 0055): null when there is none, or once this browser says they have
+   * answered it (its cookie, read by page.tsx). Absent while "Refresh your page" is off for them, and then nothing of it is drawn.
+   */
+  refresh?: Update | null;
 };
 
 /** What is left to check on a draft the AI wrote under decision 0048; null for any other project, and for one that is live. */
@@ -298,6 +308,10 @@ export async function loadPortfolioData(
   const stateTiles: CustomiseState["tiles"] = tilesVerdict.ok
     ? stored
     : { about: stored.about, education: stored.education, links: stored.links };
+  const lookSets = await themesOffered(profile.createdAt);
+  // "Refresh your page" is for the one-page editor alone, and there has to be a new look to put on.
+  const refreshing = editor && lookSets.includes("new") && (await refreshHere());
+  const note = profile.refresh;
   const arrangement: CustomiseState = {
     order,
     sections,
@@ -311,9 +325,10 @@ export async function loadPortfolioData(
     aim: profile.aim,
     // Null where tiles are offered and there is none yet, so Undo of the first size has something to go back to (nextHang).
     ...(profile.layout.hang || (editor && offered) ? { hang: profile.layout.hang ?? null } : {}),
+    // The look they came from as their plan draws it, which is all the editor knows of a look. The save puts back what was stored (nextRefresh).
+    ...(refreshing ? { refresh: note?.said === "used" ? { ...note, from: themeFor({ themeId: note.from }, plan).id } : (note ?? null) } : {}),
   };
 
-  const lookSets = await themesOffered(profile.createdAt);
   const locks: Record<string, ThemeLock> = {};
   // By look: a look's colourways come with it.
   for (const t of lookSets.flatMap((set) => THEMES_IN[set])) {
@@ -327,6 +342,16 @@ export async function loadPortfolioData(
   }
   // The new themes this page may draw, all of them where they are offered: browser code has none of its own (lib/every-theme.ts).
   const newThemes = lookSets.includes("new") ? NEW_THEMES : shown.parts ? [shown] : [];
+  const refresh = refreshing
+    ? updateFor({
+        earlier: shown.set === "earlier",
+        looks: looksFor(newThemes, locks).length,
+        projects: order.length - hidden.length,
+        // One that is offered the earlier looks as well was made before the first update, so before any (setsOffered, lib/themes-switch.ts).
+        made: lookSets.includes("earlier") ? null : profile.createdAt,
+        answered: note?.on ?? null,
+      })
+    : undefined;
   const storedTheme = themeById(profile.themeId);
   const start = await startOpen();
   const address = canClaimLink(plan, profile.username, start);
@@ -396,8 +421,9 @@ export async function loadPortfolioData(
   const activeLinks = links.filter((l) => l.status === "live").length;
   const linkRoom = canMakeJobLinks(plan, activeLinks);
   const linkLimit = limitsFor(plan).jobLinksActive;
+  const opened = editor && links.length > 0 && (await openedHere()) ? await openedOf(userId, links) : null;
   const jobPages: JobPages = {
-    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.matched ? { matched: l.matched } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
+    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, ...(opened ? { opened: saidShort(opened[l.id]!) } : {}), intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.matched ? { matched: l.matched } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
     room: linkRoom.ok ? { ok: true } : { ok: false, reason: linkRoom.reason, upgradeTo: linkRoom.upgradeTo },
     left: Math.max(0, linkLimit - activeLinks),
     limit: linkLimit,
@@ -455,5 +481,6 @@ export async function loadPortfolioData(
     jobPages,
     admin,
     folder: folder === "on",
+    ...(refresh !== undefined ? { refresh } : {}),
   };
 }

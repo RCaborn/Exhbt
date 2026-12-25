@@ -65,6 +65,10 @@ test.describe("The new public pages before anyone else has them, with nothing of
     await page.goto("/demo");
     await expect(page.getByRole("navigation", { name: "Look", exact: true }).getByRole("link")).toHaveCount(NEW_THEMES.length);
     await expect(page.locator(".front svg [class*='gx-']").first()).toBeAttached();
+    // Its projects too: told as a story whose line ends at the engine's graph.
+    await page.goto("/demo/power-demand?look=gallery");
+    await expect(page.locator(".front-example-page")).toHaveAttribute("data-theme", "gallery");
+    await expect(page.locator("article [data-story] .graph svg.gx").first()).toBeAttached();
 
     for (const path of ADDRESSES) {
       const res = await page.goto(path);

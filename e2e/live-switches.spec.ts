@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
+import { demoExhbts } from "../lib/exhbt";
 import { NEW_PAGES } from "../lib/home-switch";
 import { legalUpdatedLabel } from "../lib/legal";
 import { liveParts } from "./live-vars";
@@ -11,7 +13,7 @@ import { HOME, signUpToEditor } from "./portfolio-editor";
  * playwright.prod.config.ts). Every other spec turns a part on for its own browser.
  */
 
-test("the live site has the start, the themes, the folder, stories, tiles and the new Home on, and new graphs off", () => {
+test("the live site has the start, the themes, the folder, stories, tiles and the new Home on, and new graphs and Refresh your page off", () => {
   expect(liveParts()).toEqual({ EXHBT_START: "on", EXHBT_THEMES: "on", EXHBT_FOLDER: "on", EXHBT_STORY: "on", EXHBT_TILES: "on", EXHBT_HOME: "on" });
 });
 
@@ -31,7 +33,7 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
   };
 
   test("the health page says what is on", async ({ request }) => {
-    for (const [part, says] of Object.entries({ start: "on", themes: "on", folder: "on", story: "on", tiles: "on", home: "on", graphs: "off", portfolio: "page", editor: "page" })) {
+    for (const [part, says] of Object.entries({ start: "on", themes: "on", folder: "on", story: "on", tiles: "on", home: "on", graphs: "off", refresh: "off", opened: "off", portfolio: "page", editor: "page" })) {
       expect(await (await request.get(`/api/health?only=${part}`)).json(), part).toEqual({ [part]: says });
     }
   });
@@ -64,6 +66,34 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
     }
   });
 
+  test("every page the build made once and keeps can be made again with the live site's settings", async ({ page, request }) => {
+    // The build has no switches set, so a page can be fine there and read a cookie once a switch is on: Next then answers 500.
+    // The live site keeps no copies, so everyone who asked got that. This server would go on handing out the build's copy, so
+    // each page is made again here the way Next itself asks for it, with the build's own token.
+    const { routes, preview } = JSON.parse(readFileSync(".next/prerender-manifest.json", "utf8")) as { routes: Record<string, { initialRevalidateSeconds: number | false }>; preview: { previewModeId: string } };
+    const kept = Object.keys(routes).filter((r) => typeof routes[r]!.initialRevalidateSeconds === "number");
+    expect(kept).toEqual(expect.arrayContaining(["/demo/small-planets", "/legal/privacy"]));
+    const answers: Record<string, string> = {};
+    for (const path of kept) {
+      const res = await request.get(path, { headers: { "x-prerender-revalidate": preview.previewModeId }, maxRedirects: 0 });
+      answers[path] = `${res.status()} ${res.headers()["x-nextjs-cache"]}`;
+      // Asked for this way it is the kept page itself, whatever the new Home's switch says, and its button follows the live one.
+      if (path === "/demo/small-planets") expect(await res.text()).toMatch(/ data-demo-note[\s\S]{0,1500}? href="[^"]*\/build"[\s\S]{0,500}?>Build your exhbt</);
+    }
+    expect(answers).toEqual(Object.fromEntries(kept.map((path) => [path, "200 REVALIDATED"])));
+    // The example's kept pages are the ones from before the new Home. While it is on, the address answers with the new one, drawn for each request.
+    for (const { slug } of demoExhbts) {
+      const res = await page.goto(`/demo/${slug}?look=night2`);
+      expect([res!.status(), res!.headers()["x-nextjs-cache"]], slug).toEqual([200, undefined]);
+      await expect(page.locator(".front-example-page"), slug).toHaveAttribute("data-theme", "night2");
+      // Told as its story, with today's bars: new graphs are off.
+      await expect(page.locator("article [data-story]"), slug).toHaveCount(1);
+      await expect(page.locator("article [data-part=story] [data-chart]"), slug).toHaveCount(1);
+      await expect(page.locator("[class*='gx-']"), slug).toHaveCount(0);
+      await expect(page.locator(".front-example-bar").getByRole("link", { name: "Get your own" }), slug).toHaveAttribute("href", /\/build$/);
+    }
+  });
+
   test("a name typed on Home opens the start with it", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("textbox", { name: "Your name" }).fill("Priya Shah");
@@ -87,9 +117,16 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
   });
 
   test("the privacy and cookie pages say what the start and the folder keep and send, from the day they went on", async ({ page }) => {
-    const privacy = await words(page, "/legal/privacy");
-    for (const line of ["If you start by building your exhbt: your name, the job or industry you want", "If you start from a folder, your browser sorts its files on your device.", "you check every one before you publish", `Last updated ${legalUpdatedLabel("privacy", true)}.`]) expect(privacy).toContain(line);
-    const cookies = await words(page, "/legal/cookies");
-    for (const line of ["keeps your answers and the files you chose in this browser for up to 7 days", `Last updated ${legalUpdatedLabel("cookies", true)}.`]) expect(cookies).toContain(line);
+    test.setTimeout(240_000);
+    const said: [path: string, lines: string[]][] = [
+      ["/legal/privacy", ["If you start by building your exhbt: your name, the job or industry you want", "If you start from a folder, your browser sorts its files on your device.", "you check every one before you publish", `Last updated ${legalUpdatedLabel("privacy", true)}.`]],
+      ["/legal/cookies", ["keeps your answers and the files you chose in this browser for up to 7 days", `Last updated ${legalUpdatedLabel("cookies", true)}.`]],
+    ];
+    for (const [path, lines] of said) {
+      // These are kept too: the first to ask gets the copy the build made, and it is made again within a minute.
+      await expect.poll(() => words(page, path), { message: path, timeout: 80_000, intervals: [2_000] }).toContain(lines[0]);
+      const now = await words(page, path);
+      for (const line of lines) expect(now, path).toContain(line);
+    }
   });
 });

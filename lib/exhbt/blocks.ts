@@ -3,6 +3,9 @@ import { flowShown, FORMAT_LIMITS, FORMAT_RULES, FORMATS, formatOf, isFormat, is
 import { asChart, CHART_LIMITS, ChartSchema, chartIssues, chartTexts, isProtected, publicChart, untouchedChart, type Chart } from "./charts";
 import { GraphAskSchema, isSaid, publicRecipe, readRecipe, withoutOwn, withoutRecipe, type GraphExtras } from "../graph-recipe";
 import type { Recipe } from "../graphs/recipe";
+import { safeHref } from "./safe-href";
+
+export { safeHref };
 
 /**
  * An exhbt as stored (exhbts.blocks): the layout Rory set on 12 Nov 2026, as data, with the
@@ -70,13 +73,14 @@ export const LIMITS = {
   skills: { max: 6, wordsEach: 3, charsEach: 32 },
   flow: { min: 3, max: 6, stepWords: 8, detailWords: 6 },
   /**
-   * A project drawn as a story (decision 0053): the student's own sentence about a step, what changed the work
-   * after a step and the sentence that came from, and the last box, which becomes what was found. With `story`
-   * off the last box keeps `flow.stepWords`. The characters are far past what the words need, in any language: they stop a
+   * A project drawn as a story (decision 0053): a step, which has a line to itself and no box to fit, the student's own
+   * sentence about it, what changed the work after a step and the sentence that came from, and the last box, which becomes
+   * what was found. A draft is asked for `flow.stepWords` a step and one or two over still publish. With `story` off every
+   * box keeps `flow.stepWords`. The characters are far past what the words need, in any language: they stop a
    * page being filled with one endless word. `shortChars` is a step, its detail and the turn, `longChars` a sentence, and
    * `textChars` the line under the title and the reflection.
    */
-  story: { saidWords: 30, turnWords: 6, turnSaidWords: 30, findingWords: 14, shortChars: 160, longChars: 600, textChars: 4000 },
+  story: { stepWords: 10, saidWords: 30, turnWords: 6, turnSaidWords: 30, findingWords: 14, shortChars: 160, longChars: 600, textChars: 4000 },
   /** What a tile prints of a project (decision 0050): its result as the title, and the line under it. */
   tile: { resultWords: 6, lineWords: 10, chars: 160 },
   findings: { min: 2, max: 4 },
@@ -630,9 +634,12 @@ export const hasBody = (d: ExhbtDoc): boolean => hasWords(d.gap) || (flowShown(d
  * One sentence on what the exhbt found, for portfolio cards and the featured band: the summary
  * the person wrote, or else the first finding as plain text. Empty when there's neither.
  */
-export function exhbtSummary(d: Pick<ExhbtDoc, "summary" | "sections">): string {
+export function exhbtSummary(d: Pick<ExhbtDoc, "summary" | "sections"> & Partial<Pick<ExhbtDoc, "flow" | "story" | "flowOff">>): string {
   const own = d.summary?.trim();
   if (own) return own;
+  // A story says what was found in its last box, and "What I found" adds to that.
+  const found = d.flow && tellsStory(d) ? d.flow[findingAt(d.flow)]?.step.trim() : "";
+  if (found) return found;
   const first = findingsOf(d).find((f) => plain(f).trim());
   return first ? plain(first).trim() : "";
 }
@@ -698,17 +705,6 @@ export function wordCount(d: ExhbtDoc): number {
     ...shownSections(d).flatMap(({ s }) => sectionTexts(s)),
     d.evidence?.label ?? "",
   ].reduce((n, s) => n + words(s), 0);
-}
-
-/** Links must be https (no javascript:, data: or http:). */
-export function safeHref(href: string | undefined): string | null {
-  if (!href) return null;
-  try {
-    const u = new URL(href);
-    return u.protocol === "https:" ? u.toString() : null;
-  } catch {
-    return null;
-  }
 }
 
 export type Issue = { path: string; message: string };
@@ -833,6 +829,7 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
     const finding = story ? findingAt(doc.flow) : -1;
     doc.flow.forEach((s, i) => {
       if (i === finding) need(words(s.step) <= L.story.findingWords, `flow.${i}.step`, `Keep what you found to ${L.story.findingWords} words.`);
+      else if (story) need(words(s.step) <= L.story.stepWords, `flow.${i}.step`, `Keep each step to ${L.story.stepWords} words.`);
       else need(words(s.step) <= L.flow.stepWords, `flow.${i}.step`, `Keep each box to ${L.flow.stepWords} words.`);
       need(words(s.detail ?? "") <= L.flow.detailWords, `flow.${i}.detail`, `Keep the detail to ${L.flow.detailWords} words.`);
       if (!story) return;

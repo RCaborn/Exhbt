@@ -35,7 +35,7 @@ const ICONS: Record<ChartKind, LucideIcon> = {
 
 /** What each kind is for, under the picker. */
 const KIND_HINTS: Record<ChartKind, string> = {
-  beforeAfter: "One measure, before and after a change. Up to 3 rows.",
+  beforeAfter: `The same things measured before and after a change. Up to ${L.beforeAfter.rows.max} rows.`,
   bar: "One measure across 2 to 8 things.",
   groupedBar: "2 to 4 series side by side, in up to 6 groups.",
   stackedBar: "Parts that add up to a whole, up to 8 bars.",
@@ -206,6 +206,7 @@ function Settings({ c, p, set, at, bad }: { c: Chart; p: string; set: SetFn; at:
         <>
           {text("beforeLabel", "Before is called", c.beforeLabel)}
           {text("afterLabel", "After is called", c.afterLabel)}
+          {text("yTitle", "What the values measure", c.yTitle, "e.g. Minutes waited", { optional: true })}
           {c.protect ? <ProtectedUnit /> : unit()}
           {lower}
         </>
