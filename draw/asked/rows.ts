@@ -59,7 +59,7 @@ function rowsOf(g: Graph, all: readonly One[]): Row[] {
 }
 
 /** A share in words. One that rounds to nought is still there. */
-const percent = (v: number): string => (v > 0 && Math.round(v) < 1 ? "under 1%" : `${number(v)}%`);
+export const percent = (v: number): string => (v > 0 && Math.round(v) < 1 ? "under 1%" : `${number(v)}%`);
 
 type Plot = { rows: Placed[]; left: number; right: number; top: number; foot: number; high: number };
 /** The names of the rows, over their marks or beside them, and where the marks may start. */
@@ -286,7 +286,6 @@ export function dots(s: Scene, g: Graph): Mark[] {
   }
   s.h = s.tall ?? p.foot + 6;
   if (!e.zero && s.words) s.h = footAxis(s, x, ticks(e.lo, e.hi, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
-  if (e.zero) downLine(s, "ground", x(0), p.top, p.foot, "gx-axis");
   if (whole) together(s, g, p, x);
   limitDown(s, g, x, p, top - 2);
   noteBy(
@@ -299,6 +298,7 @@ export function dots(s: Scene, g: Graph): Mark[] {
     },
     p,
   );
+  if (e.zero) downLine(s, "ground", x(0), p.top, p.foot, "gx-axis");
   tallEnough(s);
   return out;
 }
@@ -399,7 +399,6 @@ export function pairs(s: Scene, g: Graph): Mark[] {
   }
   s.h = s.tall ?? p.foot + 6;
   if (s.words && (many || !e.zero)) s.h = footAxis(s, x, marksAlong(g, e, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
-  else if (e.zero && s.words && !limitOf(g)) downLine(s, "ground", x(0), p.top, p.foot, "gx-axis");
   limitDown(s, g, x, p, top - 2);
   noteBy(
     s,
@@ -411,6 +410,7 @@ export function pairs(s: Scene, g: Graph): Mark[] {
     },
     p,
   );
+  if (e.zero && !many && s.words && !limitOf(g)) downLine(s, "ground", x(0), p.top, p.foot, "gx-axis");
   tallEnough(s);
   return out;
 }
@@ -438,7 +438,7 @@ export function shares(s: Scene, g: Graph): Mark[] {
     out: Mark[] = [];
   for (const r of p.rows) {
     const m = r.is[0]!,
-      pct = share(g, m)!,
+      pct = Math.max(0, Math.min(100, share(g, m)!)),
       n = !g.r.set?.pct && m.of && m.of <= DASHES ? m.of : DASHES,
       on = Math.round((pct / 100) * n),
       half = Math.min(s.phone ? 11 : 14, (s.tall ? (p.foot - p.top) / p.rows.length : 60) * 0.34),
@@ -503,7 +503,9 @@ export function wholes(s: Scene, g: Graph): Mark[] {
     parts = steps(g),
     dark = darkSteps(g),
     light = parts.map((_, k) => k).filter((k) => !dark.includes(k)),
-    tone = (k: number): Shade => (dark.includes(k) ? "strong" : light.indexOf(k) % 2 ? "quiet" : "soft"),
+    // With no part picked out, a whole that is has all of its parts dark.
+    tone = (k: number, row: number): Shade =>
+      dark.includes(k) || (!dark.length && darkRows(g).includes(row)) ? "strong" : light.indexOf(k) % 2 ? "quiet" : "soft",
     top = measureNamed(s, g),
     p = listed(s, g, rows, { tail: 4, head: top, high: s.phone ? 84 : 92, up: s.phone ? 52 : 58, gap: noteGap(s, g, rows, 0) }),
     out: Mark[] = [];
@@ -513,10 +515,10 @@ export function wholes(s: Scene, g: Graph): Mark[] {
       const n = Math.max(1, Math.round(t.pct)),
         layer = t.on ? "finding" : "groups",
         d = Array.from({ length: n }, (_, i) => `M${r1(t.from + ((i + 0.5) * t.long) / n)} ${r1(r.y - half)}V${r1(r.y + half)}`).join("");
-      fine(s, layer, tone(t.k), d, Math.min(3, ((p.right - p.left) / 100) * 0.5));
+      fine(s, layer, tone(t.k, r.id), d, Math.min(3, ((p.right - p.left) / 100) * 0.5));
       s.room.hold({ x: t.from, y: r.y - half, w: t.long, h: half * 2 }, "mark");
       if (s.words) s.write(layer, t.both, t.at, r.y - half - t.size.h - 3, "start");
-      out.push({ x: t.from + t.long / 2, y: r.y, k: t.m.k, shade: tone(t.k) });
+      out.push({ x: t.from + t.long / 2, y: r.y, k: t.m.k, shade: tone(t.k, r.id) });
     }
   }
   s.h = s.tall ?? p.foot + 6;
@@ -579,7 +581,6 @@ function columns(s: Scene, g: Graph): Mark[] {
     long = wide1 - (above ? 6 : value + 16),
     out: Mark[] = [];
   for (const [c, h] of heads.entries()) s.write(darkC.includes(c) ? "finding" : "groups", h, at(c), top + head - s.size(h).h, "start");
-  for (const c of colNames.keys()) downLine(s, "ground", at(c), p.top, p.foot, "gx-axis");
   for (const r of p.rows)
     for (const m of r.is) {
       const c = turned ? m.at! : m.row;
@@ -607,6 +608,7 @@ function columns(s: Scene, g: Graph): Mark[] {
     },
     p,
   );
+  for (const c of colNames.keys()) downLine(s, "ground", at(c), p.top, p.foot, "gx-axis");
   tallEnough(s);
   return out;
 }

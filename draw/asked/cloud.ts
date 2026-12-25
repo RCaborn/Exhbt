@@ -6,7 +6,7 @@ import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
 import { decades, decadeTicks, scale, type Tick } from "../scale";
 import type { Graph, Line, Scene, Shade } from "../scene";
 import { date, dateShow } from "../text";
-import { darkRows, isLog, limitOf, marksOf, names, noteAt, noted, shade } from "./marks";
+import { darkRows, downLine, isLog, limitOf, marksOf, names, noteAt, noted, shade } from "./marks";
 import { limitSaid, roomy, spread } from "./lines";
 import { shadesNamed } from "./rows";
 
@@ -67,8 +67,7 @@ export function cloud(s: Scene, g: Graph): Mark[] {
   if (ey.lo < 0 && ey.hi > 0) s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis");
   if (ex.lo < 0 && ex.hi > 0) s.line("ground", `M${r1(x(0))} ${r1(top)}V${r1(foot)}`, "gx-axis");
   if (lim) {
-    for (const v of new Set([lim.low, lim.high]))
-      s.line("guides", lim.on === "values" ? `M${r1(left)} ${r1(y(v))}H${r1(right)}` : `M${r1(x(v))} ${r1(top)}V${r1(foot)}`, "gx-guide");
+    for (const v of new Set([lim.low, lim.high])) if (lim.on === "values") s.line("guides", `M${r1(left)} ${r1(y(v))}H${r1(right)}`, "gx-guide");
   }
   const rad = all.length > 300 ? 1.9 : all.length > 80 ? 2.6 : s.phone ? 3.6 : 4.4,
     pts = all.map((m) => ({ m, x: x(m.at!), y: y(m.v!) }));
@@ -108,6 +107,7 @@ export function cloud(s: Scene, g: Graph): Mark[] {
       });
     if (at) noteAt(s, g, { x: at.x, y: at.y, r: rad + 1 }, box, 100, s.phone ? 120 : 180);
   }
+  if (lim?.on === "across") for (const v of new Set([lim.low, lim.high])) downLine(s, "guides", x(v), top, foot, "gx-guide");
   return pts.map((p) => ({ x: p.x, y: p.y, k: p.m.k, shade: tone(p.m.row) }));
 }
 
