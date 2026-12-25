@@ -353,6 +353,14 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
     }
   }
   const bigDot = s.phone ? 4.4 : 5;
+  /** Words on a strip's own name line, straight over the dot they are about. False where other words stand there. */
+  const overhead = (layer: "finding" | "groups", text: string, bold: boolean, r: Row, p: Pane, px: number): boolean => {
+    const w = s.m(text, s.tag, bold ? "b" : "r"),
+      b = { x: Math.max(p.x0, Math.min(p.x1 - w, px - w / 2)), y: r.head - 1, w, h: s.tag * LEAD };
+    if (s.room.held.some((h) => h.kind === "label" && hit(h, { ...b, x: b.x - 10, w: b.w + 20 }))) return false;
+    s.write(layer, [{ text, ...(bold ? { weight: "b" as const } : {}) }], b.x, b.y, "start", { halo: true });
+    return true;
+  };
   for (const m of marks) {
     const r = rows.find((q) => q.S.includes(m.s));
     if (!r) continue;
@@ -365,7 +373,9 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
     const text = `${saidOf(m.s, m.s.v[m.i]!)} ${atOf(g, m.i, true)}`,
       within: Box = { x: p.x0, y: lag ? r.top - 4 : r.top - (r.head > 0 ? 2 : 0), w: p.x1 - p.x0, h: r.h + 4 };
     // Where a narrow strip has no room for when it was, how much it was still stands beside its dot.
-    for (const w of g.brief && P.length ? [saidOf(m.s, m.s.v[m.i]!)] : [text, saidOf(m.s, m.s.v[m.i]!)])
+    const ways = g.brief && P.length ? [saidOf(m.s, m.s.v[m.i]!)] : [text, saidOf(m.s, m.s.v[m.i]!)];
+    let told = false;
+    for (const w of ways)
       if (
         near(s, "finding", w, { x: px, y: py, r: bigDot + 1 }, within, {
           bold: true,
@@ -373,8 +383,12 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
           max: s.phone ? 130 : 220,
           prefer: down(m.s.way) || m.why === "min" ? [1, 1] : [1, -1],
         })
-      )
+      ) {
+        told = true;
         break;
+      }
+    // A run of fine strokes can fill its strip from side to side. The number then stands on the strip's own name line, straight over its dot.
+    if (!told) ways.some((w) => overhead("finding", w, true, r, p, px));
   }
   /* the two cut-offs of a filter */
   const cut = cutsOf(g);
@@ -410,17 +424,19 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
         const i = q.v.reduce((a: number, v, j) => (v !== null && Math.abs(v) > Math.abs(q.v[a] ?? 0) ? j : a), 0),
           at = pts.get(`${q.k}:${i}`);
         if (!at) continue;
+        const text = `${saidOf(q, q.v[i]!)} ${atOf(g, i, true)}`,
+          peak = at[1] < r.top + r.h * 0.3;
         const say1 = () =>
           near(
             s,
             "groups",
-            `${saidOf(q, q.v[i]!)} ${atOf(g, i, true)}`,
+            text,
             { x: at[0], y: at[1], r: 4 },
             { x: panes[0]!.x0, y: r.top - 6, w: panes[0]!.x1 - panes[0]!.x0, h: r.h + 8 },
             { far: 60, prefer: [1, -1] },
           );
-        // Clear of the fine strokes where there is such a place, and over them where there is none.
-        if (!say1() && q.way === "zero") {
+        // Clear of the fine strokes where there is such a place, over the strip where the dot is at its top, and over the strokes where there is neither.
+        if (!say1() && !(peak && overhead("groups", text, false, r, panes[0]!, at[0])) && q.way === "zero") {
           const all1 = [...s.room.held];
           s.room.held.splice(0, all1.length, ...all1.filter((b) => !thin.has(b)));
           say1();

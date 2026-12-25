@@ -141,13 +141,15 @@ const says = (t: string) =>
 export function wrap(typed: string, max: number, size: number, weight: Weight, m: Measure): string[] {
   // Before the lines are cut: an "m2" that opens one has lost the "per" that made it a unit.
   const text = raised(typed);
-  // "40 h" and "46 MPa" are one word: no line ends between a number and its unit.
+  // "40 h" and "46 MPa" are one word: no line ends between a number and its unit. So are "1 in 120,000" and "3 million".
   const words = text
     .trim()
     .split(/\s+/)
     .reduce<string[]>((out, w) => {
       const p = out.at(-1);
-      if (p !== undefined && /\d[\d,.]*$/.test(p) && UNIT.test(w)) out[out.length - 1] = `${p} ${w}`;
+      if (p !== undefined && /\d[\d,.]*$/.test(p) && (UNIT.test(w) || /^(?:thousand|million|billion|trillion)[,;:.)]*$/i.test(w)))
+        out[out.length - 1] = `${p} ${w}`;
+      else if (/^in$/i.test(p ?? "") && /^\d/.test(w) && /^1$/.test(out.at(-2) ?? "")) out.splice(-2, 2, `1 in ${w}`);
       else out.push(w);
       return out;
     }, []);

@@ -60,11 +60,28 @@ function coreCut(s: Scene, g: Graph, full: number): number {
   }
   return full - 2;
 }
+/** Whether every strip fits a phone at its own width with only the last one's name beside it, and the longest shares keep half the page. */
+function stairsFit(s: Scene, g: Graph, full: number): boolean {
+  const { L } = shownOf(g, full),
+    last =
+      Math.max(
+        ...L.at(-1)!
+          .name.split(/[ ]/)
+          .map((w) => s.m(w, tickSize(s), "b")),
+      ) + 6,
+    room = s.w - EDGE - 40 - 10 * (L.length - 1) - last,
+    most = L.slice(0, -1).map((q) => Math.max(q.hi, 1)),
+    all = most.reduce((a, b) => a + b, 0);
+  return L.length > 2 && most.reduce((n, v) => n + Math.max(12, (v / all) * room), 0) <= room * 1.15 && (Math.max(...most) / all) * room > s.w * 0.3;
+}
 export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
   const X = alongOf(g),
     xs = X.filter((v): v is number => v !== null),
     full = tile ? 3 : 6,
-    { L, dark, more } = shownOf(g, full - (s.phone && !tile ? coreCut(s, g, full) : 0));
+    cut = s.phone && !tile ? coreCut(s, g, full) : 0,
+    // On a phone the strips that would have gone keep their place where the names can climb like stairs over them, as they do over a pollen diagram.
+    stairs = cut > 0 && shares(g) && stairsFit(s, g, full),
+    { L, dark, more } = shownOf(g, full - (stairs ? 0 : cut));
   if (!L.length || !xs.length) {
     s.h = 1;
     return;
@@ -81,14 +98,15 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     hi = Math.max(...xs) + (Math.max(...xs) - lo) * 0.03,
     T = ticks(lo, hi, 6).filter((t) => t.v >= lo - 1e-9 && t.v <= hi + 1e-9),
     left = words ? Math.ceil(Math.max(...T.map((t) => s.m(t.text, z, "r")))) + 11 : 3,
-    gap = s.phone ? 12 : 22,
+    gap = stairs ? 10 : s.phone ? 12 : 22,
     room = s.w - EDGE - left - gap * (L.length - 1),
     // Every share is to one scale. Measures with units of their own each fill a strip as wide as the next.
     most = L.map((q) => (share ? Math.max(q.hi, 1) : 1)),
     nameW = (q: Strip) => Math.max(...q.name.split(" ").map((w) => s.m(w, z, "b"))) + 6;
   // A narrow strip takes the room of its name, and the scale is what is left for the rest.
-  const least =
-    L.reduce((n, q) => n + nameW(q), 0) < room
+  const least = stairs
+    ? L.map((q, j) => (j === L.length - 1 ? nameW(q) : dark.has(q.key) && !j ? nameW(q) : 12))
+    : L.reduce((n, q) => n + nameW(q), 0) < room
       ? L.map((q) => (words ? nameW(q) : 0))
       : L.map((q) => (words ? Math.min(nameW(q), room / L.length) : 0));
   let [thin, broad] = [0, room];
@@ -101,10 +119,21 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     wides = most.map((v, i) => Math.max(v * per, least[i]!)),
     names = L.map((q, i) =>
       words
-        ? fitRows(s, `${q.name}${!share && q.unit ? `, ${q.unit}` : ""}`, Math.max(wides[i]! + (i < L.length - 1 ? gap - 5 : 0), 40), "b", 3)
+        ? stairs && i < L.length - 1
+          ? [q.name]
+          : fitRows(s, `${q.name}${!share && q.unit ? `, ${q.unit}` : ""}`, Math.max(wides[i]! + (i < L.length - 1 ? gap - 5 : 0), 40), "b", 3)
         : [],
     ),
-    HEAD = words ? Math.max(...names.map((l) => l.length)) * z * LEAD + 10 + z * LEAD : 6,
+    starts = wides.map((_, i) => left + wides.slice(0, i).reduce((a, b) => a + b, 0) + i * gap),
+    // How far up each name stands: clear of every name to its right that it would run into.
+    lift = names.map(() => 0);
+  if (stairs)
+    for (let j = L.length - 2; j >= 0; j--) {
+      const end = starts[j]! + s.m(L[j]!.name, z, dark.has(L[j]!.key) ? "b" : "r") + 6,
+        met = L.flatMap((_, k) => (k > j && starts[k]! < end ? [lift[k]! + names[k]!.length] : []));
+      lift[j] = Math.max(0, ...met);
+    }
+  const HEAD = words ? Math.max(...names.map((l, i) => l.length + lift[i]!)) * z * LEAD + 10 + z * LEAD : 6,
     H = tall ? tall - 14 : s.phone ? 380 : 420,
     top = HEAD,
     foot = top + H,
@@ -136,8 +165,9 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
         "ground",
         l.map((text) => ({ text, size: z, weight: on ? ("b" as const) : ("r" as const) })),
         x0,
-        top - 8 - l.length * z * LEAD,
+        top - 8 - (l.length + lift[j]!) * z * LEAD,
       );
+      if (lift[j]) s.line("ground", `M${r1(x0)} ${r1(top - 6 - lift[j]! * z * LEAD)}V${r1(top - 1)}`, "gx-tick");
     }
     s.line("ground", `M${r1(x0)} ${r1(top)}V${r1(foot)}`, "gx-frame");
     const ok = q.v.flatMap((v, i) => (v === null || X[i] === null || q.out.has(i) ? [] : [i])).sort((a, b) => X[a]! - X[b]!),
