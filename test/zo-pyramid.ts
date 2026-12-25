@@ -25,6 +25,23 @@ export const years = (): Set1 => ["ages.csv", [["Notes: mid-year estimate"], ["A
 /** Millions. */
 export const nation = (): Set1 => ["nation.csv", [["age", "sex", "population"], ...T(FIVES, (a) => [a]).flatMap(([a], i) => [[a!, "Male", Math.round((1.9 - Math.max(0, i - 10) * 0.21) * 1e6 + (i % 4) * 90000)], [a!, "Female", Math.round((1.86 - Math.max(0, i - 11) * 0.2) * 1e6 + (i % 4) * 90000)]])], "# Britain's shape\n\nWomen outnumber men at 80 and over."];
 
+const B8: string[]=["0-9","10-19","20-29","30-39","40-49","50-59","60-69","70+"], F8=[120,130,180,170,150,140,110,95], M8=[126,137,150,160,149,133,98,61];
+/** Messier ones: a third answer nobody chose, ages a spreadsheet turned into dates, three dates, money, and the like. [rows, write-up, a true title] */
+export const MESSY: Record<string, [Cell[][], string, string]>={
+ unknown:[[["Age","Sex","Count"],...B8.flatMap((a,i)=>[[a,"F",F8[i]!],[a,"M",M8[i]!],[a,"Unknown",i%3]] as Cell[][])],"# Clinic\n\nPatients at a clinic.","At 70 and over there are 95 women and 61 men"],
+ desc:[[["Age (years)","Male residents","Female residents"],...B8.map((a,i)=>[a,M8[i]!,F8[i]!] as Cell[]).reverse()],"# Village\n\nResidents by age.","In their 20s there are 180 women and 150 men"],
+ census:[[["Age group","Boys 2011 Census","Girls 2011 Census"],...["Under 1","1","2","3","4","5","6","7"].map((a,i)=>[a,40+i,38+i*2] as Cell[])],"# Nursery\n\nChildren under 8 in the parish.","The largest age is 7"],
+ excel:[[["Age","Males","Females"],["0-4",50,48],["05-Sep",60,59],["Oct-14",66,61],["15-19",70,66],["20-24",50,58],["25-29",44,51],["30+",120,150]],"# Island\n\nResidents by age and sex.","At 30 and over there are 150 women and 120 men"],
+ regions:[[["Region","Age","Sex","Population"],...["North","South","East"].flatMap((r,k)=>B8.flatMap((a,i)=>[[r,a,"F",F8[i]!+k*9],[r,a,"M",M8[i]!+k*7]] as Cell[][]))],"# Three regions\n\nThe South is older.","Women outnumber men at 70 and over"],
+ yearlong:[[["Year","Age","Sex","Population"],...[1991,2021].flatMap((y,k)=>B8.flatMap((a,i)=>[[y,a,"Female",F8[i]!*10+k*i*90],[y,a,"Male",M8[i]!*10+k*i*80]] as Cell[][]))],"# Ageing town\n\nThe town's population in 1991 and 2021.","There are twice as many people aged 60 or over as in 1991"],
+ threeyears:[[["Year","Age","Sex","Population"],...[1991,2001,2021].flatMap((y,k)=>B8.flatMap((a,i)=>[[y,a,"Female",F8[i]!*10+k*i*90],[y,a,"Male",M8[i]!*10+k*i*80]] as Cell[][]))],"# Ageing town\n\nThe town's population.","Women outnumber men at 70 and over"],
+ pay:[[["Salary","Women","Men"],["Under £20,000",64,21],["£20,000 - £29,999",88,52],["£30,000 - £39,999",70,71],["£40,000 - £49,999",31,55],["£50,000 - £59,999",12,34],["£60,000 and over",5,29]],"# Pay\n\n532 staff by pay and gender.","Above £50,000 there are 63 men and 17 women"],
+ yrs:[[["Year group","Girls","Boys"],["Year 7",61,55],["Year 8",58,57],["Year 9",44,60],["Year 10",31,62],["Year 11",22,64]],"# Who plays after school\n\nPupils at after-school sport by year group.","By Year 11 there are 22 girls to 64 boys"],
+ codes:[[["id","age","sex"],...Array.from({length:120},(_,i)=>[i+1,20+(i*7)%55,1+i%2] as Cell[])],"# Members\n\nAge and sex of 120 members.","Women outnumber men"],
+ deaths:[[["Age at death","Male","Female","Total"],["0–9",12,9,21],["10–19",4,3,7],["20–29",14,22,36],["30–39",15,19,34],["40–49",22,14,36],["50–59",31,18,49],["60–69",40,29,69],["70–79",33,38,71],["80 and over",11,21,32]],"# Gravestones\n\nI read 355 gravestones in the churchyard.","More women than men died in their 20s"],
+ wealth:[[["Age","Leave","Remain"],["18-24",27,73],["25-34",38,62],["35-44",48,52],["45-54",56,44],["55-64",57,43],["65+",60,40]],"# The vote by age\n\nShare of each age group, per cent.","60% of over-65s voted Leave"],
+};
+
 /** None of these is a pyramid. */
 export const NOT: Record<string, Set1> = {
   towns: ["towns.csv", [["Town", "Women", "Men"], ...["Ash", "Bude", "Cove", "Dale", "Elm", "Ford"].map((t, i) => [t, 100 + i * 7, 90 + i * 9])], "# Six towns\n\nThere were more women than men in every town."],

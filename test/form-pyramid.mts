@@ -41,6 +41,10 @@ const TRY: Record<string, [string, 0 | 1][]> = {
 };
 for (const [k, list] of Object.entries(TRY)) { const m = await material(...CASES[k]!.set); for (const [t, ok] of list) { const g = drawn("pyramid", m, { title: t }), was = title(g); is(`${k}: "${t}" ${ok ? "stands" : "gives way"}`, (was === t) === !!ok, was); if (g && !g.recipe.misses.length) keeps(`${k}/${t}`, g, { spare: ["edit"] }); } }
 
+/* messier files: what is left out, put right or left aside is said */
+const SAID: Record<string, RegExp> = { unknown: /7 recorded as .Unknown. aren.t drawn/, excel: /05-Sep.*5\u20139/, threeyears: /Only 2021 is drawn/ }, OUT = ["regions", "codes", "wealth"];
+for (const [k, [rows1, text, t]] of Object.entries(Z.MESSY)) { const m = await material(`${k}.csv`, rows1, text); if (OUT.includes(k)) { is(`${k}: no pyramid is offered`, m.tables.every((x) => !form.offers(x, m).length)); continue; } const g = drawn("pyramid", m, { title: t }); is(`${k}: "${t}" stands`, title(g) === t, title(g)); if (g) { all[k] = g; keeps(k, g, { spare: ["edit"] }); if (SAID[k]) is(`${k}: it says what was done`, !!g.recipe.notes?.some((n) => SAID[k]!.test(n)), g.recipe.notes?.join(" ")); } }
+
 /* tables that aren't one */
 for (const [k, d] of Object.entries(Z.NOT)) { const m = await material(...d); is(`${k}: no pyramid is offered`, m.tables.every((t) => !form.offers(t, m).length), JSON.stringify(m.tables.flatMap((t) => form.offers(t, m)))); }
 /* how a step is read */
