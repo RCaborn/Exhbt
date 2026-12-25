@@ -108,7 +108,7 @@ function view(all: Checked, theme: PortfolioTheme, at: ViewName, room: Room, uni
   const own = isOwn(all.recipe.form);
   const k = own ? 1 : worded || all.recipe.form === "shares" ? unit : unit / 2;
   // Never a fraction of a pixel wider than its room, or its words would come out that much under their size.
-  const w = Math.floor(room.w * k);
+  const w = (worded ? Math.floor : Math.round)(room.w * k);
   const h = Math.round((room.h ?? room.w * PHONE) * k);
   if (!worded) {
     const l = layout(all, w, { look, height: h, words: false, id });

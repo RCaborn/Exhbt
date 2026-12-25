@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Locator, type Page, type Response } from "@playwright/test";
+import { transform } from "esbuild";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { lookOf, WIDTHS } from "../components/graphs/drawn";
 import { NEW_THEMES } from "../lib/every-theme";
@@ -323,9 +324,10 @@ test.describe("How it was done, and Could it be luck?", () => {
     await expect(bar(page)).toBeVisible();
     const come = asked.slice(before);
     expect(come.length, "a script comes, and only now").toBeGreaterThan(0);
-    // On a finished build, what a press costs: the bar, the pile and the sums, zipped as they are sent.
+    // On a finished build, what a press costs: the bar, the pile and the sums, zipped as they are sent. The tests' own build keeps
+    // every name in the code at its full length (next.config.ts), so they are shortened here first, as the live site's are.
     if (process.env.E2E_BUILT) {
-      const sizes = await Promise.all(come.map(async (r) => gzipSync(await r.body()).length));
+      const sizes = await Promise.all(come.map(async (r) => gzipSync((await transform(await r.text(), { minify: true })).code).length));
       expect(sizes.reduce((a, b) => a + b), come.map((r, i) => `${new URL(r.url()).pathname.split("/").at(-1)} ${sizes[i]}`).join(", ")).toBeLessThanOrEqual(6 * 1024);
     }
     // Both are in it, so the other button asks for nothing.

@@ -236,7 +236,7 @@ const CSS = `.graph-asks[data-open=how]{position:sticky;bottom:0;background:var(
 .graph-luck{width:100%;max-width:640px;padding:8px 0 12px;font-size:15px;line-height:1.45;font-weight:400}
 .graph-luck p{margin:0}.graph-luck b{display:block;margin:12px 0 4px;font-weight:600}
 .graph-pile{margin-top:16px;touch-action:pan-y;cursor:pointer}
-.graph-pile:focus-visible{outline:2px solid var(--g-focus);outline-offset:4px}
+.graph-pile:focus-visible{outline:2px solid var(--g-focus);outline-offset:0}
 .graph-pile svg{display:block;overflow:visible;font:400 13px var(--g-font,inherit);fill:var(--g-muted)}
 .graph-pile .graph-name{font-weight:600;font-size:15px;fill:var(--g-ink)}
 .graph-axis{stroke:var(--g-faint)}.graph-real,.graph-pile circle{fill:none;stroke:var(--g-ink);stroke-width:2}
