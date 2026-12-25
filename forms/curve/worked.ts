@@ -20,9 +20,12 @@ export function sayUnit(u: string | undefined): string | undefined {
 /** A column's heading as a reader knows it, with its unit apart: "pct_private_rent" is Private rent in %. */
 const HEAD = new WeakMap<object, { name: string; unit?: string }>();
 export function heading(c: Col, m: Material): { name: string; unit?: string } { const had = HEAD.get(c); if (had) return had; const h = headingOf(c, m); HEAD.set(c, h); return h; }
+const headingName = (n: string, m: Material): string => (/^[kK]['\u2032]?$/.test(n) && /\brate constants?\b/i.test(m.wrote ?? m.text) ? `Rate constant ${n.toLowerCase()}` : cap(n));
 function headingOf(c: Col, m: Material): { name: string; unit?: string } {
   const raw = c.name.trim(), split = /^(.*?)\s*[/(\[]\s*([^()\[\]]+?)\s*[)\]]?\s*$/.exec(raw), unitish = (u: string) => /^(?:\u00b0?[CFK]|%|10\s?\^|[\u00b5mknM]?[A-Za-z]{1,3}(?:[\s/.^\u207b\u00b9-]|$)|counts?)/.test(u) && u.length < 16; let name = raw, unit = c.unit ?? undefined;
   if (split && split[1] && unitish(split[2]!)) { name = split[1]; unit = unit ?? split[2]; } else name = plainName(raw);
+  // "k × 10³ / M⁻¹ s⁻¹" heads readings that are thousandths: 30.1 there is 30.1 ×10⁻³.
+  const tens = /^(.+?)\s*[\u00d7x]\s*10\s?(?:\^\s?)?([\u00b2\u00b3\u2074-\u2079]|[2-9])$/.exec(name); if (tens) return { name: headingName(tens[1]!, m), unit: `\u00d710\u207b${/\d/.test(tens[2]!) ? "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"[Number(tens[2])] : tens[2]}${unit ? ` ${unit}` : ""}` };
   name = name.replace(/_/g, " ").replace(/^Q\d+\s+/i, "").trim(); const pct = /^(?:pct|percent(?:age)?|perc)\s+(?:of\s+)?(.+)$|^(.+?)\s+(?:pct|percent)$/i.exec(name); if (pct) { name = (pct[1] ?? pct[2])!; unit = "%"; }
   const mins = /^(mins?|hrs?|hours|minutes|secs?|seconds)\s+(.+)$/i.exec(name); if (mins) name = `${{ m: "Minutes", h: "Hours", s: "Seconds" }[mins[1]![0]!.toLowerCase()]} on ${mins[2]}`; if (unit === undefined) { const tail = /^(.+?)\s(k?g ha|t ha|mOD per min|pts|[\u00b5m]?[MgLl]|[mck]m)$/.exec(name); if (tail) { name = tail[1]!; unit = { "kg ha": "kg/ha", "t ha": "t/ha", pts: "points" }[tail[2]!] ?? tail[2]; } }
   // The same steps under a fuller heading in the write-up's own table: "N rate (kg/ha)" for "N".

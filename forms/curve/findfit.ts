@@ -34,11 +34,12 @@ export function readsOf(f: Family, c: Curve): Read[] {
 export const MAIN = new Set(["per", "half", "k", "tau", "n", "ea", "at", "top", "km", "mid", "tau", "cut", "design", "r"]);
 
 /** How much work a search may take, counted in readings gone through and never in seconds, so that a busy machine finds what an idle one does. */
-const DONE = new WeakMap<object, Found[]>(), MOST = 60_000, WORK: Partial<Record<Family, number>> = { sat: 60, sig: 200, rise: 60, exp: 25, power: 25 };
+const DONE = new WeakMap<object, Found[]>(), MOST = 40_000, WORK: Partial<Record<Family, number>> = { sat: 60, sig: 200, rise: 60, exp: 25, power: 25 };
 export function fittedIn(m: Material): Found[] {
   const key = m.sentences; if (DONE.has(key)) return DONE.get(key)!; const text = m.wrote ?? m.text, fams = spokenOf(text), out: Found[] = []; DONE.set(key, out); if (!fams.length) return out; const says = saysOf(m); let work = 0;
   for (const t of m.tables) {
-    if (t.made || t.n < 4 || t.n > 6000 || work > MOST) continue; const Y0 = yards(t, m), items = new Set(Y0.filter((y) => y.ends).flatMap((y) => y.of)), Y = Y0.filter((y) => y.of.length > 1 || !items.has(y.of[0]!)), few = t.cols.length <= 6, told1 = (c: Col) => few || mentioned(c, m), xs = t.cols.filter((c) => !c.made && !!c.num && c.type !== "date" && !items.has(c) && told1(c) && new Set([...c.num].filter((v) => !Number.isNaN(v))).size >= 4), gone = leftOut(t, m, says), all = Array.from({ length: t.n }, (_, i) => i), by = t.cols.filter((c) => !c.made && !items.has(c) && told1(c) && !!c.levels && c.levels.length >= 2 && c.levels.length <= 6 && c.type === "group"); let tries = 0; const got: Found[] = [];
+    work = 0; // each table has its own share, so a long one can't use up a short one's
+    if (t.made || t.n < 4 || t.n > 6000) continue; const Y0 = yards(t, m), items = new Set(Y0.filter((y) => y.ends).flatMap((y) => y.of)), Y = Y0.filter((y) => y.of.length > 1 || !items.has(y.of[0]!)), few = t.cols.length <= 6, told1 = (c: Col) => few || mentioned(c, m), xs = t.cols.filter((c) => !c.made && !!c.num && c.type !== "date" && !items.has(c) && told1(c) && new Set([...c.num].filter((v) => !Number.isNaN(v))).size >= 4), gone = leftOut(t, m, says), all = Array.from({ length: t.n }, (_, i) => i), by = t.cols.filter((c) => !c.made && !items.has(c) && told1(c) && !!c.levels && c.levels.length >= 2 && c.levels.length <= 6 && c.type === "group"); let tries = 0; const got: Found[] = [];
     const outs = [new Map(gone.map((q) => [q.row, q.why])), ...(gone.length ? [new Map<number, string>()] : [])];
     /** A set of readings fitted every way, and what of it the write-up says. */
     const attempt = (fam: Family, x: Col, y: Yard, dots: Dot[], names: string[], byCol?: string): void => {
