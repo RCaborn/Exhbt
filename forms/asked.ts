@@ -1,6 +1,22 @@
 import { cloud, dates } from "../draw/asked/cloud";
 import { lines } from "../draw/asked/lines";
-import { along, darkSteps, how, marksOf, names, place, pooled, said, shapeOf, share, show, stepValues, unitOf, type One } from "../draw/asked/marks";
+import {
+  along,
+  darkSteps,
+  how,
+  limitOf,
+  marksOf,
+  names,
+  place,
+  pooled,
+  said,
+  shapeOf,
+  share,
+  show,
+  stepValues,
+  unitOf,
+  type One,
+} from "../draw/asked/marks";
 import { dots, pairs, shares, wholes } from "../draw/asked/rows";
 import { date, dateShow } from "../draw/text";
 import { answers, low, number, plural, set } from "./kit";
@@ -50,7 +66,8 @@ export const asked: Form = {
       dp = set(g, "dp", 0),
       unit = unitOf(g),
       real = all.filter((m) => m.v !== null),
-      out: Vouched[] = [];
+      out: Vouched[] = [],
+      ends: [number, number][] = [];
     if (shape === "dates") return [];
     for (const m of real) {
       const says = `${calledBy(g, m)} ${low(g.name("v"))}`;
@@ -83,6 +100,7 @@ export const asked: Form = {
         const l = along(g, real, row),
           [a, b] = [l[0]?.v, l.at(-1)?.v];
         if (l.length < 2 || a === undefined || b === undefined || a === null || b === null) continue;
+        ends.push([a, b]);
         out.push({
           key: `gap:${name}`,
           value: Math.abs(b - a),
@@ -95,6 +113,17 @@ export const asked: Form = {
           out.push({ key: `times:${name}`, value: Math.max(a, b) / Math.min(a, b), dp: 1, says: `${name} times` });
         }
       }
+    const lim = limitOf(g),
+      beyond = lim?.on === "values" ? real.filter((m) => m.v! > lim.high).length : 0;
+    // "Three of four were quicker", "five of the ten got past it".
+    for (const [key, n, says] of [
+      ["up", ends.filter(([a, b]) => b > a).length, "higher more up rose"],
+      ["down", ends.filter(([a, b]) => b < a).length, "lower fewer less quicker down fell"],
+    ] as const)
+      if (n && shape !== "lines") out.push({ key, value: n, dp: 0, says: `${says} ${one(g)}`, of: ends.length });
+    if (beyond) out.push({ key: "past", value: beyond, dp: 0, says: `past over above ${lim!.name}`, of: real.length });
+    if (beyond && beyond < real.length)
+      out.push({ key: "short", value: real.length - beyond, dp: 0, says: `under below ${lim!.name}`, of: real.length });
     return out;
   },
   draw,
@@ -107,11 +136,14 @@ export const asked: Form = {
       return shape === "lines"
         ? `Lines are ${how(g)}s, faint dots the single readings`
         : `Large marks are ${how(g)}s, faint dots the single readings`;
-    if (shape === "lines") return names(g).length > 1 ? `Each line is one ${n}` : "One dot for each step along the bottom";
+    // What the plan calls one may be the line or the dot on it: a "flow rate" along a scale of flow rates is the dot.
+    if (shape === "lines") return names(g).length < 2 || akin(n, g.name("at")) ? `Each dot is one ${n}` : `Each line is one ${n}`;
     if (shape === "pairs") return `Each line is one ${n}`;
     if (shape === "sides") return `Each row is one ${n}`;
     if (shape === "shares")
-      return marksOf(g).every((m) => !set(g, "pct", false) && !!m.of && m.of <= 100) ? `Each thin line is one ${n}` : "Each thin line is 1%";
+      return marksOf(g).every((m) => !set(g, "pct", false) && !!m.of && m.of <= 100)
+        ? "Thin lines are everything counted, coloured ones the share"
+        : "Each thin line is 1%";
     if (shape === "whole") return whole1(g) ? "Each row is one part of the whole" : "Each thin line is 1%";
     return `Each dot is one ${n}`;
   },
@@ -203,6 +235,11 @@ export const asked: Form = {
     return n.split(/\s+/).length < 9 ? `${n} was the highest` : `The highest was ${said(g, top)}`;
   },
   means: () => [],
+};
+/** Whether two names share a word: "step size" and "Step size h". */
+const akin = (a: string, b: string): boolean => {
+  const words = (t: string) => (low(t).match(/\p{L}{3,}/gu) ?? []).map((w) => w.toLowerCase().replace(/s$/, ""));
+  return words(a).some((w) => words(b).includes(w));
 };
 /** A number with all there is to say of it: "46 of 52, 88%". */
 function sayAll(g: Graph, m: One): string {

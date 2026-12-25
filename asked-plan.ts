@@ -38,6 +38,8 @@ export const isCant = (q: object): q is Cant => "cant" in q;
 export const bare = (s: string): string =>
   s
     .toLowerCase()
+    // "Oct" and "October" are one month.
+    .replace(/\b(jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)(?:t|uary|ruary|ch|il|e|y|ust|tember|ober|ember)\b/g, "$1")
     .replace(/[^\p{L}\p{N}%.+-]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();

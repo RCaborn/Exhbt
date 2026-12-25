@@ -210,7 +210,11 @@ function levelsOf(c: Col, rows: readonly number[], said: readonly string[]): { n
     score = (names: string[]) =>
       said.filter((s) => s && names.some((n) => bare(n) === bare(s))).length * 10 + said.filter((s) => s && meant(names, s) >= 0).length,
     best = ways.reduce((a, w) => (score(w) > score(a) ? w : a)),
+    // Where all but one of the plan's names and of the file's have found each other, the two left over are one: "Newspaper site" is the file's "Legacy".
+    lost = said.slice(0, -2).filter((s) => s && meant(best, s) < 0),
+    free = best.filter((n) => !said.slice(0, -2).some((s) => s && best[meant(best, s)] === n)),
     names = best.map((n) => {
+      if (lost.length === 1 && free.length === 1 && free[0] === n && best.length > 1 && said.length - 2 === best.length) return squash(lost[0]!);
       // "Low anchor (9)" in the plan is the file's "low": the longer name says more.
       const full = said.slice(0, -2).filter((s) => bare(s).length > bare(n).length && meant(best, s) === best.indexOf(n));
       return full.length === 1 ? squash(full[0]!) : n;

@@ -244,6 +244,10 @@ const NAMES: Record<string, Record<string, Line>> = {
     gap: "{0}, how far apart its two ends are",
     pct: "{0}, change from first to last in percent",
     times: "{0}, how many times the smaller end the larger is",
+    up: "How many went up from the first number to the second",
+    down: "How many went down from the first number to the second",
+    past: "How many are past the limit",
+    short: "How many are short of the limit",
   },
   ranges: {
     est: (g, v) => `${rest(v)}, ${low(g.name("est")).replace(/, with range$/, "")}`,

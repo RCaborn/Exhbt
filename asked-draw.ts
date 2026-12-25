@@ -9,8 +9,9 @@ import { number } from "./draw/text";
 import { asked as form } from "./forms/asked";
 import { read } from "./forms";
 import { callings, Ties } from "./forms/kit";
+import type { Vouched } from "./forms/types";
 import { PLOT_LIMITS } from "./limits";
-import { measured } from "./measure";
+import { afterNumber, measured } from "./measure";
 import { esc, isUnit, squash } from "./num";
 import { type Paper, paperOf } from "./paper";
 import type { Material } from "./read-all";
@@ -26,12 +27,16 @@ export function askedPaper(m: Material | Settled): string {
 }
 
 /** The graph a plan asks for, or one plain line on why it can't be drawn. `differs` lists the numbers of the finding that the picture's own don't bear out. */
-export function askedOf(m: Material | Settled, paper: Paper, p: AskedPlan): { g: Checked; differs: string[] } | Cant {
+export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g: Checked; differs: string[] } | Cant {
+  // "Before (%)" and "After (%)" over a measure in % say their unit twice.
+  const p = { ...p0, across: p0.across.map((a) => a.replace(/\s*\((?:%|[^\d\s()]{1,3})\)$/, "")) };
   if (p.kind === "none") return { cant: "The plan says that no number proves the finding." };
   const text = ("wrote" in m ? m.wrote : undefined) ?? m.text,
     copied = p.rows.some((r) => r.values.some((v) => squash(v))) || !p.file.table,
     n = copied ? fromRows(p, paper) : fromFile(p, paper);
   if (isCant(n)) return n;
+  n.names = n.names.map(capital);
+  if (n.at?.steps) n.at.steps = n.at.steps.map(capital);
   const few = tooFew(p.kind, n);
   if (few) return { cant: few };
   const lim = limitIn(p, n, text, paper);
@@ -45,7 +50,14 @@ export function askedOf(m: Material | Settled, paper: Paper, p: AskedPlan): { g:
     sides = n.at?.steps ?? [],
     darkAt = [...new Set(p.strong.map((s) => meant(sides, s)).filter((k) => k >= 0))],
     dark = first(n.names, strong, p.title),
-    parts = p.kind === "whole" ? darkAt : first(sides, darkAt, p.title);
+    // Along a scale the places the finding names are numbers, days or months: "October".
+    spots =
+      n.at && !n.at.steps && p.kind === "lines" ? (n.at.said ?? [...new Set(n.at.v)].filter((v) => v !== null).map((v) => number(v, n.at!.dp))) : [],
+    along =
+      p.kind === "lines"
+        ? p.strong.map((q) => (spots.length ? spots : sides)[meant(spots.length ? spots : sides, q)]).filter((q): q is string => !!q)
+        : [],
+    parts = p.kind === "whole" ? darkAt : p.kind === "lines" ? [] : first(sides, darkAt, p.title);
   const set: NonNullable<Recipe["set"]> = {
     shape: p.kind as Shape,
     dp,
@@ -55,7 +67,7 @@ export function askedOf(m: Material | Settled, paper: Paper, p: AskedPlan): { g:
     ...(n.pct ? { pct: true } : {}),
     ...(/^log/.test(p.scale) ? { log: p.scale } : {}),
     ...(n.at?.said ? { stepsSaid: n.at.said } : {}),
-    ...(parts.length ? { darkAt: parts.map((k) => sides[k]!) } : {}),
+    ...(parts.length ? { darkAt: parts.map((k) => sides[k]!) } : along.length ? { darkAt: along } : {}),
     ...(lim ? { low: lim.low, high: lim.high, limit: squash(p.limit.name), limitOn: lim.on } : {}),
     ...(p.kind === "cloud" && FITS.test(text) ? { fit: true } : {}),
   };
@@ -66,7 +78,7 @@ export function askedOf(m: Material | Settled, paper: Paper, p: AskedPlan): { g:
     names = {
       v: capital(cloud ? p.across[1] || n.called?.v || p.measure : p.measure),
       at: capital(p.acrossName || (cloud ? p.across[0] || n.called?.at : n.called?.at) || ""),
-      row: squash(p.oneIs),
+      row: squash(p.oneIs).replace(/^(?:one|an?|each|every)\s+(?=\S)/i, ""),
     };
   const base: Recipe = {
     v: 1,
@@ -99,7 +111,7 @@ export function askedOf(m: Material | Settled, paper: Paper, p: AskedPlan): { g:
   if (!p.title.trim()) return { cant: "The plan has no title." };
   if (words > PLOT_LIMITS.titleMost) return { cant: `The title has ${words} words, and ${PLOT_LIMITS.titleWords} is the most.` };
   const ties = new Ties(
-      form.facts(read({ recipe: { ...base, title: p.title }, data })),
+      bearing(form.facts(read({ recipe: { ...base, title: p.title }, data })), `${p.title}. ${p.note.text}`, text),
       `${text}\n${Object.values(names).join(". ")}\n${cardsText(paper)}`,
       "T1",
       callings(data),
@@ -107,13 +119,13 @@ export function askedOf(m: Material | Settled, paper: Paper, p: AskedPlan): { g:
     title = ties.tie(squash(p.title));
   if (title.loose.length) return { cant: `The title says ${listed(title.loose)}, which is nowhere in the picture or the write-up.` };
   const note = set.noteText ? ties.tie(String(set.noteText)) : null,
-    tested = p.tested ? new Ties([], text).tie(p.tested) : null;
+    tested = squash(p.tested) && p.tested.trim().split(/\s+/).length <= PLOT_LIMITS.testedWords ? unproven(p.tested, n, text, paper) : true;
   delete set.noteText;
   const recipe: Recipe = {
     ...base,
     title: title.words,
     ...(note && !note.loose.length ? { note: note.words } : {}),
-    ...(tested && !tested.loose.length && p.tested.split(/\s+/).length <= PLOT_LIMITS.testedWords ? { tested: squash(p.tested) } : {}),
+    ...(squash(p.tested) && !tested ? { tested: squash(p.tested) } : {}),
     facts: ties.facts.slice(0, PLOT_LIMITS.facts),
     stated: ties.stated,
   };
@@ -123,10 +135,34 @@ export function askedOf(m: Material | Settled, paper: Paper, p: AskedPlan): { g:
   return { g, differs: copied ? [] : differing(p, g, unit) };
 }
 
+/** The picture's numbers that words may be tied to. "Below 1" beside a value of 1.12 is the 1 the write-up speaks of, and not that value rounded. */
+function bearing(facts: Vouched[], words: string, text: string): Vouched[] {
+  const there = written(text),
+    whole = written(words).filter((w) => w.dp === 0 && there.some((t) => t.v === w.v && t.dp === 0));
+  return facts.filter((f) => !whole.some((w) => Math.abs(f.value - w.v) > 0.03 * Math.abs(w.v) && Math.abs(f.value - w.v) <= 0.5));
+}
+/** Whether the line on how much was measured holds a number that nobody can show: neither the write-up's, nor one code can count in the tables and the picture, nor two others of the line added up. */
+function unproven(line: string, n: Numbers, text: string, paper: Paper): boolean {
+  const lost = new Set(new Ties([], text).tie(line).loose.map((t) => written(t)[0]?.v ?? NaN)),
+    all = written(line).map((w) => w.v),
+    known = all.filter((v) => !lost.has(v)),
+    sum = (l: readonly (number | null)[]) => l.reduce<number>((a, v) => a + (v ?? 0), 0),
+    counts = new Set([
+      ...paper.m.tables.map((t) => t.n),
+      ...paper.grids.map((g) => g.n),
+      n.names.length,
+      n.v.filter((v) => v !== null).length,
+      new Set(n.at?.v ?? []).size,
+      ...(n.of ? [sum(n.of)] : []),
+      ...known.flatMap((a, i) => known.slice(i + 1).map((b) => a + b)),
+    ]);
+  return [...lost].some((v) => !counts.has(v));
+}
+
 /** A straight line is drawn where the write-up speaks of one. */
 const FITS =
   /\b(?:(?:best|straight|fitted|regression|trend)[\s-]*(?:fit(?:ting)?\s*)?line|line of best fit|linear (?:fit|regression|model)|regression|least squares|gradient|slope|trend ?line)\b/i;
-const capital = (t: string): string => squash(t).replace(/^[a-z](?=[a-z]+(?:[\s,]|$))/, (c) => c.toUpperCase());
+const capital = (t: string): string => squash(t).replace(/^[a-z](?=[a-z]+(?:[\s,-]|$))/, (c) => c.toUpperCase());
 const cardsText = (paper: Paper): string =>
   paper.grids
     .map((g) =>
@@ -157,7 +193,9 @@ function shortUnit(measure: string, column?: string): string | undefined {
       .split(/[,(]\s*/)
       .map((t) => t.replace(/\).*$/, "").trim())
       .find((t) => isUnit(t)),
-    u = measured(measure).unit ?? inside ?? (column && new RegExp(`(?<!\\w)${esc(column)}(?!\\w)`).test(measure) ? column : undefined);
+    m = measured(measure),
+    // Beside a scale in "mg per 100 g" a number stands bare: "8.6 mg" would be half the unit.
+    u = m.unit ? afterNumber(m) : (inside ?? (column && new RegExp(`(?<!\\w)${esc(column)}(?!\\w)`).test(measure) ? column : undefined));
   return u && (/^[%£$€°]/.test(u) || (u.length <= 5 && !/^(?:times|out|per|n|no|mean|number|count|score)$/i.test(u))) ? u : undefined;
 }
 /** Names that are steps, ages or amounts, already going one way. */
@@ -265,15 +303,19 @@ function limitIn(p: AskedPlan, n: Numbers, text: string, paper: Paper): { low: n
 function noteAt(p: AskedPlan, n: Numbers): NonNullable<Recipe["set"]> {
   const { text, on, at } = p.note;
   if (!squash(text) || squash(text).split(" ").length > PLOT_LIMITS.noteWords + 2) return {};
-  let row = n.names.length === 1 && !squash(on) ? 0 : meant(n.names, on),
+  let row = n.names.length === 1 ? 0 : meant(n.names, on),
     place: number | undefined;
   const steps = n.at?.steps,
-    said = cellNumbers(at)[0]?.v ?? written(at)[0]?.v;
+    // "FY2025" stands at 2025 along the bottom.
+    named = n.at?.said ? [...new Set(n.at.v)].filter((v): v is number => v !== null).sort((a, b) => a - b)[meant(n.at.said, at)] : undefined,
+    said = named ?? cellNumbers(at)[0]?.v ?? written(at)[0]?.v;
   // The note may be on one of the places or sides, and not on a row.
   if (row < 0 && steps && meant(steps, on) >= 0) {
     place = meant(steps, on);
     if (n.names.length === 1) row = 0;
   }
+  // On a part of several wholes, the number says which of them.
+  if (row < 0 && place !== undefined && said !== undefined) row = n.row[n.v.findIndex((v, i) => v === said && n.at!.v[i] === place)] ?? -1;
   if (row < 0) return {};
   if (place === undefined && n.at) {
     const step = steps ? meant(steps, at) : -1;
@@ -286,7 +328,8 @@ function noteAt(p: AskedPlan, n: Numbers): NonNullable<Recipe["set"]> {
     told = [...written(text).map((w) => w.v), ...(said === undefined || said === place ? [] : [said])],
     reading = n.how ? mine.find((i) => told.some((v) => Math.abs(v - n.v[i]!) < 1e-9)) : undefined,
     mark = reading ?? (place === undefined && said !== undefined ? mine.find((i) => Math.abs(n.v[i]! - said) < 1e-9) : undefined);
-  if (reading === undefined && mark === undefined && place === undefined && p.kind === "lines") return {};
+  // A line and a cloud have many marks for one name, and the note is about one of them.
+  if (reading === undefined && mark === undefined && place === undefined && mine.length > 1 && ["lines", "cloud"].includes(p.kind)) return {};
   if (!mine.length) return {};
   const where = place ?? (mark === undefined ? undefined : (n.at?.v[mark] ?? undefined));
   return {
@@ -302,7 +345,9 @@ function differing(p: AskedPlan, g: Checked, unit: string | undefined): string[]
   const G = read(g),
     pct = p.kind === "shares",
     V = marksOf(G).flatMap((m) => (m.v === null ? [] : pct ? [share(G, m) ?? NaN, m.v] : [m.v])),
-    want = written(p.finding).filter((w: Written) => (pct ? w.unit === "%" : unit ? w.unit === unit : w.dp > 0));
+    want = written(p.finding).filter(
+      (w: Written) => !callings(g.data).some((t) => t.includes(w.text)) && (pct ? w.unit === "%" : unit ? w.unit === unit : w.dp > 0),
+    );
   if (!want.length || want.some((w) => V.some((v) => Math.abs(v - w.v) <= 0.5 * 10 ** -w.dp + 1e-9))) return [];
   return want.map((w) => w.text);
 }

@@ -6,7 +6,7 @@ import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
 import { decades, decadeTicks, scale, type Tick } from "../scale";
 import type { Graph, Line, Scene } from "../scene";
 import { date, dateShow } from "../text";
-import { darkRows, isLog, limitOf, marksOf, names, noted, shade } from "./marks";
+import { darkRows, isLog, limitOf, marksOf, names, noteAt, noted, shade } from "./marks";
 import { limitSaid, roomy, spread } from "./lines";
 
 /** Two measures for each thing, every one a dot, both scales named. The straight line is there only where the write-up fits one, and is fitted to the dots on show. */
@@ -25,7 +25,10 @@ export function cloud(s: Scene, g: Graph): Mark[] {
       }
       return roomy(lo > 0 && lo < hi * 0.3 ? 0 : lo, hi === lo ? lo + 1 : hi, n);
     },
-    ey = ends(Y, lim?.on === "values" ? [lim.low, lim.high] : [], s.phone ? 4 : 5, isLog(g)),
+    L = g.r.set?.fit ? fitLine(X, Y) : null,
+    // The scale holds the whole of the fitted line too.
+    fitted = L ? [Math.min(...X), Math.max(...X)].map((v) => L.start + L.slope * v) : [],
+    ey = ends([...Y, ...fitted], lim?.on === "values" ? [lim.low, lim.high] : [], s.phone ? 4 : 5, isLog(g)),
     ex = ends(X, lim?.on === "across" ? [lim.low, lim.high] : [], s.phone ? 4 : 7, isLog(g, true)),
     left = leftRoom(s, ey.ticks),
     right = s.w - 14,
@@ -60,15 +63,10 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     );
   }
   for (const p of pts) s.room.dot(p.x, p.y);
-  if (g.r.set?.fit) {
-    const L = fitLine(X, Y);
-    if (L) {
-      const a = Math.min(...X),
-        b = Math.max(...X),
-        d = [a, b].map((v) => [x(v), y(L.start + L.slope * v)] as const);
-      fine(s, "finding", "ink", `M${r1(d[0]![0])} ${r1(d[0]![1])}L${r1(d[1]![0])} ${r1(d[1]![1])}`, 1.7);
-      s.room.line(d[0]!, d[1]!, 2, true);
-    }
+  if (L) {
+    const [a, b] = [Math.min(...X), Math.max(...X)].map((v, i) => [x(v), y(fitted[i]!)] as const);
+    fine(s, "finding", "ink", `M${r1(a![0])} ${r1(a![1])}L${r1(b![0])} ${r1(b![1])}`, 1.7);
+    s.room.line(a!, b!, 2, true);
   }
   if (lim && s.words)
     near(s, "guides", limitSaid(g), lim.on === "values" ? { x: right - 40, y: y(lim.high), r: 2 } : { x: x(lim.high), y: top + 10, r: 2 }, box, {
@@ -89,7 +87,7 @@ export function cloud(s: Scene, g: Graph): Mark[] {
         far: 34,
         max: s.phone ? 110 : 160,
       });
-    if (at) near(s, "finding", g.words(g.r.note), { x: at.x, y: at.y, r: rad + 1 }, box, { far: 100, max: s.phone ? 120 : 180 });
+    if (at) noteAt(s, g, { x: at.x, y: at.y, r: rad + 1 }, box, 100, s.phone ? 120 : 180);
   }
   return pts.map((p) => ({ x: p.x, y: p.y, k: p.m.k, shade: tone(p.m.row) }));
 }

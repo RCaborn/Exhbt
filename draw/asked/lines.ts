@@ -5,7 +5,7 @@ import { dateTicks, decades, decadeTicks, nice, ownEnds, scale, ticks, type Scal
 import type { Graph, Line, Scene } from "../scene";
 import { dateShow } from "../text";
 import type { Mark } from "../../forms/types";
-import { along, darkRows, faint, isLog, limitOf, marksOf, names, noted, place, plain, pooled, said, shade, stepValues, type One } from "./marks";
+import { along, darkRows, faint, isLog, limitOf, marksOf, names, noteAt, noted, place, plain, pooled, said, stepValues, type One } from "./marks";
 
 /**
  * One line for each thing compared, along a scale. Straight between its readings and broken at a blank, with its name and its last number at its end. The
@@ -59,7 +59,8 @@ export const CHANGED =
 export function lines(s: Scene, g: Graph): Mark[] {
   const all = marksOf(g),
     list = names(g),
-    dark = darkRows(g),
+    // One line by itself is what the finding is about.
+    dark = list.length === 1 ? [0] : darkRows(g),
     readings = pooled(g) ? g.val("v").flatMap((v, i) => (v === null ? [] : [{ i, v }])) : [],
     side = sideScale(g, [...all.flatMap((m) => (m.v === null ? [] : [m.v])), ...readings.map((q) => q.v)], s.phone ? 4 : 5),
     left = leftRoom(s, side.ticks);
@@ -101,13 +102,13 @@ export function lines(s: Scene, g: Graph): Mark[] {
   /* The limit first, so that the lines lie over it. */
   const lim = limitOf(g);
   if (lim) {
+    if (lim.on === "values" && lim.low !== lim.high) hatch(s, left, right, y(lim.high), y(lim.low));
     const at = lim.on === "values" ? [y(lim.low), y(lim.high)] : [x(lim.low), x(lim.high)];
     for (const p of new Set(at)) {
       s.line("guides", lim.on === "values" ? `M${r1(left)} ${r1(p)}H${r1(right)}` : `M${r1(p)} ${r1(top)}V${r1(foot)}`, "gx-guide");
       if (lim.on === "values") s.room.line([left, p], [right, p], 1, true);
       else s.room.line([p, top], [p, foot], 1, true);
     }
-    if (at[0] !== at[1] && lim.on === "values") hatch(s, left, right, at[1]!, at[0]!);
   }
 
   const X = g.val("at"),
@@ -116,7 +117,7 @@ export function lines(s: Scene, g: Graph): Mark[] {
   for (const [k] of list.entries())
     faint(
       s,
-      shade(g, k),
+      dark.includes(k) ? "strong" : "soft",
       readings.filter((q) => (of[q.i] ?? 0) === k && X[q.i] !== null).map((q): [number, number] => [x(X[q.i]!), y(q.v)]),
       r0,
     );
@@ -125,7 +126,7 @@ export function lines(s: Scene, g: Graph): Mark[] {
   const pts: At[] = [];
   for (const k of [...list.keys()].sort((a, b) => Number(dark.includes(a)) - Number(dark.includes(b)))) {
     const own = along(g, all, k),
-      tone = shade(g, k),
+      tone = dark.includes(k) ? "strong" : "soft",
       layer = tone === "strong" ? "finding" : "groups",
       at = own.map((m) => (m.v === null ? null : ({ m, x: x(m.at!), y: y(m.v) } as At))),
       d = at.map((p, i) => (p ? `${at[i - 1] ? "L" : "M"}${r1(p.x)} ${r1(p.y)}` : "")).join(""),
@@ -162,7 +163,14 @@ export function lines(s: Scene, g: Graph): Mark[] {
 
   /* What the line starts at, for the dark ones, where there is a clear place for it. */
   const box = { x: left + 2, y: top - 4, w: right - left - 4, h: foot - top + 2 };
-  for (const k of !CHANGED.test(titleOf(g)) ? [] : dark.length ? dark : list.length === 1 ? [0] : []) {
+  /* And the places along the bottom that the finding is about: October's peak and December's low. */
+  const told = (g.r.set?.darkAt as string[] | undefined) ?? [];
+  for (const p of pts)
+    if ((list.length === 1 || dark.includes(p.m.row)) && told.includes(place(g, p.m.at)) && last[p.m.row]?.at !== p.m.at) {
+      const by = pts.filter((q) => q.m.row === p.m.row && Math.abs(q.x - p.x) > 0.1).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+      near(s, "finding", said(g, p.m), { ...p, r: 4 }, box, { bold: true, far: 14, prefer: [0, by && by.y < p.y ? 1 : -1] });
+    }
+  for (const k of told.length || !CHANGED.test(titleOf(g)) ? [] : dark.length ? dark : list.length === 1 ? [0] : []) {
     const own = pts.filter((p) => p.m.row === k);
     if (own.length < 2) continue;
     const up = own[1]!.y < own[0]!.y;
@@ -172,9 +180,9 @@ export function lines(s: Scene, g: Graph): Mark[] {
   const n = noted(g, all);
   if (n && s.words) {
     const at = n.reading !== undefined ? { x: x(X[n.reading]!), y: y(g.val("v")[n.reading]!) } : { x: x(n.m.at!), y: y(n.m.v!) };
-    near(s, "finding", g.words(g.r.note), { ...at, r: 5 }, box, { far: 110, max: s.phone ? 120 : 170 });
+    noteAt(s, g, { ...at, r: 5 }, box, 110, s.phone ? 120 : 170);
   }
-  return pts.map((p) => ({ x: p.x, y: p.y, k: p.m.k, shade: shade(g, p.m.row) }));
+  return pts.map((p) => ({ x: p.x, y: p.y, k: p.m.k, shade: dark.includes(p.m.row) ? "strong" : "soft" }));
 }
 
 /** A band between two limits: fine slanting lines, never a block of colour. */
@@ -186,7 +194,7 @@ export function hatch(s: Scene, x0: number, x1: number, y0: number, y1: number):
       b = Math.min(x + h, x1);
     if (b > a) d += `M${r1(a)} ${r1(y1 - (a - x))}L${r1(b)} ${r1(y1 - (b - x))}`;
   }
-  s.line("guides", d, "gx-grid");
+  s.line("ground", d, "gx-grid");
 }
 /** The limit's name with its number, on the line itself wherever nothing else stands. */
 export function limitName(s: Scene, g: Graph, o: { x: Scale; y: Scale; left: number; right: number; top: number; foot: number }): void {

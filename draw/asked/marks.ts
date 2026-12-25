@@ -1,6 +1,9 @@
 import { date, dateShow, number, unit as withUnit } from "../text";
 import { mean, median } from "../scale";
-import type { Graph, Scene, Shade } from "../scene";
+import type { Box } from "../place";
+import type { Graph, Layer, Scene, Shade } from "../scene";
+import { near } from "../../forms/kit";
+import { r1 } from "../marks";
 
 /**
  * The marks of a graph drawn as it was asked for, worked out from its rows each time it is drawn, so that an edited cell reaches every word and line.
@@ -121,4 +124,36 @@ export function faint(s: Scene, tone: "soft" | "strong", pts: [number, number][]
   s.marks("marks", tone, pts, r);
   s.parts.marks.push(`<g class="gx-faded">${s.parts.marks.pop()!}</g>`);
   for (const [x, y] of pts) s.room.dot(x, y);
+}
+
+/** The note's words beside its mark, whole and clear of every other mark. Where the picture has no room for them they stand behind the press. */
+export function noteAt(s: Scene, g: Graph, to: { x: number; y: number; r: number }, box: Box, far: number, max: number): void {
+  if (!s.words) return;
+  const text = g.words(g.r.note),
+    // The narrowest try is seven tenths of the widest, and its longest word has to fit that.
+    word = Math.max(...text.split(/\s+/).map((w) => s.m(w, s.tag, "r"))) + 4;
+  if (!near(s, "finding", text, to, box, { far, max: Math.max(max, word / 0.7) })) s.asides.push(`${text}.`);
+}
+/** An upright line, open wherever words stand on it. */
+export function downLine(s: Scene, layer: Layer, at: number, top: number, foot: number, cls: string): void {
+  const shut = s.room.held
+    .filter((h) => h.kind === "label" && h.x < at + 3 && h.x + h.w > at - 3 && h.y < foot && h.y + h.h > top)
+    .sort((a, b) => a.y - b.y);
+  let from = top,
+    d = "";
+  for (const h of shut) {
+    if (h.y - 1 > from) d += `M${r1(at)} ${r1(from)}V${r1(h.y - 1)}`;
+    from = Math.max(from, h.y + h.h + 1);
+  }
+  if (foot > from) d += `M${r1(at)} ${r1(from)}V${r1(foot)}`;
+  if (d) s.line(layer, d, cls);
+}
+/** Where words of this width stand beside a mark: past the readings around it, but in the first gap that holds them, so that one far reading doesn't take them with it. */
+export function clearOf(at: number, readings: readonly number[], way: 1 | -1, need: number): number {
+  let end = at;
+  for (const x of readings.filter((v) => (v - at) * way > 0).sort((a, b) => (a - b) * way)) {
+    if ((x - end) * way > need) break;
+    end = x;
+  }
+  return end;
 }
