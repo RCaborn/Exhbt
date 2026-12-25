@@ -7,6 +7,7 @@ import { formOf, LIST, read } from "./forms/all";
 import type { Offer } from "./forms/types";
 import { graphOf } from "./graph5";
 import { paperOf, type Paper } from "./paper";
+import { around, wordsIn, type Around } from "./snap";
 import { rightWords } from "./proven";
 import type { Material } from "./read-all";
 import type { Table } from "./table";
@@ -298,28 +299,12 @@ export const EyeSchema = z.object({
 });
 export type EyeAnswer = z.infer<typeof EyeSchema>;
 
-const plain = (html: string): string =>
-  html
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&")
-    .replace(/[\s\u00a0]+/g, " ")
-    .trim();
-export type Printed = { title: string; over: string[]; on: string[]; under: string[]; behind: string[] };
+export type Printed = Omit<Around, "minis"> & { on: string[] };
 /** Every word a person reads with a picture, by where it stands. `behind` is what "How the data was read" opens. */
 export function printed(g: Checked): Printed {
   const { html, drawings } = figure(g, [720], { id: "p" }),
-    all = (re: RegExp, of = html) => [...of.matchAll(re)].map((q) => plain(q[1]!)).filter((s) => /[\p{L}\p{N}]/u.test(s));
-  return {
-    title: all(/<h3[^>]*>([\s\S]*?)<\/h3>/g)[0] ?? "",
-    over: all(/<p class="gx-each"[^>]*>([\s\S]*?)<\/p>/g),
-    on: drawings.flatMap((d) => all(/<text\b[^>]*>([\s\S]*?)<\/text>/g, d.svg)),
-    under: all(/<p\b[^>]*>([\s\S]*?)<\/p>/g, /<figcaption([\s\S]*?)<details/.exec(html)?.[1] ?? ""),
-    behind: all(/<li>([\s\S]*?)<\/li>/g),
-  };
+    { minis, ...words } = around(html);
+  return { ...words, on: [...minis, ...drawings.flatMap((d) => wordsIn(d.svg, /<text\b[^>]*>([\s\S]*?)<\/text>/g))] };
 }
 /** One part of the message to Haiku: words, or the place of a picture. */
 export type EyePart = { text: string } | { /** The candidate whose picture goes here, as a PNG about 720 px wide (snap.ts). */ picture: string };
@@ -405,7 +390,8 @@ function lineOff(g: Checked, quote: string): Checked | null {
       { noteRow: _r, noteAt: _a, ...set } = r.set ?? {};
     return { ...g, recipe: { ...rest, ...(r.set ? { set } : {}) } };
   }
-  if (p.on.some(holds)) return null;
+  // A name or a number the picture prints can't go without its mark.
+  if (p.on.some((s) => clean(s).includes(q))) return null;
   if (holds(r.tested)) {
     const { tested: _t, ...rest } = r;
     return { ...g, recipe: rest };
