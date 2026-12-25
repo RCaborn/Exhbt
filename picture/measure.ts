@@ -8,12 +8,14 @@ import { fitAxis, labelDay, labelNumber, levelLines, toPixel, toValue, type Leve
 import { barsOf, endsOf, parted, type Bar } from "./bars";
 import { boxAt, type Whiskers } from "./boxes";
 import { dotsOf, fieldOf, hidden, type Dot } from "./dots";
-import { alike, DARK, inksIn, layers, legendIn, whose, wipe, type Layers } from "./ink";
+import { alike, DARK, inksIn, layers, legendIn, whose, wipe, type Key, type Layers } from "./ink";
 import { cornersOf, dashed, heightAt, straightTo, traceOf, type Trace } from "./lines";
 import { left, type Shape } from "./again";
 import { chroma, far, median, Picture, type Box, type Pixels, type Rgb } from "./pixels";
 import { evenly, printer } from "./round";
+import { strayIn } from "./stray";
 import { WHY, type Why } from "./why";
+import { wordsOn } from "./words";
 
 /**
  * A picture of a graph read back into a table. Haiku said what is on it (ask.ts); here every place and every number is measured in the
@@ -46,7 +48,11 @@ export type Read = {
   agreed: [number, number];
   /** The redraw against the picture: the share of ink nothing explains, the share of the redraw with no ink under it, and the largest piece of bare ink in marks. */
   over?: { bare: number; empty: number; lump: number };
+  /** Where the graph itself stands on the picture, and what each axis was told to say at each place, once the places were measured. */
+  graph?: Box;
+  told?: { bottom: { says: string; at: number }[]; side: { says: string; at: number }[] };
 };
+const toldBy = (bottom: Scale, side: Scale) => ({ bottom: bottom.ticks.map((t) => ({ says: t.says, at: t.at })), side: side.ticks.map((t) => ({ says: t.says, at: t.at })) });
 
 const refuse = (why: Why, more: Partial<Read> = {}): Read => ({
   table: null,
@@ -94,6 +100,7 @@ function frame(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, level: 
   return { l: Math.max(0, l - (l > spare ? 2 : 0)), t: Math.max(0, t - over), r: Math.min(p.w, r + spare), b: Math.min(p.h, b + 2) };
 }
 
+const axesBox = (_bottom: Scale, _side: Scale, box: Box, _lying: boolean): Box => box;
 /** Two numbers' distance as a share of the axis between its first and last tick. */
 const share = (s: Scale, a: number, b: number): number => {
   const v = s.ticks.map((t) => t.at),
@@ -111,7 +118,16 @@ export function measure(pixels: Pixels, answer: PictureAnswer, file = ""): Read 
   // Bars that lie down are read as standing ones on the turned picture.
   const lying = (answer.kind.includes("bars") || answer.kind === "box plot") && answer.side.type === "names" && answer.bottom.type !== "names",
     up = new Picture(pixels);
-  if (!lying) return upright(up, answer, file, false);
+  const check = (r: Read): Read => {
+    if (!r.sure || !r.graph) return r;
+    const page = up.commonest({ l: 0, t: 0, r: up.w, b: up.h * 0.03 + 3 }).colour;
+    for (const [axis, where] of [[answer.side, "left"], [answer.bottom, "under"]] as const) {
+      const off = wordsOn(up, { ...axis, ticks: r.told![where === "left" ? "side" : "bottom"] }, where, r.graph, page);
+      if (off) return refuse(off === "mixed" ? "mixed names" : "tick size", { readings: r.readings, agreed: r.agreed, notes: r.notes });
+    }
+    return r;
+  };
+  if (!lying) return check(upright(up, answer, file, false));
   const got = upright(
     up.turned(),
     {
@@ -132,7 +148,12 @@ export function measure(pixels: Pixels, answer: PictureAnswer, file = ""): Read 
       fine: got.table.rings.fine,
       marks: got.table.rings.marks.map((m) => ({ ...m, x: m.y, y: m.x })),
     };
-  return { ...got, readings: got.readings.map((r) => ({ ...r, px: r.py, py: r.px })) };
+  const g = got.graph;
+  return check({
+    ...got,
+    readings: got.readings.map((r) => ({ ...r, px: r.py, py: r.px })),
+    ...(g ? { graph: { l: g.t, t: g.l, r: g.b, b: g.r }, told: { bottom: got.told!.side, side: got.told!.bottom } } : {}),
+  });
 }
 
 function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Read {
@@ -180,7 +201,7 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   if (!lying && farRight > Math.max(...bottom.ticks.map((t) => t.at)) && secondScale(turned, { ...box, r: farRight }, page))
     return refuse("two scales");
 
-  if (a.kind === "box plot") return boxPlot(p, a, bottom, side, box, ground, file);
+  if (a.kind === "box plot") return boxPlot(p, a, bottom, side, box, ground, file, lying);
 
   /* ---------- whose ink is whose ---------- */
   const legendBox: Box = { ...box };
@@ -209,6 +230,7 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   const banded = a.kind === "lines" && unshade(q, a.sets.length);
   const legend = keyBox(p, q, a, lying);
   if (!legend && real.length > 1 && real.some((r) => a.sets[r.i]!.keyX !== null)) return refuse("legend");
+  if (legend?.mixed) return refuse("legend");
   if (legend) wipe(q, legend);
   // The axis, the frame and the grid may be in a set's own black or grey. They are taken off where they run level and thin.
   strike(q, level, false, colours);
@@ -216,7 +238,7 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
   // Nothing outside the graph is a mark.
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (x < box.l || x >= box.r || y < box.t || y >= box.b) q.who[y * p.w + x] = 0;
 
-  const ctx: Ctx = { p, a, q, bottom, side, box, ground, stands, real: real.map((r) => r.i), colours, notes: banded ? ["The shaded band round each line is left out. It isn't a reading."] : [], lying, file, fitted: fits.length > 0 , same: fitAlike};
+  const ctx: Ctx = { p, a, q, bottom, side, box, ground, level, stands, real: real.map((r) => r.i), colours, notes: banded ? ["The shaded band round each line is left out. It isn't a reading."] : [], lying, file, fitted: fits.length > 0, same: fitAlike, key: legend };
   if (side.dropped.length || bottom.dropped.length)
     if (side.dropped.length + bottom.dropped.length > 1 && side.ticks.length < 5 && bottom.ticks.length < 5) return refuse("side axis");
   if (solid) return bars(ctx);
@@ -225,7 +247,7 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
 }
 
 /** The legend's words run from left to right whichever way the bars lie, so on a turned picture it is looked for on the picture as it was. */
-function keyBox(p: Picture, q: Layers, a: PictureAnswer, lying: boolean): Box | null {
+function keyBox(p: Picture, q: Layers, a: PictureAnswer, lying: boolean): Key | null {
   if (!lying) return legendIn(p, q, a);
   const back: Layers = { w: q.h, h: q.w, who: new Uint8Array(q.who.length), full: new Float32Array(q.who.length), ground: q.ground };
   for (let y = 0; y < q.h; y++)
@@ -234,7 +256,7 @@ function keyBox(p: Picture, q: Layers, a: PictureAnswer, lying: boolean): Box | 
       back.full[x * q.h + y] = q.full[y * q.w + x]!;
     }
   const b = legendIn(p.turned(), back, { ...a, sets: a.sets.map((s) => ({ ...s, keyX: s.keyY, keyY: s.keyX })) });
-  return b && { l: b.t, t: b.l, r: b.b, b: b.r };
+  return b && { mixed: b.mixed, l: b.t, t: b.l, r: b.b, b: b.r };
 }
 
 /** Takes long thin lines out of the layers, but leaves the ink that merely crosses them. */
@@ -309,6 +331,7 @@ type Ctx = {
   side: Scale;
   box: Box;
   ground: Rgb;
+  /** Its long level lines. */ level: Level[];
   /** Its long upright lines: the side axis, the frame, the grid. */ stands: Level[];
   /** The sets that hold readings, from 0. */ real: number[];
   colours: (Rgb | null)[];
@@ -318,6 +341,7 @@ type Ctx = {
   fitted: boolean;
   /** The fitted line is in the dots' own ink. */
   same: boolean;
+  /** Where the legend stood. */ key: Box | null;
 };
 
 function shareOf(p: Picture, b: Box, c: Rgb): number {
@@ -768,7 +792,7 @@ function steps(s: Scale, from: number, to: number): number[] {
 /* Box plots                                                                                   */
 /* ------------------------------------------------------------------------------------------ */
 
-function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: Box, ground: Rgb, file: string): Read {
+function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: Box, ground: Rgb, file: string, lying: boolean): Read {
   if (bottom.kind !== "names") return refuse("bottom axis");
   const gap = bottom.ticks.length > 1 ? Math.abs(bottom.b) : box.r - box.l,
     got = bottom.ticks.map((t) => ({ name: t.says, w: boxAt(p, t.at, gap, [box.t + 4, box.b - 4], ground) }));
@@ -823,7 +847,7 @@ function boxPlot(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, box: 
     confirm: true,
     rings: { wide: p.w / p.h, box: [0, 0, 1, 1], fine: { y: fine }, marks },
   };
-  return { table, sure: true, reasons: [], why: [], notes, readings: [], boxes, agreed: [ok, n] };
+  return { table, sure: true, reasons: [], why: [], notes, readings: [], boxes, agreed: [ok, n], graph: axesBox(bottom, side, box, lying), told: toldBy(bottom, side) };
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -877,6 +901,9 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
     allowed = n < 3 ? 0 : Math.max(1, Math.floor(n * 0.2)),
     more = { agreed, readings, notes: c.notes, over };
   if (over.bare > 0.05 || over.empty > 0.05 || over.lump > 0.6) return refuse("doesn't cover", more);
+  const stray = strayIn(c.p, c.q, c.box, c.key, c.level, c.stands, shapes, a.kind);
+  if (stray.mark) return refuse("left out", more);
+  if (stray.rule && !c.fitted) c.notes.push("A line across your graph is left out, because it doesn't belong to any of the names. If it matters, say so under the graph.");
   if (!n || slips > allowed) return refuse("disagree", more);
   // A shift they all share is the rule's fault, not the eye's: a few readings may lean one way by chance, many can't.
   if (n >= 4 && Math.abs(median(off)) > Math.max(0.012, 0.055 / Math.sqrt(n))) return refuse("disagree", more);
@@ -948,6 +975,8 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
     readings,
     boxes: [],
     agreed,
+    graph: axesBox(bottom, side, c.box, c.lying),
+    told: toldBy(bottom, side),
   };
 }
 /** A line's height between two of its readings. */

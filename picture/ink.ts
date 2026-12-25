@@ -1,4 +1,5 @@
 import type { PictureAnswer } from "./ask";
+import { mixed, wordAt } from "./words";
 import { blobs, chroma, far, hue, light, type Blob, type Box, type Picture, type Rgb } from "./pixels";
 
 /** Which ink is whose. The colours are found in the picture itself; what Haiku called them, where it saw them and the legend's own samples decide which set each belongs to. */
@@ -198,7 +199,8 @@ export const maskOf = (q: Layers, k: number, least = 0.45): Uint8Array => {
  * The legend's block: the samples found in the ink, one of each set's colour in a level row or an upright column near where Haiku saw them,
  * and the words beside them. null when there is none where it was said to be.
  */
-export function legendIn(p: Picture, q: Layers, a: PictureAnswer): Box | null {
+export type Key = Box & { /** The words beside the samples are clearly as long as other names than the ones we were given for them. */ mixed: boolean };
+export function legendIn(p: Picture, q: Layers, a: PictureAnswer): Key | null {
   const own = a.sets.map((s, i) => ({ s, k: i + 1 })).filter((o) => o.s.keyX !== null && o.s.keyY !== null && o.s.drawn !== "fitted line");
   if (!own.length) return null;
   const near = own.map(({ s, k }) =>
@@ -273,7 +275,19 @@ export function legendIn(p: Picture, q: Layers, a: PictureAnswer): Box | null {
     box.b = Math.max(box.b, d + 2);
     box.r = Math.max(box.r, r + 2);
   }
-  return box;
+  // The words stand to the right of every sample, or (gnuplot) to the left of every one.
+  const beside = ([1, -1] as const).map((way) =>
+      best!.keys.map((b) => {
+        const y = mid(b)[1],
+          x = way === 1 ? b.r + 2 : b.l - 3,
+          up = Math.max(9, q.w * 0.009),
+          page = p.at(x, Math.round(y)),
+          other = (X: number, Y: number) => !lettering(X, Y);
+        return wordAt(p, x, y, way, 30 + q.w / 80, up, page, 80, other);
+      }),
+    ),
+    sides = beside.filter((v) => v.every((o) => o && o.wide >= 6 && o.wide < q.w * 0.5));
+  return { ...box, mixed: sides.length > 0 && sides.every((v) => mixed(own.map((o) => o.s.name), v)) };
 }
 export function wipe(q: Layers, b: Box): void {
   for (let y = Math.max(0, Math.floor(b.t)); y < Math.min(q.h, b.b); y++) q.who.fill(0, y * q.w + Math.max(0, Math.floor(b.l)), y * q.w + Math.min(q.w, Math.ceil(b.r)));

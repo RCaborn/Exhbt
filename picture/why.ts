@@ -14,6 +14,8 @@ export const WHY = {
   alike: "Two of the colours are too alike for us to tell which is which.",
   colours: "We can't be sure which colour belongs to which name.",
   legend: "We couldn't match the names in the key to the colours on the graph.",
+  "mixed names": "The names we read along the axis don't fit the words on the picture, so two of them may have changed places.",
+  "tick size": "The numbers we read along the axis don't fit the ones on the picture, so we can't measure from them.",
   "no names": "The lines or bars have no names we could read, so we can't say which is which.",
   "no marks": "We couldn't find any marks clear enough to measure.",
   "marks differ": "Some of the bars overlap or don't stand where we would expect, so we can't be sure of them.",
@@ -22,6 +24,7 @@ export const WHY = {
   pile: "Some of the dots lie on top of each other, so we can't tell how many there are.",
   boxes: "We couldn't find the edges of every box.",
   "doesn't cover": "When we drew the graph again from what we read, it didn't match your picture.",
+  "left out": "There is something on this graph in a colour we couldn't place, so our copy would be missing it.",
   disagree: "We read the graph twice, in two ways, and the numbers didn't agree.",
   printed: "The numbers printed on the graph don't match where its marks stand.",
 } as const;
