@@ -538,7 +538,7 @@ export function marksOf(g: Checked, p?: Copied | null, above?: Copied): string {
     case "marks":
     case "nothing":
     case "tail":
-      return `One dot for each ${r.names.row || "reading"}${lv.length > 1 ? `, in ${lv.length > 6 ? `a row for ${group}` : `${many(lv.length)} separate rows on one scale: ${lv.join("; ")}`}` : ""}. How far right it stands is ${ys[0]}.${lv.length > 1 ? ` A short bar marks each row's ${r.each === "median" ? "median" : r.each === "unsure" ? "middle" : "average"}.` : ""}`;
+      return `One dot for each ${r.names.row || "reading"}${lv.length > 1 ? `, in ${lv.length > 6 ? `a row for ${group}` : `${many(lv.length)} separate rows on one scale: ${lv.join("; ")}`}` : ""}. How far right it stands is ${ys[0]}.${lv.length > 1 ? ` A short bar marks each row's ${(r.centre ?? (r.facts.some((q) => q.kind === "mean" || q.kind === "diff") ? "mean" : "median")) === "mean" ? "average" : "median"}.` : ""}`;
     case "spreads":
       return `${lv.length > 1 ? ofOwn(lv, "curve") : ys.length > 1 ? ofOwn(ys, "curve") : `One curve for ${and(ys)}`}. Where it is high, many readings are close to that number of ${ys[0]}.`;
     case "cloud":
