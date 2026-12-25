@@ -44,7 +44,7 @@ async function road(name: string, answer?: unknown) {
   expect(steps.again(said), "nothing to ask again").toBeFalsy();
   const made = steps.draw(said);
   if (!made.graph) throw new Error(`no graph: ${made.question}`);
-  return made.graph;
+  return made.graph as unknown as Omit<typeof made.graph, "recipe" | "rows"> & { recipe: Recipe; rows?: PlotData };
 }
 /** A graph of each newer kind, as the engine made it. */
 const own = JSON.parse(readFileSync(join(FIXTURES, "own.json"), "utf8")) as { id: string; recipe: Recipe; data: PlotData }[];
@@ -142,7 +142,9 @@ test("nothing is taken on trust: a changed number, a made-up one, a part the for
 test("no setting sent by hand makes the check or a drawing endless, or throws", async () => {
   test.setTimeout(240_000);
   const slow: string[] = [];
-  for (const { id, recipe, data } of own) {
+  // A map true to scale as well: the one in own.json is laid in squares.
+  const { recipe: land, rows } = await road("drinking-fountains");
+  for (const { id, recipe, data } of [...own, { id: "drinking-fountains", recipe: land, data: rows! }]) {
     const set = recipe.set ?? {};
     for (const k of Object.keys(set))
       for (const v of [1e12, -1e12, 1e-9, 0, "", []]) {
