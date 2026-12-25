@@ -1,0 +1,155 @@
+import { isGap, plainName, rankLink, round, squash, fitLine, stats } from "./num";
+import { has, type Col, type Table } from "./table";
+import { cutsIn, type Said, type Sentence } from "./text";
+
+/**
+ * A column nobody typed, worked out the way the write-up says it was: "turnout is ballots divided by electorate", "contaminant weight as
+ * a share of the total", eight answers added up with two of them turned round. It is taken only when it gives back the write-up's own numbers
+ * (its averages, its medians, its correlation, to the places printed), so a sum misread here can't reach a picture.
+ */
+export type Worked = {
+  /** The sum in the file's own names: "ballots cast divided by electorate". */
+  sum: string;
+  /** What each row's own sum is, for a press: "2,040 of 7,494". */
+  each: string[];
+  /** Which average the write-up uses for it, by its own numbers. */
+  centre: "mean" | "median";
+  /** What its matches were along: a group, an ordered step, or another measure it goes with. Best first. */
+  by: { col: string; as: "group" | "step" | "link" }[];
+  /** How many of the write-up's own numbers it gives back. */
+  hits: number;
+};
+
+const MOST = { rows: 20_000, cols: 40, tries: 60, ms: 250, kept: 3 };
+const SMALL = /^(?:the|a|an|of|per|in|and|for|by|to|no|on|at|as|its|their|my|each|every|mean|average|median|number|total|value|reading|score|kg|g|mg|mm|cm|m|km|ml|l|s|min|mins|pct|percent|count|amount)$/;
+const stem = (w: string): string => { const q = w.toLowerCase(); return q.length > 4 ? q.replace(/(?:ies|y)$/, "i").replace(/(?:ings?|ions?|ants?|ates?|ated|ed|es|s)$/, "").slice(0, 9) : q.replace(/s$/, ""); };
+const wordsOf = (s: string): string[] => plainName(s).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9%£]+/).filter(Boolean);
+/** The words a column is known by: its small ones only where it has no other. "total_kg" is known by "total". */
+const known = (c: Col): string[] => { const all = [...new Set([...(c.alias ? [c.alias.toLowerCase()] : []), ...wordsOf(c.say ?? c.name), ...wordsOf(c.name)])], own = all.filter((w) => !SMALL.test(w)); return (own.length ? own : all.filter((w) => w.length > 2)).map(stem); };
+const measured = (t: Table): Col[] => t.cols.filter((c) => !!c.num && !c.errorOf && (c.type === "number" || c.type === "group" || c.type === "order"));
+
+/* ---------------- the sentence that says how ---------------- */
+
+/** Which column a few words name: the one with most of its words there, and no other as good. `end`: the words nearest that end count. */
+function spokenOf(cols: Col[], text: string, last: boolean): Col | null {
+  const w = text.toLowerCase().split(/[^a-z0-9%£]+/).filter(Boolean).map(stem), of = cols.map((c) => { const k = known(c), at = k.map((q) => (last ? w.lastIndexOf(q) : w.indexOf(q))).filter((i) => i >= 0); return { c, n: c.alias && w.includes(stem(c.alias)) ? 1 : at.length / (k.length || 1), at: at.length ? (last ? Math.max(...at) : -Math.min(...at)) : -99, k: at.length }; }).filter((q) => q.k > 0 && q.n >= 0.5);
+  of.sort((a, b) => b.n - a.n || b.k - a.k || b.at - a.at); return !of.length || of[1] && of[1].n === of[0]!.n && of[1].k === of[0]!.k && of[1].at === of[0]!.at ? null : of[0]!.c;
+}
+type Sum = { name: string; a: Col; b: Col; /** The power the first is raised to. */ power: number; share: boolean; per?: number; how: "over" | "share" | "change"; said: Sentence };
+const OVER = /\s(?:divided by|over|÷)\s|\s?÷\s?|\s(?:as|is) (?:a|the) (share|percentage|proportion|fraction|per ?cent|%) of\s|\s(per)\s/gi;
+const NAMED = /(?:^|[.;,:]\s*|\b(?:i|we)\s+(?:then |also |first )?(?:worked out|calculated|computed|defined|expressed|measured|took|used|recorded|treated|counted)\s+|\band\s+)(?:the |a |an |my |our |each \w+'s )?([a-z][a-z0-9 %'-]{2,40}?)(?:\s*\(([A-Za-z]{2,8})\))?\s+(?:as|is|was|are|were|means|meant|=|equals|is defined as|was defined as|was calculated as|is calculated as|was taken as)\s+(?:the |a |an |total )?$/i;
+const clean = (s: string): string => squash(s).replace(/^(?:(?:so|then|also|here|and) )?(?:(?:i|we|they|you) (?:then |also |first )?(?:worked out|calculated|computed|defined|expressed|measured|took|used|recorded|treated|counted|found|got) )?(?:(?:the|a|an|my|our|its|each \S+'s) )?/i, "").trim();
+const cap = (s: string): string => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
+
+/** "The height:length ratio", "the ratio of height to length". */
+function ratios(all: Sentence[], cols: Col[]): Sum[] {
+  const out: Sum[] = []; for (const s of all) for (const re of [/\b([a-z]+(?: [a-z]+)?)\s?(?::|\/|-to-|\sto\s)\s?([a-z]+(?: [a-z]+)?)\s+ratios?\b/gi, /\bratios? (?:of|between) ([a-z ]{3,40}?) (?:to|and) ([a-z ]{3,30})/gi]) for (const m of s.text.matchAll(re)) { const a = spokenOf(cols, m[1]!, true), b = spokenOf(cols, m[2]!, false); if (a && b && a !== b) out.push({ name: `${cap(plainName(a.say ?? a.name).toLowerCase())} to ${plainName(b.say ?? b.name).toLowerCase()} ratio`, a, b, power: 1, share: false, how: "over", said: s }); }
+  return out;
+}
+function sumsSaid(all: Sentence[], cols: Col[]): Sum[] {
+  const out: Sum[] = []; for (const s of all) { if (s.under === "table") continue; for (const m of s.text.matchAll(OVER)) {
+    const before = s.text.slice(0, m.index).split(/[.;:]\s/).pop()!, after = s.text.slice(m.index + m[0].length).split(/[,.;:()]/)[0]!, share = !!m[1], a = spokenOf(cols, before.split(/\s+/).slice(-6).join(" "), true), many = /^\s*(?:a |each |every )?([\d,]+)\s/.exec(after), b = spokenOf(cols, after.split(/\s+/).slice(0, 6).join(" "), false); if (!a || !b || a === b) continue;
+    const power = /\bsquared?\b|²/i.test(before.split(/\s+/).slice(-3).join(" ")) ? 2 : 1, first = known(a)[0]!, words = before.split(/(?<=\s)/), cutAt = (() => { let at = before.length; for (let k = words.length - 1; k >= Math.max(0, words.length - 6); k--) if (known(a).includes(stem(words[k]!.replace(/[^\w%£]/g, "")))) at = before.length - words.slice(k).join("").length; return at; })(), named = NAMED.exec(before.slice(0, cutAt).replace(/\s+$/, " ")), own = named?.[1] ? clean(named[1]) : ""; void first;
+    out.push({ name: own && !/^(?:it|this|that|these|those|which|i|we|they)$/i.test(own) ? cap(own) : "", a, b, power, share, ...(many ? { per: Number(many[1]!.replace(/,/g, "")) } : {}), how: share ? "share" : "over", said: s });
+  } }
+  return out;
+}
+
+/* ---------------- sums everybody in a subject knows by one name ---------------- */
+
+type Recipe1 = { name: RegExp; called: string; parts: RegExp[]; sum: (v: number[]) => number; said: (n: string[]) => string; each: (v: string[]) => string };
+const KNOWN: Recipe1[] = [
+  { name: /\bcontrast[- ]to[- ]noise(?: ratio)?\b|\bCNRs?\b/, called: "Contrast-to-noise ratio", parts: [/\b(?:insert|signal|object|contrast|lesion|target|feature|foreground|detail)\b(?!.*\b(?:sd|noise|dev\w*)\b)/i, /\b(?:background|bg|bkg)\b(?!.*\b(?:sd|noise|dev\w*)\b)/i, /\b(?:sd|noise|st\w* dev\w*)\b/i], sum: ([a, b, c]) => Math.abs(a! - b!) / c!, said: ([a, b, c]) => `${a} minus ${b}, over ${c}`, each: ([a, b, c]) => `(${a} − ${b}) over ${c}` },
+  { name: /\bsignal[- ]to[- ]noise(?: ratio)?\b|\bSNRs?\b/, called: "Signal-to-noise ratio", parts: [/\bsignal\b(?!.*\b(?:sd|noise)\b)/i, /\b(?:sd|noise|st\w* dev\w*)\b/i], sum: ([a, b]) => a! / b!, said: ([a, b]) => `${a} over ${b}`, each: ([a, b]) => `${a} over ${b}` },
+  { name: /\bbody[- ]mass index\b|\bBMI\b/, called: "Body mass index", parts: [/\b(?:weight|mass)\b/i, /\b(?:height|stature)\b/i], sum: ([a, b]) => a! / (b! > 3 ? b! / 100 : b!) ** 2, said: ([a, b]) => `${a} over ${b} squared`, each: ([a, b]) => `${a} over ${b} squared` },
+];
+
+/* ---------------- a score added up from answers ---------------- */
+
+type Run = { stem: string; cols: Col[]; no: number[] };
+/** "SQ_1 … SQ_8": answers on one short scale, numbered under one name. */
+function runsOf(t: Table): Run[] {
+  const by = new Map<string, Run>(); for (const c of t.cols) { if (!c.num || c.made || c.errorOf || c.dp > 0 || c.type === "date") continue; const m = /^(.*?[A-Za-z])[\s_.#-]*(\d{1,2})[a-z]?(?:\b|_)(.*)$/.exec(c.name.trim()); if (!m) continue; const k = m[1]!.toLowerCase().replace(/[\s_.-]+$/, ""), r = by.get(k) ?? { stem: m[1]!, cols: [], no: [] }; r.cols.push(c); r.no.push(Number(m[2])); by.set(k, r); }
+  return [...by.values()].filter((r) => r.cols.length >= 3 && r.cols.length <= 40 && new Set(r.no).size === r.no.length).filter((r) => { const v = r.cols.map((c) => stats(Array.from(c.num!).filter((x) => !Number.isNaN(x)))); const lo = Math.min(...v.map((q) => q?.min ?? 0)), hi = Math.max(...v.map((q) => q?.max ?? 99)); return lo >= 0 && hi - lo >= 1 && hi - lo <= 10; });
+}
+const TURNED = /\brevers\w*|\b(?:worded|phrased|scored|run|ran|written|put) the (?:other|opposite) way\b|\bother way (?:round|around)\b|\bturned round\b|\bnegatively[- ](?:worded|phrased|keyed)\b|\bflipped\b/i;
+const NUMS = /\b(?:items?|questions?|statements?|q|numbers?|nos?\.?)\s*((?:\d{1,2})(?:\s*(?:,|and|&|,\s*and)\s*\d{1,2})*)/gi;
+/** The items the write-up, or their own headings, say were turned round. */
+function turnedIn(r: Run, all: Sentence[], over: string): number[] {
+  const own = r.cols.flatMap((c, k) => (/\brevers\w*|\(R\)|\bR$/.test(`${c.name} ${c.say ?? ""} ${c.short}`) || new RegExp(`${r.no[k]}\\b[^|]{0,120}\\[revers`, "i").test(over) ? [r.no[k]!] : [])), out = new Set(own);
+  for (const s of all) if (TURNED.test(s.text)) for (const m of s.text.matchAll(NUMS)) for (const q of m[1]!.match(/\d+/g) ?? []) if (r.no.includes(Number(q))) out.add(Number(q));
+  return [...out].sort((a, b) => a - b);
+}
+const ends = (r: Run, all: Sentence[]): [number, number] => {
+  const v = r.cols.flatMap((c) => Array.from(c.num!).filter((x) => !Number.isNaN(x))), lo = v.reduce((a, b) => Math.min(a, b), Infinity), hi = v.reduce((a, b) => Math.max(a, b), -Infinity);
+  for (const s of all) for (const m of s.text.matchAll(/\b(\d) ?(?:to|-|–)\s?(\d{1,2})\b/g)) { const a = Number(m[1]), b = Number(m[2]); if (a <= lo && b >= hi && b - a <= 10 && lo - a <= 1 && b - hi <= 2 && b > a) return [a, b]; } return [lo, hi];
+};
+
+/* ---------------- held against the write-up's own numbers ---------------- */
+
+type Slice = { rows: number[]; name: string; col?: Col; as: "all" | "group" | "step" | "stretch"; /** Whether a sentence speaks of these rows. */ in: (s: Sentence) => boolean };
+function slices(t: Table, all: Sentence[], not: Set<Col>): Slice[] {
+  const rows = [...Array(t.n).keys()].filter((i) => t.keep[i]), out: Slice[] = [{ rows, name: "", as: "all", in: () => true }], groups: Slice[] = [];
+  for (const c of t.cols) { if (c.made || not.has(c) || c.errorOf) continue; const lv = c.lv && c.levels && c.levels.length > 1 && c.levels.length <= 24 ? c.levels.map((l, k) => [l, rows.filter((i) => c.lv![i] === k)] as const) : c.num && c.type !== "group" && t.n > 5 ? (() => { const v = new Set<number>(); for (const i of rows) { if (!Number.isNaN(c.num![i]!)) v.add(c.num![i]!); if (v.size > 16) return []; } return v.size > 1 && v.size <= t.n / 2 ? [...v].sort((a, b) => a - b).map((x) => [String(x), rows.filter((i) => c.num![i] === x)] as const) : []; })() : [];
+    const word = plainName(c.say ?? c.name).toLowerCase().split(" ")[0]!; for (const [l, r] of lv) { if (!r.length) continue; const w = l.toLowerCase(), numbered = /^[-\d.]+$/.test(l), re = new RegExp(numbered ? `(?<![\\d.])${w.replace(/\./g, "\\.")}(?![\\d]|\\.\\d)` : `(?<![\\w])${w.replace(/[^\w ]/g, ".").slice(0, Math.max(4, w.length - 2))}`, "i"); groups.push({ rows: r, name: l, col: c, as: numbered || c.ordered ? "step" : "group", in: (s) => re.test(s.text) && (!numbered || s.low.includes(word)) }); } }
+  out.push(...groups.slice(0, 80));
+  for (const c of cutsIn(all, null).filter((q) => q.to !== undefined && q.kind === "count").slice(0, 8)) { const x = t.cols.find((q) => q.num && !q.made && q.type !== "date" && !not.has(q) && plainName(q.name).toLowerCase().split(" ").includes(c.word)); if (!x) continue; const inside = (i: number) => x.num![i]! >= c.from && x.num![i]! <= c.to!, re = new RegExp(`\\b${c.from}\\b.{0,8}\\b${c.to}\\b`); for (const g of [out[0]!, ...groups.filter((q) => q.as === "group").slice(0, 12)]) { const r = g.rows.filter(inside); if (r.length && r.length < g.rows.length) out.push({ rows: r, name: g.name, col: g.col, as: "stretch", in: (s) => re.test(s.text) }); } }
+  return out;
+}
+type Try = { name: string; sum: string; v: Float64Array; /** For a share taken of the lot: the sums over the rows. */ top?: Float64Array; under?: Float64Array; from: Col[]; unit?: string; share?: boolean; each: string[]; /** The words that would name it in a sentence. */ says: RegExp | null; weight: number };
+/** Of the write-up's numbers, those this column gives back. */
+function held(t: Table, q: Try, cut: Slice[], all: Sentence[], said: Said[]): Worked & { score: number } | null {
+  const nums = said.filter((s) => s.role !== "place" && s.figs >= 2 && !(s.unit && !q.share && /^(?:%|points?)$/.test(s.unit)) && !(q.share && s.unit && !/^(?:%|points?)$/.test(s.unit))), used = new Map<Said, number>(), by = new Map<string, { col: string; as: "group" | "step" | "link"; n: number }>(), way = { mean: 0, median: 0 };
+  const near = (s: Sentence) => { const i = all.indexOf(s); return i > 0 && all[i - 1]!.under === s.under ? [s, all[i - 1]!] : [s]; }, speaks = (s: Said) => !q.says || s.where.some((w) => near(w).some((z) => q.says!.test(z.text)));
+  const meet = (v: number, on: (s: Said) => boolean, weight: number): Said | null => { if (!Number.isFinite(v)) return null; for (const s of nums) if (Math.abs(round(v, s.dp) - s.value) < 1e-9 && on(s)) { const w = weight * (s.figs >= 3 ? 1 : 0.7); if ((used.get(s) ?? 0) < w) used.set(s, w); return s; } return null; };
+  for (const c of cut) { const r = c.rows.filter((i) => !Number.isNaN(q.v[i]!)); if (r.length < 2) continue; const z = stats(r.map((i) => q.v[i]!)); if (!z) continue; const inIt = (s: Said) => s.where.some(c.in) && (c.as !== "all" || speaks(s)), whole = q.top && q.under ? r.reduce((a, i) => a + q.top![i]!, 0) / r.reduce((a, i) => a + q.under![i]!, 0) * (q.share ? 100 : 1) : NaN;
+    const a = meet(z.mean, inIt, 1), b = z.median === z.mean ? null : meet(z.median, inIt, 1), d = a || b ? null : meet(whole, inIt, 1); if (a) way.mean += r.length > 1 ? 1 : 0; if (b) way.median += 1; if (d) way.mean += 0.5; if (c.as === "all") { meet(z.min, inIt, 0.8); meet(z.max, inIt, 0.8); }
+    if ((a || b || d) && c.col) { const k = c.col.name, had = by.get(k) ?? { col: k, as: c.as === "step" ? "step" as const : "group" as const, n: 0 }; had.n++; by.set(k, had); } }
+  const LINK = /\bcorrelat\w*|\br\s?=|\brho\b|\bspearman\b|\bpearson\b/i, SLOPE = /\b(?:slope|gradient|every|each|per|extra|fitted|line)\b/i;
+  for (const x of t.cols) { if (!x.num || x.made || q.from.includes(x) || x.type === "date" || x.errorOf) continue; const r = [...Array(t.n).keys()].filter((i) => t.keep[i] && !Number.isNaN(q.v[i]!) && has(x, i)); if (r.length < 5 || r.length > 5000) continue; const X = r.map((i) => x.num![i]!), Y = r.map((i) => q.v[i]!), l = fitLine(X, Y); if (!l || !Number.isFinite(l.r)) continue; const names = known(x), ofX = (s: Said) => s.where.some((w) => near(w).some((z) => z.text.toLowerCase().split(/[^a-z0-9%]+/).map(stem).some((p) => names.includes(p)))), on = (re: RegExp) => (s: Said) => s.where.some((w) => re.test(w.text)) && ofX(s);
+    /* Somebody with one of the two answers missing is in neither, so the average is of those who have both. */ if (r.length < cut[0]!.rows.length) { const z = stats(Y)!; if (meet(z.mean, speaks, 1)) way.mean++; else if (meet(z.median, speaks, 1)) way.median++; }
+    const h = [meet(l.r, on(LINK), 1.2), meet(-l.r, (s) => s.dp > 1 && on(LINK)(s), 1), meet(rankLink(X, Y), on(LINK), 1), ...[1, 10, 100].map((k) => meet(Math.abs(l.slope) * k, on(SLOPE), 0.8))].filter(Boolean); if (h.length) by.set(x.name, { col: x.name, as: "link", n: h.length * 2 }); }
+  const score = [...used.values()].reduce((a, b) => a + b, 0); if (used.size < 2 && !(used.size === 1 && score >= 1 && q.weight >= 1 && [...used.keys()][0]!.figs >= 3)) return null;
+  return { sum: q.sum, each: q.each, centre: way.median > way.mean ? "median" : "mean", by: [...by.values()].sort((a, b) => b.n - a.n).slice(0, 4).map(({ col, as }) => ({ col, as })), hits: used.size, score };
+}
+
+/* ---------------- all of it ---------------- */
+
+const free = (t: Table, want: string): string => { let n = squash(want.replace(/[<>=!]/g, " ")).slice(0, 40).trim(); for (let k = 2; t.cols.some((c) => c.name.toLowerCase() === n.toLowerCase()); k++) n = `${n.slice(0, 36)} ${k}`; return n; };
+const low = (c: Col): string => { const n = plainName(c.say ?? c.name); return /^[A-Z][a-z]/.test(n) ? n[0]!.toLowerCase() + n.slice(1) : n; };
+const shown = (c: Col, i: number): string => { const r = c.raw[i]?.trim(), v = r && !isGap(r) ? r : String(Number(c.num![i]!.toPrecision(4))); return c.unit && !v.includes(c.unit) ? `${v} ${c.unit}` : v; };
+const placesOf = (v: Float64Array): number => { const z = stats(Array.from(v).filter((x) => !Number.isNaN(x))); if (!z) return 1; const wide = z.q3 - z.q1 || Math.abs(z.median) || 1; return Math.min(6, Math.max(0, 1 - Math.floor(Math.log10(wide)))); };
+
+/** Adds to a table the columns its write-up worked out of the others. Each says how in `made`, and holds every row's own sum. */
+export function worked(t: Table, all: Sentence[], said: Said[]): void {
+  if (t.n < 3 || t.n > MOST.rows || t.cols.length > MOST.cols || t.from.kind === "doc-table" && t.n < 6) return; const cut0 = Date.now(), prose = all.filter((s) => s.under !== "table"), text = prose.map((s) => s.text).join(" ");
+  let kept = 0; const late = () => kept >= MOST.kept || Date.now() - cut0 > MOST.ms, tried = new Set<string>();
+  const add = (q: Try, h: Worked): Col => { const name = free(t, q.name), num = Float64Array.from(q.v, (x) => (Number.isFinite(x) ? Number(x.toPrecision(12)) : NaN)), c: Col = { name, short: name, type: "number", ...(q.unit ? { unit: q.unit } : {}), dp: placesOf(num), raw: [], num, gaps: num.reduce((a, x) => a + (Number.isNaN(x) ? 1 : 0), 0), made: `${h.sum}, worked out for each ${t.rowName} as the write-up says`, work: { sum: h.sum, each: q.each, centre: h.centre, by: h.by, hits: h.hits } }; t.cols.push(c); kept++; return c; };
+  const best = (list: Try[], not: Col[]): { q: Try; h: Worked & { score: number } } | null => { const cut = slices(t, prose, new Set(not)); let out: { q: Try; h: Worked & { score: number } } | null = null; for (const q of list) { if (late()) break; const h = held(t, q, cut, all, said); if (h && (!out || h.score * q.weight > out.h.score * out.q.weight)) out = { q, h }; } return out; };
+  /* A sum known by one name comes first, since the write-up may go on to square it. */
+  for (const k of KNOWN) { if (late() || !k.name.test(text)) continue; const cols = measured(t).filter((c) => !c.made); if (cols.some((c) => k.name.test(c.name))) continue; const parts: (Col | undefined)[] = []; for (const re of k.parts) parts.push(cols.find((c) => !parts.includes(c) && re.test(c.name.replace(/_/g, " ")))); if (parts.some((c) => !c)) continue; const P = parts as Col[], v = Float64Array.from({ length: t.n }, (_, i) => { if (P.some((c) => !has(c, i))) return NaN; const x = k.sum(P.map((c) => c.num![i]!)); return Number.isFinite(x) ? x : NaN; });
+    const hit = best([{ name: k.called, sum: k.said(P.map(low)), v, from: P, each: Array.from({ length: t.n }, (_, i) => (Number.isNaN(v[i]!) ? "" : k.each(P.map((c) => shown(c, i))))), says: k.name, weight: 1 }], P); if (hit) { const c = add(hit.q, hit.h); c.alias = (/\(([A-Z]{2,6})\)/.exec(text.slice(text.search(k.name)))?.[1]); } }
+  /* One column over another, by the sentence that says so. */
+  for (let round1 = 0; round1 < 2 && !late(); round1++) {
+    const cols = measured(t).filter((c) => !c.made || !!c.work), sums = [...sumsSaid(prose, cols), ...ratios(prose, cols)]; let any = false;
+    for (const s of sums) { if (late()) break; const key = `${s.a.name}|${s.b.name}|${s.power}`; if (tried.has(key) || tried.size > MOST.tries) continue; tried.add(key);
+      if (parted(t, s.a, s.b, s.power)) continue; const make = (k: number): Float64Array => Float64Array.from({ length: t.n }, (_, i) => (has(s.a, i) && has(s.b, i) && s.b.num![i]! > 0 ? (s.a.num![i]! ** s.power / s.b.num![i]!) * k : NaN)), A = low(s.a), B = low(s.b), top = Float64Array.from({ length: t.n }, (_, i) => (has(s.a, i) && has(s.b, i) ? s.a.num![i]! : 0)), under = Float64Array.from({ length: t.n }, (_, i) => (has(s.a, i) && has(s.b, i) ? s.b.num![i]! : 0));
+      const ones = sums.filter((q) => q.a === s.a && q.b === s.b && q.power === s.power), name = ones.map((q) => q.name).filter(Boolean).sort((a, b) => Number(/ ratio$/.test(a)) - Number(/ ratio$/.test(b)))[0], ratio = ones.find((q) => / ratio$/.test(q.name))?.name, per = ones.find((q) => q.per)?.per, inside = !s.b.unit === !s.a.unit && (s.a.unit === s.b.unit) && Array.from({ length: t.n }, (_, i) => i).every((i) => !t.keep[i] || !has(s.a, i) || !has(s.b, i) || s.a.num![i]! <= s.b.num![i]!);
+      const says = new RegExp([...(name ? name.split(/\s+/).filter((w) => w.length > 3 && !SMALL.test(w.toLowerCase())).slice(0, 2) : []), "ratio", ...known(s.a).filter((w) => w.length > 3)].map((w) => stem(w).replace(/[^\w]/g, ".")).join("|") || "ratio", "i"), raised = s.power === 2 ? `${A} squared` : A, each = Array.from({ length: t.n }, (_, i) => (has(s.a, i) && has(s.b, i) ? `${shown(s.a, i)}${s.power === 2 ? " squared" : ""} over ${shown(s.b, i)}` : "")), base = { from: [s.a, s.b], top, under, says }, unit = s.power === 1 && !s.per && s.a.unit && s.b.unit && s.a.unit !== s.b.unit ? `${s.a.unit}/${s.b.unit}` : undefined;
+      const list: Try[] = [{ ...base, ...(s.power === 1 ? {} : { top: undefined, under: undefined }), name: name || ratio || `${cap(raised)} over ${B}`, sum: `${raised} divided by ${B}`, v: make(1), unit, each, weight: 1 }]; if (inside && s.power === 1) list.push({ ...base, name: name || `${cap(A)}, % of ${B}`, sum: `${A} as a percentage of ${B}`, v: make(100), unit: "%", share: true, each: each.map((e) => e.replace(" over ", " of ")), weight: s.share ? 1.2 : 1 }); if (per && per > 1 && s.power === 1) list.push({ ...base, top: undefined, under: undefined, name: `${cap(A)} per ${per.toLocaleString("en-GB")} ${B}`, sum: `${A} for every ${per.toLocaleString("en-GB")} ${B}`, v: make(per), each, weight: 1.1 });
+      const hit = best(list, [s.a, s.b]); if (hit) { const c = add(hit.q, hit.h); const code = new RegExp(`${hit.q.name.replace(/[^\w ]/g, ".")}\\s*\\(([A-Z][A-Za-z]{1,7})\\)`, "i").exec(text)?.[1]; if (code) c.alias = code; any = true; } }
+    if (!any) break;
+  }
+  /* Answers added up. */
+  if (!late()) for (const r of runsOf(t)) { const flip = turnedIn(r, prose, (t.over ?? []).join(" | ")), [lo, hi] = ends(r, prose), n = r.cols.length, name = scoreName(r, text); if (!name || t.cols.some((c) => !c.made && plainName(c.name).toLowerCase() === name.toLowerCase())) continue;
+    const add1 = (turn: number[], mean: boolean): Try => { const v = Float64Array.from({ length: t.n }, (_, i) => { let s = 0; for (let k = 0; k < n; k++) { const c = r.cols[k]!; if (!has(c, i)) return NaN; s += turn.includes(r.no[k]!) ? lo + hi - c.num![i]! : c.num![i]!; } return mean ? s / n : s; }), back = turn.length ? `, with ${turn.length > 1 ? "items" : "item"} ${turn.length > 1 ? `${turn.slice(0, -1).join(", ")} and ${turn.at(-1)}` : turn[0]} turned round` : ""; return { name, sum: `the ${mean ? "average of" : "sum of"} ${n} answers${back}`, v, from: r.cols, each: Array.from({ length: t.n }, (_, i) => (Number.isNaN(v[i]!) ? "" : r.cols.map((c, k) => (turn.includes(r.no[k]!) ? lo + hi - c.num![i]! : c.num![i]!)).join(" + "))), says: new RegExp(name.split(" ")[0]!.slice(0, 7).replace(/[^\w]/g, "."), "i"), weight: turn.length ? 1.05 : 1 }; };
+    const sus = n === 10 && /\b(?:system usability scale|SUS)\b/.test(text) ? [{ ...add1([2, 4, 6, 8, 10], false), name: "SUS score" }].map((q) => ({ ...q, v: q.v.map((x) => (x - 10 * lo) * (100 / (10 * (hi - lo)))), sum: "ten answers added up by the System Usability Scale's own rule", weight: 1.2 })) : [];
+    const hit = best([...sus, add1(flip, false), add1(flip, true), ...(flip.length ? [add1([], false), add1([], true)] : [])], r.cols); if (hit) add(hit.q, hit.h); if (late()) break; }
+}
+/** Whether a column that already stands there holds the same: then nothing has to be worked out. */
+function parted(t: Table, a: Col, b: Col, power: number): boolean { return t.cols.some((c) => c !== a && c !== b && !!c.num && !c.made && (() => { let n = 0, ok = 0; for (let i = 0; i < t.n && n < 200; i++) if (t.keep[i] && has(a, i) && has(b, i) && has(c, i) && b.num![i]) { n++; const v = a.num![i]! ** power / b.num![i]!, w = c.num![i]!; if ([1, 100].some((k) => Math.abs(v * k - w) <= Math.max(0.6 * 10 ** -c.dp, Math.abs(w) * 0.006))) ok++; } return n > 2 && ok >= n * 0.9; })()); }
+/** What a score is called: "sleep score", by the write-up, and only where the word before "score" is one the answers are about. */
+function scoreName(r: Run, text: string): string {
+  const tally = new Map<string, number>(); for (const m of text.matchAll(/\b([a-z][a-z-]+(?: [a-z][a-z-]+)?) (score|scale|index|total)s?\b/gi)) { const w = m[1]!.toLowerCase().split(" ").filter((q) => !/^(?:the|a|an|my|our|their|its|this|that|higher|lower|high|low|mean|median|average|total|overall|each|on|of|in|and|with|for|by|same|whole|final|every|item|likert|point|both|was|were|is|had|raw|summed)$/.test(q)); if (w.length) tally.set(w.join(" "), (tally.get(w.join(" ")) ?? 0) + (m[2]!.toLowerCase() === "score" ? 1.5 : 1)); }
+  const best = [...tally].sort((a, b) => b[1] - a[1])[0]?.[0]; if (best) return `${cap(best)} score`; return /^[A-Z]{2,6}$/.test(r.stem.trim()) && new RegExp(`\\b${r.stem.trim()}\\b`).test(text) ? `${r.stem.trim()} score` : "";
+}

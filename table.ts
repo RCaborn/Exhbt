@@ -7,6 +7,7 @@ import { timesIn } from "./when";
 import { namesColumn } from "./reader";
 import { readKeys } from "./key";
 import type { Cut } from "./splits";
+import type { Worked } from "./worked";
 import { holdsEnds } from "./forms/two-ends";
 import { holdsMoments } from "./forms/moments";
 
@@ -24,6 +25,10 @@ export type Col = {
   grain?: Grain;
   gaps: number;
   made?: string;
+  /** A column worked out the way the write-up says: worked.ts. */
+  work?: Worked;
+  /** The short name the write-up gives it: "CNR". */
+  alias?: string;
   /** How a made stage column maps to its source: conditions on x for each level, in the slice grammar. */
   spans?: { on: string; where: string[] };
   /** A made column that joins another's levels: the other's name. */
@@ -305,10 +310,11 @@ function byValue(t: Table, said: Sentence[]): Map<number, string> {
   }
   return out;
 }
+const IT_OUT = /^(?:\w+[, ]+){0,3}(?:excluded|removed|discarded|omitted|dropped|took out|left out|threw out) (?:it|them|him|her|this|that|this (?:one|person|reading)|that (?:one|person|reading))\b|^(?:it|they|this|that|this one|that one) (?:was|were|is|has been) (?:therefore |then |later )?(?:excluded|removed|discarded|omitted|dropped|taken out|left out)\b/i;
 /** The same for a value that stands far outside the rest, where one row has it: "I took out one reading of 5,000", "two were typing slips (88,000 and 4,200)". So far out, it needs no unit and no name. */
 function farOff(t: Table, said: Sentence[]): Map<number, { why: string; col: string; sign?: string }> {
   /* "86 items for £1,204" is one row: it goes by whichever is further off. */ const best = new Map<number, number>(), out = new Map<number, { why: string; col: string; sign?: string }>(), at = said.flatMap((s, i) => (s.under !== "table" && saysDropped(s.text) ? [i] : [])); if (!at.length) return out;
-  const told = [...new Set(at.flatMap((i) => [i, ...[i + 1, i + 2].filter((k) => said[k] && said[k]!.under === said[i]!.under && saysWhy(said[k]!.text))]))].map((i) => said[i]!);
+  const told = [...new Set(at.flatMap((i) => [i, ...[i + 1, i + 2].filter((k) => said[k] && said[k]!.under === said[i]!.under && saysWhy(said[k]!.text)), /* "One person had typed 600 minutes. I excluded them": the reading was named a sentence before. */ ...(IT_OUT.test(said[i]!.text) && said[i - 1]?.under === said[i]!.under ? [i - 1] : [])]))].map((i) => said[i]!);
   const asked = told.flatMap((s) => [...s.text.matchAll(/([£$€]?)(?<![\w.,/-])(\d[\d,]*(?:\.\d+)?)(?:\s?([a-zµ°%²³/]{1,6}))?(?![\w]|\.\d|[/-]\d)/gi)].flatMap((q) => (/\b(?:over|above|under|below|than|past|least|most|between|after|before|until|week|day|table|figure|n =)\s+$/i.test(s.text.slice(0, q.index)) || q[2]!.replace(/\D/g, "").length < 2 ? [] : [{ v: Number(q[2]!.replace(/,/g, "")), u: q[1] || q[3] || "", s }]))); if (!asked.length) return out;
   for (const c of t.cols) if (c.type === "number" && c.num) {
     const vs = Array.from(c.num).filter((v) => !Number.isNaN(v)), z = stats(vs); if (!z || z.n < 12) continue; const far = Math.max((z.q3 - z.q1) * 1.5, 1e-9);
