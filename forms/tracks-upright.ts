@@ -1,6 +1,5 @@
 import { answers, EDGE, fine, fitRows, LEAD, near, nice, number, r1, say, scale, set, tickSize, ticks, titleOf, under } from "./kit";
 import { aboutOf, alongOf, dpOf, rowOf, stripsOf, whereOf, type Strip } from "./tracks-say";
-import { spokenAt } from "./tracks-read";
 import type { Form, Graph, Mark as Hit, Scene, Shade, Vouched } from "./types";
 
 /**
@@ -31,13 +30,25 @@ export function shownOf(g: Graph, most: number): { L: Strip[]; dark: Set<string>
     part = (s: Strip) => s.k >= set(g, "sumFrom", 1e3) && s.k <= set(g, "sumTo", -1),
     // A part of the sum stands behind the things that are outside it, which nothing else shows.
     rank = (s: Strip) => (A.named.includes(s) ? -100 : s.key === "sum" ? -50 : (order.includes(s.k) ? order.indexOf(s.k) : 50) + (part(s) ? 60 : 0)),
-    L = [...S].sort((a, b) => rank(a) - rank(b) || a.k - b.k).slice(0, most);
+    // Parts come all or none but for the ones a title names: one tree by itself would look like the only one.
+    whole = S.some((s) => s.key === "sum") && S.filter((s) => !part(s)).length + S.filter(part).length > most,
+    L = S.filter((s) => !whole || !part(s) || A.named.includes(s)).sort((a, b) => rank(a) - rank(b) || a.k - b.k).slice(0, most);
   return { L: S.filter((s) => L.includes(s)), dark: new Set(A.dark.map((s) => s.key)), more: S.filter((s) => s.key !== "sum").length - L.filter((s) => s.key !== "sum").length };
+}
+/** How many strips a phone gives up so that the ones a title is about keep half its width between them. */
+function coreCut(s: Scene, g: Graph, full: number): number {
+  for (let cut = 0; cut < full - 2; cut++) {
+    const { L, dark } = shownOf(g, full - cut),
+      names = L.filter((q) => !dark.has(q.key)).reduce((n, q) => n + 12 + Math.max(...q.name.split(" ").map((w) => s.m(w, tickSize(s), "r"))), 0);
+    if (names < s.w * 0.4) return cut;
+  }
+  return full - 2;
 }
 export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
   const X = alongOf(g),
     xs = X.filter((v): v is number => v !== null),
-    { L, dark, more } = shownOf(g, tile ? 3 : s.phone ? 5 : 6);
+    full = tile ? 3 : 6,
+    { L, dark, more } = shownOf(g, full - (s.phone && s.words ? coreCut(s, g, full) : 0));
   if (!L.length || !xs.length) {
     s.h = 1;
     return;
@@ -162,6 +173,12 @@ export function kitesOf(g: Graph): Strip[] {
     .sort((a, b) => a.at - b.at || a.s.k - b.s.k)
     .map((q) => q.s);
 }
+/** Where a kind was most, and how much of it there was. On a page short of words the widest shape of each scale says how much, and the others only where. */
+function topOf(g: Graph, q: Strip): string {
+  const at = whereOf(g, rowOf(q, q.hi)),
+    much = say(q.hi, dpOf(q), q.unit);
+  return !g.brief || stripsOf(g).length < 5 ? `${much} at ${at}` : stripsOf(g).some((o) => (o.unit ?? "") === (q.unit ?? "") && o.hi > q.hi) ? at : `${at}, ${much}`;
+}
 export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
   const all = kitesOf(g),
     t = titleOf(g),
@@ -181,7 +198,7 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
     beside = words && !s.phone,
     // A name stands before its shape on a wide page and over it on a phone.
     cut = S.map((q) => (words ? fitRows(s, q.name, beside ? 130 : s.w, "b", 2) : [])),
-    left = beside ? Math.ceil(Math.max(...cut.flatMap((l) => l.map((w) => s.m(w, z, "b"))), ...S.map((q) => s.m(`${say(q.hi, dpOf(q), q.unit)} at ${whereOf(g, rowOf(q, q.hi))}`, z, "r")))) + 18 : 4,
+    left = beside ? Math.ceil(Math.max(...cut.flatMap((l) => l.map((w) => s.m(w, z, "b"))), ...S.map((q) => s.m(topOf(g, q), z, "r")))) + 18 : 4,
     at = scale(lo, hi, left + 6, s.w - EDGE - 6),
     units = [...new Set(S.map((q) => q.unit ?? ""))],
     top = new Map(units.map((u) => [u, Math.max(...S.filter((q) => (q.unit ?? "") === u).map((q) => q.hi), 1e-9)])),
@@ -210,7 +227,7 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
       m = rowOf(q, q.hi);
     // Where it was most, and how much, goes with its name: beside its own shape there is no room that another doesn't need.
     if (words) {
-      const top1 = `${say(q.hi, dpOf(q), q.unit)} at ${whereOf(g, m)}`,
+      const top1 = topOf(g, q),
         l = cut[j]!.map((text) => ({ text, weight: "b" as const, row: true })),
         up = beside ? mid - ((l.length + 1) * z * LEAD) / 2 : mid - Math.max(per * q.hi, half * 0.3) - head;
       const b = s.write("groups", beside ? [...l, { text: top1, row: true }] : l, 0, up);
@@ -268,4 +285,3 @@ export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
   s.h = Math.ceil(foot + 7 + tickSize(s) * 2.8);
   answers(s, f, g, hits, first);
 }
-void spokenAt;

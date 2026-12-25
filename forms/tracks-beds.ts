@@ -141,10 +141,9 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
     s.room.hold({ x: mx - 2, y: Math.min(a, b), w: mw + 4, h: Math.abs(a - b) }, "mark");
     if (words) {
       const l = [
-        { text: s.phone ? "Coarser" : `${way > 0 ? "Coarser" : "Finer"} upwards`, weight: "b" as const },
+        { text: s.phone || g.brief ? (way > 0 ? "Coarser" : "Finer") : `${way > 0 ? "Coarser" : "Finer"} upwards`, weight: "b" as const },
         { text: runName(r) },
       ];
-      if (s.phone && way < 0) l[0]!.text = "Finer";
       s.write("finding", l, mx + mw + 8, (a + b) / 2 - s.tag * LEAD, "start", { halo: true });
     }
   });

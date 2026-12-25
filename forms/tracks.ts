@@ -89,6 +89,7 @@ function rawOf(o: Offer, told: Told, m: Material): Raw | null {
       setd.shares = true;
       const sum = togetherIn(M.map(([, n]) => colOf(t, n)!), L, t, m);
       if (sum) Object.assign(setd, { sumFrom: sum.from, sumTo: sum.to, sumName: sum.name });
+      if (sum) notes.push(`${sum.name} adds ${M.slice(sum.from, sum.to + 1).map(([p], k) => (k ? low(names[p]!) : names[p]!)).join(", ").replace(/, ([^,]*)$/, " and $1")} together.`);
       if (core.out.length) notes.push(`${core.out.map((c) => called(c, m).name).join(" and ")} stayed out of the sum, as the write-up says.`);
     }
     setd.up = /\b(?:height|altitude|elevation)\b/i.test(names.x!);
@@ -163,7 +164,7 @@ export const tracks: Form = {
       step = single(oneOf(g));
     if (stem && line && step !== "set of readings") return short ? `${steps(g)}, a stroke or a dot each.` : `${steps(g)}. Each stroke is one ${step}'s ${low(stem.name)}, each dot its ${low(line.name)}.`;
     const past = marksIn(g, S, aboutOf(g, S, titleOf(g)), titleOf(g)).marks.some((m) => m.s.levels.length && pastOf(m.s, m.s.levels[0]!).length);
-    return `${steps(g)}, one mark each in every strip.${past && !short ? " The dark ones are past the limit.".replace("limit", low(levelName(S))) : ""}`;
+    return short ? `${steps(g)}, a mark each.` : `${steps(g)}, one mark each in every strip.${past ? " The dark ones are past the limit.".replace("limit", low(levelName(S))) : ""}`;
   },
   speak(g) {
     const k = as(g);

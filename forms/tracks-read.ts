@@ -193,7 +193,7 @@ export function placesOf(C: readonly Col[], m: Material): { places: string[]; th
       return S.every(([, l]) => l.length === n) && n * S.length === C.length && new Set(S.flatMap(([, l]) => l)).size === C.length && new Set(things).size === n && S.every(([p, l]) => things.every((q) => l.some((h) => rest(p, h) === q)));
     },
     sets = P.flatMap((a, i) => P.slice(i + 1).flatMap((b, j) => [[a, b], ...P.slice(i + j + 2).map((c) => [a, b, c])])),
-    S = sets.find(fits);
+    S = sets.find(fits)?.sort((a, b) => C.indexOf(a[1][0]!.c) - C.indexOf(b[1][0]!.c));
   if (!S) return null;
   const things = S[0]![1].map((h) => rest(S[0]![0], h)),
     at = S.map(([p, l]) => things.map((q) => l.find((h) => rest(p, h) === q)!));
