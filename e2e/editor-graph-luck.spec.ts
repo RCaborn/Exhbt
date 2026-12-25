@@ -4,9 +4,9 @@ import type { Page } from "@playwright/test";
 import { emptyDoc, text, type ExhbtDoc, type SectionOf } from "../lib/exhbt/blocks";
 import { checkGraph, newGraphSection } from "../lib/graph-check";
 import { isSaid, sayRight } from "../lib/graph-recipe";
-import { saysOf } from "../lib/graphs/luck-says";
+import { luckWords } from "../components/graphs/luck-words";
 import { expect, test } from "./editor-test";
-import { PAIRS, POINTS, staged } from "./graphs-depths";
+import { GROUPS, PAIRS, POINTS, staged } from "./graphs-depths";
 import { docNow, freshName, openDoc, waitReady, waitSaved } from "./page-editor";
 
 /*
@@ -33,7 +33,7 @@ async function openSheet(page: Page) {
   await page.getByRole("button", { name: "Edit graph: Graph 1", exact: true }).click();
   await expect(sheet(page).locator(".graph").first()).toBeVisible();
 }
-const tick = (page: Page) => sheet(page).getByRole("checkbox", { name: "None of those is true here" });
+const tick = (page: Page) => sheet(page).getByRole("checkbox", { name: /^(?:All|Both) of these are true$/ });
 const asVisitor = (page: Page) => page.getByRole("button", { name: "See as a visitor" });
 
 test.describe("the student's yes", () => {
@@ -48,9 +48,12 @@ test.describe("the student's yes", () => {
 
     await openSheet(page);
     await part(page, "Could it be luck?").click();
-    const says = saysOf(staged[PAIRS]!)!, s = sheet(page);
+    const says = luckWords(staged[PAIRS]!)!, s = sheet(page);
     await expect(s).toContainText(says.found);
-    await expect(s).toContainText("This takes every person as separate from the rest. Leave the box empty if ");
+    for (const t of says.sure) await expect(s.getByRole("listitem").filter({ hasText: t })).toBeVisible();
+    // The box says what it is a yes to, to somebody who only hears it, and it comes before the answer a yes would show off.
+    await expect(tick(page)).toHaveAccessibleDescription(`${says.sure.join(" ")} If one of them isn\u2019t true, or you aren\u2019t sure, leave the box empty. You can publish either way.`);
+    expect((await tick(page).boundingBox())!.y).toBeLessThan((await s.locator(".graph-pile").boundingBox())!.y);
     await expect(s.locator(".graph-pile .graph-real")).toBeAttached();
     await expect(tick(page)).not.toBeChecked();
     expect((await new AxeBuilder({ page }).include('dialog[data-sheet="chart"]').analyze()).violations.map((v) => v.id)).toEqual([]);
@@ -95,6 +98,49 @@ test.describe("the student's yes", () => {
     expect((await luckNow(page))?.apart).toBeUndefined();
     await tick(page).check();
     await expect.poll(async () => (await luckNow(page))?.apart).toBe(true);
+    // The new yes is about the rows as they stand now, so a word changed in the title leaves it alone.
+    await part(page, "Words").click();
+    const title = sheet(page).getByRole("textbox", { name: "Title", exact: true }), was = await title.inputValue();
+    for (const t of [`${was}s`, was]) {
+      await title.fill(t);
+      await expect.poll(async () => (await graphNow(page)).recipe!.title).toBe(t);
+      await expect(tick(page)).toBeChecked();
+      expect((await luckNow(page))?.apart).toBe(true);
+    }
+  });
+
+  test("a title put right after a reload offers the box again, empty, and says so", async ({ page }) => {
+    await openDoc(page, freshName("luckback"), docOf(POINTS));
+    await openSheet(page);
+    await part(page, "Could it be luck?").click();
+    await tick(page).check();
+    await part(page, "Words").click();
+    const title = sheet(page).getByRole("textbox", { name: "Title", exact: true }), was = await title.inputValue();
+    await title.fill("Turnout and private renting");
+    await expect(tick(page)).toHaveCount(0);
+    await expect(sheet(page)).toContainText("because the title doesn\u2019t say which of the two is more or less.");
+    await sheet(page).getByRole("button", { name: "Looks right" }).click();
+    await sheet(page).getByRole("button", { name: "Done" }).click();
+    await waitSaved(page);
+    await page.reload();
+    await waitReady(page);
+    await openSheet(page);
+    await part(page, "Could it be luck?").click();
+    await expect(tick(page)).toHaveCount(0);
+    await part(page, "Words").click();
+    await title.fill(was);
+    await expect(sheet(page).locator("[data-told]")).toContainText("tick its box once more");
+    await expect(tick(page)).not.toBeChecked();
+    await tick(page).check();
+    await expect.poll(async () => await luckNow(page)).toMatchObject({ shown: true, apart: true });
+  });
+
+  test("two groups are asked about with three statements", async ({ page }) => {
+    await openDoc(page, freshName("luckthree"), docOf(GROUPS));
+    await openSheet(page);
+    await part(page, "Could it be luck?").click();
+    await expect(tick(page)).toHaveAccessibleName("All of these are true");
+    await expect(sheet(page)).toContainText("The numbers for both groups were collected in the same way and over the same time.");
   });
 
   test("numbers that luck would do as well take the question away, with the reason and nothing to tick", async ({ page }) => {

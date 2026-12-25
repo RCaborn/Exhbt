@@ -5,10 +5,10 @@ import { loadBindings, minify } from "next/dist/build/swc";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { lookOf, WIDTHS } from "../components/graphs/drawn";
 import { NEW_THEMES } from "../lib/every-theme";
-import { asBig, dealt, dot, handOf } from "../lib/graphs/luck";
-import { saysOf } from "../lib/graphs/luck-says";
+import { luckWords } from "../components/graphs/luck-words";
+import { amount, asBig, dealt, handOf } from "../lib/graphs/luck";
 import { stagesOf } from "../lib/graphs/stages";
-import { GROUPS, PAIRS, staged, stagedSection } from "./graphs-depths";
+import { GROUPS, PAIRS, POINTS, staged, stagedSection } from "./graphs-depths";
 import { project, sectionOf } from "./graphs-reading";
 
 /*
@@ -16,7 +16,7 @@ import { project, sectionOf } from "./graphs-reading";
  * over is in graphs-depths-rules.spec.ts.
  */
 
-const DOCS = { luck: project(stagedSection(GROUPS, true)), pairs: project(stagedSection(PAIRS, true)), unsaid: project(stagedSection(GROUPS)), story: project(stagedSection(GROUPS, true), { story: true }) };
+const DOCS = { luck: project(stagedSection(GROUPS, true)), pairs: project(stagedSection(PAIRS, true)), points: project(stagedSection(POINTS, true)), unsaid: project(stagedSection(GROUPS)), story: project(stagedSection(GROUPS, true), { story: true }) };
 async function put(request: APIRequestContext, look = "exhbt2", docs: Record<string, ExhbtDoc> = DOCS) {
   const username = `depth-${look}`;
   const r = await request.post("/dev/portfolio-parity", {
@@ -26,8 +26,10 @@ async function put(request: APIRequestContext, look = "exhbt2", docs: Record<str
   return (key = "") => `/p/${username}/${key}`;
 }
 const how = (page: Page) => page.getByRole("button", { name: "How it was done" });
-const luck = (page: Page) => page.getByRole("button", { name: "Could it be luck?" });
+/** Its name is what a press on it does: "Hide the pile" once the pile is there. */
+const luck = (page: Page) => page.locator("button[data-ask=luck]");
 const bar = (page: Page) => page.getByRole("group", { name: "How it was done" });
+const inBar = (page: Page, name: string) => bar(page).getByRole("button", { name });
 const line = (page: Page) => bar(page).locator("p");
 const at = (page: Page) => page.locator(".graph .gx-plot[data-main] svg.gx").evaluateAll((l) => [...new Set(l.map((s) => (s as SVGElement).dataset.at))].join());
 const panel = (page: Page) => page.getByRole("region", { name: "Could it be luck?" });
@@ -63,6 +65,7 @@ test.describe("How it was done, and Could it be luck?", () => {
           await expect(b).toHaveCount(1);
           expect(await tall(b), `${key} ${width}`).toBeGreaterThanOrEqual(44);
         }
+        await expect(luck(page)).toHaveText("Could it be luck?");
         expect(await nothingPastTheEdge(page), `${key} ${width}`).toBe(true);
       }
     await expect(page.getByRole("button", { name: "See the numbers" })).toHaveCount(0);
@@ -93,7 +96,8 @@ test.describe("How it was done, and Could it be luck?", () => {
         await how(page).click();
         await expect(line(page)).toHaveText(stages[0]!.says);
         await same("at the first stage");
-        await expect(bar(page).getByRole("button", { name: "Back" })).toBeHidden();
+        await expect(inBar(page, "Back")).toHaveAttribute("aria-disabled", "true");
+        await expect(inBar(page, "Next")).toHaveAttribute("aria-disabled", "false");
         for (let i = 1; i < stages.length; i++) {
           await bar(page).getByRole("button", { name: "Next" }).click();
           // The picture and its line change together, at once.
@@ -102,7 +106,7 @@ test.describe("How it was done, and Could it be luck?", () => {
           await same(`at stage ${i + 1}`);
           expect(await nothingPastTheEdge(page)).toBe(true);
         }
-        await expect(bar(page).getByRole("button", { name: "Next" })).toBeHidden();
+        await expect(inBar(page, "Next")).toHaveAttribute("aria-disabled", "true");
         await bar(page).getByRole("button", { name: "Back" }).click();
         await expect(line(page)).toHaveText(stages.at(-2)!.says);
         await bar(page).getByRole("button", { name: "Close" }).click();
@@ -122,8 +126,9 @@ test.describe("How it was done, and Could it be luck?", () => {
     await expect(line(page)).toHaveText(HOW[0]!.says);
     await expect(line(page)).toHaveText(HOW[1]!.says, { timeout: 15_000 });
     await expect(line(page)).toHaveText(HOW.at(-1)!.says, { timeout: 30_000 });
-    // It ends there, with somewhere for the focus to be.
-    await expect(bar(page).getByRole("button", { name: "Close" })).toBeFocused();
+    // It ends there, and the focus is where the reader left it.
+    await expect(inBar(page, "Next")).toBeFocused();
+    await expect(inBar(page, "Next")).toHaveAttribute("aria-disabled", "true");
     await page.keyboard.press("Escape");
     await how(page).click();
     await expect(line(page)).toHaveText(HOW[0]!.says);
@@ -131,6 +136,88 @@ test.describe("How it was done, and Could it be luck?", () => {
     await page.waitForTimeout(5000);
     await expect(line(page)).toHaveText(HOW[0]!.says);
     expect(await at(page)).toBe("marks");
+  });
+
+  test("Enter pressed again and again, or held, ends at the last stage and goes nowhere else", async ({ page, request }) => {
+    const to = await put(request);
+    await open(page, to("luck"));
+    await how(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(line(page)).toHaveText(HOW[0]!.says);
+    for (let i = 0; i < 8; i++) await page.keyboard.press("Enter");
+    await expect(line(page)).toHaveText(HOW.at(-1)!.says);
+    await expect(inBar(page, "Next")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(how(page)).toBeFocused();
+    await page.waitForTimeout(500);
+    // Held down: one press, and then the keyboard's own repeats of it.
+    for (let i = 0; i < 12; i++) await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(line(page)).toHaveText(HOW[0]!.says);
+    await expect(inBar(page, "Next")).toBeFocused();
+    await inBar(page, "Close").focus();
+    for (let i = 0; i < 6; i++) await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(how(page)).toBeFocused();
+    await expect(bar(page)).toHaveCount(0);
+  });
+
+  test("it waits while the graph is out of sight, and goes on when the reader is back", async ({ page, request }) => {
+    const to = await put(request);
+    await open(page, to("luck"), 390);
+    await how(page).click();
+    await expect(line(page)).toHaveText(HOW[0]!.says);
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await expect.poll(() => page.locator(".graph .gx-plot[data-main]").evaluate((p) => p.getBoundingClientRect().bottom)).toBeLessThan(0);
+    await page.waitForTimeout(6000);
+    expect(await at(page)).toBe("marks");
+    await page.locator(".graph .gx-plot[data-main]").evaluate((p) => p.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(line(page)).toHaveText(HOW[1]!.says, { timeout: 15_000 });
+  });
+
+  test("a press at the foot of a phone's window brings the pile to where it can be read", async ({ page, request }) => {
+    const to = await put(request);
+    for (const reducedMotion of ["no-preference", "reduce"] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await open(page, to("luck"), 390);
+      // The row of buttons stands at the foot, so what opens under it opens past the window's edge.
+      await page.locator(".graph-asks").evaluate((r) => scrollBy({ top: r.getBoundingClientRect().top - (innerHeight - 74), behavior: "instant" }));
+      await luck(page).click();
+      await expect(luck(page)).toHaveText("Hide the pile");
+      await expect(panel(page).locator("p").first()).toBeInViewport({ ratio: 1 });
+      await expect(pile(page)).toBeInViewport({ ratio: 1 });
+      await expect(luck(page)).toBeInViewport({ ratio: 1 });
+      await page.waitForTimeout(500);
+      await luck(page).click();
+      await expect(luck(page)).toHaveText("Could it be luck?");
+      // Where there is room for it under the row, the page stays where it is.
+      await page.waitForTimeout(500);
+      await page.locator(".graph-asks").evaluate((r) => scrollBy({ top: r.getBoundingClientRect().top - 20, behavior: "instant" }));
+      const was = await page.evaluate(() => scrollY);
+      await luck(page).click();
+      await expect(panel(page)).toBeVisible();
+      await page.waitForTimeout(600);
+      expect(await page.evaluate(() => scrollY)).toBe(was);
+    }
+  });
+
+  test("a second press while the script is on the way, or as a double tap, doesn't shut what the first opens", async ({ page, request }) => {
+    const to = await put(request);
+    await open(page, to("luck"), 390);
+    await page.route(/\/_next\/static\/chunks\/.*\.js/, async (r) => { await new Promise((go) => setTimeout(go, 2500)); await r.continue(); });
+    await luck(page).click();
+    await expect(luck(page)).toHaveText("Loading");
+    await luck(page).click();
+    await expect(panel(page)).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(3000);
+    await expect(panel(page)).toBeVisible();
+    await expect(luck(page)).toHaveText("Hide the pile");
+    await luck(page).click();
+    await expect(panel(page)).toHaveCount(0);
+    await page.waitForTimeout(500);
+    await luck(page).dblclick();
+    await page.waitForTimeout(500);
+    await expect(panel(page)).toBeVisible();
   });
 
   test("a keyboard alone goes through both, and Escape gives the focus back", async ({ page, request, browserName }) => {
@@ -153,11 +240,13 @@ test.describe("How it was done, and Could it be luck?", () => {
     await page.keyboard.press("Enter");
     await expect(luck(page)).toHaveAttribute("aria-expanded", "true");
     await pile(page).focus();
-    const read = panel(page).locator("small").last(), first = (await read.textContent())!;
+    const read = panel(page).locator("small").last();
+    // What a dot is stands over the pile, and only what a press reads is said each time.
+    await expect(read).toBeEmpty();
+    await expect(read).toHaveAttribute("aria-live", "polite");
     await page.keyboard.press("Home");
-    await expect(read).toContainText("Deal ");
+    await expect(read).toHaveText(/^\u2212?[\d,.]+\u00a0ms, one of 1,000$/);
     const least = await read.textContent();
-    expect(least).not.toBe(first);
     await page.keyboard.press("ArrowRight");
     await expect(read).not.toHaveText(least!);
     await page.keyboard.press("ArrowLeft");
@@ -173,9 +262,10 @@ test.describe("How it was done, and Could it be luck?", () => {
     for (const width of [1440, 820, 390, 320]) {
       await open(page, to("pairs"), width);
       await luck(page).click();
-      const g = staged[PAIRS]!, says = saysOf(staged[PAIRS]!)!, d = dealt(handOf(g.recipe.luck!, g.data!)!), big = d.dealt.filter((_, k) => asBig(d, k)).length;
+      const g = staged[PAIRS]!, says = luckWords(g)!, d = dealt(handOf(g.recipe.luck!, g.data!)!), big = d.dealt.filter((_, k) => asBig(d, k)).length;
       await expect(panel(page)).toContainText(says.ask);
       await expect(panel(page)).toContainText(says.found);
+      await expect(panel(page)).toContainText(says.each);
       await pile(page).scrollIntoViewIfNeeded();
       // Each dot is drawn by one "M", dark for the deals as big as the real one.
       const dots = (kind: string) => pile(page).locator(`.graph-${kind}`).evaluate((p) => p.getAttribute("d")!.split("M").length - 1);
@@ -187,12 +277,21 @@ test.describe("How it was done, and Could it be luck?", () => {
       const read = panel(page).locator("small").last(), before = await tall(read);
       const box = (await pile(page).boundingBox())!;
       await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.75);
-      const said = /Deal ([\d,]+): .+/.exec((await read.textContent())!)!, k = Number(said[1]!.replace(",", "")) - 1;
-      expect(said[0]).toBe(`${dot(k, d.dealt[k]! * says.times, says.dp, says.unit)}.`);
+      const said = d.dealt.map((v) => `${amount(v * says.times, says.dp, says.unit)}, one of 1,000`);
+      expect(said).toContain(await read.textContent());
       expect(await tall(read)).toBe(before);
       await luck(page).click();
       await expect(panel(page)).toHaveCount(0);
     }
+  });
+
+  test("a slope in the pile is the one on the graph", async ({ page, request }) => {
+    const to = await put(request);
+    await open(page, to("points"), 390);
+    await expect(page.locator(".graph .gx-plot[data-main]")).toContainText("2.5 points");
+    await luck(page).click();
+    await expect(pile(page).locator(".graph-name")).toHaveText("\u22122.5\u00a0points");
+    await expect(panel(page)).toContainText("for every 10% more of private rent");
   });
 
   test("one is open at a time", async ({ page, request }) => {

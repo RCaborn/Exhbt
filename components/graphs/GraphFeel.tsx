@@ -126,9 +126,24 @@ export function GraphFeel({ graph, rowsUrl, depths, children }: { graph: Checked
     };
   }, [graph, rowsUrl]);
 
+  /** One press at a time on each: a second while its script is on the way, or as the end of a double tap, would shut what the first opened. */
+  const held = useRef(new Set<HTMLElement>());
+  const ask = (b: HTMLElement) => {
+    if (held.current.has(b)) return;
+    held.current.add(b);
+    const slow = setTimeout(() => (b.textContent = "Loading"), 500);
+    import("./depths-press")
+      .then((m) => m.press(b, depths!, graph, () => rowsAt(rowsUrl!)))
+      .then(() => 400, () => ((b.textContent = "That didn\u2019t load. Press again."), 0))
+      .then((ms) => {
+        clearTimeout(slow);
+        setTimeout(() => held.current.delete(b), ms);
+      });
+  };
+
   const see = (e: React.MouseEvent) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>(".graph-see,[data-ask]");
-    if (b?.dataset.ask) return void import("./depths-press").then((m) => m.press(b, depths!, graph, () => rowsAt(rowsUrl!))).catch(() => (b.textContent = "That didn\u2019t load. Press again."));
+    if (b?.dataset.ask) return ask(b);
     const row: (Element & { shut?: () => void }) | null | undefined = b?.closest(".graph-asks"), table = (row ?? b)?.nextElementSibling;
     if (!b || !table) return;
     // The numbers stand right under their button, so the pile that was there goes.

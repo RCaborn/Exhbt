@@ -1,5 +1,5 @@
 import type { Stage } from "@/lib/graphs/stages";
-import { amount, asBig, dealing, dot, handOf, type Dealt, type Hand } from "@/lib/graphs/luck";
+import { amount, asBig, dealing, handOf, type Dealt, type Hand } from "@/lib/graphs/luck";
 import type { PlotData } from "@/lib/graphs/recipe";
 import type { Depths } from "./depths";
 import type { Checked } from "./draw";
@@ -24,8 +24,9 @@ const button = (textContent: string, onclick: () => void) => make("button", { cl
 /** A press on `b`, one of the two buttons. It rejects when the graph's rows can't be fetched, and the button then says so (GraphFeel.tsx). */
 export async function press(b: HTMLElement, depths: Depths, graph: Checked, rowsAt: () => Promise<PlotData>): Promise<void> {
   const row: Row = b.parentElement!, luck = b.dataset.ask === "luck", rows = luck && (graph.data || (await rowsAt()));
-  const name = (b.textContent = luck ? "Could it be luck?" : "How it was done");
-  const open = b.ariaExpanded === "true";
+  const name = (b.textContent = luck ? "Could it be luck?" : "How it was done"), open = b.ariaExpanded === "true";
+  // Enter held down is one press, whichever button the focus has gone to meanwhile.
+  row.onkeydown = (e) => void (e.repeat && e.key === "Enter" && e.preventDefault());
   if (row.shut) row.shut();
   if (open) return;
   const heard = new AbortController(), { signal } = heard, close = () => {
@@ -55,46 +56,61 @@ export async function press(b: HTMLElement, depths: Depths, graph: Checked, rows
 /**
  * The finished graph drawn again a stage at a time. A stage is one attribute on each of its drawings (draw/css.ts), put
  * back on whatever the script that answers a hand draws meanwhile, so the graph itself never changes size.
+ *
+ * The focus stays on the button it is on: Back at the first stage and Next at the last are still there and do nothing.
  */
 function stages(row: HTMLElement, ariaLabel: string, close: () => void, all: readonly Stage[], signal: AbortSignal): () => void {
-  const plot = row.closest(".graph")!.querySelector<HTMLElement>(".gx-plot[data-main]")!;
-  let at = 0, timer = 0;
+  const plot = row.closest(".graph")!.querySelector<HTMLElement>(".gx-plot[data-main]")!, last = all.length - 1;
+  let at = 0, timer = 0, plays = !still(), seen = true;
   const show = () => plot.querySelectorAll<SVGElement>("svg.gx").forEach((s) => (s.dataset.at = all[at]!.at));
 
   const bar = make("div", { className: "graph-bar", role: "group", ariaLabel }), says = make("p", { ariaLive: "polite" });
-  const back = button("Back", () => step(-1)), next = button("Next", () => step(1)), shut = button("Close", close);
-  bar.append(back, says, next, shut);
+  const back = button("Back", () => step(-1)), next = button("Next", () => step(1));
+  bar.append(back, says, next, button("Close", close));
 
-  /** `on` is whether it goes on by itself after this one. */
-  const go = (to: number, on?: boolean) => {
+  /** The next stage by itself, at a slow reader's pace: 200 words a minute, and never under 1.6 seconds. It waits while the graph is out of sight. */
+  const wait = () => {
     clearTimeout(timer);
-    const last = to === all.length - 1;
+    if (plays && seen && at < last) timer = window.setTimeout(() => go(at + 1), Math.max(1600, all[at]!.says.split(" ").length * 300));
+  };
+  const go = (to: number) => {
     at = to;
     show();
     says.textContent = all[at]!.says;
-    // There is no Next after the last and no Back before the first, and the focus never stays on a button that has gone.
-    for (const [b, off, near] of [[next, last, shut], [back, !at, next]] as const) {
-      if (off && document.activeElement === b) near.focus(STILL);
-      b.style.visibility = off ? "hidden" : "";
-    }
-    // A slow reader's pace, 200 words a minute, and never under 1.6 seconds.
-    if (on && !last) timer = window.setTimeout(() => go(at + 1, row.isConnected), Math.max(1600, says.textContent!.split(" ").length * 300));
+    back.ariaDisabled = `${!at}`;
+    next.ariaDisabled = `${at === last}`;
+    wait();
   };
-  const step = (by: number) => (all[at + by] ? go(at + by) : clearTimeout(timer));
-  for (const n of ["pointerdown", "keydown"]) plot.addEventListener(n, () => clearTimeout(timer), { signal });
+  const stop = () => {
+    plays = false;
+    wait();
+  };
+  const step = (by: number) => {
+    stop();
+    if (all[at + by]) go(at + by);
+  };
+  for (const n of ["pointerdown", "keydown"]) plot.addEventListener(n, stop, { signal });
+  const sight = new IntersectionObserver((l) => {
+    seen = l.at(-1)!.isIntersecting;
+    wait();
+  }, { rootMargin: "-20% 0px" });
 
   row.dataset.open = plot.dataset.told = "how";
   row.append(bar);
   // The line comes once its place stands in the page, or a screen reader hears nothing.
-  timer = window.setTimeout(() => go(0, !still()));
+  timer = window.setTimeout(() => {
+    go(0);
+    sight.observe(plot);
+  });
   next.focus(STILL);
   // The script that answers a hand draws again when the page changes size.
   const redrawn = new MutationObserver(show);
   redrawn.observe(plot, { childList: true, subtree: true });
   return () => {
     clearTimeout(timer);
+    sight.disconnect();
     redrawn.disconnect();
-    at = all.length - 1;
+    at = last;
     show();
     bar.remove();
     delete row.dataset.open;
@@ -109,10 +125,14 @@ function deal(b: HTMLElement, ariaLabel: string, close: () => void, says: DealtW
   panel.append(make("p", { textContent: says.ask }), box, make("b", { textContent: says.found }), button("Close", close));
   b.parentElement!.append(panel);
   b.ariaExpanded = "true";
+  b.textContent = "Hide the pile";
   pile(box, says, hand, 150);
+  // Pressed at the foot of the window it would open where nobody can see it, so the page goes as far as shows it and no further.
+  panel.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
   return () => {
     panel.remove();
     b.ariaExpanded = "false";
+    b.textContent = ariaLabel;
   };
 }
 
@@ -121,7 +141,7 @@ const OVER = 42, UNDER = 24, EDGE = 16;
 const n1 = (v: number) => Math.round(v * 10) / 10;
 
 /**
- * A thousand deals as a thousand dots along the measure's own scale, the ones as big as the real one dark, with a line at
+ * A thousand tries as a thousand dots along the measure's own scale, the ones as big as the real one dark, with a line at
  * the real one. Every pale dot is one path and every dark one another: a thousand elements would be slow on a phone. The
  * student's sheet draws it too (figures/graph/LuckPart.tsx), smaller, and after an edit with all of them `there` from the start.
  */
@@ -130,17 +150,16 @@ export function pile(box: HTMLElement, says: DealtWords, hand: Hand, tall: numbe
   let d!: Dealt;
   for (const q of dealing(hand)) d = q;
   const v = d.dealt.map((q) => q * says.times), real = d.real * says.times, order = v.map((_, i) => i).sort((p, q) => v[p]! - v[q]! || p - q);
-  const least = v[order[0]!]!, most = v[order.at(-1)!]!, lo = Math.min(0, real, least), hi = Math.max(0, real, most), say = (q: number) => amount(q, says.dp, says.unit);
+  const least = v[order[0]!]!, most = v[order.at(-1)!]!, lo = Math.min(0, real, least), hi = Math.max(0, real, most), count = amount(v.length, 0), say = (q: number) => amount(q, says.dp, says.unit);
   const stage = make("div", {
     className: "graph-pile", tabIndex: 0, role: "group",
-    ariaLabel: `${says.scale}. ${v.length.toLocaleString("en-GB")} deals, from ${say(least)} to ${say(most)}. The real one is ${says.real}. Arrow keys read them one by one.`,
+    ariaLabel: `${says.scale}. ${count} tries, from ${say(least)} to ${say(most)}. The real one is ${says.real}. Arrow keys read them one by one.`,
   }), read = make("small", { ariaLive: "polite" }), sides = make("div", { className: "graph-sides" });
-  read.textContent = `Each dot is one deal${d.as ? ", bold where it came out as big as the real one" : ""}. Press one to read it.`;
   for (const textContent of says.sides || []) sides.append(make("span", { textContent }));
-  box.append(stage, sides, make("small", { textContent: says.scale }), read);
+  box.append(make("p", { textContent: says.each }), stage, sides, make("small", { textContent: says.scale }), read);
 
   let wide = 0, shown = there || still() ? v.length : 0, at = -1, x: number[], y: number[], r: number;
-  /** The dots of the deals that are out, pale and dark. */
+  /** The dots of the tries that are out, pale and dark. */
   const dots = () => {
     const two = ["", ""], arc = `a${r} ${r} 0 1 0 `;
     for (let k = 0; k < shown; k++) two[+asBig(d, k)] += "M" + n1(x[k]! - r) + " " + n1(y[k]!) + arc + 2 * r + " 0" + arc + -2 * r + " 0";
@@ -173,7 +192,7 @@ export function pile(box: HTMLElement, says: DealtWords, hand: Hand, tall: numbe
   const pick = (k: number) => {
     at = k;
     ring();
-    read.textContent = `Each dot is one deal. ${dot(k, v[k]!, says.dp, says.unit)}.`;
+    read.textContent = `${say(v[k]!)}, one of ${count}`;
   };
   stage.onpointerdown = (e) => {
     const b = stage.getBoundingClientRect(), far = (k: number) => Math.hypot(x[k]! + b.x - e.clientX, y[k]! + b.y - e.clientY);
@@ -224,16 +243,15 @@ function ticks(lo: number, hi: number, w: number): [v: number, says: string][] {
 /* ---------------- how the pile looks: what the bar needs stands in the page already (css.ts) ---------------- */
 
 const CSS = `.graph-luck{width:100%;max-width:640px;padding:8px 0 12px;font-size:15px;line-height:1.45;font-weight:400}
-.graph-luck p{margin:0}.graph-luck b{display:block;margin:12px 0 4px;font-weight:600}
-.graph-pile{margin-top:16px;touch-action:pan-y;cursor:pointer}
+.graph-luck p{margin:0 0 12px}.graph-luck b{display:block;margin:12px 0 4px;font-weight:600}
+.graph-pile{touch-action:pan-y;cursor:pointer}
 .graph-pile:focus-visible{outline:2px solid var(--g-focus);outline-offset:0}
 .graph-pile svg{display:block;overflow:visible;font:400 13px var(--g-font,inherit);fill:var(--g-muted)}
 .graph-pile .graph-name{font-weight:600;font-size:15px;fill:var(--g-ink)}
 .graph-axis{stroke:var(--g-faint)}.graph-real,.graph-pile circle{fill:none;stroke:var(--g-ink);stroke-width:2}
 .graph-pale{fill:var(--g-soft)}.graph-dark{fill:var(--g-strong)}
 .graph-sides{display:flex;justify-content:space-between;gap:24px;font-size:14px}.graph-sides span+span{text-align:right}
-.graph-luck small{display:block;margin-top:4px;font-size:14px;line-height:20px;color:var(--g-muted)}.graph-luck small~small{min-height:60px;margin-top:8px;color:var(--g-ink)}
-@container (min-width:620px){.graph-luck small~small{min-height:20px}}
+.graph-luck small{display:block;margin-top:4px;font-size:14px;line-height:20px;color:var(--g-muted)}.graph-luck small~small{min-height:20px;margin-top:8px;color:var(--g-ink)}
 @media (forced-colors:active){.graph-pale{fill:none;stroke:CanvasText;stroke-width:.8}.graph-dark{fill:CanvasText}}`;
 let styled = false;
 function style() {
