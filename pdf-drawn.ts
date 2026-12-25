@@ -205,6 +205,12 @@ function withoutHighlights(all: Sets): { kept: Sets; dropped: number } {
     if (s.name && s.at.length < 0.9 * others.reduce((n, o) => n + o.at!.length, 0)) continue;
     if (others.length && s.at.every((p) => others.some((o) => o.at!.some((q) => near(p, q))))) kept = kept.filter((o) => o !== s);
   }
+  // and the other way about: dots that carry error bars, with a plain line through exactly those dots
+  for (const s of kept) {
+    if (s.kind !== "points" || s.name || !s.at?.length || !(s.error ?? s.errorY)?.some(Boolean)) continue;
+    const line = kept.find((o) => o.kind === "line" && !o.name && !(o.error ?? o.errorY)?.some(Boolean) && o.at?.length === s.at!.length && o.at.every((p) => s.at!.some((q) => near(p, q))));
+    if (line) kept = kept.filter((o) => o !== line);
+  }
   return { kept, dropped: all.length - kept.length };
 }
 type Base = { rows: string[][]; marks: Ring[] };
