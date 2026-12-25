@@ -15,7 +15,8 @@ const onPaper = (["--g-ground", "--g-ink", "--g-muted", "--g-faint", "--g-grid"]
  *
  * `.graph-asks` is the row of quiet buttons under a graph that has more to say (decision 0057). On a narrow graph it keeps
  * from the start the room that the bar of "How it was done" needs for two lines of words or three, so a press moves nothing
- * under it. The bar's own rules, and the pile's, come with their script (depths-press.ts).
+ * under it. All the bar needs stands here too. The pile's rules come with its script (depths-press.ts), which has no
+ * room for more: 6 KB zipped is its limit.
  */
 export const CSS = `${GRAPH_CSS}
 .graph{position:relative;min-width:0;font-synthesis-weight:none}
@@ -34,6 +35,15 @@ export const CSS = `${GRAPH_CSS}
 .graph .gx-sr [data-head] th{padding-top:24px}
 .graph-asks{display:flex;flex-wrap:wrap;align-content:flex-start;column-gap:20px;margin:6px 0 -8px;color:var(--g-ink);font:500 14px/20px var(--pf-font-body,Inter,system-ui,sans-serif)}.graph-asks :is(.graph-see,.graph-ask){min-width:44px;margin:0;text-align:left}
 @container (max-width:619px){.graph-asks[data-how]{min-height:88px}.graph-asks[data-how=long]{min-height:108px}.graph-asks[data-how]>.graph-see,.graph[data-line] .graph-asks>.graph-ask{flex-basis:100%}}
+.graph-asks[data-open=how]{position:sticky;bottom:0;background:var(--g-ground)}
+.graph-asks[data-open=how]>button{display:none}
+.graph-bar{display:flex;flex-wrap:wrap;column-gap:20px;width:100%}
+.graph-bar p{flex:1 0 100%;order:-1;min-height:40px;margin:0;font:inherit}
+[data-how=long] .graph-bar p{min-height:60px}
+.graph-bar :last-child{margin-left:auto}
+@container (min-width:620px){.graph-bar{flex-wrap:nowrap;align-items:center}.graph-asks .graph-bar p{flex:1;min-height:0}}
+@media (prefers-reduced-motion:no-preference){[data-told] [data-layer]:not([data-layer=ground],[data-layer=marks]) :is(use,path,circle,rect,line){animation:graph-in .5s}[data-told] [class*=gx-till]:not(text){transition:display .5s allow-discrete}}
+@keyframes graph-in{from{opacity:0}}
 .graph .gx-plot[data-as-sent]{transform-origin:0 0}
 .graph .gx-more summary{min-height:44px;align-content:center}
 .graph .gx-sr :focus-visible{outline:2px solid var(--g-focus)}

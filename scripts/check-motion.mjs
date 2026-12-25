@@ -171,7 +171,7 @@ const BASELINE = {
   // "How it was done" under a graph (decision 0057), only once a reader has pressed it: the marks a stage adds come in over
   // half a second, and the pale ones they take the place of stay until they have. Words and numbers change at once, and with
   // less motion so do the marks. The dots of "Could it be luck?" come in a frame at a time, in script, for a second and a half.
-  "components/graphs/depths-press.ts": { animation: 1, transition: 1, "@keyframes graph-in": 1 },
+  "components/graphs/css.ts": { animation: 1, transition: 1, "@keyframes graph-in": 1 },
   // The new Home and public pages (decision 0051): a row's arrow gives under a press, and a question's plus turns to a
   // minus when it is opened. Both stop under reduced motion.
   "components/front/front.css": { transition: 2 },
