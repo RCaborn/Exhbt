@@ -41,6 +41,8 @@ export const LAYERS = ["ground", "marks", "groups", "guides", "finding"] as cons
 export type Step = (typeof LAYERS)[number];
 /** Where a thing is drawn, back to front, and so the step it comes in with. "groups>marks" is drawn among the groups and is there from the marks on: the finished picture is the same, and the steps before it make sense. */
 export type Layer = Step | `${Step}>${Step}`;
+/** The step a thing comes in with. Until then its pale copy stands in for it, from the step `from` on: the one a mark has already, in the other grey where `quiet` says so, or `till`. */
+export type Stepped = { step: Step; from?: Step; quiet?: boolean; till?: string };
 export type Shade = "soft" | "strong" | "quiet" | "ink";
 export type Readout = { title: string; rows: { shade?: Shade; text: string }[] };
 /** What answers a pointer: where each mark is, what it says, and the order the arrow keys take. */
@@ -671,7 +673,9 @@ export class Scene {
   whisk = false;
   h = 0;
   /** What stands in for the dark marks until their step, by its place in `parts.marks`: written last, when the sizes of the marks around it are known. */
-  private readonly tills = new Map<number, (sizes: readonly number[]) => string>();
+  private readonly tills = new Map<number, { for: Step; tone?: "quiet"; put: (sizes: readonly number[], as: "soft" | "quiet") => string }>();
+  /** Which of `tills` stands in for a mark, by "<layer><its place>". */
+  private readonly twins = new Map<string, number>();
   private readonly sizes = new Set<number>();
   private uses = 0;
   /** Each path of marks, once, with its id. */ private paths = new Map<string, string>();
@@ -762,14 +766,53 @@ export class Scene {
     const [at, step = at] = on.split(">") as [Step, Step?];
     if (shade !== "strong" && step === "marks" && !o.sole && !o.mean) this.sizes.add(r);
     if ((step === "groups" || step === "finding") && !o.sole) {
-      this.tills.set(this.parts.marks.length, (sizes) => {
-        // It is as large as the marks it stands among, or its own size where they are.
-        const like = sizes.includes(r) ? r : sizes.find((q) => q < r && q > r / 1.7);
-        return `<g class="gx-till-${step}">${put(shade === "strong" ? "soft" : shade, shade === "strong" ? (like ?? r / 1.25) : r, false)}</g>`;
+      const till = this.parts.marks.length;
+      this.tills.set(till, {
+        for: step,
+        put: (sizes, as) => {
+          // It is as large as the marks it stands among, or its own size where they are.
+          const like = sizes.includes(r) ? r : sizes.find((q) => q < r && q > r / 1.7);
+          return put(shade === "strong" ? as : shade, shade === "strong" ? (like ?? r / 1.25) : r, false);
+        },
       });
       this.add("marks", "");
+      this.twins.set(`${at}${this.parts[at].length}`, till);
     }
     this.add(at === step ? at : on, put(shade, r, !!o.halo));
+  }
+  /**
+   * Settles the step each thing comes in with, once the whole picture stands (stages-steps.ts). Where a thing is drawn stays as it is, so the finished picture is
+   * the same; only what is hidden before then changes. What `to` has no answer for keeps the step it has.
+   */
+  stepped(to: (on: Step, html: string) => Stepped | null) {
+    const stand: { step: Step; html: string }[] = [],
+      numbers = this.parts.groups.flatMap((h) =>
+        /^<text class="(?![^"]*gx-nm)[^"]*"[^>]*>[^\p{L}<]*\d/u.test(h) ? [/^<text class="[^"]* gx-mute\b/.test(h)] : [],
+      ),
+      grey = numbers.length > 0 && numbers.every(Boolean);
+    for (const on of LAYERS)
+      this.parts[on].forEach((html, i) => {
+        const at = `${on}${i}`,
+          q = html ? to(on, html) : null;
+        if (!q) return;
+        if (q.step === on) this.early.delete(at);
+        else this.early.set(at, q.step);
+        // Bold words that come before the finding are plain until then, and a number among grey ones is as grey.
+        if (on === "finding" && q.step !== on && /^<text class="gx-t[^"]* gx-[bf]\b/.test(html) && !/ gx-late\b/.test(html))
+          this.parts[on][i] = html.replace(/^<text class="gx-t/, `$& gx-late${grey && !/ gx-nm\b/.test(html) ? " gx-dim" : ""}`);
+        const twin = this.twins.get(at),
+          till = twin === undefined ? undefined : this.tills.get(twin);
+        if (twin !== undefined && till) {
+          if (q.step === (q.from ?? "marks")) this.tills.delete(twin);
+          else {
+            till.for = q.step;
+            if (q.quiet) till.tone = "quiet";
+            if (q.from) this.early.set(`marks${twin}`, q.from);
+          }
+        }
+        if (q.till) stand.push({ step: q.from ?? "marks", html: `<g class="gx-till-${q.step}">${q.till}</g>` });
+      });
+    for (const { step, html } of stand) this.push(this.parts, "", `marks>${step}`, html);
   }
   ring(layer: Layer, x: number, y: number, r: number) {
     this.add(
@@ -1144,7 +1187,7 @@ export class Scene {
   svg(at: Step, label: string, box?: { w: number; h: number }): string {
     const last = LAYERS.indexOf(at),
       sizes = [...this.sizes].sort((a, b) => b - a);
-    for (const [i, till] of this.tills) this.parts.marks[i] = till(sizes);
+    for (const [i, till] of this.tills) this.parts.marks[i] = `<g class="gx-till-${till.for}">${till.put(sizes, till.tone ?? "soft")}</g>`;
     this.tills.clear();
     const body = level(
       [this.parts, this.under, this.parts].flatMap((from, k) =>

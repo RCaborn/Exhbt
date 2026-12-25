@@ -23,7 +23,7 @@ export type One = {
   /** The rows of the graph it was worked out from. */ from: number[];
 };
 
-const setting = <T>(g: Graph, key: string, other: T): T => (g.r.set?.[key] as T | undefined) ?? other;
+export const setting = <T>(g: Graph, key: string, other: T): T => (g.r.set?.[key] as T | undefined) ?? other;
 export const shapeOf = (g: Graph): Shape => setting<Shape>(g, "shape", "dots");
 export const how = (g: Graph): string => setting(g, "how", "");
 export const pooled = (g: Graph): boolean => how(g) === "average" || how(g) === "median";

@@ -81,6 +81,12 @@ export class Told {
     readonly steps: Record<Step, Piece[]>,
     readonly scene: Scene,
     readonly marks: Marks,
+    /** The steps that bring something at every width the graph is drawn at. */ readonly on: readonly Step[] = [
+      "marks",
+      "groups",
+      "guides",
+      "finding",
+    ],
   ) {
     this.r = g.recipe;
     this.G = new Graph(g.recipe, rowsOf(g));

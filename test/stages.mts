@@ -13,11 +13,13 @@ import { formOf } from "../forms";
 import { figure } from "../draw/figure";
 import { GRAPH_CSS } from "../draw/css";
 import "../forms/all";
+import { marksOf, names } from "../draw/asked/marks";
 import { drawnSo } from "../stages-kit";
 import { type Piece, pieces, shows, STAGE_CHARS, STAGE_WORDS, stagesOf, STEPS } from "../stages";
 import { LOOKS } from "./looks";
 import { made } from "./made";
 import { end, is } from "./ok";
+import { askedMade, theirsMade } from "./stages-made";
 
 const HERE = new URL(".", import.meta.url).pathname,
   read = (f: string): string => (f.endsWith(".gz") ? gunzipSync(readFileSync(join(HERE, f))).toString("utf8") : readFileSync(join(HERE, f), "utf8")),
@@ -26,6 +28,7 @@ const HERE = new URL(".", import.meta.url).pathname,
     ...JSON.parse(read("stages-graphs.json.gz")),
     ...Object.fromEntries(Object.entries(made()).map(([k, g]) => [`made-${k}`, g])),
     ...Object.fromEntries(own.map((g) => [`own-${g.id}`, g])),
+    ...Object.fromEntries(Object.entries({ ...(await askedMade()), ...(await theirsMade()) }).map(([k, g]) => [`asked-${k}`, g])),
   },
   only = process.argv[2];
 /** The graphs that are one picture from the start, and why. */
@@ -57,6 +60,27 @@ is(
     GRAPH_CSS.includes(".gx:not([data-at=finding]) .gx-hush.gx-f{font:400 15px"),
 );
 
+/** What the marks of a graph drawn as it was asked for add up to, and how many there are of them. */
+function sums(g: Checked): string[] {
+  const G = new Graph(g.recipe, rowsOf(g)),
+    v = G.val("v"),
+    all = marksOf(G),
+    add = (l: readonly (number | null)[]) => l.reduce<number>((a, b) => a + (b ?? 0), 0),
+    by = (l: readonly number[]) => [...new Set(l)].map((q) => l.filter((x) => x === q).length),
+    two = names(G).flatMap((_, r) => {
+      const [a, b] = [0, 1].map((s) => all.find((m) => m.row === r && m.at === s)?.v);
+      return typeof a === "number" && typeof b === "number" ? [Math.sign(b - a)] : [];
+    });
+  return [
+    add(v),
+    add(G.val("of")),
+    all.filter((m) => m.v !== null).length,
+    v.filter((q) => q !== null).length,
+    names(G).length,
+    two.length,
+    ...by(two),
+  ].map(String);
+}
 for (const [id, g] of Object.entries(ALL)) {
   if (only && !id.includes(only)) continue;
   const S = stagesOf(g, WIDTHS),
@@ -94,6 +118,8 @@ for (const [id, g] of Object.entries(ALL)) {
           for (const v of c.v ?? []) n.set(v, (n.get(v) ?? 0) + 1);
           return c.levels ? [...n.values(), n.size, c.levels.length].map(String) : [String((c.v ?? []).length)];
         }),
+        // Of a graph drawn as it was asked for: what its parts add up to, how many of its rows have a number, and how many of two are the higher.
+        ...(g.recipe.form === "asked" ? sums(g) : []),
       ].flatMap(digits),
     );
   for (const s of S) {
@@ -141,6 +167,19 @@ for (const [id, g] of Object.entries(ALL)) {
     `${id}: something is bold where a line says so`,
     !/^Bold\b/.test(S.at(-1)?.says ?? "") || cut.every((c) => c.all.some((p) => DARK.test(p.cls) || (p.tag === "text" && /\bgx-[bf]\b/.test(p.cls)))),
   );
+  if (g.recipe.form === "asked")
+    cut.forEach((c, k) => {
+      const spot = (p: Piece) => `${at(p, "x")},${at(p, "y")}`,
+        here = new Set(c.all.filter((p) => p.tag === "use").map(spot));
+      is(
+        `${id} at ${WIDTHS[k]}: what stands in for a mark stands where it will`,
+        c.till.filter((p) => p.tag === "use").every((p) => here.has(spot(p))),
+      );
+      is(
+        `${id} at ${WIDTHS[k]}: nothing that stands in for a mark is dark`,
+        c.till.every((p) => !DARK.test(p.cls)),
+      );
+    });
   cut.forEach((c, k) => {
     const texts = c.all.filter((p) => p.tag === "text" && p.text?.trim()),
       size = (p: Piece) => at(p, "font-size") || 14,
