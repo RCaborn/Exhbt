@@ -156,9 +156,10 @@ const INCOME = /\b(?:incomes?|revenues?|sales|turnover|receipts?|funding|fundrai
   COST = /\b(?:costs?|expen[sd]\w*|overheads?|outgoings?|spend(?:ing)?|payments?|money out|outflows?|purchases|wages)\b/i;
 export const SUM =
   /^(?:(?:grand |sub-?\s?)?totals?\b|gross (?:profit|margin|surplus)|(?:net |operating |pre-?tax |overall |final |retained )?(?:profit|surplus|deficit|loss|result|balance|margin|income after|cash ?flow)\b|contribution$|net (?:total|change|position|movement|assets|worth)|overall\b|EBITDA|EBIT\b|sum\b|bottom line)/i;
+/** "Before 5pm" and "After 5pm" are two parts of one day, and no change from one to the other. */
 const BEFORE =
-    /\b(?:budget(?:ed)?|plan(?:ned)?|forecast|target|expected|estimated?|standard|last year|previous|prior|before|baseline|old|start|opening|was|first)\b/i,
-  AFTER = /\b(?:actuals?|outturn|spent|this year|current|now|after|new|end|closing|latest|final|last|second|follow-?up)\b/i;
+    /\b(?:budget(?:ed)?|plan(?:ned)?|forecast|target|expected|estimated?|standard|last year|previous|prior|before(?!\s+(?:\d{1,2}(?:[:.]\d\d)?\s?[ap]\.?m\b|\d{1,2}:\d\d|noon\b|midday\b|midnight\b|lunch\b|dark\b))|baseline|old|start|opening|was|first)\b/i,
+  AFTER = /\b(?:actuals?|outturn|spent|this year|current|now|after(?!\s+(?:\d{1,2}(?:[:.]\d\d)?\s?[ap]\.?m\b|\d{1,2}:\d\d|noon\b|midday\b|midnight\b|lunch\b|dark\b))|new|end|closing|latest|final|last|second|follow-?up)\b/i;
 const DIFF = /\b(?:variances?|effects?|impact|change|difference|diff|movement|variation|contribution|gap|delta|over|under|\+\/-)\b|^\u0394/i,
   FLAG =
     /^(?:f\s?\/\s?a|a\s?\/\s?f|fav.*adv.*|adv.*fav.*|favourable\??|adverse\??|direction|in ?\/ ?out|sign|\+ ?\/ ?[-\u2212]|type|kind|category|section|add or (?:less|take away))$/i;

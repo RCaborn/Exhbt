@@ -241,7 +241,8 @@ export function plainName(name: string): string {
       .replace(/\((?!\s*(?:in )?(?:hundreds|thousands?|millions?|billions?|'?000s?|k|bn)\s*\))[^)]*\)/gi, " ")
       .replace(/(?<!\d)\s*\/\s*|\s*\/\s*(?!\d)/g, " "),
   );
-  return s || squash(name);
+  // "Energy, kWh" without its unit is "Energy", and "Energy, and room temperature" is what its comma made of it.
+  return s.replace(/\s*[,;:]$/, "") || squash(name);
 }
 
 /* ---------------- numbers ---------------- */
