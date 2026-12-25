@@ -49,7 +49,7 @@ async function draftOne(page: Page, cue = "", files = TWO): Promise<{ id: string
   await page.goto(DRAFT_WITH_AI);
   await expect(page.locator("form[data-ready=true]")).toBeAttached();
   await page.locator("#files").setInputFiles(files);
-  await expect(page.getByTestId("file-status").filter({ hasText: "uploaded" })).toHaveCount(2);
+  await expect(page.getByTestId("file-status").filter({ hasText: "uploaded" })).toHaveCount(files.length);
   if (cue) await page.locator("#notes").fill(cue);
   await page.getByRole("button", { name: "Draft my write-up" }).click();
   await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit/);

@@ -90,6 +90,7 @@ for (const [id, kind, name, typed] of WALK)
     // Published, it is on the page as it was left, and answers a hand.
     await page.locator("[data-topbar] .xe-publish").click();
     const step = page.locator('dialog[data-sheet="publish"]');
+    await step.getByRole("checkbox", { name: "This is my work, and the numbers are true" }).check();
     await step.getByRole("button", { name: "Publish changes", exact: true }).click();
     await expect(step.getByText("Your changes are live on your exhbt.")).toBeVisible();
     await expect.poll(async () => { const p = (await readStored(page, at.id)).published; return p ? JSON.stringify(graphIn(normaliseDoc(p)).recipe) === JSON.stringify(kept.recipe) : false; }, { timeout: 20_000 }).toBe(true);
