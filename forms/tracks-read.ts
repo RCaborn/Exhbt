@@ -613,7 +613,7 @@ const settings = (t: Table, L: Line): boolean =>
   });
 const PULL = [/\b(?:load|force|stress)\b/i, /\b(?:extension|strain|stretch|elongation|displacement)\b/i];
 /** Whether the write-up holds one of two things against a level, or says that one came after the other: only the strips mark either. */
-const apart = (C: readonly Col[], H: readonly { name: string; unit?: string }[], m: Material): boolean =>
+const apart = (C: readonly Col[], H: readonly { name: string; unit?: string }[], m: Material, some = false): boolean =>
   H.some(
     (h, k) =>
       levelsOf(
@@ -629,14 +629,14 @@ const apart = (C: readonly Col[], H: readonly { name: string; unit?: string }[],
     (s) =>
       /\b(?:after|later than|before|behind|lag(?:s|ged)?)\b/i.test(s.text) &&
       /\b(?:peak\w*|highest|lowest|maximum|lag\w*)\b/i.test(s.text) &&
-      H.every(
+      H.filter(
         (h) =>
           spokenAt(
             h.name,
             H.filter((o) => o !== h).map((o) => o.name),
             s.text,
           ) >= 0,
-      ),
+      ).length >= (some ? 2 : H.length),
   );
 const LONG_UNIT = /^(?:m|cm|mm|km|ft|metres?)$/i;
 const over = (l: readonly string[]): string => (l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`);
@@ -694,6 +694,7 @@ export function offersIn(t: Table, m: Material): Offer[] {
             w.things,
             w.things.map((c) => called(c, m)),
             m,
+            true,
           )
             ? { first: true }
             : {}),
