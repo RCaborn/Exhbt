@@ -84,9 +84,10 @@ const PICTURES = [
     file: "components/front/feed/HomeTop.tsx",
     named: /<Feed\b[^>]*?\bby=(?!["']hand["'])|(?<![\w-]|\[\s*)data-feed=["']scroll/g,
     says: '.front-feed[data-feed="scroll"]',
-    tag: /<HomeTop\b/g,
-    // The second is the tests' own page, which the live site answers with a 404.
-    pages: ["app/(front)/new/page.tsx", "app/dev/front/top/page.tsx"],
+    // Home that opens on the planets has the strip with one file in it (decision 0060).
+    tag: /<(?:HomeTop|RotaFeed)\b/g,
+    // The last is the tests' own page, which the live site answers with a 404.
+    pages: ["app/(front)/new/page.tsx", "app/(front)/new/planets/page.tsx", "app/dev/front/top/page.tsx"],
   },
 ];
 
@@ -178,6 +179,9 @@ const BASELINE = {
   "components/front/home/looks.css": { transition: 1 },
   // A project's story: a step, the turn or the findings slide open when a person presses them, and their arrow turns over. Still with less motion.
   "components/exhbt/story-css.ts": { transition: 2 },
+  // Home's 12,000 planets (decision 0060): a dot that was pressed, or the coins that were asked for, are brought above the foot
+  // of the window. At once under reduced motion. The dots move on a canvas, only after a press on "How it was done".
+  "components/front/planets/live.ts": { "smooth scrolling": 1 },
   // The trust ticks' delays, with .tick-in above.
   "components/exhbt/TrustBadge.tsx": { "animationDelay:": 1 },
   // The example exhbt on Home and on What is an exhbt (decision 0036): its parts arrive whole and its marks draw as it
