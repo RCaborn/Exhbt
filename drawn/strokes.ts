@@ -71,23 +71,27 @@ export function strokesOf(w: Work) {
       caps.push(b);
       continue;
     } // a level line with readings on it
-    for (const s of series)
-      for (let i = 0; i < s.at.length && !hit; i++) {
-        const c = s.at[i];
-        if (
+    // Where two sets stand at one place a bar can run over both their marks. It belongs to the one of its own colour, or else to the one nearest its middle.
+    const through = series.flatMap((s) =>
+      s.at.flatMap((c, i) =>
+        (
           v
             ? near(c[0], cx(b), 0.4) && c[1] >= b.box[1] - 0.6 && c[1] <= b.box[3] + 0.6
             : near(c[1], cy(b), 0.4) && c[0] >= b.box[0] - 0.6 && c[0] <= b.box[2] + 0.6
-        ) {
-          const slot = (s[v ? "ey" : "ex"] ??= [])[i];
-          s[v ? "ey" : "ex"]![i] = slot
-            ? [Math.min(slot[0], v ? b.box[1] : b.box[0]), Math.max(slot[1], v ? b.box[3] : b.box[2])]
-            : v
-              ? [b.box[1], b.box[3]]
-              : [b.box[0], b.box[2]];
-          hit = true;
-        }
-      }
+        )
+          ? [{ s, i, own: b.stroke !== null && s.colour === b.stroke, off: Math.abs(v ? c[1] - cy(b) : c[0] - cx(b)) }]
+          : [],
+      ),
+    );
+    const its = through.some((q) => q.own) ? through.filter((q) => q.own) : through,
+      to = its.reduce<(typeof its)[number] | null>((a, q) => (a && (a.s === q.s || a.off <= q.off) ? a : q), null);
+    if (to) {
+      const k = v ? "ey" : "ex",
+        [lo, hi] = v ? [b.box[1], b.box[3]] : [b.box[0], b.box[2]],
+        slot = (to.s[k] ??= [])[to.i];
+      to.s[k]![to.i] = slot ? [Math.min(slot[0], lo), Math.max(slot[1], hi)] : [lo, hi];
+      hit = true;
+    }
     if (!hit && barInfo)
       for (const m of barMids)
         if (

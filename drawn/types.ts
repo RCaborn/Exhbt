@@ -125,6 +125,7 @@ export type Series = {
   colour: string | null | undefined;
   shape?: string;
   dashed?: boolean;
+  /** Its pattern of dashes, by a name of its own. */ dash?: string;
   points?: [V, V][];
   bars?: [V, V][];
   bins?: [V, V, V][];
@@ -175,7 +176,9 @@ export type Graph = {
   legend?: string[];
   /** The words that head the key. */
   keyTitle?: string;
-  rules?: { x?: V; y?: V; colour: string; name?: string }[];
+  rules?: { x?: V; y?: V; colour: string; name?: string; dash?: string }[];
+  /** The words within its box that aren't on an axis or in a key, each with the middle of where it stands. */
+  words?: { text: string; at: Pt }[];
   offAxis?: number;
   /** Loose dots beyond the lines of a box plot; the furthest each way is its group's least or most. */
   loose?: number;

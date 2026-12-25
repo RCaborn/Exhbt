@@ -9,7 +9,9 @@ import { written } from "../../written";
 import { normaliseUnit } from "../../num";
 import { clockText } from "../../clock";
 import { cutSaid, footNames, logSaid } from "./foot";
+import { lineLooks, stamped, stroked, type LineLook } from "./line-looks";
 import { waysOf, type At as Spot, type Way } from "./line-names";
+import { runsFrom } from "../../tangled";
 import { nameLines, stepSaid, tagRoom, tagsOf, waySaid } from "./line-tags";
 import {
   along,
@@ -110,6 +112,7 @@ export function namedAt(g: Graph): { way: Way; rows: number[] } | null {
       waysOf(
         each,
         rows.map(() => n),
+        !!frameOf(g),
       );
   return try1(2).way === "ends" ? null : { way: try1(1), rows };
 }
@@ -139,7 +142,9 @@ export function lines(s: Scene, g: Graph): Mark[] {
     // Where the title gives a line's peak, that is the number to see, and what the line ended at is a detail.
     peaks = (r: number): boolean => !first.has(last[r]?.k ?? -1) && all.some((m) => m.row === r && first.has(m.k)),
     apart = namedAt(g),
-    named = apart ? tagsOf(s, g, apart.way, apart.rows, all) : [],
+    // Beside the student's own graph, lines that cross have looks of their own, so that each can be followed.
+    looks = frameOf(g) ? crossing(g, all, apart?.way) : null,
+    named = apart ? tagsOf(s, g, apart.way, apart.rows, all, false, looks ?? undefined) : [],
     tags = list.flatMap((name, r) => {
       const m = last[r];
       if (!m) return [];
@@ -182,12 +187,24 @@ export function lines(s: Scene, g: Graph): Mark[] {
   if (!isLog(g)) cutSaid(s, g, side, side.ticks, "The upright scale");
 
   /* The limit first, so that the lines lie over it. */
-  const lim = limitOf(g);
+  const lim = limitOf(g),
+    across: [number, number][][] = [];
   if (lim) {
     if (lim.on === "values" && lim.low !== lim.high) hatch(s, left, right, y(lim.high), y(lim.low));
     const at = lim.on === "values" ? [y(lim.low), y(lim.high)] : [x(lim.low), x(lim.high)];
     for (const p of new Set(at)) {
       s.line("guides", lim.on === "values" ? `M${r1(left)} ${r1(p)}H${r1(right)}` : `M${r1(p)} ${r1(top)}V${r1(foot)}`, "gx-guide");
+      across.push(
+        lim.on === "values"
+          ? [
+              [left, p],
+              [right, p],
+            ]
+          : [
+              [p, top],
+              [p, foot],
+            ],
+      );
       if (lim.on === "values") s.room.line([left, p], [right, p], 1, true);
       else s.room.line([p, top], [p, foot], 1, true);
     }
@@ -205,7 +222,8 @@ export function lines(s: Scene, g: Graph): Mark[] {
     );
 
   /* The dark lines are drawn last, over the others. */
-  const pts: At[] = [];
+  const pts: At[] = [],
+    plainLines = new Set<number>();
   for (const k of [...list.keys()].sort((a, b) => Number(dark.includes(a)) - Number(dark.includes(b)))) {
     const own = along(g, all, k),
       tone = dark.includes(k) ? "strong" : "soft",
@@ -213,26 +231,39 @@ export function lines(s: Scene, g: Graph): Mark[] {
       at = own.map((m) => (m.v === null ? null : ({ m, x: x(m.at!), y: y(m.v) } as At))),
       d = at.map((p, i) => (p ? `${at[i - 1] ? "L" : "M"}${r1(p.x)} ${r1(p.y)}` : "")).join(""),
       real = at.filter((p): p is At => !!p);
-    s.add(layer, `<path class="gx-l gx-fine gx-s-${tone}" style="--w:${tone === "strong" ? 2.6 : 2}px;stroke-linecap:round" d="${d}"/>`);
+    const lk = looks?.get(k);
+    s.add(
+      layer,
+      lk
+        ? stroked(lk, tone === "strong" ? 2.6 : 2, d)
+        : `<path class="gx-l gx-fine gx-s-${tone}" style="--w:${tone === "strong" ? 2.6 : 2}px;stroke-linecap:round" d="${d}"/>`,
+    );
     real.forEach((p, i) => {
       if (i && at[at.indexOf(p) - 1]) s.room.line([real[i - 1]!.x, real[i - 1]!.y], [p.x, p.y], 2);
     });
     // Each reading is seen while they stand apart. After that the line is enough, with a dot where it ends.
-    const each = real.length <= 1 || (right - left) / real.length > (s.phone ? 12 : 16),
-      dots = real.filter((p, i) => each || i === real.length - 1 || (!at[at.indexOf(p) - 1] && !at[at.indexOf(p) + 1]));
-    s.marks(
-      layer,
-      tone,
-      dots.map((p): [number, number] => [p.x, p.y]),
-      s.phone ? 3 : 3.4,
-      { halo: true },
-    );
+    // Beside the student's own graph a line has marks where theirs has them.
+    const marked = g.r.set?.marked as boolean | undefined,
+      each =
+        real.length <= 1 || (marked === undefined ? (right - left) / real.length > (s.phone ? 12 : 16) : marked && (right - left) / real.length > 5),
+      dots = real.filter((p, i) => each || (marked === undefined && i === real.length - 1) || (!at[at.indexOf(p) - 1] && !at[at.indexOf(p) + 1]));
+    const spots1 = dots.map((p): [number, number] => [p.x, p.y]);
+    if (lk) stamped(s, layer, lk.tone, lk.sign, spots1, (s.phone ? 3 : 3.4) * (lk.sign === "disc" ? 1 : 1.2));
+    else s.marks(layer, tone, spots1, s.phone ? 3 : 3.4, { halo: true });
+    if (!each) plainLines.add(k);
     for (const p of dots) s.room.dot(p.x, p.y);
     pts.push(...real);
   }
 
   /* Each name stands at the height its line ends, moved only as far as the next name needs. */
-  const put = apart && s.words ? nameLines(s, g, named, apart.way, { L: from, R: right - 6, top, F: foot, at: (m) => [x(m.at!), y(m.v!)] }) : [];
+  if (apart && s.words)
+    nameLines(
+      s,
+      g,
+      named.map((t) => (t.look && plainLines.has(t.r) ? { ...t, look: { ...t.look, bare: true } } : t)),
+      apart.way,
+      { L: from, R: right - 6, top, F: foot, at: (m) => [x(m.at!), y(m.v!)] },
+    );
   const spots = (apart ? [] : tags).map((t) => ({ ...t, y: y(t.m.v!) })).sort((a, b) => a.y - b.y);
   spread(spots, top - 6, foot + 8);
   if (s.words)
@@ -305,8 +336,9 @@ export function lines(s: Scene, g: Graph): Mark[] {
     lying: false,
     along: axisKind(g),
     up: isLog(g) && side.lo > 0 ? "tens" : "numbers",
-    places: (g.col("at")?.levels ?? []).map((name, k) => ({ name, at: (x(k) - from) / (right - 6 - from), written: !!s.words })),
-    sets: list.map((name, r) => ({ name, drawn: "line with marks", look: dark.includes(r) ? "strong" : "soft" })),
+    ends: { up: [side.lo, side.hi], ...(g.col("at")?.levels ? {} : { along: [x.back(from), x.back(right - 6)] }) },
+    places: (g.col("at")?.levels ?? []).map((name, k) => ({ name, at: x(k), written: false })),
+    sets: list.map((name, r) => ({ name, drawn: plainLines.has(r) ? "line" : "line with marks" })),
     marks: pts.map((p) => ({ set: p.m.row, at: g.col("at")?.levels ? place(g, p.m.at) : p.m.at!, part: "v", x: p.x, y: p.y })),
     joins: list.flatMap((_, r) => {
       const own = along(g, all, r);
@@ -315,9 +347,10 @@ export function lines(s: Scene, g: Graph): Mark[] {
         return a !== undefined && b !== undefined ? [[a, b]] : [];
       });
     }),
-    named: apart ? put : tags.map((t) => ({ name: list[t.r]!, x: x(t.m.at!), y: y(t.m.v!), by: "mark" as const })),
     bars: [],
-    guides: [],
+    guides: across,
+    ...(readings.length ? { behind: readings.flatMap((q) => (X[q.i] === null ? [] : [{ x: x(X[q.i]!), y: y(q.v) }])) } : {}),
+    ...(s.words ? { titles: { along: g.name("at"), up: title } } : {}),
   };
   return pts.map((p) => ({ x: p.x, y: p.y, k: p.m.k, shade: dark.includes(p.m.row) ? "strong" : "soft" }));
 }
@@ -337,6 +370,26 @@ const saidInTitle = (g: Graph, all: readonly One[]): Set<number> => {
     }),
   );
 };
+/** Looks of their own for the lines, or none where the two shades tell them apart. */
+function crossing(g: Graph, all: readonly One[], way: Way | undefined): Map<number, LineLook> | null {
+  const { x } = footScale(g, 0, 1, false),
+    own = names(g).map((_, r) => along(g, all, r)),
+    v = own.flat().flatMap((m) => (m.v === null ? [] : [m.v])),
+    side = sideScale(g, v, 5),
+    y = scale(side.lo, side.hi, 1, 0, isLog(g) && side.lo > 0),
+    looks = lineLooks(
+      own.map((ms, r) => ({
+        runs: runsFrom(
+          ms.map((m) => ({ x: x(m.at!), y: m.v === null ? NaN : y(m.v) })),
+          (p, i) => !Number.isNaN(p.y) && ms[i - 1]!.v !== null,
+        ).filter((run) => !Number.isNaN(run[0]!.y)),
+        dark: darkRows(g).includes(r),
+        marked: true,
+      })),
+      way?.way === "order",
+    );
+  return looks.some((q) => q.dash || q.sign !== "disc" || q.tone === "quiet" || q.tone === "ink") ? new Map(looks.map((q, i) => [i, q])) : null;
+}
 /** What the scale along the bottom goes by. */
 export const axisKind = (g: Graph): "names" | "dates" | "tens" | "numbers" =>
   g.col("at")?.levels ? "names" : g.col("at")?.type === "date" ? "dates" : isLog(g, true) && Math.min(...stepValues(g)) > 0 ? "tens" : "numbers";

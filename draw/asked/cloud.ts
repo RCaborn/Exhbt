@@ -153,13 +153,14 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     lying: false,
     along: axisKind(g),
     up: isLog(g) && ey.lo > 0 ? "tens" : "numbers",
+    ends: { along: [ex.lo, ex.hi], up: [ey.lo, ey.hi] },
     places: [],
     // Dots that are each a thing by themselves are one set.
-    sets: groups.length ? list.map((name, row) => ({ name, drawn: "dots", look: tone(row) })) : [{ name: "", drawn: "dots", look: "strong" }],
+    sets: groups.length ? list.map((name) => ({ name, drawn: "dots" })) : [{ name: "", drawn: "dots" }],
     marks: pts.map((p) => ({ set: groups.length ? p.m.row : 0, at: p.m.at!, part: "v", x: p.x, y: p.y })),
     joins: [],
-    named: groups.length ? keys.slice(0, groups.length > 3 ? 1 : 3).map((row) => ({ name: list[row]!, x: 0, y: 0, by: "look" as const })) : [],
     bars: [],
+    ...(s.words ? { titles: { along: g.name("at"), up: title } } : {}),
     guides: L
       ? [
           [

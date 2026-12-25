@@ -2,7 +2,7 @@ import type { Mark } from "../../forms/types";
 import { fitRows } from "../../forms/kit";
 import type { Drawn, Part, TheirAxis } from "../../rings";
 import type { Shape } from "../../limits";
-import { paintOf, r1, radius, shapePath } from "../marks";
+import { r1, radius } from "../marks";
 import { frame, footAxis, leftAxis, leftRoom, nameRoom, nameRows, tickSize } from "../plane";
 import { dateTicks, decades, decadeTicks, logTicks, scale, ticks, type Scale, type Tick } from "../scale";
 import { LEAD, type Graph, type Layer, type Line, type Scene } from "../scene";
@@ -10,7 +10,9 @@ import type { Shown } from "../shown";
 import { headingUnit } from "../../num";
 import { dateShow, esc, unit as withUnit, wrap } from "../text";
 import { spaced, waysOf, type At, type Way } from "./line-names";
+import { lineLooks, stamped, stroked, type LineLook } from "./line-looks";
 import { nameLines, stepSaid, tagRoom, tagsOf, waySaid } from "./line-tags";
+import { runsFrom } from "../../tangled";
 import { darkRows, darkSteps, marksOf, names, noteAt, noted, place, plain, said, steps, type One } from "./marks";
 
 /**
@@ -28,6 +30,9 @@ const lies = (g: Graph): boolean => setting(g, "lying", false);
 const bars = (d: Drawn | undefined): boolean => d === "bars" || d === "pieces" || d === "bins";
 const isLine = (d: Drawn | undefined): boolean => !!d?.startsWith("line");
 const scaleKind = (g: Graph, k: "along" | "up"): TheirAxis["scale"] => setting(g, `${k}Is`, "numbers");
+
+/** The words along the two scales: the student's own, and nothing where they wrote nothing. */
+const titlesOf = (g: Graph): [string, string] => setting<string[]>(g, "titles", [g.name("at"), g.name("v")]) as [string, string];
 
 /** How many rows a name takes at the right of a plot, near enough to choose where the names go. */
 const rowsFor = (name: string): number => (name.length > 24 ? 2 : 1);
@@ -51,6 +56,7 @@ export function namesOf(g: Graph): Way | null {
     ? waysOf(
         lines,
         own.map((r) => rowsFor(names(g)[r]!)),
+        true,
       )
     : null;
 }
@@ -69,6 +75,38 @@ function fractions(g: Graph): { along: (m: One) => number; up: (v: number) => nu
   };
 }
 
+/** How each line is painted, by its place among the sets. The same at every size, for it follows from the readings alone. */
+export function looksOf(g: Graph, way: Way | null): Map<number, LineLook> {
+  const rows = drawnOf(g).flatMap((d, r) => (isLine(d) ? [r] : [])),
+    { along, up } = fractions(g),
+    on = g.val("on"),
+    all = marksOf(g).filter((m) => m.at !== null && m.v !== null),
+    dark = darkRows(g),
+    dashes = setting<string[]>(g, "dashes", []),
+    [lo, hi] = [g.val("lo"), g.val("hi")],
+    height = (v: number) => (lies(g) ? up(v) : 1 - up(v));
+  const lines = rows.map((r) => {
+    const way1 = setting<number[] | null>(g, `path${r}`, null);
+    return {
+      runs: way1
+        ? [Array.from({ length: way1.length / 2 }, (_, i) => ({ x: way1[2 * i]!, y: way1[2 * i + 1]! }))]
+        : runsFrom(
+            all.filter((m) => m.row === r).map((m) => ({ k: m.k, ...(lies(g) ? { x: along(m), y: up(m.v!) } : { x: along(m), y: 1 - up(m.v!) }) })),
+            (p) => !!on[p.k],
+          ),
+      bars: all.flatMap((m) =>
+        m.row === r && (typeof lo[m.k] === "number" || typeof hi[m.k] === "number")
+          ? [{ x: along(m), from: height(lo[m.k] ?? m.v!), to: height(hi[m.k] ?? m.v!) }]
+          : [],
+      ),
+      ...(dashes[r] ? { dash: dashes[r]! } : {}),
+      dark: dark.includes(r) || (rows.length === 1 && names(g).length === 1 && !darkSteps(g).length),
+      marked: drawnOf(g)[r] === "line with marks",
+    };
+  });
+  const looks = lineLooks(lines, way?.way === "order");
+  return new Map(rows.map((r, i) => [r, looks[i]!]));
+}
 /** What the line under the title says of where the names stand. */
 export function nameSaid(g: Graph): string {
   const w = namesOf(g);
@@ -94,13 +132,17 @@ export function markSaid(g: Graph): string {
   const kinds = new Set(drawnOf(g)),
     one = g.name("row") || "line",
     err = whisked(g) ? ". The thin lines are the error bars" : "";
+  // How far the thin lines reach is a choice of the program that drew them, and a picture doesn't say which.
   if (kinds.has("boxes") && g.r.set?.loose) return "Each box is the middle half, with its median. The rings are readings that stand far out";
-  if (kinds.has("boxes")) return "Each box is the middle half, with its median, and the thin lines reach the lowest and the highest";
+  if (kinds.has("boxes")) return "Each box is the middle half, with its median";
   if (kinds.has("bins")) return "Each bar is as long as the number of readings in it";
   if ([...kinds].every(isLine))
     return names(g).length > 1
-      ? nameSaid(g) || (one === "line" ? `Each line runs through its readings${err}` : `Each line is one ${one}${err}`)
-      : `Each point on the line is one reading${err}`;
+      ? nameSaid(g) || (one === "line" ? `Each line is named where it stands apart${err}` : `Each line is one ${one}${err}`)
+      : // Only a line with marks shows where its readings are.
+        kinds.has("line with marks")
+        ? `Each point on the line is one reading${err}`
+        : `The line runs as yours does${err}`;
   if (kinds.has("pieces"))
     return lies(g) ? "Each piece is as long as its number, one after the other" : "Each piece is as long as its number, one on the other";
   if (kinds.has("bars")) return `Each bar is as long as its number${err}`;
@@ -117,7 +159,8 @@ function woven(l: number, t: number, r: number, b: number, upright: boolean, loo
   const [w, h] = [r - l, b - t],
     out: string[] = [],
     lines = (from: number, to: number, gap: number, put: (at: number) => string) => {
-      const n = Math.max(1, Math.round((to - from) / gap));
+      // A narrow bar keeps one of its lines, or it would look like an outline by itself.
+      const n = Math.max(to - from >= 3.4 ? 2 : 1, Math.round((to - from) / gap));
       for (let i = 1; i < n; i++) out.push(put(from + ((to - from) * i) / n));
     },
     long = (gap: number) =>
@@ -142,21 +185,6 @@ function woven(l: number, t: number, r: number, b: number, upright: boolean, loo
   if (look === "wide") long(13);
   return `M${r1(l)} ${r1(t)}H${r1(r)}V${r1(b)}H${r1(l)}Z${out.join("")}`;
 }
-/** A mark of one shape in one of the two shades, whatever shape the theme gives them. */
-function stamped(s: Scene, layer: Layer, tone: Tone, shape: Shape, pts: [number, number][], r: number): void {
-  if (!pts.length) return;
-  const paint = paintOf(shape),
-    d = shapePath(shape, pts, r),
-    w = paint === "dot" || paint === "block" || paint === "ring" ? 2 * r : paint === "line" ? Math.max(1.3, r * 0.62) : 0,
-    cap = paint === "block" ? "gx-block" : "gx-dot";
-  s.add(
-    layer,
-    paint === "fill"
-      ? `<path class="gx-fill gx-${tone}" d="${d}"/>`
-      : `<path class="gx-m ${cap} gx-${tone}" style="--w:${r1(w)}px" d="${d}"/>${paint === "ring" ? `<path class="gx-m ${cap} gx-under" style="--w:${r1(Math.max(0.6, w - 2.4))}px" d="${d}"/>` : ""}`,
-  );
-}
-
 export function theirs(s: Scene, g: Graph): Mark[] {
   const all = marksOf(g).filter((m) => m.at !== null && m.v !== null),
     list = names(g),
@@ -176,14 +204,18 @@ export function theirs(s: Scene, g: Graph): Mark[] {
     [lo, hi] = setting<number[]>(g, "up", [0, 1]) as [number, number],
     sheet = !s.phone && !s.tall,
     way = many ? namesOf(g) : null,
+    painted = looksOf(g, way),
+    /** Whether the lines have looks of their own, beyond the two shades. */
+    own1 = [...painted.values()].some((q) => q.dash || q.sign !== "disc" || q.tone === "quiet" || q.tone === "ink"),
     apart1 = way && lineRows(g).length < list.length;
 
   /* What tells the sets apart: their shade while there are two and one of them is dark, and otherwise a look of their own. */
   const twoShades = list.length === 2 && dark.length === 1,
+    /** The sign at a line's marks, the same on the line and in its sample. */
+    signOf = (k: number): Shape => (own1 ? painted.get(k)!.sign : many && !twoShades ? "disc" : s.look[setTone(k)]),
     dots = drawn.some((d) => !isLine(d) && !bars(d) && d !== "boxes"),
     texture = (k: number): Texture => (!many || twoShades ? "close" : LOOKS[k % LOOKS.length]!),
-    shape = (k: number): Shape => (!many || twoShades ? s.look[setTone(k)] : DOTS[k % DOTS.length]!),
-    look = (k: number): string => `${setTone(k)} ${isLine(drawn[k]) ? `line` : drawn[k] === "dots" ? shape(k) : texture(k)}`;
+    shape = (k: number): Shape => (!many || twoShades ? s.look[setTone(k)] : DOTS[k % DOTS.length]!);
 
   /* The numbers' scale and the room its words take. */
   const flat = lo < hi,
@@ -191,8 +223,7 @@ export function theirs(s: Scene, g: Graph): Mark[] {
     n = lying ? (s.phone ? 4 : 7) : s.phone ? 4 : 5,
     valueTicks: Tick[] = upIs === "tens" ? tens(a0, a1, n) : upIs === "dates" ? dateTicks(a0, a1, n, dateShow([a0, a1])) : small(ticks(a0, a1, n)),
     z = tickSize(s),
-    alongName = g.name("at"),
-    upName = g.name("v");
+    [alongName, upName] = titlesOf(g);
 
   /* Names down the side of bars that lie down, each on as many rows as its bar has room for. */
   const label = (text: string, max: number, rows: number): string[] | null => {
@@ -210,7 +241,8 @@ export function theirs(s: Scene, g: Graph): Mark[] {
   /* A key over the plot, where the names can't stand at the marks: each with its look, in their order. */
   const right0 = drawn.every((d) => d === "pieces") && many ? pieceNames(s, g, all, lying) : null,
     keyed = many && (!way || !!apart1) && !right0;
-  const title = lying ? (labels.length ? "" : alongName) : upName;
+  const title = lying ? alongName : upName,
+    heading = setting(g, "heading", "");
   let top = nameRoom(s, title);
   if (keyed && s.words)
     top =
@@ -220,12 +252,14 @@ export function theirs(s: Scene, g: Graph): Mark[] {
         tone: setTone,
         y: title ? nameRows(s, title).length * z * LEAD + 8 : 2,
         lying,
+        heading,
+        line: (k) => ({ ...painted.get(k)!, sign: signOf(k) }),
         skip: way ? lineRows(g) : [],
       }) + 14;
   top += s.head;
 
   /* The names of the lines, in a column at the right, or in a key in the order the lines stand in. */
-  const tags = way ? tagsOf(s, g, way, lineRows(g), all, true) : [],
+  const tags = way ? tagsOf(s, g, way, lineRows(g), all, true, own1 || way.way === "order" ? painted : undefined) : [],
     margin = !s.words
       ? 6
       : way
@@ -285,10 +319,20 @@ export function theirs(s: Scene, g: Graph): Mark[] {
         s.write("ground", text, L - 9, y - s.size(text).h / 2, "end");
         places.push({ name, at: y, written: true });
       });
-    s.h = s.words ? footAxis(s, U, valueTicks, F, L, R, upName, { grid: top }) : (s.tall ?? F + 8);
+    if (named && s.words && title)
+      s.write(
+        "ground",
+        nameRows(s, title).map((text) => ({ text, size: z, tone: "muted" as const })),
+        0,
+        0,
+      );
+    s.h = s.words ? footAxis(s, U, roomed(s, U, valueTicks), F, L, R, upName, { grid: top }) : (s.tall ?? F + 8);
   } else {
     leftAxis(s, U, valueTicks, L, R, title, 0, { grid: true });
-    if (!named) s.h = s.words ? footAxis(s, alongScale(g, L, R), alongTicks(g, s.phone, false), F, L, R, alongName, {}) : (s.tall ?? F + 8);
+    if (!named)
+      s.h = s.words
+        ? footAxis(s, alongScale(g, L, R), roomed(s, alongScale(g, L, R), alongTicks(g, s.phone, false)), F, L, R, alongName, {})
+        : (s.tall ?? F + 8);
     else s.h = s.words ? footNames(s, g, labels, spots, { L, R, F, A, darkAt }, places) : (s.tall ?? F + 8);
   }
   if (!named || !s.words) labels.forEach((name, k) => places.push({ name, at: A(spots[k]!), written: false }));
@@ -304,14 +348,24 @@ export function theirs(s: Scene, g: Graph): Mark[] {
     lying,
     along: alongIs,
     up: upIs,
+    own: true,
+    ends: {
+      up: [lo, hi],
+      ...(named ? {} : { along: setting<number[]>(g, "along", [0, 1]) as [number, number] }),
+    },
     places,
-    sets: list.map((name, k) => ({ name, drawn: drawn[k]!, look: look(k) })),
+    sets: list.map((name, k) => ({ name, drawn: drawn[k]! })),
     marks: [],
     joins: [],
-    named: [],
     bars: [],
-    ...(nought === undefined ? {} : { nought }),
     guides: [],
+    ...(s.words
+      ? {
+          titles: { along: alongName, up: upName },
+          ...(keyed && heading ? { heading } : {}),
+          notes: [markSaid(g), ...(g.r.note ? [g.words(g.r.note)] : [])],
+        }
+      : {}),
   };
   s.shown = shown;
   const seen = new Map<string, number>(),
@@ -326,10 +380,12 @@ export function theirs(s: Scene, g: Graph): Mark[] {
     const flatPts = setting<number[] | null>(g, `guide${i}`, null);
     if (!flatPts) break;
     const pts = Array.from({ length: flatPts.length / 2 }, (_, k): [number, number] => [L + flatPts[2 * k]! * W, top + flatPts[2 * k + 1]! * H]);
-    s.line(
+    const d = pts.map((p, k) => `${k ? "L" : "M"}${r1(p[0])} ${r1(p[1])}`).join(""),
+      dash = setting<string[]>(g, "guideDashes", [])[i];
+    // A theme says how a limit across is broken. A line the student drew solid stays solid, and one they broke stays broken.
+    s.add(
       "guides",
-      pts.map((p, k) => `${k ? "L" : "M"}${r1(p[0])} ${r1(p[1])}`).join(""),
-      pts.length === 2 && level(pts) ? "gx-guide" : "gx-hair gx-s-strong",
+      `<path class="gx-l ${pts.length === 2 && level(pts) ? "gx-guide" : "gx-hair gx-s-strong"}" style="stroke-dasharray:${dash ? "6 4" : "none"}" d="${d}"/>`,
     );
     pts.slice(1).forEach((p, k) => s.room.line(pts[k]!, p, 1, true));
     shown.guides.push(pts);
@@ -348,6 +404,7 @@ export function theirs(s: Scene, g: Graph): Mark[] {
       d = drawn[k]!;
     if (isLine(d)) {
       const t = setTone(k),
+        lk = painted.get(k)!,
         layer: Layer = t === "strong" ? "finding" : "groups",
         on = g.val("on"),
         pts = own.map((m) => ({ m, p: at(m, m.v!) })),
@@ -356,11 +413,8 @@ export function theirs(s: Scene, g: Graph): Mark[] {
         path = bent
           ? bent.map((p, i) => `${i ? "L" : "M"}${r1(p[0])} ${r1(p[1])}`).join("")
           : pts.map(({ m, p }) => `${on[m.k] ? "L" : "M"}${r1(p[0])} ${r1(p[1])}`).join("");
-      if (whisked(g)) errors(s, g, own, layer, () => t, at, lying, note, apart);
-      s.add(
-        layer,
-        `<path class="gx-l gx-fine gx-s-${t}" style="--w:${t === "strong" ? 2.6 : pts.length > 200 ? 1.4 : 2}px;stroke-linecap:round" d="${path}"/>`,
-      );
+      if (whisked(g)) errors(s, g, own, layer, () => lk.tone, at, lying, note, apart);
+      s.add(layer, stroked(lk, t === "strong" ? 2.6 : pts.length > 200 ? 1.4 : 2, path));
       if (bent) (shown.paths ??= []).push({ set: k, pts: bent });
       pts.forEach(({ m, p }, i) => {
         const id = note(m, "v", p);
@@ -375,11 +429,13 @@ export function theirs(s: Scene, g: Graph): Mark[] {
       stamped(
         s,
         layer,
-        t,
-        marked && !twoShades && many ? "disc" : s.look[t],
+        lk.tone,
+        signOf(k),
         some.map((q) => q.p),
-        marked && W / pts.length < 12 ? 2.2 : s.phone ? 3 : 3.4,
+        (marked && W / pts.length < 12 ? 2.2 : s.phone ? 3 : 3.4) * (own1 && lk.sign !== "disc" ? 1.2 : 1),
       );
+      // Where marks would lie on one another the line stands by itself, and says so.
+      if (d === "line with marks" && !marked) shown.sets[k]!.drawn = "line";
       for (const q of pts) s.room.dot(q.p[0], q.p[1]);
     } else if (d === "dots") {
       if (whisked(g)) errors(s, g, own, "groups", tone, at, lying, note, apart);
@@ -422,6 +478,9 @@ export function theirs(s: Scene, g: Graph): Mark[] {
         stamped(s, layer, t, "ring", out1, s.phone ? 2.6 : 3);
         for (const [x, y] of out1) (shown.loose ??= []).push({ x, y });
         five.forEach((_, i) => note(m, `b${i}` as Part, lying ? [u[i]!, c] : [c, u[i]!]));
+        (["w0", "w1"] as const).forEach((part, i) => {
+          if (typeof g.val(part)[m.k] === "number") note(m, part, lying ? [arm[i]!, c] : [c, arm[i]!]);
+        });
         s.room.hold(
           lying ? { x: u[0]!, y: c - half1, w: u[4]! - u[0]!, h: 2 * half1 } : { x: c - half1, y: u[4]!, w: 2 * half1, h: u[0]! - u[4]! },
           "mark",
@@ -443,7 +502,7 @@ export function theirs(s: Scene, g: Graph): Mark[] {
           c = bin ? (s2!(m.at!) + s2!(to[m.k]!)) / 2 : A(f.along(m)),
           h = bin ? Math.max(0.5, Math.abs(s2!(to[m.k]!) - s2!(m.at!)) / 2 - 0.9) : half,
           [a, b] = [Math.min(u0, u1), Math.max(u0, u1)],
-          trim = d === "pieces" && b - a > 4 ? 0.9 : 0;
+          trim = d === "pieces" && b - a > 4 ? (s.phone ? 0.6 : 0.9) : 0;
         if (d === "pieces") lift.set(key1, end);
         const path = lying ? woven(a + trim, c - h, b - trim, c + h, false, texture(k)) : woven(c - h, a + trim, c + h, b - trim, true, texture(k));
         s.add(layer, `<path class="gx-l gx-fine gx-s-${t}" style="--w:${t === "strong" ? 1.7 : 1.35}px" d="${path}"/>`);
@@ -457,10 +516,16 @@ export function theirs(s: Scene, g: Graph): Mark[] {
   }
 
   /* The names of the lines. */
-  if (way && s.words) shown.named.push(...nameLines(s, g, tags, way, { L, R, top, F, at: (m) => at(m, m.v!) }));
-  if (right0 && s.words) right0.put({ L, R, top, F, A, U }, shown);
-  if (keyed && s.words)
-    for (const [k, name] of list.entries()) if (!way || !lineRows(g).includes(k)) shown.named.push({ name, x: 0, y: 0, by: "look" });
+  if (way && s.words)
+    nameLines(
+      s,
+      g,
+      // The sample before a name has a sign where its line has them at this size.
+      tags.map((t) => (t.look ? { ...t, look: { ...t.look, sign: signOf(t.r), bare: shown.sets[t.r]!.drawn === "line" } } : t)),
+      way,
+      { L, R, top, F, at: (m) => at(m, m.v!) },
+    );
+  if (right0 && s.words) right0.put({ L, R, top, F, A, U });
 
   /* The numbers at the ends of a few bars, each where nothing else stands. */
   const box = { x: L + 2, y: top - 4, w: R - L - 4, h: F - top + 2 };
@@ -469,21 +534,28 @@ export function theirs(s: Scene, g: Graph): Mark[] {
   if (s.words && drawn.every((d) => d === "bars") && all.length <= (s.phone ? 8 : 14))
     for (const m of all) {
       const text = said(g, m, true),
-        e = (m.v! < 0 ? g.val("lo") : g.val("hi"))[m.k] ?? m.v!,
-        [x, y] = at(m, e),
+        // Beside an error bar, and at the height of its own bar: over the error bar it would read as the number up there.
+        err = [g.val("lo")[m.k], g.val("hi")[m.k]].some((v) => typeof v === "number"),
+        [x, y] = at(m, m.v!),
         w = s.m(text, z, "r"),
         b = tone(m) === "strong",
-        line: Line[] = [{ text, size: z, weight: b ? "b" : "r" }];
-      if (!lying && w + 4 <= Math.max(2 * half, apart * 0.98)) {
+        line: Line[] = [{ text, size: z, weight: b ? "b" : "r" }],
+        high = z * LEAD,
+        write = (x1: number, y1: number, anchor: "start" | "middle") =>
+          put.push(() => {
+            s.write(b ? "finding" : "groups", line, x1, y1, anchor, { halo: true });
+            (shown.printed ??= []).push({ mark: seen.get(`${m.k}|v`)!, text });
+          });
+      if (!lying) {
         const up = m.v! >= 0;
-        if (up && y - z * LEAD - 4 < top - 12) continue;
-        put.push(() => s.write(b ? "finding" : "groups", line, x, up ? y - z * LEAD - 4 : y + 4, "middle", { halo: true }));
-      } else if (lying && 2 * half >= z * 0.8) {
-        const past = x + 7 + w > s.w - 2;
-        if (!past && m.v! >= 0) put.push(() => s.write(b ? "finding" : "groups", line, x + 7, y - (z * LEAD) / 2, "start", { halo: true }));
-      }
+        if (up && y - high - 4 < top - 12) continue;
+        if (!err && w + 4 <= Math.max(2 * half, apart * 0.98)) write(x, up ? y - high - 4 : y + 4, "middle");
+        else if (err && w + 8 <= half) write(x + 5, up ? y - high - 1 : y + 2, "start");
+      } else if (2 * half >= z * 0.8 && m.v! >= 0 && x + 7 + w <= s.w - 2 && (!err || half >= high))
+        write(x + 7, err ? y - high - 1 : y - high / 2, "start");
     }
   if (put.length === all.length) put.forEach((p) => p());
+  const put1: [number, number, number][] = [];
   /* A limit or a fitted line that had a name keeps it, where no mark stands. */
   if (s.words)
     shown.guides.forEach((pts, i) => {
@@ -498,9 +570,10 @@ export function theirs(s: Scene, g: Graph): Mark[] {
               [p[0] + 6, y],
               [p[0] - w - 6, y],
             ])
-          : [q, p].flatMap((e, k): [number, number][] => {
-              // At one end of the line, just over it or just under it for the whole of the name.
-              const x = k ? Math.max(L + 3, e[0]) : Math.min(R - 3, e[0]) - w,
+          : [0, 1, 0.25, 0.5, 0.75].flatMap((k): [number, number][] => {
+              // At one end of the line or somewhere along it, just over it or just under it for the whole of the name.
+              const [a, b] = [Math.max(L + 3, Math.min(p[0], q[0])), Math.min(R - 3, Math.max(p[0], q[0])) - w],
+                x = b + k * (a - b),
                 over = heights(pts, x, x + w);
               return [
                 [x, Math.min(...over) - h - 4],
@@ -516,10 +589,14 @@ export function theirs(s: Scene, g: Graph): Mark[] {
               return X > x - 3 && X < x + w + 3 && Y > y - 2 && Y < y + h + 2;
             });
           }).length +
+          // Nearer to another such line, or over its name, it would read as that one's.
+          (shown.guides.some((o, j) => j !== i && gapTo([x + w / 2, y + h / 2], o) < gapTo([x + w / 2, y + h / 2], pts) + 3) ? 60 : 0) +
+          (put1.some((o) => x < o[0] + o[2] + 8 && x + w + 8 > o[0] && y < o[1] + h && y + h > o[1]) ? 60 : 0) +
           (x < L || x + w > R + 2 || y < top - 4 || y + h > F ? 100 : 0),
         best = spots.reduce((a, b) => (hits(b) < hits(a) ? b : a));
       s.write("groups", [{ text: name, size: z, tone: "muted" }], best[0], best[1], "start", { halo: true });
-      (shown.guideNames ??= []).push(name);
+      put1.push([best[0], best[1], w]);
+      (shown.guideNames ??= []).push({ guide: i, name });
     });
   const n1 = noted(g, marksOf(g));
   if (n1 && s.words) {
@@ -529,6 +606,26 @@ export function theirs(s: Scene, g: Graph): Mark[] {
   return out;
 }
 
+/** The numbers under a scale from left to right, every one of them or every second or third, so that none runs into the next. */
+function roomed(s: Scene, x: Scale, all: Tick[]): Tick[] {
+  const ts = [...all].sort((a, b) => x(a.v) - x(b.v)),
+    w = ts.map((t) => s.m(t.text, tickSize(s), "r")),
+    mid = ts.map((t, i) => Math.max(w[i]! / 2, Math.min(s.w - w[i]! / 2, x(t.v))));
+  for (let by = 1; by < ts.length - 1; by++) {
+    const own = [...ts.keys()].filter((i) => i % by === 0);
+    if (own.every((i, k) => !k || mid[i]! - w[i]! / 2 > mid[own[k - 1]!]! + w[own[k - 1]!]! / 2 + 9)) return own.map((i) => ts[i]!);
+  }
+  return ts;
+}
+/** How far a place is from a line of several corners. */
+const gapTo = ([x, y]: [number, number], pts: readonly [number, number][]): number =>
+  Math.min(
+    ...pts.slice(1).map(([c, d], i) => {
+      const [a, b] = pts[i]!,
+        k = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1)));
+      return Math.hypot(a + k * (c - a) - x, b + k * (d - b) - y);
+    }),
+  );
 const level = (p: [number, number][]): boolean => Math.abs(p[0]![0] - p[1]![0]) < 0.5 || Math.abs(p[0]![1] - p[1]![1]) < 0.5;
 const tens = (lo: number, hi: number, n: number): Tick[] => {
   const T = decadeTicks(...decades(lo, hi)).filter((t) => t.v >= lo * 0.999 && t.v <= hi * 1.001),
@@ -574,7 +671,7 @@ function errors(
   g: Graph,
   own: readonly One[],
   layer: Layer,
-  tone: (m: One) => Tone,
+  tone: (m: One) => Tone | LineLook["tone"],
   at: (m: One, v: number) => [number, number],
   lying: boolean,
   note: (m: One, part: Part, p: [number, number]) => number,
@@ -631,7 +728,8 @@ function footNames(
     break;
   }
   if (!done) {
-    const z = z0 - 1,
+    // Very many names on a narrow page are written a little smaller before any goes.
+    const z = Math.max(10, Math.min(z0 - 1, slot / 1.03)),
       // Straight up where even slanted names would run into one another or off the left.
       longest = Math.max(...labels.map((t) => s.m(t, z, "r"))),
       steep = slot < z * 1.5 || s.m(labels[0]!, z, "r") * 0.71 > o.A(spots[0]!) - 2,
@@ -653,9 +751,8 @@ function footNames(
     });
     foot = o.F + 12 + Math.min(most, longest) * (steep ? 1 : 0.71) + 14;
   }
-  const name = g.name("at");
-  // "Name" over a list of names says nothing.
-  if (!name || /^(?:name|group|category)$/i.test(name)) return foot + 2;
+  const name = titlesOf(g)[0];
+  if (!name) return foot + 2;
   const z = z0,
     n = wrap(name, o.R - 4, z, "r", s.m);
   s.write(
@@ -673,11 +770,32 @@ function key(
   s: Scene,
   g: Graph,
   drawn: readonly Drawn[],
-  o: { look: (k: number) => Texture; shape: (k: number) => Shape; tone: (k: number) => Tone; y: number; lying: boolean; skip: readonly number[] },
+  o: {
+    look: (k: number) => Texture;
+    shape: (k: number) => Shape;
+    tone: (k: number) => Tone;
+    line: (k: number) => LineLook;
+    y: number;
+    lying: boolean;
+    /** What the key is a key of, in the student's own words. */ heading: string;
+    skip: readonly number[];
+  },
 ): number {
   let x = 0,
     y = o.y;
   const row = s.tag * 1.6;
+  if (o.heading) {
+    const lines = fitRows(s, o.heading, s.w - 8, "r", 2);
+    s.write(
+      "ground",
+      lines.map((text): Line => ({ text, tone: "muted" })),
+      0,
+      y,
+    );
+    // Before the names while there is room beside it, and otherwise over them.
+    if (lines.length === 1 && s.m(o.heading, s.tag, "r") < s.w * 0.3) x = s.m(o.heading, s.tag, "r") + 18;
+    else y += lines.length * s.tag * LEAD + 4;
+  }
   names(g).forEach((name, k) => {
     if (o.skip.includes(k)) return;
     const d = drawn[k]!,
@@ -692,7 +810,8 @@ function key(
     const mid = y + s.tag * 0.64;
     if (d === "dots") stamped(s, layer, o.tone(k), o.shape(k), [[x + 6, mid]], 4.2);
     else if (isLine(d)) {
-      s.add(layer, `<path class="gx-l gx-fine gx-s-${o.tone(k)}" style="--w:2px" d="M${r1(x)} ${r1(mid)}h18"/>`);
+      s.add(layer, stroked(o.line(k), 2, `M${r1(x)} ${r1(mid)}h22`));
+      if (d === "line with marks") stamped(s, layer, o.line(k).tone, o.line(k).sign, [[x + 11, mid]], 3.6);
     } else
       s.add(
         layer,
@@ -712,7 +831,7 @@ function key(
 }
 
 /** The names of stacked pieces at the end of the last pile, each level with its own piece. Null where the last pile lacks a piece or a name would stand too far off. */
-function pieceNames(s: Scene, g: Graph, all: readonly One[], lying: boolean): { w: number; put: (o: Box5, shown: Shown) => void } | null {
+function pieceNames(s: Scene, g: Graph, all: readonly One[], lying: boolean): { w: number; put: (o: Box5) => void } | null {
   if (lying || !s.words) return null;
   const f = fractions(g),
     end = Math.max(...all.map((m) => f.along(m))),
@@ -728,7 +847,7 @@ function pieceNames(s: Scene, g: Graph, all: readonly One[], lying: boolean): { 
   if (size.reduce((a, q) => a + q.h, 0) > (s.phone ? 240 : 330)) return null;
   return {
     w: Math.max(...size.map((q) => q.w)) + 28,
-    put({ R, top, F, A, U }, shown) {
+    put({ R, top, F, U }) {
       let sum = 0;
       const mids = pile.map((m) => {
           const y = (U(sum) + U(sum + m!.v!)) / 2;
@@ -741,17 +860,10 @@ function pieceNames(s: Scene, g: Graph, all: readonly One[], lying: boolean): { 
           top - 10,
           F + 8,
         );
-      names(g).forEach((name, k) => {
-        const layer: Layer = dark.includes(k) ? "finding" : "groups",
-          x = Math.min(R, A(end) + 46);
+      names(g).forEach((_, k) => {
+        const layer: Layer = dark.includes(k) ? "finding" : "groups";
         if (Math.abs(y[k]! - mids[k]!) > 3) s.line(layer, `M${r1(R + 2)} ${r1(mids[k]!)}L${r1(R + 15)} ${r1(y[k]!)}`, "gx-lead gx-tick");
         s.write(layer, text[k]!, R + 19, y[k]! - size[k]!.h / 2, "start", { halo: true });
-        shown.named.push({
-          name,
-          x,
-          y: U(all.filter((m) => m.row <= k && Math.abs(f.along(m) - end) < 0.004).reduce((a, m) => a + m.v!, 0)),
-          by: "mark",
-        });
       });
     },
   };

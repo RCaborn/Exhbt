@@ -97,6 +97,9 @@ function laid(M: Marks, vert: boolean): Found[] | null {
     inner.forEach((m) => spent.add(m));
     M.notes.push("a mark in each box isn't read");
   }
+  // Boxes can be made wider for more readings.
+  const widths = out.map((b) => wide(b.s));
+  if (Math.min(...widths) < 0.9 * Math.max(...widths)) M.notes.push("the boxes differ in width");
   M.bars = M.bars.filter((s) => !spent.has(s));
   M.bits = M.bits.filter((s) => !spent.has(s));
   M.marks = M.marks.filter((s) => !spent.has(s));

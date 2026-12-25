@@ -2,7 +2,7 @@ import type { Drawn, Part, TheirAxis, Theirs } from "../rings";
 import type { PictureAnswer } from "./ask";
 import { toPixel, toValue, type Scale } from "./axes";
 import type { Whiskers } from "./boxes";
-import { heightAt, traceOf } from "./lines";
+import { dashed, heightAt, traceOf } from "./lines";
 import type { Layers } from "./ink";
 import { far, type Box, type Picture, type Rgb } from "./pixels";
 import type { Reading } from "./measure";
@@ -165,6 +165,7 @@ export function theirsOf(
       name: real.length > 1 ? squash(a.sets[k]!.name) : "",
       drawn,
       rows,
+      ...(a.kind === "lines" && broken(q, k + 1) ? { dash: "broken" } : {}),
       ...(path && path.length > 2 && joins.length - before === rows.length - 1 ? { path } : {}),
     };
   });
@@ -172,12 +173,18 @@ export function theirsOf(
   if (c.fitted) {
     const fit = fittedLine(c, readings);
     if (fit && banded(c, fit)) missing.push("a shaded band");
-    if (fit) guides.push({ pts: fit.map(([x, y]) => at(x, y)).map((p): [number, number] => [p.x, p.y]) });
+    const own = c.same ? -1 : a.sets.findIndex((s) => s.drawn === "fitted line");
+    if (fit)
+      guides.push({
+        ...(own >= 0 && broken(q, own + 1) ? { dash: "broken" } : {}),
+        pts: fit.map(([x, y]) => at(x, y)).map((p): [number, number] => [p.x, p.y]),
+      });
     else missing.push("a fitted line");
   }
   return {
     ...base,
     cols,
+    titles: titlesOf(a),
     sets,
     joins,
     ...(bars && c.foot !== undefined ? { base: Number(toValue(c.side, c.foot).toPrecision(3)) } : bars ? { base: 0 } : {}),
@@ -185,6 +192,21 @@ export function theirsOf(
     ...(missing.length ? { missing } : {}),
     places,
   };
+}
+
+/** Whether a set's line is broken into dashes. */
+const broken = (q: Layers, set: number): boolean => {
+  const t = traceOf(q, set);
+  return !!t && dashed(q, t);
+};
+/** The words along the two scales as they were written, with the % that the numbers carry where the words don't. */
+function titlesOf(a: PictureAnswer): NonNullable<Theirs["titles"]> {
+  const own = (x: PictureAnswer["side"]): string => {
+    const t = squash(x.title),
+      per = x.type === "numbers" && x.ticks.length > 1 && x.ticks.every((q) => /\d\s*%$/.test(q.says.trim())) && !/%|per ?cent/i.test(t);
+    return per ? (t ? `${t} (%)` : "%") : t;
+  };
+  return { along: own(a.bottom), up: own(a.side) };
 }
 
 /** Whether a set's own ink runs from one reading to the next. A dash is short, and where another line hides this one there is ink of its own. */
@@ -284,6 +306,7 @@ export function theirBoxes(own: Seen, boxes: readonly (Whiskers & { name: string
   return {
     ...base,
     cols: ["at", "b0", "b1", "b2", "b3", "b4"],
+    titles: titlesOf(own.a),
     sets: [{ name: "", drawn: "boxes", rows: boxes.map((_, i) => i) }],
     joins: [],
     ...(loose.length ? { loose } : {}),
