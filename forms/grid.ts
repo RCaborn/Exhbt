@@ -1,6 +1,7 @@
 import { monthAt, alongside, ASIDE, byClock, byLong, byPair, byWide, counted, dayOf, hourName, hourOf, levelsOf, listed, natural, said, single, stemOf, ticked, timeAt, TOTAL, wideCols, wordAt, type Cross, type Kind } from "./cross";
 import { answers, beside, cap, colOf, finish, fitRows, groups, has, kept, low, made, namer, number, numbers, plainDp, plural, r1, say, sayCol, set, short, squash, titleOf, word, EDGE, LEAD } from "./kit";
 import { tickSize } from "../draw/plane";
+import { shapeOf } from "./steps";
 import type { Fault, Form, Graph, Made, Mark, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched } from "./types";
 import type { Col } from "../table";
 
@@ -80,12 +81,13 @@ const sideOf = (t: Table): Col | null => namer(t) ?? t.cols.find((c, k) => k ===
 /** A square of cells: the names down the side and more names along the top. */
 function wide(t: Table, m: Material): { kind: Kind; same: boolean; says: string } | null {
   const name = sideOf(t), rows = kept(t); if (!name || rows.length < 3 || rows.length > 40) return null; const cs = wideCols(t, name), H = cs.map((c) => sayCol(t, c.name)), R = rows.map((i) => name.raw[i]!); if (cs.length < 3 || cs.length > 31) return null;
+  if (shapeOf(t, m)) return null; // answers from never to always have a line down their middle, which is another picture
   if (cs.every((c) => ticked(c))) return { kind: "tick", same: false, says: `which ${low(sayCol(t, name.name))} had which of ${cs.length} things, a dot for each` };
   if (!cs.every((c) => !!c.num && c.type !== "date" && c.unit === cs[0]!.unit)) return null; const vs = cs.flatMap((c) => rows.flatMap((i) => (has(c, i) ? [c.num![i]!] : []))), whole = vs.every((v) => Number.isInteger(v) && v >= 0), square = sameList(R, H), about = words(t, m); if (vs.length < 6) return null;
   if (square && !whole && vs.every((v) => Math.abs(v) <= 1.0001) && rows.every((i) => { const c = cs.find((x) => squash(sayCol(t, x.name)).toLowerCase() === squash(name.raw[i]!).toLowerCase()); return !c || !has(c, i) || Math.abs(c.num![i]! - 1) < 0.001; })) return { kind: "link", same: true, says: `how closely each ${low(sayCol(t, name.name)) === "name" ? "measure" : low(sayCol(t, name.name))} goes with each other one` };
   if (square && whole) return { kind: "count", same: true, says: `which ${low(sayCol(t, name.name))} was taken for which, a dot for each` };
   const sums = t.cols.find((c) => c.num && /^(?:row |grand )?totals?$/i.test(c.name.trim())), adds = !!sums && rows.every((i) => !has(sums, i) || Math.abs(sums.num![i]! - cs.reduce((a, c) => a + (has(c, i) ? c.num![i]! : 0), 0)) < 0.51), stem = stemOf(H) ?? (H.every((h) => /^\D+\s?\d{1,2}$/.test(h)) && new Set(H.map((h) => h.replace(/\s?\d+$/, ""))).size <= H.length / 2 ? H[0]!.replace(/\s?\d+$/, "") : undefined), times = H.every((h) => RUNS.test(h.trim())), named = !!natural(H) && H.every((h) => dayOf(h) >= 0 || /^[A-Z][a-z]{2}/.test(h) && !/\d/.test(h));
-  if (times && !HEAT.test(about) && !(adds && H.every((h) => /^year \d{1,2}$/i.test(h.trim())))) return null; /* Year 7 to Year 11 are classes at school */ const by = low(stem ?? (named ? (dayOf(H[0]!) >= 0 ? "weekday" : "month") : colsNoun(m, H) ? single(colsNoun(m, H)!) : "column"));
+  if (times && !HEAT.test(about) && !(adds && H.every((h) => /^year \d{1,2}$/i.test(h.trim())))) return null; /* Year 7 to Year 11 are classes at school */ const by = low(stem && !stemOf(H) ? "sample" : stem ?? (named ? (dayOf(H[0]!) >= 0 ? "weekday" : "month") : colsNoun(m, H) ? single(colsNoun(m, H)!) : "column"));
   if (whole && !cs[0]!.unit && (adds || !!stem || HEAT.test(about) || CODES.test(`${name.name} ${t.caption ?? ""}`) || dayOf(H[0]!) >= 0 && named)) { const t01 = vs.every((v) => v <= 1); return { kind: t01 ? "tick" : "count", same: false, says: `how many in each ${low(sayCol(t, name.name))} by ${by}, a dot for each` }; }
   // "Area 1, Area 2, Area 3" are one thing measured three times over.
   if (stem && !HEAT.test(about) && /^(?:area|rep\w*|reading|run|trial|attempt|measure\w*|test|sample|n|value|absorbance|abs)$/i.test(stem.trim())) return null;
