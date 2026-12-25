@@ -246,11 +246,25 @@ async function readSheets(f: InFile, out: ReadFile): Promise<Zip> {
   }
   return zip;
 }
+/**
+ * Where each table of a sheet starts, when one lies under another: after an empty row, under a title of its own or none, a row of three or more words over columns that held
+ * numbers until then, with numbers under it again.
+ */
+function under(rows: readonly string[][], at: readonly number[]): number[] {
+  const num = (c = "") => /^[~\u00a3$\u20ac]?\s*[-+\u2212]?[\d.,]+(?:e[-+]?\d+)?\s*%?$/i.test(c.trim()), full = (r: string[]) => r.filter((c) => c.trim()).length, starts = [0];
+  for (let k = 3; k < rows.length - 2 && starts.length < 8; k++) {
+    if (at[k]! - at[k - 1]! < 2) continue; const h = full(rows[k]!) === 1 ? k + 1 : k, head = rows[h]!, next = [rows[h + 1], rows[h + 2]].filter((r): r is string[] => !!r); if (full(head) < 3 || head.some(num) || next.length < 2) continue;
+    const above = rows.slice(starts.at(-1)!, k).filter((r) => r.some(num)), was = head.filter((c, i) => c.trim() && above.filter((r) => num(r[i])).length > above.length / 2).length, now = head.filter((c, i) => c.trim() && next.every((r) => num(r[i]))).length; if (above.length >= 2 && was >= 2 && now >= 2) starts.push(k);
+  }
+  return starts;
+}
 /** One sheet's rows, whatever program wrote them: the tables looked for in it, and its cells as the person sees them. */
 function laySheet(f: InFile, out: ReadFile, many: boolean, s: Sheet) {
   const { at, merges, more } = s, kept = s.rows.map((r, i) => ({ r, i })).filter((x) => x.r.some((c) => c.trim())), seen = s.shown ?? kept.slice(0, GRID_ROWS).map((x) => x.r);
   const merged = (k: number, c: number) => { const line = at[kept[k]!.i]!; const m = merges.find((q) => q.c1 > q.c0 && line === q.r0 && c >= q.c0 && c <= q.c1); return m ? squash(kept[k]!.r[m.c0] ?? "") : undefined; };
-  out.tables.push(...headed(kept.map((x) => x.r), { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, { merged, more, at: kept.map((x) => at[x.i]!) }));
+  const from: Source = { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, cut = under(kept.map((x) => x.r), kept.map((x) => at[x.i]!));
+  if (cut.length > 1) for (const [k, a] of cut.entries()) { const b = cut[k + 1] ?? kept.length; out.tables.push(...headed(kept.slice(a, b).map((x) => x.r), from, { merged: (r, c) => merged(r + a, c), at: kept.slice(a, b).map((x) => at[x.i]!) })); }
+  else out.tables.push(...headed(kept.map((x) => x.r), from, { merged, more, at: kept.map((x) => at[x.i]!) }));
   const line = new Map(kept.slice(0, GRID_ROWS).map((x, k) => [at[x.i]!, k])), ends = (a: number, b: number) => { const k = [...line].filter(([n]) => n >= a && n <= b).map(([, i]) => i); return k.length ? [Math.min(...k), Math.max(...k)] as const : null; };
   if (kept.length) out.grids!.push({ name: many ? `${f.name}, sheet "${s.name}"` : f.name, from: { kind: "sheet", file: f.name, part: s.name.slice(0, 40) }, cells: seen, at: kept.slice(0, GRID_ROWS).map((x) => at[x.i]!), n: kept.length + more, ...(kept.length > GRID_ROWS && kept.length <= LAID_ROWS ? { rest: { cells: kept.slice(GRID_ROWS).map((x) => x.r), at: kept.slice(GRID_ROWS).map((x) => at[x.i]!) } } : {}),
     merged: merges.slice(0, 200).flatMap((q) => { const r = ends(q.r0, q.r1); return r ? [{ r0: r[0], r1: r[1], c0: q.c0, c1: q.c1 }] : []; }) });

@@ -297,6 +297,9 @@ function leaveOut(t: Table, said: Sentence[], under: string[]) {
     const id = label?.raw[i], no = order?.raw[i], starred = !stars.size ? [] : nums.filter((c) => stars.has(STAR.exec(c.raw[i] ?? "")?.[1] ?? "")), row = !stars.size ? undefined : t.cols.find((c) => !c.num && stars.has(/([*\u2020\u2021]+)$/.exec(c.raw[i] ?? "")?.[1] ?? ""));
     // One reading of several in the row is marked: that reading goes and the rest of the row stays.
     if (starred.length && starred.length < nums.length && !row) { for (const c of starred) { c.num![i] = NaN; c.gaps++; cells++; } continue; }
+    // "inj 2 low, left out" beside Area 1, Area 2 and Area 3: that reading goes and the rest of the row stays.
+    const about = comments.find((c) => c !== label && out(c.raw[i] ?? "")), which = about && /\b(?:inj(?:ection)?|rep(?:licate|eat)?|reading|run|area|trial|shot|scan)s?\.? ?#?(\d)\b/i.exec(about.raw[i]!)?.[1], same = which ? nums.filter((c) => / ?\d$/.test(c.name)).filter((c, _, all) => all.filter((o) => o.name.replace(/ ?\d$/, "") === c.name.replace(/ ?\d$/, "")).length > 1) : [], one = same.filter((c) => c.name.endsWith(which!));
+    if (one.length === 1 && has(one[0]!, i)) { one[0]!.num![i] = NaN; one[0]!.gaps++; cells++; continue; }
     const beside = comments.find((c) => c !== label && out(c.raw[i] ?? "")), no2 = uses.find(([c, k]) => !isGap(c.raw[i] ?? "") && /^(?:yes?|true)$/i.test(c.raw[i]!) !== (k === 1))?.[0], mark = starred[0] ?? row;
     const by = beside ? tame(beside.raw[i]!) : no2 ? plainName(no2.name) : mark ? stars.get(/([*\u2020\u2021]+)$/.exec(mark.raw[i]!)![1]!)! : null;
     const why = by ?? value.get(i) ?? (id && id.length > 1 && !/^\d+$/.test(id) ? leftOut(tame(id).replace(/\s?[*\u2020\u2021]+$/, ""), said) : no ? leftOut(`${plainName(order!.name).toLowerCase().replace(/\.$/, "")} ${no}`, said) : null);
