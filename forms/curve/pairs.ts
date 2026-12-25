@@ -27,16 +27,24 @@ export function pairSpots(
   o: { median: boolean; dp: number; unit?: string },
 ): Spot[] {
   const W = [...new Set(who)];
-  if (W.length !== 2) return [];
-  const at = new Map<number, [number[], number[]]>();
-  X.forEach((x, i) => (at.get(x) ?? at.set(x, [[], []]).get(x)!)[W.indexOf(who[i]!)]!.push(Y[i]!));
+  if (W.length < 2 || W.length > 5) return [];
+  const at = new Map<number, number[][]>();
+  X.forEach((x, i) =>
+    (at.get(x) ??
+      at
+        .set(
+          x,
+          W.map(() => []),
+        )
+        .get(x)!)[W.indexOf(who[i]!)]!.push(Y[i]!),
+  );
   const mid1 = o.median ? mid : mean,
     said = saysOf(m).filter((w) => w.dp > 0 || Math.abs(w.v) >= 10),
     P = [...at]
-      .filter(([, q]) => q[0].length && q[1].length)
+      .filter(([, q]) => q.every((v) => v.length))
       .map(([x, q]) => {
         const v = q.map(mid1);
-        return { x, d: Math.abs(v[0]! - v[1]!), told: v.every((y) => said.some((w) => agrees(y, w))) };
+        return { x, d: Math.max(...v) - Math.min(...v), told: v.every((y) => said.some((w) => agrees(y, w))) };
       });
   if (P.length < 3) return [];
   const top = Math.max(...P.map((p) => p.d)),
@@ -44,11 +52,11 @@ export function pairSpots(
     far = [...P].filter((p) => p.told && p.d >= top * 0.75).sort((a, b) => b.d - a.d)[0] ?? P.find((p) => p.d === top)!,
     least = Math.min(...P.map((p) => p.d)),
     near = [...P].filter((p) => p.d <= Math.max(least * 1.5, top * 0.2)).sort((a, b) => Number(b.told) - Number(a.told) || a.d - b.d)[0],
-    use = [far, ...(BUT.test(told.title) && near && near !== far && near.d < far.d * 0.4 ? [near] : [])],
+    use = [far, ...(W.length === 2 && BUT.test(told.title) && near && near !== far && near.d < far.d * 0.4 ? [near] : [])],
     dp = (x: number) => (at.get(x)!.some((q) => q.length > 1 && !o.median) ? o.dp + 1 : o.dp),
     out: Spot[] = use.flatMap((p) =>
-      [0, 1].map(
-        (k): Spot => ({ kind: "at", at: p.x, axis: "y", dp: Math.min(dp(p.x), o.dp || 1), of: k, words: `at ${say(p.x, dpOf(p.x), o.unit)}` }),
+      W.map(
+        (_, k): Spot => ({ kind: "at", at: p.x, axis: "y", dp: Math.min(dp(p.x), o.dp || 1), of: k, words: `at ${say(p.x, dpOf(p.x), o.unit)}` }),
       ),
     );
   // "20 cm, core 3": the one reading the student has a word for.

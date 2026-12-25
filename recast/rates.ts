@@ -11,6 +11,9 @@ import { at, mean, own, text, wordsIn } from "./shared";
  */
 const PER =
     /\b(?:per|for every|in every|out of every|in each|for each)\s+(?:(\d[\d,]*|hundred|thousand|ten thousand|hundred thousand|million)\s+)?([a-z][a-z-]{2,})/gi,
+  // "Three gulls an hour": the size is named after a number and what was counted.
+  AN =
+    /\d[\d,.]*\s+(?:[a-z][a-z-]*\s+){0,3}an?\s+(hour|minute|second|day|night|week|month|mile|kilometre|kilometer|km|metre|litre|hectare|acre|page|person|head)\b/gi,
   NUM: Record<string, number> = { hundred: 100, thousand: 1000, "ten thousand": 1e4, "hundred thousand": 1e5, million: 1e6 };
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** What the write-up calls a group the file has in other letters: "Biologie" where it writes biology. Only the word beside that group's own number will do. */
@@ -34,14 +37,47 @@ export function calledIn(level: string, v: { v: number; dp: number }[], sentence
   const all = [...new Set(near)];
   return all.length === 1 ? cap(all[0]!) : level;
 }
+/** What a heading counts, without the "n_" or "number of" in front of it. */
+const counted = (c: Col): string =>
+  wordsIn(c.name.replace(/\([^)]*\)/g, " ")).replace(/^(?:n|no|num|number|count|total)(?:\s+of)?\s+(?=\p{L}{2})/iu, "");
+const SHORT: Record<string, string> = {
+  hr: "hour",
+  hrs: "hour",
+  h: "hour",
+  min: "minute",
+  mins: "minute",
+  sec: "second",
+  secs: "second",
+  s: "second",
+  km: "kilometre",
+  ha: "hectare",
+  m: "metre",
+  l: "litre",
+};
+/** Whether the word after "per" is a column's own: hours in "hrs_fished". */
+const names = (c: Col, word: string): boolean => {
+  const one = (w: string) => (SHORT[w] ?? w).replace(/(?<=\w{3})e?s$/, ""),
+    w = one(word);
+  return (
+    !!w &&
+    [
+      ...wordsIn(c.name)
+        .toLowerCase()
+        .split(/[\s/-]+/),
+      (c.unit ?? "").toLowerCase(),
+    ].some((q) => !!q && one(q) === w)
+  );
+};
 type Rate = { a: Col; b: Col; by: Col; per: number; hits: { l: string; v: number; w: { v: number; dp: number } }[]; rows: number[]; said: string };
 function rateOf(t: Table, m: Parameters<Reading>[0]): Rate | null {
   const T = text(m),
     says = saysOf(m).filter((w) => (w.dp > 0 || Math.abs(w.v) >= 10) && !/^(?:18|19|20)\d\d$/.test(w.text)),
-    pers = [...T.matchAll(PER)].map((q) => ({
-      per: q[1] ? (NUM[q[1].toLowerCase()] ?? Number(q[1].replace(/,/g, ""))) : 1,
-      word: q[2]!.toLowerCase(),
-    })),
+    pers = [...T.matchAll(PER)]
+      .map((q) => ({
+        per: q[1] ? (NUM[q[1].toLowerCase()] ?? Number(q[1].replace(/,/g, ""))) : 1,
+        word: q[2]!.toLowerCase(),
+      }))
+      .concat([...T.matchAll(AN)].map((q) => ({ per: 1, word: q[1]!.toLowerCase() }))),
     share = /%|\bper ?cent\b|\brates?\b|\bshare\b/i.test(T),
     list = [...pers.filter((p) => p.per >= 1), ...(share ? [{ per: 100, word: "" }] : [])].filter(
       (p, i, L) => L.findIndex((q) => q.per === p.per && q.word === p.word) === i,
@@ -64,14 +100,16 @@ function rateOf(t: Table, m: Parameters<Reading>[0]): Rate | null {
           y = at(t, b, i);
         return x !== null && y !== null && x >= 0 && y > 0;
       });
-      // A count is whole, and smaller than what it is counted in.
-      if (rows.length < 8 || a.dp > 0 || mean(rows.map((i) => a.num![i]!)) >= mean(rows.map((i) => b.num![i]!))) continue;
+      // A count is whole, and smaller than what it is counted in unless the write-up names that: several fish for each of the hours.
+      const more = mean(rows.map((i) => a.num![i]!)) >= mean(rows.map((i) => b.num![i]!));
+      if (rows.length < 8 || a.dp > 0 || (more && !list.some((p) => names(b, p.word)))) continue;
       for (const g of by) {
         if (g === a || g === b) continue;
         const L = [...new Set(rows.map((i) => g.raw[i] ?? "").filter(Boolean))],
           of = L.map((l) => rows.filter((i) => g.raw[i] === l));
         if (of.filter((r) => r.length >= 3).length < Math.max(2, L.length * 0.6)) continue;
         for (const p of list) {
+          if (more && !names(b, p.word)) continue;
           // "Per 1,000 bed days" is about the column of bed days, or of nothing the file names in English.
           if (p.per === 100 && !p.word && rows.some((i) => a.num![i]! > b.num![i]!)) continue;
           const got = L.map((l, k) => {
@@ -113,7 +151,7 @@ export const rates: Reading = (m) =>
         ),
       );
     if (new Set(call.values()).size < call.size) for (const l of call.keys()) call.set(l, l);
-    const A = wordsIn(r.a.name.replace(/\([^)]*\)/g, " ")),
+    const A = counted(r.a),
       B = r.said || wordsIn(r.b.name.replace(/\([^)]*\)/g, " ")).toLowerCase(),
       name = cap(wordsIn(r.by.name)),
       pc = r.per === 100 && !r.said,

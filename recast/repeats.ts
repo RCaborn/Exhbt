@@ -33,6 +33,31 @@ export function halves(cells: readonly string[], m: Material, over: readonly str
     cells.every((c) => isGap(c) || HALF.test(c) || /^\s*\d{1,2}(?:\.5)?\s*$/.test(c))
   );
 }
+/** A name written once at the head of its block, with empty cells under it, is every row's of that block. Only where each block has the other column's names once each. */
+export function filled(t: Table, c: Col, rows: readonly number[], cols: readonly Col[]): string[] | null {
+  const raw = [...c.raw];
+  if (!raw[rows[0]!] || rows.every((i) => !!raw[i])) return null;
+  for (const [k, i] of rows.entries()) if (!raw[i]) raw[i] = raw[rows[k - 1]!]!;
+  const heads = rows.filter((i) => !!c.raw[i]).length,
+    L = [...new Set(rows.map((i) => raw[i]!))];
+  return L.length === heads &&
+    heads >= 2 &&
+    t.cols.some((d) => {
+      const all = new Set(rows.map((i) => d.raw[i]));
+      return (
+        d !== c &&
+        !d.made &&
+        !cols.includes(d) &&
+        rows.every((i) => !!d.raw[i]) &&
+        L.every((l) => {
+          const own = rows.filter((i) => raw[i] === l).map((i) => d.raw[i]);
+          return own.length >= 2 && new Set(own).size === own.length && own.length >= all.size * 0.6;
+        })
+      );
+    })
+    ? raw
+    : null;
+}
 const stem = (c: Col): string =>
   wordsIn(c.name.replace(/\([^)]*\)/g, " "))
     .toLowerCase()
@@ -71,15 +96,20 @@ export const repeats: Reading = (m) =>
       V = rows.map((i) => cols.map((c) => read(c, i)));
     if (V.flat().some((v) => Number.isNaN(v as number))) return [];
     // What stands down the side: one name for each row, or two that cross.
-    const side = t.cols.filter(
-        (c) =>
-          !c.made &&
-          !cols.includes(c) &&
-          c.type !== "date" &&
-          c.type !== "other" &&
-          rows.every((i) => !!c.raw[i]) &&
-          (c.type !== "number" || new Set(c.raw).size <= 8),
-      ),
+    const side = t.cols
+        .map((c) => {
+          const raw = c.made || cols.includes(c) ? null : filled(t, c, rows, cols);
+          return raw ? { ...c, raw } : c;
+        })
+        .filter(
+          (c) =>
+            !c.made &&
+            !cols.includes(c) &&
+            c.type !== "date" &&
+            c.type !== "other" &&
+            rows.every((i) => !!c.raw[i]) &&
+            (c.type !== "number" || new Set(c.raw).size <= 8),
+        ),
       lv = (c: Col) => [...new Set(rows.map((i) => c.raw[i]!))],
       two = side.flatMap((a) =>
         side

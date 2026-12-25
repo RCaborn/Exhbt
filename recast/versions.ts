@@ -1,9 +1,9 @@
 import { isUnit, normaliseUnit, plainName, squash } from "../num";
-import { speaksOf, spoken } from "../forms/curve/shared";
+import { agrees, saysOf, speaksOf, spoken } from "../forms/curve/shared";
 import type { Material } from "../read-all";
 import type { Reading, Shaped } from "../recast";
 import type { Col, Table } from "../table";
-import { at, heading, mean, middle, own, overSays, printed, text, tokens, wordsIn } from "./shared";
+import { at, heading, mean, middle, own, overSays, text, tokens, wordsIn } from "./shared";
 
 /**
  * Two files, or two sheets, under the same headings and with the same names down the side are one table measured twice: before and after, control and treated,
@@ -112,6 +112,7 @@ const headOf = (c: Col, drop: readonly string[]): string =>
       n = Number(q);
     return q && Number.isFinite(n) ? String(n) : q;
   };
+const DAY = /^(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?$/i;
 /** "Position 1", "Position 2": goes at one reading. */
 const stem = (c: Col): string =>
   wordsIn(c.name.replace(/\([^)]*\)/g, " "))
@@ -134,6 +135,14 @@ export function goesOf(cs: readonly Col[]): { cols: Col[]; go: string } | null {
   const by = new Map<string, Col[]>();
   for (const c of cs) if (stem(c)) (by.get(stem(c)) ?? by.set(stem(c), []).get(stem(c))!).push(c);
   const [go, cols] = [...by].sort((a, b) => b[1].length - a[1].length)[0] ?? ["", []];
+  // Mornings by name and goes by a lone letter or number are goes too, where nothing else was measured.
+  const bare = cs.map((c) => wordsIn(c.name.replace(/\([^)]*\)/g, " ")));
+  if (
+    cs.length >= 2 &&
+    [DAY, /^(?:[A-H]|\d{1,2})$/].some((q) => bare.every((w) => q.test(w))) &&
+    cs.every((c) => (c.unit ?? "") === (cs[0]!.unit ?? ""))
+  )
+    return { cols: [...cs], go: "" };
   return cols.length >= 2 &&
     cols.length === cs.length &&
     cs.every((c) => (c.unit ?? "") === (cs[0]!.unit ?? "")) &&
@@ -179,25 +188,35 @@ const isScale = (c: Col): boolean =>
   c.raw.some(Boolean) &&
   c.raw.every((r) => !r || /^\s*-?\d+(?:\.\d+)?\s*$/.test(r)) &&
   !/^(?:id|no\.?|#|index|row|rank)$/i.test(plainName(c.name));
-function pairUp(a: Table, b: Table, m: Material): Shaped | null {
+const alike = (a?: string, b?: string): boolean => !a || !b || normaliseUnit(a).toLowerCase() === normaliseUnit(b).toLowerCase();
+/** Every table that goes with the first, each under a name of its own: before, after, and six weeks later. */
+function pairUp(ts: readonly Table[], names: readonly string[], m: Material): Shaped | null {
   const T = text(m),
-    names = called(a, b, T);
-  if (!names) return null;
-  const drop = names.flatMap((n) => tokens(n)),
+    a = ts[0]!,
+    others = ts.slice(1),
+    drop = names.flatMap((n) => tokens(n)),
     ca = a.cols.filter((c) => !c.made),
-    cb = b.cols.filter((c) => !c.made),
-    mate = (c: Col) => cb.find((d) => headOf(d, drop) === headOf(c, drop));
-  if (ca.length < 2 || ca.length !== cb.length || !ca.every(mate)) return null;
+    mateIn = (t: Table, c: Col) => t.cols.find((d) => !d.made && headOf(d, drop) === headOf(c, drop));
+  if (ca.length < 2) return null;
+  for (const b of others) {
+    if (b.cols.filter((c) => !c.made).length !== ca.length) return null;
+    // Celsius in one file and Fahrenheit in the other are two scales, whatever the headings share.
+    if (!ca.every((c) => mateIn(b, c) && alike(c.unit, mateIn(b, c)!.unit)) || !alike(unitOver(a), unitOver(b))) return null;
+  }
   // The names down the side, or the steps of a scale: the first column whose values are the same in both.
   const set = (t: Table, c: Col) => new Set(c.raw.filter((r, i) => !!r && t.keep[i] !== 0).map(keyIn)),
     key = ca.find((c) => {
       const A = set(a, c),
-        B = set(b, mate(c)!),
-        same = [...A].filter((k) => B.has(k)).length;
+        same = Math.min(
+          ...others.map((b) => {
+            const B = set(b, mateIn(b, c)!);
+            return [...A].filter((k) => B.has(k)).length / Math.max(A.size, B.size);
+          }),
+        );
       return (
         c.type !== "date" &&
         A.size >= 3 &&
-        same >= Math.max(A.size, B.size) * 0.7 &&
+        same >= 0.7 &&
         (A.size === a.n ||
           (isScale(c) && A.size >= 4) ||
           (A.size <= a.n / 2 && values(a, [c]).filter((v) => !isGo(v, a.n)).length === 1 && c.type !== "number"))
@@ -222,21 +241,24 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
           .filter((c) => speaksOf(T, c))
           .slice(0, 1)
           .concat(ys.length === 1 && !speaksOf(T, ys[0]!) ? ys : []);
-  if (!use.length || use.some((c) => !mate(c)!.num)) return null;
-  const turn = (() => {
-      const [p, q] = names;
-      if (YEAR.test(p) && YEAR.test(q)) return Number(p) > Number(q);
-      if (FIRST.test(p) !== FIRST.test(q)) return FIRST.test(q);
-      const L = T.toLowerCase();
-      return L.indexOf(q.toLowerCase()) < L.indexOf(p.toLowerCase());
-    })(),
-    sets = (turn ? [b, a] : [a, b]).map((t, k) => ({
-      t,
-      name: turn ? names[1 - k]! : names[k]!,
-      key: t === a ? key : mate(key)!,
-      cols: use.map((c) => (t === a ? c : mate(c)!)),
-      by: by && (t === a ? by : mate(by)!),
+  if (!use.length || use.some((c) => others.some((b) => !mateIn(b, c)!.num))) return null;
+  const place = (n: string): number => T.toLowerCase().indexOf(n.toLowerCase()),
+    order = names
+      .map((_, k) => k)
+      .sort((p, q) => {
+        const [x, y] = [names[p]!, names[q]!];
+        if (YEAR.test(x) && YEAR.test(y)) return Number(x) - Number(y);
+        if (FIRST.test(x) !== FIRST.test(y)) return FIRST.test(x) ? -1 : 1;
+        return place(x) - place(y);
+      }),
+    sets = order.map((k) => ({
+      t: ts[k]!,
+      name: names[k]!,
+      key: k ? mateIn(ts[k]!, key)! : key,
+      cols: use.map((c) => (k ? mateIn(ts[k]!, c)! : c)),
+      by: by && (k ? mateIn(ts[k]!, by)! : by),
     })),
+    last = sets.at(-1)!,
     shared = (k: string) => sets.every((s) => s.key.raw.some((r) => keyIn(r) === k)),
     L = sets.flatMap((s) =>
       Array.from({ length: s.t.n }, (_, i) => i).flatMap((i) =>
@@ -248,14 +270,18 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
           : [],
       ),
     );
-  // Both files have to give back what the write-up prints.
-  const hits = sets.map((s) => {
-    const mine = L.filter((q) => q.s === s.name),
-      cells = [...new Set(mine.map((q) => q.k)).values()].map((k) => mine.filter((q) => q.k === k).map((q) => q.v)),
-      all = mine.map((q) => q.v);
-    return [...cells, all].filter((v) => v.length && [mean(v), middle(v)].some((x) => printed(m, x))).length;
-  });
-  if (hits.some((n) => !n) || hits[0]! + hits[1]! < 3) return null;
+  // The files have to give back what the write-up prints, each of a pair and two at least of three.
+  const says = saysOf(m).filter((w) => w.dp > 0 || Math.abs(w.v) >= 10),
+    hits = sets.map((s) => {
+      const mine = L.filter((q) => q.s === s.name),
+        cells = [...new Set(mine.map((q) => keyIn(q.k)))].map((k) => mine.filter((q) => keyIn(q.k) === k).map((q) => q.v)),
+        all = mine.map((q) => q.v);
+      return [...cells, all].map((v) => (v.length ? says.filter((w) => [mean(v), middle(v)].some((x) => agrees(x, w))) : [])).filter((w) => w.length);
+    });
+  if (hits.filter((h) => h.length).length < 2 || hits.reduce((n, h) => n + h.length, 0) < 3) return null;
+  // One set's numbers in volts and the other's in amps are two measures under one heading.
+  const inUnits = hits.map((h) => new Set(h.flat().flatMap((w) => (w.unit ? [normaliseUnit(w.unit).toLowerCase()] : []))));
+  if (inUnits.some((p, i) => inUnits.some((q, j) => j > i && p.size && q.size && ![...p].some((u) => q.has(u))))) return null;
   const unit = use[0]!.unit ?? unitOver(a),
     thing = goes
       ? "Reading"
@@ -273,11 +299,14 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
           .join(", ")
           .replace(/, ([^,]*)$/, " and $1")}`
       : "",
+    one = sets.every((s) => s.t.from.file === last.t.from.file && s.t.from.part),
+    spell = (l: readonly string[]) => l.join(", ").replace(/, ([^,]*)$/, sets.length > 2 ? ", and $1" : " and $1"),
+    low = sets.map((s, k) => (k ? s.name.toLowerCase() : s.name)),
     notes = [
-      `${sets[0]!.name} is ${sets[0]!.t.from.part && sets[0]!.t.from.file === sets[1]!.t.from.file ? `the sheet ${sets[0]!.t.from.part}` : sets[0]!.t.from.file}, and ${sets[1]!.name.toLowerCase()} is ${sets[1]!.t.from.part && sets[0]!.t.from.file === sets[1]!.t.from.file ? `the sheet ${sets[1]!.t.from.part}` : sets[1]!.t.from.file}.`,
+      `${sets.length > 2 ? spell(sets.map((s, k) => `${low[k]} is ${one ? `the sheet ${s.t.from.part}` : s.t.from.file}`)) : `${low[0]} is ${one ? `the sheet ${sets[0]!.t.from.part}` : sets[0]!.t.from.file}, and ${low[1]} is ${one ? `the sheet ${last.t.from.part}` : last.t.from.file}`}.`,
       ...(each ? [`Each place along the bottom has ${each}.`] : []),
     ],
-    base = { from: sets[1]!.t, also: [sets[0]!.t], rowName: "reading", instead: ["agree" as const] };
+    base = { from: last.t, also: sets.slice(0, -1).map((s) => s.t), rowName: "reading", instead: ["agree" as const] };
   if (scale && L.length >= 8)
     return {
       ...base,
@@ -288,8 +317,8 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
         {
           form: "curve",
           parts: { x, y, name: "Set", ...(goes || by ? { from: "From" } : {}) },
-          set: { kind: "line", ...(goes || generic ? { say: true } : {}), now: sets[1]!.name },
-          says: `${goes ? "every reading" : thing.toLowerCase()} along ${wordsIn(key.name.replace(/\([^)]*\)/g, "")).toLowerCase()}, ${sets[0]!.name.toLowerCase()} and ${sets[1]!.name.toLowerCase()}, a line for each`,
+          set: { kind: "line", ...(goes || generic ? { say: true } : {}), now: last.name },
+          says: `${goes ? "every reading" : thing.toLowerCase()} along ${wordsIn(key.name.replace(/\([^)]*\)/g, "")).toLowerCase()}, ${spell(low.map((n) => n.toLowerCase()))}, a line for each`,
         },
       ],
     };
@@ -305,7 +334,7 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
           form: "boxes",
           parts: { name: x, v: y, set: "Version" },
           set: { way: "each" },
-          says: `every reading for each ${wordsIn(key.name).toLowerCase()}, ${sets[0]!.name.toLowerCase()} against ${sets[1]!.name.toLowerCase()}`,
+          says: `every reading for each ${wordsIn(key.name).toLowerCase()}, ${low.map((n) => n.toLowerCase()).join(" against ")}`,
         },
       ],
     };
@@ -314,17 +343,26 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
 export const versions: Reading = (m) => {
   const T = own(m).filter((t) => t.from.kind !== "doc-table" && t.n >= 3 && t.n <= 3000),
     out: Shaped[] = [],
-    used = new Set<Table>();
+    used = new Set<Table>(),
+    W = text(m);
   if (T.length > 12) return [];
-  for (const a of T)
-    for (const b of T.slice(T.indexOf(a) + 1)) {
-      if (used.has(a) || used.has(b)) continue;
-      const got = pairUp(a, b, m);
-      if (got) {
-        out.push(got);
-        used.add(a);
-        used.add(b);
-      }
-    }
+  for (const a of T) {
+    if (used.has(a)) continue;
+    const near = T.slice(T.indexOf(a) + 1).flatMap((b) => {
+        const n = used.has(b) ? null : called(a, b, W);
+        return n && pairUp([a, b], n, m) ? [{ b, n }] : [];
+      }),
+      // Three of a kind are one table where each has one name throughout: "before" isn't "ward 1" when the third comes in.
+      own1 = near.filter((q) => q.n[0] === near[0]!.n[0]),
+      names = [near[0]?.n[0] ?? "", ...own1.map((q) => q.n[1])],
+      all =
+        own1.length > 1 && own1.length < 5 && new Set(names.map((n) => n.toLowerCase())).size === names.length
+          ? pairUp([a, ...own1.map((q) => q.b)], names, m)
+          : null,
+      got = all ?? (near[0] ? pairUp([a, near[0].b], near[0].n, m) : null);
+    if (!got) continue;
+    out.push(got);
+    for (const t of [got.from, ...(got.also ?? [])]) used.add(t);
+  }
   return out;
 };
