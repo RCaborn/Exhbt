@@ -169,8 +169,10 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean): Re
     pageIn = shareOf(p, box, page),
     // Wide bars can cover more of a tinted panel than it has left over, and boxes in the page's white can stand on one, so its edges are looked at first.
     [edgeW, edgeH] = [Math.max(4, (box.r - box.l) * 0.025), Math.max(4, (box.b - box.t) * 0.05)],
-    edges = [{ ...box, b: box.t + edgeH }, { ...box, r: box.l + edgeW }, { ...box, l: box.r - edgeW }].map((b) => p.commonest(b)).sort((x, y) => y.share - x.share)[0]!,
-    ground = edges.share > 0.7 ? edges.colour : pageIn > 0.12 ? page : inner.colour;
+    edges = [{ ...box, b: box.t + edgeH }, { ...box, r: box.l + edgeW }, { ...box, l: box.r - edgeW }].map((b) => p.commonest(b)).filter((q) => q.share > 0.7),
+    // The box may reach past the panel into the page on one side, so an edge that isn't the page's colour counts for more than one that is.
+    panel = edges.find((q) => far(q.colour, page) > 12)?.colour,
+    ground = panel ?? (pageIn > 0.12 || (edges.length && a.kind.includes("bars")) ? page : inner.colour);
   const border = (q: Level[], w: number, ends: Level[]) =>
     q.some((s) => (s.r >= w - 1 && !ends.some((e) => e.y >= w - 5)) || (s.l <= 0 && !ends.some((e) => e.y <= 4)));
   if (border(level, p.w, stands) || border(stands, p.h, level)) return refuse("cut");

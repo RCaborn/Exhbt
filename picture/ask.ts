@@ -68,7 +68,7 @@ Work in this order.
 - "not a graph": a flow diagram, a table, a photo of a thing, a screenshot, a page of text.
 For "another graph" and "not a graph", leave the lists empty and the words "", and stop there.
 
-2. Four things that make a picture unsafe to measure.
+2. Three things that make a picture unsafe to measure.
 - "photo": true when it is a photo of a page or a screen, or the graph stands at an angle. False for a screenshot, a saved picture or a scan that is straight.
 - "cut": true when part of the graph runs off the edge of the picture: an axis, a line, a bar or the numbers beside it.
 - "secondScale": true when there is another scale with numbers of its own on the opposite side.
