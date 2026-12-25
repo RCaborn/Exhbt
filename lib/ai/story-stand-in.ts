@@ -3,8 +3,8 @@ import type { Draft } from "./draft-answer";
 /**
  * A file the stand-in AI knows, and the whole project it drafts from it as a story (decision 0053), so the drawing, the
  * editors and the checks can be seen without an API key. The file is the example project's own (lib/exhbt.ts,
- * power-demand): made up, with no one's real work in it. Every sentence, the turn, the result and the line are copied
- * from the file and pass the checks every draft does (lib/exhbt/said.ts). Used in development and the tests alone.
+ * power-demand): made up, with no one's real work in it. Every sentence and the turn are copied from the file and pass
+ * the checks every draft does (lib/exhbt/said.ts). Used in development and the tests alone.
  */
 export const KNOWN_FILE = `Can a heat-loss model sharpen next-day forecasts of power demand?
 
@@ -28,9 +28,9 @@ Next time I would test the dates before the physics.
 
 Tools: Python, statistics, back-testing.`;
 
-/** What it answers for that file, or null for any other. `invent` is the stand-in's way of making things up, which is another answer. */
-export function knownStory(source: string, { story, tiles, invent }: { story?: boolean; tiles?: boolean; invent: boolean }): Partial<Draft> | null {
-  if (invent || !source.includes("Most early error was a clock-change bug")) return null;
+/** What it answers for that file, or null for any other. */
+export function knownStory(source: string): Partial<Draft> | null {
+  if (!source.includes("Most early error was a clock-change bug")) return null;
   const steps: [step: string, detail: string, said: string][] = [
     ["Matched demand to weather records", "5 winters, half-hourly", "Two stations had gaps, filled from the nearest one."],
     ["Built calendar-only baselines", "holiday flags", "The date alone is hard to beat."],
@@ -48,7 +48,7 @@ export function knownStory(source: string, { story, tiles, invent }: { story?: b
     skills: ["Python", "Statistics", "Back-testing"],
     gap: "Cold snaps push electricity demand up, but buildings cool slowly. Would modelling that delay beat a calendar-only forecast?",
     gapHighlight: "Would modelling that delay beat a calendar-only forecast?",
-    flow: steps.map(([step, detail, said]) => ({ step, detail, ...(story ? { said } : {}) })),
+    flow: steps.map(([step, detail, said]) => ({ step, detail, said })),
     findings: ["The same-day-last-week forecast was out by **5.4%**.", "The Christmas fortnight was hardest."],
     charts: [
       {
@@ -81,7 +81,7 @@ export function knownStory(source: string, { story, tiles, invent }: { story?: b
       { value: "5", sourceQuote: "for 5 winters, half-hourly" },
       { value: "34", sourceQuote: "by about 34 hours" },
     ],
-    ...(story ? { turn: "a clock-change bug", turnSaid: "Most early error was a clock-change bug: two days a year have 46 or 50 half-hours." } : {}),
-    ...(tiles ? { result: "next-day error from 4.1% to 2.6%", line: "The same-day-last-week forecast was out by 5.4%" } : {}),
+    turn: "a clock-change bug",
+    turnSaid: "Most early error was a clock-change bug: two days a year have 46 or 50 half-hours.",
   };
 }

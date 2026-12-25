@@ -7,6 +7,7 @@ import { withLinks, NORTHFIELD } from "./fixtures/job-links";
 import { FULL, type PortfolioFixture } from "./fixtures/portfolio-pages";
 import { tilePage } from "./fixtures/tiles/pages";
 import { buildAhead, holdBack, withoutFinish } from "./helpers";
+import { pressFocuses } from "./editor-test";
 import { atRest } from "./page-editor";
 import { call, changeWith, choosePage, countActions, expect, fresh, HOME, inWords, lowContrast, saveState, setKind, settle, signIn, stateNow, test, textbox, typeIn, uiNow, undoLabel, waitReady, waitSaved } from "./portfolio-editor";
 import { bothDrawn, card, copy, drawn, line, lineAt, lineSeenAt, looksIn, LOOKS_OUT, offer, openRefresh, placeOf, press, pressPicture, REFRESH_ON, said, sentToVisitor, showMe, tell, tryOn, view, waitingOn } from "./refresh-page";
@@ -296,8 +297,10 @@ test.describe("The offer", () => {
     await press(offer(page), "Not now");
     await expect(card(page)).toHaveCount(0);
     await expect(said(page, NOT_NOW)).toBeVisible();
-    // The button had the focus and has gone, so the focus is on the bar and not lost.
-    await expect(page.locator("#pe-heading")).toBeFocused();
+    // The button had the focus and has gone, so the focus is on the bar and not lost. In Safari a pressed button never has it:
+    // what stands round the offer does, and is still there.
+    if (pressFocuses) await expect(page.locator("#pe-heading")).toBeFocused();
+    else expect(await page.evaluate(() => [document.activeElement !== document.body, document.activeElement?.isConnected])).toEqual([true, true]);
     expect(await undoLabel(page)).toBeNull();
     await answered(page);
     expect(await stateNow(page)).toEqual({ ...was, arrangement: { ...was.arrangement, refresh: { on: expect.any(String), said: "later" } } });
@@ -738,7 +741,8 @@ test.describe("Trying a new look on", () => {
     await openRefresh(page, await earlierPage("theline"));
     await showMe(page);
     await expect(line(page)).toBeFocused();
-    expect(await ring(page), "a mouse opened it").toBe("none");
+    // Under Safari's rule the rule's own stand-in moves the focus by script, which looks like the keyboard's (editor-test.ts).
+    if (pressFocuses) expect(await ring(page), "a mouse opened it").toBe("none");
     await expect(tooltips(page)).toHaveCount(0);
     await expect(line(page)).toHaveAccessibleName("Compare your page now with Plate");
     /** It says so, it stands there, and the new look begins there, with neither page moved. */

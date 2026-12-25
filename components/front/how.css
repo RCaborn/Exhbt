@@ -51,15 +51,6 @@
     width: var(--lw);
     background: var(--line);
   }
-  .st-also > .front-note {
-    margin: 0;
-  }
-  .st-also:has(> .front-note) {
-    padding-block: 8px 14px;
-  }
-  .st-in > .front-note {
-    margin: 14px 0 -4px var(--gut);
-  }
 
   /* The graph answers a touch once its script is here (home/WinterDay.tsx), and never on paper. */
   @media print, (scripting: none) {
@@ -151,14 +142,6 @@
     .front-steps + .front-note::before,
     .st-words > .front-note::before {
       display: none;
-    }
-    .st-also:has(> .front-note) {
-      padding-block: 0;
-    }
-    /* The last one is level with the skills, the end of the part it speaks of. */
-    .st-in > .front-note {
-      bottom: 0;
-      translate: none;
     }
     .front-read-part {
       padding-top: 120px;
