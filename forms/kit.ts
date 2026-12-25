@@ -94,6 +94,13 @@ export const groups = (name: string, words: readonly (string | null)[], order?: 
   const levels = order ? [...order] : [...new Set(words.filter((w): w is string => !!w))];
   return { name, type: "group", levels, v: words.map((w) => (w === null ? null : levels.indexOf(w))) };
 };
+/** Whether a name is of several: "Women", "Nest boxes". "Text reminder" and "Species" aren't. */
+export const isPlural = (w: string) => /(?:^|\s)(?:people|children|women|men)$|[^su]s$|[^aiou]us$/i.test(w) && !/is$/i.test(w);
+/** What a list of names is called over a table where the answer has no word for one of them: the file's own heading. Nothing where that is blank or a program's word for any list ("term", "Unnamed: 0"), and then the caller has a plain one. */
+export const listCalled = (t: Table, heading: string | undefined): string =>
+  !heading || /^\W*(?:(?:name|row|term|label|variable|var|param(?:eter)?|covariate|coef(?:ficient)?|x|index|id|column|col|unnamed)s?[\s_:.]*\d*)?\W*$/i.test(heading)
+    ? ""
+    : cap(sayCol(t, heading));
 /** What each part is called: the column's heading in words. */
 export const namesOf = (t: Table, parts: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(parts).map(([p, n]) => [p, cap(sayCol(t, n))]));

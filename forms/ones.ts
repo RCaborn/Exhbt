@@ -67,6 +67,6 @@ export const singly = (f: Form): Form => ({
   press: (g, k) => read1(g, f.press(g, k)),
   table(g) {
     const t = f.table(g);
-    return { heads: t.heads, rows: t.rows.map((r) => r.map((c, i) => (i ? oneOf1(g, c) : c))) };
+    return { ...t, rows: t.rows.map((r) => r.map((c, i) => (i ? oneOf1(g, c) : c))) };
   },
 });

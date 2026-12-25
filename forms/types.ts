@@ -106,8 +106,8 @@ export type Vouched = {
   whole?: string;
 };
 
-/** A table as rows of words: `heads` is as long as each row, and the first cell of a row is its name. */
-export type Sheet = { heads: string[]; rows: string[][] };
+/** A table as rows of words: `heads` is as long as each row, and the first cell of a row is its name. `more` is how many rows of the file it leaves out, so that whoever prints it can say so. */
+export type Sheet = { heads: string[]; rows: string[][]; more?: number };
 
 /** A mark that answers a pointer: where it stands, and `k`, the number `press` knows it by. */
 export type Mark = { x: number; y: number; k: number; shade: Shade };
