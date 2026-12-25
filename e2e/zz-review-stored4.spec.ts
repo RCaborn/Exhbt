@@ -122,150 +122,95 @@ const kept = async (page: Page) => ((await page.locator("[data-kept-offer]").cou
 /** The projects' names in the order a visitor meets them. */
 const titlesIn = (html: string, f: PortfolioFixture) => f.exhbts.map((e) => [html.indexOf(`/${e.slug}"`), e.key] as const).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]).map(([, k]) => k);
 
+
 for (const slow of [1, 4, 6])
-  test(`W. a link pressed as the view goes, ${slow} times slower`, async ({ page, request }) => {
+  test(`AA. a double press on the message's Undo, ${slow} times slower`, async ({ page, request }) => {
     test.setTimeout(600_000);
     const cdp = await page.context().newCDPSession(page);
     const speed = (rate: number) => cdp.send("Emulation.setCPUThrottlingRate", { rate });
-    for (const calm of [false, true])
-      for (const delay of [0, 40, 90, 160, 300]) {
-        await page.emulateMedia({ reducedMotion: calm ? "reduce" : "no-preference" });
-        const f = await earlierPage(`w${slow}${calm ? "c" : "m"}${delay}`);
-        await openRefresh(page, f);
-        await savedOnce(page, f);
-        await showMe(page);
-        await page.evaluate((wait) => {
-          const w = window as unknown as { seen: Record<string, number | string> };
-          const t0 = performance.now();
-          const seen: Record<string, number | string> = (w.seen = {});
-          const note = (k: string) => (seen[k] ??= Math.round(performance.now() - t0));
-          addEventListener("popstate", () => note("popstate"));
-          const watch = new MutationObserver(() => {
-            if (document.querySelector("[data-refresh-view]")) return;
-            watch.disconnect();
-            note("viewGone");
-            const go = () => {
-              const link = [...document.querySelectorAll<HTMLAnchorElement>("a[href]")].find((a) => new URL(a.href).origin === location.origin && !["/portfolio", "/"].includes(new URL(a.href).pathname) && a.getClientRects().length > 0 && !a.target && !new URL(a.href).pathname.startsWith("/p/"));
-              note("pressed");
-              seen.to = link ? new URL(link.href).pathname : "none";
-              link?.click();
-            };
-            if (wait) setTimeout(go, wait);
-            else go();
-          });
-          watch.observe(document.body, { childList: true, subtree: true });
-        }, delay);
-        await speed(slow);
-        await press(view(page), "Use Plate");
-        await page.waitForURL((u) => u.pathname !== "/portfolio", { timeout: slow > 1 ? 12_000 : 7000 }).catch(() => {});
-        const at = new URL(page.url()).pathname;
-        const seen = await page.evaluate(() => (window as unknown as { seen?: unknown }).seen ?? null);
-        const editor = await page.evaluate(() => (window.__portfolioEditor && document.querySelector('[data-editor="portfolio"]') ? { waiting: window.__portfolioEditor.waiting(), save: window.__portfolioEditor.save().status.kind } : null));
-        await speed(1);
-        await page.waitForTimeout(1500);
-        const visitorsLook = themeOf(await see(request, f));
-        await page.goto("/portfolio");
-        await waitReady(page);
-        await settle(page);
-        await page.waitForTimeout(1500);
-        fact(`W ${slow} ${calm ? "less motion" : "motion"} ${delay}`, { seen, at, editor, visitorsLook, later: { canvas: (await stateNow(page)).arrangement.themeId, notice: await kept(page), visitorsLook: themeOf(await see(request, f)) } });
-        await page.context().clearCookies();
-      }
+    for (const gap of [0, 40, 80, 120, 180, 260]) {
+      const f = await earlierPage(`aa${slow}g${gap}`, "bloom", { featured: "rota" });
+      await openRefresh(page, f);
+      const before = await see(request, f);
+      await showMe(page);
+      await use(page);
+      await waitSaved(page);
+      await page.waitForTimeout(500);
+      const b = (await undoOnTheMessage(page).boundingBox())!;
+      const x = b.x + b.width / 2, y = b.y + b.height / 2;
+      await page.evaluate(() => {
+        const w = window as unknown as { hits: string[] };
+        w.hits = [];
+        const t0 = performance.now();
+        addEventListener("pointerdown", (e) => {
+          const el = e.target as Element;
+          const a = el.closest("a[href], button");
+          w.hits.push(`${Math.round(performance.now() - t0)}ms ${a ? `${a.tagName.toLowerCase()} ${a.getAttribute("href") ?? ""} ${(a.getAttribute("aria-label") ?? a.textContent ?? "").trim().slice(0, 40)}` : `${el.tagName.toLowerCase()}.${String(el.getAttribute("class")).slice(0, 30)}`}`);
+        }, true);
+      });
+      await page.mouse.move(x, y);
+      await speed(slow);
+      // Both presses are sent on their own clock, as a finger's are: the second doesn't wait for the page to deal with the first.
+      const mouse = (type: "mousePressed" | "mouseReleased", clickCount: number) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount });
+      const sent = [mouse("mousePressed", 1), mouse("mouseReleased", 1)];
+      await new Promise((r) => setTimeout(r, gap));
+      sent.push(mouse("mousePressed", 2), mouse("mouseReleased", 2));
+      const hits = page.evaluate(() => (window as unknown as { hits?: string[] }).hits ?? null);
+      await Promise.all(sent);
+      await page.waitForTimeout(1500);
+      await speed(1);
+      await page.waitForTimeout(2500);
+      const at = new URL(page.url()).pathname.replace(/[0-9a-f-]{36}/, "<id>");
+      fact(`AA ${slow} gap ${gap}`, { hits: await page.evaluate(() => (window as unknown as { hits?: string[] }).hits ?? null).catch(() => null), at, visitorsPageSame: before === (await see(request, f)) });
+      void hits.catch(() => {});
+      await page.context().clearCookies();
+    }
   });
 
-test("X. the message's Undo pressed twice with no time between, five times", async ({ page, request }) => {
-  const problems: string[] = [];
-  page.on("pageerror", (e) => problems.push(`error ${e.message.slice(0, 160)}`));
-  page.on("console", (m) => m.type() === "error" && problems.push(`console ${m.text().slice(0, 160)}`));
-  for (let i = 0; i < 5; i++) {
-    const f = await earlierPage(`x${i}`, "bloom", { featured: "rota" });
-    await openRefresh(page, f);
-    const before = await see(request, f);
-    await showMe(page);
-    await use(page);
-    await waitSaved(page);
-    await page.evaluate(() => {
-      const w = window as unknown as { hits: string[] };
-      w.hits = [];
-      addEventListener("click", (e) => {
-        const el = e.target as Element;
-        const a = el.closest("a[href], button");
-        w.hits.push(`${el.tagName.toLowerCase()}.${String(el.getAttribute("class")).slice(0, 40)} in ${a ? `${a.tagName.toLowerCase()} ${a.getAttribute("href") ?? ""} ${(a.getAttribute("aria-label") ?? a.textContent ?? "").trim().slice(0, 50)}` : "nothing"}`);
-      }, true);
-    });
-    await undoOnTheMessage(page).dblclick().catch((e: Error) => problems.push(e.message.slice(0, 100)));
-    await page.waitForTimeout(3000);
-    const editor = await page.locator('[data-editor="portfolio"]').count();
-    fact(`X ${i}`, { hits: await page.evaluate(() => (window as unknown as { hits?: string[] }).hits ?? null), at: new URL(page.url()).pathname, editor, ui: await page.evaluate(() => window.__portfolioEditor?.ui() ?? null).then((u) => u && { sheet: u.sheet, visitor: u.visitor, job: u.job }), saveLine: await page.locator('[data-editor="portfolio"] [data-save]').count(), problems: problems.splice(0), visitorsPageSame: before === (await see(request, f)) });
-    await page.context().clearCookies();
-  }
-});
-
-test("Y. the new looks go off between Show me and Use, on a page with a star", async ({ page, request }) => {
-  const f = await earlierPage("starlost", "mono", { featured: "signs" });
+test("BB. a reload while they compare, with words typed just before", async ({ page, request }) => {
+  const f = await earlierPage("midcompare", "mono", { featured: "signs" });
   await openRefresh(page, f);
   await savedOnce(page, f);
-  const before = await see(request, f), was = await stored(page.request);
   await showMe(page);
-  await tell(page, "/dev/themes?set=off");
-  await use(page);
-  await page.waitForTimeout(2500);
-  const told = await telling(page), after = await see(request, f), now = await stored(page.request);
+  const before = await see(request, f), was = await stored(page.request);
   await page.reload();
   await waitReady(page);
   await settle(page);
-  await bar(page).getByRole("button", { name: "Look", exact: true }).click();
-  await page.waitForTimeout(500);
-  fact("Y", { told, looks: [themeOf(before), themeOf(after)], order: [titlesIn(before, f), titlesIn(after, f)], stored: partsApart(was, now), wayBack: await page.getByRole("button", { name: /^Your page before/ }).count() });
-});
-
-test("Z1. the network goes between Use and Undo, and the tab is closed", async ({ page, request }) => {
-  const f = await earlierPage("closed", "studio", { featured: "galaxies" });
-  await openRefresh(page, f);
-  await savedOnce(page, f);
-  const before = await see(request, f);
-  await showMe(page);
-  await use(page);
-  await waitSaved(page);
-  await said(page, "Your new look is live.").hover();
-  await page.context().setOffline(true);
-  await undoOnTheMessage(page).click();
-  await expect(said(page, BACK)).toBeVisible();
-  await page.waitForTimeout(3000);
-  const told = await telling(page);
-  const context = page.context();
-  await page.close();
-  await context.setOffline(false);
-  const meanwhile = await see(request, f);
-  const again = await context.newPage();
-  await again.goto("/portfolio");
-  await waitReady(again);
-  await settle(again);
-  await again.waitForTimeout(1500);
-  const notice = await kept(again);
-  fact("Z1", { told, looks: [before, meanwhile].map(themeOf), notice, canvas: (await stateNow(again)).arrangement.themeId });
-  if (notice !== "none") {
-    await again.locator("[data-kept-offer]").getByRole("button", { name: "Put back your last changes" }).click();
-    await waitSaved(again);
-  }
-  fact("Z1 put back", { visitorsPageSame: before === (await see(request, f)), now: brief(await stored(again.request)) });
-});
-
-test("Z2. Undo while the save of Use is still on its way", async ({ page, request }) => {
-  const f = await earlierPage("undoheld", null, { featured: "signs" });
-  await openRefresh(page, f);
-  await savedOnce(page, f);
-  const before = await see(request, f), was = await stored(page.request);
-  await showMe(page);
-  const saves = await holdSaves(page);
-  await use(page);
-  await expect.poll(() => saves.held.length).toBeGreaterThan(0);
-  await expect(undoOnTheMessage(page)).toBeVisible();
-  const first = await telling(page);
-  await undoOnTheMessage(page).click();
   await page.waitForTimeout(1200);
-  const second = await telling(page), mid = themeOf(await see(request, f));
-  await saves.release();
+  fact("BB reloaded", { view: await view(page).count(), offered: await page.getByRole("button", { name: "Show me", exact: true }).count(), notice: await kept(page), visitorsPageSame: before === (await see(request, f)), stored: partsApart(was, await stored(page.request)) });
+  await showMe(page);
+  await use(page);
   await waitSaved(page);
-  fact("Z2", { first, second, mid, visitorsPageSame: before === (await see(request, f)), stored: partsApart(was, await stored(page.request)) });
+  await undoOnTheMessage(page).click();
+  await waitSaved(page);
+  fact("BB used and undone", { visitorsPageSame: before === (await see(request, f)), stored: partsApart(was, await stored(page.request)) });
+});
+
+test("CC. the plan ended while the page was open: Not now", async ({ page, request }) => {
+  const f = await earlierPage("endedthenlater", "mono", { featured: "signs" });
+  await openRefresh(page, f);
+  await savedOnce(page, f);
+  await page.request.get("/dev/plan?plan=free", { maxRedirects: 0 });
+  const before = await see(request, f), was = await stored(page.request);
+  await page.getByRole("button", { name: "Not now", exact: true }).click();
+  await page.waitForTimeout(2500);
+  fact("CC", { told: await telling(page), looks: [themeOf(before), themeOf(await see(request, f))], visitorsPageSame: before === (await see(request, f)), stored: partsApart(was, await stored(page.request)) });
+});
+
+test("DD. on Free with Ledger held; the plan comes back in another tab; Use a look, then Undo", async ({ page, request }) => {
+  const f = await earlierPage("backthenuse", "ledger", { plan: "free" });
+  await openRefresh(page, f);
+  await showMe(page);
+  await page.request.get("/dev/plan?plan=max", { maxRedirects: 0 });
+  const before = await see(request, f), was = await stored(page.request);
+  const name = (await view(page).getByRole("button", { name: /^Use / }).innerText()).trim();
+  await press(view(page), name);
+  await expect(view(page)).toHaveCount(0);
+  await waitSaved(page);
+  const used = themeOf(await see(request, f));
+  await undoOnTheMessage(page).click();
+  await waitSaved(page);
+  await page.waitForTimeout(500);
+  const after = await see(request, f);
+  fact("DD", { name, looks: [themeOf(before), used, themeOf(after)], told: await telling(page), visitorsPageSame: before === after, stored: partsApart(was, await stored(page.request)) });
 });
