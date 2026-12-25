@@ -1,10 +1,10 @@
-/** The line along which a grid of readings passes a value, worked out plainly: a straight step between two readings that stand side by side with the value between them. */
+/** The line along which a grid of readings passes a value, worked out plainly: it runs between two readings that stand side by side, nearer the one that is closer to the value. */
 export type Chain = { pts: [number, number][]; /** It comes back to where it began. */ closed: boolean };
 
 /** `V[j][i]` is the reading at `X[i]`, `Y[j]`, and null where there is none. No line is drawn into a square that has fewer than three readings at its corners. */
-export function lineAt(X: readonly number[], Y: readonly number[], V: readonly (readonly (number | null)[])[], at: number): Chain[] {
+export function lineAt(X: readonly number[], Y: readonly number[], V: readonly (readonly (number | null)[])[], at: number, /** How near a reading it may come, as a share of the step: a reading keeps its own place, so the line never runs through one. */ clear = 0.3): Chain[] {
   const where = new Map<string, [number, number]>(), joins = new Map<string, string[]>(), up = (v: number) => v >= at;
-  const edge = (i: number, j: number, k: number, l: number): string | null => { const a = V[j]![i]!, b = V[l]![k]!; if (up(a) === up(b)) return null; const id = `${i},${j},${k},${l}`, f = Math.min(0.98, Math.max(0.02, (at - a) / (b - a))); if (!where.has(id)) where.set(id, [X[i]! + (X[k]! - X[i]!) * f, Y[j]! + (Y[l]! - Y[j]!) * f]); return id; };
+  const edge = (i: number, j: number, k: number, l: number): string | null => { const a = V[j]![i]!, b = V[l]![k]!; if (up(a) === up(b)) return null; const id = `${i},${j},${k},${l}`, f = Math.min(1 - clear, Math.max(clear, (at - a) / (b - a))); if (!where.has(id)) where.set(id, [X[i]! + (X[k]! - X[i]!) * f, Y[j]! + (Y[l]! - Y[j]!) * f]); return id; };
   const join = (a: string, b: string) => { joins.set(a, [...(joins.get(a) ?? []), b]); joins.set(b, [...(joins.get(b) ?? []), a]); };
   for (let j = 0; j + 1 < Y.length; j++) for (let i = 0; i + 1 < X.length; i++) {
     const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const, v = c.map(([a, b]) => V[b]![a] ?? null), gone = v.filter((q) => q === null).length; if (gone > 1) continue;
