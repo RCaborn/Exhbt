@@ -61,7 +61,7 @@ export const SUBJECTS: readonly Subject[] = [
       form: "shares", x: W, y: [U], strong: "Over 16 hours", mark: "F4",
       names: { row: "student", [W]: W, [U]: U, scale: "Sleep under 7 hours, one dot a student" },
       title: `Short sleep rose with paid work, from ${sleeps[0]}% to ${sleeps[3]}%`,
-      facts: SLEEP.map(([band, n, of], i) => ({ id: `F${i + 1}`, kind: "share", table: "T1", cols: [U, W], where: `${W} = ${band} and ${U} = Yes`, value: sleeps[i]!, text: `${sleeps[i]}%`, of, from: "all" })),
+      facts: SLEEP.map(([band, , of], i) => ({ id: `F${i + 1}`, kind: "share", table: "T1", cols: [U, W], where: `${W} = ${band} and ${U} = Yes`, value: sleeps[i]!, text: `${sleeps[i]}%`, of, from: "all" })),
     }),
     rows: {
       rows: SLEEP.reduce((n, [, , of]) => n + of, 0),
