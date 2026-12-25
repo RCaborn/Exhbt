@@ -2,7 +2,8 @@ import { rowsNamed } from "./chance";
 import type { Checked } from "./draw";
 import { fill } from "./draw/text";
 import { dealt, handOf, rare, type Dealt, type Hand, type Luck } from "./luck";
-import { disagree, tooMany, tooSmall } from "./luck-says";
+import { least, mostOf, MOST, ofThemAll, oneThing, rowsIn, single, sizes } from "./luck-again";
+import { disagree, offBecause, tooMany, tooSmall } from "./luck-told";
 import { testsSaid, type Test } from "./luck-tests";
 import { sharedBy } from "./luck-shared";
 import type { PlotData } from "./recipe";
@@ -32,46 +33,15 @@ export type Asked = {
   told?: string;
 };
 
-export const LEAST = { labels: 5, signs: 6, partners: 8, shares: 10 } as const,
-  MOST = 5000,
-  /** The middle of a few changes hardly moves when half of them are turned round: of nine that all fell, 32 of the 512 ways do as well. No middle of fewer than ten can come under 1 in 20. */
-  MIDDLE = 10,
-  least = (l: Pick<Luck, "way" | "as">): number => (l.way === "signs" && l.as !== "mean" ? MIDDLE : LEAST[l.way]);
-
 type Col = PlotData["cols"][number];
-const rowsIn = (g: Checked): PlotData | undefined => g.data ?? (g.recipe.data && "in" in g.recipe.data ? g.recipe.data.in : undefined),
-  measured = (c?: Col): c is Col & { v: (number | null)[] } => !!c?.v && !c.levels && (c.type === "number" || c.type === "order");
+const measured = (c?: Col): c is Col & { v: (number | null)[] } => !!c?.v && !c.levels && (c.type === "number" || c.type === "order");
 
 /* ---------------- rule 3: what the title claims ---------------- */
 
-/** A title of two halves that say two things: only one of them would be dealt. */
-const HALVES =
-  /[;:]\s|,?\s(?:but|while|whereas|although|though|yet|except|unless|until|once|apart from|then|not)\s|\bonly\b|,\s(?:and|with|especially|mostly|mainly|most|least)\s/i;
-/** What stands furthest out of several, a peak, a limit, a part of the readings, a run or a shape: none of it is the gap between two groups. */
-const OTHER =
-    /\b(?:peak(?:s|ed)?|(?:high|low|great|small|larg|bigg|fast|slow|quick|long|short|tall|warm|cool|cold|hott|strong|weak|heavi|light|rich|poor|cheap|dear|old|young|clos|wid|deep|loud|quiet)est|best|worst|most|fewest|least|limits?|targets?|threshold|under|within|past the|above the|below the|spread|vari(?:ed|able|ation)|consistent|steadi(?:er|ly)|steady|per cent of|half of|cluster(?:s|ed)?|pattern|shape|curved?|flatten(?:s|ed)|plateau|level(?:led)? off|everywhere|nowhere|twice as|too|enough)\b/i,
-  /** "Most dogs", "the most of 16": how many of the pairs went that way, which the middle change is about too. */ MOST_OF =
-    /\bmost (?=[a-z]+s\b|of\b|people\b|children\b)/gi,
-  UNSURE = /\b(?:not clearly|no clear|did not|didn['\u2019]t|does not|could not|barely|hardly|hint|perhaps|maybe|may|might|seem(?:s|ed)?|unclear)\b/i;
-/** "Ten of 12", "all seven": how many of the things the title speaks of. */
-const WORDS =
-    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" "),
-  asNumber = (w: string): number => (/^\d+$/.test(w) ? Number(w) : WORDS.indexOf(w.toLowerCase()) + 1),
-  COUNT = `(\\d+|${WORDS.join("|")})`,
-  OUT_OF = new RegExp(`\\b(?:of|all)\\s+(?:the\\s+|its\\s+|our\\s+)?${COUNT}\\b(?!\\s?(?:%|per cent))`, "gi");
-/** The title speaks of every pair that is drawn, or of so many of them. */
-const ofThemAll = (title: string, n: number): boolean => [...title.matchAll(OUT_OF)].every((m) => asNumber(m[1]!) === n);
-
 /** Whether the title is about one gap and claims that it is there. */
 function claims(title: string, way: Luck["way"]): boolean {
-  const t = way === "signs" ? title.replace(MOST_OF, "") : title;
-  return (
-    !HALVES.test(t) &&
-    !OTHER.test(t) &&
-    !UNSURE.test(t) &&
-    !nullWords(t) &&
-    (claimsGap(title) || /\b(?:went with|goes with|go with|rose with|fell with|grew with)\b/i.test(t))
-  );
+  const t = way === "signs" ? mostOf(title) : title;
+  return oneThing(t) && !nullWords(t) && (claimsGap(title) || /\b(?:went with|goes with|go with|rose with|fell with|grew with)\b/i.test(t));
 }
 /** "Upright bars broke at 17 MPa; flat bars at 48.8": no word of more or less, and both groups' own middles. */
 function givesBoth(g: Checked, a: string, b: string): boolean {
@@ -85,7 +55,7 @@ function givesBoth(g: Checked, a: string, b: string): boolean {
           f.where.endsWith(` = ${n}`) &&
           !/ and /.test(f.where),
       );
-  return at(a) && at(b) && r.title.split("{").length === 3 && !OTHER.test(r.title) && !UNSURE.test(r.title);
+  return at(a) && at(b) && r.title.split("{").length === 3 && single(r.title);
 }
 
 /* ---------------- what would be dealt ---------------- */
@@ -190,8 +160,6 @@ function partner(g: Checked, data: PlotData): Question | null {
 
 /* ---------------- all of it ---------------- */
 
-const sizes = (h: Hand): number[] =>
-  h.way === "labels" ? [h.a.length, h.b.length] : h.way === "signs" ? [h.d.length] : h.way === "partners" ? [h.x.length] : [h.a[1], h.b[1]];
 /** A number typed with its spread is an average, and so is one that code or the source worked out from several. The file's own cells are looked at too: a drawing may have left the spread behind. */
 const averages = (g: Checked, data: PlotData, l: Omit<Luck, "shown">, m: Around): boolean => {
   const used = [l.a, l.b, ...(l.y ?? [])],
@@ -266,28 +234,6 @@ export function askLuck<D extends { every?: Checked; plain?: Checked; show: stri
   }
   return d;
 }
-/** After an edit: worked out again from the rows as they now stand. The question stays the one the file allowed; where it can't be asked any more, or the gap has gone past 1 in 20, readers aren't shown it. */
-export function luckAgain(g: Checked): { g: Checked; told?: string } {
-  const l = g.recipe.luck,
-    data = rowsIn(g);
-  if (!l || !data) return { g };
-  const off = (told?: string) => ({ g: { ...g, recipe: { ...g.recipe, luck: { ...l, shown: false } } }, ...(told && l.shown ? { told } : {}) }),
-    title = fill(g.recipe.title, g.recipe),
-    q = questionOf(g, data, title),
-    hand = handOf(l, data),
-    same = !!q && (["way", "a", "b", "by", "yes"] as const).every((k) => q.luck[k] === l[k]);
-  if (!hand || !same || !(claims(title, l.way) || (l.way === "labels" && givesBoth(g, l.a, l.b))))
-    return off("The graph no longer claims the gap that \u201cCould it be luck?\u201d was about, so readers aren\u2019t shown it any more.");
-  const n = sizes(hand);
-  if (Math.min(...n) < least(l)) return off(tooSmall(l.way, Math.min(...n), least(l)));
-  if (n.reduce((a, b) => a + b, 0) > MOST) return off(tooMany(MOST));
-  const d = dealt(hand);
-  if (!d.real || !rare(d)) return off(`${offBecause(d).split(". ")[0]}. So readers aren\u2019t shown \u201cCould it be luck?\u201d any more.`);
-  return { g };
-}
-const offBecause = (d: Dealt): string =>
-  `${d.every ? `${d.as} of the ${d.dealt.length} ways to deal the readings out again did` : `When the readings were dealt out again at random, ${d.as.toLocaleString("en-GB")} of 1,000 deals did`} as well as what you found, so luck alone could do this. \u201cCould it be luck?\u201d starts switched off for readers.`;
-
 /** Whether the student's own test and the deals fall on the same side of 1 in 20, and within three times of each other. */
 export function agrees(t: Test, d: Pick<Dealt, "as" | "dealt" | "every">): boolean {
   const n = d.dealt.length,

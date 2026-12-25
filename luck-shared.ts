@@ -159,7 +159,7 @@ const wholes = (data: PlotData, l: Q): number => {
 
 /* ---------------- the write-up ---------------- */
 
-const N = "(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|many|multiple|a few|repeated|more than one)",
+const N = "(?:\\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|many|multiple|a few|repeated|more than one)",
   THINGS =
     "(?:people|persons|participants?|volunteers?|students?|pupils?|child(?:ren)?|patients?|players?|runners?|riders?|speakers?|dogs?|cats?|birds?|mice|mouse|rats?|animals?|plants?|seedlings?|leaves|leaf|trees?|plots?|pots?|tanks?|trays?|cages?|pens?|quadrats?|sites?|batch(?:es)?|sheets?|bars?|specimens?|samples?|swatch(?:es)?|plates?|dish(?:es)?|flasks?|cultures?|schools?|class(?:es)?|teams?|households?|streets?|gardens?|days?|nests?|hives?|farms?|adverts?|articles?|texts?|books?|songs?|machines?|sensors?|wards?|hospitals?|matches|games|users?|women|men|adults?|raters?|households?)",
   GOES =
@@ -181,14 +181,14 @@ const JOINED = rx(
     rx(`\\b(?:each|every|per|all|both|every(?:one|body))\\b[^.;]{0,60}?\\b(?:twice|thrice|${N} (?:\\w+ )?times)\\b${NOT_MORE}`),
     rx(`\\b(?:twice|thrice|${N} times)\\b${NOT_MORE}[^.;]{0,30}?\\b(?:for|on|by|with|from) (?:each|every|all)\\b`),
     rx(`\\b(?:each|every) ${NO_GROUP}\\w+\\b[^.;]{0,40}?\\b(?:${N} (?:\\w+ ){0,2}?${GOES}|at ${N} (?:points|places|spots))\\b`),
-    rx(`\\b${N} (?!times a)(?:\\w+ ){0,3}?${GOES} (?:\\w+ )?(?:per|a|an|(?:for|from|of|on|at|in|by) (?:each|every)|each) ${NO_GROUP}\\w`),
+    rx(`\\b${N} (?!times a)(?:\\w+ ){0,3}?${GOES} (?:an?|(?:\\w+ )?(?:per|(?:for|from|of|on|at|in|by) (?:each|every)|each)) ${NO_GROUP}\\w`),
     rx(`\\b${N} (?:\\w+ ){0,2}?${GOES} each\\b`),
     rx(`\\b${DID} (?:\\w+ )?(?:several|many|multiple|more than one|two or more|a few)\\b`),
     rx(`\\b(?:each|every) ${NO_GROUP}\\w+ ${DID} ${N}\\b`),
     rx(`\\b${N} (?:reps?|replicates?)\\b`),
     rx(`\\b${N} (?:[a-z-]+ ){1,3}?(?:(?:from|in|on|at|of|to|for) (?:each|every)|per|an?) ${HOMES}\\b`),
     rx(`\\b(?:each|every) ${HOMES}\\b[^.;]{0,30}?\\b(?:had|held|with|grew|got) ${N}\\b`),
-    rx(`\\bper ${HOMES}\\b`),
+    rx(`(?<!\\bone \\w+ )\\bper ${HOMES}\\b`),
     /\b(?:were|was|then|and) averaged\b|\b(?:means?|averages?|median) of (?:the |its |their |these |those |all )?(?:two|three|four|five|six|seven|eight|nine|ten|[2-9]|1\d) (?:\w+ )?(?:goes|readings?|repeats?|runs|tests|trials|measurements?|attempts?|reps|replicates|tries|values|times)\b/i,
   ],
   BEST =

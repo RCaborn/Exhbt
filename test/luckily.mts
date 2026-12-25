@@ -7,7 +7,7 @@ import "../forms/all";
 import type { Checked } from "../draw";
 import { fill } from "../draw/text";
 import type { Drawn } from "../plan";
-import { luckAgain } from "../luckily";
+import { luckAgain } from "../luck-again";
 import { saysOf } from "../luck-says";
 import { testsIn } from "../luck-tests";
 import { editedAgain } from "../recount";
@@ -647,16 +647,23 @@ if (loafed?.recipe.luck && loafed.data) {
     JSON.stringify(b.g.recipe.luck),
     ...b.told,
   );
-  const c = luckAgain(put((v) => v, "The tin made no difference to the height"));
+  const c = luckAgain(
+    loafed,
+    put((v) => v, "The tin made no difference to the height"),
+  );
   is("a title that claims nothing switches it off", c.g.recipe.luck?.shown === false && /no longer claims/.test(c.told ?? ""), c.told);
   const d = luckAgain(
+    loafed,
     put((v, i) => (by.levels![by.v![i]!] === "Lined tin" && by.v!.slice(0, i).filter((k) => k === by.v![i]).length > 2 ? null : v)),
   );
   is("readings taken out until three are left switch it off", d.g.recipe.luck?.shown === false && /only 3 readings/.test(d.told ?? ""), d.told);
   const off = { ...loafed, recipe: { ...loafed.recipe, luck: { ...loafed.recipe.luck, shown: false } } } as Checked;
-  is("one the student has switched off stays off, and nothing is said again", luckAgain(off).g.recipe.luck?.shown === false && !luckAgain(off).told);
+  is(
+    "one the student has switched off stays off, and nothing is said again",
+    luckAgain(loafed, off).g.recipe.luck?.shown === false && !luckAgain(loafed, off).told,
+  );
   const none = { ...loafed, recipe: { ...loafed.recipe } } as Checked;
   delete none.recipe.luck;
-  is("a graph without it is handed back as it was", luckAgain(none).g === none);
+  is("a graph without it is handed back as it was", luckAgain(loafed, none).g === none);
 }
 end();

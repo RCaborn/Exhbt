@@ -1,4 +1,4 @@
-import { luckAgain } from "./luckily";
+import { luckAgain } from "./luck-again";
 import type { Checked } from "./draw";
 import { conditions, match } from "./draw/slice";
 import { Graph } from "./draw/scene";
@@ -155,7 +155,7 @@ function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
  */
 export function editedAgain(was: Checked, now: Checked, today?: number): Edited {
   const e = editedOnce(was, now, today),
-    l = e.g.recipe.luck ? luckAgain(e.g) : { g: e.g };
+    l = e.g.recipe.luck ? luckAgain(was, e.g) : { g: e.g };
   return { ...e, g: l.g, told: l.told ? [...e.told, l.told] : e.told };
 }
 function editedOnce(was: Checked, now: Checked, today?: number): Edited {

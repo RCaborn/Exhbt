@@ -2,7 +2,6 @@ import type { Checked } from "./draw";
 import { forEach, plural } from "./draw/text";
 import { inside } from "./laid";
 import { amount, dealt, dot, handOf, rare, type Dealt, type Hand, type Luck } from "./luck";
-import type { Test } from "./luck-tests";
 
 /**
  * Every word of "Could it be luck?", all from the graph's own names and rows. No sentence says that a finding is right: only how often luck does as
@@ -206,18 +205,3 @@ const slopeOf = (x: string, u?: string): string => {
 };
 /** Two figures that count, for a slope. */
 const places3 = (v: number): number => (v ? Math.max(0, Math.min(6, 1 - Math.floor(Math.log10(Math.abs(v))))) : 2);
-
-/* ---------------- for the student ---------------- */
-
-const NOT = "so readers aren\u2019t offered \u201cCould it be luck?\u201d";
-export const tooSmall = (way: Luck["way"], n: number, least: number): string =>
-  way === "signs"
-    ? `There are ${n} pairs of readings here and luck can only be judged from ${least} or more, ${NOT}.`
-    : way === "partners"
-      ? `There are ${n} points here and luck can only be judged from ${least} or more, ${NOT}.`
-      : `One of the two groups has only ${n} ${way === "shares" ? "in it" : "readings"} and luck can only be judged from ${least} or more, ${NOT}.`;
-export const tooMany = (most: number): string =>
-  `There are more than ${count(most)} readings here, too many to deal out on a reader\u2019s phone, ${NOT}.`;
-/** The student's test and the deals don't say the same. */
-export const disagree = (t: Test, d: Pick<Dealt, "as" | "dealt" | "every">): string =>
-  `Your write-up gives ${t.said}, and when the readings are dealt out again at random ${d.as ? count(d.as) : "none"} of ${count(d.dealt.length)} deals ${d.as === 1 ? "does" : "do"} as well, which doesn\u2019t fit it, ${NOT}.`;
