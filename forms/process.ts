@@ -63,7 +63,15 @@ export const A2 = [0, 0, 1.88, 1.023, 0.729, 0.577, 0.483, 0.419, 0.373, 0.337, 
 
 /** How a point is called: "batch 17", "12 March", "B17". */
 const singular = (w: string) =>
-  /ies$/.test(w) ? w.replace(/ies$/, "y") : /(?:ch|sh|x|ss)es$/.test(w) ? w.slice(0, -2) : /[^s]s$/.test(w) ? w.slice(0, -1) : w;
+  /(?:species|series)$/.test(w)
+    ? w
+    : /ies$/.test(w)
+      ? w.replace(/ies$/, "y")
+      : /(?:ch|sh|x|ss)es$/.test(w)
+        ? w.slice(0, -2)
+        : /[^s]s$/.test(w)
+          ? w.slice(0, -1)
+          : w;
 function calls(t: Table, at: Col | undefined, rows: readonly number[]): { name: (i: number, k: number) => string; noun: string; along: string } {
   const own =
       at &&

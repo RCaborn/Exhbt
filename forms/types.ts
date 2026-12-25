@@ -94,6 +94,8 @@ export type Vouched = {
   unit?: string;
   /** What it is, in words, with the names of its row and group: "times the odds, in a society". `bind` chooses by these where two numbers agree. */
   says: string;
+  /** What a person is shown for it: "Food sales, what it took away". `namedFacts` in ./names.ts fills it for every form, so a form gives one only where that file's line wouldn't do. */
+  name?: string;
   /** Out of how many, for a count: "3 of 5" ties both. */
   of?: number;
   /** The key of the number it is out of, where an edit can change that too: the 86 in "61 of the 86". */

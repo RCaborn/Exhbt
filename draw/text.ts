@@ -321,7 +321,7 @@ const EACH: Record<string, string> = book({
 /** One of what runs across, where its heading is a plain plural with no unit: "Sheets" gives "sheet". */
 export const oneOf = (name = "") => {
   const n = name.trim().toLowerCase();
-  return /^(?:number of )?[a-z]{3,}s(?: of [a-z]+)?$/.test(n) && !/(?:ss|us|is)$/.test(n)
+  return /^(?:number of )?[a-z]{3,}s(?: of [a-z]+)?$/.test(n) && !/(?:ss|us|is|species|series)$/.test(n)
     ? n
         .replace(/^number of /, "")
         .replace(/ of [a-z]+$/, "")

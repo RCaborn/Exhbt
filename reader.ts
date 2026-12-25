@@ -107,7 +107,15 @@ export function spell(name: string, said: Sentence[], unit?: string): string {
   return out.length <= 40 ? out : name;
 }
 const one = (w: string) =>
-  /ies$/.test(w) ? `${w.slice(0, -3)}y` : /(ches|shes|xes|sses)$/.test(w) ? w.slice(0, -2) : /[^su]s$/.test(w) ? w.slice(0, -1) : "";
+  /(?:species|series)$/.test(w)
+    ? w
+    : /ies$/.test(w)
+      ? `${w.slice(0, -3)}y`
+      : /(ches|shes|xes|sses)$/.test(w)
+        ? w.slice(0, -2)
+        : /[^su]s$/.test(w)
+          ? w.slice(0, -1)
+          : "";
 /** More than one of them. */
 export const many = (row: string) =>
   oddPlural(row) ??

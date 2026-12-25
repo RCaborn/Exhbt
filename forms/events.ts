@@ -197,11 +197,13 @@ const singular = (h: string): string => {
   const w = low(squash(h.replace(/_/g, " ")));
   return /^(?:name|title|what|what happened|description|details?|entry|item|label|text)$/i.test(w) || w.split(" ").length > 2
     ? "event"
-    : /ies$/.test(w)
-      ? `${w.slice(0, -3)}y`
-      : /[^s]s$/.test(w)
-        ? w.slice(0, -1)
-        : w;
+    : /(?:species|series)$/.test(w)
+      ? w
+      : /ies$/.test(w)
+        ? `${w.slice(0, -3)}y`
+        : /[^s]s$/.test(w)
+          ? w.slice(0, -1)
+          : w;
 };
 /** "Act" keeps its capital where the write-up gives it one. */
 const cased = (w: string, m: Material): string => {

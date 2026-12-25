@@ -11,6 +11,7 @@ import { sketch } from "../draw/sketch";
 import { fill } from "../draw/text";
 import { formOf, read } from "../forms/all";
 import { Ties } from "../forms/kit";
+import { lineOf, namedFacts } from "../forms/names";
 import { PLOT_LIMITS, PlotDataSchema, RecipeSchema } from "../recipe";
 import { recounted } from "../recount";
 import { readAll, type Material } from "../read-all";
@@ -108,6 +109,12 @@ export function keeps(name: string, g: Checked | null | undefined, o: Keep = {})
       }
       say(`emptied of its ${c.name} it still holds`, !broke, broke);
     }
+  // What an editor calls each number: a line of its own for every one, with nothing left unfilled and never the words kept for a search.
+  const F = namedFacts(read(g)),
+    odd = F.find(
+      (v) => lineOf(g.recipe.form, v.key, String(g.recipe.set?.kind ?? "")) === undefined || !v.name || /undefined|NaN|[{}|]/.test(v.name),
+    );
+  say("names every number it gives", !odd, odd && `${odd.key} is "${odd.name}"`);
   // The first cell whose change reaches the words: a number of the title's, or whatever makes the title untrue.
   const cells = o.edit
       ? [o.edit]
