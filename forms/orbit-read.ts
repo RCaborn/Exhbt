@@ -144,4 +144,10 @@ export function toldCounts(m: Material, stems: readonly string[]): { n: number[]
     if (n.every((v) => v > 0) && new Set(n).size === n.length) { const sum = n.reduce((a, b) => a + b, 0); if (sum <= all && sum >= all - Math.max(1, all * 0.02)) return { n, of: all }; }
   } return null;
 }
-
+/** What a column is counted in where its heading says so in words no list of units has: "Earnings (\u00a3 an hour)", "Speed (deg/s)", "Current / \u00b5A". */
+export const countedBy = (c: Col): string => { if (c.unit) return ""; const n = squash(c.name), q = /\(([^()]{1,24})\)$/.exec(n)?.[1] ?? /\S\s\/\s(\S{1,10})$/.exec(n)?.[1] ?? ""; return /^(?:x|y|\d+|start|end)$/i.test(q) ? "" : q; };
+/** "Tracked each one in cm": the length a track is given in, where the headings don't say. */
+export const groundIn = (m: Material): string => { const q = /\b(?:in|to the nearest) (mm|cm|m|km|millimetres|centimetres|metres|kilometres|pixels)\b(?! per)/i.exec(m.sentences.map((s) => s.text).join("\n"))?.[1]?.toLowerCase(); return q ? ({ millimetres: "mm", centimetres: "cm", metres: "m", kilometres: "km" } as Record<string, string>)[q] ?? q : ""; };
+const COUNT = ["", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+/** "I filmed three ants": what the runs are, where the write-up counts as many of them. */
+export function runsAre(m: Material, n: number): string { const q = new RegExp(`\\b(?:${n}|${COUNT[n] ?? n}) ([a-z]{3,14}s)\\b`, "i").exec(m.sentences.map((s) => s.text).join("\n"))?.[1]?.toLowerCase(); return !q || /^(?:times|years|days|hours|weeks|minutes|seconds|months|runs|readings|places|columns|others|heights|angles|starts|points|of|was|metres|percents?)$|ss$/.test(q) ? "" : cap(q.replace(/ies$/, "y").replace(/s$/, "")); }
