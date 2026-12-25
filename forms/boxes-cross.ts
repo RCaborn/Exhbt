@@ -304,7 +304,8 @@ export const speak = (g: Graph): string => {
     A = lv(g, "name"),
     B = lv(g, "across"),
     L = [...cellsOf(g)].sort((p, q) => Number(isHot(H, q)) - Number(isHot(H, p)) || q.at - p.at);
-  return `${number(g.n)} ${many(g)}. ${L.slice(0, 12)
+  const end = set(g, "low", "") ? ` ${set(g, "from", 0)} is ${set(g, "low", "")}, ${set(g, "to", 0)} is ${set(g, "high", "")}.` : "";
+  return `${number(g.n)} ${many(g)}.${end} ${L.slice(0, 12)
     .map((q) => `${A[q.a]}, ${low(B[q.b]!)}, average ${said(g, q.at)}`)
     .join("; ")}.`;
 };

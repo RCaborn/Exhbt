@@ -46,6 +46,11 @@ export function unlike(a: string, b: string): [string, string] | null {
     p = [A[i - 1]!, ...p];
     q = [B[i - 1]!, ...q];
   }
+  // "With" says nothing without the thing it was with.
+  if (j && [p, q].some((l) => l.length === 1 && /^(?:with|without|no)$/i.test(l[0]!)) && !p.concat(q).includes(A[A.length - j]!)) {
+    p = [...p, A[A.length - j]!];
+    q = [...q, B[B.length - j]!];
+  }
   const P = p.join(" "),
     Q = q.join(" ");
   return p.length > 4 || q.length > 4 || [P, Q].some((s) => (EMPTY.test(s) && !YEAR.test(s)) || /^\d+$/.test(s.replace(/\s/g, "")) !== YEAR.test(s))
@@ -156,6 +161,13 @@ const UNITS: Record<string, string> = {
   percent: "%",
 };
 
+const GO = /^(?:go|goes|rep|repeat|replicate|run|trial|attempt|try|sample|position|core|day|test)(?:[\s_-]?(?:no\.?|number))?$/i;
+/** Whether a column is the steps of a scale: every cell a number, whatever kind of column the reader took it for. */
+const isScale = (c: Col): boolean =>
+  c.type !== "date" &&
+  c.raw.some(Boolean) &&
+  c.raw.every((r) => !r || /^\s*-?\d+(?:\.\d+)?\s*$/.test(r)) &&
+  !/^(?:id|no\.?|#|index|row|rank)$/i.test(plainName(c.name));
 function pairUp(a: Table, b: Table, m: Material): Shaped | null {
   const T = text(m),
     names = called(a, b, T);
@@ -175,12 +187,25 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
         c.type !== "date" &&
         A.size >= 3 &&
         same >= Math.max(A.size, B.size) * 0.7 &&
-        (A.size === a.n || (!!c.num && c.type === "number" && A.size >= 4))
+        (A.size === a.n ||
+          (isScale(c) && A.size >= 4) ||
+          (A.size <= a.n / 2 && values(a, [c]).filter((v) => !GO.test(squash(v.name))).length === 1 && c.type !== "number"))
       );
     });
   if (!key) return null;
-  const scale = !!key.num && key.type === "number" && set(a, key).size >= 4 && key.raw.every((r, i) => !r || !Number.isNaN(key.num![i]!)),
-    ys = values(a, [key]),
+  const scale = isScale(key) && set(a, key).size >= 4,
+    // The goes can stand under each other as well, "Go 1" and "Go 2" in a column beside the name.
+    long = set(a, key).size <= a.n / 2,
+    by = long
+      ? ca.find(
+          (c) =>
+            c !== key &&
+            (!c.num || GO.test(squash(c.name))) &&
+            new Set(c.raw.map((r, i) => `${key.raw[i]}|${r}`)).size === a.n &&
+            new Set(c.raw).size <= 12,
+        )
+      : undefined,
+    ys = values(a, by ? [key, by] : [key]),
     goes = goesOf(ys),
     said = [...ys].sort((p, q) => spoken(q, m) - spoken(p, m)),
     use = goes
@@ -202,6 +227,7 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
       name: turn ? names[1 - k]! : names[k]!,
       key: t === a ? key : mate(key)!,
       cols: use.map((c) => (t === a ? c : mate(c)!)),
+      by: by && (t === a ? by : mate(by)!),
     })),
     shared = (k: string) => sets.every((s) => s.key.raw.some((r) => keyIn(r) === k)),
     L = sets.flatMap((s) =>
@@ -209,7 +235,7 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
         s.key.raw[i] && shared(keyIn(s.key.raw[i]!))
           ? s.cols.flatMap((c) => {
               const v = at(s.t, c, i);
-              return v === null ? [] : [{ s: s.name, k: s.key.raw[i]!, v, from: wordsIn(c.name), raw: c.raw[i]! }];
+              return v === null ? [] : [{ s: s.name, k: s.key.raw[i]!, v, from: s.by ? s.by.raw[i]! : wordsIn(c.name), raw: c.raw[i]! }];
             })
           : [],
       ),
@@ -230,6 +256,7 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
             .replace(new RegExp(`(?:^|\\s)${(unit ?? "~").replace(/[^\w]/g, "\\$&")}$`, "i"), "")
             .replace(/[()]/g, " "),
         ),
+    generic = !goes && /^(?:reading|value|result|score|measurement)$/i.test(thing),
     y = `${cap(thing) || "Reading"}${unit ? ` (${unit})` : ""}`,
     x = heading(key),
     each = goes
@@ -246,20 +273,20 @@ function pairUp(a: Table, b: Table, m: Material): Shaped | null {
   if (scale && L.length >= 8)
     return {
       ...base,
-      head: ["Set", ...(goes ? ["From"] : []), x, y],
-      rows: L.map((q) => [q.s, ...(goes ? [q.from] : []), q.k, q.raw]),
+      head: ["Set", ...(goes || by ? ["From"] : []), x, y],
+      rows: L.map((q) => [q.s, ...(goes || by ? [q.from] : []), q.k, q.raw]),
       notes,
       offers: [
         {
           form: "curve",
-          parts: { x, y, name: "Set", ...(goes ? { from: "From" } : {}) },
-          set: { kind: "line", ...(goes ? { say: true } : {}), now: sets[1]!.name },
+          parts: { x, y, name: "Set", ...(goes || by ? { from: "From" } : {}) },
+          set: { kind: "line", ...(goes || generic ? { say: true } : {}), now: sets[1]!.name },
           says: `${goes ? "every reading" : thing.toLowerCase()} along ${wordsIn(key.name.replace(/\([^)]*\)/g, "")).toLowerCase()}, ${sets[0]!.name.toLowerCase()} and ${sets[1]!.name.toLowerCase()}, a line for each`,
         },
       ],
     };
   // Names down the side, each read a few times in both files: a lane for each, one over the other.
-  if (goes && !scale && set(a, key).size <= 12)
+  if ((goes || long) && !scale && set(a, key).size <= 12)
     return {
       ...base,
       head: [x, "Version", y],

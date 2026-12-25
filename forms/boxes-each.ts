@@ -344,6 +344,7 @@ export function draw(s: Scene, f: Form, g: Graph): void {
     g,
     marks,
     L.filter((q) => hot.includes(q.name))
+      .sort((a, b) => b.set - a.set)
       .flatMap((q) => q.is)
       .slice(0, 1),
   );

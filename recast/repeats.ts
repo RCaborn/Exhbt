@@ -39,7 +39,7 @@ const stem = (c: Col): string =>
     .replace(/(?:(?<=[a-z])\s*\d{1,2}|(?<=[a-z])\s+(?:[a-h]|i{1,3}|iv|v))$/, "")
     .trim();
 const GOES =
-  /\b(?:rep(?:eat|licate)?|swatch|sample|run|trial|go|attempt|reading|measurement|specimen|plate|pot|plot|well|cup|loaf|batch|shot|throw|test|tile|strip|piece|slice|coupon|disc|cube|beam|leaf|plant|seedling|tube|dish|flask|position|time)\b/i;
+  /\b(?:rep(?:eat|licate)?|swatch|sample|run|trial|go|attempt|reading|measurement|specimen|plate|pot|plot|well|cup|loaf|batch|shot|throw|test|tile|strip|piece|slice|coupon|disc|cube|beam|leaf|plant|seedling|tube|dish|flask|position|time|panel|jar|bottle|judge|taster|rater|assessor|marker|slide|square|quadrat|core|pass|block)\b/i;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const repeats: Reading = (m) =>
