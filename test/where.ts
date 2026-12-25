@@ -17,3 +17,7 @@ export const DRAW = join(HERE, "../draw");
 /** Reports as PDFs, each with the tables it holds beside it. */
 export const PDFS = join(HERE, "pdf");
 /** Twenty finished graphs, one for each of the newer forms the first projects used. */ export const OWN = join(HERE, "own.json");
+/** Small PDFs with a graph or two each, and the numbers they were drawn from in truth.json. */
+export const DRAWN = join(HERE, "drawn");
+/** The code that reads graphs drawn in a PDF. */
+export const READER = join(HERE, "../drawn");

@@ -37,6 +37,7 @@ type Item = { str?: string; transform?: number[]; width?: number; hasEOL?: boole
 type Page = {
   getTextContent(): Promise<{ items: unknown[] }>;
   getOperatorList(): Promise<{ fnArray: ArrayLike<number>; argsArray: ArrayLike<unknown> }>;
+  getViewport?(o: { scale: number }): { width: number; height: number; transform: number[] };
 };
 export type Pdf = { numPages: number; getPage(n: number): Promise<unknown>; getMetadata?(): Promise<unknown> };
 type Ops = Record<string, number>;
@@ -1896,8 +1897,28 @@ function wordsKnown(items: Item[][], cuts: boolean): Set<string> {
   if (cuts || cut.some(([a, b]) => out.has(a + b) && !out.has(a))) out.add("-");
   return out;
 }
+/** Where a graph stands on its page, in fractions of it from the top left: its own words are no table. */
+export type InGraph = { page: number; box: readonly [number, number, number, number] };
+/** The pieces of text that stand inside a graph. */
+function lettering(items: Item[], page: Page, p: number, graphs: readonly InGraph[]): Set<number> {
+  const here = graphs.filter((g) => g.page === p),
+    out = new Set<number>();
+  if (!here.length || !page.getViewport) return out;
+  const v = page.getViewport({ scale: 1 }),
+    m = v.transform;
+  items.forEach((it, i) => {
+    const t = it.transform;
+    if (!t || !it.str?.trim()) return;
+    const k = (it.width ?? 0) / 2 / (Math.hypot(t[0]!, t[1]!) || 1),
+      [x, y] = [t[4]! + t[0]! * k, t[5]! + t[1]! * k],
+      a = (m[0]! * x + m[2]! * y + m[4]!) / v.width,
+      b = (m[1]! * x + m[3]! * y + m[5]!) / v.height;
+    if (here.some(({ box: q }) => a > q[0] - 0.003 && a < q[2] + 0.003 && b > q[1] - 0.003 && b < q[3] + 0.003)) out.add(i);
+  });
+  return out;
+}
 /** Everything a PDF says: its words, and its tables. */
-export async function readPages(pdf: Pdf, OPS: Ops, file: string): Promise<PdfText> {
+export async function readPages(pdf: Pdf, OPS: Ops, file: string, graphs: readonly InGraph[] = []): Promise<PdfText> {
   const items: Item[][] = [],
     pages: { lines: Line[]; way: number }[][] = [],
     held: Page[] = [];
@@ -1943,7 +1964,8 @@ export async function readPages(pdf: Pdf, OPS: Ops, file: string): Promise<PdfTe
     }
   }
   const tables: PdfText["tables"] = [],
-    gone = items.map(() => new Set<number>()),
+    lettered = items.map((l, p) => lettering(l, held[p]!, p + 1, graphs)),
+    gone = lettered.map((s) => new Set(s)),
     parts = new Set<string>();
   for (const t of whole) {
     // What was looked at and left alone (a calendar, a scale to ring, headings that ran together) isn't read again line by line, where less is known of it.
@@ -1951,6 +1973,7 @@ export async function readPages(pdf: Pdf, OPS: Ops, file: string): Promise<PdfTe
     if (t.doubt || (rows > 2 && (t.heads > 0 || t.cols.length > 3 || (t.cols.length > 2 && t.cells.every((r) => r.every(numy)))) && !isTable(t)))
       for (const q of t.parts) q.took.forEach((i) => gone[q.page - 1]!.add(i));
     if (!isTable(t) || tables.length >= MOST_TABLES) continue;
+    if (t.parts.every((q) => q.took.size > 0 && [...q.took].every((i) => lettered[q.page - 1]!.has(i)))) continue;
     for (const q of t.parts) q.took.forEach((i) => gone[q.page - 1]!.add(i));
     const made = shaped(t, file, parts);
     tables.push(made);
