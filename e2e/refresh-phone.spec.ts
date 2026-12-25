@@ -151,6 +151,8 @@ test("at 390, at 320 and on its side nothing is out of the window or behind the 
     await page.setViewportSize({ width, height: 700 });
     if (width === 390) await showMe(page);
     await settle(page);
+    // No finger is heard until it has faded in (Astryx's dialogs), so a tap meant for what was there before does nothing.
+    await atRest(page);
     expect(await wrong(".pe-try-bar, .pe-try-bar button, .pe-try-pill, .pe-try-pill button, .pe-try-dock, .pe-try-does button"), `the view at ${width}`).toEqual([]);
     expect(await pages(page).evaluate((el) => el.scrollWidth - el.clientWidth), `the pages at ${width}`).toBeLessThanOrEqual(0);
     const row = view(page).locator(".pe-try-looks");
