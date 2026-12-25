@@ -309,10 +309,15 @@ export function headed(
     ((r.length > 1 && !r[0]!.trim() && r.slice(1, width).every((c) => c.trim())) ||
       (width > 2 && r.length === width - 1 && next!.length === width && next!.slice(1).every((c) => /\d/.test(c)) && !/\bname\b/i.test(r[0]!)));
   const o1 = opening(grid, o.at, o.join ?? ", ");
+  // "Weekday" and "Weekend", each over a "Before 5pm" and an "After 5pm": without the row on top nobody can tell the two apart.
+  const twice = () => {
+    const low = grid[o1!.h]!.map((c, i) => [squash(c).toLowerCase(), o.merged?.(o1!.h - 1, i) ?? ""] as const).filter(([c]) => c);
+    return new Set(low.map(([c]) => c)).size < low.length && new Set(low.map((q) => q.join("|"))).size === low.length;
+  };
   // "25 °C" and "35 °C", each over two columns of the headings under it, are headings and no note over the table. In a sheet such a row is as often a note.
   if (
-    from.kind === "doc-table" &&
     o1 &&
+    (from.kind === "doc-table" || (from.kind === "sheet" && o1.h > 0 && twice())) &&
     o1.h > 0 &&
     filled(grid[o1.h - 1]!) > 1 &&
     grid[o1.h]!.some((_, i) => o.merged?.(o1.h - 1, i) !== undefined)

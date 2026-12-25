@@ -148,7 +148,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     put();
     hide();
     // Out of sight it still has a place, and on a page that has got narrower that place would be past its edge.
-    tip.style.transform = "";
+    void 0;
   };
 
   /** Where the graph's own words stand, but for the numbers along its scales. */
