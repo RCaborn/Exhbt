@@ -5,6 +5,8 @@ import { linksOf } from "../forms/linked";
 import { figure } from "../draw/figure";
 import { heading } from "../recast/shared";
 import type { Offer } from "../forms/types";
+import { formOf } from "../forms/all";
+import { read } from "../forms";
 import { drawn, keeps, material, seen } from "./forms-kit";
 import { r, up, wob } from "./recast-cases";
 import { end, is } from "./ok";
@@ -63,6 +65,12 @@ const none = [["a", "b"], ["x", 1], ["y", 2]] as (string | number)[][], said = (
 {
   const go = async (n: number, many: number) => { const m = await material("trials.csv", [["Study", "Risk ratio (95% CI)"], ...up(n).map((i) => [`${["Harbour", "Mill", "Orchard", "Station", "Castle", "Garden", "Quarry", "Priory", "Chapel", "Market"][i % 10]} ${many ? "clinic group" : "trial"} ${i + 1}`, `${(0.7 + wob(i, 0.1)).toFixed(2)} (${(0.5 + wob(i, 0.05)).toFixed(2)} to ${(0.93 + wob(i, 0.05)).toFixed(2)})`])], "# Trials\n\nA forest plot of the mean difference with its 95% confidence interval."), g = drawn("ranges", m, { title: "Every trial found a fall", strong: [] }); return g ? { all: up(n).every((i) => seen(g).includes(`${i + 1}`) && seen(g, 340).includes(["Harbour", "Mill", "Orchard", "Station", "Castle", "Garden", "Quarry", "Priory", "Chapel", "Market"][i % 10]!)) } : null; };
   for (const n of [5, 6, 7, 8]) is(`${n} trials keep their names`, (await go(n, 1))?.all === true);
+}
+/* ---------------- a fall that is larger than another ---------------- */
+{
+  const m = await material("moves.csv", [["Activity", "Mean difference (bpm)", "95% CI lower", "95% CI upper"], ["Swimming", -6.1, -8.4, -3.8], ["Yoga", -4.2, -7.1, -1.3], ["Cycling", -5.0, -9.2, -0.8], ["Walking", -3.3, -5.9, -0.7]], "# Pulse at rest\n\nThe mean difference in pulse with its 95% confidence interval, each activity against sitting."), F = formOf("ranges")!, faults = (title: string, on: string) => { const g = drawn("ranges", m, { title, strong: [on] }); return g ? F.means(read(g), { title }).length : -1; };
+  for (const [t, on] of [["Swimming lowered pulse 6.1 bpm more than sitting", "Swimming"], ["Yoga reduced pulse more than sitting", "Yoga"], ["Cycling cut pulse more than sitting did", "Cycling"], ["Pulse fell more with walking than with sitting", "Walking"]] as const) is(`a larger fall: ${t}`, faults(t, on) === 0, String(faults(t, on)));
+  for (const [t, on] of [["Swimming raised pulse more than sitting", "Swimming"], ["Yoga gave a higher pulse than sitting", "Yoga"], ["Cycling increased pulse", "Cycling"], ["Pulse was greater with walking", "Walking"]] as const) is(`no rise: ${t}`, faults(t, on) === 1, String(faults(t, on)));
 }
 /* ---------------- a chemist's small letter ---------------- */
 for (const [n, w] of [["p-cresol (mM)", "p-cresol (mM)"], ["m-xylene (%)", "m-xylene (%)"], ["o-toluidine (mM)", "o-toluidine (mM)"], ["n-hexane (ml)", "n-hexane (ml)"], ["sugar (g)", "Sugar (g)"], ["re-use rate (%)", "Re-use rate (%)"], ["x-ray count (%)", "X-ray count (%)"], ["pressure (kPa)", "Pressure (kPa)"]] as const) { const m = await material("a.csv", [["id", n], ...up(8).map((i) => [`a${i}`, i + 0.5])], "# A"); is(`heading ${n}`, heading(m.tables[0]!.cols.find((c) => c.name !== "id" && !c.made)!) === w, heading(m.tables[0]!.cols.find((c) => c.name !== "id" && !c.made)!)); }
