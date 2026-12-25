@@ -24,6 +24,7 @@ import {
 } from "./kit";
 import { behindOf, tallOf, r1 } from "./marks";
 import type { Box } from "./place";
+import { subjectOf } from "../gates";
 import { inOrder, inTitle, lastStep, stepsOf, turnOf, whenOf } from "./order";
 import { footAxis, tickSize } from "./plane";
 import { endTicks, mean, nice, ownEnds, shareEnds, scale, startsAt, ticks, type Scale, type Tick } from "./scale";
@@ -1245,6 +1246,7 @@ export function sides(s: Scene, g: Graph) {
     called = (i: number) => (i < 0 ? "Average" : g.called(by.levels![by.v![i]!]!, by.name));
   // Which of the two the title is about: the one it names, else the one whose number it says, or says first, else the one the finding was read from.
   const inIt = inTitle(g, named),
+    about2 = subjectOf(title, named),
     says = (col: string, V: (number | null)[]) => here.some((i) => V[i] !== null && saysNumber(title, V[i]!, g.print(col, i, false))),
     sa = says(an, A),
     sb = says(bn, B),
@@ -1260,7 +1262,20 @@ export function sides(s: Scene, g: Graph) {
         }),
       )
       .sort((a, b) => a.p - b.p)[0]?.k,
-    at = inIt.length === 1 ? inIt[0]! : sa !== sb ? (sa ? 0 : 1) : said0 !== undefined ? said0 : f?.cols[0] === an && f.kind !== "mean" ? 0 : 1,
+    at =
+      inIt.length === 1
+        ? inIt[0]!
+        : about2 !== null
+          ? about2
+          : sa !== sb
+            ? sa
+              ? 0
+              : 1
+            : said0 !== undefined
+              ? said0
+              : f?.cols[0] === an && f.kind !== "mean"
+                ? 0
+                : 1,
     one = at ? { n: bn, V: B, w: wb } : { n: an, V: A, w: wa },
     two = at ? { n: an, V: A, w: wa } : { n: bn, V: B, w: wb };
   // The rows go by how far apart the two are, the commonest way first, so that the ones that went against the rest stand together at the foot.

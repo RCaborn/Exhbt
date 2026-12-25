@@ -43,6 +43,7 @@ import { averaged } from "./draw/columns";
 import { noRange, shareScale, worthy } from "./worthy";
 import { doubtsDown } from "./lifted";
 import { gainsaid } from "./gainsaid";
+import { allEqual, atLevel } from "./gates";
 import { settled } from "./settled";
 import { stepsSaid } from "./steps-said";
 import { split } from "./splitting";
@@ -249,7 +250,8 @@ function stands(
           misses.push({ id: "shape", what: `${what}: there is nothing to draw` });
           return undefined;
         }
-      const faults = door ? means(g, door) : [];
+      const equal = door ? allEqual(g) : null,
+        faults = door ? [...means(g, door), ...(equal ? [equal] : [])] : [];
       if (faults.length) {
         misses.push(...faults.map((f) => ({ id: "means", what: `${what}: ${f.rule}: ${f.what}` })));
         door!.kept.failed = true;
@@ -739,7 +741,7 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
       .map((a) => (a === undefined ? "" : (safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null)?.finding ?? "")))
       .find(Boolean) ?? "";
   for (const k of ["plain", "every"] as const)
-    if (d[k]) d[k] = safe(d.misses, "the place it is about", () => aimed(d[k]!, finding, material), d[k]) ?? d[k];
+    if (d[k]) d[k] = safe(d.misses, "the place it is about", () => atLevel(aimed(d[k]!, finding, material)), d[k]) ?? d[k];
   if (d.every) byReading(d.every, material);
   for (const k of ["plain", "every"] as const) if (d[k]) d[k] = stepsSaid(withOut(d[k]!, material, d.behind)!);
   // The reader of tables sets a row of totals aside, and a picture of ranges draws it at its foot: "left out" would be false of it.
