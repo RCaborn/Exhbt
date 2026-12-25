@@ -13,14 +13,15 @@ export type Opening = { /** The row the headings are in. */ h: number; /** The l
 export const OPENING = 60;
 const NUM = /^[~<>≈£$€]?\s*[-+−]?[£$€]?(?:\d[\d,]*\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*(?:%|°?[a-z/²³]{1,4})?$/i, DAY = /^\d{1,4}[-/.:]\d{1,2}(?:[-/.:]\d{1,4})?(?:[T ,]+\d{1,2}[:.]\d{2}.*)?$/, YEAR = /^(?:19|20)\d{2}$/;
 const reading = (c: string | undefined) => { const s = (c ?? "").trim(); return !!s && (NUM.test(s) || DAY.test(s)); };
+/** "% of pupils" is a heading; "% made by" isn't. */
 /** "# made by", "// made by", "% made by", "! made by". A heading of "#" alone is a column of numbers, and "#ID" is a name. */
-const COMMENT = /^\s*(?:#+\s|#+$|#[a-z]+[ :=]|\/\/|%+\s|!+\s|\*{2,}\s)/i;
+const COMMENT = /^\s*(?:#+\s|#+$|#[a-z]+[ :=]|\/\/|%+(?!\s+(?:of|change|increase|decrease|growth|loss|share|yield|cover|error|who|with|that)\b)\s|!+\s|\*{2,}\s)/i;
 
 const SETTING = /\b(?:serial|logger|device|instrument|model|version|interval|rate|started?|operator|recorded|exported|created|channel|settings?|firmware|file|site|project)\b/i;
 
 export function opening(grid: string[][], at?: readonly number[], join = ","): Opening | null {
   const top = Math.min(grid.length - 1, OPENING); if (top < 1) return null;
-  const filled = (r: string[] | undefined) => (r ?? []).filter((c) => c.trim()).length, line = (r: string[]) => squash(r.join(join).replace(/[,;\t|\s]+$/, "").replace(/^\s*(?:#+|\/\/+|%+|!+|\*{2,})\s*/, ""));
+  const filled = (r: string[] | undefined) => (r ?? []).filter((c) => c.trim()).length, line = (r: string[]) => squash(r.join(join).replace(/[,;\t|\s]+$/, "").replace(/^\s*(?:#+|\/\/+|%+(?!\s+(?:of|change|increase|decrease|growth|loss|share|yield|cover|error|who|with|that)\b)|!+|\*{2,})\s*/, ""));
   const said = (k: number) => grid.slice(0, k).map(line).filter(Boolean), marked = (r: string[]) => COMMENT.test(r[0] ?? "") && !(r[0]!.trim() === "#" && filled(r) > 1);
   // The width of the table is what most rows have, and the wider of two that tie: a sentence of many commas is wider than its table.
   const by = new Map<number, number>(); for (const r of grid.slice(0, 400)) { const k = filled(r); if (k > 1) by.set(k, (by.get(k) ?? 0) + 1); }
@@ -36,7 +37,7 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
   // Comment marks say it outright. Only the last such line can be the headings, and then the readings start right under it.
   let c = 0; while (c < top && marked(grid[c]!)) c++;
   if (c) {
-    const last = grid[c - 1]!, bare = last.map((s, i) => (i ? s : s.replace(/^\s*(?:#+|\/\/+|%+|!+)\s*/, "")));
+    const last = grid[c - 1]!, bare = last.map((s, i) => (i ? s : s.replace(/^\s*(?:#+|\/\/+|%+(?!\s+(?:of|change|increase|decrease|growth|loss|share|yield|cover|error|who|with|that)\b)|!+)\s*/, "")));
     if (filled(bare) === filled(grid[c]) && !heads(c) && grid[c]!.some((q, i) => reading(q) && /[a-z]/i.test(bare[i] ?? "") && !reading(bare[i]))) return { h: c - 1, notes: said(c - 1), head: bare };
   }
   let h = c; while (h < top && !heads(h)) h++;
