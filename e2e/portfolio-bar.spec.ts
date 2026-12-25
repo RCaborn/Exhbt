@@ -283,7 +283,8 @@ test.describe("The bar", () => {
     await expect(t.locator("button[tabindex='0']").filter({ visible: true })).toHaveCount(1);
 
     await more.click();
-    await expect(menu.getByRole("menuitem", { name: "Share", exact: true })).toHaveCount(1);
+    await expect(menu.getByRole("menuitem", { name: "Your address", exact: true })).toHaveCount(1);
+    await expect(menu.getByRole("menuitem", { name: "Share", exact: true })).toHaveCount(0);
     await menu.getByRole("menuitem", { name: "Back to editing", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(false);
 
@@ -971,12 +972,14 @@ test.describe("The address sheet", () => {
     await toolbar(page).getByRole("button", { name: "Claim your address", exact: true }).click();
     const sheet = page.locator('[data-sheet="address"]');
     await expect(sheet.locator('[data-address="claim"]')).toBeVisible();
-    await expect(sheet).toContainText(`On ${PLAN_NAMES.free} you can’t change it later.`);
+    await expect(sheet).toContainText(`We reserve it for you, so nobody else can take it, and nothing opens at it until you’re on ${PLAN_NAMES.premium}. On ${PLAN_NAMES.free} you can’t change it later.`);
+    await expect(sheet).not.toContainText("send it with applications");
     // A plan that lets them change it doesn't say so.
     await page.goto("/dev/plan?plan=premium&next=/portfolio?open=address");
     await waitReady(page);
     await expect(sheet.locator('[data-address="claim"]')).toBeVisible();
     await expect(sheet).not.toContainText("change it later");
+    await expect(sheet).toContainText("You send it with applications");
   });
 
   test("with a draft and nothing published, the band, Share and the guide all point to the draft, not to another project", async ({ page }) => {
@@ -1105,7 +1108,7 @@ test.describe("The green button while payments aren't open", () => {
     await expect(page.locator(`${READY} [data-owner="add"]`)).toHaveAttribute("data-full", "true");
     await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "visitor");
     await expect(t.getByRole("link", { name: "Add a project" })).toHaveCount(0);
-    await expect(t.getByRole("button", { name: /^(Claim your address|Share)$/ })).toHaveCount(0);
+    await expect(t.getByRole("button", { name: /^(Claim your address|Your address|Share)$/ })).toHaveCount(0);
     // One See as a visitor in the row: the green one, not the plain one beside it as well.
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toHaveCount(1);
     await expect(page.getByTestId("see-as-visitor")).toHaveCount(0);
@@ -1118,9 +1121,10 @@ test.describe("The green button while payments aren't open", () => {
     await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(false);
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toBeVisible();
 
-    // The address is in the menu. This person was seeded with one (e2e/portfolio-editor.ts, seed), so it is Share there.
+    // The address is in the menu. This person was seeded with one (e2e/portfolio-editor.ts, seed), and on Free it is reserved, so it is Your address there and not Share.
     await t.getByRole("button", { name: "More", exact: true }).click();
-    await expect(page.getByRole("menuitem", { name: "Share", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Your address", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Share", exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");
 
     // At 700 the rest of the row folds into the menu, but See as a visitor stays the green button, and is not in the menu too.
@@ -1128,7 +1132,7 @@ test.describe("The green button while payments aren't open", () => {
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toBeVisible();
     await t.getByRole("button", { name: "More", exact: true }).click();
     const menu = page.getByRole("menu");
-    for (const name of ["Undo", "Look", "Job links", "Share", "Team projects"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    for (const name of ["Undo", "Look", "Job links", "Your address", "Team projects"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: /See as a visitor|Back to editing/ })).toHaveCount(0);
   });
 

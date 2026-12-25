@@ -32,9 +32,9 @@ export function linesOf(s: StartState): Line[] {
   const add = (id: string, say: string, bad?: true) => out.push(bad ? { id, say, bad } : { id, say });
   if (hasWork(s) && !usable(s).some((f) => f.status === "agreed")) add("read", readLine(s));
   if (s.link && !s.noLink) {
-    if (build.link === "yours") add("link", `${portfolioHost(s.link)} is yours`);
+    if (build.link === "yours") add("link", `${portfolioHost(s.link)} is reserved for you`);
     if (build.link === "taken") add("link", `${s.link} was taken while you signed up. Pick another when this is done.`, true);
-    if (build.link === "refused") add("link", `We couldn’t keep ${s.link} just now. Pick it again when this is done.`, true);
+    if (build.link === "refused") add("link", `We couldn’t reserve ${s.link} just now. Pick it again when this is done.`, true);
   }
   const { trouble } = s;
   if (trouble?.kind !== "store") for (const f of s.files) if (f.refused) add(`refused-${f.id}`, `We couldn’t store ${shortName(f.name)}. Your project will be built from the rest.`, true);
@@ -60,7 +60,7 @@ export function nowOf(s: StartState, waited: number): string {
     if (build.figure === "todo") return "Choosing a graph from your file";
     return build.intros === null ? "Writing your intro" : "Done";
   }
-  if (s.link && !s.noLink && build.link === "todo" && !s.who.link) return "Keeping your link";
+  if (s.link && !s.noLink && build.link === "todo" && !s.who.link) return "Reserving your link";
   if (usable(s).some((f) => f.status === "agreed")) return "Reading your scan";
   if (build.sentAt === null) return "Storing your file";
   if (waited >= 120_000) return "This is taking much longer than it should.";

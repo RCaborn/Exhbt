@@ -96,6 +96,7 @@ function BandTile({ id, children }: HomeTileSlot & { children: ReactNode }): Rea
 
 function WorkTile({ id, where, index, count, children }: HomeTileSlot & { children: ReactNode }): ReactNode {
   const api = usePortfolioApi();
+  const { isPublic } = usePortfolioData().builder.plan;
   const phone = usePhone();
   const goTo = useGoTo();
   const reduced = useReducedMotion();
@@ -204,7 +205,7 @@ function WorkTile({ id, where, index, count, children }: HomeTileSlot & { childr
         ) : (
           <>
             <IconButton data-act="star" variant="ghost" aria-pressed={false} label={W.star(title)} tooltip={W.starTip} onClick={star} icon={<Star aria-hidden size={16} strokeWidth={2} />} />
-            <IconButton data-act="hide" variant="ghost" label={W.hide(title)} tooltip={W.hideTip} onClick={hide} icon={<EyeOff aria-hidden size={16} strokeWidth={2} />} />
+            <IconButton data-act="hide" variant="ghost" label={W.hide(title)} tooltip={isPublic ? W.hideTip : W.hideTipPrivate} onClick={hide} icon={<EyeOff aria-hidden size={16} strokeWidth={2} />} />
             {size && <IconButton data-act="size" variant="ghost" label={`${H.changeSize}: ${title}`} tooltip={H.changeSize} onClick={size} icon={<Scaling aria-hidden size={16} strokeWidth={2} />} />}
             {grip}
             <DropdownMenu

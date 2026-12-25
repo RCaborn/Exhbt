@@ -116,6 +116,7 @@ One row in app chrome, built from the exhbt editor's `xe-topbar` classes so the 
 - the menu: Team projects; "Reorder sections" on a touch screen; "Use the step builder" while the old builder exists;
 - the primary button: "Claim your address" until there is one, then "Share", which opens the same sheet with the address and Copy link.
 - Amended 30 Nov 2026, after a new person's walk through the release: the one green button must be something the person can finish. On Free while payments aren't open (`paymentsOpen()` in `lib/stripe.ts`, which `/portfolio` reads for the editor) no address can be had, so it is the next building step: "Add an exhbt" while the plan has room for one, then "See as a visitor". "Claim your address" moves into the menu, and its sheet says an address comes with Premium and that payments aren't open yet. Where the plan gives an address, or one can be paid for, it is as above.
+- Amended 24 Dec 2026: while the start is open somebody on Free can reserve an address (decision 0045), so "Claim your address" is the green button for them too. Once they have one, the button and the menu say "Your address" and not "Share", because nothing opens at it on Free.
 - Amended 23 Dec 2026: on an iPad held upright the row was wider than the window, so "Share" was cut off and the page slid sideways. From 48rem to 67rem Look, Undo, See as a visitor and Job links are now their icons alone, with the same names and a tooltip each. What Undo would undo is written out from 80rem. When the row is still short of room, only the save status is shortened.
 
 ### What is edited where
@@ -450,7 +451,7 @@ Amended 23 Dec 2026: the new names (decision 0044) and the eight new themes (dec
 ## Not done, on purpose
 
 - **A "publish changes" step for the portfolio,** a draft copy of the profile, or a conflict check between tabs. Each needs a migration (`profiles` has no `updated_at`), and a second meaning of "publish" is what confused Alex.
-- **Holding a username on a free trial.** Floated on 24 Nov, not decided.
+- **Holding a username on a free trial.** Floated on 24 Nov, not decided. Decided since: Free reserves one address (decision 0045, 23 and 24 Dec 2026).
 - **Opening the username check to Free, and Stripe sending people back to the portfolio with the name filled in.** With no name held, a name shown as free could be gone after paying. Billing gets "Back to your portfolio" instead; the return path is for later, with Alex.
 - **A tile for a roadmap idea before sign-up** (the idea waiting in the band). A signed-out "Add as an exhbt" signs in and comes back to the idea, as "Build this" does today.
 - **The upload in a sheet over the portfolio.** The Add tile and the way back carry the continuity; the upload stays its own page.

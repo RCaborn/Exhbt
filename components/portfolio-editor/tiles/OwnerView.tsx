@@ -160,7 +160,7 @@ function Parts(p: Shaped): ReactNode {
         <OwnerTile key={e.id} exhbt={e} shape={p.shape} index={p.treatment === "index"} n={p.workCount + i} />
       ))}
       <AddTile shape={p.shape} room={p.room} isPublic={p.isPublic} full={p.full} />
-      <HiddenRow shape={p.shape} hidden={p.hidden} onShow={p.onShow} />
+      <HiddenRow shape={p.shape} isPublic={p.isPublic} hidden={p.hidden} onShow={p.onShow} />
     </>
   );
   if (!p.list) return items;
@@ -292,7 +292,7 @@ function AddTile({ shape, room, isPublic, full }: { shape: "card" | "row"; room:
 
 /* ---------- The hidden row ---------- */
 
-function HiddenRow({ shape, hidden, onShow }: { shape: "card" | "row"; hidden: { id: string; title: string }[]; onShow?: (id: string) => void }): ReactNode {
+function HiddenRow({ shape, isPublic, hidden, onShow }: { shape: "card" | "row"; isPublic: boolean; hidden: { id: string; title: string }[]; onShow?: (id: string) => void }): ReactNode {
   if (hidden.length === 0) return null;
   return (
     <li data-owner="hidden" data-hidden-row className={shape === "card" ? "@2xl:col-span-2" : ""}>
@@ -300,7 +300,7 @@ function HiddenRow({ shape, hidden, onShow }: { shape: "card" | "row"; hidden: {
         <h3 id="pe-hidden-h" className="text-[1rem] font-semibold">
           {W.hiddenHeading}
         </h3>
-        <p className="mt-1 text-[0.875rem] text-[color:var(--pf-soft)]">{W.hiddenWhy}</p>
+        <p className="mt-1 text-[0.875rem] text-[color:var(--pf-soft)]">{isPublic ? W.hiddenWhy : W.hiddenWhyPrivate}</p>
         <ul className="mt-3 flex flex-wrap gap-2">
           {hidden.map(({ id, title }) => (
             <li key={id} data-hidden-key={id} className="inline-flex items-center gap-2 rounded-[var(--pf-radius-button)] border border-[color:var(--pf-line)] py-1 pr-1 pl-3">

@@ -281,7 +281,8 @@ async function describe(userId: string, role: string, host: string | null | unde
   const hasPortfolio = Boolean(profile.username) && visibleOnPortfolio(plan, await store.listExhbts(userId)).length > 0;
   return {
     userId,
-    name: profile.name?.trim() || profile.username || "Teammate",
+    // Their username only where their page opens: a reserved one is nobody else's to read.
+    name: profile.name?.trim() || (hasPortfolio && profile.username) || "Teammate",
     role,
     photoUrl: await signedFileUrl(profile.photoFileId, userId),
     href: hasPortfolio ? portfolioHref(profile.username!, host) : null,
