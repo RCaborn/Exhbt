@@ -44,7 +44,7 @@ Traffic noise may harm wellbeing through annoyance. 340 residents took part. Sta
 | Annoyance |  | −0.41*** |
 | R² | 0.23 | 0.19 |
 
-*** p < 0.001`), g3 = drawn("path", noise, { title: "Most of the harm from traffic noise runs through annoyance", strong: ["Annoyance"], rowIs: "path", rowsAre: "paths" }); keep("noise", g3, { edit: { part: "est", row: 0, to: 0.01 } }); is("noise: the way through is worked out, and it says so", !!g3 && /multiplied/.test(JSON.stringify(g3.recipe.notes)) && seen(g3).includes("\u22120.20"), g3 ? seen(g3) : "");
+*** p < 0.001`), g3 = drawn("path", noise, { title: "Most of the harm from traffic noise runs through annoyance", strong: ["Annoyance"], rowIs: "path", rowsAre: "paths" }); keep("noise", g3, { edit: { part: "est", row: 0, to: 0.01 } }); is("noise: the way through is worked out, and it says so", !!g3 && /multiplied/.test(JSON.stringify(g3.recipe.notes)) && seen(g3).includes("\u22120.20"), g3 ? seen(g3) : ""); is("noise: one without a star among stars could be nothing", !!g3 && seen(g3).includes("could be nothing"));
 
 /* 4. lavaan's summary in a block of code, short names */
 const lav = await material("answers.csv", [["id", "age"], ...Array.from({ length: 40 }, (_, i) => [i + 1, 18 + (i % 9)])], `# Money worries and marks
