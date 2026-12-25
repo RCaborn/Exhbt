@@ -53,4 +53,6 @@ const none: Record<string, (string | number)[][]> = {
   nothing: [["Reading", "Start", "After"], ["Lamp", 0, 0], ["Shade", 0, 3], ["Window", 0, 5], ["Shelf", 0, 0]],
 };
 for (const [n, rows] of Object.entries(none)) { const m = await material(`${n}.csv`, rows, "# A\n\nWords."); is(`${n}: no sift is offered`, m.tables.length > 0 && m.tables.every((t) => !formOf("sift")!.offers(t, m).length)); }
+/* a long, wide table of ticks is looked through at once: the seconds are ours, whatever else the machine is doing */
+let seed = 7; const dice = () => (seed = (seed * 48271) % 2147483647) / 2147483647, wide = await material("ticks.csv", [["id", ...Array.from({ length: 22 }, (_, i) => `task ${i + 1}`)], ...Array.from({ length: 5000 }, (_, i) => [i, ...Array.from({ length: 22 }, () => (dice() < 0.6 ? 1 : 0))])], "# A\n\nWords."), t0 = process.cpuUsage(), offers = wide.tables.flatMap((t) => formOf("sift")!.offers(t, wide)); is("a wide table of ticks is no sift, and is soon told", !offers.length && process.cpuUsage(t0).user < 3e6, `${process.cpuUsage(t0).user / 1000} ms`);
 end();

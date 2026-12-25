@@ -28,13 +28,16 @@ type Stage = { c: Col; from: number[]; pass: number[] };
 /** The chain of columns in which each one lets through only some of those the last one did. */
 export function logOf(t: Table, rowsAre = "rows"): Sifted | null {
   if (t.n < 10) return null; const all = kept(t), cols = t.cols.filter((c) => !c.made && c.type !== "date" && (() => { const v = new Set<string>(); for (const i of all) { const w = raw(c, i); if (w) v.add(w.toLowerCase()); if (v.size > 6) return false; } return v.size > 0 && !scored(v); })()); if (cols.length < 2 || cols.length > 24) return null;
-  const passes = (c: Col, i: number): boolean => { const w = raw(c, i); return BAD.test(c.name) ? !w || NEG.test(w) && !/^(?:excl|reject|removed|withdr|dropped|lost)/i.test(w) : POS.test(w); };
+  // Every cell is read once, as the same few words stand in it all the way down, and a wide table of ticks is asked about many times.
+  type Read = { ok: Uint8Array; none: Uint8Array; bad: boolean }; const reads = new Map<Col, Read>(); for (const c of cols) { const bad = BAD.test(c.name), ok = new Uint8Array(t.n), none = new Uint8Array(t.n), known = new Map<string, [number, number]>(); for (const i of all) { const cell = c.raw[i] ?? ""; let k = known.get(cell); if (!k) { const w = raw(c, i); k = [Number(bad ? !w || NEG.test(w) && !/^(?:excl|reject|removed|withdr|dropped|lost)/i.test(w) : POS.test(w)), Number(!w)]; known.set(cell, k); } ok[i] = k[0]; none[i] = k[1]; } reads.set(c, { ok, none, bad }); }
   const step = (P: number[], c: Col, first: boolean): number[] | null => {
-    const Q = P.filter((i) => passes(c, i)); if (!Q.length || Q.length === P.length || !P.every((i) => { const w = raw(c, i); return BAD.test(c.name) || POS.test(w) || NEG.test(w) || !!w; }) && !BAD.test(c.name)) return null; if (first) return Q;
-    // Those who were out already have nothing here, or another no. Two answers with nothing to do with one another would let some of them back in.
-    const I = new Set(P), out = all.filter((i) => !I.has(i)), empty = out.every((i) => !raw(c, i)); if (!empty && (BAD.test(c.name) || out.some((i) => passes(c, i)) || (1 - Q.length / P.length) ** out.length > 0.02)) return null; return Q;
+    const { ok, none, bad } = reads.get(c)!; if (!first) {
+      // Those who were out already have nothing here, or another no. Two answers with nothing to do with one another would let some of them back in.
+      const I = new Uint8Array(t.n); for (const i of P) I[i] = 1; let empty = true, back = false, n = 0; for (const i of all) if (!I[i]) { n++; if (!none[i]) empty = false; if (ok[i]) back = true; if (back && !empty) return null; } if (!empty && (bad || (1 - P.filter((i) => ok[i]).length / P.length) ** n > 0.02)) return null;
+    }
+    if (!bad && P.some((i) => none[i])) return null; const Q = P.filter((i) => ok[i]); return Q.length && Q.length < P.length ? Q : null;
   };
-  let best: Stage[] = []; const walk = (P: number[], done: Stage[], from: number) => { if (done.length > best.length) best = done; for (let k = from; k < cols.length; k++) { const Q = step(P, cols[k]!, !done.length); if (Q) walk(Q, [...done, { c: cols[k]!, from: P, pass: Q }], k + 1); } }; walk(all, [], 0); if (best.length < 2 || best.length > 7) return null;
+  let best: Stage[] = [], asked = 0; const walk = (P: number[], done: Stage[], from: number) => { if (done.length > best.length) best = done; for (let k = from; k < cols.length && asked < 600; k++) { asked++; const Q = step(P, cols[k]!, !done.length); if (Q) walk(Q, [...done, { c: cols[k]!, from: P, pass: Q }], k + 1); } }; walk(all, [], 0); if (best.length < 2 || best.length > 7) return null;
   const review = best.filter((s) => REVIEW.test(say(t, s.c))).length > 1, used = new Set(best.map((s) => s.c)), last = best.at(-1)!, steps = [review ? "found" : "at the start"], ways: Way[] = [];
   best.forEach((s, at) => {
     const name = say(t, s.c), I = new Set(s.pass), out = s.from.filter((i) => !I.has(i)), values = new Set(out.map((i) => raw(s.c, i).toLowerCase())), dup = /duplicat/i.test(name);
