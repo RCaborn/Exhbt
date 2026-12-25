@@ -277,15 +277,16 @@ function BeforeAfter({ theme, note, summary, c, signed }: Shared & { c: ChartOf<
   const pad = Math.max(((hi - lo) * share) / (1 - 2 * share), Math.abs(hi) * 0.1, 0.5);
   const a = lo > 0 && lo <= hi * 0.6 ? Math.min(0, lo - pad) : lo - pad;
   // A tick just past the end is worth the little room it takes.
-  const next = niceTicks(a, hi + pad, 4).find((t) => t > hi + pad);
-  const b = next !== undefined && next - hi - pad < (hi + pad - a) * 0.06 ? next + (next - a) * 0.035 : hi + pad;
+  const end = hi + (a === 0 ? Math.max(pad, (hi * share) / (1 - share)) : pad);
+  const next = niceTicks(a, end, 4).find((t) => t > end);
+  const b = next !== undefined && next - end < (end - a) * 0.06 ? next + (next - a) * 0.035 : end;
   const scale: Scale = { lo: a, hi: b, at: (v) => ((v - a) / (b - a)) * 100, ticks: niceTicks(a, b, 4).filter((t) => t >= (lo >= 0 ? Math.max(0, a) : a) && t <= b) };
   // A value to the left of its mark that would stand on the zero line, by the width it is drawn at.
   const zero = scale.at(0);
   const onZero = (v: number) => {
     const on = (wide: number) => {
-      const end = ((scale.at(v) - zero) / 100) * wide - BESIDE;
-      return v > 0 && a < 0 && end > -4 && end - valueWide(mark(v)) < 1;
+      const past = ((scale.at(v) - zero) / 100) * wide - BESIDE;
+      return v > 0 && a < 0 && past > -4 && past - valueWide(mark(v)) < 1;
     };
     return on(phone) ? (on(430) ? "all" : "phone") : on(430) ? "wide" : undefined;
   };
