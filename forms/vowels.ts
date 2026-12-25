@@ -343,16 +343,22 @@ function draw(s: Scene, g: Graph): void {
       if (!m) continue;
       const w = s.m(V(g)[v]!, sz, "r"),
         cx = Math.max(x0 + 4 + w / 2, Math.min(x0 + W - w / 2, L.x(m[0])));
-      // A quiet name lies over its own dots, which are quiet too, and never over the pair's.
-      const own = { x: cx - w / 2, y: L.y(m[1]) - sz * 0.62, w, h: sz * LEAD },
-        hot = marks.some((q) => q.shade !== "quiet" && q.x > own.x - 3 && q.x < own.x + w + 3 && q.y > own.y - 3 && q.y < own.y + own.h + 3);
-      if (
-        !hot &&
-        !s.room.held.some(
-          (l) => l.kind === "label" && l.x < own.x + own.w + 3 && l.x + l.w > own.x - 3 && l.y < own.y + own.h + 1 && l.y + l.h > own.y - 1,
+      // A quiet name lies over its own dots, which are quiet too, and never over the pair's. Two that would meet move apart, one up or down a line.
+      for (const dy of [0, 1, -1, 1.7, -1.7]) {
+        const own = { x: cx - w / 2, y: L.y(m[1]) - sz * 0.62 + dy * sz * LEAD, w, h: sz * LEAD },
+          clear = (q: { x: number; y: number }) => q.x < own.x - 3 || q.x > own.x + w + 3 || q.y < own.y - 3 || q.y > own.y + own.h + 3;
+        if (
+          own.y < top ||
+          own.y + own.h > foot - 2 ||
+          !marks.every((q) => q.shade === "quiet" || clear(q)) ||
+          s.room.held.some(
+            (l) => l.kind === "label" && l.x < own.x + own.w + 3 && l.x + l.w > own.x - 3 && l.y < own.y + own.h + 1 && l.y + l.h > own.y - 1,
+          )
         )
-      )
+          continue;
         s.write("groups", [{ text: V(g)[v]!, size: sz, tone: "muted", row: true }], cx, own.y, "middle", { halo: true });
+        break;
+      }
     }
     y = foot + 7 + sz * LEAD + 16;
   }
