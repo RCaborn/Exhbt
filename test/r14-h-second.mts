@@ -4,6 +4,7 @@ import { ladder } from "../forms/answers";
 import { thereOrNot } from "../forms/yes-no";
 import { thingsIn } from "../forms/things";
 import { turnOf } from "../forms/curve/turns";
+import { plainly } from "../forms/tracks";
 import { rowOf } from "../reader";
 
 /* The second look at the faults that can be seen: the same rules in other shapes, and what they must leave alone. */
@@ -184,4 +185,13 @@ for (const [head, no] of [
   ["Open", "Not open"],
 ] as const)
   is(`${head}: ${no}`, thereOrNot(head, ["0", "1"])?.[0] === no, thereOrNot(head, ["0", "1"])?.[0]);
+/* A title of code's own says when once: "2 months after dew", though the column is Dew in 3 days before. */
+for (const [name, said] of [
+  ["Dew in 3 days before", "Dew"],
+  ["Dew over the last 24 hours", "Dew"],
+  ["Dew in upper field", "Dew in upper field"],
+  ["Miles in 2 cars", "Miles in 2 cars"],
+  ["Flow at gauge 7", "Flow at gauge 7"],
+] as const)
+  is(`${name}: ${said}`, plainly(name) === said, plainly(name));
 end();

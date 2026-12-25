@@ -321,6 +321,9 @@ export function tracksAgainst(g: Graph, title: string): string | null {
   const back = as(g) === "core" && !set(g, "up", false);
   return against(g, title, facing(g), back);
 }
+/** "Rain in 7 days before" is rain, in a title that goes on to say when. */
+export const plainly = (n: string): string =>
+  n.replace(/ (?:in|over|for|during) (?:the )?(?:last |past |previous )?\d+ (?:hours?|days?|weeks?|months?|h)(?: before| earlier)?$/i, "") || n;
 export const tracks: Form = {
   id: "tracks",
   offers: (t, m) => (t.made || t.recast ? [] : offersIn(t, m)),
@@ -482,7 +485,7 @@ export const tracks: Form = {
     if (stem && next) {
       const { lag } = marksIn(g, [stem, next], { named: [next, stem], dark: [next], every: false }, "after");
       if (lag)
-        return `${next.name} was highest ${lagSaid(lag)} ${alongOf(g)[lag.b.i]! > alongOf(g)[lag.a.i]! ? "after" : "before"} ${low(stem.name)}`;
+        return `${next.name} was highest ${lagSaid(lag)} ${alongOf(g)[lag.b.i]! > alongOf(g)[lag.a.i]! ? "after" : "before"} ${low(plainly(stem.name))}`;
     }
     const s = S[0]!;
     return `${fullName(g, s)} was highest at ${saidOf(s, s.hi)}`;
