@@ -1,7 +1,7 @@
 import { tickSize } from "../../draw/plane";
 import { number } from "../../draw/text";
 import { written } from "../../written";
-import { answers, cap, fine, finish, footAxis, groups, list, low, made, namesIn, r1, scale, set, LEAD } from "../kit";
+import { answers, cap, fine, finish, footAxis, groups, list, low, made, namesIn, r1, scale, set, LEAD, titleOf } from "../kit";
 import { spread } from "../curve/shared";
 import {
   big,
@@ -19,6 +19,7 @@ import {
   type P,
   type Run,
   type Wide,
+  spoken,
 } from "./shared";
 import type { Form, Graph, Material, Scene, Table, Vouched } from "../types";
 
@@ -131,11 +132,23 @@ function viewOf(g: Graph): View {
     at = new Map(R.map((r) => [r.name, new Map(r.pts.map((p) => [p.x, p.y]))])),
     share = (r: Run, x: number) => (total.get(x) ? (100 * (at.get(r.name)!.get(x) ?? 0)) / total.get(x)! : 0),
     sum = set<string[]>(g, "sum", []),
-    own = R.filter((r) => isDark(g, r.name)),
+    names = R.map((r) => r.name),
+    first = spoken(names, titleOf(g)),
+    said = first.length ? first : namesIn(names, titleOf(g)),
+    own = together(R, share, xs, said.length ? said : R.filter((r) => isDark(g, r.name)).map((r) => r.name)),
     hot = sum.length ? R.filter((r) => sum.includes(r.name)) : own,
     v = { xs, R, total, share, hot, name: sum.length ? set(g, "sumName", "") : list(hot.map((r) => r.name)), one: hot.length > 0 };
   VIEWS.set(g, v);
   return v;
+}
+/** The parts a title speaks of that went the same way as the first of them. "Rail took over from road" is two that crossed, and added up they'd say nothing. */
+function together(R: Run[], share: (r: Run, x: number) => number, xs: number[], names: string[]): Run[] {
+  const on = names.flatMap((n) => R.filter((r) => r.name === n)),
+    way = (r: Run) => {
+      const d = share(r, xs.at(-1)!) - share(r, xs[0]!);
+      return Math.abs(d) < 1 ? 0 : Math.sign(d);
+    };
+  return on.filter((r) => way(r) === way(on[0]!));
 }
 const hotAt = (v: View, x: number): number => v.hot.reduce((n, r) => n + v.share(r, x), 0);
 /** From the foot up: the finding's parts, the largest first, then those that grew the most and last those that shrank. */

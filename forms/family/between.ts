@@ -11,7 +11,11 @@ import type { Graph, Material, Table, Vouched } from "../types";
  * and pale where it built up. The largest change stands where it happened. It is drawn only where the write-up's own largest change comes out of the two.
  */
 
-const DOWN = /\b(?:drop\w*|fell|fall\w*|lost|loss|erod\w*|erosion|lower\w*|cut|scour\w*|sank|thinn\w*|decreas\w*|cool\w*)\b/i,
+const PLACE = /\b(?:lower down|the lower)\b/gi,
+  /** A title about how much went against how much came: the two areas are its numbers, and not the two largest changes. */
+  BOTH =
+    /\b(?:moved|shifted|balanced?|net|overall|in all|(?:lost|gained|went|dropped|fell) (?:more|less) than|(?:more|less) \w+ (?:lost|gained|than))\b/i,
+  DOWN = /\b(?:drop\w*|fell|fall\w*|lost|loss|erod\w*|erosion|lower\w*|cut|scour\w*|sank|thinn\w*|decreas\w*|cool\w*)\b/i,
   UP = /\b(?:ris\w*|rose|gain\w*|built|deposit\w*|accret\w*|higher|rais\w*|grew|thicken\w*|increas\w*|warm\w*)\b/i,
   ALONG = /\b(?:dist\w*|chainage|position|along|from (?:the )?\w+|metres?|offset|width|across|length)\b/i,
   WHERE = /^(?:mm|cm|m|km|ft|miles?|mi)$/i;
@@ -183,7 +187,12 @@ const dy = (g: Graph) => g.col("y")?.dp ?? 0;
 /** Whether the finding is the building up: then its strokes are the dark ones. */
 const rising = (g: Graph): boolean => {
   const t = titleOf(g);
-  return UP.test(t) && !DOWN.test(t);
+  const q = readOf(g),
+    has = (v: number) => new RegExp(`(?<![\\d.])${number(Math.abs(v), dy(g)).replace(".", "\\.")}(?![\\d.]*\\d)`).test(t);
+  // The change whose own number the title says; else the one it speaks of first. "Lower down" is a place.
+  if (q && has(q.high.d) !== has(q.low.d)) return has(q.high.d);
+  const [u, d] = [UP, DOWN].map((r) => t.replace(PLACE, (m) => " ".repeat(m.length)).search(r)) as [number, number];
+  return u >= 0 && (d < 0 || u < d);
 };
 const area = (g: Graph) => (g.col("y")?.unit === g.col("x")?.unit && g.col("x")?.unit ? `${g.col("x")!.unit}\u00b2` : undefined);
 
@@ -306,6 +315,8 @@ export const between: Kin = {
     ran(s, "marks", "quiet", P0, 1.8);
     ran(s, "finding", "ink", P1, 1.8);
     const box = { x: left + 2, y: top - 16, w: right - left - 2, h: foot - top + 16 };
+    const wide = area(g),
+      whole = !!wide && q.lost > 0 && q.gained > 0 && BOTH.test(titleOf(g));
     // The largest drop and the largest gain, each at its own place.
     for (const [d, word, key] of [
       [q.low, "lower", !up],
@@ -317,8 +328,14 @@ export const between: Kin = {
         t = say(Math.abs(d.d), dy(g), yu),
         way = { text: `${word}, ${number(d.x, g.col("x")?.dp ?? 0)}${xu ? ` ${xu}` : ""} out` },
         head = key ? big(s, t) : { text: t, weight: "b" as const };
-      fine(s, "finding", "ink", `M${r1(px)} ${r1(y(a))}V${r1(y(b))}`, 2.4);
-      s.callout("finding", [[head, way]], { x: px, y: Math.min(y(a), y(b)), r: 3 }, box, { near: 14, far: 230, prefer: [0.6, -1], must: key });
+      if (!whole) fine(s, "finding", "ink", `M${r1(px)} ${r1(y(a))}V${r1(y(b))}`, 2.4);
+      const all = [big(s, say(word === "lower" ? q.lost : q.gained, 1, wide)), { text: word === "lower" ? "lost" : "gained" }];
+      s.callout("finding", [whole ? all : [head, way]], { x: px, y: Math.min(y(a), y(b)), r: 3 }, box, {
+        near: 14,
+        far: 230,
+        prefer: [0.6, -1],
+        must: key || whole,
+      });
     }
     // Which line is which, near an end where they stand apart.
     const clear = q.D.filter((d) => [q.low, q.high].every((e) => Math.abs(d.x - e.x) > (hi - lo) * 0.04)),

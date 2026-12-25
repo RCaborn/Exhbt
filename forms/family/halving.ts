@@ -1,28 +1,9 @@
 import { tickSize } from "../../draw/plane";
 import { plainName } from "../../num";
 import { written } from "../../written";
-import {
-  answers,
-  cap,
-  dots,
-  finish,
-  footAxis,
-  groups,
-  leftAxis,
-  low,
-  made,
-  namesIn,
-  number,
-  r1,
-  say,
-  scale,
-  set,
-  ticks,
-  titleOf,
-  EDGE,
-} from "../kit";
+import { answers, cap, dots, finish, footAxis, groups, leftAxis, low, made, number, r1, say, scale, set, ticks, titleOf, EDGE } from "../kit";
 import { clockUnit } from "../curve/shared";
-import { big, count, isDark, median, nounsOf, ran, runsOf, straight, tight, type Kin, type P, type Run } from "./shared";
+import { big, count, isDark, median, nounsOf, ran, runsOf, straight, tight, type Kin, type P, type Run, spoken } from "./shared";
 import { lineAt, longs, measured, overName, stretch, type Long } from "./long";
 import type { Graph, Material, Table, Vouched } from "../types";
 
@@ -64,7 +45,7 @@ function fallOf(t: Table, m: Material): Fall | null {
           .filter((q) => q[1] > 0)
           .map(([x, y]): P => [x, Math.log(y)]),
         i = who ? who.raw.findIndex((r) => r.trim().toLowerCase() === n.toLowerCase()) : -1,
-        said = i >= 0 && col && !Number.isNaN(col.num![i]!) ? { v: col.num![i]!, dp: col.dp } : null,
+        said = i >= 0 && col && !Number.isNaN(col.num![i]!) ? { v: col.num![i]!, dp: col.dp } : ownTime(m, n, l.names, re),
         time = (b: number) => (b * way > 0 ? LN2 / Math.abs(b) : Infinity),
         end: [number, number] | null = last && p.length >= last ? [p.length - last, p.length] : null,
         fits = (w: [number, number] | null) =>
@@ -91,6 +72,25 @@ function fallOf(t: Table, m: Material): Fall | null {
       if (!last || !near.some((w) => w.v !== 0 && Math.abs(w.v - avg) <= 0.5 * 10 ** -w.dp)) continue;
     }
     return { l, from, to, way, ...(unit ? { unit } : {}), x: l.x.name };
+  }
+  return null;
+}
+
+/** The time a sentence gives to one line by name, "3.0 h in K1 and 4.2 h in K2": the number beside its name with no other line's name between. A whole number is too loose to go by. */
+function ownTime(m: Material, name: string, all: readonly string[], re: RegExp): { v: number; dp: number } | null {
+  for (const q of m.sentences) {
+    if (!re.test(q.text) || !spoken(all, q.text).includes(name)) continue;
+    const at = q.text.toLowerCase().indexOf(name.toLowerCase()),
+      near = written(q.text)
+        .filter((w) => w.dp > 0)
+        .map((w) => ({ w, gap: w.end <= at ? q.text.slice(w.end, at) : q.text.slice(at + name.length, w.at) }))
+        .filter((c) => c.gap.length < 26 && !/\d/.test(c.gap) && !spoken(all, c.gap).length)
+        .sort(
+          (a, b) =>
+            Number(/^\s?(?:\w+\s)?(?:in|for|with)\s(?:the\s)?$/.test(b.gap)) - Number(/^\s?(?:\w+\s)?(?:in|for|with)\s(?:the\s)?$/.test(a.gap)) ||
+            a.gap.length - b.gap.length,
+        );
+    if (near[0]) return { v: near[0].w.v, dp: near[0].w.dp };
   }
   return null;
 }
@@ -129,9 +129,31 @@ const thing = (g: Graph): string => (set(g, "way", -1) < 0 ? "half-life" : "doub
 /** Which of the lines the finding is about: those the title names, and all of them where it names none. */
 const hotOf = (g: Graph): Fit[] => {
   const F = fitsOf(g),
-    on = F.filter((q) => isDark(g, q.r.name));
+    said = spoken(
+      F.map((q) => q.r.name),
+      titleOf(g),
+    ),
+    on = F.filter((q) => (said.length ? said.includes(q.r.name) : isDark(g, q.r.name)));
   return on.length ? on : F;
 };
+
+/** The highest reading of the one line a title names, where the title speaks of how high it went. */
+function peakOf(g: Graph): { r: Run; p: Run["pts"][number]; dp: number } | null {
+  const t = titleOf(g),
+    who = spoken(
+      runsOf(g).map((r) => r.name),
+      t,
+    );
+  if (who.length !== 1) return null;
+  const r = runsOf(g).find((q) => q.name === who[0])!,
+    p = r.pts.reduce((a, b) => (b.y > a.y ? b : a)),
+    most = g.col("y")?.dp ?? 0,
+    // As many places as the title gives it.
+    dp = [...Array(most + 1).keys()]
+      .reverse()
+      .find((d) => new RegExp(`(?<![\\d.])${number(p.y, d).replace(".", "\\.")}(?![\\d.]*\\d)`).test(t) && (d > 0 || p.y >= 10));
+  return dp !== undefined || /\b(?:peak\w*|highest|maximum)\b/i.test(t) ? { r, p, dp: dp ?? most } : null;
+}
 
 export const halving: Kin = {
   offers(t, m) {
@@ -244,7 +266,8 @@ export const halving: Kin = {
       T = G.map((v) => ({ v, text: neat(v) })),
       left = Math.ceil(Math.max(...T.map((t) => s.m(t.text, z, "r")))) + 12,
       right = s.w - EDGE - 8,
-      top = z * 1.24 + 14,
+      peak = peakOf(g),
+      top = z * 1.24 + (peak ? 44 : 14),
       foot = top + (s.phone ? 300 : 350),
       y = scale(Math.min(lo * 0.9, G.at(-1)! * 0.92), hi * 1.12, foot, top, true),
       X = tight(Math.min(0, ...xs), Math.max(...xs), left + 4, right, { n: s.phone ? 5 : 7, unit: timeUnit(g) }),
@@ -258,42 +281,49 @@ export const halving: Kin = {
       ran(s, "marks", "soft", p.map(at), 1.3);
       dots(s, "marks", "soft", p.filter((q) => !used.has(q.i)).map(at), rad * 0.85);
     }
-    for (const q of H) {
-      ran(
-        s,
-        "finding",
-        "strong",
-        [q.on[0]!.x, q.on.at(-1)!.x].map((v): P => [x(v), y(q.at(v))]),
-        1.9,
-      );
-      dots(s, "finding", "strong", q.on.map(at), rad);
-    }
-    // One halving, or one doubling, as a step: along for its time, and down to half.
-    const down = set(g, "way", -1) < 0,
-      time = meanOf(H),
-      words = `to ${down ? "fall by half" : "double"}${H.length > 1 ? ", on average" : ""}`,
-      lines = [big(s, say(time, 1, timeUnit(g))), ...(s.phone ? words.split(/(?<=,) /) : [words]).map((text) => ({ text }))],
-      size = s.size(lines),
-      sw = x(time) - x(0),
-      sh = Math.abs(y(1) - y(2));
-    let spot: P | null = null;
-    for (let py = top + 6; py + Math.max(sh, size.h) < foot && !spot; py += 10)
-      for (let px = down ? right - sw - size.w - 14 : left + 14; down ? px > left : px + sw + size.w + 14 < right; px += down ? -12 : 12) {
-        const b = { x: px - 6, y: py - size.h * 0.1, w: sw + size.w + 20, h: Math.max(sh, size.h) + 6 };
-        if (!s.room.under(b) && s.room.free(b, 4)) {
-          spot = [px, py];
-          break;
-        }
-        if (down && px < right - sw - size.w - 90) break;
-        if (!down && px > left + 70) break;
+    if (peak) {
+      const p = peak.r.pts.filter((q) => q.y > 0);
+      ran(s, "finding", "strong", p.map(at), 1.9);
+      dots(s, "finding", "strong", p.map(at), rad);
+    } else
+      for (const q of H) {
+        ran(
+          s,
+          "finding",
+          "strong",
+          [q.on[0]!.x, q.on.at(-1)!.x].map((v): P => [x(v), y(q.at(v))]),
+          1.9,
+        );
+        dots(s, "finding", "strong", q.on.map(at), rad);
       }
-    if (spot) {
-      const [px, py] = spot,
-        [a, b] = down ? [py, py + sh] : [py + sh, py];
-      s.line("finding", `M${r1(px)} ${r1(a)}H${r1(px + sw)}V${r1(b)}`, "gx-s-ink gx-hair");
-      s.line("finding", `M${r1(px)} ${r1(a)}L${r1(px + sw)} ${r1(b)}`, "gx-run gx-s-ink");
-      s.write("finding", lines, px + sw + 12, py + sh / 2 - size.h / 2, "start", { halo: true });
-    } else s.below.push(`${say(time, 1, timeUnit(g))} ${words}.`);
+    if (!peak) {
+      // One halving, or one doubling, as a step: along for its time, and down to half.
+      const down = set(g, "way", -1) < 0,
+        time = meanOf(H),
+        words = `to ${down ? "fall by half" : "double"}${H.length > 1 ? ", on average" : ""}`,
+        lines = [big(s, say(time, 1, timeUnit(g))), ...(s.phone ? words.split(/(?<=,) /) : [words]).map((text) => ({ text }))],
+        size = s.size(lines),
+        sw = x(time) - x(0),
+        sh = Math.abs(y(1) - y(2));
+      let spot: P | null = null;
+      for (let py = top + 6; py + Math.max(sh, size.h) < foot && !spot; py += 10)
+        for (let px = down ? right - sw - size.w - 14 : left + 14; down ? px > left : px + sw + size.w + 14 < right; px += down ? -12 : 12) {
+          const b = { x: px - 6, y: py - size.h * 0.1, w: sw + size.w + 20, h: Math.max(sh, size.h) + 6 };
+          if (!s.room.under(b) && s.room.free(b, 4)) {
+            spot = [px, py];
+            break;
+          }
+          if (down && px < right - sw - size.w - 90) break;
+          if (!down && px > left + 70) break;
+        }
+      if (spot) {
+        const [px, py] = spot,
+          [a, b] = down ? [py, py + sh] : [py + sh, py];
+        s.line("finding", `M${r1(px)} ${r1(a)}H${r1(px + sw)}V${r1(b)}`, "gx-s-ink gx-hair");
+        s.line("finding", `M${r1(px)} ${r1(a)}L${r1(px + sw)} ${r1(b)}`, "gx-run gx-s-ink");
+        s.write("finding", lines, px + sw + 12, py + sh / 2 - size.h / 2, "start", { halo: true });
+      } else s.below.push(`${say(time, 1, timeUnit(g))} ${words}.`);
+    }
     // Lines that the title names are named at their first dark dot.
     if (H.length < F.length || R.length < 4)
       for (const q of H)
@@ -304,6 +334,12 @@ export const halving: Kin = {
           { x: left, y: top, w: right - left, h: foot - top },
           { far: 60, only: true },
         );
+    // A title about how high one line went has its number at that line's top.
+    if (peak) {
+      const lines = [big(s, say(peak.p.y, peak.dp, g.col("y")?.unit)), { text: `${peak.r.name} at its highest` }],
+        size = s.size(lines);
+      s.write("finding", lines, Math.min(x(peak.p.x) + rad + 8, right - size.w), y(peak.p.y) - size.h + 6, "start", { halo: true });
+    }
     s.h = footAxis(s, x, X.ticks, foot, left, right, g.name("x"));
     answers(
       s,
@@ -331,14 +367,24 @@ export const halving: Kin = {
         r.pts.filter((p) => p.y > 0).map((p): P => [x(p.x), y(p.y)]),
         1.3,
       );
-    for (const q of hotOf(g))
+    const peak = peakOf(g);
+    if (peak)
       ran(
         s,
         "finding",
         "strong",
-        [q.on[0]!.x, q.on.at(-1)!.x].map((v): P => [x(v), y(q.at(v))]),
+        peak.r.pts.filter((p) => p.y > 0).map((p): P => [x(p.x), y(p.y)]),
         2.6,
       );
+    else
+      for (const q of hotOf(g))
+        ran(
+          s,
+          "finding",
+          "strong",
+          [q.on[0]!.x, q.on.at(-1)!.x].map((v): P => [x(v), y(q.at(v))]),
+          2.6,
+        );
     return [x, y];
   },
   count(g, short) {
@@ -401,7 +447,7 @@ export const halving: Kin = {
   means(g, a) {
     const names = runsOf(g).map((r) => r.name),
       title = a.title ?? titleOf(g),
-      who = namesIn(names, title),
+      who = spoken(names, title),
       F = fitsOf(g),
       m = /\b(longest|slowest|shortest|fastest|quickest)\b/i.exec(title);
     if (!F.length) return [{ rule: "M7", what: "no stretch is left that halves" }];

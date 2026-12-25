@@ -150,6 +150,21 @@ export function nounsOf(told: Told, head: string): [string, string] {
 }
 export const ORD = (n: number): string => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
+/** The names a title speaks of, in the order it speaks of them, short ones like "K7" too. A name that stands inside a longer one of the list isn't spoken of. */
+export function spoken(names: readonly string[], title: string): string[] {
+  const at = names
+    .map((n) => ({ n, i: title.toLowerCase().search(new RegExp(`(?<![\\w-])${n.toLowerCase().replace(/[^\w ]/g, "\\$&")}(?![\\w-])`)) }))
+    .filter((q) => q.n.trim() && q.i >= 0);
+  // A lone letter is only a name where it is written large: "a" isn't thing A.
+  return at
+    .filter(
+      (q) =>
+        (q.n.length > 1 || (/[B-HJ-Z\d]/.test(q.n) && title.includes(q.n))) &&
+        !at.some((r) => r.n !== q.n && r.n.length > q.n.length && r.i <= q.i && r.i + r.n.length >= q.i + q.n.length),
+    )
+    .sort((a, b) => a.i - b.i)
+    .map((q) => q.n);
+}
 /** The clauses of a title, each with the names it speaks of: "Red rose while Blue fell" is two. */
 export const clauses = (title: string): string[] => title.split(/\b(?:while|whereas|but|and|as)\b|[,;]/i);
 const UPS =
