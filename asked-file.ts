@@ -2,6 +2,7 @@ import type { Numbers } from "./asked-numbers";
 import { type AskedPlan, bare, type Cant, isCant, listed, meant } from "./asked-plan";
 import { has } from "./col";
 import { mean, median } from "./draw/scale";
+import { number } from "./draw/text";
 import { plainName, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Col, Table } from "./table";
@@ -10,67 +11,119 @@ import type { Col, Table } from "./table";
 const READINGS = 600,
   SPLIT = 8;
 
+/** One number to be: a row of the file, and which of the measured columns it is read from. */
+type Entry = { i: number; k: number; row: number; at: number };
+
 /** The numbers code works out of a long file, as `file` asks: the rows left out, the step of a date, the split, and the sum. */
 export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
   // One whole split into parts has nothing but its parts: they are the same whether they came as x or as by.
-  const q = p.kind === "whole" && !p.file.x ? { ...p.file, x: p.file.by, by: "" } : p.file,
+  const q = p.kind === "whole" && !p.file.x && p.file.y.length < 2 ? { ...p.file, x: p.file.by, by: "" } : p.file,
     t = tableOf(paper.m.tables, q.table);
   if (!t) return { cant: `There is no table called "${q.table}".` };
-  const col = (said: string, part: string): Col | Cant => {
+  const cols: Record<string, Col> = {},
+    Y: Col[] = [];
+  for (const [said, part] of [...q.y.map((n) => [n, "y"] as const), ...(["x", "by", "over"] as const).map((n) => [q[n], n] as const)]) {
+    if (!squash(said)) continue;
     const c = columnOf(t, said);
-    return (
-      c ?? {
+    if (!c)
+      return {
         cant: `The file has no column called "${said}", given for ${part}. Its columns are ${listed(
           t.cols.filter((x) => !x.made).map((x) => x.name),
           12,
         )}.`,
-      }
-    );
-  };
-  const how = q.how || (q.y ? "each" : "count"),
-    Y = q.y ? col(q.y, "y") : null,
-    X = q.x ? col(q.x, "x") : null,
-    B = q.by ? col(q.by, "by") : null;
-  for (const c of [Y, X, B]) if (c && isCant(c)) return c;
-  const y = Y as Col | null,
-    x = X as Col | null,
-    by = B as Col | null;
-  if (!y && how !== "count") return { cant: `"${how}" needs a column in y.` };
+      };
+    if (part !== "y") cols[part] = c;
+    else if (!Y.includes(c)) Y.push(c);
+  }
+  const { x, by, over } = cols,
+    how = q.how || (Y.length ? "each" : "count"),
+    several = Y.length > 1;
+  if (!Y.length && how !== "count") return { cant: `"${how}" needs a column in y.` };
   if (["lines", "cloud", "dates"].includes(p.kind) && !x) return { cant: `"${p.kind}" needs a column in x.` };
-  if (y && !["count", "share"].includes(how) && !y.num)
-    return { cant: `The column "${y.name}" holds words, so it has no ${how === "each" ? "numbers to draw" : how}.` };
+  const words = ["count", "share"].includes(how) ? undefined : Y.find((c) => !c.num);
+  if (words) return { cant: `The column "${words.name}" holds words, so it has no ${how === "each" ? "numbers to draw" : how}.` };
+  if (several && ["cloud", "dates"].includes(p.kind)) return { cant: `"${p.kind}" takes one column in y, and there are ${Y.length}.` };
+  const rate = rateOf(q, how, over);
+  if (isCant(rate)) return rate;
 
   const kept = leftIn(t, q.leaveOut);
   if (isCant(kept)) return kept;
-  // What names each row of the picture, and what runs across it.
-  const across = ["lines", "pairs", "sides", "whole", "cloud", "dates"].includes(p.kind) ? x : null,
-    named = by ?? (across ? null : x),
-    N = named ? levelsOf(named, kept, [...p.strong, p.note.on, p.title]) : { names: [""], of: () => 0, inOrder: true };
+  // What names each row of the picture, and what runs across it. Columns side by side are the lines or the rows of a picture, or the numbers across each of its rows.
+  const over1 = several && ["pairs", "sides", "whole"].includes(p.kind),
+    sideways = ["lines", "pairs", "sides", "whole", "cloud", "dates"].includes(p.kind),
+    across = !over1 && sideways ? x : undefined,
+    named = over1 ? (by ?? x) : (by ?? (across ? undefined : x));
+  if (several && !over1 && named)
+    return { cant: `${Y.length} columns in y are ${Y.length} things compared already, so "${named.name}" can't split them too.` };
+  if (over1 && by && x)
+    return { cant: `With ${Y.length} columns in y the rows are named by one column, and there are two, "${x.name}" and "${by.name}".` };
+  const heads = several ? headings(Y, [...p.strong, p.note.on, p.title]) : [];
+  if (isCant(heads)) return heads;
+  const N =
+    several && !over1
+      ? { names: heads, of: () => 0, inOrder: false }
+      : named
+        ? levelsOf(named, kept, [...p.strong, p.note.on, p.title])
+        : { names: [""], of: () => 0, inOrder: true };
   if (isCant(N)) return N;
   if (p.kind === "lines" && N.names.length > SPLIT)
-    return { cant: `The column "${named!.name}" has ${N.names.length} values, and lines are split into ${SPLIT} at most.` };
+    return {
+      cant: `${named ? `The column "${named.name}" has ${N.names.length} values` : `There are ${N.names.length} columns in y`}, and lines are split into ${SPLIT} at most.`,
+    };
   // With a mark for each row of the file there is no step to gather them by.
-  const A = across
-    ? p.kind === "lines" || p.kind === "cloud" || p.kind === "dates"
-      ? placesIn(across, how === "each" ? "" : q.step, kept)
-      : stepsIn(across, kept, [...p.strong, p.title])
-    : null;
+  const A: Places | Cant | null = over1
+    ? { of: () => 0, dp: 0, steps: heads }
+    : across
+      ? p.kind === "lines" || p.kind === "cloud" || p.kind === "dates"
+        ? placesIn(across, how === "each" ? "" : q.step, kept)
+        : stepsIn(across, kept, [...p.strong, p.title])
+      : null;
   if (A && isCant(A)) return A;
   if (p.kind === "cloud" && x && !x.num) return { cant: `The column "${x.name}" holds words, and a cloud needs numbers both ways.` };
 
-  const rows = kept.flatMap((i) => {
-      const row = N.of(i),
-        at = A ? A.of(i) : 0;
-      return row < 0 || at === null ? [] : [{ i, row, at }];
-    }),
-    value = (i: number): number | null => (y?.num && has(y, i) ? y.num[i]! : null),
+  const rows = kept.flatMap((i) =>
+      (several ? Y : [undefined]).flatMap((_, k): Entry[] => {
+        const row = several && !over1 ? k : N.of(i),
+          at = over1 ? k : A ? A.of(i) : 0;
+        return row < 0 || at === null ? [] : [{ i, k, row, at }];
+      }),
+    ),
+    // What a rate is worked out of needs both its numbers.
+    under = (i: number): number | null => (over ? (over.num && has(over, i) ? over.num[i]! : null) : 1),
+    top = ({ i, k }: Entry): number | null => (Y[k]?.num && has(Y[k]!, i) ? Y[k]!.num![i]! : null),
+    value = (e: Entry): number | null => {
+      const v = top(e),
+        u = under(e.i);
+      return v === null || !u ? null : (v / u) * rate.times;
+    },
+    nought = over ? new Set(rows.filter((e) => under(e.i) === 0 && top(e) !== null).map((e) => e.i)).size : 0,
+    unit = !over && rate.times === 1 && Y.every((c) => c.unit === Y[0]?.unit) ? Y[0]?.unit : undefined,
+    most = (l: readonly (number | null)[]): number => Math.max(0, ...l.map((v) => Math.abs(v ?? 0))),
+    // A number divided by another has as many figures as anybody asks for: five of them are enough to print from.
+    fine = (l: readonly (number | null)[]): number =>
+      over || rate.times !== 1 ? Math.max(0, Math.min(6, 4 - Math.floor(Math.log10(most(l) || 1)))) : Math.max(0, ...Y.map((c) => c.dp)),
     base = {
       names: N.names,
       inOrder: N.inOrder,
       from: t.from,
-      ...(y?.unit && how !== "count" && how !== "share" ? { column: y.unit } : {}),
-      called: { ...(x ? { at: headed(x) } : {}), ...(y ? { v: headed(y) } : {}) },
-      notes: [...(t.recast ?? []), ...(q.leaveOut.length ? [`Left out: ${listed(q.leaveOut.map((l) => `${l.column} ${listed(l.values)}`))}.`] : [])],
+      ...(unit && how !== "count" && how !== "share" ? { column: unit } : {}),
+      called: { ...(x && !over1 ? { at: headed(x) } : {}), ...(Y.length === 1 && !over ? { v: headed(Y[0]!) } : {}) },
+      notes: [
+        ...(t.recast ?? []),
+        ...(q.leaveOut.length
+          ? [`Left out: ${listed(q.leaveOut.map((l) => `${l.column} ${listed(l.values.map((v) => squash(v) || "blank"))}`))}.`]
+          : []),
+        ...(over
+          ? [
+              `Each number is ${how === "each" ? "" : "the total of "}${listed(Y.map((c) => plainName(c.name)))} divided by ${how === "each" ? "" : "the total of "}${plainName(over.name)}${rate.times === 1 ? "" : `, times ${number(rate.times)}`}.`,
+            ]
+          : []),
+        ...(nought
+          ? [
+              `${number(nought)} ${nought === 1 ? "row has" : "rows have"} nought for ${plainName(over!.name)}, and a rate can't be worked out from ${nought === 1 ? "it" : "them"}.`,
+            ]
+          : []),
+      ],
     },
     place = (v: number[]) => (A ? { at: { v, dp: A.dp, ...(A.date ? { date: true } : {}), ...(A.steps ? { steps: A.steps } : {}) } } : {});
   if (!rows.length) return { cant: "Nothing is left in the file once those rows are left out." };
@@ -82,45 +135,70 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
       return {
         cant: `Several rows of the file share one place (${cells.filter((c) => c.is.length > 1).length} times), so one mark can't be drawn for each. Ask for "average", "median" or "sum".`,
       };
-    return { ...base, row: rows.map((r) => r.row), ...place(rows.map((r) => r.at)), v: rows.map((r) => value(r.i)), dp: y!.dp };
+    const v = rows.map(value);
+    return { ...base, row: rows.map((r) => r.row), ...place(rows.map((r) => r.at)), v, dp: fine(v) };
   }
-  if (how === "average" || how === "median") {
-    const read = rows.filter((r) => value(r.i) !== null),
-      several = cells.some((c) => c.is.length > 1);
-    if (read.length <= READINGS)
-      return {
-        ...base,
-        row: rows.map((r) => r.row),
-        ...place(rows.map((r) => r.at)),
-        v: rows.map((r) => value(r.i)),
-        dp: y!.dp,
-        ...(several ? { how } : {}),
-      };
+  if (!over && (how === "average" || how === "median") && rows.filter((r) => value(r) !== null).length <= READINGS) {
+    const v = rows.map(value);
     return {
       ...base,
-      row: cells.map((c) => c.row),
-      ...place(cells.map((c) => c.at)),
-      v: cells.map((c) => {
-        const l = c.is.map(value).filter((v): v is number => v !== null);
-        return l.length ? (how === "median" ? median(l) : mean(l)) : null;
-      }),
-      dp: Math.min(y!.dp + 2, 6),
+      row: rows.map((r) => r.row),
+      ...place(rows.map((r) => r.at)),
+      v,
+      dp: fine(v),
+      ...(cells.some((c) => c.is.length > 1) ? { how } : {}),
     };
   }
-  if (how === "sum" || how === "count") {
-    const v = cells.map((c) => (how === "count" ? c.is.filter((i) => !y || has(y, i)).length : c.is.reduce((a, i) => a + (value(i) ?? 0), 0)));
-    return { ...base, row: cells.map((c) => c.row), ...place(cells.map((c) => c.at)), v, dp: how === "count" ? 0 : y!.dp };
+  const each = { ...base, row: cells.map((c) => c.row), ...place(cells.map((c) => c.at)) };
+  if (how === "share") {
+    const want = Y.map((c) => answersIn(c, kept, q.values)),
+      lost = want.find(isCant);
+    if (lost) return lost;
+    const yes = (e: Entry) => [Y[e.k]!.raw[e.i] ?? "", wordOf(Y[e.k]!, e.i)].some((w) => (want[e.k] as Set<string>).has(bare(w)));
+    return {
+      ...each,
+      v: cells.map((c) => c.is.filter(yes).length),
+      of: cells.map((c) => c.is.filter((e) => has(Y[e.k]!, e.i) || !!squash(Y[e.k]!.raw[e.i] ?? "")).length),
+      dp: 0,
+    };
   }
-  const want = answersIn(y!, kept, q.values);
-  if (isCant(want)) return want;
-  return {
-    ...base,
-    row: cells.map((c) => c.row),
-    ...place(cells.map((c) => c.at)),
-    v: cells.map((c) => c.is.filter((i) => want.has(bare(y!.raw[i] ?? "")) || want.has(bare(wordOf(y!, i)))).length),
-    of: cells.map((c) => c.is.filter((i) => has(y!, i) || !!squash(y!.raw[i] ?? "")).length),
-    dp: 0,
-  };
+  if (how === "count") return { ...each, v: cells.map((c) => c.is.filter((e) => !Y.length || has(Y[e.k]!, e.i)).length), dp: 0 };
+  const v = cells.map((c): number | null => {
+    const read = c.is.filter((e) => top(e) !== null && under(e.i) !== null),
+      l = read.map((e) => top(e)!),
+      sum = l.reduce((a, b) => a + b, 0);
+    if (over) {
+      const u = read.reduce((a, e) => a + under(e.i)!, 0);
+      return u ? (sum / u) * rate.times : null;
+    }
+    if (!l.length) return null;
+    return (how === "sum" ? sum : how === "median" ? median(l) : mean(l)) * rate.times;
+  });
+  return { ...each, v, dp: over || how === "sum" ? fine(v) : Math.min(fine(v) + 2, 6) };
+}
+/** What a rate is multiplied by. A share is out of a hundred whether the plan says so or not. */
+function rateOf(q: AskedPlan["file"], how: string, over: Col | undefined): { times: number } | Cant {
+  const said = squash(q.times).replace(/,/g, ""),
+    times = said ? Number(said) : 1;
+  if (over && !over.num) return { cant: `The column "${over.name}", given for over, holds words, so nothing can be divided by it.` };
+  if (!(times > 0)) return { cant: `"${q.times}", given for times, is no number to multiply by.` };
+  if (how !== "count" && how !== "share") return { times };
+  if (over) return { cant: `A ${how} of rows can't be divided by "${over.name}". Name the column to add up in y, and ask for "sum".` };
+  return times === 1 || (how === "share" && times === 100) ? { times: 1 } : { cant: `A ${how} of rows can't be multiplied by ${q.times}.` };
+}
+/** The headings of columns that stand side by side, as names. A unit they share is the measure's to say. */
+function headings(Y: readonly Col[], said: readonly string[]): string[] | Cant {
+  const units = [...new Set(Y.map((c) => c.unit ?? ""))],
+    names = Y.map((c) => squash((c.say ?? plainName(c.name)).replace(/_/g, " ")));
+  if (units.length > 1 && units.every(Boolean))
+    return {
+      cant: `The columns in y are in different units (${listed(units)}), and one scale can't hold them. Ask for the one that proves the finding.`,
+    };
+  // The plan's own word for a column is the one a reader sees, where only one of its words can mean it.
+  return names.map((n, k) => {
+    const mine = said.slice(0, -2).filter((s) => s && meant(names, s) === k);
+    return mine.length === 1 ? squash(mine[0]!) : n;
+  });
 }
 
 function tableOf(all: readonly Table[], said: string): Table | undefined {
@@ -164,7 +242,7 @@ function leftIn(t: Table, leave: AskedPlan["file"]["leaveOut"]): number[] | Cant
     if (!c) return { cant: `The file has no column called "${l.column}", named in leaveOut.` };
     const gone = answersIn(c, rows, l.values);
     if (isCant(gone)) return gone;
-    rows = rows.filter((i) => !gone.has(bare(c.raw[i] ?? "")) && !gone.has(bare(wordOf(c, i))));
+    rows = rows.filter((i) => !gone.has(bare(c.raw[i] ?? "")) && !(bare(wordOf(c, i)) && gone.has(bare(wordOf(c, i)))));
   }
   return rows;
 }
@@ -174,6 +252,11 @@ function answersIn(c: Col, rows: readonly number[], said: readonly string[]): Se
     out = new Set<string>(),
     lost: string[] = [];
   for (const s of said) {
+    // "" names the blanks, and a column without any has none to leave out.
+    if (!s.trim()) {
+      out.add("");
+      continue;
+    }
     const n = Number(s),
       hit = all.filter((a) => bare(a) === bare(s) || (s.trim() !== "" && Number.isFinite(n) && a !== "" && Number(a) === n)),
       year = !hit.length && c.type === "date" && /^\d{4}$/.test(s.trim()) ? all.filter((a) => new RegExp(`(?<!\\d)${s.trim()}(?!\\d)`).test(a)) : [],
@@ -246,7 +329,8 @@ const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 function placesIn(c: Col, step: string, rows: readonly number[]): Places | Cant {
   const gap = (i: number) => !c.num || !has(c, i);
   if (c.type === "date" && c.num) {
-    const day = (i: number) => new Date(c.num![i]! * 864e5),
+    // To the nearest thousandth of a second: a day's fraction for one o'clock comes out a hair before it.
+    const day = (i: number) => new Date(Math.round(c.num![i]! * 864e5)),
       put = (f: (d: Date) => number) => (i: number) => (gap(i) ? null : f(day(i)));
     if (step === "month of the year") return { of: put((d) => d.getUTCMonth()), dp: 0, steps: MONTHS };
     if (step === "weekday") return { of: put((d) => (d.getUTCDay() + 6) % 7), dp: 0, steps: WEEK };
@@ -258,7 +342,9 @@ function placesIn(c: Col, step: string, rows: readonly number[]): Places | Cant 
           ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)
           : step === "day"
             ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
-            : +d;
+            : step === "hour"
+              ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours())
+              : +d;
     return { of: put((d) => to(d) / 864e5), dp: 0, date: true };
   }
   if (step && step !== "year" && !(c.num && rows.every((i) => gap(i) || c.num![i]! % 1 === 0)))
@@ -268,13 +354,13 @@ function placesIn(c: Col, step: string, rows: readonly number[]): Places | Cant 
   if (isCant(l)) return l;
   return { of: (i) => (l.of(i) < 0 ? null : l.of(i)), dp: 0, steps: l.names };
 }
-function groupsOf(rows: readonly { i: number; row: number; at: number }[]): { row: number; at: number; is: number[] }[] {
-  const all = new Map<string, { row: number; at: number; is: number[] }>();
+function groupsOf(rows: readonly Entry[]): { row: number; at: number; is: Entry[] }[] {
+  const all = new Map<string, { row: number; at: number; is: Entry[] }>();
   for (const r of rows) {
     const key = `${r.row}|${r.at}`,
       had = all.get(key);
-    if (had) had.is.push(r.i);
-    else all.set(key, { row: r.row, at: r.at, is: [r.i] });
+    if (had) had.is.push(r);
+    else all.set(key, { row: r.row, at: r.at, is: [r] });
   }
   return [...all.values()].sort((a, b) => a.row - b.row || a.at - b.at);
 }

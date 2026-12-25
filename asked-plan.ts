@@ -13,7 +13,11 @@ export const AskedSchema = z.object({
   acrossName: z.string(),
   file: z.object({
     table: z.string(),
-    y: z.string(),
+    /** The columns measured: none to count rows, several where each thing compared has a column of its own. */
+    y: z.array(z.string()),
+    /** The column that stands under the line of a rate, and what the rate is multiplied by. */
+    over: z.string(),
+    times: z.string(),
     x: z.string(),
     by: z.string(),
     how: z.enum(["", "each", "average", "median", "sum", "count", "share"]),
@@ -27,6 +31,8 @@ export const AskedSchema = z.object({
   note: z.object({ text: z.string(), on: z.string(), at: z.string() }),
   oneIs: z.string(),
   tested: z.string(),
+  /** The codes of special pictures from the list it was sent, "O2". */
+  also: z.array(z.string()),
 });
 export type AskedPlan = z.infer<typeof AskedSchema>;
 

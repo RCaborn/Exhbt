@@ -13,6 +13,7 @@ import { cellNumbers, type Written, written } from "./written";
  */
 export function fromRows(p: AskedPlan, paper: Paper): Numbers | Cant {
   if (p.kind === "dates") return datesOf(p, paper);
+  if (!p.rows.length) return { cant: "There is nothing to draw: rows are empty, and file names no table." };
   // A share is always the part and then the whole, whether the plan says so or not.
   const across = p.kind === "dots" ? [] : p.kind === "shares" && !p.across.length ? ["Part", "Whole"] : p.across,
     wide = Math.max(1, across.length);
@@ -26,7 +27,12 @@ export function fromRows(p: AskedPlan, paper: Paper): Numbers | Cant {
   if (days && !["pairs", "sides"].includes(p.kind))
     return { cant: `"${cells1[0]}" is a date, and "${p.kind}" is drawn from numbers. Dated events are "dates".` };
   const values = p.rows.map((r) =>
-      Array.from({ length: wide }, (_, j) => (days ? dayOf(r.values[j] ?? "", numberOf(r.values[j] ?? "")) : numberOf(r.values[j] ?? ""))),
+      Array.from({ length: wide }, (_, j) => {
+        const w = numberOf(r.values[j] ?? "");
+        // The whole of a percentage is 100%, and says nothing of how many there were.
+        if (p.kind === "shares" && j === 1 && w?.v === 100 && numberOf(r.values[0] ?? "")?.unit === "%") return null;
+        return days ? dayOf(r.values[j] ?? "", w) : w;
+      }),
     ),
     all = values.flat(),
     blank = p.rows.flatMap((r, i) => values[i]!.flatMap((v, j) => (v ? [] : [across[j] ? `${r.name}, ${across[j]}` : r.name])));
@@ -146,7 +152,8 @@ function lost(p: AskedPlan, values: (Written | null)[][], paper: Paper): string 
         continue;
       const who = [p.rows[i]!.name, p.across[j]].filter(Boolean).join(", "),
         there = t.own?.w[0]?.text ?? t.there?.text;
-      if (t.is === "nowhere") return `${v.text}, given for ${who}, is nowhere in the source${there ? `, which has ${there} there` : ""}.`;
+      if (t.is === "nowhere")
+        return `${v.text}, given for ${who}, is nowhere in the source.${paper.cards.length ? ' If it is worked out from a long file, leave rows empty and say in "file" what code must work out.' : ""}`;
       if (there) return `${v.text}, given for ${who}, stands under another name in the source, which has ${there} there.`;
     }
   return null;
@@ -174,8 +181,21 @@ function neighbour(paper: Paper, a: string, b: string, v: Written): string | nul
   return other;
 }
 
+/** Whether a number stands on a row of its own that holds its step and a cell of its name, as in a long list with "0.1", "2" and "11.9" for "2 mM phosphate" at 0.1. */
+function listedSo(paper: Paper, a: string, b: string, v: Written): boolean {
+  const name = ` ${bare(a)} `,
+    step = bare(b);
+  return [...paper.grids, ...paper.long].some((g) =>
+    g.cells.some((r) => {
+      const own = r.findIndex((c) => cellNumbers(c).some((w) => same(w, v))),
+        at = r.findIndex((c, k) => k !== own && bare(c) === step);
+      return own >= 0 && at >= 0 && r.some((c, k) => k !== own && k !== at && !!bare(c) && name.includes(` ${bare(c)} `));
+    }),
+  );
+}
 /** Whether a number stands where its two names meet in a table whose headings each cover several columns, such as one block of columns for each visit. */
 function under(paper: Paper, a: string, b: string, v: Written): boolean {
+  if (listedSo(paper, a, b, v)) return true;
   return paper.grids.some((g) =>
     [
       [a, b],

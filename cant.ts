@@ -398,7 +398,15 @@ const RULES: Record<string, Rule[]> = {
     nearly(floor("n")),
     (g) =>
       g.col("n")
-        ? each(g, (i) => g.val("n")[i] === 0 && { part: "n", why: "A row counted at nought has nothing to draw. To leave it out, remove the row.", gone: true as const })
+        ? each(
+            g,
+            (i) =>
+              g.val("n")[i] === 0 && {
+                part: "n",
+                why: "A row counted at nought has nothing to draw. To leave it out, remove the row.",
+                gone: true as const,
+              },
+          )
         : [],
     (g, t) => {
       const of = setting(g, "of", 0) as unknown;
@@ -450,6 +458,34 @@ const RULES: Record<string, Rule[]> = {
   piles: [needs("v")],
   orbit: [needs("x", "y")],
   agree: [needs("was", "now")],
+  asked: [
+    (g) => {
+      if (setting<string>(g, "shape", "") !== "shares") return [];
+      const pct = setting(g, "pct", false);
+      return each(g, (i) => {
+        const v = g.val("v")[i],
+          of = g.val("of")[i];
+        if (!pct && has(of) && of <= 0)
+          return { part: "of", why: "There has to be at least one to take a share of, so this row isn't drawn.", gone: true as const };
+        if (!has(v)) return null;
+        if (v < 0) return { part: "v", why: "A share can't be below nought." };
+        if (pct) return v > 100 && { part: "v", why: "A share can't be over 100%." };
+        return has(of) && v > of && { part: "v", why: `This is more than the ${number(of)} it is a share of.` };
+      });
+    },
+    (g) =>
+      setting<string>(g, "shape", "") === "whole"
+        ? each(g, (i) => has(g.val("v")[i]) && g.val("v")[i]! < 0 && { part: "v", why: "A part of a whole can't be below nought." })
+        : [],
+    (g) =>
+      /^log/.test(setting(g, "log", ""))
+        ? each(
+            g,
+            (i) =>
+              has(g.val("v")[i]) && g.val("v")[i]! <= 0 && { part: "v", why: "This scale goes up in tens, and nought or less has no place on it." },
+          )
+        : [],
+  ],
   build: [
     (g, t) => (g.col("a") && g.col("x") ? floor("x")(g, t) : []),
     // Which way a line goes is a sign and nothing else: a 2 there would count the line twice.

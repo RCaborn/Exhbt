@@ -98,7 +98,10 @@ export const groups = (name: string, words: readonly (string | null)[], order?: 
 export const isPlural = (w: string) => /(?:^|\s)(?:people|children|women|men)$|[^su]s$|[^aiou]us$/i.test(w) && !/is$/i.test(w);
 /** What a list of names is called over a table where the answer has no word for one of them: the file's own heading. Nothing where that is blank or a program's word for any list ("term", "Unnamed: 0"), and then the caller has a plain one. */
 export const listCalled = (t: Table, heading: string | undefined): string =>
-  !heading || /^\W*(?:(?:name|row|term|label|variable|var|param(?:eter)?|covariate|coef(?:ficient)?|x|index|id|column|col|unnamed)s?[\s_:.]*\d*)?\W*$/i.test(heading)
+  !heading ||
+  /^\W*(?:(?:name|row|term|label|variable|var|param(?:eter)?|covariate|coef(?:ficient)?|x|index|id|column|col|unnamed)s?[\s_:.]*\d*)?\W*$/i.test(
+    heading,
+  )
     ? ""
     : cap(sayCol(t, heading));
 /** "Metres: 290". A yes or a no is written with its heading already, "Used again: yes", and isn't given it twice. */
@@ -160,6 +163,8 @@ const unitKey = (u: string): string => {
 const unitsAgree = (said?: string, own?: string): boolean => {
   if (!said) return own !== "%";
   if (!own) return said !== "%" && !/^[£$€]/.test(said);
+  // "840 degrees" of a column in °C.
+  if (normaliseUnit(said) === "\u00b0" && /^\u00b0/.test(normaliseUnit(own))) return true;
   return unitKey(said) === unitKey(own) || unitFactor(said, own) === 1 /* "61.6 minutes" of a column in min */;
 };
 

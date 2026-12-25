@@ -40,7 +40,7 @@ export const PLAN: EyePlan = {
     { name: "Lamp", values: ["18.0"] },
     { name: "Shade", values: ["7.0"] },
   ],
-  file: { table: "", x: "", y: "", by: "", how: "" },
+  file: { table: "", x: "", y: [], by: "", how: "" },
   strong: ["Lamp"],
   note: { text: "", on: "", at: "" },
   oneIs: "one tray",
@@ -98,7 +98,7 @@ export const oddsPlan = (y: string, also: string[]): EyePlan => ({
   title: "Nuts went with the highest odds of eczema",
   measure: y,
   rows: [],
-  file: { table: "T1", x: "Food", y, by: "", how: "" },
+  file: { table: "T1", x: "Food", y: [y], by: "", how: "" },
   strong: ["Nuts"],
   also,
 });

@@ -32,7 +32,7 @@ export type EyePlan = {
   across: string[];
   acrossName: string;
   rows: { name: string; values: string[] }[];
-  file: { table: string; x: string; y: string; by: string; how: string; over?: string };
+  file: { table: string; x: string; y: string[]; by: string; how: string; over?: string };
   strong: string[];
   note: { text: string; on: string; at: string };
   oneIs: string;
@@ -132,9 +132,10 @@ function givesBack(g: Checked): (n: Num) => boolean {
  */
 function measures(material: Material, plan: EyePlan, o: Offer, g: Checked): boolean {
   const own = material.tables.find((t) => t.id === plan.file.table),
-    y = own?.cols.find((c) => c.name === plan.file.y),
+    ys = own?.cols.filter((c) => plan.file.y.includes(c.name)) ?? [],
+    y = ys[0],
     parts = [...Object.values(o.parts), ...(o.view?.y ?? [])];
-  if (y && parts.includes(y.name)) return true;
+  if (ys.some((c) => parts.includes(c.name))) return true;
   const wanted = y?.num ? [...y.num].filter(Number.isFinite).map((v) => ({ row: "", v, dp: y.dp ?? 0 })) : copied(plan),
     held = material.tables
       .filter((t) => t.id === o.table)
@@ -193,12 +194,12 @@ function columnsOf(material: Material, plan: EyePlan, every: Checked | null): Co
     // A rate is worked out of two columns, and no special kind draws one.
     if (plan.file.over) return null;
     const col = (n: string) => t.cols.find((c) => c.name === n)?.name ?? t.cols.find((c) => clean(c.name) === clean(n))?.name,
-      [x, y, by] = [plan.file.x, plan.file.y, plan.file.by].map(col);
-    if ([plan.file.x, plan.file.y, plan.file.by].some((n, k) => n && ![x, y, by][k])) return null;
+      [x, by, ...y] = [plan.file.x, plan.file.by, ...plan.file.y].map(col);
+    if ([plan.file.x, plan.file.by, ...plan.file.y].some((n, k) => n && ![x, by, ...y][k])) return null;
     const both = plan.kind === "cloud";
     return {
       table: t.id,
-      measured: [both ? x : undefined, y].filter((c) => c !== undefined),
+      measured: [both ? x : undefined, ...y].filter((c) => c !== undefined),
       split: [both ? undefined : x, by].filter((c) => c !== undefined),
     };
   }

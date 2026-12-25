@@ -11,7 +11,8 @@ import { csv, file } from "./book";
 /** What the tests of asked.ts share: a plan with everything left empty but what a test is about, and the graph or the reason that comes of it. */
 type Some = Omit<Partial<AskedPlan>, "rows" | "file" | "limit" | "note"> & {
   rows?: [string, ...string[]][];
-  file?: Partial<AskedPlan["file"]>;
+  /** One column in y may be written by itself. */
+  file?: Omit<Partial<AskedPlan["file"]>, "y"> & { y?: string | string[] };
   limit?: Partial<AskedPlan["limit"]>;
   note?: Partial<AskedPlan["note"]>;
 };
@@ -30,7 +31,21 @@ export const plan = (p: Some): AskedPlan =>
     tested: "",
     ...p,
     rows: (p.rows ?? []).map(([name, ...values]) => ({ name, values })),
-    file: { table: "", y: "", x: "", by: "", how: "", values: [], step: "", leaveOut: [], ...p.file },
+    file: {
+      table: "",
+      y: [],
+      over: "",
+      times: "",
+      x: "",
+      by: "",
+      how: "",
+      values: [],
+      step: "",
+      leaveOut: [],
+      ...p.file,
+      ...(typeof p.file?.y === "string" ? { y: p.file.y ? [p.file.y] : [] } : {}),
+    },
+    also: [],
     limit: { low: "", high: "", name: "", on: "", ...p.limit },
     note: { text: "", on: "", at: "", ...p.note },
   });

@@ -21,6 +21,7 @@ import {
 } from "../draw/asked/marks";
 import { dots, pairs, percent, shares, wholes } from "../draw/asked/rows";
 import { date, dateShow } from "../draw/text";
+import { unitFactor } from "../num";
 import { answers, low, number, plural, set } from "./kit";
 import { Graph } from "../draw/scene";
 import type { Form, Mark, Scene, Vouched } from "./types";
@@ -31,6 +32,8 @@ import type { Form, Mark, Scene, Vouched } from "./types";
  */
 const one = (g: Graph): string => g.name("row") || (shapeOf(g) === "lines" ? "line" : "row");
 const whole1 = (g: Graph): boolean => shapeOf(g) === "whole" && names(g).length === 1;
+/** The units a person turns a long number into. */
+const LARGER = ["s", "min", "h", "cm", "m", "km", "kg"];
 /** What a mark is called: its row and its place, "Steel A, −20". */
 const calledBy = (g: Graph, m: One): string => {
   const row = names(g)[m.row] ?? "",
@@ -161,6 +164,13 @@ export const asked: Form = {
     if (many > 1) out.push({ key: "rows", value: many, dp: 0, says: `all ${plural(one(g), 2)}` });
     if (shape === "lines") out.push({ key: "steps", value: stepValues(g).length, dp: 0, says: `${low(g.name("at"))} in all` });
     if (about.length > 1) out.push({ key: "chosen", value: about.length, dp: 0, says: `${about.join(" ")} ${plural(one(g), 2)}` });
+    // "1.2 s" of a scale in ms: the same number in the next larger units.
+    for (const f of unit ? [...out] : [])
+      for (const u of f.unit === unit ? LARGER : []) {
+        const by = unitFactor(unit, u);
+        if (by !== null && by < 1)
+          out.push({ ...f, key: `${u}:${f.key}`, value: f.value * by, dp: Math.min(9, (f.dp ?? 0) + Math.ceil(-Math.log10(by))), unit: u });
+      }
     const lim = limitOf(g),
       beyond = lim?.on === "values" ? real.filter((m) => m.v! > lim.high).length : 0;
     // "Three of four were quicker", "five of the ten got past it".

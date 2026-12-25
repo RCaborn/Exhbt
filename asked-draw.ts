@@ -348,7 +348,9 @@ function limitIn(p: AskedPlan, n: Numbers, text: string, paper: Paper): { low: n
     const there = [...written(`${text}\n${p.measure}`), ...paper.grids.flatMap((g) => g.cells.flat().flatMap((c) => cellNumbers(c)))].map((w) =>
         Math.abs(w.v),
       ),
-      lost = [a, b].find((v) => !there.some((w) => Math.abs(w - Math.abs(v)) < 1e-9));
+      // Nought is where a loss begins, and 100% is the very thing that others are a percentage of.
+      plainly = (v: number) => !across && (v === 0 || (v === 100 && (n.unit === "%" || measured(p.measure).unit === "%"))),
+      lost = [a, b].find((v) => !plainly(v) && !there.some((w) => Math.abs(w - Math.abs(v)) < 1e-9));
     if (lost !== undefined) return { cant: `The limit ${number(lost, 0) === String(lost) ? lost : low || high} is nowhere in the source.` };
   }
   return { low: Math.min(a, b), high: Math.max(a, b), on: across ? "across" : "values" };
