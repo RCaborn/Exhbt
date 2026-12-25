@@ -27,6 +27,8 @@ Rules:
 - Give three lines, best first. Each is ONE sentence of at most ${WORDS} words. Aim for 8 to 12.
 - <aim> is the job or industry the person is aiming for. It tells you what to lead with. It is not a fact about them.
 - Lead with the work of theirs that matters most to someone hiring for that aim.
+- The page prints each project's result large, just below your line. So say what a result doesn't tell: what they did and how, with the method, the tool, the place or the size of it. A project's result is for when nothing better is left.
+- Where a project gives their own part, others worked on it too: only that part is "I".
 - The three lines must lead with different things: another project, another result or another skill. The same thing in other words doesn't count. If the facts don't hold three, give fewer lines.
 - Use only the facts in <facts>. Never invent a university, grade, employer, job title, date, tool, award, number or interest. If a fact isn't there, leave it out.
 - Copy a figure exactly as the facts give it. Never work out, round or count up a new one, "halved" and "a third" included.

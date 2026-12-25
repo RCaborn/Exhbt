@@ -631,9 +631,12 @@ export const hasBody = (d: ExhbtDoc): boolean => hasWords(d.gap) || (flowShown(d
  * One sentence on what the exhbt found, for portfolio cards and the featured band: the summary
  * the person wrote, or else the first finding as plain text. Empty when there's neither.
  */
-export function exhbtSummary(d: Pick<ExhbtDoc, "summary" | "sections">): string {
+export function exhbtSummary(d: Pick<ExhbtDoc, "summary" | "sections"> & Partial<Pick<ExhbtDoc, "flow" | "story" | "flowOff">>): string {
   const own = d.summary?.trim();
   if (own) return own;
+  // A story says what was found in its last box, and "What I found" adds to that.
+  const found = d.flow && tellsStory(d) ? d.flow[findingAt(d.flow)]?.step.trim() : "";
+  if (found) return found;
   const first = findingsOf(d).find((f) => plain(f).trim());
   return first ? plain(first).trim() : "";
 }

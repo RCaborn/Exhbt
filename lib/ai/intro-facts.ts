@@ -1,4 +1,6 @@
-import { exhbtSummary, plain, type ExhbtDoc } from "../exhbt/blocks";
+import { exhbtSummary, filledFlow, plain, type ExhbtDoc } from "../exhbt/blocks";
+import { flowShown } from "../exhbt/formats";
+import { storyOf } from "../exhbt/story";
 import { PROFILE_LIMITS } from "../portfolio-profile";
 import { aimWords, lineProblem, sameStem, tidyLine, wordsOf } from "./line-checks";
 
@@ -27,6 +29,10 @@ export type IntroProject = {
   summary: string;
   /** The line under its title, sent only for a published exhbt with no summary. */
   about?: string;
+  /** What they did, step by step, without what it found: the page prints that itself, so a line about them starts here. */
+  did?: string;
+  /** Their own part, where others worked on it too. */
+  part?: string;
   skills: string[];
 };
 
@@ -46,7 +52,12 @@ export function introProjects(exhbts: readonly { doc: ExhbtDoc; published: Exhbt
       const d = published ?? doc;
       const summary = exhbtSummary(d);
       const about = published && !summary ? plain(d.gap).trim() : "";
-      return { live: published !== null, project: { title: d.title.trim(), context: d.context.trim(), summary, ...(about ? { about } : {}), skills: d.skills } };
+      const flow = flowShown(d) ? filledFlow(d.flow) : [];
+      const did = storyOf(flow)
+        .steps.map(({ at }) => [flow[at]!.step.trim(), flow[at]!.detail?.trim()].filter(Boolean).join(", "))
+        .join("; ");
+      const part = (d.myRole ?? "").trim();
+      return { live: published !== null, project: { title: d.title.trim(), context: d.context.trim(), summary, ...(about ? { about } : {}), ...(did ? { did } : {}), ...(part ? { part } : {}), skills: d.skills } };
     })
     .filter(({ live, project }) => project.title && (live || project.summary))
     .map(({ project }) => project)
@@ -65,7 +76,7 @@ export function factsAsText(f: IntroFacts): string {
     line("Skills they listed", f.skills),
     f.projects.length
       ? `Projects:\n${f.projects
-          .map((p) => [`- Title: ${p.title}`, line("  Context", p.context), line("  What it is about", p.about ?? ""), line("  What it found", p.summary), line("  Skills", p.skills.join(", "))].filter(Boolean).join("\n"))
+          .map((p) => [`- Title: ${p.title}`, line("  Context", p.context), line("  What it is about", p.about ?? ""), line("  What they did", p.did ?? ""), line("  Their own part, others did the rest", p.part ?? ""), line("  What it found", p.summary), line("  Skills", p.skills.join(", "))].filter(Boolean).join("\n"))
           .join("\n")}`
       : null,
     f.cv.trim() ? `CV (start):\n${f.cv.trim().slice(0, MAX_CV_CHARS)}` : null,

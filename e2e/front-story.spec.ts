@@ -17,12 +17,13 @@ const HOME = "/dev/front/home", WHAT = "/dev/front/what", HOW = "/dev/front/how"
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const WIDTHS = [[1440, 900], [1024, 768], [768, 1024], [390, 844], [320, 640]] as const;
 const PHONE = { width: 390, height: 844 };
+/** What the story calls each part after its graph. */
+const PARTS = ["More findings", "What I'd do next", "Skills used"];
 /** What the note beside the graph says, and what it adds once a script can answer. */
 const MARKS = "The main result. Each day has two marks, one for each forecast.", TOUCH = " Touch a day to read them.";
 
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const settled = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => undefined));
-const openAll = (page: Page) => page.locator(".front-story details").evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)));
 const plot = (page: Page) => page.locator(".front-winter-plot");
 const slider = (page: Page) => page.getByRole("slider", { name: "Day of the winter" });
 const said = (page: Page) => page.locator(".front-winter-said");
@@ -149,15 +150,14 @@ for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
       expect(a.high.left).toBeGreaterThan(a.file.right);
     };
     await lands();
-    // The question opened above it moves the bead, and the line with it.
-    await page.locator(".front-story summary", { hasText: "Cold snaps push electricity demand up" }).click();
-    await expect(page.getByText("Could modelling that delay beat a calendar-only forecast?")).toBeVisible();
+    // Larger type in the story moves the bead, and the line with it.
+    await page.locator(".front-story h3").first().evaluate((h) => (h.style.paddingTop = "60px"));
     await expect(lands).toPass({ timeout: 5_000 });
     await expect(page.locator(".front-story .st-hl")).toHaveText("34-hour thermal lag");
   });
 }
 
-test("the three pages tell it in the same few words, and each arrow opens a little more", async ({ page }) => {
+test("the three pages tell it in the same few words, with every word of it in view", async ({ page }) => {
   const { doc } = demoExhbts.find((e) => e.slug === "power-demand")!;
   const steps = ["Matched demand to weather records 5 winters, half-hourly", "Built calendar-only baselines holiday flags", "Fitted a heat-loss term 34-hour thermal lag", "Back-tested on a held-out winter"];
   for (const path of [HOME, WHAT, HOW]) {
@@ -166,65 +166,56 @@ test("the three pages tell it in the same few words, and each arrow opens a litt
     await expect(story.getByRole("list", { name: "How it was done" }).locator(".st-s")).toHaveText(steps);
     await expect(story.locator(".st-t")).toHaveText("Where it turned: A clock-change bug");
     await expect(story.locator(".st-f")).toHaveText(foundTitle("power-demand"));
-    const opens = [["A clock-change bug", "Most early error was a clock-change bug: two days a year have 46 or 50 half-hours."]] as const;
-    for (const [press, more] of [...opens, ...(path === HOME ? [] : ([["Cold snaps push electricity demand up", "Could modelling that delay beat a calendar-only forecast?"], ["3 more findings", "The Christmas fortnight was hardest"]] as const))]) {
-      const words = story.getByText(more).first();
-      await expect(words, `${path}: ${more}`).toBeHidden();
-      await story.locator("summary", { hasText: press }).click();
-      await expect(words, `${path}: ${more}`).toBeVisible();
-    }
+    for (const words of ["Most early error was a clock-change bug: two days a year have 46 or 50 half-hours.", ...(path === HOME ? [] : ["Could modelling that delay beat a calendar-only forecast?", "The Christmas fortnight was hardest"])]) await expect(story.getByText(words).first(), `${path}: ${words}`).toBeVisible();
+    await expect(story.locator("summary")).toHaveCount(0);
     // Home shows the steps and the graph alone.
     await expect(story.getByText("Test the dates before the physics.", { exact: true })).toHaveCount(path === HOME ? 0 : 1);
     await expect(story.locator(".st-skills li")).toHaveText(path === HOME ? [] : doc.skills);
   }
   await page.goto(WHAT);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText([...EXAMPLES.map(foundTitle), "Drafted from your own file."]);
-  await expect(page.locator(".front-pair").getByRole("heading", { level: 3 })).toHaveText([doc.title, foundTitle("power-demand")]);
-  // With today's steps and bars in it the page has 287, 224 of them before a press.
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([...EXAMPLES.map(foundTitle), "Drafted from your file."]);
+  await expect(page.locator(".front-pair").getByRole("heading", { level: 3 })).toHaveText([doc.title, foundTitle("power-demand"), ...PARTS]);
+  // With today's steps and bars in it the page has 287, 224 of them before a press. A story keeps
+  // none of its own back, so only the answer about files waits: 329 before a press, 392 in all.
   expect(await words(page)).toBeLessThanOrEqual(400);
-  expect(await words(page, true)).toBeLessThanOrEqual(270);
+  expect(await words(page, true)).toBeLessThanOrEqual(330);
   await page.goto(HOW);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText([doc.title, foundTitle("power-demand"), "What the ticks mean", "What we don’t check"]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([doc.title, foundTitle("power-demand"), ...PARTS, "What the ticks mean", "What we don’t check"]);
   await expect(page.locator(".front-note")).toHaveText([
     "The question it set out to answer.",
-    "What they did, in order. An arrow opens a little more.",
+    "What they did, in order.",
     `${MARKS}${TOUCH}`,
-    "What they’d do next, and the skills they used.",
   ]);
   // Today's page has 850 or so.
   expect(await words(page)).toBeLessThanOrEqual(360);
-  expect(await words(page, true)).toBeLessThanOrEqual(292);
 });
 
-test("a note stands beside its part on a laptop, shut or open, and after it on a phone", async ({ page }) => {
+test("a note stands beside its part on a laptop, and after it on a phone", async ({ page }) => {
   await page.goto(HOW);
   const boxes = () =>
     page.evaluate(() => {
       const box = (e: Element) => e.getBoundingClientRect().toJSON() as DOMRect, all = [...document.querySelectorAll(".front-note")].map(box);
-      return { notes: all, parts: [".front-story-question", ".st-steps", ".front-winter", ".st-skills"].map((s) => box(document.querySelector(s)!)), story: box(document.querySelector(".front-story")!), sheet: box(document.querySelector(".front-read")!) };
+      return { notes: all, parts: [".front-story-question", ".st-steps", ".front-winter"].map((s) => box(document.querySelector(s)!)), story: box(document.querySelector(".front-story")!), sheet: box(document.querySelector(".front-read")!) };
     });
-  for (const open of [false, true]) {
-    if (open) await openAll(page);
-    for (const width of [1024, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await settled(page);
-      const a = await boxes();
-      a.notes.forEach((n, i) => {
-        const at = `note ${i + 1} at ${width}${open ? ", open" : ""}`;
-        expect(n.left, at).toBeGreaterThan(a.story.right);
-        expect(n.right, at).toBeLessThan(a.sheet.right);
-        // Its foot is level with its part's.
-        expect(Math.abs(n.bottom - a.parts[i]!.bottom), at).toBeLessThan(8);
-        if (i) expect(n.top, at).toBeGreaterThan(a.notes[i - 1]!.bottom);
-      });
-    }
-    await page.setViewportSize(PHONE);
+  for (const width of [1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await settled(page);
     const a = await boxes();
-    a.notes.slice(0, 3).forEach((n, i) => {
-      expect(n.top, `note ${i + 1} on a phone${open ? ", open" : ""}`).toBeGreaterThanOrEqual(a.parts[i]!.bottom - 1);
-      expect(n.right).toBeLessThanOrEqual(a.story.right + 1);
+    a.notes.forEach((n, i) => {
+      const at = `note ${i + 1} at ${width}`;
+      expect(n.left, at).toBeGreaterThan(a.story.right);
+      expect(n.right, at).toBeLessThan(a.sheet.right);
+      // Its foot is level with its part's.
+      expect(Math.abs(n.bottom - a.parts[i]!.bottom), at).toBeLessThan(8);
+      if (i) expect(n.top, at).toBeGreaterThan(a.notes[i - 1]!.bottom);
     });
   }
+  await page.setViewportSize(PHONE);
+  const a = await boxes();
+  a.notes.forEach((n, i) => {
+    expect(n.top, `note ${i + 1} on a phone`).toBeGreaterThanOrEqual(a.parts[i]!.bottom - 1);
+    expect(n.right).toBeLessThanOrEqual(a.story.right + 1);
+  });
 });
 
 test.describe("a day of the winter", () => {
@@ -312,7 +303,9 @@ test.describe("a day of the winter", () => {
     await expect(s).toHaveAttribute("aria-valuetext", "1 October: Calendar only 5.4%, With heat loss 1.3%");
     await expect(s).toHaveAttribute("aria-valuemax", "182");
     // Tabbed to, it shows the day it is on.
-    await page.locator(".front-story summary", { hasText: "A clock-change bug" }).focus();
+    await s.focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(s).not.toBeFocused();
     await page.keyboard.press("Tab");
     await expect(s).toBeFocused();
     await expect(said(page)).toContainText("1 October");
@@ -366,34 +359,30 @@ test.describe("a day of the winter", () => {
   });
 });
 
-test("nothing goes sideways at five widths, shut or open, nor with a reader's own text twice the size", async ({ page }) => {
+test("nothing goes sideways at five widths, nor with a reader's own text twice the size", async ({ page }) => {
   test.setTimeout(240_000);
   for (const path of [HOME, WHAT, HOW]) {
     await page.goto(path);
     await settled(page);
-    for (const open of [false, true]) {
-      if (open) await openAll(page);
-      for (const size of ["", "200%"]) {
-        await page.evaluate((s) => document.documentElement.style.setProperty("font-size", s), size);
-        for (const [width, height] of WIDTHS) {
-          await page.setViewportSize({ width, height });
-          expect(await sideways(page), `${path} at ${width}${open ? ", open" : ""} ${size}`).toBeLessThanOrEqual(0);
-        }
+    for (const size of ["", "200%"]) {
+      await page.evaluate((s) => document.documentElement.style.setProperty("font-size", s), size);
+      for (const [width, height] of WIDTHS) {
+        await page.setViewportSize({ width, height });
+        expect(await sideways(page), `${path} at ${width} ${size}`).toBeLessThanOrEqual(0);
       }
-      await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
     }
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
   }
 });
 
-test("every step is one size, and what opens under one is the size and the colour of the words round it", async ({ page }) => {
+test("every step is one size, and what follows the graph is the size and the colour of the words round it", async ({ page }) => {
   for (const viewport of [{ width: 1440, height: 900 }, PHONE]) {
     await page.setViewportSize(viewport);
     for (const path of [HOME, WHAT, HOW]) {
       await page.goto(path);
-      await openAll(page);
       const type = await page.locator(".front-story .st-in").evaluate((r) => {
         const css = (e: Element) => getComputedStyle(e), all = (s: string) => [...r.querySelectorAll(s)];
-        return { own: css(r).fontSize, steps: [...new Set(all(".st-s").map((e) => css(e).fontSize))], odd: all(".st-d > p, .st-next").filter((e) => css(e).fontSize !== css(e.parentElement!).fontSize || css(e).color !== css(e.parentElement!).color).map((e) => e.textContent) };
+        return { own: css(r).fontSize, steps: [...new Set(all(".st-s").map((e) => css(e).fontSize))], odd: all(".st-list li, .st-body > p, .st-skills li").filter((e) => css(e).fontSize !== css(e.parentElement!).fontSize || css(e).color !== css(e.parentElement!).color).map((e) => e.textContent) };
       });
       expect(type.steps, `${path} at ${viewport.width}`).toHaveLength(1);
       expect({ odd: type.odd, own: ["17px", "18px"].includes(type.own) }, `${path} at ${viewport.width}: ${type.own}`).toEqual({ odd: [], own: true });
@@ -409,7 +398,6 @@ for (const [on, viewport] of [["a laptop", { width: 1440, height: 900 }], ["a ph
     await page.emulateMedia({ forcedColors: "active", colorScheme: "dark", reducedMotion: "reduce" });
     for (const path of [HOME, WHAT, HOW]) {
       await page.goto(path);
-      await openAll(page);
       if (path !== HOME) {
         await slider(page).focus();
         await page.keyboard.press("End");
@@ -431,14 +419,13 @@ for (const [on, viewport] of [["a laptop", { width: 1440, height: 900 }], ["a ph
     }
   });
 
-  test(`axe finds nothing on ${on}, with everything open and a day on show`, async ({ page }) => {
+  test(`axe finds nothing on ${on}, with a day on show`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const path of [HOME, WHAT, HOW]) {
       await page.goto(path);
       await expect(page, path).toHaveTitle(/./);
-      await openAll(page);
       if (path !== HOME) {
         await slider(page).focus();
         await page.keyboard.press("End");
@@ -450,7 +437,7 @@ for (const [on, viewport] of [["a laptop", { width: 1440, height: 900 }], ["a ph
   });
 }
 
-test("with no script it is all there, the arrows open, and nobody is told to touch the graph", async ({ browser, baseURL }) => {
+test("with no script it is all there, and nobody is told to touch the graph", async ({ browser, baseURL }) => {
   const page = await still(browser, baseURL, PHONE);
   try {
     await page.goto(HOW);
@@ -458,36 +445,20 @@ test("with no script it is all there, the arrows open, and nobody is told to tou
     await expect(page.locator(".front-winter-plot svg path")).toHaveCount(4);
     await expect(page.locator(".front-winter figcaption")).toHaveText(/^Forecast error on each of 182 days, October to March\..*4\.1%.*2\.6%/);
     expect(await page.locator(".front-note").nth(2).innerText()).toBe(MARKS);
-    const more = page.getByText("Most early error was a clock-change bug");
-    await expect(more).toBeHidden();
-    await page.locator(".front-story summary", { hasText: "A clock-change bug" }).click();
-    await expect(more).toBeVisible();
+    await expect(page.getByText("Most early error was a clock-change bug")).toBeVisible();
   } finally {
     await page.context().close();
   }
 });
 
-test("on paper everything is open, and no note speaks of an arrow or a touch", async ({ page }) => {
+test("on paper everything is there, and no note speaks of a touch", async ({ page }) => {
   await page.setViewportSize({ width: 794, height: 1123 });
   await page.goto(HOW);
   await slider(page).focus();
   await page.keyboard.press("End");
   await expect(said(page)).toBeVisible();
-  // A shut fold is measured, because in Safari's engine Playwright calls all that is in one hidden, whatever the stylesheet says.
-  const tall = () => page.locator(".front-story").evaluate((e) => Math.round(e.getBoundingClientRect().height));
-  const fold = (open: boolean) => page.locator(".front-story details").evaluateAll((all, open) => all.forEach((d) => ((d as HTMLDetailsElement).open = open)), open);
-  const heights: Record<string, number[]> = {};
-  for (const media of ["screen", "print"] as const) {
-    await page.emulateMedia({ media, reducedMotion: "reduce" });
-    heights[media] = [];
-    for (const open of [true, false]) {
-      await fold(open);
-      heights[media].push(await tall());
-    }
-  }
-  expect(heights.screen![1]!, JSON.stringify(heights)).toBeLessThan(heights.screen![0]! - 60);
-  expect(heights.print![1]!, JSON.stringify(heights)).toBe(heights.print![0]!);
+  await page.emulateMedia({ media: "print", reducedMotion: "reduce" });
   for (const words of ["Matched demand to weather records", "Fitted a heat-loss term", "The Christmas fortnight was hardest: the calendar mattered more than the weather.", "Could modelling that delay beat a calendar-only forecast?"]) expect(await page.locator(".front-story").getByText(words, { exact: true }).evaluate((e) => e.getBoundingClientRect().height), words).toBeGreaterThan(8);
   await expect(said(page)).toBeHidden();
-  expect((await page.locator(".front-note").allInnerTexts()).map((t) => t.trim())).toEqual(["The question it set out to answer.", "What they did, in order.", MARKS, "What they’d do next, and the skills they used."]);
+  expect((await page.locator(".front-note").allInnerTexts()).map((t) => t.trim())).toEqual(["The question it set out to answer.", "What they did, in order.", MARKS]);
 });

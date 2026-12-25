@@ -13,7 +13,7 @@ const section = <K extends "findings" | "reflection">(kind: K) => doc.sections.f
 export const WINTER_ENDS = ["October", "March"] as const;
 
 /**
- * The turn's words come from the project's reflection, which opens under them. Its place, after the last step, is the approved
+ * The turn's words come from the project's reflection, which stands under them. Its place, after the last step, is the approved
  * drawing's. The project itself holds no turn, so the pages that are live today keep the steps they have.
  */
 const TURN = "A clock-change bug";
@@ -21,7 +21,7 @@ const TURN = "A clock-change bug";
 export const POWER = {
   /** The question it set out to answer. */
   title: doc.title,
-  /** Why it matters: the first sentence, with the rest at a press. */
+  /** Why it matters. */
   why: doc.gap,
   ...storyOf(draftTurn(doc.flow, TURN), { axis: WINTER_ENDS, reflection: section("reflection").text }),
   /** What else was found. */
