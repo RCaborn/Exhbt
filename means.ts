@@ -1,4 +1,5 @@
 import type { Form } from "./forms/types";
+import type { Graph } from "./draw/scene";
 import { isMonth, wordsOf } from "./alike";
 import { layout, rowsOf, type Checked } from "./draw";
 import { fill } from "./draw/text";
@@ -137,9 +138,15 @@ export function means(g: Checked, a: Around = {}): Fault[] {
 }
 
 /** A form of forms/ answers for its own marks, under the title that stands on it. What every picture owes the finding is asked here: that it is about the same thing, by the file's own words and not by those the answer put on it. */
+/** Every word on the picture of a form: what it counts, its names and headings, its rows, and what its numbers are of ("proof stress"). `not`: words that are the answer's own. */
+const onIt = (f: Form, q: Graph, names: Record<string, string>, not: (s: string) => boolean = () => false) => { const t = f.table(q); return content([f.count(q, false), ...[...Object.values(names), ...t.heads].filter((s) => !not(s)), ...t.rows.slice(0, 60).flat(), ...f.facts(q).map((v) => v.says)].join(" ")); };
+/** Whether a picture the answer didn't name shows what its title says: a number of the picture's own stands in the title, or most of what the title is about can be read off it. */
+export function bears(g: Checked, title: string): boolean {
+  const f = formOf(g.recipe.form); if (!f) return false; const shown = onIt(f, read(g), g.recipe.names), about = content(title), n = about.filter((w) => shown.some((x) => same(x, w))).length; return n >= Math.max(1, about.length * (/\{F\d+\}/.test(g.recipe.title) ? 0.25 : 0.6));
+}
 function ofForm(f: Form, g: Checked, a: Around): Fault[] {
   const q = read(g), now = fill(g.recipe.title, g.recipe), out = f.means(q, { ...a, title: now }); if (out.length || !a.title) return out; const theirs = (s: string) => !!a.measure && a.measure.startsWith(s);
-  const t = f.table(q), shown = content([f.count(q, false), ...[...Object.values(g.recipe.names), ...t.heads].filter((s) => !theirs(s)), ...t.rows.slice(0, 60).flat(), /* What its numbers are of, in the form's own words and the file's: "proof stress". */ ...f.facts(q).map((v) => v.says)].join(" ")), about = content(`${a.title} ${a.finding ?? ""}`); return about.length > 1 && !about.some((w) => shown.some((x) => same(x, w))) ? [{ rule: "M5", what: `the finding is about ${about.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`, ask: askFor(a.title) }] : [];
+  const shown = onIt(f, q, g.recipe.names, theirs), about = content(`${a.title} ${a.finding ?? ""}`); return about.length > 1 && !about.some((w) => shown.some((x) => same(x, w))) ? [{ rule: "M5", what: `the finding is about ${about.slice(0, 3).map((w) => w.w).join(", ")}, and nothing on the picture has any of its words`, ask: askFor(a.title) }] : [];
 }
 
 /* ---------------- what the marks mean, for the second look ---------------- */

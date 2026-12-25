@@ -114,6 +114,8 @@ export class Ties {
   tie(words: string): Bound {
     const loose: string[] = []; let out = "", from = 0, of: number | undefined, whole: string | undefined;
     const done: [number, number][] = [], parts = portions(words).flatMap((q) => {
+      // "Half had failed by day 540": the half is what the day is of, and no share the picture could give.
+      if (this.vouched.some((v) => ` ${v.says.toLowerCase()} `.includes(` ${q.text.toLowerCase().replace(/^\S+ (?=half)/, "")} `))) return [];
       const f = this.vouched.flatMap((v, k) => { const s = shareOf(v); return s !== null && q.holds(s) ? [{ v, k, n: this.near(words, q.at, q.end, v.says) }] : []; }).sort((a, b) => b.n - a.n || a.k - b.k)[0]; if (f && f.n > 0) { done.push([q.at, q.end]); return [{ ...q, f: f.v }]; }
       if (/^\sof\b/.test(words.slice(q.end)) && this.vouched.some((v) => shareOf(v) !== null) && !written(this.text).some((w) => w.unit === "%" && q.holds(Math.abs(w.v)))) { loose.push(q.text); done.push([q.at, q.end]); } return [];
     }), said = (to: number) => { while (parts.length && parts[0]!.at <= to) { const q = parts.shift()!, had = this.facts.find((x) => x.key === q.f.key && x.text === q.text), id = had?.id ?? `F${this.facts.length + 1}`; if (!had) this.facts.push({ id, kind: "value", table: this.table, cols: [], value: q.f.value, text: q.text, from: "all", key: q.f.key }); out += `${words.slice(from, q.at)}{${id}}`; from = q.end; } };
