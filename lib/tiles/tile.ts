@@ -2,12 +2,12 @@ import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
 import { attributionOf, filledFlow, words, type ExhbtDoc, type SectionOf } from "../exhbt/blocks";
 import { asChart, isProtected, type Chart } from "../exhbt/charts";
 import { flowShown, shownSections } from "../exhbt/formats";
-import { headlineFor } from "../exhbt/headline";
 import { storyOf } from "../exhbt/story";
 import { sketchOf } from "../graph-recipe";
 import type { HomeProject } from "../portfolio-home";
 import type { TileWork } from "./fit";
 import type { TileShows } from "./hang";
+import { ACROSS } from "./lay";
 
 /**
  * A project as a tile prints it (decision 0050): its number, its result, its line and its steps, and what it has to
@@ -18,29 +18,34 @@ export function tileOf(project: HomeProject, doc: ExhbtDoc): TileProject {
   const on = shownSections(doc).map(({ s }) => s);
   const graph = on.find((s): s is SectionOf<"graph"> => s.kind === "graph");
   const quote = quoteOf(on);
-  const headline = headlineFor({ headline: doc.headline, sections: on });
   const story = flowShown(doc) ? storyOf(filledFlow(doc.flow)) : null;
   const drawn = project.figure.kind === "image" ? project.figure : null;
   const recipe = graph?.recipe && !isProtected(graph.chart) ? graph.recipe : null;
   const sketch = graph && sketchOf(graph);
 
   const work: TileWork = {
-    number: headline?.value.trim() ?? "",
-    label: headline?.label.trim() ?? "",
+    // The number the person typed, and never one worked out from their graph: "+29%" is ours, and "17 of 40 to 22 of 40" is theirs.
+    number: doc.headline?.value.trim() ?? "",
+    label: doc.headline?.value.trim() ? doc.headline.label.trim() : "",
     result: doc.result?.trim() ?? "",
+    // Only in a story is the last box what was found. In an older project it can be any step.
+    found: doc.story ? (story?.finding?.lead.trim() ?? "") : "",
     title: project.title,
     line: doc.line?.trim() ?? "",
     steps: story?.steps.map((s) => s.lead).filter(Boolean) ?? [],
     ...(quote ? { quote } : {}),
     ...(graph && !recipe ? { bars: rowsOf(graph.chart) } : {}),
   };
+  // What the work found tells a stranger more than a line somebody said of it, which can need its story told.
+  const tells = Boolean(work.result || work.found) && work.steps.length >= ACROSS;
   const has: TileShows[] = [
     // The page's own key figure first: an exhibition's picture stands before its graph.
     ...(drawn && project.imageUrl ? (["picture"] as const) : []),
     ...(graph ? (["graph"] as const) : []),
     ...(work.number ? (["number"] as const) : []),
-    ...(quote ? (["quote"] as const) : []),
+    ...(quote && !tells ? (["quote"] as const) : []),
     "words",
+    ...(quote && tells ? (["quote"] as const) : []),
   ];
   return {
     project,

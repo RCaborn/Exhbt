@@ -1,7 +1,7 @@
 Status: accepted
 Date: 16 Nov 2026
 Amends: 0012 (where the looks are picked, a new default look), 0014 (where the customiser lives, what it arranges)
-Amended by: 0018 (the look's variables are one set shared with the exhbt page; graphs take the look's shades); 0031 (the step builder gives way to the page itself, edited where it sits, when the switch is on); 0042 ("Suggest an intro" offers three short lines framed for the job or industry they want); 0045 ("An address is a paid feature" no longer holds for a first link on Free while the start's switch is `quiet` or `on`)
+Amended by: 0018 (the look's variables are one set shared with the exhbt page; graphs take the look's shades); 0031 (the step builder gives way to the page itself, edited where it sits, when the switch is on); 0042 ("Suggest an intro" offers three short lines framed for the job or industry they want); 0045 ("An address is a paid feature" no longer holds for a first address on Free, which is reserved and opens nothing, while the start's switch is `quiet` or `on`)
 
 # One guided portfolio builder, and a page that reads as the person's own
 
@@ -67,7 +67,7 @@ At their own address, an owner with nothing live (no exhbt published, every exhb
 
 ## An address is a paid feature
 
-Rory and Alex, 16 Nov: Free accounts can't claim a username. `canClaimUsername` in `lib/plan-rules.ts` reads `publicPortfolio` from `lib/entitlements.ts`; the claim action and the live availability check both refuse, and the Publish step shows the upgrade offer instead of the form. A username someone already has stays theirs after a downgrade, and they can't change it until they're on a paid plan again.
+Rory and Alex, 16 Nov: Free accounts can't claim a username. `canClaimUsername` in `lib/plan-rules.ts` reads `publicPortfolio` from `lib/entitlements.ts`; the claim action and the live availability check both refuse, and the Publish step shows the upgrade offer instead of the form. A username someone already has stays theirs after a downgrade, and they can't change it until they're on a paid plan again. Since 23 Dec 2026 somebody on Free can reserve a first address while the start is open. Opening it is still the paid feature (0045).
 
 ## Small consistency fixes
 

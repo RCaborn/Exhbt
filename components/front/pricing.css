@@ -101,6 +101,12 @@
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
+  }
+  /*
+   * Both pictures move only under a pointer or the keyboard. Held at all times, the same line made the pages slide into
+   * place by themselves now and then as Pricing opened: a script had asked for a size before the styles had arrived.
+   */
+  :is(.front-cover-in:focus + .front-cover, .front-cover:hover) {
     transition: translate var(--duration-medium) var(--ease-entrance);
   }
   .front-cover svg {
@@ -127,6 +133,8 @@
     position: absolute;
     inset: var(--shot-top) 21% auto;
     z-index: 3;
+  }
+  .front-fan:is(:hover, :focus-within) .front-mini {
     transition: translate var(--duration-medium) var(--ease-entrance), rotate var(--duration-medium) var(--ease-entrance);
   }
   /* The one after the page at the front lies to its right, and the one after that to its left. */
@@ -278,8 +286,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .front-cover,
-    .front-fan .front-mini {
+    :is(.front-cover-in:focus + .front-cover, .front-cover:hover),
+    .front-fan:is(:hover, :focus-within) .front-mini {
       transition: none;
     }
   }

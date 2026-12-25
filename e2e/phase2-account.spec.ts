@@ -5,6 +5,7 @@ import { portfolioHost } from "../lib/hosts";
 import { canClaimUsername } from "../lib/plan-rules";
 import { portfolioHref } from "../lib/portfolio-links";
 import { PROFILE_LIMITS } from "../lib/portfolio-profile";
+import { asItWas } from "./as-it-was";
 import { waitForStepBuilder } from "./helpers";
 
 // The address and the profile, now in the portfolio builder (decision 0016): the username claim
@@ -61,8 +62,8 @@ test.describe("Address and profile", () => {
       await page.getByRole("textbox", { name: "Username" }).fill("");
       await expect(status(page)).toHaveText("");
       await page.getByRole("textbox", { name: "Username" }).fill(name);
-      await expect(status(page), name).toHaveText("That name is reserved. Try another.");
-      expect(await (await page.request.get(`/api/username/check?name=${name}`)).json(), name).toEqual({ ok: false, reason: "That name is reserved. Try another." });
+      await expect(status(page), name).toHaveText("That name isn’t available. Try another.");
+      expect(await (await page.request.get(`/api/username/check?name=${name}`)).json(), name).toEqual({ ok: false, reason: "That name isn’t available. Try another." });
     }
     await page.getByRole("textbox", { name: "Username" }).fill("two--hyphens");
     await expect(status(page)).toHaveText("Use single hyphens only.");
@@ -72,10 +73,10 @@ test.describe("Address and profile", () => {
     // The server refuses them too.
     for (const [name, reason] of [
       ["no", /Use 3 to 30 lower-case letters/],
-      ["admin", /reserved/],
-      ["amara", /reserved/],
-      ["exhbt-support", /reserved/],
-      ["hmrc", /reserved/],
+      ["admin", /isn’t available/],
+      ["amara", /isn’t available/],
+      ["exhbt-support", /isn’t available/],
+      ["hmrc", /isn’t available/],
       ["two--hyphens", /single hyphens/],
       [taken, /taken/],
     ] as const) {
@@ -133,7 +134,8 @@ test.describe("Address and profile", () => {
     await expect(page.getByRole("link", { name: /linkedin\.com\/in\/sam-taylor/ })).toHaveAttribute("href", "https://www.linkedin.com/in/sam-taylor");
   });
 
-  test("a free account can't claim an address; one it already has stays", async ({ page }) => {
+  test("a free account can't claim an address; one it already has is reserved", async ({ page }) => {
+    await asItWas(page);
     expect(ENTITLEMENTS.free.publicPortfolio).toBe(false);
     expect(canClaimUsername("free")).toMatchObject({ ok: false, upgradeTo: "premium" });
     expect(canClaimUsername("premium").ok).toBe(true);
@@ -151,8 +153,24 @@ test.describe("Address and profile", () => {
     await claim(page, kept);
     await expect(page.getByRole("button", { name: "Change username" })).toBeVisible();
     await page.goto("/dev/plan?plan=free&next=%2Fportfolio%3Fstep%3Dpublish");
-    await expect(page.getByText(`Your address is ${portfolioHost(kept)}. It stays yours.`)).toBeVisible();
+    await expect(page.getByText(`${portfolioHost(kept)} is reserved for you. Nobody else can take it, and nothing opens at it until you’re on ${PLAN_NAMES.premium}.`)).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+    // Account says what a visitor sees there until then, and nobody with an address is asked to choose one.
+    await page.goto("/account");
+    await expect(page.locator("[data-kept-address]")).toHaveText(`It’s reserved for you. Visitors see “not found” there until you’re on ${PLAN_NAMES.premium} with a project published.`);
+    // The address is there to read, and not to press or to send.
+    await expect(page.getByRole("region", { name: "Your exhbt’s address" })).toContainText(portfolioHost(kept));
+    await expect(page.getByRole("link", { name: portfolioHost(kept) })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Copy link" })).toHaveCount(0);
+    await expect(page.getByText(`Someone else can then take the address ${portfolioHost(kept)}.`)).toBeVisible();
+    await page.goto("/account/billing");
+    await expect(page.getByText("Your address is reserved for you. Choose a plan below to publish your page there.")).toBeVisible();
+    await page.goto("/dev/plan?plan=premium&next=%2Faccount%2Fbilling%3Fstatus%3Dsuccess");
+    await expect(page.getByRole("status").filter({ hasText: `You're on ${PLAN_NAMES.premium}. Next: publish your projects.` })).toBeVisible();
+    await page.goto("/account");
+    await expect(page.getByRole("link", { name: portfolioHost(kept) })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+    await expect(page.locator("[data-kept-address]")).toHaveCount(0);
   });
 
   test("the availability check needs a signed-in user", async ({ request }) => {
@@ -164,6 +182,7 @@ test.describe("Address and profile", () => {
     await signIn(page, `${unique("a11y")}@example.com`);
     await claim(page, unique("a11y"));
     await expect(page.getByRole("button", { name: "Change username" })).toBeVisible();
+    await expect(page).toHaveTitle(/./); // sent a moment after the page itself
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
   });

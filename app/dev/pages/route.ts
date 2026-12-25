@@ -7,8 +7,9 @@ export const dynamic = "force-dynamic";
 /**
  * Development only: stands in for the runtime variables EXHBT_STORY, EXHBT_TILES and EXHBT_GRAPHS, for this browser alone,
  * as /dev/themes does for the themes'.
- *   /dev/pages?set=story.tiles   any of story, tiles and graphs, joined by full stops: on for everyone, as far as this browser is told
- *   /dev/pages?set=off           as the variables say
+ *   /dev/pages?set=story.tiles   any of story, tiles and graphs, joined by full stops: those on for everyone, as far as this
+ *                                browser is told, and the rest off
+ *   /dev/pages?set=off           all three off
  * It sends the browser to /portfolio. Disabled with Supabase or in production.
  */
 export async function GET(req: NextRequest) {

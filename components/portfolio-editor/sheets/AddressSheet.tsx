@@ -17,7 +17,7 @@ import { Sheet } from "../ui/Sheet";
 
 /*
  * The address sheet (decision 0031, "Address, share, hide from search"; `open("address")`, the bar's
- * "Claim your address" or "Share"). On a plan that can claim: the step builder's own UsernameForm, as it
+ * "Claim your address", "Share", or "Your address" on Free). On a plan that can claim: the step builder's own UsernameForm, as it
  * is (its live check, its hourly limit, its 30-day redirect; never autosaved), then the address with
  * Copy link, Change and "Hide from search", then what is still to do before the page is online. Where
  * the plan cannot claim, which plan gives an address, its reason and the upgrade, or while payments
@@ -36,10 +36,15 @@ const FREE = freeFinish({ portfolioHref: "/portfolio" });
 export const ADDRESS_WORDS = {
   title: "Your address",
   claim: `Your address is the link to your exhbt, like ${portfolioHost("name")}. You send it with applications and put it on your CV.`,
+  // On Free the first one is reserved, and nothing opens at it (lib/link-rules.ts, decision 0045).
+  claimReserved: `Choose your address, like ${portfolioHost("name")}. We reserve it for you, so nobody else can take it, and nothing opens at it until you’re on ${FREE.plan}.`,
+  once: (plan: string) => `On ${plan} you can’t change it later.`,
   share: "The link to your exhbt. Send it with applications and put it on your CV.",
   // Then the plan's reason, and the upgrade, or while payments aren't open that they aren't (UsernameForm's UpgradePrompt).
   blocked: (plan: string) =>
     `On ${plan} your exhbt is a preview only you can see. ${FREE.plan} gives you your address, like ${FREE.exampleHost}, and lets you publish projects to it, so employers can see them.`,
+  // The same to somebody whose address is reserved for them (decision 0045). The form names it.
+  kept: (plan: string) => `On ${plan} your exhbt is a preview only you can see. ${FREE.plan} puts it online at your address, so employers can see your projects.`,
   notFound: "Your address shows “not found” until you publish a project.",
 };
 
@@ -60,13 +65,14 @@ function AddressBody(): ReactNode {
   const { username, addressBlocked, viewHref, plan } = data.builder;
   const hide = usePortfolioState((s) => s.profile.hideFromSearch ?? false);
   const live = useListedLive();
+  const drafts = data.visitor.newestDraft !== null;
   const [changing, setChanging] = useState(false);
 
   if (addressBlocked) {
     return (
       <div className="pe-sheet-body" data-address="blocked">
         <Text type="body" className="pe-sheet-lead">
-          {ADDRESS_WORDS.blocked(plan.name)}
+          {username ? ADDRESS_WORDS.kept(plan.name) : ADDRESS_WORDS.blocked(plan.name)}
         </Text>
         <UsernameForm current={username} blocked={addressBlocked} />
       </div>
@@ -77,7 +83,8 @@ function AddressBody(): ReactNode {
     return (
       <div className="pe-sheet-body" data-address="claim">
         <Text type="body" className="pe-sheet-lead">
-          {ADDRESS_WORDS.claim}
+          {plan.isPublic ? ADDRESS_WORDS.claim : ADDRESS_WORDS.claimReserved}
+          {!plan.isPublic && ` ${ADDRESS_WORDS.once(plan.name)}`}
         </Text>
         <UsernameForm current={null} />
         <Checklist />
@@ -102,7 +109,7 @@ function AddressBody(): ReactNode {
             portfolioHost(username)
           )}
         </Heading>
-        {live === 0 && <Banner status="info" title={ADDRESS_WORDS.notFound} description="Add a project and publish it, and your exhbt is online." />}
+        {live === 0 && <Banner status="info" title={ADDRESS_WORDS.notFound} description={drafts ? "Publish one and your exhbt is online." : "Add a project and publish it, and your exhbt is online."} />}
         <span className="pe-bar-end">
           {viewHref && <CopyAddress href={viewHref} />}
           <Button size="sm" aria-expanded={changing} aria-controls="pe-address-change" onClick={() => setChanging((c) => !c)}>
@@ -150,13 +157,14 @@ function CopyAddress({ href }: { href: string }): ReactNode {
 
 /** What is still to do before visitors can see the page, as the step builder's Publish step lists it. */
 function Checklist(): ReactNode {
-  const { username, plan } = usePortfolioData().builder;
+  const { visitor, builder } = usePortfolioData();
+  const { username, plan } = builder;
   const live = useListedLive();
   const online = Boolean(username) && plan.isPublic && live > 0;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const checks = [
     { done: Boolean(username), text: username ? `Your address is ${portfolioHost(username)}` : "Choose your address" },
-    { done: live > 0, text: live > 0 ? `${plural(live, "project is", "projects are")} on your exhbt` : "Add a project and publish it" },
+    { done: live > 0, text: live > 0 ? `${plural(live, "project is", "projects are")} on your exhbt` : visitor.newestDraft ? "Publish a project" : "Add a project and publish it" },
     { done: plan.isPublic, text: plan.isPublic ? "Your plan puts your exhbt online" : "Your exhbt goes public on a paid plan" },
   ];
   return (

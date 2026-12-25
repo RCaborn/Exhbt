@@ -7,6 +7,7 @@ import { INTRO_WORDS, REASON_WORDS } from "../lib/jobs/limits";
 import { mockRank, sharedSkills, tidyMatch, type MatchCandidate } from "../lib/jobs/rank";
 import { jobLinkSlug, slugTaken, takenSlugs, JOB_LINK_SLUG_MAX, type SlugSource } from "../lib/slugs";
 import type { ExhbtRecord, JobLink, JobLinkPick } from "../lib/store";
+import { asItWas } from "./as-it-was";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -21,6 +22,12 @@ const DESCRIPTION =
 /** Seeded order (lib/exhbt/sample.ts, via /dev/portfolio): GP reminders first, library footfall second. */
 const GP = "Cutting missed GP appointments by changing when reminders are sent";
 const FOOTFALL = "Forecasting weekly footfall for a city-centre library";
+
+/** What axe finds once the page has its title, which Next sends a moment after the page itself. */
+async function axe(page: Page) {
+  await expect(page).toHaveTitle(/./);
+  return new AxeBuilder({ page }).withTags(WCAG).analyze();
+}
 
 test.describe("job link slugs", () => {
   test("clean: lower case, hyphens, at most 40 characters, numbered when taken", () => {
@@ -253,9 +260,10 @@ const picks = (page: Page) => page.getByRole("list", { name: "Picks, in order" }
 
 test.describe("job link pages", () => {
   test("Max: paste a description, check the picks, reorder, edit the intro, switch the address, turn off and on, delete", async ({ page }) => {
+    await asItWas(page);
     test.slow(); // one long scenario; each page compiles on first visit in the dev server
     await signInAs(page, "jlmax", "max");
-    let { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    let { violations } = await axe(page);
     expect(violations.map((v) => `list ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 
     await openNewForm(page);
@@ -276,9 +284,9 @@ test.describe("job link pages", () => {
     await expect(picks(page).nth(1)).toContainText(GP);
     await expect(page.getByTestId("job-link-address")).toHaveText(/^jlmax\.exhbt\.co\.uk\/acme-[a-z0-9]{4}$/);
     // The owner is told how the employer sees each reason, and that a reason can't be reworded (audit H16).
-    await expect(page.getByText("labelled as written automatically by Exhbt. You can't reword a reason; if one is wrong, remove that pick.")).toBeVisible();
+    await expect(page.getByText("In the order the employer sees them. Employers see each reason under its project, labelled as written automatically by Exhbt. You can't reword a reason; if one is wrong, remove that pick.")).toBeVisible();
 
-    ({ violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze());
+    ({ violations } = await axe(page));
     expect(violations.map((v) => `edit ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 
     // Reorder.
@@ -346,9 +354,14 @@ test.describe("job link pages", () => {
     await expect(page.getByTestId("upgrade-prompt")).toContainText("Links for each job come with Max.");
     await expect(page.getByRole("link", { name: /^Upgrade to Max/ })).toHaveAttribute("href", "/account/billing");
     await expect(page.getByRole("link", { name: "New job link" })).toHaveCount(0);
-    await page.goto("/job-links/new");
-    await expect(page.getByTestId("upgrade-prompt")).toContainText("Links for each job come with Max.");
-    await expect(page.getByLabel("Company", { exact: true })).toHaveCount(0);
+    // What the page the employer opens will print: the advert's own words on a page of tiles, our reason before them.
+    for (const [set, says] of [["tiles", "and the words in it that each one answers. You reorder them"], ["off", "each with a reason. You reorder them"]] as const) {
+      await page.request.get(`/dev/pages?set=${set}`, { maxRedirects: 0 });
+      await page.goto("/job-links/new");
+      await expect(page.getByTestId("upgrade-prompt")).toContainText("Links for each job come with Max.");
+      await expect(page.getByRole("main")).toContainText(`of your projects that fit it best, ${says}`);
+      await expect(page.getByLabel("Company", { exact: true })).toHaveCount(0);
+    }
   });
 
   test("a link that gives only a few lines asks for a paste; a readable one is shown to check", async ({ page }) => {
@@ -397,6 +410,7 @@ async function makeLink(page: Page, company: string, role: string, style: "suffi
 
 test.describe("the public job page", () => {
   test("name.localhost/<slug> shows the job heading, intro and picks in order; ?for= gives the way back; it is noindex; off is a 404", async ({ page, baseURL }) => {
+    await asItWas(page);
     await signInAs(page, "jlpub", "max");
     const editor = await makeLink(page, "Acme", "Graduate Data Analyst", "clean");
     await expect(page.getByTestId("job-link-address")).toHaveText("jlpub.exhbt.co.uk/acme");
@@ -425,7 +439,7 @@ test.describe("the public job page", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(page).toHaveTitle("For Acme · Amara Okafor");
     await expect(page.locator("[data-exhbt-page]")).toHaveCount(0);
-    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    const { violations } = await axe(page);
     expect(violations.map((v) => `public ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 
     // Opening a pick keeps the way back to the job page.
@@ -463,6 +477,7 @@ test.describe("the public job page", () => {
   });
 
   test("a job link and an exhbt never share a slug, and an unknown slug is a 404", async ({ page, baseURL }) => {
+    await asItWas(page);
     await signInAs(page, "jlslug", "max");
     // A company named like one of the person's exhbts: the link takes the next free address.
     await makeLink(page, "Library footfall", "Analyst", "clean");
@@ -476,6 +491,7 @@ test.describe("the public job page", () => {
   });
 
   test("a downgrade takes the public page down", async ({ page, baseURL }) => {
+    await asItWas(page);
     await signInAs(page, "jldown", "max");
     await makeLink(page, "Acme", "Analyst", "clean");
     const origin = on(baseURL, "jldown");
@@ -483,6 +499,17 @@ test.describe("the public job page", () => {
     // Same person, now on Premium: the link is still stored, but the plan no longer includes job links.
     await page.goto("/dev/plan?plan=premium&next=/job-links");
     expect((await page.goto(`${origin}/acme`))?.status()).toBe(404);
+    // Neither the list nor the link's own page calls it live.
+    await page.goto("/portfolio#job-links");
+    const list = page.getByRole("list", { name: /Your job links/ });
+    await expect(list).toContainText("Not open");
+    await expect(list).toContainText("Employers get “not found” on your plan.");
+    await expect(list.getByText("Live", { exact: true })).toHaveCount(0);
+    await list.getByRole("link", { name: "Edit Acme · Analyst" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Acme · Analyst" })).toBeVisible();
+    await expect(page.getByText("Not open", { exact: true })).toBeVisible();
+    await expect(page.getByText("Employers get “not found” on your plan.")).toBeVisible();
+    await expect(page.getByText("Live", { exact: true })).toHaveCount(0);
     await page.goto("/dev/plan?plan=max&next=/job-links");
     expect((await page.goto(`${origin}/acme`))?.status()).toBe(200);
   });

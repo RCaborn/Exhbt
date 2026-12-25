@@ -12,10 +12,11 @@
  *   npm run measure:ai -- --only draft,roadmap
  *   npm run measure:ai -- --dry        # no API calls: each request's cap and size
  *
- * Every form but --dry calls the real API and is paid for: 102 calls, about 17 US cents, for the
- * whole run. Nothing runs this script automatically: no push, pull request, deploy or schedule. It
- * is run by hand (.github/workflows/ai-shapes.yml, or here), with the owner's say-so, the cost
- * stated first (decision 0029).
+ * Every form but --dry calls the real API and is paid for: 102 calls, about 26 US cents, for the
+ * whole run (24 Dec 2026), and a penny or two for one or two features with --only. Nothing runs
+ * this script automatically: no push, pull request, deploy or schedule. It is run by hand
+ * (.github/workflows/ai-shapes.yml, or here), with the owner's say-so, the cost stated first
+ * (decision 0029).
  *
  * Inputs: the draft eval's fixtures (evals/exhbt-draft/fixtures) read the way the browser reads
  * them; page thumbnails of those PDFs (evals/ai-room/pages, made like the browser's: 768 px long
@@ -39,7 +40,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod/v4";
 import { AIFailure, structuredCall, type AIFeature } from "@/lib/ai/call";
 import { draftRequest, materialText, MAX_MATERIAL_CHARS, type DraftInput } from "@/lib/ai/exhbt-draft";
-import { DraftSchema, repairDraft } from "@/lib/ai/draft-answer";
+import { draftSchema, repairDraft } from "@/lib/ai/draft-answer";
 import { rewriteRequest, SCHEMAS } from "@/lib/ai/exhbt-rewrite";
 import { AnswerSchema, figurePickRequest, repairAnswer, type PageImage } from "@/lib/ai/figure-pick";
 import { graphRequest } from "@/lib/ai/graph-plan";
@@ -360,11 +361,13 @@ const structured = (feature: AIFeature, schema: z.ZodType<unknown>, repair?: (ra
 async function cases(): Promise<Case[]> {
   const f01 = await fixtureInput("01-econ-dissertation");
   const heavyText = await heaviestMaterial();
-  const heavyDraft: DraftInput = { text: heavyText };
+  // As the site asks: seven layouts, with a story (decision 0053).
+  const typicalDraft: DraftInput = { ...f01, layouts: "seven", story: true };
+  const heavyDraft: DraftInput = { text: heavyText, layouts: "seven", story: true };
   const tRoad = roadmapFor(typicalJob, false);
   const hRoad = roadmapFor(heavyJob, true);
   const keeping = (r: Roadmap) => [project("Linking pupil and campus data", r.gaps[0]!.skill), project("A briefing on campus distance", r.gaps[1]?.skill ?? r.gaps[0]!.skill)];
-  const draft = structured("exhbt_draft", DraftSchema, repairDraft);
+  const draft = structured("exhbt_draft", draftSchema("seven", { story: true }), (raw) => repairDraft(raw, "seven", { story: true }));
   const ideas = structured("project_ideas", IdeasSchema, (raw) => repairIdeas(raw, PLAN_SIZE));
   const swap = structured("project_swap", SwapSchema, repairSwap);
   const graph = await graphMaterial([inFile("07-results-only.csv"), inFile("07-results-only.notes.txt")]);
@@ -372,8 +375,8 @@ async function cases(): Promise<Case[]> {
   const plan = structured("graph", PlanSchema as z.ZodType<unknown>);
   const look = structured("graph", LookSchema as z.ZodType<unknown>);
   const out: Case[] = [
-    { feature: "draft (control)", size: "typical", request: () => draftRequest(f01), read: draft },
-    { feature: "draft (control)", size: "heavy", request: () => draftRequest(heavyDraft), read: draft },
+    { feature: "draft", size: "typical", request: () => draftRequest(typicalDraft), read: draft },
+    { feature: "draft", size: "heavy", request: () => draftRequest(heavyDraft), read: draft },
     { feature: "roadmap", size: "typical", request: () => roadmapRequest(typicalRoadmapInput, typicalJob), read: structured("roadmap", RoadmapModelSchema, repairRoadmap) },
     { feature: "roadmap", size: "heavy", request: () => roadmapRequest(heavyRoadmapInput, heavyJob), read: structured("roadmap", RoadmapModelSchema, repairRoadmap) },
     { feature: "project ideas", size: "typical", request: () => ideasRequest({ input: typicalRoadmapInput, roadmap: tRoad, attempt: 1 }), read: ideas },

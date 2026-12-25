@@ -117,7 +117,7 @@ test.describe("A roadmap idea, signed out, at page: the one-press way in (lib/ro
     // ?at= taken out once acted on.
     await page.waitForURL(/\/portfolio\?at=[0-9a-f-]{36}$/, { waitUntil: "commit" });
     await waitReady(page);
-    await expect(page.locator(`${READY} [data-section="featured"]`)).toContainText(title.slice(0, 40));
+    await expect(page.locator(`${READY} [data-section="work"]`)).toContainText(title.slice(0, 40));
     await expect.poll(() => new URL(page.url()).search).toBe("");
   });
 });

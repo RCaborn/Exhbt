@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import Stripe from "stripe";
 import { BILLING_PERIODS, PRICES, REFERRAL_CREDIT, REFERRAL_CREDIT_PENCE } from "../lib/entitlements";
+import { asItWas } from "./as-it-was";
 
 // Yearly prices, and referrals (decision 0020). Referrals are off in production; playwright.config.ts
 // turns them on here with EXHBT_REFERRALS_TEST, which also records the Stripe credit instead of sending it.
@@ -98,6 +99,7 @@ async function post(request: APIRequestContext, payload: string) {
 
 test.describe("Plan prices", () => {
   test("the pricing page, home page and terms give each plan its own period", async ({ page }) => {
+    await asItWas(page);
     expect(BILLING_PERIODS.premium).toBe("year");
     expect(BILLING_PERIODS.max).toBe("month");
     await page.goto("/pricing");

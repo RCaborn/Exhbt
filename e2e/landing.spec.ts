@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test } from "@playwright/test";
+import { asItWas } from "./as-it-was";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const PIXEL_7 = (({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }) => ({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }))(devices["Pixel 7"]);
@@ -40,6 +41,7 @@ test.describe("Landing: header and footer", () => {
 
 test.describe("Landing: pages", () => {
   test("what is an exhbt is the anatomy, without the address or a start button", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/what-is-an-exhbt");
     await expect(page.getByRole("heading", { level: 1, name: "What is an exhbt?" })).toBeVisible();
     // At 1440 the opening line is the larger one, as on Home (globals.css, .display-hero).
@@ -63,6 +65,7 @@ test.describe("Landing: pages", () => {
   });
 
   test("home passes axe, and says what's coming soon", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("website of your own");
     await expect(page.getByText("Coming soon", { exact: true }).first()).toBeVisible();
@@ -87,6 +90,7 @@ test.describe("Landing: phone", () => {
   });
 
   test("the menu has the two pages, and no build button", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/");
     const header = page.getByRole("banner");
     // The Menu button works once the page has hydrated (it has never opened without scripts); wait for that.

@@ -24,6 +24,8 @@ export function Bars({ of, plain, theme, silent, className = "" }: { of: Example
     // Dots say where, not how much, so the scale leaves room at both ends for the numbers beside them.
     const low = Math.min(...all), high = Math.max(...all), room = (high - low) * 0.4;
     const at = (v: number) => `${(((v - low + room) / (high - low + 2 * room)) * 100).toFixed(1)}%`;
+    // How far from its dot a number reaches, in the row's own type: the line under it stops there.
+    const reach = (v: number) => (plain ? "0px" : `${(0.95 + fmtValue(v, chart.unit).length / 2).toFixed(2)}em`);
     return (
       <div {...box}>
         {!plain && (
@@ -36,7 +38,7 @@ export function Bars({ of, plain, theme, silent, className = "" }: { of: Example
           </>
         )}
         {chart.rows.map((r) => (
-          <div key={r.label} className="front-chart-pair" style={{ "--x": at(r.before), "--y": at(r.after) } as CSSProperties}>
+          <div key={r.label} className="front-chart-pair" style={{ "--x": at(r.before), "--y": at(r.after), "--x-reach": reach(r.before), "--y-reach": reach(r.after) } as CSSProperties}>
             {!plain && <span>{r.label}</span>}
             <i>
               <b>{!plain && fmtValue(r.before, chart.unit)}</b> <b data-on>{!plain && fmtValue(r.after, chart.unit)}</b>

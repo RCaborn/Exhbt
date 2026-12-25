@@ -52,13 +52,24 @@ test("Home says what the drawing says, in its order, and its rows lead where the
   await expect(main.getByRole("link", { name: "Universities can give it to every student." })).toHaveAttribute("href", /\/universities$/);
   const asked = ["Will the AI make things up?", "Who can see my projects?", "Is the address really mine?"];
   expect((await main.locator(".front-qs summary").allTextContents()).map((s) => s.trim())).toEqual([...asked, "What if I stop paying?"]);
+  await main.getByText("Is the address really mine?").click();
+  await expect(main.getByText("On Free it’s reserved for you, and nobody else can take it. Nothing opens at it until you’re on a paid plan.")).toBeVisible();
+  // Under the typed name, as on the ads page.
+  await expect(main.locator(".front-own-note")).toHaveText("Free to build. £9 a year puts it online.");
   await main.getByText("What if I stop paying?").click();
   await expect(main.getByText("Nothing is deleted. Your exhbt goes back to being private")).toBeVisible();
   // While nobody can pay, nobody is told about stopping.
   await page.request.get("/dev/payments?state=closed", { maxRedirects: 0 });
   await page.goto("/");
   await expect(main.getByRole("link", { name: "Free to build. See the plans." })).toBeVisible();
+  await expect(main.locator(".front-own-note")).toHaveText("Free to build.");
   await expect(main.locator(".front-qs summary")).toHaveText(asked);
+  // With the start off, somebody on Free can't reserve an address, so Home doesn't say they can.
+  await switches(page, { start: false });
+  await page.goto("/");
+  await main.getByText("Is the address really mine?").click();
+  await expect(main.getByText("You choose it once you’re on a paid plan, and nobody else can take it. It’s a name on exhbt.co.uk, so there’s nothing to set up.")).toBeVisible();
+  await expect(main.getByText(/reserved for you/)).toHaveCount(0);
 });
 
 // Rem is what a reader's own text size changes, and the page has px of its own beside it.
@@ -96,7 +107,7 @@ for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320
             }
         }
         // Words that lie over a picture, or in one, keep clear of each other and inside it.
-        const groups: [string, string][] = [[".front-dates", "li, .front-dates-year, .front-dates-gap"], [".front-winter", ".front-winter-words > span, .front-winter-days > span"], [".front-plot", ":scope > span"], [".front-pane", ".front-pane-name b:first-child, .astryx-button"], [".front-look-who", ".front-look-round, .front-look-name"], [".front-look-top", "span"], [".front-example-bar", "p, a"]];
+        const groups: [string, string][] = [[".front-dates", "li, .front-dates-year, .front-dates-gap"], [".front-chart-pair", ":scope > span, b, em"], [".front-winter", ".front-winter-words > span, .front-winter-days > span"], [".front-plot", ":scope > span"], [".front-pane", ".front-pane-name b:first-child, .astryx-button"], [".front-look-who", ".front-look-round, .front-look-name"], [".front-look-top", "span"], [".front-example-bar", "p, a"]];
         for (const [where, what] of groups)
           for (const g of document.querySelectorAll(where)) {
             const all = [...g.querySelectorAll(what)].filter((e) => e.checkVisibility()).map((e) => ({ t: e.textContent!.trim(), r: box(e) }));
@@ -246,7 +257,7 @@ test("what the line under the field says, for each kind of name", async ({ page 
     ["Alex McNeil", "alex-mcneil", "The example has this one. You pick yours next."],
     ["王小明", "your-name", "An address uses the letters a to z, numbers and hyphens."],
     ["Al", "your-name", "An address needs at least three letters or numbers."],
-    ["Admin", "your-name", "That one is kept for Exhbt itself. Try your full name."],
+    ["Admin", "your-name", "Exhbt uses that one itself. Try your full name."],
     ["   ", "your-name", ""],
   ] as const) {
     await name(page).fill(typed);

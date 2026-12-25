@@ -3,6 +3,7 @@ import type { Page, Route } from "@playwright/test";
 import { PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
+import { asItWas } from "./as-it-was";
 import { FULL, fullFixture } from "./fixtures/portfolio-pages";
 import { holdBack } from "./helpers";
 import { atRest, pressInPlace } from "./page-editor";
@@ -154,6 +155,7 @@ test.describe("The bar", () => {
   });
 
   test("at 700 Look, Undo, See as a visitor and Job links fold into the menu", async ({ page }) => {
+    await asItWas(page);
     await page.setViewportSize({ width: 700, height: 900 });
     await openEditor(page, fresh(FULL, "bar-narrow"));
     const t = toolbar(page);
@@ -194,6 +196,7 @@ test.describe("The bar", () => {
     });
 
   test("from an iPad held upright to a laptop nothing in the row is cut short, with an address or without one, and once there is something to undo", async ({ page }) => {
+    await asItWas(page);
     const fits = async (who: string) => {
       for (const width of [768, 820, 1024, 1071, 1072, 1133, 1279, 1280]) {
         await page.setViewportSize({ width, height: 1000 });
@@ -280,7 +283,8 @@ test.describe("The bar", () => {
     await expect(t.locator("button[tabindex='0']").filter({ visible: true })).toHaveCount(1);
 
     await more.click();
-    await expect(menu.getByRole("menuitem", { name: "Share", exact: true })).toHaveCount(1);
+    await expect(menu.getByRole("menuitem", { name: "Your address", exact: true })).toHaveCount(1);
+    await expect(menu.getByRole("menuitem", { name: "Share", exact: true })).toHaveCount(0);
     await menu.getByRole("menuitem", { name: "Back to editing", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(false);
 
@@ -343,6 +347,7 @@ test.describe("The bar", () => {
 
 test.describe("The Look menu", () => {
   test("each open look applies at once, is saved, and Undo names it", async ({ page }) => {
+    await asItWas(page);
     await openEditor(page, fresh(FULL, "look-open"));
     await toolbar(page).getByRole("button", { name: "Look" }).click();
     const menu = page.locator("[data-look-menu]");
@@ -602,7 +607,8 @@ test.describe("On the page", () => {
       await page.setViewportSize({ width, height: 900 });
       await page.mouse.move(0, 0);
       await expect(tool.getByRole("button", { name: "Suggest an intro" })).toBeVisible();
-      expect(await onHeadline(), `empty intro at ${width}`).toBe(false);
+      // It is placed again a moment after the words or the window have changed.
+      await expect.poll(onHeadline, { message: `empty intro at ${width}` }).toBe(false);
     }
     // With words, it is above the intro, on the headline's line, so it is seen only while the intro is pointed at or edited.
     await call(page, "setAt", "profile.bio", "I study economics at Leeds and turn public data into charts people read.");
@@ -950,7 +956,50 @@ test.describe("Suggest an intro", () => {
 });
 
 test.describe("The address sheet", () => {
+  test("on Free with an address kept for them, it says a paid plan puts the page online there, and offers no other", async ({ page }) => {
+    const f = fresh(fullFixture("x", null, "free"), "keptaddr");
+    await openEditor(page, f, { query: "?open=address" });
+    const sheet = page.locator('[data-sheet="address"]');
+    await expect(sheet.locator('[data-address="blocked"]')).toBeVisible();
+    await expect(sheet).toContainText(`On ${PLAN_NAMES.free} your exhbt is a preview only you can see. ${PLAN_NAMES.premium} puts it online at your address, so employers can see your projects.`);
+    await expect(sheet).not.toContainText("gives you your address");
+    await expect(sheet.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+  });
+
+  test("while the start is open somebody on Free claims one, and is told first that it can't be changed", async ({ page }) => {
+    await page.request.get("/dev/start?switch=on", { maxRedirects: 0 });
+    await newPerson(page, "claimonce");
+    await toolbar(page).getByRole("button", { name: "Claim your address", exact: true }).click();
+    const sheet = page.locator('[data-sheet="address"]');
+    await expect(sheet.locator('[data-address="claim"]')).toBeVisible();
+    await expect(sheet).toContainText(`We reserve it for you, so nobody else can take it, and nothing opens at it until you’re on ${PLAN_NAMES.premium}. On ${PLAN_NAMES.free} you can’t change it later.`);
+    await expect(sheet).not.toContainText("send it with applications");
+    // A plan that lets them change it doesn't say so.
+    await page.goto("/dev/plan?plan=premium&next=/portfolio?open=address");
+    await waitReady(page);
+    await expect(sheet.locator('[data-address="claim"]')).toBeVisible();
+    await expect(sheet).not.toContainText("change it later");
+    await expect(sheet).toContainText("You send it with applications");
+  });
+
+  test("with a draft and nothing published, the band, Share and the guide all point to the draft, not to another project", async ({ page }) => {
+    const f = fresh(fullFixture("x", null, "premium"), "draftfirst");
+    const { ids } = await openEditor(page, { ...f, person: { name: "Maya Clarke" }, featured: null, exhbts: [{ ...f.exhbts[0]!, draft: true }], publishedAt: undefined });
+    const band = page.locator(`${READY} [data-owner="vision"]`);
+    await expect(band).toHaveText("Finish and publish");
+    await expect(band).toHaveAttribute("href", new RegExp(`^/exhbts/${ids.queue}/edit`));
+    const strip = page.locator(`${READY} [data-first-run]`);
+    await expect(strip).toBeVisible();
+    await expect(strip.getByRole("button", { name: "Skip to your first project" })).toHaveCount(0);
+    await toolbar(page).getByRole("button", { name: "Share", exact: true }).click();
+    const sheet = page.locator('[data-sheet="address"]');
+    await expect(sheet).toContainText("Publish one and your exhbt is online.");
+    await expect(sheet.getByTestId("publish-checklist")).toContainText("Publish a project");
+    await expect(sheet.getByTestId("publish-checklist")).not.toContainText("Add a project");
+  });
+
   test("on Free it says what a paid plan gives, with the upgrade", async ({ page }) => {
+    await asItWas(page);
     await newPerson(page, "addr-free");
     await toolbar(page).getByRole("button", { name: "Claim your address" }).click();
     const sheet = page.locator('[data-sheet="address"]');
@@ -1015,6 +1064,7 @@ test.describe("The address sheet", () => {
  */
 test.describe("The green button while payments aren't open", () => {
   test("on Free with room for an exhbt it is Add an exhbt; Claim your address is in the menu, and its sheet says an address comes with Premium and that payments aren't open yet", async ({ page }) => {
+    await asItWas(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await closePayments(page);
     await newPerson(page, "closed-add");
@@ -1058,7 +1108,7 @@ test.describe("The green button while payments aren't open", () => {
     await expect(page.locator(`${READY} [data-owner="add"]`)).toHaveAttribute("data-full", "true");
     await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "visitor");
     await expect(t.getByRole("link", { name: "Add a project" })).toHaveCount(0);
-    await expect(t.getByRole("button", { name: /^(Claim your address|Share)$/ })).toHaveCount(0);
+    await expect(t.getByRole("button", { name: /^(Claim your address|Your address|Share)$/ })).toHaveCount(0);
     // One See as a visitor in the row: the green one, not the plain one beside it as well.
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toHaveCount(1);
     await expect(page.getByTestId("see-as-visitor")).toHaveCount(0);
@@ -1071,9 +1121,10 @@ test.describe("The green button while payments aren't open", () => {
     await expect.poll(() => page.evaluate(() => window.__portfolioEditor!.ui().visitor)).toBe(false);
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toBeVisible();
 
-    // The address is in the menu. This person was seeded with one (e2e/portfolio-editor.ts, seed), so it is Share there.
+    // The address is in the menu. This person was seeded with one (e2e/portfolio-editor.ts, seed), and on Free it is reserved, so it is Your address there and not Share.
     await t.getByRole("button", { name: "More", exact: true }).click();
-    await expect(page.getByRole("menuitem", { name: "Share", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Your address", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Share", exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");
 
     // At 700 the rest of the row folds into the menu, but See as a visitor stays the green button, and is not in the menu too.
@@ -1081,11 +1132,12 @@ test.describe("The green button while payments aren't open", () => {
     await expect(t.getByRole("button", { name: "See as a visitor", exact: true })).toBeVisible();
     await t.getByRole("button", { name: "More", exact: true }).click();
     const menu = page.getByRole("menu");
-    for (const name of ["Undo", "Look", "Job links", "Share", "Team projects"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    for (const name of ["Undo", "Look", "Job links", "Your address", "Team projects"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: /See as a visitor|Back to editing/ })).toHaveCount(0);
   });
 
   test("where an address can be had it stays Claim your address: on Free while payments are open, and on Premium while they aren't", async ({ page }) => {
+    await asItWas(page);
     // Free, payments open (the test server's own settings): an address can be paid for, so the green button offers it, with its price.
     await newPerson(page, "open-claim");
     await expect(bar(page).locator("[data-bar-primary]")).toHaveAttribute("data-bar-primary", "address");
@@ -1134,6 +1186,17 @@ test.describe("Job links and Team", () => {
     await expect(menu.locator('[data-job-links="upgrade"]')).toBeVisible();
     await expect(menu.getByTestId("upgrade-prompt")).toBeVisible();
     await expect(menu.getByRole("link", { name: "New job link" })).toHaveCount(0);
+  });
+
+  test("once Max is left its links are Off in the column, and nothing there is wider than it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const f = fresh({ ...fullFixture("x", null, "premium"), jobLinks: [{ slug: "northfield-analyst", company: "Northfield Foods", roleTitle: "Graduate Operations Analyst", picks: [{ exhbt: "queue", reason: "A timed trial." }] }] }, "jl-left");
+    await openEditor(page, f);
+    const column = page.locator(`${READY} .pe-rail`);
+    await expect(column).toContainText("Northfield Foods · Graduate Operations Analyst");
+    await expect(column.locator(".pe-joblink-state")).toHaveText("Off");
+    await expect(column.getByTestId("upgrade-prompt").getByRole("link", { name: /^Upgrade to / })).toBeVisible();
+    expect(await column.evaluate((c) => [c, ...c.querySelectorAll("a, p, span, li")].filter((e) => e.getBoundingClientRect().right > c.getBoundingClientRect().right + 0.5 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map((e) => (e.textContent ?? "").slice(0, 40)))).toEqual([]);
   });
 
   test("?open= opens each part once the page is up, and leaves the address", async ({ page }) => {

@@ -419,7 +419,7 @@ export function startReducer(s: StartState, a: StartAction): StartState {
     case "link": {
       const link = tidyLink(a.link);
       if (!a.typed && s.linkTyped) return s;
-      return build({ link: s.build.link === "yours" ? "yours" : "todo" }, { link, linkTyped: s.linkTyped || !!a.typed, noLink: false });
+      return build({ link: s.build.link === "yours" ? "yours" : "todo" }, { link, linkTyped: s.linkTyped || !!a.typed, noLink: !a.typed && s.noLink });
     }
     case "link-said":
       return a.link === s.link ? { ...s, linkSaid: { link: a.link, said: a.said } } : s;

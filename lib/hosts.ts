@@ -75,9 +75,11 @@ export const PROTECTED_USERNAMES = new Set([
 /** The shape profiles.username allows (same regex as the database check). */
 export const USERNAME_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 
-const RESERVED = "That name is reserved. Try another.";
-/** All that somebody on Free is told of a name they can't have while the start is open (decision 0045), whoever has it. */
-export const NOT_FREE = "That name isn’t free. Try another.";
+/**
+ * A name nobody can have: ours, or another organisation's. And all that somebody on Free is told of any name they can't
+ * have while the start is open (decision 0045), whoever has it. "Reserved" is said only of a person's own address.
+ */
+export const NOT_FREE = "That name isn’t available. Try another.";
 
 /**
  * Why a username can't be used, or null when it can (taken-ness is checked in the store): its shape and
@@ -87,7 +89,7 @@ export const NOT_FREE = "That name isn’t free. Try another.";
 export function usernameProblem(name: string): string | null {
   if (!USERNAME_RE.test(name)) return "Use 3 to 30 lower-case letters, numbers or hyphens, starting and ending with a letter or number.";
   if (name.includes("--")) return "Use single hyphens only.";
-  if (RESERVED_USERNAMES.has(name)) return RESERVED;
+  if (RESERVED_USERNAMES.has(name)) return NOT_FREE;
   return null;
 }
 
@@ -99,10 +101,10 @@ export function usernameProblem(name: string): string | null {
  */
 export function usernameClaimProblem(name: string): string | null {
   const claimOnly = CLAIM_RESERVED_USERNAMES.has(name) || name.includes("exhbt") || PROTECTED_USERNAMES.has(name);
-  return usernameProblem(name) ?? (claimOnly ? RESERVED : null);
+  return usernameProblem(name) ?? (claimOnly ? NOT_FREE : null);
 }
 /** Whether a name has the right shape and is one we keep back. */
-export const isKeptBack = (name: string): boolean => usernameClaimProblem(name) === RESERVED;
+export const isKeptBack = (name: string): boolean => usernameClaimProblem(name) === NOT_FREE;
 
 export type HostKind =
   | { kind: "marketing" }
@@ -189,7 +191,8 @@ export function appRootRedirectUrl(
 /**
  * For a link pressed in the browser: the address on our other host that the redirects above would send it to, or null
  * when this host has the page and Next can open it in place (components/site/SiteLink.tsx). It asks the redirects
- * themselves, so the two can't disagree. `here` is window.location.
+ * themselves, so the two can't disagree. `here` is window.location. The start's page counts whatever its switch says, which
+ * a browser can't know: www never has it, and nothing links to it until it is open.
  */
 export function otherHostUrl(here: { href: string; origin: string; hostname: string }, href: string): string | null {
   let to: URL;
@@ -200,7 +203,7 @@ export function otherHostUrl(here: { href: string; origin: string; hostname: str
   }
   if (to.origin !== here.origin) return null;
   const rest = `${to.search}${to.hash}`;
-  return toolRedirectUrl(here.hostname, to.pathname, rest, true) ?? appRootRedirectUrl(here.hostname, to.pathname, rest, true);
+  return toolRedirectUrl(here.hostname, to.pathname, rest, true, true) ?? appRootRedirectUrl(here.hostname, to.pathname, rest, true);
 }
 
 /**
@@ -233,4 +236,18 @@ export function parseHost(rawHost: string | null | undefined): HostKind {
   if (sub === "app") return { kind: "app" };
   if (sub.includes(".") || usernameProblem(sub)) return { kind: "unknown" };
   return { kind: "portfolio", username: sub };
+}
+
+/**
+ * Whether an address is on a person's own page: name.exhbt.co.uk, or /p/<name> where names have no address of their own
+ * (tests and development). A browser tells the next site no more than the address's front, which is enough for the first.
+ */
+export function isPersonsPage(address: string | null | undefined): boolean {
+  if (!address) return false;
+  try {
+    const url = new URL(address);
+    return parseHost(url.host).kind === "portfolio" || url.pathname.startsWith("/p/");
+  } catch {
+    return false;
+  }
 }

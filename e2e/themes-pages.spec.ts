@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { NEW_THEMES, themeById } from "../lib/every-theme";
 import { FONTS, type FontKey, type PortfolioTheme } from "../lib/portfolio-themes";
 import { NOT_A_LOOK } from "../lib/plan-rules";
+import { asItWas } from "./as-it-was";
 import { startBlank } from "./add-exhbt";
 
 /*
@@ -95,6 +96,7 @@ test.describe("The switch, in the app", () => {
   });
 
   test("the plan's line about looks loses its colours with the switch on, on pricing, home and for universities", async ({ page }) => {
+    await asItWas(page);
     for (const path of ["/pricing", "/", "/universities"]) {
       await set(page, "off");
       await page.goto(path);

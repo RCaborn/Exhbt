@@ -1,4 +1,5 @@
 import { EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "@/lib/entitlements";
+import { JOB_LINK_CLOSED } from "@/lib/link-rules";
 
 /*
  * Every word the job links' pages draw in the editor, in one place: the rail and its picker, the link across
@@ -15,6 +16,8 @@ export const J = {
   rail: "Your exhbt and job links",
   portfolio: "Your exhbt",
   portfolioWhat: "What every visitor sees",
+  /** On a plan with no public page. */
+  portfolioWhatPrivate: "Only you can see it",
   heading: "Job links",
   what: "A version of your exhbt for one job, at a link of its own.",
   live: "Live",
@@ -24,7 +27,7 @@ export const J = {
   left: (left: number, limit: number) => `${left} of ${limit} live links left`,
   publishFirst: "Publish a project first: a job link shows your live projects.",
   pick: "Choose a page",
-  showing: (name: string) => `This is the page for ${name}, as the employer sees it.`,
+  showing: (name: string) => `This is the page for ${name}, as the employer would see it.`,
   back: "Back to your exhbt.",
 
   /* ---------- The link across the top of a job's page ---------- */
@@ -39,7 +42,7 @@ export const J = {
   claim: "Claim your address",
   offWhy: {
     off: "Turned off: employers get “not found”.",
-    plan: "Employers get “not found” on your plan.",
+    plan: JOB_LINK_CLOSED,
     empty: "Employers get “not found” until one of its projects is live.",
     unsent: "Copy link turns it on.",
   },

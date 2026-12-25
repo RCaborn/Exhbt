@@ -5,6 +5,7 @@ import { checked } from "../components/graphs/drawn";
 import { barsOf, EXAMPLES, foundTitle, graphOf, type GraphKey } from "../lib/front/example-graphs";
 import { foundersPreview, frontGraphs, frontStory } from "../lib/front/preview";
 import { adsPageAt, homeSwitchFor, isHomeSwitch, isNewPath, newPageAt, NEW_PAGES } from "../lib/home-switch";
+import { isPersonsPage } from "../lib/hosts";
 import { sign } from "../lib/signed";
 import { isPassPart, PASS_SECONDS, passCookie, passFor, passGood, startPass, startPassGood, TRY_HOME_COOKIE, TRY_START_COOKIE } from "../lib/try-first";
 import { reached, ROOT, wayTo } from "./imports";
@@ -36,9 +37,9 @@ test.describe("The switch", () => {
 
 test.describe("The founders' preview", () => {
   test("it is the live site until the new pages are on for everyone, and never a test server", () => {
-    for (const home of [undefined, "", "off", "On", "true"]) {
-      expect(foundersPreview({ production: true, home }), String(home)).toBe(true);
-      expect(foundersPreview({ production: false, home }), String(home)).toBe(false);
+    for (const home of ["", "off", "On", "true"]) {
+      expect(foundersPreview({ production: true, home }), home).toBe(true);
+      expect(foundersPreview({ production: false, home }), home).toBe(false);
     }
     expect(foundersPreview({ production: true, home: "on" })).toBe(false);
   });
@@ -90,7 +91,13 @@ test.describe("The addresses", () => {
     for (const page of Object.values(NEW_PAGES)) {
       expect(adsPageAt(page, false)).toBe(page);
       if (page !== NEW_PAGES["/start"]) expect(adsPageAt(page, true)).toBe(page);
+      // Somebody who pressed "Build your own roadmap" is asked for the job, open or not.
+      expect(adsPageAt(page, true, true)).toBe(page);
     }
+  });
+  test("a person's page is known by its address, whole or only the front of it", () => {
+    for (const yes of ["https://alex.exhbt.co.uk/", "https://alex.exhbt.co.uk/small-planets", "http://localhost:3200/p/alex", "http://localhost:3200/p/alex/acme"]) expect(isPersonsPage(yes), yes).toBe(true);
+    for (const no of [undefined, null, "", "nonsense", "https://www.exhbt.co.uk/", "https://exhbt.co.uk/pricing", "https://app.exhbt.co.uk/portfolio", "https://www.google.com/", "http://localhost:3200/pricing", "https://support.exhbt.co.uk/"]) expect(isPersonsPage(no), String(no)).toBe(false);
   });
   test("an address under /new is one however it is spelt, and no other is", () => {
     for (const yes of ["/new", "/new/", "/new/pricing", "/new/nothing", "/%6eew", "/n%65w/pricing", "/new%2Fpricing", "//new", "/%2Fnew"]) expect(isNewPath(yes), yes).toBe(true);

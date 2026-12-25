@@ -25,6 +25,17 @@
     // from www to app.exhbt.co.uk (lib/hosts.ts). The hostname is already on this Worker.
     // Cookies are host-only, so the first deploy with this on signs everyone out once.
     "EXHBT_TOOL_HOST": "1",
+    // On for everyone since 24 Dec 2026 (Rory: "Push those 7 live for all"): the start (decision 0045), the eight themes
+    // (0047), a folder of projects (0048), projects as stories (0053), tiles with a page for each job (0050, 0049), and the
+    // new Home and public pages (0051). EXHBT_GRAPHS isn't here, so the new graphs are off for everyone but an admin trying
+    // them (0046, 0054). To switch one off in a hurry, set it to off in the Worker's dashboard: that holds until the next
+    // deploy from main, which sets it back to this value. e2e/live-switches.spec.ts pins this list.
+    "EXHBT_START": "on",
+    "EXHBT_THEMES": "on",
+    "EXHBT_FOLDER": "on",
+    "EXHBT_STORY": "on",
+    "EXHBT_TILES": "on",
+    "EXHBT_HOME": "on",
     // Stripe price ids for Premium and Max (not secret). Test mode, Dec 2026.
     // Amounts and intervals live in lib/entitlements.ts. Keys stay Worker secrets.
     "STRIPE_PRICE_PREMIUM": "price_1UlT4uC2xhMb0SNGd8uxfIWe",

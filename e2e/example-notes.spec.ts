@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { demoExhbts, demoNotes } from "../lib/exhbt";
 import { portfolioHost } from "../lib/hosts";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
+import { asItWas } from "./as-it-was";
 import { signInAs } from "./editor";
 import { freshName } from "./page-editor";
 
@@ -92,6 +93,7 @@ test("the notes the demo passes are the words Alex approved", () => {
 });
 
 test("Home: a note beside both sets of ticks, in every look, and on every picture of the example", async ({ page }) => {
+  await asItWas(page);
   await page.goto("/");
   await expectTickNotes(page, [EXHBT, HOME]);
   await expectPlainSidebar(page, { button: true });
@@ -115,6 +117,7 @@ test("Home: a note beside both sets of ticks, in every look, and on every pictur
 });
 
 test("the example portfolio and each of its exhbts", async ({ page }) => {
+  await asItWas(page);
   await page.goto("/demo");
   await expectTickNotes(page, [HOME]);
   await expectNotes(page, ["Example exhbt. Alex McNeil and the physics degree are real. Everything else is made up to show what an employer sees. The address is only an example."]);
@@ -128,6 +131,7 @@ test("the example portfolio and each of its exhbts", async ({ page }) => {
 });
 
 test("the guide, What is an exhbt and the universities page", async ({ page }) => {
+  await asItWas(page);
   await page.goto("/how-to-read-an-exhbt");
   await expectTickNotes(page, [EXHBT]);
   await expectPlainSidebar(page, { button: false });
@@ -185,6 +189,7 @@ test.describe("on a phone", () => {
   test.use({ viewport: { width: 412, height: 915 } });
 
   test("no press leaves Home's cropped window showing the ticks without their note", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/");
     await expect(page.locator(".example-mark[data-placed]")).toBeAttached();
     const pills = page.getByRole("group", { name: "Point to a part" });
@@ -203,6 +208,7 @@ test.describe("on a phone", () => {
   });
 
   test("after a press, a phone turned or a window narrowed leaves no ticks in Home's window without their note", async ({ page }) => {
+    await asItWas(page);
     // Each once left all three ticks at the window's top under a cut note: "What you found" pressed at the first size,
     // then the second size with no press.
     const changes: [from: { width: number; height: number }, to: { width: number; height: number }][] = [

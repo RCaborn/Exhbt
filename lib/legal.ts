@@ -3,20 +3,19 @@
  * print them and the sitemap reads them as `lastmod`. Change the date when the wording changes.
  */
 export const LEGAL_UPDATED = {
-  privacy: "2026-12-23",
+  privacy: "2026-12-24",
   terms: "2026-12-23",
-  cookies: "2026-12-23",
+  cookies: "2026-12-24",
 } as const;
 
 export type LegalKey = keyof typeof LEGAL_UPDATED;
 
 /**
- * The day the start's own lines joined two of the pages. They show only while /build is open to everyone (decision 0045),
- * and the page then prints the later of its two dates. On the day EXHBT_START is first turned on, set these to that day.
- * The folder import's lines (decision 0048) are on the privacy page alone: on the day EXHBT_FOLDER is first set to quiet or
- * on, set `privacy` to that day, here and above.
+ * The day the start's own lines joined two of the pages: the day it opened to everyone (decision 0045). They show only while
+ * it is open, and the page then prints the later of its two dates. The folder import's lines (decision 0048) joined the
+ * privacy page the same day.
  */
-const START_LINES: Partial<Record<LegalKey, string>> = { privacy: "2026-12-23", cookies: "2026-12-23" };
+const START_LINES: Partial<Record<LegalKey, string>> = { privacy: "2026-12-24", cookies: "2026-12-24" };
 
 /**
  * Days a buyer has to change their mind about a plan and get back everything they paid: from the first payment for a

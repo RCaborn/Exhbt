@@ -168,7 +168,7 @@ export async function emailStartLink(address: unknown, buildId: unknown): Promis
   const refused = await emailLimits(email.data);
   if (refused) return { ok: false, error: refused.error };
   try {
-    return { ok: true, ...(await sendMagicLink(email.data, await backWithPass(buildId))) };
+    return { ok: true, ...(await sendMagicLink(email.data, await backWithPass(buildId), { start: true })) };
   } catch (e) {
     console.error("the start's sign-in email failed", (e as Error).message);
     return { ok: false, error: "We couldn’t send the email just now. Your answers are safe in this browser. Try again in a minute." };

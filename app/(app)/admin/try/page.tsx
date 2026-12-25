@@ -104,8 +104,8 @@ export default async function AdminTryPage() {
     }),
   );
   return (
-    <Page title="Try what’s next" lead={parts.every((p) => p.everyone) ? undefined : "Only you see these, in this browser."}>
-      {parts.map(({ part, name, line, stays, href, away, link, everyone, on }) => (
+    <Page title="Try what’s next" lead={parts.every((p) => p.everyone) ? undefined : parts.some((p) => p.everyone) ? "Only you see a part you turn on here, in this browser." : "Only you see these, in this browser."}>
+      {[...parts.filter((p) => !p.everyone), ...parts.filter((p) => p.everyone)].map(({ part, name, line, stays, href, away, link, everyone, on }) => (
         <PageSection key={part} id={`try-${part}`} title={name} lead={everyone ? line : `${line} ${stays}`}>
           {on && <p className="mb-3 font-semibold">{everyone ? "On for everyone" : "On in this browser"}</p>}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">

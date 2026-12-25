@@ -1,6 +1,6 @@
-Status: proposed. Built behind a switch that is off. Turning it on is Rory and Alex's decision.
+Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". What was still open then is at the end.
 Date: 23 Dec 2026
-Amends, while the switch isn't off: 0016 (its "An address is a paid feature": Free keeps one link) and 0031 (where a new account with nowhere to go lands). Uses the names in 0044.
+Amends, while the switch isn't off: 0016 (its "An address is a paid feature": Free reserves one address) and 0031 (where a new account with nowhere to go lands). Uses the names in 0044.
 
 # The start: build your exhbt, then make an account
 
@@ -10,17 +10,31 @@ It is one page, `/build`, for anyone, signed in or not.
 
 ## The switch has three places
 
-`EXHBT_START` is a runtime variable on the Worker, never in `wrangler.jsonc`, whose variables every deploy resets. The rule is `lib/start-switch.ts`.
+`EXHBT_START` is a runtime variable on the Worker. On live it is `on`, from `vars` in `wrangler.jsonc`. The rule is `lib/start-switch.ts`.
 
 - **Not set, or anything but the two words below.** `/build` and `/api/build/*` answer 404. No page, rule or legal line changes. An admin can still open it in their own browser for a day (0054).
-- **`quiet`.** `/build` works for anyone who has the address, and nothing links to it. The privacy and cookie pages say what it keeps, within a minute of the switch being turned. Free keeps one link.
-- **`on`.** The same, and the ways in lead there: Home's button, the roadmap's two buttons for someone with no project, and a new account with nowhere else to go. They also need the one-page editor to be everyone's (0031), because that is where the start ends.
+- **`quiet`.** `/build` works for anyone who has the address, and nothing links to it. The privacy and cookie pages say what it keeps, within a minute of the switch being turned. Free reserves one address. Home and Pricing stay as they were.
+- **`on`.** The same, and the ways in lead there: Home's button, the roadmap's two buttons for someone with no project, and a new account with nowhere else to go. Home and Pricing say that Free reserves an address. They also need the one-page editor to be everyone's (0031), because that is where the start ends.
 
 `/api/health` reports it as `start`; `?only=start` answers at once.
 
-## Free keeps one link
+## On Free an address is reserved
 
-Decision 0016 made an address a paid feature. In the start a person chooses their link before they know what a plan is, so refusing it there would end the start on a bill. While the switch is `quiet` or `on`, someone on Free with no link can claim one. They can't change it until they are on a paid plan, and no page shows at it until they put their exhbt online, which is still paid. The rule is `canClaimLink` in `lib/link-rules.ts`, a file of its own, so `lib/plan-rules.ts` (which visitors' pages are built from) doesn't change.
+On Free an address is reserved for that person. Nobody else can take it, and nothing opens at it for anybody, its owner included, until they are on Premium or Max and have a project published. (On live. Locally and in previews the owner still sees a preview at `/p/<name>`, decision 0016.)
+
+Rory, 24 Dec 2026: "free has link reservation... not live link! Thats definite!"
+
+Added 24 Dec 2026, after every door and every screen was read against that:
+
+- A stranger was already shut out everywhere. The screens were wrong. Somebody on Free no longer meets "Share", "Copy link", "Live" or "View my exhbt" for an address that doesn't open. They read "reserved for you".
+- "Reserved" is said only of a person's own address. A name nobody can have "isn't available".
+- The sentence and the rule live in `lib/link-rules.ts`. `e2e/reserved-links.spec.ts` holds the screens and what a stranger gets, and `e2e/reserved-rules.spec.ts` the rest.
+- A subscription that Stripe has cancelled is never changed by a message that arrives late, so an address can't open again by accident. Buying again makes a new subscription.
+- Three things wait for a founder: the database rule "published exhbts are public", the look of the "not found" page at a reserved address with the old address's redirect, and a sentence each in the terms and the privacy page.
+
+Why Free can have one at all:
+
+Decision 0016 made an address a paid feature. In the start a person chooses their link before they know what a plan is, so refusing it there would end the start on a bill. While the switch is `quiet` or `on`, someone on Free with no link can claim one. They can't change it until they are on a paid plan, and no page shows at it until they are on Premium or Max and have a project published, which is still paid. The rule is `canClaimLink` in `lib/link-rules.ts`, a file of its own, so `lib/plan-rules.ts` (which visitors' pages are built from) doesn't change.
 
 The check and the write are one step in the database (`claimFirstUsername`), so two tabs that ask for two names end with one.
 
@@ -38,9 +52,9 @@ A room of students on one Wi-Fi is one connection. The fourth person in a semina
 
 `POST /api/build/link` answers "not-free" for a name somebody has, one we keep back and one that can't be a link. The names go in the body, so they are in no address and no log. What we keep is a count.
 
-The claim itself and `/api/username/check` say the same sentence to someone on Free about a name somebody has and a name we keep back ("That name isn't free. Try another."), while the start is open. Refused names are counted by person, ten an hour, with no name in the count. Someone on a paid plan is still told which it is, and so is everyone while the switch is off.
+The claim itself and `/api/username/check` say the same sentence to someone on Free about a name somebody has and a name we keep back ("That name isn't available. Try another."), while the start is open. Refused names are counted by person, ten an hour, with no name in the count. Someone on a paid plan is still told which it is, and so is everyone while the switch is off.
 
-A name somebody claimed on Free can still be told from one nobody has, because it isn't free. That can't be hidden from a person choosing one.
+A name somebody claimed on Free can still be told from one nobody has, because it isn't available. That can't be hidden from a person choosing one.
 
 ## One draft, however often it is asked for
 
@@ -82,6 +96,8 @@ Once an account has written the copy, the copy says so. Another account signing 
 ## A browser that keeps nothing
 
 Safari can refuse to keep a file as a file, so its bytes are kept with its name. When a browser keeps neither, the start keeps no part of the answers either: a copy that has lost its file is worse than none. The screens say to leave the tab open, Google isn't offered because it leaves the page, and the first tab carries on by itself once the emailed link has been opened in another.
+
+A browser is asked twice, two seconds apart, before that is believed, and nothing is taken out as the page is left. Safari stops reading a file the moment its page begins to leave, and that was once taken for a browser that keeps nothing: 6 of 540 visits left at that moment lost every answer, and none of 540 since. A file that wasn't kept in time is named on the page, to be added again.
 
 ## The link and the account
 
@@ -129,11 +145,11 @@ When themes for new accounts arrive, the draft route calls `startPageOnNew(userI
 - `e2e/start-server.spec.ts`: a script asking for every name, one person with many accounts, two tabs, two people racing for one link, somebody else's `buildId`, and a state answer with no email in it.
 - `e2e/start-save.spec.ts`: a brand-new account reads its studies back, and nothing already on an account is written over.
 
-These run on the in-memory store. The Supabase half of `claimFirstUsername`, `latestEventWith` and `recentEventTimes` has not been run against a database.
+These run on the in-memory store. On 23 Dec 2026 the whole start was also walked twice on an empty database of its own, by the emailed link, and nothing went wrong.
 
-## Before it is on
+## Still open when it went on
 
-- Rory and Alex say yes to Free keeping one link.
-- Rory reads the new privacy and cookie lines. The two dates beside them in `lib/legal.ts` change to the day the switch first moves.
+- Free reserving one address has Rory's yes (23 and 24 Dec; the words are above). Alex hasn't been asked yet.
+- Nobody but the people who wrote them has read the new privacy and cookie lines. Their date in `lib/legal.ts` is the day the switch moved.
 - Rory and Alex say whether a link is held for a while when its account is deleted. Today anyone can take it at once, and somebody may have sent it to an employer. Holding it needs a database change.
-- Someone runs the whole start on the preview site, with Google and with the emailed link.
+- Nobody has been through the start with a real Google account.

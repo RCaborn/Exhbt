@@ -57,7 +57,7 @@ const project = { id: "p", title: "T", format: "case-study" as const, found: 9, 
 test("the build says only what has happened", () => {
   expect(said(at({}))).toEqual(["Read 14 pages, 6,240 words"]);
   expect(said(at({ link: "alexmcneil" }))).toEqual(["Read 14 pages, 6,240 words"]);
-  expect(said(at({ link: "alexmcneil" }, { link: "yours" }))[1]).toBe("alexmcneil.exhbt.co.uk is yours");
+  expect(said(at({ link: "alexmcneil" }, { link: "yours" }))[1]).toBe("alexmcneil.exhbt.co.uk is reserved for you");
   const wrote = at({}, { project });
   expect(said(wrote)).toEqual(["Read 14 pages, 6,240 words", "Wrote your project", "Checked 9 numbers. All 9 are in the file"]);
   expect(said(at({}, { project: { ...project, flagged: 2 } }))[2]).toBe("Checked 9 numbers. 2 need your eye");
@@ -79,7 +79,7 @@ test("a file, a link or a scan that failed is a line of its own, and the rest go
 
 test("what is happening now, and how it changes when the draft takes long", () => {
   expect(nowOf(at({}), 0)).toBe("Storing your file");
-  expect(nowOf(at({ link: "alex" }), 0)).toBe("Keeping your link");
+  expect(nowOf(at({ link: "alex" }), 0)).toBe("Reserving your link");
   const out = at({}, { sentAt: 1 });
   expect([0, 20_000, 45_000, 120_000].map((ms) => nowOf(out, ms))).toEqual(["Writing up your project", "Still writing. Longer files take longer.", "Still going. Keep this page open.", "This is taking much longer than it should."]);
   expect(nowOf(at({}, { project, figure: "todo" }), 0)).toBe("Choosing a graph from your file");

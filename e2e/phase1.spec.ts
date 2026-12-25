@@ -4,10 +4,12 @@ import { ROADMAP_INPUT_MAX } from "../lib/ai/schemas";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
 import { chosenNext } from "../lib/roadmap/chosen";
+import { asItWas } from "./as-it-was";
 import { buildRoadmap, CV_WITH_CONTACT, expectStep, SAMPLE_CV, uniqueEmail, unlockProjects, waitForBuilder, waitForResult, withoutFinish } from "./helpers";
 
 test.describe("Phase 1: from the home page to a roadmap", () => {
   test("the home hero goes to building an exhbt, by way of Create an account", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/");
     await page.getByRole("button", { name: "Build your exhbt" }).click();
     await page.waitForURL(/\/login\/new\?next=/);
@@ -25,6 +27,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
   });
 
   test("home: search-first hero, one real exhbt further down, no tiles", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/");
     await expect(page.getByText("No card")).toHaveCount(0);
     await expect(page.getByText(/A CV says .analytical.\. An exhbt/)).toHaveCount(0);
@@ -46,6 +49,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
   });
 
   test("home: an example skills chart, labelled as an example, with its data in a table", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/");
     const section = page.locator("section[aria-labelledby=gaps-example]");
     await expect(section.getByRole("heading", { level: 2 })).toBeVisible();
@@ -70,6 +74,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
   });
 
   test("demo portfolio: the real portfolio home, and a card opens the full exhbt with its flowchart", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/demo");
     await expect(page.getByText("Example exhbt.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "Alex McNeil" })).toBeVisible();
@@ -323,6 +328,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
   });
 
   test("pricing shows Free, Plus and Pro, each paid tier with its own waitlist", async ({ page }) => {
+    await asItWas(page);
     // The live site's waitlist version (Phase 2 off); in development ?preview=waitlist shows it.
     await page.goto("/pricing?preview=waitlist", { waitUntil: "networkidle" });
     for (const tier of [PLAN_NAMES.free, PLAN_NAMES.premium, PLAN_NAMES.max]) {
@@ -334,6 +340,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
   });
 
   test("a waitlist email with a mistake is marked as one, with the reason tied to the field", async ({ page }) => {
+    await asItWas(page);
     await page.goto("/pricing?preview=waitlist", { waitUntil: "networkidle" });
     const field = page.locator("#waitlist-pricing-premium");
     await expect(field).not.toHaveAttribute("aria-invalid", "true");

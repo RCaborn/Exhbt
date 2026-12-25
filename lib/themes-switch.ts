@@ -7,7 +7,7 @@ import type { ThemeSet } from "./portfolio-themes";
  * (e2e/themes-new.spec.ts). What the server says (the variable, the day, the development cookie) is read in
  * lib/themes-switch-server.ts, which is server only.
  *
- * The runtime variable EXHBT_THEMES is "on", or anything else, which is off and is what ships.
+ * The runtime variable EXHBT_THEMES is "on", or anything else, which is off. On live it is on, from wrangler.jsonc.
  *   off   every picker, page and plan line is as it was, and nobody can save a new theme.
  *   on    everyone is offered the new eight, and an account from before THEMES_FROM keeps the earlier looks beside
  *         them. A new account's page starts on the new Exhbt.
@@ -15,10 +15,10 @@ import type { ThemeSet } from "./portfolio-themes";
  */
 
 /**
- * The day the new themes start, as "2027-01-31" (from midnight, UTC). An account made on or after it is a new account.
- * Empty until the founders pick the day, and then every account is an existing one.
+ * The day the new themes started for everyone (from midnight, UTC). An account made on or after it is a new account, and is
+ * offered the new eight only. Don't move it: a later day would give accounts made since the earlier looks as well.
  */
-export const THEMES_FROM: string = "";
+export const THEMES_FROM: string = "2026-12-24";
 
 /**
  * Development only: stands in for EXHBT_THEMES and THEMES_FROM, for one browser (app/dev/themes), so each browser test

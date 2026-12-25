@@ -200,7 +200,8 @@ function JobBar({ link, shown, wall }: { link: JobPage; shown: number; wall: boo
       </div>
       <div className="pe-jobbar-end">
         {username && viewHref ? (
-          <CopyJobLink href={`${viewHref}/${link.slug}`} turnOn={byCopy ? link : null} onRefused={setRefused} />
+          // Where the plan closes the link there is nothing to copy: the line beside it says so.
+          data.jobLinks && <CopyJobLink href={`${viewHref}/${link.slug}`} turnOn={byCopy ? link : null} onRefused={setRefused} />
         ) : (
           <Button size="sm" onClick={(e) => api.open("address", e.currentTarget as HTMLElement)}>
             {J.claim}

@@ -18,6 +18,7 @@ import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN, publicStripeReason } from "@/lib
 import { getPlan } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
+import { startOpen } from "@/lib/start-switch-server";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
 import { isStripeConfigured, PAID_PLANS, paymentsOpen, type PaidPlan } from "@/lib/stripe";
 import { themesHere } from "@/lib/themes-here-server";
@@ -65,11 +66,14 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const message = stripeReason ?? (status && !(status === "unavailable" && saysClosed) ? STATUS[status] : undefined);
   const back = portfolioFirst ? { href: "/portfolio", label: "Back to your exhbt" } : { href: "/exhbts", label: "Back to your projects" };
   const other: PaidPlan = plan === "max" ? "premium" : "max";
-  // Free while anyone can pay: their own page at the address they would get. Paid and just back from Stripe: what comes next.
+  // Free while anyone can pay: a drawing of their page, at the address reserved for them or one like it. Paid and just back from Stripe: what comes next.
   const store = getStore();
   const [profile, exhbts] = plan === "free" && open ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
   const newThemes = (await themesHere()).on;
+  const reserves = await startOpen();
   const paidNow = status === "success" && (plan === "premium" || plan === "max");
+  // An address reserved on Free (decision 0045) is theirs already, so nobody is asked to choose one twice.
+  const named = profile?.username ?? (paidNow ? (await store.getPortfolioProfile(user.id)).username : null);
 
   return (
     <Page title="Billing" back={{ href: "/account", label: "Account" }}>
@@ -91,7 +95,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </div>
       )}
       {paidNow ? (
-        <Notice status="success" title={`You're on ${PLAN_NAMES[plan]}. Next: choose your address, then publish.`} />
+        <Notice status="success" title={`You're on ${PLAN_NAMES[plan]}. Next: ${named ? "publish your projects" : "choose your address, then publish"}.`} />
       ) : (
         message && <Notice status={status === "success" ? "success" : status === "error" ? "error" : "info"} title={message} />
       )}
@@ -102,7 +106,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       )}
 
       {plan === "free" && open && (
-        <PageSection id="online" title="Put your exhbt online" lead="This is your page at the address you would get. Choose a plan below to publish it.">
+        <PageSection id="online" title="Put your exhbt online" lead={named ? "Your address is reserved for you. Choose a plan below to publish your page there." : "Choose a plan below to publish your page at an address like this."}>
           <PortfolioPreview
             host={portfolioHost(profile?.username || "name")}
             name={profile?.name ?? ""}
@@ -112,7 +116,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       )}
 
       <PageSection id="current" title={<>Your plan: <span data-testid="current-plan">{PLAN_NAMES[plan]}</span></>}>
-        <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan, { newThemes })} />
+        <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan, { newThemes, reserves })} />
         {plan === "institutional" && <p className="mt-4 text-graphite">Your university&rsquo;s licence covers this, so there&rsquo;s nothing to pay.</p>}
         {/* True whether or not they've cancelled: a plan cancelled in Stripe's billing page stays live to the period's end,
             and nothing stored here says it was cancelled (audit L21). */}
@@ -166,7 +170,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                       <p className="mt-1 text-graphite">
                         <span className="font-mono text-ink">{PRICES[p]}</span> a {billingPeriod(p)}
                       </p>
-                      <FeatureList items={planFeatures(p, { newThemes })} className="mt-3 text-sm" />
+                      <FeatureList items={planFeatures(p, { newThemes, reserves })} className="mt-3 text-sm" />
                     </Card>
                   </li>
                 ))}
@@ -205,8 +209,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             </form>
           )}
           <p className="mt-6 text-sm text-graphite">
-            If you move to a smaller plan, nothing is deleted. Your exhbt shows your first projects in the order you
-            set, up to the new plan&rsquo;s limit, and the rest stay in your account to publish again if you upgrade.
+            If you move to a smaller plan, nothing is deleted. Your exhbt shows as many published projects as that plan
+            allows, in your order. On {PLAN_NAMES.free} it isn&rsquo;t public, so your address stops opening until
+            you&rsquo;re back on {PLAN_NAMES.premium} or {PLAN_NAMES.max}.
           </p>
         </PageSection>
       )}

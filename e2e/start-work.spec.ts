@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { cleanStart, newStart, startReducer, whoOf, type KeptStart, type StartAction } from "../lib/start/state";
 import { makeDocx, makePdf } from "./doc-fixtures";
-import { axe, connection, fits, go, heading, kept, open, openOn, PHONE, problem, ready, SIZES, switchOn, wall } from "./start";
+import { axe, connection, fits, go, heading, kept, KEY, open, openOn, PHONE, problem, ready, SIZES, switchOn, wall } from "./start";
 
 /**
  * Adding work on the start (decision 0045): files read on the device, the piece that hangs on their page, and every way
@@ -25,6 +25,7 @@ const pick = (page: Page, files: Parameters<ReturnType<Page["locator"]>["setInpu
 const rows = (page: Page) => page.locator(".start-file");
 const row = (page: Page, name: string) => rows(page).filter({ hasText: name });
 const piece = (page: Page) => wall(page).locator("[data-frame=main] [data-piece]");
+const later = (page: Page) => page.getByRole("button", { name: "I’ll add work later" });
 /** What a screen reader has been told, gathered as it is said. */
 const listen = (page: Page) =>
   page.evaluate(() => {
@@ -150,6 +151,8 @@ test("a file that is no use says why, in its own row, and the good one goes on",
   await expect(row(page, "Huge.pdf")).toContainText("14 MB. Free takes files up to 10 MB. Try a smaller export.");
   await go(page).click();
   await expect(problem(page)).not.toBeEmpty();
+  // Nothing here can be written up, so the way past the question is still offered.
+  await expect(later(page)).toBeVisible();
   await axe(page, "a file too big");
   await pick(page, text("Empty.txt", "   "));
   await expect(row(page, "Empty.txt")).toContainText("There are no words in this file.");
@@ -158,7 +161,18 @@ test("a file that is no use says why, in its own row, and the good one goes on",
   await pick(page, { name: "Essay.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: await makeDocx([WORDS, WORDS]) });
   await expect.poll(async () => (await kept(page))?.state.files.at(-1)?.status).toBe("ready");
   await expect(piece(page)).toHaveCount(1);
+  await expect(later(page)).toHaveCount(0);
   await go(page).click();
+  await expect(heading(page, /link/i)).toBeVisible();
+});
+
+test("with only a file that is no use, they can go on without one", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openOn(page, atWork());
+  await pick(page, { name: "notes.zip", mimeType: "application/zip", buffer: Buffer.from("PK, and nothing in it") });
+  await expect(row(page, "notes.zip")).toContainText("We can’t read this kind of file. Try a PDF, Word or PowerPoint.");
+  await fits(page, "a file of no use on the narrowest phone");
+  await later(page).click();
   await expect(heading(page, /link/i)).toBeVisible();
 });
 
@@ -286,4 +300,27 @@ test("a file whose bytes this browser has lost says so after a refresh", async (
   await expect(row(page, "Gone.pdf")).toContainText("This browser no longer has this file. Remove it and add it again.");
   await open(page);
   await expect(row(page, "Gone.pdf")).toHaveAttribute("data-status", "bad");
+});
+
+test("a browser that holds no files says so and keeps no copy, but nothing is taken out as the page is left", async ({ page }) => {
+  await page.addInitScript((key) => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException("This browser holds nothing.", "InvalidStateError");
+    };
+    // Left the moment the page says so, which is before the copy goes.
+    new MutationObserver((_, seen) => {
+      if (!document.body?.textContent?.includes("won\u2019t hold your file")) return;
+      seen.disconnect();
+      dispatchEvent(new PageTransitionEvent("pagehide"));
+      document.documentElement.dataset.left = localStorage.getItem(key) ? "kept" : "gone";
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  }, KEY);
+  await openOn(page, atWork());
+  await pick(page, pdf("Waits.pdf"));
+  await expect(row(page, "Waits.pdf")).toHaveAttribute("data-status", "ready");
+  await expect(page.getByText("Keep this tab open. This browser won\u2019t hold your file while you\u2019re away.")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-left", "kept");
+  // The page stayed after all. At the next change the copy goes, or another tab would open on answers without their file.
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect.poll(() => kept(page)).toBeNull();
 });

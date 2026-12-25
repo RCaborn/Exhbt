@@ -12,10 +12,10 @@ import "./what.css";
 
 /** Each of these is true of the code as it stands: lib/ai (the first), lib/exhbt/blocks.ts and the publish sheet (the second), who can read a draft (the third). */
 const PROMISES = [
-  "The AI is told to use only your file, and a number it can’t find there is flagged.",
-  "Change anything, then confirm it’s accurate and your own.",
+  "The AI is told to use only your file, and we flag any number not in it.",
+  "Change anything, then confirm it’s accurate and yours.",
   "Nobody else sees it until you publish.",
-  "We don’t grade your work, and we don’t yet check that it’s original.",
+  "We don’t grade your work, or check yet that it’s original.",
 ];
 
 /** The step the report's marked sentence became (Report.tsx). The line runs from one to the other. */
@@ -70,9 +70,9 @@ export function What({ told = frontStory() }: { told?: boolean }) {
 
       <section aria-labelledby="drafted" className="front-drafted">
         <h2 id="drafted" className="front-h2">
-          Drafted from your own file.
+          Drafted from your file.
         </h2>
-        <div className="front-pair">
+        <div className="front-pair" data-nosnippet="">
           <Report />
           <StoryPlace told={told} whole heading="h3" marked={LAG} />
           <div className="front-thread" aria-hidden>
@@ -98,7 +98,7 @@ export function What({ told = frontStory() }: { told?: boolean }) {
       />
       <Rows>
         <Row href="/demo">Open the example</Row>
-        <Row href="/how-to-read-an-exhbt">See what an employer can and can’t check</Row>
+        <Row href="/how-to-read-an-exhbt">What an employer can check</Row>
       </Rows>
     </div>
   );
