@@ -5,7 +5,11 @@ import { meet } from "../place";
  * one another: each line's own peak or lowest reading, where they start, or a step between. Where no place works, in a small key in the order the lines stand in.
  */
 export type At = { x: number; y: number; /** Which of the marks it is. */ i: number; /** Its step along the bottom. */ step: number };
-export type Way = { way: "ends" | "peak" | "low" | "start" | "step" | "order"; at: At[]; /** The step, where every line is named at the same one. */ step?: number };
+export type Way = {
+  way: "ends" | "peak" | "low" | "start" | "step" | "order";
+  at: At[];
+  /** The step, where every line is named at the same one. */ step?: number;
+};
 
 /** A name stands within this much of its own height. */
 const ROW = 19;
@@ -109,7 +113,9 @@ function clear(lines: readonly At[][], k: number, p: At): boolean {
       if (near > 16 && (j !== k || q.i !== p.i)) return false;
     }
   }
-  return !lines.some((l, j) => j !== k && l.filter((q, i) => l[i + 1] && meet([p.x + 4, p.y, to, p.y], [q.x, q.y, l[i + 1]!.x, l[i + 1]!.y])).length > 3);
+  return !lines.some(
+    (l, j) => j !== k && l.filter((q, i) => l[i + 1] && meet([p.x + 4, p.y, to, p.y], [q.x, q.y, l[i + 1]!.x, l[i + 1]!.y])).length > 3,
+  );
 }
 const span = (q: At, slope: number, y: number, lo: number, hi: number): number => {
   const a = q.x + (y - 3 - q.y) / slope,

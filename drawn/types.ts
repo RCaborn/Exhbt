@@ -144,10 +144,12 @@ export type Series = {
   /** The two ends of each error bar. */
   ends?: ([Pt, Pt] | null)[];
   /** The same places as fractions of the plot's own frame, from its left and its top, in the way the graph is read. */
-  own?: { at?: Pt[]; fives?: Pt[][]; ends?: ([Pt, Pt] | null)[]; arms?: [Pt, Pt][]; loose?: Pt[][] };
+  own?: { at?: Pt[]; fives?: Pt[][]; ends?: ([Pt, Pt] | null)[]; arms?: [Pt, Pt][]; loose?: Pt[][]; way?: Pt[] };
   /** Where each box's two lines end, and the loose dots beyond them. */
   arms?: [Pt, Pt][];
   loose?: Pt[][];
+  /** The way a smoothed line runs between its readings. */
+  way?: Pt[];
 };
 export type AxisSaid = {
   scale: string | null;

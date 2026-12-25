@@ -188,7 +188,8 @@ export const asked: Form = {
   },
   speak(g) {
     const all = marksOf(g).filter((m) => (shapeOf(g) === "dates" ? m.at !== null : m.v !== null)),
-      few = all.length <= 12 ? all : all.filter((m) => m.at === null || (m.row < 8 && (m.at === stepValues(g)[0] || m.at === stepValues(g).at(-1))));
+      by = stepValues(g),
+      few = all.length <= 12 ? all : all.filter((m) => m.at === null || (m.row < 8 && (m.at === by[0] || m.at === by.at(-1))));
     if (shapeOf(g) === "dates") return `${all.map((m) => `${names(g)[m.row]}: ${date(m.at!, dateShow(g.col("at")?.v ?? []))}`).join(". ")}.`;
     if (shapeOf(g) === "cloud")
       return `${number(all.length)} ${plural(one(g), 2)}, by ${low(g.name("at"))} and ${low(g.name("v"))}.${limitOf(g) ? ` ${limitSaid(g)}.` : ""}`;

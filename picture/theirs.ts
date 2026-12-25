@@ -1,10 +1,10 @@
 import type { Drawn, Part, TheirAxis, Theirs } from "../rings";
 import type { PictureAnswer } from "./ask";
-import { toValue, type Scale } from "./axes";
+import { toPixel, toValue, type Scale } from "./axes";
 import type { Whiskers } from "./boxes";
 import { heightAt, traceOf } from "./lines";
 import type { Layers } from "./ink";
-import type { Box } from "./pixels";
+import { far, type Box, type Picture, type Rgb } from "./pixels";
 import type { Reading } from "./measure";
 import { squash } from "../num";
 
@@ -14,8 +14,43 @@ import { squash } from "../num";
  */
 type Seen = { a: PictureAnswer; bottom: Scale; side: Scale; box: Box; lying: boolean };
 
+/**
+ * The plot itself. The box the marks were looked for in may reach out to a border round the whole picture: the plot goes no further than most of a step beyond
+ * its last number and its last mark, and where all bars stand up from nought it begins there.
+ */
+function plot(c: Seen, bars: boolean, marks: readonly { x: number; y: number }[]): Box {
+  const near = (s: Scale, from: number, to: number, own: readonly number[]): [number, number] => {
+      const at = s.ticks.map((t) => t.at).sort((a, b) => a - b),
+        step = Math.min(...at.slice(1).map((v, k) => v - at[k]!)),
+        all = [...at, ...own];
+      return [Math.max(from, Math.min(...all) - 0.6 * step), Math.min(to, Math.max(...all) + 0.6 * step)];
+    },
+    [l, r] = near(
+      c.bottom,
+      c.box.l,
+      c.box.r,
+      marks.map((m) => m.x),
+    ),
+    [t, b] = near(
+      c.side,
+      c.box.t,
+      c.box.b,
+      marks.map((m) => m.y),
+    ),
+    out = { l, t, r, b },
+    zero = c.side.kind === "numbers" ? toPixel(c.side, 0) : NaN;
+  if (bars && zero > t && zero < b) {
+    if (marks.every((m) => m.y <= zero + 1)) out.b = zero;
+    else if (marks.every((m) => m.y >= zero - 1)) out.t = zero;
+  }
+  return out;
+}
+
 const round = (v: number) => Math.round(v * 1e5) / 1e5;
-function shell(c: Seen, bars: boolean): Pick<Theirs, "lying" | "wide" | "along" | "up"> & { at: (px: number, py: number) => { x: number; y: number } } {
+function shell(
+  c: Seen,
+  bars: boolean,
+): Pick<Theirs, "lying" | "wide" | "along" | "up"> & { at: (px: number, py: number) => { x: number; y: number } } {
   const { bottom, side, box, lying } = c,
     w = box.r - box.l,
     h = box.b - box.t,
@@ -37,13 +72,30 @@ function shell(c: Seen, bars: boolean): Pick<Theirs, "lying" | "wide" | "along" 
 
 /** Lines, dots and bars. `real` are the sets that hold readings, by their place in the answer. */
 export function theirsOf(
-  c: Seen & { q: Layers; real: number[]; foot?: number; fitted: boolean; same: boolean },
+  own: Seen & {
+    p: Picture;
+    ground: Rgb;
+    q: Layers;
+    real: number[];
+    foot?: number;
+    fitted: boolean;
+    same: boolean;
+    ways?: Map<number, { x: number; y: number }[]>;
+  },
   readings: readonly Reading[],
   cols: Theirs["cols"],
   missing: string[],
 ): Theirs | undefined {
-  const { a, q, real } = c,
-    bars = a.kind.includes("bars") || a.kind === "histogram",
+  const bars = own.a.kind.includes("bars") || own.a.kind === "histogram",
+    c = {
+      ...own,
+      box: plot(
+        own,
+        bars,
+        readings.flatMap((r) => [r.py, r.lowAt, r.highAt].flatMap((y) => (y === undefined ? [] : [{ x: r.px, y }]))),
+      ),
+    },
+    { a, q, real } = c,
     { at, ...base } = shell(c, bars && a.kind !== "histogram"),
     hist = readings.some((r) => / to /.test(r.x)) && bars && base.along.scale !== "names",
     places: Theirs["places"] = [],
@@ -56,6 +108,20 @@ export function theirsOf(
       if (r.highAt !== undefined) put(row, "hi", r.px, r.highAt);
     }
   });
+  // Some programs rule their lines between the names, and a name is then found beside its bars. It stands under the middle of them.
+  if (base.along.names && bars) {
+    const mid = base.along.names.map((n) => {
+        const xs = readings
+          .filter((r) => squash(r.x) === n.name)
+          .map((r) => at(r.px, r.py))
+          .map((p) => (c.lying ? p.y : p.x));
+        return xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 - n.at : 0;
+      }),
+      gap = base.along.names.length > 1 ? Math.abs(base.along.names[1]!.at - base.along.names[0]!.at) : 1,
+      all = readings.length === real.length * base.along.names.length;
+    if (all && mid.every((d) => Math.abs(d) > 0.2 * gap && Math.sign(d) === Math.sign(mid[0]!)) && Math.max(...mid) - Math.min(...mid) < 0.15 * gap)
+      base.along.names.forEach((n, i) => (n.at = round(n.at + mid[i]!)));
+  }
   /* The order the sets lie in: from the axis up in a pile, from the left in a group, and otherwise as the picture's own key has them. */
   const spot = (k: number, of: (r: Reading) => number) => {
       const own = readings.filter((r) => r.set === k),
@@ -72,6 +138,7 @@ export function theirsOf(
   const sets = order.map((k) => {
     const rows = readings.flatMap((r, i) => (r.set === k ? [i] : [])),
       said = a.sets[k]!.drawn,
+      before = joins.length,
       drawn: Drawn = hist
         ? "bins"
         : a.kind === "stacked bars"
@@ -88,11 +155,23 @@ export function theirsOf(
       const runs = joined(q, k + 1);
       for (let i = 1; i < rows.length; i++) if (runs(readings[rows[i - 1]!]!, readings[rows[i]!]!)) joins.push([rows[i - 1]!, rows[i]!]);
     }
-    return { name: real.length > 1 ? squash(a.sets[k]!.name) : "", drawn, rows };
+    const way = c.ways?.get(k),
+      by = way ? Math.max(1, Math.ceil(way.length / 150)) : 1,
+      path = way
+        ?.filter((_, i) => i % by === 0 || i === way.length - 1)
+        .map((p) => at(p.x, p.y))
+        .map((p): [number, number] => [p.x, p.y]);
+    return {
+      name: real.length > 1 ? squash(a.sets[k]!.name) : "",
+      drawn,
+      rows,
+      ...(path && path.length > 2 && joins.length - before === rows.length - 1 ? { path } : {}),
+    };
   });
   const guides: NonNullable<Theirs["guides"]> = [];
   if (c.fitted) {
     const fit = fittedLine(c, readings);
+    if (fit && banded(c, fit)) missing.push("a shaded band");
     if (fit) guides.push({ pts: fit.map(([x, y]) => at(x, y)).map((p): [number, number] => [p.x, p.y]) });
     else missing.push("a fitted line");
   }
@@ -119,12 +198,34 @@ function joined(q: Layers, set: number): (a: Reading, b: Reading) => boolean {
       most = 0;
     for (let x = from; x <= to; x++) {
       const y = a.py + ((b.py - a.py) * (x - a.px)) / (b.px - a.px),
-        seen = !Number.isNaN(t.y[x - t.from] ?? NaN) || Array.from({ length: 9 }, (_, k) => Math.round(y) - 4 + k).some((Y) => Y >= 0 && Y < q.h && !!q.who[Y * q.w + x]);
+        seen =
+          !Number.isNaN(t.y[x - t.from] ?? NaN) ||
+          Array.from({ length: 9 }, (_, k) => Math.round(y) - 4 + k).some((Y) => Y >= 0 && Y < q.h && !!q.who[Y * q.w + x]);
       run = seen ? 0 : run + 1;
       most = Math.max(most, run);
     }
     return most <= Math.max(14, 0.4 * (to - from));
   };
+}
+
+/** Whether the ground on both sides of a fitted line is tinted along most of it. */
+function banded(c: { p: Picture; ground: Rgb }, fit: readonly [number, number][]): boolean {
+  let tinted = 0;
+  const [a, b] = [fit[0]!, fit.at(-1)!],
+    high = (x: number): number => {
+      const k = Math.max(
+          1,
+          fit.findIndex((p) => p[0] >= x),
+        ),
+        [p, q] = [fit[k - 1]!, fit[k]!];
+      return p[1] + ((q[1] - p[1]) * (x - p[0])) / (q[0] - p[0] || 1);
+    };
+  for (let i = 0; i < 40; i++) {
+    const x = a[0] + ((b[0] - a[0]) * (i + 0.5)) / 40,
+      y = high(x);
+    if ([-7, -6, 6, 7].every((d) => far(c.p.at(Math.round(x), Math.round(y + d)), c.ground) > 9)) tinted++;
+  }
+  return tinted > 22;
 }
 
 /** The line fitted through dots, from end to end: followed where it has an ink of its own, and otherwise the straight line of least squares, where the picture has ink all along it. */
@@ -165,8 +266,16 @@ function fittedLine(c: Seen & { q: Layers; same: boolean; real: number[] }, read
 }
 
 /** Box plots, their loose dots among them. */
-export function theirBoxes(c: Seen, boxes: readonly (Whiskers & { name: string })[]): Theirs {
-  const { at, ...base } = shell(c, true),
+export function theirBoxes(own: Seen, boxes: readonly (Whiskers & { name: string })[]): Theirs {
+  const c = {
+      ...own,
+      box: plot(
+        own,
+        false,
+        boxes.flatMap((b) => [b.low, b.high, ...b.loose.map((d) => d.y)].map((y) => ({ x: b.x, y }))),
+      ),
+    },
+    { at, ...base } = shell(c, true),
     places: Theirs["places"] = [];
   boxes.forEach((b, row) => {
     [b.low, b.q1, b.middle, b.q3, b.high].forEach((v, k) => places.push({ row, part: `b${k}` as Part, ...at(b.x, v) }));

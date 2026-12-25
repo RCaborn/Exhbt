@@ -9,7 +9,7 @@ import type { PlotData, Recipe } from "./recipe";
 import { afterNumber, measured } from "./measure";
 import { PLOT_LIMITS } from "./limits";
 import type { Theirs } from "./rings";
-import { placesOf, readingsOf, type Reading } from "./theirs";
+import { fromNought, placesOf, readingsOf, type Reading } from "./theirs";
 import { number } from "./draw/text";
 
 /**
@@ -34,9 +34,28 @@ const LINES = 12,
   DOTTED = 10;
 const decimals = (s: string): number => (/\.(\d+)$/.exec(s.trim())?.[1] ?? "").length;
 
+/** The roundest numbers that say where each mark stands to within how finely it was read: 5 for 4.99, and 2015 for 2015.01. */
+function rounded(all: readonly Reading[], fine: number | undefined): { v: number[]; dp: number } | null {
+  if (!fine || all.some((r) => r.to !== undefined)) return null;
+  const own = all.map((r) => r.at),
+    many = new Set(own).size;
+  for (let dp = 0; dp < 7; dp++) {
+    const v = own.map((q) => Number(q.toFixed(dp)));
+    if (v.every((q, i) => Math.abs(q - own[i]!) <= 3 * fine) && new Set(v).size === many) return { v, dp };
+  }
+  return null;
+}
+/** "Kiln" of Kiln A, Kiln B and Kiln C. */
+const kindOf = (names: readonly string[]): string => {
+  const all = names.map((n) => /^([A-Z]?[a-z]{2,})\s+(?:[A-Z]|\d+|[ivx]+)$/.exec(n)?.[1]);
+  return names.length > 1 && all[0] && all.every((w) => w === all[0]) ? low(all[0]) : "";
+};
+
 export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null = null): Redrawn | Cant {
   const T = table.theirs,
-    all = readingsOf(table);
+    read = readingsOf(table),
+    near = T?.along.scale === "numbers" && read ? rounded(read, table.rings?.fine.x) : null,
+    all = near ? read!.map((r, i) => ({ ...r, at: near.v[i]! })) : read;
   if (!T || !all?.length) return { cant: "The graph doesn't say enough about how it was drawn, so it stays as your own picture." };
   const kinds = new Set(T.sets.map((s) => s.drawn)),
     has = (...k: Theirs["sets"][number]["drawn"][]) => k.some((q) => kinds.has(q)),
@@ -49,20 +68,25 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
   if (long && T.up.scale === "dates") return { cant: "Its bars are as long as dates, which have no nought, so it stays as your own picture." };
   if (kinds.has("boxes") && kinds.size > 1) return { cant: "It has other marks over its boxes, so it stays as your own picture." };
   if (T.missing?.length) return { cant: `It has ${T.missing[0]}, which we can't draw again, so it stays as your own picture.` };
-  if (T.sets.length > 1 && T.sets.some((s) => !s.name)) return { cant: "Some of its sets have no name we can read, so it stays as your own picture." };
+  if (T.sets.length > 1 && T.sets.some((s) => !s.name))
+    return { cant: "Some of its sets have no name we can read, so it stays as your own picture." };
   const lines = T.sets.filter((s) => s.drawn.startsWith("line")).length;
   if (lines > LINES) return { cant: `It has ${lines} lines, too many to name each one, so it stays as your own picture.` };
-  if (long && T.sets.length > WOVEN) return { cant: `Its bars are in ${T.sets.length} sets, too many to tell apart, so it stays as your own picture.` };
-  if (has("dots") && T.sets.length > DOTTED) return { cant: `Its dots are in ${T.sets.length} sets, too many to tell apart, so it stays as your own picture.` };
+  if (long && T.sets.length > WOVEN)
+    return { cant: `Its bars are in ${T.sets.length} sets, too many to tell apart, so it stays as your own picture.` };
+  if (has("dots") && T.sets.length > DOTTED)
+    return { cant: `Its dots are in ${T.sets.length} sets, too many to tell apart, so it stays as your own picture.` };
 
   /* Bars are read by their length, so ours start at nought wherever theirs started. Everything else keeps their ends. */
   const told: string[] = [];
   let [lo, hi] = T.up.ends;
-  if (long && (lo > 0 === hi > 0 || Math.abs(T.base ?? 0) > 0.01 * Math.abs(hi - lo))) {
+  const raised = long ? fromNought(T) : null;
+  if (raised || (long && Math.abs(T.base ?? 0) > 0.01 * Math.abs(hi - lo))) {
     const from = T.base && Math.abs(T.base) > 0.01 * Math.abs(hi - lo) ? T.base : Math.abs(lo) < Math.abs(hi) ? lo : hi;
-    if (Math.abs(from) > 0.01 * Math.abs(hi - lo)) told.push(`Your bars start at ${number(Number(from.toPrecision(3)))}. Ours start at 0, so twice the length is twice the amount.`);
-    if (lo > 0 && hi > 0) lo < hi ? (lo = 0) : (hi = 0);
-    if (lo < 0 && hi < 0) lo < hi ? (hi = 0) : (lo = 0);
+    told.push(
+      `Your bars start at ${number(Number(from.toPrecision(3)), decimals(String(Number(from.toPrecision(3)))))}. Ours start at 0, so twice the length is twice the amount.`,
+    );
+    if (raised) [lo, hi] = raised.ends;
   }
   const scaled = (v: number): number => (T.up.scale === "tens" ? Math.log10(v) : v),
     /** From a height on their plot to the same number's height on ours. */
@@ -85,22 +109,33 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
     names = T.sets.map((s) => s.name),
     head = (c: Theirs["cols"][number]) => table.head[T.cols.indexOf(c)] ?? "",
     upName = T.sets[0]!.drawn === "boxes" ? shared(["b0", "b2", "b4"].map((c) => head(c as "b0"))) : head("v"),
-    alongName = head("at"),
-    one = squash(says.oneIs ?? "") || (T.cols.includes("set") && !/^(?:set|line)$/i.test(head("set")) ? low(headingUnit(head("set")).short) : ""),
+    // Words the reader puts where the graph has none.
+    alongName = /^(?:across|name)$/i.test(head("at")) ? "" : head("at"),
+    one =
+      squash(says.oneIs ?? "") ||
+      (T.cols.includes("set") && !/^(?:set|line)$/i.test(head("set")) ? low(headingUnit(head("set")).short) : kindOf(T.sets.map((s) => s.name))),
     m = measured(upName),
     u = m.unit ? afterNumber(m) : headingUnit(upName).unit,
     unit = u && (/^[%£$€°]/.test(u) || u.length <= 5) && T.up.scale !== "dates" ? u : undefined,
     steps = T.along.scale === "names" ? T.along.names!.map((n) => n.name) : undefined,
+    // 1998 is a year and 1,998 is a number of things.
+    years =
+      T.along.scale === "numbers" && T.along.ends.every((v) => v > 1500 && v < 2200) && (/year/i.test(alongName) || !headingUnit(alongName).unit),
+    /** No more decimals than the picture could be read to. */
+    carried = table.rings?.fine.y ? Math.max(0, Math.floor(1e-9 - Math.log10(2 * table.rings.fine.y))) : 9,
     n: Numbers = {
       names,
       inOrder: true,
       row: all.map((r) => r.set),
       at: {
         v: all.map((r) => r.at),
-        dp: Math.max(...all.map((r) => (T.along.scale === "numbers" || T.along.scale === "tens" ? decimals(r.says) : 0))),
+        dp: near?.dp ?? Math.max(...all.map((r) => (T.along.scale === "numbers" || T.along.scale === "tens" ? decimals(r.says) : 0))),
         ...(T.along.scale === "dates" ? { date: true } : {}),
         ...(steps ? { steps } : {}),
-        ...(all.some((r) => r.to !== undefined) ? { said: [...new Map([...all].sort((a, b) => a.at - b.at).map((r) => [r.at, r.says])).values()] } : {}),
+        ...(years && all.every((r) => Number.isInteger(r.at)) ? { said: [...new Set(all.map((r) => r.at))].sort((a, b) => a - b).map(String) } : {}),
+        ...(all.some((r) => r.to !== undefined)
+          ? { said: [...new Map([...all].sort((a, b) => a.at - b.at).map((r) => [r.at, r.says])).values()] }
+          : {}),
       },
       v: all.map((r) => r.v),
       dp: Math.max(...all.map((r) => decimals(String(r.v)))),
@@ -125,7 +160,8 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
       up: [lo, hi],
       ...(steps ? { spots: T.along.names!.map((q) => q.at) } : {}),
       inOrder: true,
-      dp: figuresOf(n, text, unit),
+      dp: Math.min(figuresOf(n, text, unit), carried),
+      ...(years ? { years: true } : {}),
       ...(unit ? { unit } : {}),
       ...(n.at!.said ? { stepsSaid: n.at!.said } : {}),
       ...(darkAt.length ? { darkAt: darkAt.map((k) => steps![k]!) } : {}),
@@ -133,7 +169,11 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
       ...(loose.length ? { loose } : {}),
     };
   (T.guides ?? []).forEach((q, i) => {
+    if (q.name) set[`guideName${i}`] = q.name;
     set[`guide${i}`] = q.pts.flatMap(([x, y]) => (T.lying ? [moved(x), y] : [x, 1 - moved(1 - y)])).map((v) => Math.round(v * 1e5) / 1e5);
+  });
+  T.sets.forEach((s, i) => {
+    if (s.path) set[`path${i}`] = s.path.flatMap(([x, y]) => (T.lying ? [moved(x), y] : [x, 1 - moved(1 - y)])).map((v) => Math.round(v * 1e4) / 1e4);
   });
   if (says.note) Object.assign(set, noteAt({ note: says.note, kind: "lines" }, n));
   const base: Recipe = {
@@ -154,16 +194,24 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
     ...(told.length ? { notes: told } : {}),
     ...(dark.length ? { strongs: dark.map((k) => names[k]!) } : {}),
   };
-  const with1 = (title: string) => worded({ ...base, set: { ...set } }, data, { title, note: says.note?.text ?? "", tested: says.tested ?? "" }, n, text, paper);
+  // Its own heading is the student's own words, numbers and all.
+  const theirWords = [...(table.over ?? []), table.caption ?? ""].join(" "),
+    with1 = (title: string, more = "") =>
+      worded({ ...base, set: { ...set } }, data, { title, note: says.note?.text ?? "", tested: says.tested ?? "" }, n, `${text} ${more}`, paper);
   if (squash(says.title ?? "")) {
     const got = with1(squash(says.title!).replace(/(?<![.\d])\.$/, ""));
     return isCant(got) ? got : { g: { recipe: got.recipe, data }, told };
   }
   // With no title from the write-up it wears its own: its heading, its caption, or what it measures.
-  for (const t of [table.over?.[0], table.caption?.replace(/^\s*fig(?:ure|\.)?\s*[\d.]+\s*[:.\-\u2013]?\s*/i, "").split(/(?<=[.!?])\s/)[0], headingUnit(upName).short, "Your graph"]) {
+  for (const t of [
+    table.over?.[0],
+    table.caption?.replace(/^\s*fig(?:ure|\.)?\s*[\d.]+\s*[:.\-\u2013]?\s*/i, "").split(/(?<=[.!?])\s/)[0],
+    /^value$/i.test(upName) ? "" : /[([]/.test(upName) ? headingUnit(upName).short : upName,
+    "Your graph",
+  ]) {
     const title = squash(t ?? "").replace(/\.$/, "");
     if (!title || title.split(/\s+/).length > PLOT_LIMITS.titleMost) continue;
-    const got = with1(capital(title));
+    const got = with1(capital(title), theirWords);
     if (!isCant(got)) return { g: { recipe: got.recipe, data }, told };
   }
   return { cant: "No words we have fit over it, so it stays as your own picture." };
@@ -173,7 +221,7 @@ const low = (t: string): string => (/^[A-Z][a-z]/.test(t) ? t[0]!.toLowerCase() 
 /** "Score lowest (%)" and "Score highest (%)" are both of "Score (%)". */
 function shared(heads: readonly string[]): string {
   const { unit } = headingUnit(heads[0]!),
-    bare = heads.map((h) => squash(headingUnit(h).short).replace(/\s*\b(?:lowest|highest|median)$/i, "")),
+    bare = heads.map((h) => squash(headingUnit(h).short).replace(/\s*\b(?:lowest|highest|median)(?=\s*(?:\(|$))/i, "")),
     name = bare.every((b) => b === bare[0]) ? bare[0]! : "";
   return `${name || "Value"}${unit ? ` (${unit})` : ""}`;
 }
@@ -184,7 +232,14 @@ function columns(T: Theirs, all: readonly Reading[], arms: readonly (number | nu
     whole = (name: string, v: (number | null)[], least = 0): PlotData["cols"][number] => {
       const real = v.filter((q): q is number => q !== null && q !== 0).map(Math.abs),
         small = real.length ? Math.min(...real) : 1,
-        dp = Math.min(100, Math.max(least, ...v.map((q) => (q === null ? 0 : decimals(q.toString().includes("e") ? "" : String(q)))), small < 0.001 ? 4 - Math.floor(Math.log10(small)) : 0));
+        dp = Math.min(
+          100,
+          Math.max(
+            least,
+            ...v.map((q) => (q === null ? 0 : decimals(q.toString().includes("e") ? "" : String(q)))),
+            small < 0.001 ? 4 - Math.floor(Math.log10(small)) : 0,
+          ),
+        );
       return { name, type: "number", dp, v: v.map((q) => (q === null ? null : Math.round(q * 10 ** dp))) };
     },
     out: PlotData["cols"] = [{ name: "name", type: "group", levels: T.sets.map((s) => s.name), v: all.map((r) => r.set) }],
@@ -194,9 +249,18 @@ function columns(T: Theirs, all: readonly Reading[], arms: readonly (number | nu
       ? { name: "at", type: "group", levels: steps.map((n) => n.name), v: all.map((r) => r.at) }
       : T.along.scale === "dates"
         ? { name: "at", type: "date", v: all.map((r) => r.at) }
-        : whole("at", all.map((r) => r.at), Math.max(...all.map((r) => decimals(r.says.split(" to ")[0]!)))),
+        : whole(
+            "at",
+            all.map((r) => r.at),
+            Math.max(...all.map((r) => decimals(r.says.split(" to ")[0]!))),
+          ),
   );
-  out.push(whole("v", all.map((r) => r.v)));
+  out.push(
+    whole(
+      "v",
+      all.map((r) => r.v),
+    ),
+  );
   /* A mark beside its name's place, as grouped bars are, or beside its number. */
   const f = (v: number) => (T.along.scale === "tens" ? Math.log10(v) : v),
     [a, b] = T.along.ends.map(f) as [number, number],

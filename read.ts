@@ -942,7 +942,8 @@ async function pictured(
   OPS: Record<string, number>,
 ): Promise<boolean> {
   const paints = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageXObjectRepeat]);
-  for (let p = 1; p <= Math.min(3, pdf.numPages); p++) if (Array.from((await (await pdf.getPage(p)).getOperatorList()).fnArray).some((f) => paints.has(f))) return true;
+  for (let p = 1; p <= Math.min(3, pdf.numPages); p++)
+    if (Array.from((await (await pdf.getPage(p)).getOperatorList()).fnArray).some((f) => paints.has(f))) return true;
   return false;
 }
 /** Text and tables with unpdf, by where the words stand (pdf-tables.ts), and the points of each vector graph with the reader in pdf-drawn.ts. */

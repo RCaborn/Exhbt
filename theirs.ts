@@ -24,13 +24,17 @@ export const dayOf = (s: string): number => {
     ? Date.parse(t.length <= 4 ? `${t}-01-01` : t.length === 7 ? `${t}-01` : /[T ]/.test(t) ? `${t.replace(" ", "T")}Z` : t) / 864e5
     : NaN;
 };
-export const num = (s: string | undefined): number => (s === undefined || !s.trim() ? NaN : Number(s.replace(/,(?=\d{3}(?:\D|$))/g, "").replace(/[\u2212\u2013]/g, "-")));
+export const num = (s: string | undefined): number =>
+  s === undefined || !s.trim() ? NaN : Number(s.replace(/,(?=\d{3}(?:\D|$))/g, "").replace(/[\u2212\u2013]/g, "-"));
 
 /** Every reading of their graph, or null when the table and what is said of it don't go together. */
 export function readingsOf(t: RawTable): Reading[] | null {
   const T = t.theirs;
   if (!T || T.cols.length !== t.head.length) return null;
-  const col = (c: Theirs["cols"][number]) => T.cols.indexOf(c),
+  const // An error bar drawn upwards alone has one end on their page, and one in ours.
+    upper = T.places.some((p) => p.part === "hi") && !T.places.some((p) => p.part === "lo"),
+    lower = T.places.some((p) => p.part === "lo") && !T.places.some((p) => p.part === "hi"),
+    col = (c: Theirs["cols"][number]) => T.cols.indexOf(c),
     out: Reading[] = [];
   for (const [set, s] of T.sets.entries())
     for (const row of s.rows) {
@@ -53,8 +57,8 @@ export function readingsOf(t: RawTable): Reading[] | null {
         at,
         ...(range ? { to: place(range[2]!) } : {}),
         v,
-        ...(Number.isFinite(lo) ? { lo } : {}),
-        ...(Number.isFinite(hi) ? { hi } : {}),
+        ...(Number.isFinite(lo) && !upper ? { lo } : {}),
+        ...(Number.isFinite(hi) && !lower ? { hi } : {}),
         ...(five ? { five } : {}),
       });
     }
@@ -64,4 +68,19 @@ export function readingsOf(t: RawTable): Reading[] | null {
 export function placesOf(T: Theirs): (row: number, part: Part) => { x: number; y: number } | undefined {
   const by = new Map(T.places.map((p) => [`${p.row}|${p.part}`, p]));
   return (row, part) => by.get(`${row}|${part}`);
+}
+
+/**
+ * Their scale made to start at nought, for bars whose own started above it: its two ends, and where a place on their plot then stands. Null where the bars start at
+ * nought already.
+ */
+export function fromNought(T: Theirs): { ends: [number, number]; at: (place: number) => number } | null {
+  const [lo, hi] = T.up.ends,
+    size = hi - lo,
+    // Read to the pixel, a scale from 0 can come out as from 0.0001.
+    near = Math.min(Math.abs(lo), Math.abs(hi)) <= 0.01 * Math.abs(size);
+  if (T.up.scale === "tens" || lo > 0 !== hi > 0 || near) return null;
+  const ends: [number, number] = Math.abs(lo) < Math.abs(hi) ? [0, hi] : [lo, 0],
+    turn = (p: number) => (T.lying ? p : 1 - p);
+  return { ends, at: (place) => turn((lo + turn(place) * size - ends[0]) / (ends[1] - ends[0])) };
 }

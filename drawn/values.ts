@@ -3,9 +3,9 @@
  */
 import type { BarMid, Box, Pt, Series, Span, Work } from "./types";
 import { onEdgeOf } from "./lines";
-import { median, near, sig, uniq } from "./small";
+import { inside, median, near, sig, uniq } from "./small";
 
-const nice = <T,>(v: T) => (typeof v === "number" ? sig(v, 12) : v) as T;
+const nice = <T>(v: T) => (typeof v === "number" ? sig(v, 12) : v) as T;
 
 export function valuesOf(w: Work) {
   const { F, X, Y, vx, vy, g, series, barInfo, off, cutLine } = w,
@@ -82,6 +82,7 @@ export function valuesOf(w: Work) {
       ) {
         take(good);
         o.smoothed = true;
+        o.way = c.map((k) => k.p);
       } else if (good.length === c.length)
         take(c); // several readings under one name
       else g.blockers.push("points don't line up with the names on the x axis");
@@ -126,6 +127,8 @@ export function valuesOf(w: Work) {
           o.ends = inn.map(([p, i]) => (s[k]![i] ? (s[k]![i]!.map((q): Pt => (k === "ey" ? [p[0], q] : [q, p[1]])) as [Pt, Pt]) : null));
       }
     if (s.smoothed) o.smoothed = true;
+    if (s.smoothed && s.path?.length === 1 && !o.way && s.path[0]!.length > s.at.length)
+      o.way = s.path[0]!.filter((p) => inside([p[0], p[1], p[0], p[1]], F, 0.5));
     if (inn.length === s.at.length && o.points?.length === s.at.length) s.out = o;
     else if (o.points) {
       s.at = inn.map(([p]) => p);

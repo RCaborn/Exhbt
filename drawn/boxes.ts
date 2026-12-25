@@ -139,10 +139,12 @@ function named(found: Found[], M: Marks, vert: boolean, axis: Axis, F: Box, g: G
   const sets: BoxLot[] = [...by].map(([colour, l]) => ({
     kind: "boxes",
     colour,
-    fives: l.sort((p, q) => p.at - q.at).map((b) => {
-      const spot = (v: number): Pt => (vert ? [b.at, v] : [v, b.at]);
-      return { k: b.slot.name, at: b.five.map(spot), v: b.five, arms: [spot(b.arms[0]), spot(b.arms[1])], loose: b.loose.map(spot) };
-    }),
+    fives: l
+      .sort((p, q) => p.at - q.at)
+      .map((b) => {
+        const spot = (v: number): Pt => (vert ? [b.at, v] : [v, b.at]);
+        return { k: b.slot.name, at: b.five.map(spot), v: b.five, arms: [spot(b.arms[0]), spot(b.arms[1])], loose: b.loose.map(spot) };
+      }),
   }));
   return { vert, series: sets };
 }

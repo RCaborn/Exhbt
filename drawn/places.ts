@@ -62,11 +62,13 @@ export function placed(g: Graph, base: Matrix, view: number[], rotate: number) {
       ...(s.at ? { at: s.at.map(own) } : {}),
       ...(s.arms ? { arms: s.arms.map(([p, q]): [Pt, Pt] => [own(p), own(q)]) } : {}),
       ...(s.loose ? { loose: s.loose.map((l) => l.map(own)) } : {}),
+      ...(s.way ? { way: s.way.map(own) } : {}),
       ...(s.fives ? { fives: s.fives.map((b) => b.map(own)) } : {}),
       ...(s.ends ? { ends: s.ends.map((e): [Pt, Pt] | null => e && [own(e[0]), own(e[1])]) } : {}),
     };
     delete s.arms;
     delete s.loose;
+    delete s.way;
     if (s.at) s.at = s.at.map(to);
     if (s.fives) s.fives = s.fives.map((b) => b.map(to));
     if (s.ends) s.ends = s.ends.map((e) => e && [to(e[0]), to(e[1])]);

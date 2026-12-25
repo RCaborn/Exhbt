@@ -53,7 +53,10 @@ export type Read = {
   graph?: Box;
   told?: { bottom: { says: string; at: number }[]; side: { says: string; at: number }[] };
 };
-const toldBy = (bottom: Scale, side: Scale) => ({ bottom: bottom.ticks.map((t) => ({ says: t.says, at: t.at })), side: side.ticks.map((t) => ({ says: t.says, at: t.at })) });
+const toldBy = (bottom: Scale, side: Scale) => ({
+  bottom: bottom.ticks.map((t) => ({ says: t.says, at: t.at })),
+  side: side.ticks.map((t) => ({ says: t.says, at: t.at })),
+});
 
 const refuse = (why: Why, more: Partial<Read> = {}): Read => ({
   table: null,
@@ -70,7 +73,10 @@ const refuse = (why: Why, more: Partial<Read> = {}): Read => ({
 /** Where the graph itself stands: as far as its level and upright lines, its ticks and its marks go. */
 function frame(p: Picture, a: PictureAnswer, bottom: Scale, side: Scale, level: Level[], upright: Level[]): Box {
   // A tick that fell off the rule still shows how far the graph goes.
-  const reach = (s: Scale, k: "bottom" | "side") => [...s.ticks.map((t) => t.at), ...a[k].ticks.filter((t) => s.dropped.includes(t.says)).map((t) => t.at)],
+  const reach = (s: Scale, k: "bottom" | "side") => [
+      ...s.ticks.map((t) => t.at),
+      ...a[k].ticks.filter((t) => s.dropped.includes(t.says)).map((t) => t.at),
+    ],
     xs = reach(bottom, "bottom"),
     ys = reach(side, "side"),
     gapX = Math.abs(bottom.b * (bottom.ticks[1]!.v - bottom.ticks[0]!.v)),
@@ -125,7 +131,10 @@ export function measure(pixels: Pixels, answer: PictureAnswer, file = ""): Read 
   const check = (r: Read): Read => {
     if (!r.sure || !r.graph) return r;
     const page = up.commonest({ l: 0, t: 0, r: up.w, b: up.h * 0.03 + 3 }).colour;
-    for (const [axis, where] of [[answer.side, "left"], [answer.bottom, "under"]] as const) {
+    for (const [axis, where] of [
+      [answer.side, "left"],
+      [answer.bottom, "under"],
+    ] as const) {
       const off = wordsOn(up, { ...axis, ticks: r.told![where === "left" ? "side" : "bottom"] }, where, r.graph, page);
       if (off) return refuse(off === "mixed" ? "mixed names" : "tick size", { readings: r.readings, agreed: r.agreed, notes: r.notes });
     }
@@ -197,7 +206,13 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean, gra
     pageIn = shareOf(p, box, page),
     // Wide bars can cover more of a tinted panel than it has left over, and boxes in the page's white can stand on one, so its edges are looked at first.
     [edgeW, edgeH] = [Math.max(4, (box.r - box.l) * 0.025), Math.max(4, (box.b - box.t) * 0.05)],
-    edges = [{ ...box, b: box.t + edgeH }, { ...box, r: box.l + edgeW }, { ...box, l: box.r - edgeW }].map((b) => p.commonest(b)).filter((q) => q.share > 0.7),
+    edges = [
+      { ...box, b: box.t + edgeH },
+      { ...box, r: box.l + edgeW },
+      { ...box, l: box.r - edgeW },
+    ]
+      .map((b) => p.commonest(b))
+      .filter((q) => q.share > 0.7),
     // The box may reach past the panel into the page on one side, so an edge that isn't the page's colour counts for more than one that is.
     panel = edges.find((q) => far(q.colour, page) > 12)?.colour,
     ground = panel ?? (pageIn > 0.12 || (edges.length && a.kind.includes("bars")) ? page : inner.colour);
@@ -254,7 +269,26 @@ function upright(p: Picture, a: PictureAnswer, file: string, lying: boolean, gra
   // Nothing outside the graph is a mark.
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (x < box.l || x >= box.r || y < box.t || y >= box.b) q.who[y * p.w + x] = 0;
 
-  const ctx: Ctx = { p, a, q, bottom, side, box, ground, level, stands, real: real.map((r) => r.i), colours, notes: banded ? ["The shaded band round each line is left out. It isn't a reading."] : [], lying, file, grain, fitted: fits.length > 0, same: fitAlike, key: legend };
+  const ctx: Ctx = {
+    p,
+    a,
+    q,
+    bottom,
+    side,
+    box,
+    ground,
+    level,
+    stands,
+    real: real.map((r) => r.i),
+    colours,
+    notes: banded ? ["The shaded band round each line is left out. It isn't a reading."] : [],
+    lying,
+    file,
+    grain,
+    fitted: fits.length > 0,
+    same: fitAlike,
+    key: legend,
+  };
   if (side.dropped.length || bottom.dropped.length)
     if (side.dropped.length + bottom.dropped.length > 1 && side.ticks.length < 5 && bottom.ticks.length < 5) return refuse("side axis");
   if (solid) return bars(ctx);
@@ -366,6 +400,7 @@ type Ctx = {
   /** Where the legend stood. */ key: Box | null;
   /** Where the bars start, on an axis that has no nought. */ foot?: number;
   /** A line across the graph was left out, or a band. */ lost?: string[];
+  /** The way a line runs where it bends between its readings. */ ways?: Map<number, { x: number; y: number }[]>;
 };
 
 function shareOf(p: Picture, b: Box, c: Rgb): number {
@@ -408,7 +443,8 @@ function secondScale(turned: Picture, box: Box, page: Rgb): boolean {
   // R's lattice and others repeat the ticks on the far side and print nothing beside them. A scale of its own has numbers.
   const said = marks.filter((y) => {
     let n = 0;
-    for (let x = last + 3; x < Math.min(turned.h, last + 14 + turned.h * 0.06); x++) for (let Y = Math.round(y) - 6; Y <= y + 6; Y++) if (Y >= 0 && Y < turned.w && far(turned.at(Y, x), page) > 60) n++;
+    for (let x = last + 3; x < Math.min(turned.h, last + 14 + turned.h * 0.06); x++)
+      for (let Y = Math.round(y) - 6; Y <= y + 6; Y++) if (Y >= 0 && Y < turned.w && far(turned.at(Y, x), page) > 60) n++;
     return n > 5;
   }).length;
   return said >= 2;
@@ -523,7 +559,8 @@ function bars(c: Ctx): Read {
           root = down ? b.t : b.b;
         // A thick black outline standing on a thick axis is a good few pixels of nothing but black.
         const black = (from: number, to: number) => {
-          for (let y = Math.ceil(from); y < Math.floor(to); y++) for (const k of [0.25, 0.75]) if (light(p.at(Math.round(b.l + (b.r - b.l) * k), y)) > 110) return false;
+          for (let y = Math.ceil(from); y < Math.floor(to); y++)
+            for (const k of [0.25, 0.75]) if (light(p.at(Math.round(b.l + (b.r - b.l) * k), y)) > 110) return false;
           return true;
         };
         if (Math.abs(root - foot) > (black(Math.min(root, foot), Math.max(root, foot)) ? 9 : 4)) return refuse("marks differ");
@@ -566,9 +603,17 @@ function errorBars(c: Ctx, readings: Reading[], shapes: Shape[]): void {
   const n = readings.length;
   // GraphPad Prism draws the upper half alone. An SD or a standard error is as long below as above, so the half that is there says it all.
   const kind = meant(c.a.errorBars);
-  if (n > 1 && c.side.kind !== "tens" && (kind === "SD" || kind === "SE") && readings.every((r) => r.high !== undefined && r.low === undefined && r.high > r.y) && !readings.every((r) => Math.abs(r.highAt! - readings[0]!.highAt!) < 1.5)) {
+  if (
+    n > 1 &&
+    c.side.kind !== "tens" &&
+    (kind === "SD" || kind === "SE") &&
+    readings.every((r) => r.high !== undefined && r.low === undefined && r.high > r.y) &&
+    !readings.every((r) => Math.abs(r.highAt! - readings[0]!.highAt!) < 1.5)
+  ) {
     for (const r of readings) r.low = 2 * r.y - r.high!;
-    c.notes.push(`Your graph shows only the upper half of each error bar. ${kind === "SD" ? "An SD" : "A standard error"} is as long below the average as above it, so ours has both halves.`);
+    c.notes.push(
+      `Your graph shows only the upper half of each error bar. ${kind === "SD" ? "An SD" : "A standard error"} is as long below the average as above it.`,
+    );
     return;
   }
   const whole = readings.filter((r) => r.low !== undefined && r.high !== undefined),
@@ -581,7 +626,9 @@ function errorBars(c: Ctx, readings: Reading[], shapes: Shape[]): void {
       !level("highAt") &&
       (said ? whole.length >= n * 0.4 : n > 2 && whole.length === n && whole.every((r) => r.capped));
   // Strokes that were seen but not at every mark still stand on the picture, so the redraw has to know of them.
-  if (said) for (const r of readings) for (const y of [r.lowAt, r.highAt]) if (y !== undefined) shapes.push({ set: r.set + 1, kind: "stem", x: r.px, from: r.py, to: y });
+  if (said)
+    for (const r of readings)
+      for (const y of [r.lowAt, r.highAt]) if (y !== undefined) shapes.push({ set: r.set + 1, kind: "stem", x: r.px, from: r.py, to: y });
   if (!are || whole.length < n)
     for (const r of readings) {
       delete r.low;
@@ -669,7 +716,10 @@ function cloud(c: Ctx): Read {
   if (!readings.length) return refuse("no marks");
   const under = c.fitted ? 0 : coated(q, readings, (shapes[0] as { r: number }).r);
   if (under > Math.max(2, readings.length * 0.1)) return refuse("pile");
-  if (under) c.notes.push(`${under === 1 ? "One dot is" : `${under} dots are`} darker than the rest, so more than one may lie there. ${under === 1 ? "It is" : "Each is"} read as one.`);
+  if (under)
+    c.notes.push(
+      `${under === 1 ? "One dot is" : `${under} dots are`} darker than the rest, so more than one may lie there. ${under === 1 ? "It is" : "Each is"} read as one.`,
+    );
   if (odd > Math.max(0, readings.length * 0.03)) return refuse("pile");
   if (c.fitted) c.notes.push("The fitted line on your graph is left out. It isn't a reading.");
   if (c.bottom.kind === "names")
@@ -747,7 +797,9 @@ function lines(c: Ctx): Read {
         }
       // A marker wholly behind another's: its line runs straight to it from the one beside it, so where that line would meet the place across says where it is.
       for (const x of gone) {
-        const over = [...found].flatMap(([k, ds]) => (k === i ? [] : ds.map((d) => ({ d, r: fields.get(k)!.r })))).find((o) => Math.abs(o.d.x - x) <= 3),
+        const over = [...found]
+            .flatMap(([k, ds]) => (k === i ? [] : ds.map((d) => ({ d, r: fields.get(k)!.r }))))
+            .find((o) => Math.abs(o.d.x - x) <= 3),
           next = [...own].sort((m, n) => Math.abs(m.x - x) - Math.abs(n.x - x))[0],
           y = over && next ? straightTo(t, next.x, x, f.r + 2, over.r + 2) : null;
         if (y !== null && over && Math.abs(y - over.d.y) < over.r) own.push({ set: i + 1, x: over.d.x, y, seen: 0 });
@@ -761,8 +813,14 @@ function lines(c: Ctx): Read {
       }
       // Some programs join their marks with a smooth curve. It is laid over as it was followed, but only where every mark we were told of was found.
       const told = a.marks.filter((m) => m.set === i + 1).map((m) => toldAt(c, m)),
-        bent = told.length >= 3 && told.every((m) => own.some((d) => Math.abs(d.x - m.x) < p.w * 0.012 + 3 && Math.abs(d.y - m.y) < p.h * 0.03 + 3)) && bowed(t, own),
-        way = bent ? [...t.y].map((y, k) => ({ x: t.from + k + 0.5, y })).filter((v, k) => !Number.isNaN(v.y) && (k % 5 === 0 || k > t.y.length - 3)) : own.map((d) => ({ x: d.x, y: d.y }));
+        bent =
+          told.length >= 3 &&
+          told.every((m) => own.some((d) => Math.abs(d.x - m.x) < p.w * 0.012 + 3 && Math.abs(d.y - m.y) < p.h * 0.03 + 3)) &&
+          bowed(t, own),
+        way = bent
+          ? [...t.y].map((y, k) => ({ x: t.from + k + 0.5, y })).filter((v, k) => !Number.isNaN(v.y) && (k % 5 === 0 || k > t.y.length - 3))
+          : own.map((d) => ({ x: d.x, y: d.y }));
+      if (bent) (c.ways ??= new Map()).set(i, way);
       shapes.push({ set: i + 1, kind: "line", at: way, half: t.half, loose: bent, dashed: dashed(q, t) });
     }
   }
@@ -823,10 +881,14 @@ function lines(c: Ctx): Read {
       const way = curve
         ? [...t.y].map((y, k) => ({ x: t.from + k + 0.5, y })).filter((v, k) => !Number.isNaN(v.y) && (k % 5 === 0 || k > t.y.length - 3))
         : own;
+      if (curve && !broken) (c.ways ??= new Map()).set(i, way);
       shapes.push({ set: i + 1, kind: "line", at: way, half: t.half, loose: curve, dashed: dashed(q, t) });
     }
     if (lost) c.notes.push(`${lost} ${lost === 1 ? "place" : "places"} where one line hides another ${lost === 1 ? "is" : "are"} left out.`);
-    if (steep) c.notes.push(`${steep === 1 ? "One end" : `${steep} ends`} of a broken line ${steep === 1 ? "is" : "are"} too steep to read, so ${steep === 1 ? "it is" : "they are"} left out.`);
+    if (steep)
+      c.notes.push(
+        `${steep === 1 ? "One end" : `${steep} ends`} of a broken line ${steep === 1 ? "is" : "are"} too steep to read, so ${steep === 1 ? "it is" : "they are"} left out.`,
+      );
     if (curve) c.notes.push("The lines have no marks on them, so they are read at even steps along the bottom.");
   }
   if (!readings.length) return refuse("no marks");
@@ -953,7 +1015,9 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   // A key nobody placed leaves its own samples in the picture: a mark from each of two sets, side by side or one above the other, that no reading speaks of.
   if (c.real.length > 1 && a.sets.every((s) => s.keyX === null || s.keyY === null)) {
     const spoken = a.marks.map((m) => ({ set: m.set - 1, ...toldAt(c, m) })),
-      odd = readings.filter((r) => !spoken.some((m) => m.set === r.set && Math.abs(m.x - r.px) < c.p.w * 0.02 && Math.abs(m.y - r.py) < c.p.h * 0.05));
+      odd = readings.filter(
+        (r) => !spoken.some((m) => m.set === r.set && Math.abs(m.x - r.px) < c.p.w * 0.02 && Math.abs(m.y - r.py) < c.p.h * 0.05),
+      );
     if (odd.some((r) => odd.some((o) => o.set !== r.set && (Math.abs(o.px - r.px) < 2 || Math.abs(o.py - r.py) < 2)))) return refuse("legend");
   }
   if (a.kind !== "histogram" && a.kind !== "stacked bars") errorBars(c, readings, shapes);
@@ -984,7 +1048,19 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
       if (a.kind === "lines") {
         const at = between(own, t.x);
         // One line under another there: the place was left out, and nobody read it wrongly.
-        if (at === null && c.real.some((k) => k !== i && Math.abs((between(readings.filter((r) => r.set === k), t.x) ?? Infinity) - t.y) <= 8)) {
+        if (
+          at === null &&
+          c.real.some(
+            (k) =>
+              k !== i &&
+              Math.abs(
+                (between(
+                  readings.filter((r) => r.set === k),
+                  t.x,
+                ) ?? Infinity) - t.y,
+              ) <= 8,
+          )
+        ) {
           n--;
           continue;
         }
@@ -1002,7 +1078,8 @@ function finish(c: Ctx, readings: Reading[], shapes: Shape[]): Read {
   const stray = strayIn(c.p, c.q, c.box, c.key, c.level, c.stands, shapes, a.kind);
   if (stray.mark) return refuse("left out", more);
   if (stray.rule && !c.fitted) (c.lost ??= []).push("a line across it that belongs to none of its names");
-  if (stray.rule && !c.fitted) c.notes.push("A line across your graph is left out, because it doesn't belong to any of the names. If it matters, say so under the graph.");
+  if (stray.rule && !c.fitted)
+    c.notes.push("A line across your graph is left out, because it doesn't belong to any of the names. If it matters, say so under the graph.");
   if (!n || slips > allowed) return refuse("disagree", more);
   // A shift they all share is the rule's fault, not the eye's: a few readings may lean one way by chance, many can't.
   if (n >= 4 && Math.abs(median(off)) > Math.max(0.012, 0.055 / Math.sqrt(n))) return refuse("disagree", more);
@@ -1100,14 +1177,20 @@ const together = (v: number[], slack: number): number[] => {
 const sortOf = (names: string[]): string => {
   const all = (r: RegExp) => names.every((n) => r.test(n.trim()));
   if (all(/^(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?$/i)) return "Month";
-  if (all(/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?$/i) || all(/^(?:\d{1,2} )?(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?(?: \d{1,2})?$/i)) return "Day";
+  if (
+    all(/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?$/i) ||
+    all(/^(?:\d{1,2} )?(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?(?: \d{1,2})?$/i)
+  )
+    return "Day";
   return "Name";
 };
 function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
   const { a, p } = c,
     many = c.real.length > 1,
     x = heading(a.bottom.title, c.bottom.kind === "names" ? sortOf(c.bottom.ticks.map((t) => t.says)) : "Across"),
-    y0 = heading(a.side.title, "Value"),
+    // "Share of trips" over 0%, 20% and 40% is in per cent, though only its numbers say so.
+    per = a.side.ticks.length > 1 && a.side.ticks.every((t) => /\d\s*%$/.test(t.says.trim())) && !/%|per ?cent/i.test(a.side.title) ? " (%)" : "",
+    y0 = `${heading(a.side.title, "Value")}${per}`,
     y = y0 === x ? `${y0} (up)` : y0,
     head = [x, y],
     bars = readings.filter((r) => r.low !== undefined || r.high !== undefined),
@@ -1150,6 +1233,7 @@ function tableOf(c: Ctx, readings: Reading[], fine: Rings["fine"]): RawTable {
       ...(c.lost ?? []),
       ...(bars.length && !both ? ["error bars that can't all be measured"] : []),
       ...(notes.some((n) => /shaded band/.test(n)) ? ["a shaded band"] : []),
+      ...(notes.some((n) => /^The error bars couldn't all be read/.test(n)) ? ["error bars that can't all be measured"] : []),
       ...(notes.some((n) => /^\d+ marks? that/.test(n)) ? ["marks that others hide"] : []),
       ...(notes.some((n) => /too steep to read/.test(n)) ? ["the end of a broken line"] : []),
     ],

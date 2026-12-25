@@ -2,7 +2,7 @@ import type { Laid } from "./draw";
 import type { Shown } from "./draw/shown";
 import type { Drawn, Part, Theirs } from "./rings";
 import type { RawTable } from "./read";
-import { placesOf, readingsOf, type Reading } from "./theirs";
+import { fromNought, placesOf, readingsOf, type Reading } from "./theirs";
 
 /**
  * The eleventh safeguard. A redraw of a student's own graph opens in the shape it had, and this looks at the finished drawing to see that it does: the same marks
@@ -77,22 +77,30 @@ export function keepsShape(theirs: RawTable, ours: Pick<Laid, "scene" | "hits" |
     whose = new Map<number, number>(),
     [l, t, right, foot] = shown.frame,
     frac = (i: number): Spot => ({ x: (shown.marks[i]!.x - l) / (right - l), y: (shown.marks[i]!.y - t) / (foot - t) });
-  const parts = (r: Reading): Part[] => (r.five ? ["b0", "b1", "b2", "b3", "b4"] : ["v", ...(r.lo !== undefined || r.hi !== undefined ? (["lo", "hi"] as const) : [])]);
-  for (const [k, group] of grouped(all, (r) => `${T.sets[r.set]!.name}|${near(T.along.scale === "names" ? (T.along.names?.[r.at]?.name ?? r.says) : r.at)}`))
+  const parts = (r: Reading): Part[] =>
+    r.five ? ["b0", "b1", "b2", "b3", "b4"] : ["v", ...(r.lo !== undefined || r.hi !== undefined ? (["lo", "hi"] as const) : [])];
+  for (const [k, group] of grouped(
+    all,
+    (r) => `${T.sets[r.set]!.name}|${near(T.along.scale === "names" ? (T.along.names?.[r.at]?.name ?? r.says) : r.at)}`,
+  ))
     for (const part of parts(group[0]!)) {
       const has = group.flatMap((r) => {
           const a = at(r.row, part);
           return a ? [{ r, a }] : [];
         }),
         left = [...(mine.get(`${k}|${part}`) ?? [])];
-      if (left.length > has.length && part === "v") out.push(`${called(group[0]!)} has ${left.length} marks, and there ${has.length === 1 ? "was one" : `were ${has.length}`}.`);
+      if (!has.length && left.length && (part === "lo" || part === "hi"))
+        out.push(`${called(group[0]!)} has an error bar that isn't in the student's graph.`);
+      if (left.length > has.length && part === "v")
+        out.push(`${called(group[0]!)} has ${left.length} marks, and there ${has.length === 1 ? "was one" : `were ${has.length}`}.`);
       // Several marks at one place are matched by height.
       const by = (p: Spot) => (T.lying ? p.x : -p.y) + 1e-3 * (T.lying ? p.y : p.x);
       has.sort((p, q) => by(p.a) - by(q.a));
       left.sort((p, q) => by(frac(p)) - by(frac(q)));
       has.forEach(({ r, a }, j) => {
         const i = left[j];
-        if (i === undefined) lost.push(part === "v" || part === "b2" ? called(r) : `the ${part === "lo" || part === "hi" ? "error bar" : "box"} of ${called(r)}`);
+        if (i === undefined)
+          lost.push(part === "v" || part === "b2" ? called(r) : `the ${part === "lo" || part === "hi" ? "error bar" : "box"} of ${called(r)}`);
         else {
           pairs.push({ r, part, a, i });
           if (part === "v") whose.set(r.row, i);
@@ -104,13 +112,14 @@ export function keepsShape(theirs: RawTable, ours: Pick<Laid, "scene" | "hits" |
 
   /* Where they stand: one shift and one stretch for each axis, and then every mark at its own place. */
   const long = T.sets.some((s) => s.drawn === "bars" || s.drawn === "pieces" || s.drawn === "bins"),
-    raised = long && cutBars(T),
+    raised = long ? fromNought(T) : null,
     far: { r: Reading; by: number; way: "x" | "y" }[] = [],
     moved = { x: { k: 1, c: 0 }, y: { k: 1, c: 0 } },
     place = (p: Spot): Spot => ({ x: moved.x.c + moved.x.k * p.x, y: moved.y.c + moved.y.k * p.y });
   for (const way of ["x", "y"] as const) {
     const up = way === (T.lying ? "x" : "y"),
-      A = pairs.map((p) => p.a[way]),
+      // Bars that start above nought are stretched on purpose, by as much as nought is below them and no more, and the page says so.
+      A = pairs.map((p) => (up && raised ? raised.at(p.a[way]) : p.a[way])),
       B = pairs.map((p) => frac(p.i)[way]),
       { k, c } = fitted(A, B),
       name = up ? "scale of the numbers" : way === "x" ? "scale along the bottom" : "scale up the side";
@@ -120,11 +129,10 @@ export function keepsShape(theirs: RawTable, ours: Pick<Laid, "scene" | "hits" |
       if (by > MOST_OFF) far.push({ r: p.r, by, way });
     });
     if (k < 0 && Math.max(...A) - Math.min(...A) > 0.05) out.push(`The ${name} runs the other way.`);
-    // Bars that start above nought are stretched on purpose, and the page says so.
-    else if (!(up && raised) && Math.max(...A) - Math.min(...A) > 0.02) {
+    else if (Math.max(...A) - Math.min(...A) > 0.02) {
       if (k < STRETCH[0] || k > STRETCH[1]) out.push(`The ${name} is ${k < 1 ? "squeezed to" : "stretched to"} ${Math.round(100 * k)}% of theirs.`);
       else if (Math.abs(c) > END || Math.abs(c + k - 1) > END) out.push(`The ${name} doesn't start and end where theirs does.`);
-    } else if (!up || !raised) {
+    } else {
       const off = Math.abs(B[0]! - A[0]!);
       if (off > END) out.push(`The marks stand ${pct(off)} of the plot from where they stood.`);
     }
@@ -170,11 +178,16 @@ export function keepsShape(theirs: RawTable, ours: Pick<Laid, "scene" | "hits" |
       back = new Map([...whose].map(([row, i]) => [i, row])),
       broken = [...had].filter(([k]) => !has.has(k)).map(([, row]) => by.get(row)!),
       joined = shown.joins.filter(([a, b]) => !had.has(key(a, b))).map(([a]) => by.get(back.get(a) ?? -1));
-    if (broken.length) out.push(`A line runs on past ${called(broken[0]!)} in the student's graph and stops there in ours${broken.length > 1 ? `, and in ${broken.length - 1} more places` : ""}.`);
+    if (broken.length)
+      out.push(
+        `A line runs on past ${called(broken[0]!)} in the student's graph and stops there in ours${broken.length > 1 ? `, and in ${broken.length - 1} more places` : ""}.`,
+      );
     if (joined.length) out.push(`A line breaks after ${joined[0] ? called(joined[0]) : "a reading"} in the student's graph and runs on in ours.`);
     const drawn = strokes(ours.svg),
-      bare = shown.joins.filter(([a, b]) => !drawn(shown.marks[a]!, shown.marks[b]!));
-    if (bare.length) out.push(`${bare.length > 1 ? `${bare.length} stretches of line are` : "One stretch of line is"} missing from the drawing itself.`);
+      bent = new Set((shown.paths ?? []).map((p) => p.set)),
+      bare = shown.joins.filter(([a, b]) => !bent.has(shown.marks[a]!.set) && !drawn(shown.marks[a]!, shown.marks[b]!));
+    if (bare.length)
+      out.push(`${bare.length > 1 ? `${bare.length} stretches of line are` : "One stretch of line is"} missing from the drawing itself.`);
   }
   /* The loose dots beyond the boxes. */
   if (T.loose?.length || shown.loose?.length) {
@@ -183,17 +196,35 @@ export function keepsShape(theirs: RawTable, ours: Pick<Laid, "scene" | "hits" |
     if (own.length !== have.length || own.some((d) => !have.some((q) => Math.hypot(q.x - d.x, q.y - d.y) < 1.5 * MOST_OFF)))
       out.push("The loose dots beyond the boxes aren't where they stood.");
   }
+  /* A line that bends between its readings bends the same way. */
+  if (ours.scene.shown)
+    for (const s of T.sets) {
+      const own = shown.paths?.find((p) => shown.sets[p.set]?.name === s.name)?.pts,
+        way = own?.map(([x, y]) => ({ x: (x - l) / (right - l), y: (y - t) / (foot - t) }));
+      if (!s.path && !way) continue;
+      const off = s.path && way ? Math.max(...s.path.map(([x, y]) => distance(place({ x, y }), way))) : 1;
+      if (off > MOST_OFF) out.push(`${s.name ? `The line of ${s.name}` : "The line"} doesn't bend as it did.`);
+    }
   if (ours.scene.shown && (T.guides?.length ?? 0) !== shown.guides.length) out.push("A line across the student's graph is missing from ours.");
+
+  const nameless =
+    shown.words && ours.scene.shown ? (T.guides ?? []).filter((q) => q.name && !shown.guideNames?.includes(q.name)).map((q) => q.name!) : [];
+  if (nameless.length) out.push(`${list(nameless)} ${nameless.length > 1 ? "have" : "has"} no name in view.`);
 
   out.push(...order(T, shown), ...naming(T, shown));
   return out;
 }
 
-/** Whether their bars start somewhere else than nought. */
-export const cutBars = (T: Theirs): boolean => {
-  const [lo, hi] = T.up.ends;
-  return lo > 0 === hi > 0 || Math.abs(T.base ?? 0) > 0.01 * Math.abs(hi - lo);
-};
+/** How far a place is from a line of many short stretches. */
+const distance = (p: Spot, way: readonly Spot[]): number =>
+  Math.min(
+    ...way.slice(1).map((b, i) => {
+      const a = way[i]!,
+        [dx, dy] = [b.x - a.x, b.y - a.y],
+        k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(a.x + k * dx - p.x, a.y + k * dy - p.y);
+    }),
+  );
 function grouped<A>(all: readonly A[], by: (a: A) => string): Map<string, A[]> {
   const out = new Map<string, A[]>();
   for (const a of all) (out.get(by(a)) ?? out.set(by(a), []).get(by(a))!).push(a);
@@ -214,8 +245,10 @@ function keysFor(T: Theirs, all: readonly Reading[]): (at: string | number) => s
       if (own[m]! < v) a = m + 1;
       else b = m;
     }
-    const best = [own[a - 1], own[a]].filter((q): q is number => q !== undefined).reduce((p, q) => (Math.abs(q - v) < Math.abs(p - v) ? q : p), Infinity),
-      slack = T.along.scale === "tens" ? 1e-6 * Math.abs(v) : 1e-6 * size;
+    const best = [own[a - 1], own[a]]
+        .filter((q): q is number => q !== undefined)
+        .reduce((p, q) => (Math.abs(q - v) < Math.abs(p - v) ? q : p), Infinity),
+      slack = T.along.scale === "tens" ? 1e-6 * Math.abs(v) : T.along.scale === "numbers" ? 0.006 * size : 1e-6 * size;
     return Math.abs(best - v) <= slack ? String(best) : String(v);
   };
 }
@@ -276,7 +309,11 @@ function naming(T: Theirs, shown: Shown): string[] {
   for (const n of shown.named.filter((q) => q.by !== "look")) {
     // The mark a name points at has to be one of its own.
     const own = shown.marks.filter((m) => shown.sets[m.set]?.name === n.name),
-      gap = Math.min(...own.map((m) => (n.by === "mark" && family(shown.sets[m.set]!.drawn) === "stacked bars" ? Math.abs(m.y - n.y) : Math.hypot(m.x - n.x, m.y - n.y))));
+      gap = Math.min(
+        ...own.map((m) =>
+          n.by === "mark" && family(shown.sets[m.set]!.drawn) === "stacked bars" ? Math.abs(m.y - n.y) : Math.hypot(m.x - n.x, m.y - n.y),
+        ),
+      );
     if (gap > 2) out.push(`The name ${n.name} doesn't stand at its own marks.`);
   }
   return out;
@@ -312,7 +349,14 @@ function foundIn(T: Theirs, all: readonly Reading[], ours: Pick<Laid, "scene" | 
       const r = hits.read(i);
       return [r.title, ...r.rows.map((q) => q.text)].join(" \n ");
     }),
-    said = words.map((w) => [...w.replace(/(?<=\d),(?=\d{3})/g, "").replace(/\u2212/g, "-").matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => ({ v: Number(m[0]), dp: (m[0].split(".")[1] ?? "").length }))),
+    said = words.map((w) =>
+      [
+        ...w
+          .replace(/(?<=\d),(?=\d{3})/g, "")
+          .replace(/\u2212/g, "-")
+          .matchAll(/-?\d+(?:\.\d+)?/g),
+      ].map((m) => ({ v: Number(m[0]), dp: (m[0].split(".")[1] ?? "").length })),
+    ),
     speaks = (i: number, v: number) => said[i]!.some((n) => Math.abs(n.v - v) <= 0.51 * 10 ** -n.dp + 1e-9),
     calls = (i: number, name: string) => !name || ` ${words[i]!.toLowerCase()} `.includes(name.toLowerCase());
   let lost = 0;
@@ -326,7 +370,8 @@ function foundIn(T: Theirs, all: readonly Reading[], ours: Pick<Laid, "scene" | 
     left.delete(i);
     marks.push({ set: r.set, at: T.along.scale === "names" ? r.says : r.at, part: "v", x: hits.x[i]!, y: hits.y[i]! });
   }
-  if (lost > 0.2 * all.length) return "The drawing can't be held against the student's own graph, because its marks don't say which readings they are.";
+  if (lost > 0.2 * all.length)
+    return "The drawing can't be held against the student's own graph, because its marks don't say which readings they are.";
   return {
     frame: [L, Math.min(...grid.map((q) => q[2])), R, Math.max(...grid.map((q) => q[2]))],
     sheet: false,

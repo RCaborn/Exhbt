@@ -21,6 +21,8 @@ export type Shown = {
   marks: { set: number; at: string | number; part: Part; x: number; y: number }[];
   /** The dots beyond the lines of the boxes. */
   loose?: { x: number; y: number }[];
+  /** The way a line runs where it bends between its readings. */
+  paths?: { set: number; pts: [number, number][] }[];
   /** By place in `marks`. */
   joins: [number, number][];
   /** Where each set's name stands: joined to the mark at x and y, or in a key, by its look or in the order the lines stand in from the top. */
@@ -30,4 +32,6 @@ export type Shown = {
   /** Where nought is, on the axis of the numbers. */
   nought?: number;
   guides: [number, number][][];
+  /** The names of those lines, where they are written. */
+  guideNames?: string[];
 };

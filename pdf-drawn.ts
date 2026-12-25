@@ -260,9 +260,19 @@ function shapeOf(g: Figure, sets: Sets, made: Made, many: boolean, fits: Sets): 
       if (i && drawn.startsWith("line") && !s.breaks?.includes(i)) joins.push([row + i - 1, row + i]);
     }
     row += n;
-    return { name: plain(s.name ?? ""), drawn, rows };
+    const way = s.own?.way,
+      by = way ? Math.max(1, Math.ceil(way.length / 150)) : 1,
+      path = way?.filter((_, i) => i % by === 0 || i === way.length - 1);
+    return { name: plain(s.name ?? ""), drawn, rows, ...(path && path.length > n && !s.breaks?.length ? { path: path as [number, number][] } : {}) };
   });
   if (!places.length) return {};
+  // The key names the bars as they stand beside each other, from the left or from the top.
+  if (g.shape && all.length > 1 && all.every((s) => s.drawn === "bars" || s.drawn === "boxes")) {
+    const by = new Map(places.map((p) => [`${p.row}|${p.part}`, p])),
+      mid = (s: (typeof all)[number]) =>
+        s.rows.reduce((q, r) => q + ((by.get(`${r}|v`) ?? by.get(`${r}|b2`))?.[lying ? "y" : "x"] ?? 0), 0) / Math.max(1, s.rows.length);
+    if (all.every((s) => s.rows.length === all[0]!.rows.length)) all.sort((a, b) => mid(a) - mid(b));
+  }
   // The line through dots and the limits across the plot are no readings, and the picture is another one without them.
   const share = (a: TheirAxis, v: string | number): number => {
       const f = a.scale === "tens" ? Math.log10 : (q: number) => q,
@@ -279,7 +289,20 @@ function shapeOf(g: Figure, sets: Sets, made: Made, many: boolean, fits: Sets): 
         const p = share(a, v);
         // A line on nought is the axis itself.
         if (!inside(p) || (!r.name && v === 0)) return [];
-        return [{ name: r.name ?? "", pts: (k === "y" ? [[0, 1 - p], [1, 1 - p]] : [[p, 0], [p, 1]]) as [number, number][] }];
+        return [
+          {
+            name: r.name ?? "",
+            pts: (k === "y"
+              ? [
+                  [0, 1 - p],
+                  [1, 1 - p],
+                ]
+              : [
+                  [p, 0],
+                  [p, 1],
+                ]) as [number, number][],
+          },
+        ];
       }),
     ].filter((q) => q.pts.length > 1);
   const five = ["b0", "b1", "b2", "b3", "b4"] as const;
@@ -322,7 +345,14 @@ function withoutHighlights(all: Sets): { kept: Sets; dropped: number } {
   // and the other way about: dots that carry error bars, with a plain line through exactly those dots
   for (const s of kept) {
     if (s.kind !== "points" || s.name || !s.at?.length || !(s.error ?? s.errorY)?.some(Boolean)) continue;
-    const line = kept.find((o) => o.kind === "line" && !o.name && !(o.error ?? o.errorY)?.some(Boolean) && o.at?.length === s.at!.length && o.at.every((p) => s.at!.some((q) => near(p, q))));
+    const line = kept.find(
+      (o) =>
+        o.kind === "line" &&
+        !o.name &&
+        !(o.error ?? o.errorY)?.some(Boolean) &&
+        o.at?.length === s.at!.length &&
+        o.at.every((p) => s.at!.some((q) => near(p, q))),
+    );
     if (line) kept = kept.filter((o) => o !== line);
   }
   return { kept, dropped: all.length - kept.length };

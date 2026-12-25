@@ -48,7 +48,12 @@ export type Theirs = {
   /** What each column of the table is. "err" is as far up as down. */
   cols: ("at" | "set" | "v" | "err" | "up" | "down" | "low" | "high" | "b0" | "b1" | "b2" | "b3" | "b4")[];
   /** In the order they had, each with its rows in the table. */
-  sets: { name: string; drawn: Drawn; rows: number[] }[];
+  sets: {
+    name: string;
+    drawn: Drawn;
+    rows: number[];
+    /** The way its line really runs, where it bends between its readings: places from the left and the top. */ path?: [number, number][];
+  }[];
   /** Rows with a line from one to the other. */
   joins: [number, number][];
   /** Lines over the marks that hold no readings: one fitted through dots, or a limit right across. Each with its corners. */

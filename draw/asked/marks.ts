@@ -95,9 +95,16 @@ export function place(g: Graph, at: number | null): string {
   if (c.levels) return c.levels[at] ?? "";
   if (c.type === "date") return date(at, dateShow(c.v ?? []));
   const own = setting<string[]>(g, "stepsSaid", []),
-    k = own.length ? stepValues(g).indexOf(at) : -1;
+    k = own.length ? (stepIn(g).get(at) ?? -1) : -1;
   return own[k] ?? number(at, c.dp ?? 0);
 }
+const stepsIn = new WeakMap<Graph, Map<number, number>>();
+/** Which step each place is, worked out once for a graph: a picture can hold thousands of marks. */
+const stepIn = (g: Graph): Map<number, number> => {
+  const had = stepsIn.get(g) ?? new Map(stepValues(g).map((v, i) => [v, i]));
+  stepsIn.set(g, had);
+  return had;
+};
 /** Every place along the bottom, from the first to the last. */
 export const stepValues = (g: Graph): number[] => [...new Set(g.val("at").filter((v): v is number => v !== null))].sort((a, b) => a - b);
 
