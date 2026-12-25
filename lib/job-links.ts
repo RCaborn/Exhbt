@@ -6,6 +6,7 @@ import { signedFileUrl } from "./files";
 import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
 import { tileOf } from "./tiles/tile";
 import { parseHost } from "./hosts";
+import { isVisit } from "./page-views";
 import { stepLines } from "./exhbt/story";
 import { publicPicks, type PublicPick } from "./jobs/pick";
 import type { MatchCandidate } from "./jobs/rank";
@@ -120,7 +121,7 @@ async function assemble(link: JobLink, username: string): Promise<LoadedJobLink 
 /**
  * The public job page at <username>/<slug>, or null when there is none to show: no such
  * person or link, the link is off, their plan no longer includes job links, or none of its
- * exhbts is still live. Counts the view (a number only: no cookie, nothing about the visitor).
+ * exhbts is still live. Counts a person's visit (isVisit; a number only: no cookie, nothing about the visitor).
  */
 export async function loadJobLink(username: string, slug: string): Promise<LoadedJobLink | null> {
   const store = getStore();
@@ -131,7 +132,7 @@ export async function loadJobLink(username: string, slug: string): Promise<Loade
   // The plan rule applies to the public read as well as to making a link: after a downgrade the page goes dark.
   if (!canMakeJobLinks(await store.planFor(found.userId), 0).ok) return null;
   const loaded = await assemble(link, found.username);
-  if (loaded) await store.incrementJobLinkViews(link.id);
+  if (loaded && isVisit(await headers())) await store.incrementJobLinkViews(link.id);
   return loaded;
 }
 
