@@ -1,4 +1,4 @@
-import type { Fact } from "../recipe";
+import { PLOT_LIMITS, type Fact } from "../recipe";
 import { BIG, cap, EDGE, ends, fitRows, flag, GAP, keyed, level, lighter, listed, missing, noteWords, R, rowsOf, short, topRow, under, upright, type Pt } from "./kit";
 import { behindOf, tallOf, r1 } from "./marks";
 import type { Box } from "./place";
@@ -33,6 +33,7 @@ const wordsIn = (t: string) => t.split(/\s+/).filter((w) => /[a-z]/i.test(w) && 
 function thinned(s: Scene, g: Graph, names: readonly string[], /** The rows the finding needs, and after them the few that went the other way. */ need: readonly number[]): { names: string[]; first?: string; tight: Map<number, number> } {
   const none = { names: [...names], tight: new Map<number, number>() }; if (!g.over || names.length < LONG || s.tall) return none;
   const one = names[0]!.split(" ")[0]!, same = /^[A-Z][a-z]+$/.test(one) && names.every((t) => t === "Average" || /^\S+ [A-Z]?\d+[a-z]?$/.test(t) && t.startsWith(`${one} `)), out = same ? names.map((t) => (t === "Average" ? t : t.slice(one.length + 1))) : [...names], said1 = { names: out, ...(same ? { first: one } : {}), tight: none.tight };
+  if (names.length <= PLOT_LIMITS.namedRows) return said1;
   // "8 more" is a word itself.
   const all = out.map(wordsIn); let lose = g.over - (same ? names.length - 2 : 0) + 1; if (lose < 2) return said1;
   const gone: number[] = []; for (const k of [...new Set([...need, 0, ...names.map((_, k) => k)])].reverse()) { if (lose <= 0 && gone.length > 2 || need.slice(0, 2).includes(k)) break; gone.push(k); lose -= all[k]!; } if (gone.length < 3) return said1;
@@ -95,7 +96,7 @@ export function sheet(s: Scene, rows0: Row[], o: Plan): Sheet {
       const c = y + step / 2, xs = r.dots.map((d) => x(d.v)); mid.push(c); if (xs.length) s.room.hold({ x: Math.min(...xs) - rad, y: c - rad * CLOSE1, w: Math.max(...xs) - Math.min(...xs) + 2 * rad, h: 2 * rad * CLOSE1 }, "mark"); y += step + (rows[i + 1]?.tight === 0 ? 0 : side ? pad : air); return;
     }
     const tall = (names[i]!.length + (count[i] ? 1 : 0)) * tag * LEAD, big = s.words ? Math.max(0, ...r.dots.map((d) => size(d.label) * LEAD)) : 0, high = s.words ? Math.max(0, ...r.dots.map((d, j) => (spots[i]![j]!.over ? rad + 6 + size(d.label) * 0.97 : 0))) : 0, /* A line under a number, but not under one that stands over its dot: there it would lie on the dot. */ foots = r.dots.map((d, j) => (foot(d.label) && !spots[i]![j]!.over ? size(d.label) * 0.36 + 2 + tag * LEAD : 0)), low = Math.max(0, ...foots), up = side ? Math.max(pitch / 2, tall / 2 + clear(names[i]!.length), big / 2 + (big > tag * LEAD ? 2 : Math.min(2, clear(1))), high) : tall + 3 + Math.max(big / 2, rad + 3, r.dots.some((_, j) => spots[i]![j]!.under) ? high : 0), c = y + up; mid.push(c);
-    if (s.words) s.write("marks", [...names[i]!.map((text) => ({ text, weight: bold(r) })), ...(count[i] ? [{ text: count[i]!, tone: "muted" as const }] : [])], 0, side ? c - tall / 2 : y);
+    if (s.words) s.write("marks", [...names[i]!.map((text) => ({ text, weight: bold(r), row: n <= PLOT_LIMITS.namedRows })), ...(count[i] ? [{ text: count[i]!, tone: "muted" as const }] : [])], 0, side ? c - tall / 2 : y);
     if (s.words && r.blank) s.write("marks", [{ text: r.blank, tone: "muted" }], edge, c - tag * 0.62);
     y = c + (side ? Math.max(pitch / 2, tall / 2 + clear(names[i]!.length), big / 2 + (big > tag * LEAD ? 2 : Math.min(2, clear(1))), low + 3) : Math.max(big / 2, rad + 2, low) + air); const under1: Box[] = [];
     if (!s.words) return;
@@ -321,7 +322,7 @@ export function sides(s: Scene, g: Graph) {
       y += step + (T.tight.get(k + 1) === 0 ? 0 : pad + (beside ? 12 : 13)); return;
     }
     const l = puts[k]!, h = (q?: Put) => (q ? q.size * (s.words ? (q.big ? 1.02 : 1.16) : 1) : 0), apart = s.tall ? Math.min(pitch * 0.42, tag * 1.25) : Math.max(tag * 1.22, (h(l[0]) + h(l[1])) / 2), nameH = lines[k]!.length * tag * LEAD, tall = Math.max(h(l[0]) / 2 + apart * (l.length - 1) + h(l.at(-1)) / 2, beside ? nameH : 0, tag), from = beside ? y : y + nameH + 3, y1 = l.length > 1 ? (s.tall ? from + pitch / 2 - apart / 2 : from + (tall - (h(l[0]) / 2 + apart + h(l[1]) / 2)) / 2 + h(l[0]) / 2) : from + tall / 2;
-    if (s.words) s.write("marks", lines[k]!.map((text) => ({ text, weight: heavy(k) })), 0, beside ? (s.tall ? from + (pitch - nameH) / 2 : from + (tall - nameH) / 2) : y); if (!l.length && s.words) s.write("marks", [{ text: `No ${missing(u, axis)}s`, tone: "muted" }], left0, from + tall / 2 - tag * 0.62);
+    if (s.words) s.write("marks", lines[k]!.map((text) => ({ text, weight: heavy(k), row: lines.length <= PLOT_LIMITS.namedRows })), 0, beside ? (s.tall ? from + (pitch - nameH) / 2 : from + (tall - nameH) / 2) : y); if (!l.length && s.words) s.write("marks", [{ text: `No ${missing(u, axis)}s`, tone: "muted" }], left0, from + tall / 2 - tag * 0.62);
     l.forEach((q, j) => { const c = y1 + j * apart, px = x(q.v), dark = q.q === one, side = q.v < 0 ? -1 : 1; spotsAt.push({ i, q, p: [px, c] }); if (Math.abs(px - zero) > base) s.line(dark ? "groups" : "marks", `M${r1(zero)} ${r1(c)}H${r1(px - side * base)}`, `gx-run gx-s-${grey(i) ? (dark ? "quiet" : "pale") : dark ? "strong" : "soft"}`);
       if (!q.text) return; const from1 = px + side * (base + GAP); s.write(dark && strong(i) ? "finding" : "marks", [{ text: q.text, size: q.size, weight: q.big ? "f" : strong(i) && dark ? "b" : "r", ...(grey(i) ? { tone: "muted" as const } : {}) }], from1, c - q.size * 0.62, side > 0 ? "start" : "end", { halo: true }); if (q.tail) { s.write("marks", [{ text: q.tail, tone: "muted" }], from1 + side * (q.w - 1 - s.m(q.tail, tag, "r")), c - tag * 0.62 + (q.big ? 1.5 : 0), side > 0 ? "start" : "end"); s.sums.push(q.tail); } });
     y = s.tall ? y + pitch : from + tall + (beside ? (phone ? 15 : n <= 8 ? 19 : 14) : 13);

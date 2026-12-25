@@ -82,6 +82,29 @@ export type Bound = { words: string; loose: string[] };
  * number given twice is one fact. A number is tied at the precision it was written with: 4.4 to 4.408, and 4 too, but never 1 to 1.26, which is a quarter more. Where two of the picture's numbers would do, the
  * one whose words stand nearest wins, and then the one the form lists first.
  */
+/* ---------------- a share said in words ---------------- */
+
+const COUNTS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, twenty: 20 }, PIECE: Record<string, number> = { half: 50, third: 33.3, quarter: 25, fifth: 20, tenth: 10 }, N = Object.keys(COUNTS).join("|");
+const PORTION = new RegExp(`\\b(?:(nearly|almost|just under|not quite|under|less than|just over|over|more than|about|around|roughly|only|exactly)\\s)?(?:(?:(a|one|two|three|four)\\s)?(half|third|quarter|fifth|tenth)(s)?|(${N})\\sin\\s(?:every\\s)?(${N}))\\b`, "gi");
+/** "Cut by half" is a change, "the first half" a stretch of time and "half the price" a ratio: none of them is a part of a whole. */
+const NO_PART = /(?:\b(?:first|second|third|last|other|each|every|per|and a|top|bottom|next|final|by|in|to|times|twice)|\d)\s$/i, NOT_OF = /^(?:-|\s(?:way|an?\b|hour|past|day|term|time|mile|year|marathon|dozen|century|as\b|the (?:price|size|time|speed|cost|number|rate|amount|length|height|weight|distance|usual|normal)\b|to\b|later|longer|higher|lower|less|fewer|faster|slower|again|that|hearted|place|finisher))/i;
+export type Portion = { at: number; end: number; text: string; /** Whether a share, in percent, is what the words say. */ holds: (share: number) => boolean };
+/** "Nearly half", "two thirds", "nine in ten", wherever words give a part of a whole. */
+export function portions(words: string): Portion[] {
+  return [...words.matchAll(PORTION)].flatMap((q) => {
+    const at = q.index, end = at + q[0].length, how = (q[1] ?? "").toLowerCase(), n = COUNTS[(q[2] ?? "").toLowerCase()] ?? 1, piece = (q[3] ?? "").toLowerCase(), many = COUNTS[(q[6] ?? "").toLowerCase()]; if (NO_PART.test(words.slice(0, at)) || NOT_OF.test(words.slice(end))) return [];
+    if (piece ? (piece === "half" ? n > 1 || !!q[4] : !q[2] || (n > 1) !== !!q[4]) : COUNTS[q[5]!.toLowerCase()]! >= many!) return []; const p = piece ? Math.round(PIECE[piece]! * n * 10) / 10 : (100 * COUNTS[q[5]!.toLowerCase()]!) / many!, off = piece ? { half: 4, third: 4, quarter: 3, fifth: 2.5, tenth: 1.7 }[piece]! : Math.min(4, 100 / many! / 3);
+    const holds = /^(?:nearly|almost|just under|not quite)$/.test(how) ? (x: number) => x < p + 0.5 && x > p - 8 : /^(?:under|less than)$/.test(how) ? (x: number) => x < p + 0.5 && x > p - 12 : /^(?:just over|over|more than)$/.test(how) ? (x: number) => x > p - 0.5 && x < p + (how === "just over" ? 8 : 12) : (x: number) => Math.abs(x - p) <= (/^(?:about|around|roughly)$/.test(how) ? off + 1 : off);
+    return [{ at, end, text: q[0], holds }];
+  });
+}
+/** What a number is as a share, in percent: one already, or a count out of its whole. */
+const shareOf = (f: Vouched): number | null => (f.unit === "%" ? Math.abs(f.value) : f.of ? (100 * Math.abs(f.value)) / f.of : null);
+/** A share in words after an edit: as it was while it still holds, the number where the words go on with "of", and nothing where they can't be put right. */
+export function portionAgain(text: string, f: Vouched, of: boolean): string | null | undefined {
+  const [q] = portions(text); if (!q || q.text !== text) return undefined; const now = shareOf(f); return now === null ? null : q.holds(now) ? text : of ? `${Math.round(now)}%` : null;
+}
+
 export class Ties {
   readonly facts: Fact[] = []; readonly stated: Stated[] = [];
   constructor(private readonly vouched: readonly Vouched[], /** The write-up, for numbers the picture doesn't hold. */ private readonly text: string, private readonly table = "") {}
@@ -90,7 +113,12 @@ export class Ties {
   }
   tie(words: string): Bound {
     const loose: string[] = []; let out = "", from = 0, of: number | undefined, whole: string | undefined;
+    const done: [number, number][] = [], parts = portions(words).flatMap((q) => {
+      const f = this.vouched.flatMap((v, k) => { const s = shareOf(v); return s !== null && q.holds(s) ? [{ v, k, n: this.near(words, q.at, q.end, v.says) }] : []; }).sort((a, b) => b.n - a.n || a.k - b.k)[0]; if (f && f.n > 0) { done.push([q.at, q.end]); return [{ ...q, f: f.v }]; }
+      if (/^\sof\b/.test(words.slice(q.end)) && this.vouched.some((v) => shareOf(v) !== null) && !written(this.text).some((w) => w.unit === "%" && q.holds(Math.abs(w.v)))) { loose.push(q.text); done.push([q.at, q.end]); } return [];
+    }), said = (to: number) => { while (parts.length && parts[0]!.at <= to) { const q = parts.shift()!, had = this.facts.find((x) => x.key === q.f.key && x.text === q.text), id = had?.id ?? `F${this.facts.length + 1}`; if (!had) this.facts.push({ id, kind: "value", table: this.table, cols: [], value: q.f.value, text: q.text, from: "all", key: q.f.key }); out += `${words.slice(from, q.at)}{${id}}`; from = q.end; } };
     for (const w of written(words)) {
+      if (done.some(([a, b]) => w.at >= a && w.at < b)) continue; said(w.at);
       const typed = words.slice(w.at, w.end), spelt = !/\d/.test(typed); if (w.at < from || spelt && Math.abs(w.v) < 2 || w.v <= 24 && Number.isInteger(w.v) && CLOCK.test(words.slice(w.end))) continue; const put = (t: string) => { out += words.slice(from, w.at) + t; from = w.end; };
       // "Week 26" and "55 and over" name a place in the picture, and the 5 of "3 of 5" came with the 3.
       const before = /([A-Za-z]+)\s$/.exec(words.slice(0, w.at))?.[1]?.toLowerCase(); if (before && this.vouched.some((f) => ` ${f.says.toLowerCase()} `.includes(` ${before} ${typed.toLowerCase()} `))) continue; const after = /^\s([A-Za-z]+)/.exec(words.slice(w.end))?.[1]?.toLowerCase(); if (after && this.vouched.some((f) => ` ${f.says.toLowerCase()} `.includes(` ${typed.toLowerCase()} ${after} `))) continue; const step = spelt ? 1 : stepOf(typed, w.v), hold = (f: Vouched) => { const had = this.facts.find((q) => q.key === f.key && q.text === typed), id = had?.id ?? `F${this.facts.length + 1}`; if (!had) this.facts.push({ id, kind: "value", table: this.table, cols: [], value: f.value, text: typed, from: "all", key: f.key }); put(`{${id}}`); };
@@ -100,7 +128,7 @@ export class Ties {
       const there = written(this.text).find((q) => Math.abs(Math.abs(q.v) - Math.abs(w.v)) < 1e-9 && unitsAgree(w.unit, q.unit === "%" ? "%" : w.unit)); if (!there) { loose.push(typed); continue; }
       if (spelt) continue; const s = this.stated.find((q) => q.text === typed), id = s?.id ?? `S${this.stated.length + 1}`; if (!s) this.stated.push({ id, text: typed, value: w.v, quote: squash(this.text.slice(Math.max(0, there.at - 60), there.end + 60)) }); put(`{${id}}`);
     }
-    return { words: out + words.slice(from), loose };
+    said(words.length); return { words: out + words.slice(from), loose };
   }
 }
 /** One piece of words tied on its own. */
@@ -134,7 +162,7 @@ export type Raw = {
  */
 export function finish(f: Form, q: Raw, told: Told, text: string): Made {
   const by = q.by ?? "name", names = q.data.cols.find((c) => c.name === by)?.levels ?? [], y = q.y ?? q.data.cols.filter((c) => c.type === "number").slice(0, 1).map((c) => c.name), misses: string[] = [];
-  const notes = [...new Set([...q.t.notes.filter((n) => /\bleft out\b/.test(n)) /* rows the file's own reader dropped, by the write-up's word */, ...(q.notes ?? [])])].slice(0, 8);
+  const notes = [...new Set([...(q.t.notes ?? []).filter((n) => /\bleft out\b/.test(n)) /* rows the file's own reader dropped, by the write-up's word */, ...(q.notes ?? [])])].slice(0, 8);
   const base: Recipe = { v: 1, form: f.id, ...(q.set ? { set: q.set } : {}), table: q.t.id, y, ...(names.length ? { by } : {}), names: q.names, title: "", minis: [], facts: [], stated: [], from: q.t.from, origin: "ai", misses, ...(notes.length ? { notes } : {}) };
   const dress = (title: string, strong: readonly string[], own: boolean): { g: Checked; loose: string[] } => {
     const strongs = about(names, title, strong), bare: Recipe = { ...base, ...(strongs.length ? { strongs } : {}) }, ties = new Ties(f.facts(new Graph(bare, q.data)), `${text}\n${Object.values(q.names).join(". ")}` /* "their 100 m time", where the column is headed 100 m */, q.t.id), t = ties.tie(title), n = !own && told.note?.text ? ties.tie(told.note.text) : null, s = told.tested ? new Ties([], text).tie(told.tested) : null;
