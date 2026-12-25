@@ -48,7 +48,7 @@ const one = (a: string, b: string) => {
       .split(" ")
       .at(-1)!
       .replace(/ies$/, "y")
-      .replace(/(?:es|s)$/, "");
+      .replace(/(?<=ch|sh|x|ss)es$|(?<=[^s])s$/, "");
   return w(a) === w(b);
 };
 /** The same picture with its marks called what they are, where the noun is one that the recipe gives. */

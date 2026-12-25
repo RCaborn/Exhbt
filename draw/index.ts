@@ -512,7 +512,10 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
     // The line is left out where it adds nothing. Where rows were left out it says how many are drawn. Otherwise it goes for a few rows, or up to a dozen when the page already says what they are, and the points of one line, whose steps are named under it.
     // It goes too when the title gives the number itself, "13 of 16 dogs", and when the rows are steps of one scale: nobody counts percentiles.
     const things = lines || n,
-      steps = ["names", "pair", "sides"].includes(r.small) && !!stepsOf(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []);
+      levels1 = rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? [],
+      /* Rows of people by code stand without a name, so what a line is has to be said. */ nameless =
+        r.small === "pair" && codedPeople(levels1, r.names.row),
+      steps = !nameless && ["names", "pair", "sides"].includes(r.small) && !!stepsOf(levels1);
     if (
       !always &&
       spare(g) &&
@@ -520,10 +523,7 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
         steps ||
         (r.small !== "points" && saysNumber(new Graph(r, rowsOf(g)).words(r.title), things) && named(g)) ||
         (r.small === "run" && !r.by && n <= 12) ||
-        (r.small !== "points" &&
-          things <= 12 &&
-          (named(g) || labelled(g)) &&
-          !(r.small === "pair" && codedPeople(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? [], r.names.row))))
+        (r.small !== "points" && things <= 12 && (named(g) || labelled(g)) && !nameless))
     )
       return short ? "" : is;
     const one1 = r.holds ? ` for each ${r.names.row}` : " each",
