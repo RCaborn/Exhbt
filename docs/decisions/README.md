@@ -73,3 +73,4 @@ Newest last. Add a line here when you add a decision.
 - [0054](0054-founders-try-it-first.md): An admin tries a new part first, in their own browser
 - [0055](0055-refresh-your-page.md): A page is offered a new look, and changes only when its owner says so
 - [0056](0056-a-draft-fits-the-page.md): A draft fits the page as it comes
+- [0060](0060-home-opens-on-the-planets.md): Home opens on one project's graph of 12,000 dots, behind a switch

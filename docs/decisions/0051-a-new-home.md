@@ -1,5 +1,6 @@
 Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". New graphs weren't on then, so the pages show today's charts and the steps; Alex hadn't read the made-up lines in Alex's name.
 Date: 23 Dec 2026
+Amended by: 0060 (Home opens on 12,000 planets, and the strip of glass goes one screen lower with one file in it, behind a switch that is off).
 Amends: 0054 (a second part with a pass of its own), 0036 (the picture put together by scrolling, on the new Home).
 
 # The new Home and public pages, behind a switch
