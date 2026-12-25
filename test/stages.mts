@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import type { Checked } from "../draw";
-import { counts, rowsOf, table } from "../draw/core";
+import { counts, drawn, rowsOf, table } from "../draw/core";
 import { Graph } from "../draw/scene";
 import { formOf } from "../forms";
 import { figure } from "../draw/figure";
@@ -16,17 +16,23 @@ import "../forms/all";
 import { drawnSo } from "../stages-kit";
 import { type Piece, pieces, shows, STAGE_CHARS, STAGE_WORDS, stagesOf, STEPS } from "../stages";
 import { LOOKS } from "./looks";
+import { made } from "./made";
 import { end, is } from "./ok";
 
 const HERE = new URL(".", import.meta.url).pathname,
   read = (f: string): string => (f.endsWith(".gz") ? gunzipSync(readFileSync(join(HERE, f))).toString("utf8") : readFileSync(join(HERE, f), "utf8")),
   own = JSON.parse(read("own.json")) as (Checked & { id: string })[],
-  ALL: Record<string, Checked> = { ...JSON.parse(read("stages-graphs.json.gz")), ...Object.fromEntries(own.map((g) => [`own-${g.id}`, g])) },
+  ALL: Record<string, Checked> = {
+    ...JSON.parse(read("stages-graphs.json.gz")),
+    ...Object.fromEntries(Object.entries(made()).map(([k, g]) => [`made-${k}`, g])),
+    ...Object.fromEntries(own.map((g) => [`own-${g.id}`, g])),
+  },
   only = process.argv[2];
 /** The graphs that are one picture from the start, and why. */
 const NONE: Record<string, string> = {
   "204-every*": "dots and nothing else: no groups, no limit and nothing picked out",
   "marks-names-2": "two dots with their names, neither picked out",
+  "made-s04": "five dots at the same number, none picked out",
   "curve-line-6": "every line is as strong as the next, and each has its name from the start",
 };
 const WIDTHS = [360, 720],
@@ -65,7 +71,9 @@ for (const [id, g] of Object.entries(ALL)) {
       [
         table(g).replace(/<[^>]+>/g, " "),
         JSON.stringify(g.recipe),
-        ...[true, false].map((b) => counts(g, h.shade.length, b, true, last.scene.marked())),
+        ...[true, false].flatMap((b) => [h.shade.length, drawn(g)].map((n) => counts(g, n, b, true, last.scene.marked()))),
+        // How many marks are bold, each counted.
+        String(h.shade.filter((q) => q === "strong").length),
         ...cut.flatMap((c) => c.all.map((p) => p.text ?? "")),
         `${h.shade.length} ${rowsOf(g).rows}`,
         // The title the graph would give itself, whose numbers are worked out from the rows.

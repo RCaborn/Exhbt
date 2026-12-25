@@ -74,6 +74,8 @@ export class Told {
   readonly said: string[];
   private readonly by: Record<Step, Label[]>;
   private dark?: Bold[];
+  /** Numbers a line works out from the rows itself, such as how many of them are bold. */
+  readonly sure: string[] = [];
   constructor(
     readonly g: Checked,
     readonly steps: Record<Step, Piece[]>,
@@ -237,6 +239,7 @@ export class Told {
     const d = this.r.guide,
       t = d ? this.G.limit() : "";
     if (!d || !t) return "";
+    // A name that is no plain thing to have a "the" before it is said as it stands on the picture: marks “Quiet enough to record”, 35.
     const v = d.kind === "level" ? this.G.value(d.at)?.text : undefined,
       at = v ? t.indexOf(v) : -1,
       cut =
@@ -251,11 +254,14 @@ export class Told {
       said = COMMON.test(name) ? low(name) : name,
       after = cut ? t.slice(cut.length).replace(/^[\s,]+/, "") : "",
       u = after
-        ? (new RegExp(`^\\S*(?: (?:${(this.G.col(this.r.y[0])?.unit ?? "~").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?![A-Za-z]))?`).exec(
-            after,
-          )?.[0] ?? after)
+        ? v && / \p{L}{3}/u.test(v) && after.startsWith(v)
+          ? v
+          : (new RegExp(`^\\S*(?: (?:${(this.G.col(this.r.y[0])?.unit ?? "~").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?![A-Za-z]))?`).exec(
+              after,
+            )?.[0] ?? after)
         : "";
-    return `${own ? (/^\p{Lu}\p{Ll}/u.test(name) ? low(name) : name) : `the ${said}`}${u ? `, ${u.replace(/,$/, "")}` : ""}`;
+    const odd = !own && said === name && /^\p{Lu}\p{Ll}/u.test(name) && !PROPER.test(name) && name === (d.name ?? "").slice(0, name.length);
+    return `${own ? (/^\p{Lu}\p{Ll}/u.test(name) ? low(name) : name) : odd ? `“${name}”` : `the ${said}`}${u ? `, ${u.replace(/,$/, "")}` : ""}`;
   }
 }
 /** Words a limit's name can start with that are nobody's name, so they lose their capital in the middle of a line. */
@@ -303,6 +309,7 @@ export function known(w: Told): Set<string> {
       JSON.stringify(r.set ?? {}),
       ...(["marks", "groups", "guides", "finding"] as const).flatMap((s) => w.texts(s)),
       ...w.said,
+      ...w.sure,
       ...rowsOf(g).cols.flatMap((c) => [String(c.levels?.length ?? ""), ...(c.levels ?? [])]),
       ...rowsOf(g).cols.flatMap((c) => w.levels(c.name).map((l) => String(l.n))),
       String(w.n),

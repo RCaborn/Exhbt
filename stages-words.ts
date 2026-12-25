@@ -1,3 +1,5 @@
+import { rowsOf } from "./draw/core";
+import { match } from "./draw/slice";
 import { byForm } from "./stages-forms";
 import { all, end, isNumber, sentences, size, type Lines, type Says, type Told } from "./stages-kit";
 
@@ -50,10 +52,40 @@ const named = (w: Told): string[] =>
       ? name
         ? `${name} at ${b.title.replace(/ ± .*$/, "")}`
         : b.rows[0]
-          ? `${b.title.replace(/ ± .*$/, "")} at ${b.rows[0].replace(/^.*\D (?=[\d.,]+$)/, "")}`
+          ? `${b.title.replace(/ ± .*$/, "")} ${/\byear\b/i.test(b.rows[0]) || /^(?:1[5-9]|20)\d\d$/.test(b.rows[0]) ? "in" : "at"} ${b.rows[0].replace(/^.*\D (?=[\d.,]+$)/, "")}`
           : ""
       : b.title;
   });
+/** The bold rows where they are the ones a number was worked out from: "Bold: 20 weeks, averaging 81%." How many there are is counted here, from the rows and from the marks. */
+function chosen(w: Told): Lines {
+  const f = w.G.fact(w.r.mark),
+    n = f?.where ? (match(rowsOf(w.g), f.where)?.filter(Boolean).length ?? 0) : 0,
+    many = w.many(n),
+    who = w.boldIn(w.r.by);
+  if (!f || !many || !n || n !== w.scene.hits.shade.filter((s) => s === "strong").length || who.length > 1) return [];
+  w.sure.push(String(n));
+  const lot = `${n.toLocaleString("en-GB")} ${many}`,
+    how =
+      f.kind === "mean"
+        ? `averaging ${f.text}`
+        : f.kind === "median"
+          ? `with a median of ${f.text}`
+          : f.kind === "share"
+            ? `${f.text} taken together`
+            : "";
+  return how ? [who[0] && `Bold: ${who[0]}, ${lot} ${how}.`, `Bold: ${lot}, ${how}.`] : [];
+}
+/** The averages a graph rules across the parts it compares, with what its upright line marks where there is one. */
+const across = (w: Told): Lines => {
+  const n = w.numbers("guides"),
+    f = [...w.r.facts].filter((q) => n.includes(q.text)),
+    kind = f.length === n.length && f.every((q) => q.kind === f[0]?.kind) ? f[0]?.kind : "",
+    one = kind === "mean" ? "average" : kind === "median" ? "median" : "",
+    first = dashed(w);
+  return n.length && w.has("guides", /gx-level/) && one && w.many()
+    ? [first ? `${first} The lines across are ${one}s.` : `Each line across is the ${one} of the ${w.many()} it spans.`, first]
+    : [first];
+};
 /** Two groups with how many are in each, or how many groups there are. */
 function sorted(w: Told, part: string | undefined): Lines {
   const l = w.levels(part),
@@ -83,7 +115,11 @@ function strips(w: Told): Says {
       return q ? w.middle(y, q.rows, w.centre(), r.y.length === 1 ? 1 : 0) : "";
     },
     printed = w.numbers("finding"),
-    one = strong.length === 1 ? strong[0]! : "";
+    one = strong.length === 1 ? strong[0]! : "",
+    fact = w.G.fact(r.mark),
+    counted = fact?.kind === "count",
+    /* "0.24 points apart" */ apart = w.texts("finding").find((t) => /^\d[\d.,]*(?: \S+)? apart$/.test(t)),
+    tall = w.lines(/^Each tall line/);
   return {
     marks: marksOf(w),
     groups: sorted(w, r.by),
@@ -93,7 +129,13 @@ function strips(w: Told): Says {
       dashed(w),
     ],
     finding: [
-      one && printed.length === 1 && `Bold: ${one}, with ${word === "average" ? "an average" : "a median"} of ${printed[0]}.`,
+      ...(counted ? large(w) : []),
+      tall && one && `Bold: ${one}. ${tall}.`,
+      one && apart && `Bold: ${one}. The ${word}s are ${apart}.`,
+      one &&
+        printed.length === 1 &&
+        (printed[0] === value(one) || (fact?.kind === r.centre && printed[0] === fact?.text)) &&
+        `Bold: ${one}, with ${word === "average" ? "an average" : "a median"} of ${printed[0]}.`,
       printed.length > 1 &&
         printed.length === groups.length / 2 &&
         strong.length &&
@@ -102,7 +144,7 @@ function strips(w: Told): Says {
       strong.length > 1 && `Bold: ${all(strong)}, whose ${word}s are ${all(strong.map(value))}.`,
       strong.length > 0 && `Bold: ${all(strong)}.`,
       printed.length > 1 && printed.length === groups.length / 2 && `The numbers are how far each ${word} moved.`,
-      printed.length === 1 && `The number set large is the ${word}, ${printed[0]}.`,
+      printed.length === 1 && fact?.kind === (word === "average" ? "mean" : "median") && `The number set large is the ${word}, ${printed[0]}.`,
     ],
   };
 }
@@ -236,6 +278,8 @@ function time(w: Told): Says {
     strong = w.boldIn(r.by),
     mid = w.centre() === "mean" ? "average" : "median",
     printed = w.numbers("finding"),
+    /* Two measures and no groups: the one whose marks are bold. */ lone =
+      r.y.length === 2 && !r.by && w.bold().length ? w.G.name(r.y.find((c) => w.G.fact(r.mark)?.cols?.[0] === c)).replace(/,(?!\d).*$/, "") : "",
     path = w
       .texts("groups")
       .flatMap((t) => (strong[0] && t.toLowerCase().startsWith(strong[0].toLowerCase()) ? [t.slice(strong[0].length).trim()] : []))
@@ -246,15 +290,18 @@ function time(w: Told): Says {
       join && w.levels(r.by).length > 1 ? `Each line joins one group's ${mid}s: ${all(w.levels(r.by).map((l) => l.name))}.` : false,
       join && w.levels(r.by).length > 1 ? `Each line joins one group's ${mid}s.` : false,
       join && said(join),
-      `The line follows the ${mid}.`,
+      lone && w.many(1) && `Each line joins the two dots of one ${w.many(1)}.`,
+      !lone && `The line follows the ${mid}.`,
     ],
-    guides: [dashed(w)],
+    guides: across(w),
     finding: [
+      ...chosen(w),
       short && printed.length > 1 && printed.length < 5 && `${short.replace("short black", "short bold")}: ${all(printed)}.`,
       short && said(short),
       strong.length === 1 && path && `Bold: ${strong[0]}, from ${path}.`,
       strong.length > 0 && `Bold: ${all(strong)}.`,
       printed.length > 1 && printed.length < 5 && `The short lines are averages: ${all(printed)}.`,
+      lone && `Bold: ${lone}.`,
     ],
   };
 }
@@ -279,6 +326,13 @@ function cloud(w: Told): Says {
         .concat(w.texts("finding"))
         .find((t) => /for each|for every/.test(t)) ?? "",
     ),
+    /* "12 m / Old Tom / Struck by lightning": the name under the number, of the one mark that is bold. */ spot =
+      w.scene.hits.shade.filter((s) => s === "strong").length === 1
+        ? w
+            .at("finding")
+            .find((l) => l.lines[0] === v || (isNumber(l.lines[0] ?? "") && r.small === "points"))
+            ?.lines.find((t, i) => i === 1 && /^\p{Lu}/u.test(t))
+        : undefined,
     at0 = f?.where ? new RegExp(`${(r.x ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} = ([^=]+?)(?: and |$)`).exec(f.where)?.[1] : undefined,
     at = at0 && u && !at0.includes(u) ? `${at0}${/^[%°]/.test(u) ? "" : " "}${u}` : at0,
     kind = f?.kind === "mean" ? "average" : f?.kind === "median" ? "median" : "",
@@ -300,8 +354,11 @@ function cloud(w: Told): Says {
       r.guide ? dashed(w) : false,
       ...lines,
       slope && `The line ${slope[1] === "−" ? "falls" : "rises"} ${slope[2]}.`,
+      r.guide?.kind === "fit" && !two && "The line is the straight line that fits the dots best.",
     ],
     finding: [
+      ...(f?.kind === "count" ? large(w) : []),
+      spot && v && `Bold: ${spot}, at ${v}.`,
       seen.length > 1 && seen.length < 4 && seen.every((t) => /at \d/.test(t)) && `Bold: ${all(seen)}.`,
       strong.length === 1 && v && at && w.has("finding", /gx-ring/) && `Bold: ${strong[0]}. The ring is its ${kind || "reading"} at ${at}, ${v}.`,
       strong.length === 1 &&
@@ -309,10 +366,10 @@ function cloud(w: Told): Says {
         kind &&
         `Bold: ${strong[0]}, whose ${kind}s go from ${w.numbers("finding").join(" to ")}.`,
       v && at && kind && w.has("finding", /gx-ring/) && `Bold: the readings at ${at}, whose ${kind} is ${v}.`,
+      ...chosen(w),
       v && at && `Bold: ${v}, at ${at}.`,
       w.bold().length > 0 && w.bold().length < 4 && `Bold: ${all(w.bold().map((b) => b.title))}.`,
       strong.length > 0 && `Bold: ${all(strong)}.`,
-      v && `Bold: ${v}.`,
     ],
   };
 }
@@ -322,11 +379,14 @@ function shares(w: Told): Says {
     rest = w.numbers("finding").filter((t) => !strong.some((q) => q[1] === t));
   return {
     marks: [
+      !w.has("marks", /gx-s-|gx-stem/) && w.many(1) && `Each dot is the share for one ${w.many(1)}.`,
       w.texts("marks").some((t) => /^[\d.]+%$/.test(t))
         ? "Each line is as long as its share, set beside it."
         : "Each line is as long as its share, with the count beside it.",
     ],
+    guides: across(w),
     finding: [
+      ...(strong.length > 2 ? chosen(w) : []),
       strong.length === 1 && rest.length === 1 && `Bold: ${strong[0]![0]}, ${strong[0]![1]} against ${rest[0]}.`,
       strong.length > 0 && strong.length < 3 && `Bold: ${all(strong.map((q) => `${q[0]} (${q[1]})`))}.`,
       strong.length > 0 && `Bold: ${strong[0]![0]}, ${strong[0]![1]}.`,
@@ -398,9 +458,14 @@ export function wordsFor(w: Told): Says {
   if (r.form === "cloud" || r.small === "points") return cloud(w);
   if (r.form === "marks" || r.form === "spreads" || r.form === "nothing" || r.form === "tail") return strips(w);
   return {
-    marks: marksOf(w),
-    guides: [dashed(w)],
-    finding: [w.bold().length > 0 && w.bold().length < 4 && `Bold: ${all(named(w).filter(Boolean))}.`],
+    marks: [...marksOf(w), !w.count.length && "Each dot is one number, on one scale."],
+    ...(r.by && w.texts("groups").length ? { groups: sorted(w, r.by) } : {}),
+    guides: across(w),
+    finding: [
+      ...(w.G.fact(r.mark)?.kind === "count" ? large(w) : []),
+      ...chosen(w),
+      w.bold().length > 0 && w.bold().length < 4 && `Bold: ${all(named(w).filter(Boolean))}.`,
+    ],
   };
 }
 void sentences;

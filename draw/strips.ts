@@ -1104,7 +1104,11 @@ export function few(s: Scene, g: Graph, stacked = false): void {
           cx = pair[k]![0] + push;
         s.write(
           on,
-          [{ text: q.v.text, size: big, weight: "f" }, ...rows2![k]!.map((text) => ({ text }))],
+          // Both numbers are set large, so they wait for the finding together, and each name comes in with its mark.
+          [
+            { text: q.v.text, size: big, weight: "f", at: hot ? "finding" : "marks>finding" },
+            ...rows2![k]!.map((text) => ({ text, at: hot ? ("finding>marks" as const) : ("marks" as const) })),
+          ],
           cx,
           b - R - 10 - big * LEAD - s.tag * LEAD * rows2![k]!.length,
           "middle",
