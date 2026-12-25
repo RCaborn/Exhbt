@@ -22,14 +22,14 @@ export function keyIn(text: string): { to: Map<string, string>; at: number } | n
   return to.size > 1 && at >= 0 ? { to, at } : null;
 }
 const SCALE = /\b(?:agree|disagree|often|always|never|rarely|sometimes|poor|good|excellent|satisfied|likely|easy|hard|happy|bad|low|high)\b/i;
-const codesOf = (c: Col, n: number) => { const s = new Map<string, number>(); for (let i = 0; i < n; i++) { const k = codeAt(c, i); if (k) s.set(k, (s.get(k) ?? 0) + 1); if (s.size > 12) break; } return s; };
+const codesOf = (c: Col, n: number) => { const s = new Map<string, number>(); for (let i = 0; i < n; i++) { const k = codeAt(c, i); if (k) s.set(k, (s.get(k) ?? 0) + 1); if (s.size > 40) break; } return s; };
 const codeAt = (c: Col, i: number): string => { const raw = (c.raw[i] ?? "").trim().toLowerCase(); if (!raw || (c.lv && c.lv[i]! < 0) || (c.num && Number.isNaN(c.num[i]!))) return ""; return c.num ? String(c.num[i]) : raw; };
 
 /** Turns each column of codes into its words, where the heading, the caption, a line under the table or a sentence about the column gives them. */
 export function readKeys(t: Table, near: string[], all: Sentence[]): void {
   for (const c of t.cols) {
     if (c.made || !c.raw.length || c.type === "date" || c.type === "order") continue;
-    const codes = codesOf(c, t.n); if (codes.size < 2 || codes.size > 10 || [...codes.keys()].some((k) => k.length > 3) || [...codes.values()].every((v) => v < 2)) continue;
+    const codes = codesOf(c, t.n); if (codes.size < 2 || codes.size > 40 || [...codes.keys()].some((k) => k.length > 3) || [...codes.values()].every((v) => v < 2)) continue;
     const covers = (q: { to: Map<string, string> } | null) => !!q && [...codes.keys()].every((k) => q.to.has(k));
     const bare = squash(c.name.replace(/\([^)]*\)|\[[^\]]*\]/g, " ")), own = keyIn(c.name), words = bare.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2 && !/^(?:the|and|for|code)$/.test(w));
     const alike = t.cols.filter((q) => q !== c && !q.made && q.raw.length && q.type !== "date" && q.type !== "order" && [...codesOf(q, t.n).keys()].sort().join() === [...codes.keys()].sort().join()).length;
