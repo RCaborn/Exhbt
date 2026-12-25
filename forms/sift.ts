@@ -99,13 +99,15 @@ function build(q: Sifted | Odd | null, t: Table, given: Told, text: string, log:
 
 type Row = { b: Bundle; lines: string[]; h: number; /** How far apart its lines end. */ e: number };
 /** A name with fewer words, for a page that has none to spare. */
-const curt = (t: string): string => (t === "after duplicates" ? "unique" : t.replace(/,(?!\d).*$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim());
+const curt = (t: string): string => (t === "after duplicates" ? "unique" : t === "to read in full" ? "to read" : t.replace(/,(?!\d).*$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim());
 function page(s: Scene, g: Graph): void {
   const S = sieve(g), hot = about(g, S), k = each(S.total), K = S.left.length - 1, z = s.tag, W = s.w, ph = s.phone, big = ph ? 28 : 34, head = ph ? 18 : 22, n0 = S.total / k, pitch = [7, 6, 5, 4, 3, 2.5, 2, 1.5].find((p) => n0 * p <= (ph ? 330 : 400)) ?? 1;
   // Forty words are in view at most, and the title and the line under it have theirs. Names go to the ends first, then to the largest reasons, to the counts between and to the rest.
   let room = g.brief ? 40 - 5 - words(titleOf(g)) - words(sift.count(g, true)) : 999; const say = (t: string, less = curt(t)): string => { for (const q of g.brief ? [less] : [t, less]) if (words(q) <= room) { room -= words(q); return q; } return ""; };
   const lastName = say(S.steps[K]!), firstName = say(S.steps[0]!), order = [...S.ways].filter((w) => w.n > 0).sort((a, b) => Number(hot.includes(b)) - Number(hot.includes(a)) || b.at - a.at || b.n - a.n), label = new Map<Way, string>(), alone = (w: Way) => !S.ways.some((q) => q !== w && q.at === w.at && q.n > 0), later: Way[] = [], tag = (w: Way) => { const t = say(told(w)); if (t) label.set(w, t); else later.push(w); };
-  const why = order.filter((w) => !alone(w) || hot.includes(w)), mid = new Map<number, string>(); for (const w of why.slice(0, 3)) tag(w); for (let i = K - 1; i > 0; i--) { const t = say(S.steps[i]!); if (t) mid.set(i, t); } for (const w of why.slice(3)) tag(w);
+  const why = order.filter((w) => !alone(w) || hot.includes(w)), mid = new Map<number, string>(); for (const w of why.slice(0, 3)) tag(w); for (let i = K - 1; i > 0; i--) { const t = say(S.steps[i]!); if (t) mid.set(i, t); } 
+  // No count stands without a word: one whose reason has no room is told from the rest as "others", and its reason is behind the press.
+  why.slice(3).forEach((w, i, L) => { if (words(g.brief ? curt(told(w)) : told(w)) + (L.length - i - 1) <= room) { tag(w); return; } later.push(w); const t = say("others"); if (t) label.set(w, t); });
   for (const w of order) if (alone(w) && !hot.includes(w)) label.set(w, say(/^duplicates$/.test(w.name) && mid.has(w.at + 1) ? "out" : told(w), STOPPED.test(w.name) || /^out /.test(w.name) ? "out" : curt(told(w))) || say("out"));
 
   // Across: a count stands where its step starts, and those who stayed have the right-hand side to spread in.
