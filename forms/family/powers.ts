@@ -115,14 +115,13 @@ export const powers: Kin = {
   offers(t, m) {
     const q = lawOf(t, m);
     if (!q) return [];
-    const names = q.l.names.length < 4 ? ` for ${list(q.l.names)}` : "";
     return [
       {
         form: "family",
         table: t.id,
         parts: { x: q.l.x.name, y: q.l.y?.name ?? "" },
         set: { kind: "powers" },
-        says: `${low(q.l.y ? spelt(q.l.y, m) : "each")} along ${low(q.l.y ? lettered(q.l.x, q.l.y, m) : q.l.x.name)}, both in steps of ten, with the slopes${names}`,
+        says: `${low(q.l.y ? spelt(q.l.y, m) : "each")} along ${low(q.l.y ? lettered(q.l.x, q.l.y, m) : q.l.x.name).replace(/, \w{1,2}$/, "")}, in steps of ten, with each slope`,
       },
     ];
   },

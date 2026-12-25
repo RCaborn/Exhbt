@@ -197,7 +197,7 @@ export const between: Kin = {
             table: t.id,
             parts: { x: p.x, y: p.y },
             set: { kind: "between" },
-            says: `${low(p.y || "the line")} along ${low(p.x)}, ${p.names.join(" and ")}, with what went and what came between them`,
+            says: `${low(p.y || "the line")} along ${low(p.x)}, ${p.names.join(" and ")}, and the change between`,
           },
         ]
       : [];

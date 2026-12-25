@@ -261,7 +261,7 @@ export const pattern: Kin = {
             table: t.id,
             parts: { x: q.x.name, y: q.y.name },
             set: { kind: "pattern" },
-            says: `every reading with the fitted curve for ${NAMES[q.shape]}, and what the curve missed under it`,
+            says: `every reading with the fitted curve for ${NAMES[q.shape]}, and what it missed`,
           },
         ]
       : [];

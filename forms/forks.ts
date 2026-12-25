@@ -498,8 +498,8 @@ export function countForks(g: Graph, brief: boolean): string {
     return q.hits
       ? brief
         ? `Threads past the line ${ran(q)}.`
-        : `${number(q.root.n)} in all. Threads that run past the line are those that ${ran(q)}.`
-      : `${number(q.root.n)} in all, parted by each question.`;
+        : `${number(q.root.n)} records in all. Threads that run past the line are those that ${ran(q)}.`
+      : `${number(q.root.n)} records, parted by each question.`;
   return q.hits
     ? brief
       ? `${number(q.root.n)} ${q.who}. Threads past the line ${ran(q)}.`

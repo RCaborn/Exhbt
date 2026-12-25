@@ -25,7 +25,7 @@ export function longs(t: Table, m: Material, most = 12): Long[] {
     const names = keys.map((n) => writtenAs(n, m.wrote ?? m.text));
     for (const x of nums)
       for (const y of nums)
-        if (x !== y)
+        if (x !== y && x !== by && y !== by)
           out.push({
             names,
             rows: on.flatMap((i) => (has(x, i) && has(y, i) ? [{ k: keys.indexOf(by.raw[i]!.trim()), x: x.num![i]!, y: y.num![i]! }] : [])),

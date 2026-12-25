@@ -12,7 +12,7 @@ const X = range(12).map((i) => i * 2);
     "pump at four speeds",
     "starts",
     sweep(["speed_rpm", "flow", "head_m"], [600, 1200, 1800, 2400], X, (z, x) => z * 0.01 - x * x * 0.012),
-    "Head at no flow was 6.0 m, 12.0 m, 18.0 m and 24.0 m at the four speeds, a straight line with speed.",
+    "Head at no flow was 6.0 m, 12.0 m, 18.0 m and 24.0 m at 600, 1200, 1800 and 2400 rpm, a straight line with speed.",
     "Head at no flow rose in a straight line with speed",
     { "start:600 rpm": 6, "start:2400 rpm": 24, times: 4 },
     true,
@@ -43,6 +43,17 @@ await needs(
   "Glow close in rose in proportion to the setting",
   { times: 5 },
 );
+{
+  const g = await needs(
+    "settings the write-up lists are no readings",
+    "starts",
+    sweep(["dose_mg", "minute", "uptake"], [10, 20, 30, 40, 50], X, (z, x) => z * 0.3 - x * 0.2),
+    "Doses were 10, 20, 30, 40 and 50 mg. Uptake at the start was 3.0, 6.0, 9.0 and 12.0 for the first four.",
+    "Uptake at the start rose in step with the dose",
+    { times: 5 },
+  );
+  is("the readings run up the side, and not the settings", g?.recipe.names.y === "Uptake", g?.recipe.names.y);
+}
 /* near misses */
 await leaves(
   "starts that lie on no line",
