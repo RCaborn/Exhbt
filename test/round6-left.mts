@@ -1164,7 +1164,7 @@ const DAYS = ["0", "1", "2", "4", "6", "7"];
       d.every ? SIZES.map((w) => `${d.every!.recipe.chance ? `${d.every!.recipe.chance} | ` : ""}${seen(d.every!, w)}`).join(" || ") : "",
     about = (d: Got) => ({ form: d.every?.recipe.form, title: title(d.every), on: on(d), asks: d.questions, first: d.first, misses: d.misses });
   const drawn = (what: string, d: Got) =>
-    is(`4: ${what}: every reading is drawn`, !!d.every && ["marks", "time", "cloud", "piles"].includes(d.every.recipe.form), about(d));
+    is(`4: ${what}: every reading is drawn`, !!d.every && ["marks", "time", "cloud", "piles", "people"].includes(d.every.recipe.form), about(d));
   /** Every word in view on the page at one size. */
   const inView = (g: Checked, w: number) =>
     clean(

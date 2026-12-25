@@ -194,6 +194,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
       G = new Graph(r, some, rowsOf(g));
     G.brief = !!o.brief;
     G.thrift = !!o.thrift;
+    G.scant = Number(o.thrift ?? 0) > 1;
     G.over = o.over ?? 0;
     G.sums = o.sums !== false && o.words !== false;
     s.hopes = G.hopes;
