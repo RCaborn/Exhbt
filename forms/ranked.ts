@@ -29,6 +29,7 @@ function rank(g: Graph): Rank {
   return { rows, foot, every, all, several, few, sum, lead: low1.length ? new Set(low1) : lead, raw };
 }
 const top = (q: Rank, k: number): number => q.rows.slice(0, k).reduce((a, r) => a + r.n, 0), pct = (n: number, all: number): number => (all ? (100 * n) / all : 0), pc = (n: number, all: number): string => { const v = pct(n, all); return `${number(v, v > 0 && v < 1 ? 1 : 0)}%`; };
+const article = (w: string): string => `${/^[aeiou]/i.test(w) ? "an" : "a"} ${w}`;
 /** One dot for so many, once there are more than anybody could count: 1, 2, 5, 10, 20, 50. */
 const perOf = (q: Rank): number => { const n = q.several ? q.rows[0]?.n ?? 0 : q.all, most = q.several ? 400 : MOST; for (let p = 1; ; p *= 10) for (const k of [1, 2, 5]) if (n / (p * k) <= most) return p * k; }, wholeOf = (q: Rank, per: number): boolean => q.several && (q.all / per) * q.every.length <= WHOLE;
 /** A title about the short end of the list has the rows it means at the foot, in one line. */
@@ -127,7 +128,7 @@ export const ranked: Form = {
     shown.forEach((r, k) => { const y = y0 + k * (h * p + gap), sh = shadeOf(q, r), P = fillIn(marksOf(r.n, per), h, p, pad, y); if (whole) s.marks("marks", "soft", fillIn(most, h, p, pad, y, P.length), rad * 0.5, { grey: true, sole: true }); s.marks(sh === "strong" ? "finding" : "marks", sh, P, rad); const a = P.at(-1)!; marks.push({ x: a[0], y: y + (h * p) / 2, k: -1 - r.k, shade: sh }); if (sh === "strong") hot.push(-1 - r.k); }); answers(s, ranked, g, marks, hot);
   },
   count(g, brief) {
-    const q = rank(g), per = perOf(q), many = of(g), dot = per > 1 ? `one dot for every ${number(per)}` : "one dot each"; if (q.several) return wholeOf(q, per) ? (brief ? `Every row is all ${number(q.all)} ${many}. One can have several.` : `Every row is the same ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}. Coloured dots have it, and one can have several.`) : `${cap(dot.replace(/ each$/, ""))} for each of ${number(q.all)} ${many}. One can have several.`;
+    const q = rank(g), per = perOf(q), many = of(g), dot = per > 1 ? `one dot for every ${number(per)}` : "one dot each"; if (q.several) return wholeOf(q, per) ? (brief ? `Each row is all ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}. ${cap(article(of(g, 1)))} can have several.` : `Every row is the same ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}. Coloured dots have it, and one can have several.`) : `${cap(dot.replace(/ each$/, ""))} for each of ${number(q.all)} ${many}. One can have several.`;
     return brief ? `${number(q.all)} ${many}, ${dot}.` : `${number(q.all)} ${many}, ${dot}${q.few ? ". The line on the right adds them up" : ", the most at the top"}.`;
   },
   speak(g) { const q = rank(g); return `${q.rows.slice(0, namedOf(q, false)).map((r) => `${r.name} ${number(r.n)}, ${pc(r.n, q.all)}`).join("; ")}${q.rows.length > namedOf(q, false) ? `; and ${q.rows.length - namedOf(q, false)} more` : ""}. ${q.few ? `The first ${wordOf(q.few)} of ${q.rows.length} make up ${number(pct(top(q, q.few), q.all))}%.` : ""}${q.several ? `Out of ${number(q.all)} ${of(g)}, and one can have several.` : ""}`; },

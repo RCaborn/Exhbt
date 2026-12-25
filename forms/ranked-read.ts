@@ -19,7 +19,7 @@ export type Counted = {
 };
 
 /** Not one of the things counted: what is left when the rest are named, and people who gave no answer. */
-export const APART = /^(?:(?:all |any |the )?others?(?:\s*[(,:/].*| (?:reasons?|things?|themes?|issues?|causes?|categor\w+|kinds?|types?|problems?|topics?|species|items?|answers?|sources?))?|the rest|misc(?:ellaneous)?|general|none(?: of (?:these|the above|them))?|no (?:clear )?(?:theme|code|comment|answer|response|reply|category|reason|topic|issue)s?(?: given)?|n\/?a|not (?:applicable|stated|given|known|sure|coded|codable|recorded|specified)|nothing|unknown|unclear|uncoded|uncategori[sz]ed|unclassified|unidentified|blank|missing|don'?t know|dk|prefer not to say|refused|unsure)\.?$/i;
+export const APART = /^(?:(?:all |any |the )?others?(?:\s*[(,:/].*| (?:reasons?|things?|themes?|issues?|causes?|categor\w+|kinds?|types?|problems?|topics?|species|items?|answers?|sources?))?|the rest|(?:something|anything) else|misc(?:ellaneous)?|general|none(?: of (?:these|the above|them))?|no (?:clear )?(?:theme|code|comment|answer|response|reply|category|reason|topic|issue|barrier|problem|concern|complaint|change|preference)s?(?: given| at all| found| raised)?|n\/?a|not (?:applicable|stated|given|known|sure|coded|codable|recorded|specified)|nothing|unknown|unclear|uncoded|uncategori[sz]ed|unclassified|unidentified|blank|missing|don'?t know|dk|prefer not to say|refused|unsure)\.?$/i;
 export const SILENT = /^(?:no |n\/?a|not |none|nothing|uncod|blank|missing|unknown|unclear|don|dk|prefer|refused|unsure)/i, TOTAL = /^(?:grand |sub ?)?(?:total|sum|all)s?\b/i;
 const COUNT = /^(?:counts?|n|no\.?|number|freq(?:uency)?|totals?|times?|mentions?|abundance|individuals?|records?|sightings?|tickets?|calls?|votes?|cases?|complaints?|incidents?|reports?|uses?|hits?|seen|found|caught|comments?|answers?|responses?|people|respondents?|participants?|students?)$|\b(?:counts?|number of|no\.? of|freq\w*|how many|mentions|mentioned|times (?:said|used|seen)|abundance|individuals|sightings|cases|complaints|incidents|tickets|calls|votes|comments|raised by|said by|chosen by|ticked by)\b/i;
 const SEVERAL = /\b(?:comments|people|respondents|participants|students|patients|answers|responses|interviews|papers|articles|studies|households|raised by|said by|chosen by|ticked by|mentioned by)\b/i;
@@ -29,7 +29,7 @@ const wrote = (m: Material): string => m.wrote ?? m.text, fold = (s: string): st
 /** Names typed two ways are one: the way most rows have it is the way it is drawn. */
 function settle(rows: Counted["rows"]): Counted["rows"] {
   const by = new Map<string, Map<string, number>>(); for (const r of rows) { const k = fold(r.name), q = by.get(k) ?? by.set(k, new Map()).get(k)!; q.set(squash(r.name), (q.get(squash(r.name)) ?? 0) + 1); }
-  const best = new Map([...by].map(([k, q]) => [k, [...q].sort((a, b) => b[1] - a[1])[0]![0]])); return rows.map((r) => ({ ...r, name: best.get(fold(r.name))! }));
+  const best = new Map([...by].map(([k, q]) => [k, [...q].sort((a, b) => b[1] - a[1])[0]![0]])), typed = [...best.values()]; if (typed.filter((n) => /^[a-z]{3}/.test(n)).length > typed.length * 0.7) for (const [k, n] of best) best.set(k, /^[a-z]{2,}(?![A-Z])/.test(n) ? n.charAt(0).toUpperCase() + n.slice(1) : n); return rows.map((r) => ({ ...r, name: best.get(fold(r.name))! }));
 }
 export function tallied(rows: readonly { name: string; n?: number }[]): { name: string; n: number }[] {
   const t = new Map<string, number>(); for (const r of rows) t.set(r.name, (t.get(r.name) ?? 0) + (r.n ?? 1)); return [...t].map(([name, n]) => ({ name, n })).sort((a, b) => Number(APART.test(a.name)) - Number(APART.test(b.name)) || b.n - a.n);
@@ -111,7 +111,7 @@ export function count(t: Table, m: Material): Counted[] {
 /** What one case is called, by the write-up: "ticket", "comment". */
 export function caseOf(c: Counted, t: Table, m: Material): string {
   const all = c.people ?? c.tally.reduce((a, q) => a + q.n, 0), said1 = counted(wrote(m), all) ?? outOf(c.tally[0]!.n, m, 1)?.noun, head = c.n ? squash(c.n.replace(/_/g, " ")).toLowerCase() : ""; if (said1 && /(?:s|people|children|staff)$/.test(said1) && !/^(?:s|times|minutes|hours|days|weeks|months|years|themes?|codes?|categories|reasons)$/.test(said1)) return single(said1);
-  const of = /(?:number of|no\.? of|count of) (\w+)$|^(\w{3,}s)$/i.exec(head), word = of?.[1] ?? of?.[2]; if (word && !/^(?:counts|times|totals|uses|hits)$/i.test(word)) return single(word.toLowerCase()); return c.how === "count" ? "case" : t.rowName && !/^(?:row|id|name)$/i.test(t.rowName) && t.rowName.split(" ").length < 3 && c.how !== "long" ? low(t.rowName) : c.people ? "person" : "case";
+  if (/^(?:words?|terms?|phrases?|hashtags?|lemmas?|tokens?)$/i.test(c.name)) return single(low(c.name)); const of = /(?:number of|no\.? of|count of) (\w+)$|^(\w{3,}s)$/i.exec(head), word = of?.[1] ?? of?.[2]; if (word && !/^(?:counts|times|totals|uses|hits)$/i.test(word)) return single(word.toLowerCase()); return c.how === "count" ? "case" : t.rowName && !/^(?:row|id|name)$/i.test(t.rowName) && t.rowName.split(" ").length < 3 && c.how !== "long" ? low(t.rowName) : c.people ? "person" : "case";
 }
 /** What the categories are called: the answer's word, or the column's heading. */
 export function kindOf(c: Counted, t: Table, rowIs?: string, rowsAre?: string): [string, string] {
