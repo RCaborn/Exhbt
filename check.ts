@@ -109,7 +109,7 @@ function pooled(m: Settled, pick: Pick) {
   Object.assign(pick, { form: "shares", y: [a, b], mark: to.get(pick.mark.toUpperCase()) ?? pick.mark, title: swap(pick.title), note: swap(pick.note), also: [], names: pick.names.length > 1 ? [pick.names[0]!, "", "", ...pick.names.slice(2)] : pick.names });
 }
 
-export function choose(m: Settled, raw?: unknown): Outcome {
+export function choose(m: Settled, raw?: unknown, /** One of several measures asked for: the title may be about the ones left out. */ cut = false): Outcome {
   const misses: Miss[] = [], miss = (id: CheckId, what: string) => misses.push({ id, what });
   if (raw === undefined) return byCode(m, misses);
   const { pick, bent } = repairPick(raw), byCode2 = () => byCode(m, misses, pick);
@@ -230,7 +230,7 @@ export function choose(m: Settled, raw?: unknown): Outcome {
   }
   // Groups the write-up joins, "a large garden or bigger", are picked out on the split asked for, with every group still there.
   if (!mark && !statedMark && v.form === "shares" && !markOf(m, v)) { const f = m.facts.find((q) => q.table === table.id && q.kind === "share" && q.meets.length > 0 && q.conds.some((c) => colOf(table, c.col)?.from === v.x)); if (f) { mark = slice(m, table, v, f); if (mark) miss("mark", "nothing was marked"); } }
-  if (!mark && !statedMark) { const f = markOf(m, v); miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked"); if (!f) { const c = byCode2(), q = c.graph ? undefined : plainest(m, v, pick.title); if (!q) return c; mark = { f: q, only: v.only }; } else mark = { f, only: v.only }; }
+  if (!mark && !statedMark) { const f = markOf(m, v); miss("mark", pick.mark ? `${tame(pick.mark).slice(0, 12)} isn't about these columns` : "nothing was marked"); if (!f) { const c = byCode2(), q = c.graph ? undefined : (cut || pick.y.length > 1) && v.form === "time" ? undefined : plainest(m, v, pick.title); if (!q) return c; mark = { f: q, only: v.only }; } else mark = { f, only: v.only }; }
   let fact = mark?.f;
 
   if (fact) { const stand = standsFor(m, table, v, fact); if (stand) { miss("centre", stand.why); fact = stand.f; if (!fact) return byCode2(); } }

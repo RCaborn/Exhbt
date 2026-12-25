@@ -39,7 +39,7 @@ export function moves(s: string, unit?: string, count = false): Move[] {
   // "When the sign went up" is when it happened, not which way the numbers went.
   const event = /\b(?:when|once|after|since|before|until|as)\b[^,{]*?\b(?:went|goes|go|going|gone|put|came|come|comes|taken|took|was|were|is|are|been)\s+(?=(?:up|down)\b)/gi, when = new Set([...s.matchAll(event)].map((q) => q.index + q[0].length));
   // "Five events fall in 1882", "most of the rain falls from May", "more than half": where things sit and how many, not a change.
-  const plain = (q: Move) => /^(?:falls?|fell)$/i.test(q.word) && (/^\s+(?:in|on|between|within|inside|either|after|before)\b/i.test(s.slice(q.at + q.word.length)) || /\b(?:rain|snow|sleet|hail|lea(?:f|ves)|shadow|light)\s$/i.test(s.slice(0, q.at))) || /^(?:more|less|fewer)$/i.test(q.word) && /^\s+than\s+(?:half|a|one|two|three|four|five|six|seven|eight|nine|ten|doubl\w+|tripl\w+|trebl\w+|quadrupl\w+|twice|halv\w+|\{|\d)/i.test(s.slice(q.at + q.word.length));
+  const plain = (q: Move) => /^(?:falls?|fell)$/i.test(q.word) && (/^falls?$/i.test(q.word) && /^\s+(?:in|on|between|within|inside|either|after|before)\b/i.test(s.slice(q.at + q.word.length)) || /\b(?:rain|snow|sleet|hail|lea(?:f|ves)|shadow|light)\s$/i.test(s.slice(0, q.at))) || /^(?:more|less|fewer)$/i.test(q.word) && /^\s+than\s+(?:half|a|one|two|three|four|five|six|seven|eight|nine|ten|doubl\w+|tripl\w+|trebl\w+|quadrupl\w+|twice|halv\w+|\{|\d)/i.test(s.slice(q.at + q.word.length));
   // "More slowly" says slower; the "more" in it says nothing of its own.
   const pace = (q: Move) => /^(?:more|less)$/i.test(q.word) && /^\s+(?:slowly|quickly)\b/i.test(s.slice(q.at + q.word.length));
   // "Delivery came up in half of them": it was mentioned, nothing rose.
