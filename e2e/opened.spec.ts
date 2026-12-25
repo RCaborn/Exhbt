@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { W, SEE_OPENED, toldEmployer } from "../lib/opened/words";
 import { COUNCIL, NORTHFIELD, row, withLinks } from "./fixtures/job-links";
+import { buildAhead } from "./helpers";
 import { expect, openEditor, rail, test, waitReady } from "./portfolio-editor";
 
 /*
