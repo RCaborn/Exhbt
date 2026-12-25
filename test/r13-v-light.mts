@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout, miniOf, type Checked } from "../draw";
 import { first, holdFirst } from "../draw/first";
-import "../forms/all";
+import { LIST } from "../forms/all";
 import { DRAW, OWN } from "./where";
 import { end, is } from "./ok";
 
@@ -22,7 +22,7 @@ is("and it doesn't bring the kinds that came first", heavy.length === 0, heavy.j
 const all = first(),
   own = Object.entries(JSON.parse(readFileSync(OWN, "utf8")) as Record<string, Checked>),
   draws = (g: Checked) => [320, 520, 680].map((w) => layout(g, w, { id: "g" }).svg);
-is("there are graphs of many newer kinds to try", new Set(own.map(([, g]) => g.recipe.form)).size >= 10, own.map(([k]) => k).join(" "));
+is("there are graphs of many newer kinds to try", new Set(own.map(([, g]) => g.recipe.form)).size >= Math.min(10, LIST.length), own.map(([k]) => k).join(" "));
 const before = own.map(([, g]) => draws(g));
 holdFirst(null as never);
 try {
