@@ -78,5 +78,20 @@ if (cropped) {
   const lean = (k: "x" | "y") => off(cropped.rings!.marks.map((m, i) => [flat.rings!.marks[i]![k], m[k]]));
   is("rings move with the cut", lean("x") < 0.001 && lean("y") < 0.001 && cropped.rings!.marks[0]!.x !== flat.rings!.marks[0]!.x);
 }
+// A page in larger units, a graph set small inside a page as a form, and a page that is cut, turned, moved from its corner and scaled.
+for (const id of ["g03-userunit", "g04-form-small", "g07-all-at-once"]) {
+  const t = graphsOf(await drawnPdf(id))[0];
+  is(`${id}: the same table`, JSON.stringify(t?.rows) === JSON.stringify(flat.rows));
+  if (!t) continue;
+  const over = id.startsWith("g07"),
+    lean = (k: "x" | "y") => off(t.rings!.marks.map((m, i) => [flat.rings!.marks[i]![over ? (k === "x" ? "y" : "x") : k], m[k]]));
+  is(`${id}: rings keep to their marks`, lean("x") < 0.001 && lean("y") < 0.001, lean("x"), lean("y"));
+}
+{
+  // The place itself: this graph stands on an A4 page from 60 points in and 90 down, at 62 parts in a hundred of its size.
+  const t = graphsOf(await drawnPdf("g04-form-small"))[0]!,
+    [m, n] = [t.rings!.marks[0]!, flat.rings!.marks[0]!];
+  is("the ring is where the form put it", Math.abs(595 * m.x - 60 - 0.62 * 460.8 * n.x) < 0.3, 595 * m.x);
+}
 console.log(`${rings} rings`);
 end();

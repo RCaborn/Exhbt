@@ -48,6 +48,8 @@ export type Run = {
   n: number;
   power?: boolean;
   gone?: boolean;
+  /** The runs this one was put together from. */
+  of?: Run[];
   start: Pt;
   mid: Pt;
   end: Pt;

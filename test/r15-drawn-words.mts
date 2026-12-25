@@ -1,7 +1,10 @@
 /** What a student is told and shown of a graph in a PDF: what its columns are called, what was left out, and why a graph stays as it is. */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { sideOf } from "../drawn/axes";
 import { hasSentence, UNSURE, whyNot } from "../drawn/reasons";
+import { signOf } from "../drawn/signs";
+import { runsOf } from "../drawn/words";
 import { figureTable, setsCalled } from "../pdf-drawn";
 import { drawnPdf, graphsOf, truth } from "./drawn-kit";
 import { end, is } from "./ok";
@@ -21,6 +24,8 @@ const heads: [string, string, string][] = [
   ["l01-columns", "Name | Trees (thousands) | Year", "names that are all years"],
   ["l06-lines", "Name | Value (°C) | Set", "a title that is only a unit"],
   ["r14-facet", "wt | mpg", "titles that stand once for six panels"],
+  ["s01-minus-painted", "Angle θ (rad) | ΔE (μV) | Set", "letters painted as shapes"],
+  ["s02-raised-title", "λ | log₁₀ dose (g m⁻²)", "a letter by itself, and raised and lowered numbers"],
   ["p44-caption-close", "Distance from west end (m) | Long axis (mm)", "a caption as large as the title, straight under it"],
 ];
 for (const [id, want, why] of heads) is(`${id}: ${why}`, (await head(id)) === want, await head(id));
@@ -77,6 +82,30 @@ is("the caption's own word", setsCalled(["V1", "V2"], undefined, "Figure 2: Conc
       ?.rows.map((r) => r[2])
       .join() === "Line 1,Line 1,Line 2,Line 2" && figureTable(bare, "a.pdf")?.head[2] === "Line",
   );
+}
+{
+  // A set with no name that says only what another set says is counted once; two the key leaves out stay two.
+  const base = { page: 1, status: "read", confidence: 1, x: { scale: "linear" }, y: { scale: "linear" }, xLabel: "Hours", yLabel: "Dose", notes: [] },
+    at = [
+      [0.1, 0.5],
+      [0.2, 0.4],
+      [0.3, 0.2],
+    ],
+    points = [
+      [0, 1],
+      [1, 2],
+      [2, 4],
+    ],
+    graph = (series: unknown[]) => figureTable({ ...base, series } as unknown as Parameters<typeof figureTable>[0], "a.pdf"),
+    line = { name: null, kind: "line", points, at };
+  const picked = graph([line, { name: null, kind: "points", points: points.slice(1), at: at.slice(1) }]);
+  is("dots picked out are counted once", picked?.rows.length === 3 && picked.head.length === 2, picked?.rows.length);
+  is("and it is said", !!picked?.notes?.some((n) => /counted once/.test(n)));
+  const moved = at.map(([x, y]) => [x!, y! + 0.01]),
+    apart = graph([line, { name: null, kind: "points", points: points.map(([x, y]) => [x!, y! - 0.1]), at: moved }]);
+  is("dots of their own stay", apart?.rows.length === 6, apart?.rows.length);
+  const three = graph([{ ...line, name: "A" }, { ...line, at: moved }, { ...line, at: moved.map(([x, y]) => [x!, y! + 0.1]) }]);
+  is("two unnamed lines stay two", new Set(three?.rows.map((r) => r[2])).size === 3, three?.rows.map((r) => r[2]).join());
 }
 is("nothing said", setsCalled(["V1", "V2"], undefined, "Figure 2: Concentration against time", []) === "Set");
 is("never a heading twice", setsCalled(["20 °C", "30 °C"], undefined, null, ["Temperature"]) === "Set");
@@ -137,6 +166,30 @@ is("every reason has a sentence", !blunt.length, blunt.join("\n     "));
 
 // What was left behind is said.
 const notes = async (id: string) => graphsOf(await drawnPdf(id))[0]!.notes!.join(" ");
+is("stems aren't errors", graphsOf(await drawnPdf("s03-stems"))[0]?.head.join() === "Lag,Autocorrelation");
+is(
+  "names in pieces",
+  [...new Set(graphsOf(await drawnPdf("s04-two-unnamed"))[0]?.rows.map((r) => r[2]))].join() === "T_A,Fitted g⁽¹⁾(t),Line 3,Line 4",
+);
+is(
+  "years between the marks",
+  (await drawnPdf("s05-between-ticks")).stays?.[0]?.why === "The numbers along an axis stand between its marks, so we can't tell where each one starts.",
+);
+{
+  // The numbers up the side go on past the box: 0, 10, 20 beside it and 30, 40 over it.
+  const item = (str: string, y: number) => ({ str, transform: [8, 0, 0, 8, 20, y], width: 9 }),
+    side = (tops: number[], high = 97) =>
+      sideOf([36, 100, 200, 160], "left", runsOf([...[0, 10, 20].map((v) => item(String(v), 97 + 3 * v)), ...tops.map((v) => item(String(v), high + 3 * v))], [1, 0, 0, 1, 0, 0]), { v: [], h: [] });
+  is("a box that isn't the whole graph", side([30, 40])?.beyond === true);
+  is("a box that is", !side([])?.beyond);
+  is("a number over it on another scale", !side([30], 105)?.beyond);
+}
+{
+  // A level bar the size of a letter is a minus in any font; the same bar in a form too small to be a font's isn't lettering.
+  const d = [0, 106, 355, 1, 732, 355, 1, 732, 272, 1, 106, 272, 4],
+    bar = signOf([0.01, 0, 0, 0.01, 50, 50], [106, 272, 732, 355], d);
+  is("a painted minus", bar?.str === "\u2212", bar?.str);
+}
 is("loose dots", /loose dots stand beyond the lines of the boxes/.test(await notes("p01-box")));
 is("a fitted line", /line drawn through the readings is left out/.test(await notes("p16-fit")));
 is("a limit", /"Legal limit" stands at 10 and is left out/.test(await notes("p34-limit")), await notes("p34-limit"));

@@ -1,4 +1,5 @@
 import type { Doc, Graph } from "./drawn";
+import { HOLE } from "./drawn/signs";
 import { CROWDED, STEPS, whyNot } from "./drawn/reasons";
 import type { Ring, Rings } from "./rings";
 import { headingUnit, isUnit, squash } from "./num";
@@ -170,8 +171,8 @@ export function figureTable(g: Figure, file: string, others: readonly RawTable[]
     rings: Rings = { page: g.page, wide: g.wide ?? 1, box: g.whole ?? [0, 0, 1, 1], fine: g.fine ?? {}, marks };
   return {
     from,
-    head: made.head,
-    rows,
+    head: made.head.map(plain),
+    rows: rows.map((r) => r.map(plain)),
     ...(caption ? { caption } : {}),
     ...(g.caption && g.title ? { over: [squash(g.title)] } : {}),
     ...(made.errors ? { errors: made.errors } : {}),
@@ -187,6 +188,9 @@ export function figureTable(g: Figure, file: string, others: readonly RawTable[]
     rings,
   };
 }
+
+/** A sign the file paints as a shape we don't know shows as a question mark, never as an empty box. */
+const plain = (s: string) => s.replaceAll(HOLE, "?");
 
 type Sets = Graph["series"];
 /**

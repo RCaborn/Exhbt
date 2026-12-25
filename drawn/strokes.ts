@@ -130,6 +130,19 @@ export function strokesOf(w: Work) {
           ) {
             delete s[k];
             g.notes.push("lines from the axis up to the points aren't error bars, so they're left out");
+            continue;
+          }
+          // a stem goes from one level, up or down, to its point; every stem of the graph stands on that level
+          const long = e.reduce((a, b) => (b[0][1] - b[0][0] > a[0][1] - a[0][0] ? b : a)),
+            level = Math.abs(long[0][0] - long[1][i]) > Math.abs(long[0][1] - long[1][i]) ? long[0][0] : long[0][1];
+          if (
+            e.length > 2 &&
+            long[0][1] - long[0][0] > 4 &&
+            uniq(e.map(([, c]) => Math.round(c[i]))).length > 2 &&
+            e.every(([q, c]) => (near(q[0], level, 0.3) && near(q[1], c[i], 1.2)) || (near(q[1], level, 0.3) && near(q[0], c[i], 1.2)))
+          ) {
+            delete s[k];
+            g.notes.push("lines from the axis up to the points aren't error bars, so they're left out");
           }
         }
   }

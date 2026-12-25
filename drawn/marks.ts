@@ -4,6 +4,7 @@
 import type { Axis, Box, Mark, Marks, Pt, Run, Shape, Shapes } from "./types";
 import { keyTitle, legendOf } from "./legend";
 import { markerShape } from "./markers";
+import { whole } from "./words";
 import { boxOf, cut, cx, cy, inside, near, overlap, uniq } from "./small";
 
 export function marksOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, X: Axis | null, Y: Axis | null): Marks {
@@ -11,9 +12,25 @@ export function marksOf(F: Box, sh: Shapes, runs: Run[], used: Set<Run>, X: Axis
     [pool0, rules] = within(F, sh, X, Y, blockers);
   const legend = legendOf(F, sh, runs, used, blockers),
     pool = legend ? withoutKey(pool0, legend, used) : pool0;
+  if (legend) wholeNames(legend, runs, used);
   const head = legend ? keyTitle(legend, sh, runs, used) : undefined;
   if (head) used.add(head);
   return { pool, legend, ...(head ? { keyTitle: head.str } : {}), rules, notes: [], blockers, ...sorted(pool) };
+}
+
+/** The names in a key can be set in pieces, as titles can: a letter in another font, a small number under the line. */
+function wholeNames(legend: NonNullable<Marks["legend"]>, runs: Run[], used: Set<Run>) {
+  const longer = whole(runs.filter((r) => r.flat && (!used.has(r) || legend.some((e) => e.t === r)))),
+    names = legend.map((e) => {
+      const r = longer.find((w) => w.of?.includes(e.t));
+      return r && legend.filter((o) => r.of!.includes(o.t)).length === 1 ? r : null;
+    }),
+    said = legend.map((e, i) => names[i]?.str ?? e.name);
+  if (new Set(said).size < said.length) return;
+  legend.forEach((e, i) => {
+    e.name = said[i]!;
+    names[i]?.of!.forEach((r) => used.add(r));
+  });
 }
 
 /** The shapes that belong to this graph, without its background, frame, grid and ticks; and the level and upright rules right across it. */

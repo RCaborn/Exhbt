@@ -126,6 +126,7 @@ export function whole(runs: Run[]): Run[] {
       box = parts.map((p) => p.box);
     out.push({
       ...r,
+      of: parts,
       str: str.replace(/\s+/g, " ").trim(),
       x: r.x + r.dx * from,
       y: r.y + r.dy * from,
@@ -165,7 +166,7 @@ export function wordsFor(
     taken = new Set([...(X?.runs ?? []), ...(Y?.runs ?? [])]),
     legend = new Set(g.legend ?? []);
   const said = (r: Run) => !r.str.includes(HOLE) && !/^(fig(ure)?|chart|graph|table)\.?\s*\d/i.test(r.str),
-    pieces = whole(runs.filter((r) => !taken.has(r) && !legend.has(r.str))),
+    pieces = whole(runs.filter((r) => !taken.has(r) && !legend.has(r.str))).filter((r) => !legend.has(r.str)),
     free = pieces.filter((r) => r.str.length > 1 && said(r));
   const low = Math.min(Y0, ...(X?.runs ?? []).map((r) => r.box[1])),
     left = Math.min(X0, ...(Y?.side === "left" ? Y.runs : []).map((r) => r.box[0]));
