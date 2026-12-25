@@ -170,6 +170,6 @@ for (const [k, o] of Object.entries(G)) {
   if (k === "lines")
     is("the measure is whole however many words are cut", /thousands of|of visits/.test(layout(full, 720, { id: "t", thrift: 3 }).svg));
   const told = [...figure(o.g, [720, 340], { id: "p" }).html.matchAll(/<li>(.*?)<\/li>/g)].map((q) => q[1]);
-  is(`${k}: nothing is told twice`, new Set(told).size === told.length, told);
+  is(`${k}: nothing is told twice`, new Set(told).size === told.length, told.join(" | "));
 }
 end();
