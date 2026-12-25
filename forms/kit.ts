@@ -113,7 +113,8 @@ export class Ties {
   }
   tie(words: string): Bound {
     const loose: string[] = []; let out = "", from = 0, of: number | undefined, whole: string | undefined;
-    const done: [number, number][] = [], parts = portions(words).flatMap((q) => {
+    // "60-64" is the name of a step, and neither of its ends is a number of the picture.
+    const done: [number, number][] = [...words.matchAll(/(?<![\w.,])[\u00a3$\u20ac]?\d[\d,.]*k?[-\u2013][\u00a3$\u20ac]?\d(?:[\d,.]*\d)?k?(?![\w%])/g)].filter((m) => { const t = m[0].replace("-", "\u2013"); return this.vouched.some((v) => ` ${v.says} `.replace(/,/g, " ").includes(` ${t} `)); }).map((m) => [m.index, m.index + m[0].length]), parts = portions(words).flatMap((q) => {
       // "Half had failed by day 540": the half is what the day is of, and no share the picture could give.
       if (this.vouched.some((v) => ` ${v.says.toLowerCase()} `.includes(` ${q.text.toLowerCase().replace(/^\S+ (?=half)/, "")} `))) return [];
       const f = this.vouched.flatMap((v, k) => { const s = shareOf(v); return s !== null && q.holds(s) ? [{ v, k, n: this.near(words, q.at, q.end, v.says) }] : []; }).sort((a, b) => b.n - a.n || a.k - b.k)[0]; if (f && f.n > 0) { done.push([q.at, q.end]); return [{ ...q, f: f.v }]; }
