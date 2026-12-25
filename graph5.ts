@@ -56,6 +56,8 @@ import { stepsSaid } from "./steps-said";
 import { split } from "./splitting";
 import { ownDoubt, warned } from "./trust";
 import { kept } from "./twin";
+import { noFinding } from "./no-finding";
+import { swapped, tell } from "./safeguards";
 import { middleOf } from "./undrawn";
 import { Graph } from "./draw/scene";
 import { match } from "./draw/slice";
@@ -116,7 +118,11 @@ function reAsked(answer: unknown, paper: Paper): string[] {
   const a = mend(answer);
   if (!a?.title || a.kind === "none") return [];
   const soon = tooSoon(a.title, paper.text, halvings(paper.m)),
-    out = soon ? [SOON[soon.kind]] : [];
+    empty = noFinding(a.title),
+    out = [
+      ...(soon ? [SOON[soon.kind]] : []),
+      ...(empty ? [`Your title says nothing a reader can learn: ${empty}. Say what came out, and of which one.`] : []),
+    ];
   if (a.file) {
     const d = graphOf(paper.m, paper, answer),
       g = d.show === "none" ? undefined : d[d.show],
@@ -263,7 +269,7 @@ function stands(
   /** What the picture is drawn from, and the last door: it has to mean something too. */ door?: Door,
 ): Checked | undefined {
   if (!g0) return undefined;
-  const g = door?.m ? safe([], "what a mark is", () => rightlyCounted(g0, door.m!, door.text ?? ""), g0) : g0;
+  const g = door?.m ? safe([], "what a mark is", () => swapped(7, `the marks of ${what}`, g0, rightlyCounted(g0, door.m!, door.text ?? "")), g0) : g0;
   if (door?.skip && door.skip === keyOf(g)) {
     misses.push({ id: "means", what: `${what}: the second look says these marks don't show it` });
     door.kept.failed = true;
@@ -285,8 +291,12 @@ function stands(
         }
       const equal = door ? allEqual(g) : null,
         sized = door?.m ? onlyNamesSized(g, door.m) : null,
-        undrawn = door?.m && g.recipe.origin !== "code" ? measureMissing(g, fill(g.recipe.title, g.recipe), door.m) : null,
+        /* A picture code gave a title of its own is still asked for the measure the answer's title was about. */ undrawn = door?.m
+          ? measureMissing(g, g.recipe.origin !== "code" ? fill(g.recipe.title, g.recipe) : (door.p?.title ?? door.title ?? ""), door.m)
+          : null,
         faults = door ? [...means(g, door), ...[equal, undrawn, sized].flatMap((f) => (f ? [f] : []))] : [];
+      if (undrawn) tell(1, "stopped", `${what}: ${undrawn.what}`);
+      if (sized) tell(10, "stopped", `${what}: ${sized.what}`);
       if (faults.length) {
         misses.push(...faults.map((f) => ({ id: "means", what: `${what}: ${f.rule}: ${f.what}` })));
         door!.kept.failed = true;
@@ -772,7 +782,12 @@ export function graphOf(material: Material, paper: Paper, answer: unknown, secon
   second = inWordsOf(second, paper);
   const first1 =
       safe([], "the opposite", () => unlike(material, paper, answer, second, looked), null) ?? graphed(material, paper, answer, second, looked),
-    d = safe(first1.misses, "the file's own picture", () => fuller(material, paper, answer, second, first1), first1);
+    d = safe(
+      first1.misses,
+      "the file's own picture",
+      () => swapped(2, "the file\u2019s picture stands first", first1, fuller(material, paper, answer, second, first1)),
+      first1,
+    );
   const finding =
     [second, answer]
       .map((a) => (a === undefined ? "" : (safe<ReturnType<typeof mend>>([], "the answer", () => mend(a), null)?.finding ?? "")))
@@ -831,11 +846,15 @@ function unlike(material: Material, paper: Paper, answer: unknown, second: unkno
       g && !against && g.recipe.origin !== "code"
         ? safe([], "the time to halve", () => tooSoon(title, paper.text, halvings(material, g)), null)
         : null,
+    empty = g && !against && !soon && g.recipe.origin !== "code" ? noFinding(title) : null,
     why = against
       ? `the title says the opposite of the picture: ${against}`
       : soon
         ? `the title says the end was reached too soon: ${soon.why}`
-        : null;
+        : empty
+          ? `the title says nothing: ${empty}`
+          : null;
+  if (soon) tell(4, "stopped", title);
   if (!why) return d;
   const bare = (a: unknown) => {
       const m = a === undefined || a === null ? null : safe<ReturnType<typeof mend>>([], "the title", () => mend(a), null);
@@ -1198,7 +1217,10 @@ function drawnOnce(
     marked: string[] = [...(r.doubt?.ours ? [r.doubt.ours] : []), ...(r.doubt?.loose ?? [])];
   if (look) p = righted(p, paper, look, misses, marked, r.doubt?.names);
   if (look?.meant) seen0.meant = look.meant;
-  p = exceptNamed(faced(limitApart(p)), text);
+  {
+    const apart = swapped(3, "a limit became a line", p, limitApart(p));
+    p = exceptNamed(swapped(8, "the pair compared stands together", apart, faced(apart)), text);
+  }
   {
     const w = worthy(p, text);
     p = w.p;

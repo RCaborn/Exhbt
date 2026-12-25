@@ -62,11 +62,24 @@ export function rightlyCounted(g: Checked, m: Material, text: string): Checked {
 export function onlyNamesSized(g: Checked, m: Material): Fault | null {
   const r = g.recipe,
     t = m.tables.find((q) => q.id === r.table);
-  if (!t) return null;
+  if (!t) return copiedNames(g, m);
   for (const y of r.y) {
     const c = t.cols.find((q) => q.name === y);
     if (!c || !onlyNames(t, c) || r.y.length > 1) continue;
     return { rule: "M2", what: `${squash(c.name)} only names each row, and it is drawn as though it were an amount` };
   }
+  return null;
+}
+/** The same for rows an answer copied: their one measure is a column of the file that only names its rows, under that column's own heading. */
+function copiedNames(g: Checked, m: Material): Fault | null {
+  const r = g.recipe,
+    v = g.data?.cols.find((c) => c.name === r.y[0])?.v;
+  if (r.y.length !== 1 || !v || r.y[0] === undefined) return null;
+  const said = squash([r.names[r.y[0]] ?? "", r.names.scale ?? "", r.names.measure ?? "", r.y[0]].join(" ")).toLowerCase(),
+    n = v.filter((x): x is number => x !== null);
+  for (const t of m.tables)
+    for (const c of t.cols)
+      if (c.num && said.includes(squash(c.name).toLowerCase()) && n.every((x) => c.num!.includes(x)) && onlyNames(t, c))
+        return { rule: "M2", what: `${squash(c.name)} only names each row, and it is drawn as though it were an amount` };
   return null;
 }

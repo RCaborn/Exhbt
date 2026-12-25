@@ -39,7 +39,12 @@ export function leftUndrawn(g: Checked, title: string, m: Material): string[] {
       t.made ? [] : t.cols.filter((c) => !c.made && !!c.num && c.type !== "date" && !namesRow(t, c) && !placesRow(t, c)),
     );
   if (T.length < 2 || cols.length < 2) return [];
-  const f = formOf(g.recipe.form),
+  const who = new Set(
+      m.tables.flatMap((t) =>
+        t.cols.filter((c) => !c.num).flatMap((c) => (c.levels ?? c.raw).slice(0, 2000).map((l) => squash(l ?? "").toLowerCase())),
+      ),
+    ),
+    f = formOf(g.recipe.form),
     q = f ? read(g) : null,
     /* Everything a reader can read off the picture: its names, its groups and its rows, what it counts and what its numbers are of. */ shown = told(
       [
@@ -49,7 +54,8 @@ export function leftUndrawn(g: Checked, title: string, m: Material): string[] {
         g.recipe.by ?? "",
         g.recipe.note ?? "",
         g.recipe.guide?.name ?? "",
-        ...(g.data?.cols.flatMap((c) => (c.levels ?? c.text ?? []).slice(0, 80)) ?? []),
+        // What a row is called says who, and not what was measured: "Oak burned longest" over the weights of four woods is still about the burning.
+        ...(g.data?.cols.flatMap((c) => (c.levels ?? c.text ?? []).slice(0, 80)) ?? []).filter((l) => !who.has(squash(l).toLowerCase())),
         ...(f && q ? [f.count(q, false), ...f.facts(q).map((v) => v.says), ...f.table(q).heads] : []),
       ].join(" ; "),
     ),

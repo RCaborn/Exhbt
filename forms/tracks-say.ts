@@ -1,5 +1,6 @@
 import { bothMove } from "../both";
 import { rowsAt } from "../moment";
+import { tell } from "../safeguards";
 import { CUT, cutsOf } from "./tracks-bode";
 import { date, dateShow, type DateShow } from "../draw/text";
 import { cap, number, plainDp, say, set, titleOf } from "./kit";
@@ -197,6 +198,7 @@ export function aboutOf(g: Graph, S: readonly Strip[], title: string): About {
       bothMove(title, { at: at[0]!.at, name: at[0]!.s.name }, { at: at[j]!.at, name: at[j]!.s.name })
     )
       dark.push(at[j]!.s);
+  if (dark.length > 1) tell(6, "changed", `dark: ${dark.map((s) => s.name).join(", ")}`);
   return { named: at.map((q) => q.s), dark, every };
 }
 
@@ -270,6 +272,7 @@ export function marksIn(g: Graph, S: readonly Strip[], A: About, title: string):
     if (here !== undefined) {
       const l = s.levels.find((q) => pastOf(s, q)[0] === here),
         far = top(s);
+      tell(5, "changed", `${s.name} is marked where the title says`);
       out.push({ s, i: here, why: l ? "over" : here === far.i ? "max" : "at" });
       if (l && far.i !== here) out.push(far);
       continue;
