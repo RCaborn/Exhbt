@@ -7,6 +7,7 @@ import { graphOf, planOf } from "../graph5";
 import { bestStep, momentAt, stepsBy } from "../draw/aims";
 import { layout, type Checked } from "../draw";
 import { about, namesIn } from "../forms/kit";
+import { aboutRest } from "../forms/orbit-lie";
 import { aloneIn } from "../forms/net";
 import { byHalves, hadIt } from "../forms/halves";
 import { inOrder } from "../draw/order";
@@ -239,6 +240,18 @@ const words = (g: Checked, w: number) =>
   is("one link", who("One link between the wards carried most notes") === "");
   is("nobody singled out", who("Most links between the wards were short") === "");
   is("too few to say", who("One nurse was at one end of most links between the wards", net("AD AE")) === "");
+}
+
+/* ---- the one start that stayed between two ends ---- */
+{
+  is("one of", aboutRest("Only one of 144 starts kept both plankton", 1, 144));
+  is("in numbers", aboutRest("Just 2 of 400 starts let both firms survive", 2, 400));
+  is("neither", aboutRest("In one of 100 goes neither magnet won", 1, 100));
+  is("a thousand", aboutRest("Three of 1,600 starts stayed balanced", 3, 1600));
+  is("the winners' count", !aboutRest("Grass won from 90 of 144 starts", 1, 144));
+  is("another whole", !aboutRest("Only one of 12 ponds kept both plankton", 1, 144));
+  is("no number of its own", !aboutRest("Both plankton rarely survived together", 1, 144));
+  is("one start that fell to a side", !aboutRest("One of 144 starts took the longest to settle", 1, 144));
 }
 
 end();

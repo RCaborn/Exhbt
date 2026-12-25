@@ -288,7 +288,19 @@ export function lead(g: Graph): number {
   return Math.max(0, L.runs[0]?.end ?? 0);
 }
 /** The runs drawn dark: those the title names, those that come to its end, or the only one. */
+/** "Only one of 144 starts kept both": the title is about the one place where neither wins, so that place and its number are the ones picked out, and neither side is. */
+export function restIsIt(g: Graph): boolean {
+  const L = lieOf(g);
+  return !!L.stay && !!L.of && L.stay <= L.of * 0.02 && aboutRest(titleOf(g), L.stay, L.of);
+}
+const FEW = ["", "one", "two", "three", "four", "five"];
+export const aboutRest = (title: string, stay: number, of: number): boolean =>
+  new RegExp(
+    `(?<![\\p{L}\\d.,])(?:${stay}${FEW[stay] ? `|${FEW[stay]}` : ""}) (?:of|in) (?:the |all |my |our )?(?:${of}|${of.toLocaleString("en-GB")})(?![\\d.])`,
+    "iu",
+  ).test(title) && /\b(?:both|either|neither|stay\w*|surviv\w*|coexist\w*|together|side by side|balanc\w*)\b/i.test(title);
 export function darkRuns(g: Graph): Set<number> {
+  if (restIsIt(g)) return new Set();
   const L = lieOf(g),
     want = g.r.strongs ?? [],
     num = (n: string) => /^\D*(\d+|[A-H])$/.exec(n)?.[1],
