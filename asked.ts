@@ -18,3 +18,9 @@ export function countsFor(m: Settled, t: Table, col: string): Table | null {
   }
   return made;
 }
+
+/** A graph drawn exactly as it was asked for: the rules Haiku plans by, the shape of its plan, what it is sent, and the graph of a plan or why there is none. */
+export { ASKED_RULES } from "./asked-rules";
+export { AskedSchema, type AskedPlan } from "./asked-plan";
+// `askedPaper` stands in asked-paper.ts: it needs the readers of files, and check.ts, which reads this file, has to do without them (test/doors.mts).
+export { askedOf } from "./asked-draw";

@@ -236,6 +236,24 @@ const KINDS: Record<string, Record<string, Line>> = {
 };
 const NAMES: Record<string, Record<string, Line>> = {
   ...NAMES_STEPS,
+  asked: {
+    v: (g, v) => `${rest(v).split("|").filter(Boolean).join(", ") || "The one row"}, ${low(g.name("v")) || "its number"}`,
+    at: (g, v) => `${rest(v).split("|")[0] || "One dot"}, ${low(g.name("at")) || "its place"}`,
+    share: (_, v) => `${rest(v).split("|").filter(Boolean).join(", ") || "The one row"}, as a share`,
+    sum: "{0}, what the dark parts make together",
+    dark: "{0}, the dark parts together",
+    all: "{0}, all its parts together",
+    gap: "{0}, how far apart its two ends are",
+    pct: "{0}, change from first to last in percent",
+    times: "{0}, how many times the smaller end the larger is",
+    rows: "How many there are in all",
+    chosen: "How many the finding is about",
+    steps: "How many places along the bottom",
+    up: "How many went up from the first number to the second",
+    down: "How many went down from the first number to the second",
+    past: "How many are past the limit",
+    short: "How many are short of the limit",
+  },
   ranges: {
     est: (g, v) => `${rest(v)}, ${low(g.name("est")).replace(/, with range$/, "")}`,
     low: "{0}, low end of the range",

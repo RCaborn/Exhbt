@@ -51,6 +51,7 @@ export const MORE_FORMS = [
   "stars",
   "vowels",
   "family",
+  "asked",
 ] as const;
 
 export type MoreForm = (typeof MORE_FORMS)[number];

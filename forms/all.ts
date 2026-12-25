@@ -1,3 +1,4 @@
+import { asked } from "./asked";
 import { agree } from "./agree";
 import { band } from "./band";
 import { boxes } from "./boxes";
@@ -93,5 +94,6 @@ export const LIST: readonly Form[] = hold(
   piles,
   panels,
   tracks,
+  asked,
 );
 export { formOf, read } from "./index";
