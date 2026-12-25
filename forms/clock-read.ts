@@ -107,7 +107,9 @@ const ABOUT: Record<Kind, RegExp> = {
   hour: /\b(?:peak\w*|busiest|quietest|most|half|third|quarter|per cent|\d+%|more|fewer|average|mean|usual\w*|cluster\w*|only|\d+ of (?:the )?\d+)\b[^.]*\b(?:\d{1,2}(?:[:.]\d\d)?\s?[ap]\.?m\b|\d\d:\d\d|midnight|noon|midday|evenings?|nights?|overnight|mornings?|afternoons?|time of (?:the )?day|hours? of the day)|\b(?:\d{1,2}(?:[:.]\d\d)?\s?[ap]\.?m\b|\d\d:\d\d|midnight|noon|evenings?|nights?|overnight|mornings?|afternoons?)[^.]*\b(?:peak\w*|busiest|quietest|most|half|third|quarter|\d+%|\d+ of (?:the )?\d+)/i,
   month: /\b(?:season(?:s|al|ality)?|winters?|springtime|summers?|autumns?|in spring|every year|each year|time of (?:the )?year|months? of the year)\b/i,
 };
-const speaks = (m: Material, kind: Kind): boolean => (m.wrote ?? m.text).split(/(?<=[.!?])\s+|\n+/).some((s) => ABOUT[kind].test(s));
+const speaks = (m: Material, kind: Kind): boolean => (m.wrote ?? m.text).split(/(?<=[.!?])\s+|\n+/).some((s) => ABOUT[kind].test(kind === "hour" ? s.replace(ONCE, "") : s));
+/** "That morning" is one day's, and says nothing of when things fall. */
+const ONCE = /\b(?:that|this|one|next|last|same|good|first|final|(?:mon|tues|wednes|thurs|fri|satur|sun)day) (?:evenings?|nights?|mornings?|afternoons?)\b/gi;
 export type Found = { kind: Kind; col: Col; /** How many, where a row is a direction or an hour with its count. */ n?: Col; speed?: Col; /** Directions given in words, and how many points of the compass they tell apart. */ points?: 4 | 8 | 16; /** The step between the hours or months a table counts by. */ step?: number; both: boolean };
 /** Where each row stands on the round: null for a gap or a word that says there was no direction. */
 export const placeOf = (f: { kind: Kind; col: Col }, i: number): number | null => {
