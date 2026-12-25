@@ -61,7 +61,7 @@ export const slicer = (G: Graph) => (cs: Condition[]): string => {
 };
 
 /** Where the readings behind the graph were: "Time for 10 swings and pendulum length come from pendulum_runs.csv", and whether any was typed over since. */
-const source = (r: Recipe, cols: string[], data: PlotData): string => `${from(r, cols)}${byHand(r, data) ? ", and some were changed by hand since" : ""}.`;
+const source = (r: Recipe, cols: string[], data: PlotData): string => `${from(r, cols)}${byHand(r, data) ? ", and some of the rows were changed by hand since" : ""}.`;
 function from(r: Recipe, cols: string[]): string {
   const { kind, file, part } = r.from, names = [...new Set(cols.map((c) => c.replace(/ \((?:average|median) [^)]*\)$/, "")))].map((c, i) => (i ? low(c) : c));
   if (kind === "typed" || (!file && !part)) return "These numbers are in the write-up";

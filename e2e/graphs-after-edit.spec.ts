@@ -246,6 +246,48 @@ test("after-edit", async () => {
           .join(" | "),
       );
     }
+    // What nearly every such column holds, and a file's own numbers may break and be right.
+    const cands = make("prices", {}, [names(3), num("o", [20, 5, 9]), num("h", [22, 8, 11]), num("l", [18, -40, 8]), num("c", [19, -37, 10])]),
+      odd = (g: Checked) => cant(read(g), T).map((c) => !!c.odd);
+    is("oil was sold for less than nothing once", odd(cands).length > 0 && odd(cands).every(Boolean), why(cands).join());
+    const plans = make("events", {}, [names(3), num("t", [2008, 2019, 2050])]);
+    is("a target dated ahead can be in a file", odd(plans).join() === "true", why(plans).join());
+    is(
+      "a low end above its high end never can",
+      !odd(make("ranges", {}, [names(2), num("est", [5, 5]), num("low", [9, 4]), num("high", [6, 6])])).some(Boolean),
+    );
+    const said = make("scale", { steps: ["No", "Yes"], people: 9 }, [
+      names(3),
+      num("s1", [40, 15, 20], { dp: 1 }),
+      num("s2", [50, 75, 70], { dp: 1 }),
+    ]);
+    is("part of a person can't answer", /has to be a whole number/.test(why(said).join()), why(said).join());
+    const way = (k: number) => edited(get("226"), { part: "way", row: 0, to: k });
+    is(
+      "a line adds or takes away, and never twice",
+      /has to be 1 for a line that adds/.test(why(way(2)).join()) && !why(way(-1)).length,
+      why(way(2)).join(),
+    );
+    // Several rows of one name: the name says nothing about which of them is meant.
+    const two = cant(read(edited(get("212"), { part: "time", row: 0, to: -4 })), T);
+    is("a row is named only by a name no other row has", two.length > 0 && two.every((c) => c.name === ""), two.map((c) => c.name).join());
+    {
+      const parts: Checked = { ...get("211"), recipe: { ...get("211").recipe, tested: "Five factors in one model" } } as Checked,
+        cut = (n: number): Checked =>
+          ({ ...parts, data: { rows: n, cols: parts.data!.cols.map((c) => ({ ...c, v: c.v!.slice(0, n) })) } }) as Checked,
+        four = editedAgain(parts, cut(4), T),
+        one = editedAgain(parts, cut(1), T);
+      is("five factors can be four", four.g.recipe.tested === "Four factors in one model", `${four.g.recipe.tested}`);
+      is(
+        "and never one factors",
+        one.g.recipe.tested === undefined && one.told.some((t) => /has been taken off/.test(t)),
+        `${one.g.recipe.tested} | ${one.told.join(" ")}`,
+      );
+    }
+    const year = editedAgain(get("225"), edited(get("225"), { part: "t", row: 11, to: 1994 }), T)
+      .g.recipe.facts.map((f) => f.text)
+      .join();
+    is("a year worked out again has no comma in it", /1994/.test(year), year);
     for (const g of own) if (g.data) is(`${g.id}: nothing in it is called impossible`, !cant(read(g), T).some((c) => !c.gone), why(g).join());
   }
 });

@@ -17,7 +17,8 @@ import { FIXTURES, is } from "./graphs";
 // "Time for 10 swings comes from pendulum_runs.csv" is read by anyone who presses "See the numbers", and by a screen reader. It has to stop
 // being said of numbers somebody typed over, and it must never be said of rows nobody touched. No page is opened.
 
-const HAND = ", and some were changed by hand since.";
+// True of a number, a name and a row more or less: a row called something else has changed, and no number in it has.
+const HAND = ", and some of the rows were changed by hand since.";
 const sentenceOf = (r: Recipe, d?: PlotData) => /<p>([^<]*)<\/p>$/.exec(numbers({ recipe: r, data: d ?? rowsOf(r) } as Checked).replace(/<\/div>$/, ""))?.[1] ?? "";
 const line = (s: GraphSection) => sentenceOf(s.recipe!);
 const sectionOf = (g: { recipe: Recipe; rows?: PlotData }): GraphSection => {
@@ -72,7 +73,9 @@ test("a row added or taken out counts as a change, and one added and taken out a
     const more = rowMore(s), out = rowOut(s, 0), n = rowsOf(s.recipe)!.rows;
     if (out.ok) is(`${id}: a row less`, line(out.section).endsWith(HAND), line(out.section));
     if (!more.ok) continue;
-    is(`${id}: a row more`, line(more.section).endsWith(HAND), line(more.section));
+    // An empty row is on no graph, so a page says nothing of it until something is typed in.
+    const now = rowsOf(more.section.recipe)!, empty = now.cols.every((c) => (c.v ? c.v[n] === null : !c.text?.[n]));
+    is(`${id}: a row more${empty ? ", with nothing in it" : ""}`, line(more.section).endsWith(HAND) === !empty, line(more.section));
     const back = rowOut(more.section, n);
     is(`${id}: and out again`, back.ok && !line(back.section).includes("by hand"));
   }
@@ -104,6 +107,13 @@ test("every road into the editor marks its rows: a new graph, one from another f
   const g = made.graph as unknown as { recipe: Recipe; rows: PlotData; other?: Recipe; otherRows?: PlotData };
   expect(g.recipe.asRead).toBe(markOfRows(g.rows));
   if (g.other && g.otherRows) expect(g.other.asRead).toBe(markOfRows(g.otherRows));
+});
+
+test("the last figure of a long number is part of its mark, and so is the row an empty cell is in", () => {
+  const num = (v: (number | null)[]): PlotData => ({ rows: v.length, cols: [{ name: "a", type: "number", v, dp: 0 } as PlotData["cols"][number]] });
+  expect(markOfRows(num([1234567890, 2]))).not.toBe(markOfRows(num([1234567891, 2])));
+  expect(markOfRows(num([1, null, 2]))).not.toBe(markOfRows(num([1, 2, null])));
+  expect(markOfRows(num([1, 2, null]))).toBe(markOfRows(num([1, 2])));
 });
 
 test("columns a graph doesn't draw can go without a trace, and a number typed over before or after they went still shows", () => {

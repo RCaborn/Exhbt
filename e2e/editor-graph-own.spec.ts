@@ -127,6 +127,8 @@ for (const [id, what, made, why, mended] of [
       await cell.fill(mended);
       await cell.blur();
     } else await grid.getByRole("button", { name: /^Remove row/ }).last().click();
+    // Put right, it is no longer said to be wrong.
+    await expect(s.getByText(why)).toHaveCount(0);
     await right.click();
     await expect.poll(async () => isSaid(await now(page))).toBe(true);
   });
@@ -144,6 +146,11 @@ test("what an edit did is said over the rows: a value that can't be is refused b
   const was = await cell.inputValue();
   await cell.fill("20");
   await expect(s.getByRole("alert")).toHaveText("The estimate is above its own range.");
+  // The box says 20 and the graph doesn't, so a yes takes the person to the box.
+  await s.getByRole("button", { name: "Looks right" }).click();
+  await expect(cell).toBeFocused();
+  await expect(cell).toBeInViewport({ ratio: 1 });
+  expect(isSaid(await now(page))).toBe(false);
   await cell.fill("5.1");
   await cell.blur();
   await expect(s.getByRole("alert")).toHaveCount(0);
@@ -165,16 +172,26 @@ test("what an edit did is said over the rows: a value that can't be is refused b
 });
 
 test("a kind with no other graph of its rows says how to get one, with the button that does it", async ({ page }) => {
-  await openDoc(page, freshName("ownother"), docOf(graphOf("211")));
+  const at = await openDoc(page, freshName("ownother"), docOf(graphOf("211")));
   await page.getByRole("button", { name: "Check this graph: Graph 1", exact: true }).click();
   const s = sheet(page), file = own.find((q) => q.id === "211")!.recipe.from.file;
+  // What an edit did is said of the graph it was done to, and goes with it.
+  await s.locator("summary", { hasText: /^Numbers$/ }).click();
+  await s.locator(".xe-graph-grid").getByRole("textbox", { name: /^Row 1, Odds/ }).fill("5.1");
+  await expect(s.locator("[data-told]")).toContainText("p value in that row");
+  await waitSaved(page, at.id);
+  await expect(s.locator("[data-told]")).toContainText("p value in that row");
   await s.locator("summary", { hasText: /^Another graph$/ }).click();
   await expect(s.getByText(`so to see the others that ${file} can give, use the same file again.`)).toBeVisible();
   await expect(s.getByRole("button", { name: "Use the same file" })).toBeEnabled();
   expect((await new AxeBuilder({ page }).withTags(WCAG).include('dialog[data-sheet="chart"]').analyze()).violations).toEqual([]);
   const rows = [["Factor", "Odds ratio", "95% CI lower", "95% CI upper", "p"], ["Has a mentor", 2.4, 1.5, 3.9, 0.001], ["Lives at home", 0.7, 0.4, 1.2, 0.2], ["Works weekends", 0.5, 0.3, 0.8, 0.01], ["First in family", 1.1, 0.7, 1.8, 0.6]];
-  await s.getByLabel("A file with your numbers").setInputFiles({ name: "regression_output.csv", mimeType: "text/csv", buffer: Buffer.from(rows.map((r) => r.join(",")).join("\n")) });
-  await expect(s.getByRole("list", { name: "Graphs to choose from" }).getByRole("listitem").first()).toBeVisible();
+  await s.locator("details", { has: page.locator("summary", { hasText: /^Another graph$/ }) }).getByLabel("A file with your numbers").setInputFiles({ name: "regression_output.csv", mimeType: "text/csv", buffer: Buffer.from(rows.map((r) => r.join(",")).join("\n")) });
+  const list = s.getByRole("list", { name: "Graphs to choose from" });
+  await expect(list.getByRole("listitem").first()).toBeVisible();
+  await list.getByRole("listitem").first().getByRole("button").first().click();
+  await expect(list).toHaveCount(0);
+  await expect(s.locator("[data-told]")).toHaveCount(0);
 });
 
 test("a reader presses a graph of each kind once its code has come, and a kind the page hasn't got is never fetched", async ({ page, request }) => {

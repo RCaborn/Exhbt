@@ -4,7 +4,8 @@ import type { PlotData, Recipe } from "./graphs/recipe";
  * Whether a graph's rows are still the ones that came out of the file. A short mark of the rows is kept with the graph when
  * it is made (`Recipe.asRead`), and the page works it out again from the rows it has: "See the numbers" says the numbers come
  * from the file, which is untrue of one somebody typed over. A number put back leaves no trace, and a row more or less is a
- * change. A graph made before the mark was kept has none, and nothing is said of it.
+ * change once it holds something: an empty one is on no graph. A graph made before the mark was kept has none, and nothing is
+ * said of it.
  *
  * Small and pure: every page with a graph on it loads this.
  */
@@ -14,8 +15,8 @@ type Column = PlotData["cols"][number];
 const cell = (c: Column, i: number): string => {
   if (!c.v) return c.text?.[i]?.trim() ?? "";
   const v = c.v[i];
-  if (v === null || v === undefined) return "\u0000";
-  return c.levels ? (c.levels[v] ?? "") : String(Number((v / 10 ** (c.type === "date" ? 0 : (c.dp ?? 0))).toPrecision(9)));
+  if (v === null || v === undefined) return "";
+  return c.levels ? (c.levels[v] ?? "") : String(Number((v / 10 ** (c.type === "date" ? 0 : (c.dp ?? 0))).toPrecision(12)));
 };
 /** One column's own mark. The marks of the columns are laid over one another, so a column can be taken out of a graph's mark again (`less`). */
 function of(c: Column, rows: number): number {
@@ -28,7 +29,11 @@ function of(c: Column, rows: number): number {
   };
   add(c.name);
   add(c.type);
-  for (let i = 0; i < rows; i++) add(cell(c, i));
+  // An empty cell adds nothing, and the rest stand in their own places.
+  for (let i = 0; i < rows; i++) {
+    const t = cell(c, i);
+    if (t) add(`${i} ${t}`);
+  }
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   return (h ^ (h >>> 16)) >>> 0;
@@ -36,7 +41,7 @@ function of(c: Column, rows: number): number {
 const hex = (n: number) => (n >>> 0).toString(16).padStart(8, "0");
 
 /** The mark of these rows: eight characters. */
-export const markOfRows = (d: PlotData): string => hex(d.cols.reduce((h, c) => h ^ of(c, d.rows), d.rows));
+export const markOfRows = (d: PlotData): string => hex(d.cols.reduce((h, c) => h ^ of(c, d.rows), 0));
 
 /** The recipe with the mark of the rows it was made from. For a graph fresh from a file, and nowhere else. */
 export const asRead = (r: Recipe, rows?: PlotData): Recipe => (rows ? { ...r, asRead: markOfRows(rows) } : r);

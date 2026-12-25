@@ -1,6 +1,7 @@
 import { Graph } from "@/components/graphs/draw/scene";
 import { columnName } from "./graphs/forms/names";
 import { cant, newly, type Cant } from "./graphs/cant";
+import { rowsFileOf } from "./graph-recipe";
 import { formOf } from "./graphs/forms";
 import { isForm, type PlotData, type Recipe } from "./graphs/recipe";
 
@@ -19,11 +20,14 @@ import { isForm, type PlotData, type Recipe } from "./graphs/recipe";
  */
 /** Whether the cell a reason is about holds nothing. An empty cell is on its way to another number, so it is never refused. */
 const empty = (rows: PlotData, c: Cant): boolean => { const q = rows.cols.find((x) => x.name === c.part); return !q || (q.v ? q.v[c.row] === null : !q.text?.[c.row]); };
-/** Everything these rows hold that this graph can't, row by row. None for the older forms, and none where the form itself can't read them. */
+/**
+ * Everything these rows hold that this graph can't, row by row. None for the older forms, and none where the form itself can't read them. What is only odd (a price
+ * below nought, a target dated ahead) can be right in somebody's own file, so nothing is said of it here. Typed in, it is still refused (`refusal`).
+ */
 export function cantIn(r: Recipe, rows: PlotData): Cant[] {
   if (isForm(r.form)) return [];
   try {
-    return cant(new Graph(r, rows));
+    return cant(new Graph(r, rows)).filter((c) => !c.odd);
   } catch {
     return [];
   }
@@ -32,7 +36,9 @@ export function cantIn(r: Recipe, rows: PlotData): Cant[] {
 export function refusal(r: Recipe, was: PlotData, next: Recipe, now: PlotData): string {
   if (isForm(next.form)) return "";
   try {
-    return newly(new Graph(r, was), new Graph(next, now)).find((c) => c.sum === undefined && !empty(now, c))?.why ?? "";
+    const why = newly(new Graph(r, was), new Graph(next, now)).find((c) => c.sum === undefined && !empty(now, c))?.why ?? "";
+    // The change is refused, so the row is drawn as it was.
+    return why.replace(/, so (?:this row|it) isn't drawn\.$/, ".");
   } catch {
     return "";
   }
@@ -43,7 +49,20 @@ export function refusal(r: Recipe, was: PlotData, next: Recipe, now: PlotData): 
  */
 export function impossible(r: Recipe, rows: PlotData): string {
   const c = cantIn(r, rows).find((q) => !q.gone && !(q.sum !== undefined && q.sum < 100));
-  return c ? `${c.name || `Row ${c.row + 1}`}: ${c.why}` : "";
+  if (c) return `${c.name || `Row ${c.row + 1}`}: ${c.why}`;
+  const p = isForm(r.form) ? -1 : Array.from({ length: rows.rows }, (_, i) => i).findIndex((i) => overP(rows, i));
+  return p < 0 ? "" : `Row ${p + 1}: ${P_RUNS}`;
+}
+/** What stops anybody saying this graph is right, or "". The editor and the server ask the same question, so the button never says yes to what a save then takes back. */
+export const heldBack = (r: Recipe, rows: PlotData): string => impossible(r, rows) || (rowsFileOf(r) ? "" : unsettled(r, rows));
+
+const P_RUNS = "A p-value runs from 0 to 1.";
+/** Whether the p-value in row `i` is one no test gives. In a form it is a number or the text of one: "under 0.001", and "1.2e-5" or "3 \u00d7 10\u207b\u2074", which are small. */
+function overP(rows: PlotData, i: number): boolean {
+  const c = rows.cols.find((q) => q.name === "p"), said = c?.levels && c.v?.[i] !== null && c.v?.[i] !== undefined ? c.levels[c.v[i]!]! : null;
+  if (said !== null && /\d\s*(?:e\s*[-\u2212]|[x\u00d7*]\s*10\s*(?:\^|[-\u2212\u207b]))/i.test(said)) return false;
+  const n = said === null ? cellOf(rows, i)("p") : Number(/\d*\.?\d+/.exec(said)?.[0]);
+  return n !== null && Number.isFinite(n) && (n > 1 || n < 0 || /^\s*[-\u2212]/.test(said ?? ""));
 }
 
 type Row = (part: string) => number | null;
@@ -64,8 +83,7 @@ export function rowFault(r: Recipe, rows: PlotData, i: number): string {
     if (n !== null && n !== 0 && n !== 1 && !c.levels && rows.rows > 5 && c.v!.every((q, k) => k === i || q === null || q === 0 || q === 10 ** (c.dp ?? 0)) && new Set(c.v!.filter((q, k) => k !== i && q !== null)).size === 2) return `${name(c.name)} is 0 or 1 in every other row, so it can't be ${n} here.`;
     if (n !== null && /^(?:\u00b0|deg(?:rees?)?)$/i.test(c.unit ?? "") && Math.abs(n) > 360) return `${name(c.name)} is an angle, so it can't be past 360 degrees.`;
   }
-  const p = rows.cols.find((c) => c.name === "p"), said = p?.levels && p.v?.[i] !== null && p.v?.[i] !== undefined ? p.levels[p.v[i]!]! : null, n = said === null ? v("p") : Number(/\d*\.?\d+/.exec(said)?.[0]);
-  return n !== null && Number.isFinite(n) && (n > 1 || /^\s*[-\u2212]/.test(said ?? "") || n < 0) ? "A p-value runs from 0 to 1." : "";
+  return overP(rows, i) ? P_RUNS : "";
 }
 
 const sumOf = (rows: PlotData, i: number, parts: readonly string[]) => Number(parts.reduce((n, p) => n + (cellOf(rows, i)(p) ?? 0), 0).toFixed(6));

@@ -7,7 +7,7 @@ import { figure } from "../components/graphs/draw/figure";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { checkGraph, checkGraphs, newGraphSection } from "../lib/graph-check";
 import { isSaid, publicRecipe, sayRight } from "../lib/graph-recipe";
-import { cantIn, impossible, unsettled } from "../lib/graph-values";
+import { cantIn, heldBack, impossible, unsettled } from "../lib/graph-values";
 import { looseNumbers } from "../lib/graph-words";
 import "../lib/graphs/forms/all";
 import type { PlotData, Recipe } from "../lib/graphs/recipe";
@@ -60,13 +60,15 @@ test("a number in the line under a graph goes along with its row, and the person
 
 test("a value no graph of its kind can hold is refused in every kind the engine has a rule for, and one that can be so is let be", () => {
   for (const [id, name, i, bad, good] of [
-    ["209", "s1", 0, "-4", null], ["213", "hit", 0, "3", null], ["214", "n", 0, "-2", "12"], ["219", "n", 0, "0", "7"], ["230", "was", 0, "9999", null], ["235", "p", 0, "3", null], ["222", "at", 0, "400", "12"], ["224", "b1", 4, "2024-10-01", null], ["225", "t", 2, "2108", null],
+    ["209", "s1", 0, "-4", null], ["213", "hit", 0, "3", null], ["214", "n", 0, "-2", "12"], ["219", "n", 0, "0", "7"], ["230", "was", 0, "9999", null], ["235", "p", 0, "3", null], ["223", "a", 0, "-5", null], ["232", "n", 0, "0", null], ["222", "at", 0, "400", "12"], ["224", "b1", 4, "2024-10-01", null], ["225", "t", 2, "2108", null],
   ] as const) {
     const s = sectionOf(id);
     if (!rowsOf(s.recipe)!.cols.some((c) => c.name === name)) continue;
     const m = cellIn(s, name, i, bad);
     expect(m.ok, `${id} ${name} ${bad}`).toBe(false);
     if (!m.ok) expect(m.why, id).toMatch(/^[A-Z].{15,}\.$/);
+    // Nothing was changed, so nothing has come off the graph.
+    if (!m.ok) expect(m.why, id).not.toContain("isn't drawn");
     if (good) expect(cellIn(s, name, i, good).ok, `${id} ${name} ${good}`).toBe(true);
   }
   // Nothing anybody was given is called impossible.
@@ -189,4 +191,67 @@ test("a new row that starts as a copy says so where two equal rows can be real d
     const k = rowsOf(g.recipe)!.rows, starts = withRow(g.recipe!, rowsOf(g.recipe)!).cols.some((c) => c.v && !c.levels && c.v[k] !== null), q = rowMore(g);
     if (starts && q.ok) expect(told(q.section)[k], id).toMatch(/copy of the one above/);
   }
+});
+
+test("a number put back leaves the column with the decimals it had, and the words come back with it", () => {
+  for (const s of [oldOne({ chance: CHANCE }), sectionOf("223"), sectionOf("226")]) {
+    const name = rowsOf(s.recipe)!.cols.find((c) => c.v && !c.levels && c.type !== "date" && !c.dp && c.name !== "way")!.name, was = at(s, name, 0), m = did(cellIn(s, name, 0, `${was}.25`));
+    // Other numbers of the column print as finely as the one just typed, and no longer than it stands.
+    expect(at(m.section, name, 1)).toMatch(/\.00$/);
+    const back = did(cellIn(m.section, name, 0, was)).section;
+    expect(back.recipe).toEqual(s.recipe);
+    expect(back.chart).toEqual(s.chart);
+    // The same when the finer number was one of two that were typed over, and only it is put back.
+    const two = did(cellIn(m.section, name, 1, "7")).section, one = did(cellIn(two, name, 0, was)).section;
+    expect(at(one, name, 1)).toBe("7");
+  }
+});
+
+test("a title whose own number is worked out again is told, with what it says now", () => {
+  // Words quoted inside the title take single marks, and a year has no comma in it.
+  for (const [id, name, i, v, reads] of [["214", "n", 8, "34", /The title now reads \u201c\u2018hid\u2019 was taken for \u2018heed\u2019 \d+% of the time\u201d\. You can write your own under Words\.$/], ["225", "t", 11, "1994", /The title now reads \u201cEvery Act after 1994 gave private renters more protection\u201d\./]] as const) {
+    const s = sectionOf(id), m = did(cellIn(s, name, i, v));
+    expect(title(m.section), id).not.toBe(title(s));
+    expect(m.told, id).toMatch(reads);
+  }
+  const inside = (t: string) => t.replace(/\u201c/g, "\u2018").replace(/\u201d/g, "\u2019");
+  // Nobody is told they can write a title without hearing what became of theirs.
+  for (const g of own) {
+    if (!g.data) continue;
+    const q = sectionOf(g.id), out = rowOut(q, 0);
+    if (out.ok && title(out.section) !== title(q)) expect(out.told, g.id).toContain(`\u201c${inside(title(out.section))}\u201d`);
+  }
+});
+
+test("what is only odd in a file stops nobody saying their graph is right, and is still asked about when it is typed", async () => {
+  const names = (n: number) => ({ name: "name", type: "category", levels: Array.from({ length: n }, (_, i) => `Act ${i + 1}`), v: Array.from({ length: n }, (_, i) => i) });
+  const base = (form: string, y: string, set: object) => ({ v: 1, form, table: "t", y: [y], names: {}, title: "What the years hold", minis: [], facts: [], stated: [], from: { file: "a.csv", kind: "csv" }, origin: "ai", misses: [], set }) as unknown as Recipe;
+  // A target for 2050 among laws that have passed, and a day oil was sold for less than nothing.
+  const years = { rows: 4, cols: [names(4), { name: "t", type: "number", dp: 0, v: [1990, 2008, 2019, 2050] }] } as unknown as PlotData;
+  const oil = { rows: 3, cols: [names(3), ...([["o", [20, 5, 9]], ["h", [22, 8, 11]], ["l", [18, -40, 8]], ["c", [19, -37, 10]]] as const).map(([name, v]) => ({ name, type: "number", dp: 0, v }))] } as unknown as PlotData;
+  for (const [r, d] of [[base("events", "t", {}), years], [base("prices", "c", {}), oil]] as const) {
+    expect(cantIn(r, d), r.form).toEqual([]);
+    expect(heldBack(r, d), r.form).toBe("");
+  }
+  // What can never be so holds a graph back wherever it came from.
+  expect(heldBack(base("prices", "c", {}), { ...oil, cols: oil.cols.map((c) => (c.name === "l" ? { ...c, v: [18, 60, 8] } : c)) })).toContain("Act 2: The low is above the high.");
+  const s = sectionOf("225"), typed = cellIn(s, "t", 2, "2108");
+  expect(typed.ok).toBe(false);
+});
+
+test("a p-value no test gives is held back, and one written with a power of ten isn't", async () => {
+  const s = sectionOf("211"), d = rowsOf(s.recipe)!, p = d.cols.find((c) => c.name === "p")!, withP = (t: string): PlotData => ({ ...d, cols: d.cols.map((c) => (c === p ? { ...c, levels: c.levels!.map((l, k) => (k === 1 ? t : l)) } : c)) });
+  for (const t of ["3.7", "-0.2", "1.01"]) expect(heldBack(s.recipe!, withP(t)), t).toMatch(/: A p-value runs from 0 to 1\.$/);
+  for (const t of ["1.2e-5", "3 \u00d7 10\u207b\u2074", "2.4 x 10^-6", "under 0.001", "<0.05", "1", "0"]) expect(heldBack(s.recipe!, withP(t)), t).toBe("");
+  const bad = sectionFrom({ ...s.recipe!, data: undefined }, withP("3.7")), sent = (await checkGraphs({ sections: [sayRight(bad)] } as unknown as ExhbtDoc, null, async () => null)).sections[0] as GraphSection;
+  expect(isSaid(sent)).toBe(false);
+});
+
+test("the server keeps the yes the button gives: rows in a file aren't asked about sums nobody can put right on the page", async () => {
+  const g = own.find((q) => q.id === "226")!, last = g.data!.rows - 1, rows = forced(g.data!, "after", last, 7), c = checkGraph(g.recipe, rows);
+  if (!c.ok) throw new Error(c.why);
+  const here = newGraphSection("graph-1", c, { in: rows }, {}) as GraphSection, away = newGraphSection("graph-1", c, { file: "f1", rows: rows.rows } as Recipe["data"], {}) as GraphSection;
+  const said = async (x: GraphSection) => isSaid((await checkGraphs({ sections: [sayRight(x)] } as unknown as ExhbtDoc, null, async () => rows)).sections[0] as GraphSection);
+  for (const x of [here, away]) expect(await said(x)).toBe(!heldBack(x.recipe!, rows));
+  expect([await said(here), await said(away)]).toEqual([false, true]);
 });

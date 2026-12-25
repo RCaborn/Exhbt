@@ -32,7 +32,7 @@ test("a value that can't be is refused, each with its own reason", () => {
     ["212", "time", 0, "-3", "A time can't be below nought."],
     ["213", "hit", 0, "3", "Fell within 6 months is 0 or 1 in every other row, so it can't be 3 here."],
     ["222", "at", 0, "400", "A direction has to be from 0 to 360°."],
-    ["223", "a", 0, "-5", "A share can't be below nought, so this row isn't drawn."],
+    ["223", "a", 0, "-5", "A share can't be below nought."],
     ["224", "b1", 4, "2024-10-01", "The end is before the start."],
     ["225", "t", 2, "2108", "This year is still to come, and the graph shows what has happened."],
     ["230", "was", 0, "9999", "Goniometer is an angle, so it can't be past 360 degrees."],

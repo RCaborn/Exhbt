@@ -5,7 +5,7 @@ import { wholeAgain } from "@/components/graphs/draw/whole";
 import { date, fill, number, sized, unit as withUnit } from "@/components/graphs/draw/text";
 import type { Fact, PlotData } from "./recipe";
 import { between } from "./num";
-import { again, places } from "./retell";
+import { again, asWritten, places } from "./retell";
 import { lineAgain } from "./lines-again";
 import { mended } from "./mended";
 import { quoted, stillChance } from "./still-chance";
@@ -231,7 +231,7 @@ export function recounted(g: Checked, was?: Checked): Checked {
       return near(pct, f.value) ? f : { ...f, value: pct, of, text: again(f.text, pct), ...(f.say ? { say: again(f.say, pct) } : {}) };
     }
     if (near(value, f.value)) return f;
-    const t = c.say?.[i]?.trim() || number(value, c.dp ?? 0),
+    const t = c.say?.[i]?.trim() || asWritten(f.text, number(value, c.dp ?? 0)),
       text = c.unit && !(c.say?.[i] && sized(c.unit)) && !t.includes(c.unit) ? withUnit(t, c.unit) : t;
     return { ...f, value, text, ...(f.say ? { say: lengthAgain(f.say, f.text, text) ?? again(f.say, value, f.value) } : {}) };
   });

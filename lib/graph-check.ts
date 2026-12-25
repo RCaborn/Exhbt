@@ -5,7 +5,7 @@ import { isProtected, type Chart } from "./exhbt/charts";
 import type { ExhbtDoc, SectionOf } from "./exhbt/blocks";
 import { GraphAskSchema, isSaid, plainLeft, readRecipe, recipesIn, rightMark, rowsFileOf, withoutRecipe, type GraphAsk } from "./graph-recipe";
 import { less } from "./graph-as-read";
-import { impossible, unsettled } from "./graph-values";
+import { heldBack } from "./graph-values";
 import { looseNumbers } from "./graph-words";
 import { markOf, protectedTwin, twinOf } from "./graph-twin";
 import { formOf } from "./graphs/forms";
@@ -263,7 +263,7 @@ export async function checkGraphs(
       // A yes that is new is only for a graph that can be so. The editor holds the button back, and a request from anywhere else is held to the same.
       if (!isSaid(out) || (same && isSaid(same))) return out;
       const file = rowsFileOf(out.recipe), rows = fresh ? fresh.g.rows : file ? ((await rowsOf(file)) as PlotData | null) : out.recipe?.data && "in" in out.recipe.data ? out.recipe.data.in : undefined;
-      return rows && (impossible(out.recipe!, rows) || unsettled(out.recipe!, rows)) ? { ...out, said: "" } : out;
+      return rows && heldBack(out.recipe!, rows) ? { ...out, said: "" } : out;
     }),
   );
   return { ...doc, sections };

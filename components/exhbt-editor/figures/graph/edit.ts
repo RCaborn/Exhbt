@@ -557,8 +557,13 @@ const partly = (f: Fact, on: (d: PlotData, where?: string) => number[], pct: boo
   });
 const near = (a: number, b: number, t: string) => Math.abs(a - b) <= 10 ** -PLACES(t) * 0.51 + 1e-9 * Math.abs(b);
 
-/** The same words with another number in them, to as many places. */
-const retold = (t: string, v: number) => t.replace(/[-\u2212]?\d[\d,]*(?:\.\d+)?/, number(/[-\u2212]\d/.test(t) ? v : Math.abs(v), PLACES(t)));
+/** Words quoted inside a quoted title take single marks, as they do in print. */
+const single = (t: string): string => {
+  let deep = 0;
+  return t.replace(/[\u201c\u201d]/g, (q) => (q === "\u201c" ? (deep++ ? "\u2018" : q) : (deep = Math.max(0, deep - 1)) ? "\u2019" : q));
+};
+/** The same words with another number in them, to as many places, and with no comma where the old one had none: 1988 is a year. */
+const retold = (t: string, v: number) => t.replace(/[-\u2212]?\d[\d,]*(?:\.\d+)?/, (old) => { const n = number(/[-\u2212]\d/.test(t) ? v : Math.abs(v), PLACES(t)); return /\d{4}/.test(old) ? n.replace(/,/g, "") : n; });
 
 /** A length of time as the text beside it is written: "13:08", "07:13.8". */
 function clock(v: number, like: string): string {
@@ -653,6 +658,17 @@ const given = (d: PlotData, cells: readonly Cell[]): PlotData =>
 /** The cells of one that aren't what the other holds there. */
 const unlike = (a: PlotData, b: PlotData): Cell[] =>
   a.rows !== b.rows ? [] : a.cols.flatMap((c) => (c.v ? c.v.flatMap((_, row) => { const had = heldIn(a, c.name, row); return had === heldIn(b, c.name, row) ? [] : [{ col: c.name, row, had }]; }) : []));
+/** The rows with no more decimals in a column than it had or its numbers need. A 5.25 typed over a 5 and put back would leave every other number of the column with two. */
+const noFiner = (d: PlotData, had: PlotData): PlotData => ({
+  ...d,
+  cols: d.cols.map((c) => {
+    const least = colOf(had, c.name)?.dp ?? 0;
+    if (!c.v || c.levels || c.type === "date" || (c.dp ?? 0) <= least) return c;
+    let { v } = c, dp = c.dp!;
+    for (; dp > least && v.every((q) => q === null || q % 10 === 0); dp--) v = v.map((q) => (q === null ? null : q / 10));
+    return dp === c.dp ? c : { ...c, dp, v };
+  }),
+});
 const remember = (r: Recipe, b: Before | null) => {
   const key = wordsKey(r);
   BEFORE.delete(key);
@@ -664,6 +680,7 @@ const remember = (r: Recipe, b: Before | null) => {
 export function withRows(s: GraphSection, recipe: Recipe, now: PlotData, moved?: (row: number) => number): Made {
   const was = rowsOf(s.recipe);
   if (!was || now.rows < 1) return { ok: false, why: "A graph needs at least one row." };
+  now = noFiner(now, BEFORE.get(wordsKey(s.recipe!))?.rows ?? was);
   // A copy goes on being one while other rows are changed.
   const copy = copyAt(was), still = copy < 0 ? -1 : (moved?.(copy) ?? copy), kept = still >= 0 && was.cols.every((c) => heldIn(was, c.name, copy) === heldIn(now, c.name, still));
   const m = isOwn(recipe) ? ownRows(s, recipe, was, now, moved) : oldRows(s, recipe, was, now);
@@ -677,7 +694,7 @@ function oldRows(s: GraphSection, recipe: Recipe, was: PlotData, now: PlotData):
   const made = finished(s, next.g.recipe, recipe, now);
   if (!made.ok) return made;
   remember(made.section.recipe!, back ? null : had);
-  return next.told.length ? { ...made, told: next.told.join(" ") } : made;
+  return next.told.length ? { ...made, told: single(next.told.join(" ")) } : made;
 }
 const finished = (s: GraphSection, r: Recipe, { names }: Recipe, rows: PlotData): Made => remade(s, { ...r, ...(r.thin ? { thin: { ...r.thin, shown: rows.rows, of: rows.rows } } : {}), names, data: { in: rows } }, rows);
 /**
@@ -692,7 +709,7 @@ function ownRows(s: GraphSection, recipe: Recipe, was: PlotData, now: PlotData, 
   const renamed = had.renamed || recipe !== here;
   // A cell of code's own that the person has now typed in is theirs.
   const ours = (had.ours ?? []).flatMap((c) => { const row = moved(c.row); return row < 0 || heldIn(was, c.col, c.row) !== heldIn(now, c.col, row) ? [] : [{ ...c, row }]; });
-  const theirs = given(now, ours);
+  const theirs = noFiner(given(now, ours), had.rows);
   if (sameRows(theirs, had.rows)) {
     const names = { ...recipe.names, ...(had.recipe.names.said ? { said: had.recipe.names.said } : {}) }, back = finished(s, had.recipe, { ...recipe, names }, had.rows);
     if (back.ok) {
@@ -707,8 +724,10 @@ function ownRows(s: GraphSection, recipe: Recipe, was: PlotData, now: PlotData, 
     // What the graph asks about its own sums is said above the rows for as long as it is so (`unsettled`).
     // And what a row added since still has to be given is said beside it.
     const added = e.cant.filter((c) => c.row >= base.data!.rows && heldIn(rows, c.part, c.row) === null), asks = [unsettled(out, rows), ...saidCant(added)];
-    const told = [...e.told.filter((t) => !asks.includes(t)), ...(fillsOf(base.recipe) === fillsOf(out) ? [] : ["You can write your own title under Words."])].join(" ");
-    return { ...made, ...(told ? { told } : {}), ours: unlike(typed.data!, rows) };
+    const said = e.told.filter((t) => !asks.includes(t)), title = fillsOf(out);
+    // A title with only its number worked out again is a change to it too, which the engine leaves to us to say.
+    const told = [...said, ...(fillsOf(base.recipe) === title ? [] : said.some((t) => t.includes(`\u201c${title}\u201d`)) ? ["You can write your own title under Words."] : [`The title now reads \u201c${title}\u201d. You can write your own under Words.`])].join(" ");
+    return { ...made, ...(told ? { told: single(told) } : {}), ours: unlike(typed.data!, rows) };
   };
   const names = { ...recipe.names, ...(had.recipe.names.said ? { said: had.recipe.names.said } : {}) };
   let made: Made & { ours?: Cell[] } = { ok: false, why: "" };

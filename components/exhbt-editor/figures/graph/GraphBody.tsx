@@ -11,8 +11,8 @@ import { Button } from "@/components/ui/Button";
 import { chartIssues, protectModes, type Protect } from "@/lib/exhbt/charts";
 import { protectGraphs } from "@/lib/graph-check";
 import { byHand } from "@/lib/graph-as-read";
-import { isSaid, rowsFileOf, sayRight, swapPair } from "@/lib/graph-recipe";
-import { impossible, unsettled } from "@/lib/graph-values";
+import { isSaid, rightMark, rowsFileOf, sayRight, swapPair } from "@/lib/graph-recipe";
+import { heldBack, impossible } from "@/lib/graph-values";
 import { isForm, type PlotData, type Recipe } from "@/lib/graphs/recipe";
 import { useEnv, useRuntime } from "../../context";
 import { labelOf } from "../../labels";
@@ -66,15 +66,17 @@ function Body({ id }: { id: string }): ReactNode {
   const s = useSection(id), label = useDoc((d) => labelOf(d, id)).toLowerCase(), undo = useDoc(() => store.undoLabel());
   const section = s?.kind === "graph" && s.recipe ? s : null;
   const { rows, state } = useRows(section?.recipe), other = useRows(section?.other);
-  const [why, setWhy] = useState(""), [told, setTold] = useState("");
+  // What was said last, and the graph it was said of. It goes with that graph, whoever changes it: a cell, another file, or an undo.
+  const [last, setLast] = useState({ why: "", told: "", of: "" });
   // The button goes once it is pressed, so the focus goes to what it says instead.
-  const done = useRef<HTMLParagraphElement>(null), says = useRef<HTMLDivElement>(null), toDone = useRef(false), waiting = !!section && !isSaid(section);
+  const all = useRef<HTMLDivElement>(null), done = useRef<HTMLParagraphElement>(null), says = useRef<HTMLDivElement>(null), toDone = useRef(false), waiting = !!section && !isSaid(section);
   useEffect(() => {
     if (toDone.current && !waiting) done.current?.focus({ preventScroll: true });
     toDone.current = false;
   }, [waiting]);
   if (!section) return null;
-  const recipe = section.recipe!;
+  const recipe = section.recipe!, now = rightMark(recipe), { why, told } = last.of === now ? last : { why: "", told: "" };
+  const setWhy = (t: string) => setLast((q) => ({ why: t, told: q.of === now ? q.told : "", of: now }));
 
   /** Makes a change to the section as it is now. Answers why not, or "". */
   const change = (make: (now: GraphSection) => Made, name?: string): string => {
@@ -83,14 +85,14 @@ function Body({ id }: { id: string }): ReactNode {
     const m = make(now);
     if (!m.ok) return m.why;
     store.patch(id, () => m.section, name);
-    setTold(m.told ?? "");
+    setLast({ why: "", told: m.told ?? "", of: rightMark(m.section.recipe ?? now.recipe) });
     return "";
   };
   const words = (put: (r: Recipe) => Recipe, name?: string) => change((now) => remade(now, put(now.recipe!), rows), name);
-  const press = (make: (now: GraphSection) => Made, name: string) => setWhy(change(make, name));
+  const press = (make: (now: GraphSection) => Made, name: string) => { const no = change(make, name); if (no) setWhy(no); };
 
   // A value that can't be, or the sums on the picture that its own rows don't bear out, for as long as that is so.
-  const cant = rows ? impossible(recipe, rows) : "", open = cant || (rows && !rowsFileOf(recipe) ? unsettled(recipe, rows) : "");
+  const cant = rows ? impossible(recipe, rows) : "", open = rows ? heldBack(recipe, rows) : "";
   /** Why it can't be said to be right yet, brought into view: the button is at the foot of a long sheet and the reason stands above the rows. */
   const notYet = (why: string) => {
     setWhy(why);
@@ -98,7 +100,7 @@ function Body({ id }: { id: string }): ReactNode {
   };
   if (state !== "ready") return <p role="status">{state === "coming" ? "Fetching the graph's rows." : "The graph's rows couldn't be fetched. Close this and try again."}</p>;
   return (
-    <div className="xe-graph" data-graph-of={id}>
+    <div ref={all} className="xe-graph" data-graph-of={id}>
       <div {...lookAttrs(env.theme)} style={themeStyle(env.theme)} className="xe-graph-look">
         <Graph recipe={apart(recipe)} rows={rows} theme={env.theme} />
         {waiting && <Doubts words={section.ask?.marked ?? []} />}
@@ -157,7 +159,7 @@ function Body({ id }: { id: string }): ReactNode {
           </p>
         )}
         {undo?.includes(label) && (
-          <Button size="sm" label={`Undo: ${undo}`} onClick={() => (setTold(""), uiApi.say(store.undo().words))}>
+          <Button size="sm" label={`Undo: ${undo}`} onClick={() => uiApi.say(store.undo().words)}>
             Undo
           </Button>
         )}
@@ -169,6 +171,13 @@ function Body({ id }: { id: string }): ReactNode {
             variant="primary"
             size="sm"
             onClick={() => {
+              // What was refused still stands in its box, so a yes now would be to a number that isn't on the graph. The box has the reason beside it.
+              const no = all.current?.querySelector<HTMLElement>("[aria-invalid=true]");
+              if (no) {
+                no.closest("details")?.setAttribute("open", "");
+                no.focus({ preventScroll: true });
+                return no.scrollIntoView({ block: "center" });
+              }
               const copy = rows ? copiedRow(rows) : -1;
               if (copy >= 0) return notYet(`Row ${copy + 1} is still a copy of the row above it. Under Numbers, type its own numbers or remove it. Then you can say the graph is right.`);
               if (cant) return notYet(`This graph can't be right yet. ${canEditRows(recipe) ? "Put the number right under Numbers" : "Put the number right in your file and use the file again"}. Then you can say the graph is right.`);
@@ -220,7 +229,7 @@ function RightOrNot({ section, rows, waiting, list }: { section: GraphSection; r
         </p>
       ))}
       <h3>{list.length ? "Where its numbers came from" : typed ? `The readings are from ${place}` : `Every reading is from ${place}`}</h3>
-      {typed && <p data-by-hand>Some of them were changed by hand since.</p>}
+      {typed && <p data-by-hand>Some of the rows were changed by hand since.</p>}
       {shown.length > 0 && (
         <ul className="xe-graph-list">
           {shown.map((q) => (
