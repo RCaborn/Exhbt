@@ -21,7 +21,7 @@ export function tagsOf(s: Scene, g: Graph, way: Way, rows: readonly number[], al
       value = said(g, m, bare),
       most = s.phone ? Math.min(108, s.w * 0.32) : 190,
       weight = b ? ("b" as const) : ("r" as const),
-      one = way.way === "order" ? name : `${name}  ${value}`,
+      one = way.way === "order" ? name : `${name}\u00a0 ${value}`,
       text: Line[] =
         s.m(one, s.tag, weight) <= most
           ? [{ text: one, weight, row: true }]
