@@ -231,7 +231,9 @@ export function zones(text: string, kind: Kind, both = false): Zone[] {
       /[a-z]/.test(s) &&
       (/^\s[A-Z][a-z]/.test(text.slice(i + s.length)) || /^(?:ern|ernmost)\b/.test(text.slice(i + s.length))); /* "North Wales" is a place */
     // "between north and east", "north to east", "north, north-east or east".
-    for (const m of all(new RegExp(`\\b(${DIR})((?:,\\s(?:${DIR}))*)-?\\s?(?:,\\s?)?(?:and|to|or|through to|\\u2013|-to-)\\s(?:the\\s)?(${DIR})\\b`, "gi"))) {
+    for (const m of all(
+      new RegExp(`\\b(${DIR})((?:,\\s(?:${DIR}))*)-?\\s?(?:,\\s?)?(?:and|to|or|through to|\\u2013|-to-)\\s(?:the\\s)?(${DIR})\\b`, "gi"),
+    )) {
       const l = [m[1]!, ...m[2]!.split(/,\s*/).filter(Boolean), m[3]!].map((w) => dirOf(w)?.at);
       if (l.some((v) => v === undefined) || place(m.index, m[1]!)) continue;
       let a = l[0]!,
@@ -240,7 +242,14 @@ export function zones(text: string, kind: Kind, both = false): Zone[] {
       if (both && way === 180) {
         const [x, y] = around(a, 22.5);
         put(
-          { a: x, b: y, said: `${pointOf(a, 16)} to ${pointOf(b, 16)}`, at: m.index, also: [around(a, 15), around(a, 45), around(a, 11.25)], one: true },
+          {
+            a: x,
+            b: y,
+            said: `${pointOf(a, 16)} to ${pointOf(b, 16)}`,
+            at: m.index,
+            also: [around(a, 15), around(a, 45), around(a, 11.25)],
+            one: true,
+          },
           m[0].length,
         );
         continue;
@@ -399,7 +408,8 @@ export const widthOf = (z: { a: number; b: number }, kind: Kind): number => wrap
 /** Words that claim more than half, or hardly any, of what they speak of. */
 /** "The most" is only more than any other. */
 export const saysMost = (t: string): boolean => MOST.test(t.replace(/\bthe most\b/gi, ""));
-const MOST = /\b(?:most(?:ly)?(?! (?:often|common|likely|popular|frequent))|majority|mainly|more than half|over half|nearly all|almost all|largely)\b/i;
+const MOST =
+  /\b(?:most(?:ly)?(?! (?:often|common|likely|popular|frequent))|majority|mainly|more than half|over half|nearly all|almost all|largely)\b/i;
 export const FEW = /\b(?:few|hardly any|rarely|scarcely|least|avoid\w*|almost none|barely)\b/i;
 /** The way of taking the words that the numbers in them bear out: "north-east" may be an eighth of the compass or a quarter, and "40 of 61" says which was meant. */
 export function settled(z: Zone, share: (q: { a: number; b: number }) => { n: number; of: number }, words: string): Zone {
@@ -459,7 +469,8 @@ const ABOUT: Record<Kind, RegExp> = {
 const speaks = (m: Material, kind: Kind): boolean =>
   (m.wrote ?? m.text).split(/(?<=[.!?])\s+|\n+/).some((s) => ABOUT[kind].test(kind === "hour" ? s.replace(ONCE, "") : s));
 /** "That morning" is one day's, and says nothing of when things fall. */
-const ONCE = /\b(?:that|this|one|next|last|same|good|first|final|(?:mon|tues|wednes|thurs|fri|satur|sun)day) (?:evenings?|nights?|mornings?|afternoons?)\b/gi;
+const ONCE =
+  /\b(?:that|this|one|next|last|same|good|first|final|(?:mon|tues|wednes|thurs|fri|satur|sun)day) (?:evenings?|nights?|mornings?|afternoons?)\b/gi;
 /** Times and directions somebody laid out, and found nothing about: the same number of rows for every one of them, or one that goes with a thing the rows are of ("hotel A faces south"). */
 function laidOut(t: Table, rows: readonly number[], c: Col, at: readonly (number | null)[]): boolean {
   const n = new Map<number, number>();
@@ -570,7 +581,11 @@ export function findRound(t: Table, m: Material): Found[] {
           n = single ? counts(c) : undefined,
           tally = [...kinds].map((k) => got.filter((d) => d!.at === k).length),
           planned =
-            !words.length && kinds.size <= 8 && !single && new Set(tally).size === 1 && tally[0]! > 2; /* the angles somebody set, and measured nothing about */
+            !words.length &&
+            kinds.size <= 8 &&
+            !single &&
+            new Set(tally).size === 1 &&
+            tally[0]! > 2; /* the angles somebody set, and measured nothing about */
         if (!planned && (single && words.length ? !!n && got.length <= 16 : got.length >= 8)) {
           const strike = AXIS.test(name(c)),
             all = [...kinds],
@@ -613,7 +628,12 @@ export function findRound(t: Table, m: Material): Found[] {
             ? n && (got.length === 24 || (got.length === 12 && got.every((v) => v % 2 === got[0]! % 2)))
             : !even && got.length >= 20 && spread >= 6 && (!/^\d{1,2}$/.test(c.raw[rows[0]!] ?? "") || /\bhour\b/i.test(name(c)))
         ) {
-          out.push({ kind: "hour", col: c, both: false, ...(n ? { n, step: got.length === 12 ? 2 : 1 } : !got.some((v) => v % 1) ? { step: 1 } : {}) });
+          out.push({
+            kind: "hour",
+            col: c,
+            both: false,
+            ...(n ? { n, step: got.length === 12 ? 2 : 1 } : !got.some((v) => v % 1) ? { step: 1 } : {}),
+          });
           continue;
         }
       }
@@ -622,7 +642,11 @@ export function findRound(t: Table, m: Material): Found[] {
     if (DAY.test(name(c)) && speaks(m, "month")) {
       const M = at("month"),
         got = M.filter((v): v is number => v !== null);
-      if (got.length < filled * 0.95 || got.length < 12 || laidOut(t, rows, c, c.type === "date" ? rows.map((i) => (has(c, i) ? c.num![i]! : null)) : M))
+      if (
+        got.length < filled * 0.95 ||
+        got.length < 12 ||
+        laidOut(t, rows, c, c.type === "date" ? rows.map((i) => (has(c, i) ? c.num![i]! : null)) : M)
+      )
         continue;
       const words = got.every((v) => v % 1 === 0.5) && c.type !== "date",
         single = words && new Set(got).size === got.length,
@@ -631,7 +655,8 @@ export function findRound(t: Table, m: Material): Found[] {
       const gaps = c.type === "date" ? rows.slice(1).map((i, k) => Math.round(c.num![i]! - c.num![rows[k]!]!)) : [],
         even =
           gaps.length > 0 &&
-          (Math.max(...[...new Set(gaps)].map((s) => gaps.filter((q) => q === s).length)) > gaps.length * 0.8 || gaps.every((q) => q >= 28 && q <= 31));
+          (Math.max(...[...new Set(gaps)].map((s) => gaps.filter((q) => q === s).length)) > gaps.length * 0.8 ||
+            gaps.every((q) => q >= 28 && q <= 31));
       if (single ? !!n && got.length === 12 : !even && got.length >= 20 && years >= 1 && new Set(got.map(Math.floor)).size >= 6)
         out.push({ kind: "month", col: c, both: false, ...(n ? { n } : {}), ...(words ? { step: 1 } : {}) });
     }
@@ -647,7 +672,12 @@ export function average(
   n: readonly number[],
   round: number,
   both = false,
-): { at: number; r: number; n: number; /** How likely so close an agreement would be if every way were as likely as another (Rayleigh's test). */ p: number } {
+): {
+  at: number;
+  r: number;
+  n: number;
+  /** How likely so close an agreement would be if every way were as likely as another (Rayleigh's test). */ p: number;
+} {
   const k = ((both ? 2 : 1) * 2 * Math.PI) / round;
   let x = 0,
     y = 0,

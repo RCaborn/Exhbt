@@ -1,7 +1,44 @@
 import { cellsOf, inFull, num, unitSaid, type Cells } from "./build-read";
 import type { Box } from "@/components/graphs/draw/place";
-import { about, answers, cap, fine, finish, footAxis, leftAxis, low, made, plainScale, r1, say, scale, set, short, squash, titleOf, EDGE } from "./kit";
-import type { Around, Copied, Fault, Form, Graph, Line, Made, Material, Offer, Readout, Scene, Shade, Sheet, Table, Told, Vouched } from "./build-types";
+import {
+  about,
+  answers,
+  cap,
+  fine,
+  finish,
+  footAxis,
+  leftAxis,
+  low,
+  made,
+  plainScale,
+  r1,
+  say,
+  scale,
+  set,
+  short,
+  squash,
+  titleOf,
+  under,
+  EDGE,
+} from "./kit";
+import type {
+  Around,
+  Copied,
+  Fault,
+  Form,
+  Graph,
+  Line,
+  Made,
+  Material,
+  Offer,
+  Readout,
+  Scene,
+  Shade,
+  Sheet,
+  Table,
+  Told,
+  Vouched,
+} from "./build-types";
 
 /**
  * Where two totals cross: what is spent and what is taken against how many are sold, or what two choices have cost by each year. The thin lines between the
@@ -21,6 +58,7 @@ type Cross = {
   notes: string[];
   whole: boolean;
   cols: [string, string, string];
+  /** How many the person expects to sell, where their list says so. */ plan?: number;
 };
 const COST = /\b(?:costs?|TC|expen[sd]\w*|spend(?:ing)?|spent|outgoings?|outlay)\b/i,
   TAKE = /\b(?:revenues?|TR|sales|income|takings|turnover|earnings|savings?|saved|benefits?|receipts?)\b/i,
@@ -120,7 +158,8 @@ function lines(t: Table, m: Material, C: Cells): Cross | null {
   return make(
     two[0]!,
     two[1]!,
-    /\b(?:cost|spend|spent|cheaper|price|pay|paid|payback|pays|fuel|rent|bill)\w*\b/i.test(`${heads.join(" ")} ${text}`) || /^[£$€]/.test(C.unit(two[0]!) ?? "")
+    /\b(?:cost|spend|spent|cheaper|price|pay|paid|payback|pays|fuel|rent|bill)\w*\b/i.test(`${heads.join(" ")} ${text}`) ||
+      /^[£$€]/.test(C.unit(two[0]!) ?? "")
       ? "less"
       : "more",
   );
@@ -128,7 +167,9 @@ function lines(t: Table, m: Material, C: Cells): Cross | null {
 /** The fixed cost, the cost of each and the price of each, from which both lines follow. */
 function worked(t: Table, m: Material, C: Cells): Cross | null {
   const text = m.wrote ?? m.text,
-    L = C.body.map((r) => ({ name: squash(r.find((c) => /[a-z]{3}/i.test(c)) ?? ""), v: r.map(num).find(Boolean) ?? null })).filter((r) => r.name && r.v);
+    L = C.body
+      .map((r) => ({ name: squash(r.find((c) => /[a-z]{3}/i.test(c)) ?? ""), v: r.map(num).find(Boolean) ?? null }))
+      .filter((r) => r.name && r.v);
   if (L.length < 3 || L.length > 14 || !EVEN.test(text)) return null;
   const by = (re: RegExp, no = /^$/) => L.filter((r) => re.test(r.name) && !no.test(r.name)),
     fixed = by(/\btotal fixed\b/i)[0] ?? (by(/\bfixed\b/i).length === 1 ? by(/\bfixed\b/i)[0] : undefined),
@@ -139,13 +180,17 @@ function worked(t: Table, m: Material, C: Cells): Cross | null {
     ),
     whole = cost.find((r) => /\btotal\b/i.test(r.name)) ?? (cost.length === 1 ? cost[0] : undefined);
   if (!fixed || price.length !== 1 || !whole) return null;
-  const F = fixed.v!.v,
+  const said1 = L.find(
+      (r) => /\b(?:expect\w*|forecast|target|planned|estimated|likely|predicted)\b/i.test(r.name) && ![fixed, whole, price[0]].includes(r),
+    )?.v?.v,
+    F = fixed.v!.v,
     V = whole.v!.v,
     P = price[0]!.v!.v;
   if (!(F > 0 && V >= 0 && P > V)) return null;
   const at = F / (P - V),
+    plan = said1 && said1 > at * 0.3 && said1 < at * 8 && said1 !== at ? said1 : undefined,
     p = 10 ** Math.floor(Math.log10(at)),
-    end = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25].map((k) => k * p).find((v) => v >= at * 1.75)!,
+    end = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25].map((k) => k * p).find((v) => v >= Math.max(at * 1.75, (plan ?? 0) * 1.12))!,
     xs = Array.from({ length: 11 }, (_, i) => Math.round(((end * i) / 10) * 100) / 100),
     said = /\b(?:per|a|each|of (?:a|each|one)) ([a-z]{3,})\b/i.exec(`${price[0]!.name} ${whole.name}`)?.[1]?.toLowerCase(),
     one = said && !/^(?:unit|item|week|month|day|year|one)$/.test(said) ? (/s$/.test(said) ? said : `${said}s`) : countOf("Units", text),
@@ -166,6 +211,7 @@ function worked(t: Table, m: Material, C: Cells): Cross | null {
     ],
     whole: true,
     cols: [C.heads[0]!, C.heads[1] ?? "", ""],
+    ...(plan ? { plan } : {}),
   };
 }
 function cross(t: Table, m: Material): Cross | null {
@@ -199,7 +245,8 @@ export function holds(t: Table, m: Material, p: Copied): boolean {
     L = p.rows.map((r) => r.cells.filter(Boolean)),
     all = L.flat(),
     side = (l: number[]) =>
-      L.some((r) => r.length > 2 && r.every((c) => on(c, l))) || [0, 1, 2].some((k) => L.length > 2 && p.rows.every((r) => on(r.cells[k] ?? null, l)));
+      L.some((r) => r.length > 2 && r.every((c) => on(c, l))) ||
+      [0, 1, 2].some((k) => L.length > 2 && p.rows.every((r) => on(r.cells[k] ?? null, l)));
   return all.length > 5 && side(w.a) && side(w.b);
 }
 const PLAIN = (h: string) =>
@@ -228,7 +275,7 @@ export function fromFile(f: Form, t: Table, told: Told, m: Material): Made {
       data,
       y: ["a", "b"],
       names: { x: PLAIN(w.names.x), a: PLAIN(w.names.a), b: PLAIN(w.names.b), row: singular(w.one), rows: w.one },
-      set: { view: "cross", kind: w.kind, one: w.one, whole: w.whole },
+      set: { view: "cross", kind: w.kind, one: w.one, whole: w.whole, ...(w.plan ? { plan: w.plan } : {}) },
       notes: w.notes,
     },
     told,
@@ -355,7 +402,8 @@ export function draw(s: Scene, f: Form, g: Graph): void {
   const path = (k: "a" | "b") => R.map((r, i) => `${i ? "L" : "M"}${r1(X(r.x))} ${r1(yA.at(r[k]))}`).join("");
   s.line("groups", path("a"), "gx-run gx-s-quiet");
   s.line("groups", path("b"), "gx-run gx-s-ink");
-  for (const k of ["a", "b"] as const) for (let i = 1; i < R.length; i++) s.room.line([X(R[i - 1]!.x), yA.at(R[i - 1]![k])], [X(R[i]!.x), yA.at(R[i]![k])]);
+  for (const k of ["a", "b"] as const)
+    for (let i = 1; i < R.length; i++) s.room.line([X(R[i - 1]!.x), yA.at(R[i - 1]![k])], [X(R[i]!.x), yA.at(R[i]![k])]);
   if (R.length <= 24) {
     s.marks(
       "groups",
@@ -394,11 +442,15 @@ export function draw(s: Scene, f: Form, g: Graph): void {
     const row = z * 1.24;
     const top1 = ends[0]!,
       low1 = ends[1]!;
-    put.push(s.write("groups", [{ text: top1.name, weight: top1.k === "b" ? "b" : "r" }], right, Math.max(0, top1.y - row - 6), "end", { halo: true }));
+    put.push(
+      s.write("groups", [{ text: top1.name, weight: top1.k === "b" ? "b" : "r" }], right, Math.max(0, top1.y - row - 6), "end", { halo: true }),
+    );
     const lw = s.m(low1.name, z, low1.k === "b" ? "b" : "r");
     let ly = low1.y + 9;
     while (ly < foot - row - 3 && crossesLine(R, X, yA.at, { x: right - lw, y: ly, w: lw, h: row })) ly += 3;
-    put.push(s.write("groups", [{ text: low1.name, weight: low1.k === "b" ? "b" : "r" }], right, Math.min(foot - row - 2, ly), "end", { halo: true }));
+    put.push(
+      s.write("groups", [{ text: low1.name, weight: low1.k === "b" ? "b" : "r" }], right, Math.min(foot - row - 2, ly), "end", { halo: true }),
+    );
   }
   const below = footAxis(
     s,
@@ -434,6 +486,44 @@ export function draw(s: Scene, f: Form, g: Graph): void {
     const at1 = spots.map(([x, y]) => ({ x, y, w: sz.w, h: sz.h })).find(clear) ?? { x: left + 6, y: 0, w: sz.w, h: sz.h };
     s.write("finding", lines, at1.x, at1.y, "start", { halo: true });
     put.push(at1, { x: cx - 1, y: cy, w: 2, h: foot - cy });
+    // What is made or lost at the number they expect, drawn as the gap there.
+    const plan = planOf(g);
+    if (plan !== null) {
+      const px = X(plan),
+        ya = yA.at(amid(R, plan, "a")),
+        yb = yA.at(amid(R, plan, "b")),
+        v = madeAt(g, plan),
+        L1: Line[] = [
+          { text: `${say(Math.abs(v), 0, un(g))} ${v < 0 ? "loss" : "profit"}`, weight: "b" },
+          { text: `at the ${say(plan, 0)} expected` },
+        ],
+        q = s.size(L1);
+      s.line("finding", `M${r1(px)} ${r1(ya)}V${r1(yb)}`, "gx-run gx-s-ink");
+      if (!put.some((b) => b.x < px + 2 && b.x + b.w > px - 2 && b.y + b.h > Math.max(ya, yb)))
+        s.line("guides", `M${r1(px)} ${r1(Math.max(ya, yb))}V${r1(foot)}`, "gx-axis gx-guide");
+      put.push({ x: px - 1, y: Math.min(ya, yb), w: 2, h: foot - Math.min(ya, yb) });
+      const at2 = [
+        [px - q.w / 2, Math.max(ya, yb) + 10],
+        [px - q.w - 8, Math.max(ya, yb) + 10],
+        [px + 8, Math.max(ya, yb) + 12],
+        [px + 8, foot - q.h - 6],
+        [px - q.w - 8, foot - q.h - 6],
+        [px - q.w - 10, Math.min(ya, yb) - q.h - 8],
+      ]
+        .map(([x, y]) => ({ x: x!, y: y!, w: q.w, h: q.h }))
+        .find(
+          (b) =>
+            b.x >= left &&
+            b.x + b.w <= s.w - EDGE &&
+            b.y + b.h <= foot - 1 &&
+            !crossesLine(R, X, yA.at, b) &&
+            !put.slice(0, -1).some((o) => over(o, b)),
+        );
+      if (at2) {
+        put.push(at2);
+        s.write("finding", L1, at2.x, at2.y, "start", { halo: true });
+      } else under(s, `${say(Math.abs(v), 0, un(g))} ${v < 0 ? "loss" : "profit"} at the ${say(plan, 0)} ${one(g)} expected.`);
+    }
     // Which side is which, in each wedge or beside it: both are said or neither.
     const W = sidesOf(g),
       sides: ["groups" | "finding", string, "b" | "r", Box][] = [];
@@ -479,6 +569,11 @@ export function draw(s: Scene, f: Form, g: Graph): void {
     nearest(g),
   );
 }
+const planOf = (g: Graph): number | null => {
+    const v = set(g, "plan", 0);
+    return v > 0 ? v : null;
+  },
+  madeAt = (g: Graph, v: number): number => amid(rowsOf(g), v, "b") - amid(rowsOf(g), v, "a");
 const over = (p: Box, q: Box) => p.x < q.x + q.w + 6 && q.x < p.x + p.w + 6 && p.y < q.y + q.h + 4 && q.y < p.y + p.h + 4;
 const crossesLine = (R: Pt[], X: (v: number) => number, Y: (v: number) => number, b: Box): boolean =>
   (["a", "b"] as const).some((k) => {
@@ -571,6 +666,13 @@ export function facts(g: Graph): Vouched[] {
   if (F.x === 0) out.push({ key: "fixed", value: F.a, dp: d, unit: u, says: `${g.name("a")} fixed before the first at the start` });
   out.push(
     { key: "end", value: L.b - L.a, dp: d, unit: u, says: `gain profit gap at ${say(L.x, 0)} ${n} in the end` },
+    ...(planOf(g)
+      ? [
+          { key: "plan", value: planOf(g)!, dp: 0, says: `${n} expected forecast planned sales` },
+          { key: "planned", value: madeAt(g, planOf(g)!), dp: 0, unit: u, says: `profit gain at the ${n} expected` },
+          ...(c !== null ? [{ key: "margin", value: planOf(g)! - needs(g, c), dp: 0, says: `${n} margin of safety over break even` }] : []),
+        ]
+      : []),
     { key: "xend", value: L.x, dp: g.col("x")?.dp ?? 0, says: `${n} at the end most` },
   );
   for (const r of R.slice(0, 60))

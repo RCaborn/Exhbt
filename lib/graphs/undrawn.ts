@@ -22,10 +22,12 @@ export const listed = (l: string[], most = 5) => {
   return more ? `${a.join(", ")} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : (a[0] ?? "");
 };
 /** A column's heading as words: "Autumn /40" is "Autumn, out of 40". */
-export const heading = (t: Table, c: Col) => cap(spaced(/\/\s*\d+/.test(c.name) ? c.name : sayCol(t, c.name)).replace(/\s*\/\s*(\d+)\b/, ", out of $1"));
+export const heading = (t: Table, c: Col) =>
+  cap(spaced(/\/\s*\d+/.test(c.name) ? c.name : sayCol(t, c.name)).replace(/\s*\/\s*(\d+)\b/, ", out of $1"));
 
 /** A line of a file isn't a thing, and nor is the word over its numbers. */
-const LINE = /^(?:row|line|entry|record|value|time|datum|data|cell|number|item|case|name|reading|date|index|id|who|whom|code|label|key|ref|initial|unit)s?$/i;
+const LINE =
+  /^(?:row|line|entry|record|value|time|datum|data|cell|number|item|case|name|reading|date|index|id|who|whom|code|label|key|ref|initial|unit)s?$/i;
 export type Rows = {
   /** What one mark is. */ row: string;
   /** The things measured, where each gave more than one mark: "24 areas". */ holds?: string;
@@ -42,7 +44,8 @@ export function rowsSaid(s: Apart, m: Material, /** Every group's count is one t
     /* Eleven swimmers timed in each of eight weeks are 88 readings, not 88 swimmers. Sessions numbered 1 to 3 for each player are sessions still. */ again =
       s.t.cols.some((c) => {
         const w = plainName(c.name).trim().toLowerCase();
-        if ((c.type !== "label" && c.type !== "group") || c.made || c.raw.length !== s.t.n || (single(w) || w) !== s.t.rowName.toLowerCase()) return false;
+        if ((c.type !== "label" && c.type !== "group") || c.made || c.raw.length !== s.t.n || (single(w) || w) !== s.t.rowName.toLowerCase())
+          return false;
         const n = [...rows].map((i) => c.raw[i]!.trim().toLowerCase()).filter(Boolean);
         return n.some((x) => /[a-z]/.test(x)) && new Set(n).size <= n.length / 2;
       }),
@@ -56,7 +59,11 @@ export function rowsSaid(s: Apart, m: Material, /** Every group's count is one t
     word = said ?? ((fits(named) ? named : "") || nightOf(s.t) || own(s.t, rows));
   // Measured more than once each, the marks are readings: 24 areas, before and after, are 48 of them.
   return all > used && word
-    ? { row: s.cells.every((x) => averaged(s.t, x.y)) ? "average" : "reading", holds: `${plainNumber(used, 0)} ${used === 1 ? word : many(word)}`, thing: word }
+    ? {
+        row: s.cells.every((x) => averaged(s.t, x.y)) ? "average" : "reading",
+        holds: `${plainNumber(used, 0)} ${used === 1 ? word : many(word)}`,
+        thing: word,
+      }
     : { row: word && all === used ? word : "reading", thing: word || "reading" };
 }
 
@@ -106,7 +113,9 @@ export function onlySaid(b: Behind, t: Table, unit?: string): string | undefined
           ? `without ${named}`
           : /^[£$€]$/.test(u ?? "")
             ? `without the ${write(u)} ${n}`
-            : `without the ${n} of ${write(u)}`;
+            : !u && COUNTED_IN.test(n)
+              ? `without the one of ${num0(c.value)} ${COUNTED_IN.exec(n)![0]}`
+              : `without the ${n} of ${write(u)}`;
       }
       if (c.op === "=") return bare(c.value) || g.type === "date" ? `at ${named}` : `for ${num}`;
       return timed && c.op === ">="
@@ -118,6 +127,9 @@ export function onlySaid(b: Behind, t: Table, unit?: string): string | undefined
     .filter(Boolean);
   return out.length ? out.join(", ") : undefined;
 }
+/** The heading ends in what its numbers count: "waiting days". One of them is so many days. */
+const COUNTED_IN = /(?:seconds|minutes|hours|days|weeks|months|years|pounds|miles|metres|points|marks|steps|pages|words)$/,
+  num0 = (s: string): string => plainNumber(Number(s), (s.split(".")[1] ?? "").length);
 /** Whether a row is in a slice. A row with nothing in the column might have been, so it counts as in. */
 function within(t: Table, c: Condition, i: number): boolean {
   const g = t.cols.find((q) => q.name === c.col);
@@ -175,7 +187,8 @@ export function lostRows(b: Behind, s: Apart, c: Copied, thing: string, measure:
     sums = new Map<string, number>(),
     sum = (w: string, n: number) => sums.set(w, (sums.get(w) ?? 0) + n);
   for (let i = 0; i < t.n; i++) {
-    if (!t.keep[i] || used.has(i) || !cs.every((q) => within(t, q, i)) || (y0?.levels && has(y0, i) && !b.yes!.includes(y0.levels[y0.lv![i]!]!))) continue;
+    if (!t.keep[i] || used.has(i) || !cs.every((q) => within(t, q, i)) || (y0?.levels && has(y0, i) && !b.yes!.includes(y0.levels[y0.lv![i]!]!)))
+      continue;
     const first = t.cols.map((q) => (q.made ? "" : (q.raw[i]?.trim() ?? ""))).find((w) => /[a-z]/i.test(w)) ?? "",
       gaps = cols.filter((q) => !has(q, i) && !q.spans),
       gap = gaps[0];
@@ -304,7 +317,9 @@ export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing
             .replace(/^(".+") against (".+"), as a percentage/, "how far $1 is below $2, as a percentage")
             .replace(/^the change in/, "the fall in"),
     made = (q: Col) =>
-      round(q.made ?? "").replace(/\bfor each ([a-z]+)$/, (all, w: string) => (LINE.test(w) ? `for each ${thing === "reading" ? "one" : thing}` : all)),
+      round(q.made ?? "").replace(/\bfor each ([a-z]+)$/, (all, w: string) =>
+        LINE.test(w) ? `for each ${thing === "reading" ? "one" : thing}` : all,
+      ),
     part = cap(c.kind === "shares" ? c.across[0]!.name : c.measure);
   const avg = ys.map((q) => /^the average "(.+)" for each (.+?), (.+) and (.+)$/.exec(q.made ?? "")),
     fold = t.notes.map((n) => FOLDED.exec(n)).find(Boolean);

@@ -36,7 +36,12 @@ test("the search for the readings behind the copied numbers, and what it must no
       return a
         ? JSON.stringify([
             b.stat,
-            a.cells.map((x) => [x.i, x.j, x.rows.length, x.y?.num ? Number((up * x.rows.reduce((q, i) => q + (x.y!.num![i] || 0), 0)).toPrecision(9)) : 0]),
+            a.cells.map((x) => [
+              x.i,
+              x.j,
+              x.rows.length,
+              x.y?.num ? Number((up * x.rows.reduce((q, i) => q + (x.y!.num![i] || 0), 0)).toPrecision(9)) : 0,
+            ]),
           ])
         : "nothing";
     };
@@ -250,7 +255,11 @@ test("the search for the readings behind the copied numbers, and what it must no
       },
       b = behind(slip, m);
     is("a slip: five of six come back", b?.hit === 5 && b.of === 6, JSON.stringify(b));
-    is("a slip: which one, and what the file gives", b?.miss?.row === 1 && b.miss.col === 0 && Math.abs(b.miss.v - right.v) < 0.051, JSON.stringify(b?.miss));
+    is(
+      "a slip: which one, and what the file gives",
+      b?.miss?.row === 1 && b.miss.col === 0 && Math.abs(b.miss.v - right.v) < 0.051,
+      JSON.stringify(b?.miss),
+    );
     const q = b && asks(b, slip, m);
     is(
       "a slip: asked in plain words",
@@ -266,7 +275,9 @@ test("the search for the readings behind the copied numbers, and what it must no
       m = await readAll(w.files),
       aside: Copied = {
         ...w.copied,
-        rows: w.copied.rows.map((r, i) => (i !== 1 ? r : { ...r, cells: [{ ...r.cells[0]!, v: -r.cells[0]!.v, text: `(${r.cells[0]!.text})` }, r.cells[1]!] })),
+        rows: w.copied.rows.map((r, i) =>
+          i !== 1 ? r : { ...r, cells: [{ ...r.cells[0]!, v: -r.cells[0]!.v, text: `(${r.cells[0]!.text})` }, r.cells[1]!] },
+        ),
       },
       b = behind(aside, m);
     is("brackets: an aside is put right", !!b && b.hit === b.of && !b.miss && b.above === true, JSON.stringify(b));
@@ -313,7 +324,12 @@ test("the search for the readings behind the copied numbers, and what it must no
         D.flatMap((d) =>
           Array.from(
             { length: 5 },
-            (_, i): Row => ({ tray: `${s[0]}${d}-${i}`, seed: s, day: d, "height mm": Math.max(0.1, 0.8 + d * (4 + k) + (d ? 4 : 0.4) * G()).toFixed(1) }),
+            (_, i): Row => ({
+              tray: `${s[0]}${d}-${i}`,
+              seed: s,
+              day: d,
+              "height mm": Math.max(0.1, 0.8 + d * (4 + k) + (d ? 4 : 0.4) * G()).toFixed(1),
+            }),
           ),
         ),
       ),
@@ -430,6 +446,7 @@ test("the search for the readings behind the copied numbers, and what it must no
         all.push((v.user + v.system) / 1000);
       }
     all.sort((a, b) => a - b);
+
     is("a search of 5,000 rows looks at no more than 10 million", Math.max(...looked) <= 10, looked.map((q) => q.toFixed(2)).join(", "));
     // A search with much to look at: the clock ends it once the least is done, and the work itself ends it where the clock stands still.
     let c = randomCopied(r, t, "range");

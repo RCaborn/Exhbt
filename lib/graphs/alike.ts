@@ -194,8 +194,32 @@ const UNITS = new Set([
   "unit",
 ]);
 
-const NTH: Record<string, number> = book({ first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 }),
-  COUNT: Record<string, number> = book({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 });
+const NTH: Record<string, number> = book({
+    first: 1,
+    second: 2,
+    third: 3,
+    fourth: 4,
+    fifth: 5,
+    sixth: 6,
+    seventh: 7,
+    eighth: 8,
+    ninth: 9,
+    tenth: 10,
+  }),
+  COUNT: Record<string, number> = book({
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    nine: 9,
+    ten: 10,
+    eleven: 11,
+    twelve: 12,
+  });
 const stem = (w: string): string =>
   w.length > 4 && /ies$/.test(w)
     ? `${w.slice(0, -3)}y`
@@ -204,7 +228,8 @@ const stem = (w: string): string =>
       : w.length > 3 && /[^su]s$/.test(w)
         ? w.slice(0, -1)
         : w;
-const root = (w: string): string => (w.length > 6 ? w.replace(/(?:ing|ed|er|ly|ment|ness|al)$/, "") : w.length > 5 ? w.replace(/(?:ing|ed)$/, "") : w);
+const root = (w: string): string =>
+  w.length > 6 ? w.replace(/(?:ing|ed|er|ly|ment|ness|al)$/, "") : w.length > 5 ? w.replace(/(?:ing|ed)$/, "") : w;
 const words = new Map<string, Word[]>();
 /** The words of a name: lower case, marks gone, codes and their numbers apart ("P05" is p and 5), and a thousands comma taken out. */
 export function wordsOf(s: string): Word[] {
@@ -292,7 +317,9 @@ function slip(a: string, b: string): boolean {
 }
 /** "Mar" and "March", and never "Marsh" or "Market". */
 export const isMonth = (w: string): boolean =>
-  /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/.test(w);
+  /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/.test(
+    w,
+  );
 const pairs = new Map<string, number>();
 /** How far two words are the same: 1, nearly 1 for another word for it, less for a short form. */
 export function sameWord(a: Word, b: Word): number {
@@ -335,7 +362,8 @@ function denies(l: Word[]): Word | undefined {
   if (k < 0) return undefined;
   const own = (w?: Word) => (w && !w.small && w.n === undefined ? w : undefined);
   return (
-    own(l[k]!.w === "without" ? l.slice(k + 1).find((w) => !w.small) : l[k + 1]) ?? (k === l.length - 1 ? own(l.slice(0, k).find((w) => !w.small)) : undefined)
+    own(l[k]!.w === "without" ? l.slice(k + 1).find((w) => !w.small) : l[k + 1]) ??
+    (k === l.length - 1 ? own(l.slice(0, k).find((w) => !w.small)) : undefined)
   );
 }
 /** One says "no brightness changes", and the other says brightness and no "no". */
@@ -506,7 +534,8 @@ export class Names {
         s = 0.6 * Math.max(a, b) + 0.4 * Math.min(a, b);
       // "H10" isn't told by a bare 10, which may be a count.
       if (n.some((q) => q.code) && !good.some((l) => l.w.some((q) => q.n === undefined && !q.small))) return s * 0.6;
-      const letters = this.short[i]!.some((q) => good.some((l) => l.w[0]!.w === q && !l.w[0]!.small)) || good.some((l) => l.short.some((q) => n[0]!.w === q));
+      const letters =
+        this.short[i]!.some((q) => good.some((l) => l.w[0]!.w === q && !l.w[0]!.small)) || good.some((l) => l.short.some((q) => n[0]!.w === q));
       return Math.min(1, Math.max(s, letters ? 0.8 : 0));
     });
     if (this.aside)

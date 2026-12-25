@@ -102,7 +102,10 @@ function finding(g: Graph, q: Web, f: Focus): Words {
       had = shareOf(q, w) !== null;
     return [
       { text: amount(q, w.v), at: "big" },
-      { text: w.open ? `through ${via}, could be nothing` : t && had ? `of the ${amount(q, t.v)} goes through ${via}` : `goes through ${via}`, at: "b" },
+      {
+        text: w.open ? `through ${via}, could be nothing` : t && had ? `of the ${amount(q, t.v)} goes through ${via}` : `goes through ${via}`,
+        at: "b",
+      },
       ...range(w),
     ];
   }
@@ -330,7 +333,8 @@ function arch(s: Scene, g: Graph, q: Web, w: Way, tile = false): void {
 }
 /** Behind the press: what a thread is, and what a minus says. */
 function notes(s: Scene, g: Graph, q: Web): void {
-  if (q.coef && q.own) under(s, "The numbers on the arrows are each in units of their own, so only the way through and the direct one can be compared.", true);
+  if (q.coef && q.own)
+    under(s, "The numbers on the arrows are each in units of their own, so only the way through and the direct one can be compared.", true);
   else
     under(
       s,
@@ -351,7 +355,8 @@ function steps(q: Web): { rank: number[]; cols: { k: number; l?: Link }[][] } {
     used = q.names.map((_, k) => q.ins[k]!.length + q.outs[k]!.length > 0);
   for (let t = 0; t < n; t++) for (const l of q.links) rank[l.to] = Math.max(rank[l.to]!, rank[l.from]! + 1);
   for (let t = 0; t < n; t++)
-    for (let k = 0; k < n; k++) if (!q.ins[k]!.length && q.outs[k]!.length) rank[k] = Math.max(0, Math.min(...q.outs[k]!.map((l) => rank[l.to]!)) - 1);
+    for (let k = 0; k < n; k++)
+      if (!q.ins[k]!.length && q.outs[k]!.length) rank[k] = Math.max(0, Math.min(...q.outs[k]!.map((l) => rank[l.to]!)) - 1);
   const deep = Math.max(0, ...rank),
     cols: { k: number; l?: Link }[][] = ks(deep + 1).map((c) => [
       ...q.names.flatMap((_, k) => (used[k] && rank[k] === c ? [{ k }] : [])),
@@ -359,7 +364,9 @@ function steps(q: Web): { rank: number[]; cols: { k: number; l?: Link }[][] } {
     ]);
   const stop = (c: number, l: Link, k: number) => cols[c]!.findIndex((m) => (rank[k] === c ? m.k === k : m.l === l)),
     pairs = (c: number) =>
-      q.links.filter((l) => rank[l.from]! <= c && rank[l.to]! > c).map((l) => [stop(c, l, l.from), stop(c + 1, l, l.to), Math.sqrt(Math.abs(l.v))] as const),
+      q.links
+        .filter((l) => rank[l.from]! <= c && rank[l.to]! > c)
+        .map((l) => [stop(c, l, l.from), stop(c + 1, l, l.to), Math.sqrt(Math.abs(l.v))] as const),
     cross = () =>
       ks(deep).reduce((a, c) => {
         const P = pairs(c);
@@ -368,7 +375,8 @@ function steps(q: Web): { rank: number[]; cols: { k: number; l?: Link }[][] } {
         return a + t;
       }, 0);
   // An arrow that passes a step keeps to its edge, so that no box stands in its way.
-  const cost = () => cross() * 10 + cols.reduce((a, C) => a + C.reduce((b, m, i) => b + (m.l && i && i < C.length - 1 ? 2 : m.l && !i ? 0.5 : 0), 0), 0);
+  const cost = () =>
+    cross() * 10 + cols.reduce((a, C) => a + C.reduce((b, m, i) => b + (m.l && i && i < C.length - 1 ? 2 : m.l && !i ? 0.5 : 0), 0), 0);
   let best = cost();
   for (let t = 0; t < 12; t++) {
     let moved = false;
@@ -489,7 +497,8 @@ function layered(s: Scene, g: Graph, q: Web, tile = false): void {
       ? R
       : tile
         ? H - 8
-        : Math.max(...items.map((I) => I.reduce((a, m) => a + m.size, 0) + gap * (I.length - 1))) + (Math.max(...items.map((I) => I.length)) < 3 ? 70 : 24);
+        : Math.max(...items.map((I) => I.reduce((a, m) => a + m.size, 0) + gap * (I.length - 1))) +
+          (Math.max(...items.map((I) => I.length)) < 3 ? 70 : 24);
   const pack = (I: Item[]) => {
     const total = I.reduce((a, m) => a + m.size, 0),
       air = I.length > 1 ? Math.min(gap, (V - total) / (I.length - 1)) : 0;
@@ -541,9 +550,15 @@ function layered(s: Scene, g: Graph, q: Web, tile = false): void {
     hi = Math.max(...items.flat().map((m) => m.at + m.size / 2)),
     mid = (R - (hi - lo)) / 2,
     off = stand ? mid - lo : tile ? (H - (hi - lo)) / 2 - lo : strip - lo;
-  const room = stand ? 0 : tile ? (W - 2 - along.reduce((a, b) => a + b, 0)) / Math.max(1, deep) : (R - along.reduce((a, b) => a + b, 0)) / Math.max(1, deep),
+  const room = stand
+      ? 0
+      : tile
+        ? (W - 2 - along.reduce((a, b) => a + b, 0)) / Math.max(1, deep)
+        : (R - along.reduce((a, b) => a + b, 0)) / Math.max(1, deep),
     crowd =
-      !tile && stand && ks(deep).some((c) => q.links.reduce((a, l, i) => a + (rank[l.from]! <= c && rank[l.to]! > c ? numbers1[i]! + 16 : 0), 0) > R * 0.62),
+      !tile &&
+      stand &&
+      ks(deep).some((c) => q.links.reduce((a, l, i) => a + (rank[l.from]! <= c && rank[l.to]! > c ? numbers1[i]! + 16 : 0), 0) > R * 0.62),
     step = stand ? Math.max(crowd ? 92 : 66, Math.min(92, 40 + side * p * 0.5)) : room,
     U: number[] = [];
   let u = stand ? strip : 0.8;
@@ -644,7 +659,8 @@ function layered(s: Scene, g: Graph, q: Web, tile = false): void {
         [...taken, ...boxes.values(), ...heads].reduce(
           (a, o) =>
             a +
-            Math.max(0, Math.min(b.x + b.w + 5, o.x + o.w) - Math.max(b.x - 5, o.x)) * Math.max(0, Math.min(b.y + b.h + 1, o.y + o.h) - Math.max(b.y - 1, o.y)),
+            Math.max(0, Math.min(b.x + b.w + 5, o.x + o.w) - Math.max(b.x - 5, o.x)) *
+              Math.max(0, Math.min(b.y + b.h + 1, o.y + o.h) - Math.max(b.y - 1, o.y)),
           0,
         );
     for (const { l, S } of [...mids].sort((a, b) => Number(hot.has(b.l)) - Number(hot.has(a.l)))) {
@@ -738,7 +754,13 @@ export const path: Form = {
         s = shareOf(q, w),
         t = totalOf(q, w),
         d = q.links.find((l) => l.from === w.from && l.to === w.to);
-      out.push({ key: `way:${n}`, value: w.v, dp: w.worked ? Math.max(dp, 3) : dp, ...u, says: `indirect path way ${n} went goes via ${via} mediated` });
+      out.push({
+        key: `way:${n}`,
+        value: w.v,
+        dp: w.worked ? Math.max(dp, 3) : dp,
+        ...u,
+        says: `indirect path way ${n} went goes via ${via} mediated`,
+      });
       if (w.lo !== null) out.push({ key: `low:${n}`, value: w.lo, dp, ...u, says: `lowest from interval indirect through ${via}` });
       if (w.hi !== null) out.push({ key: `high:${n}`, value: w.hi, dp, ...u, says: `highest to interval indirect through ${via}` });
       if (s !== null)
@@ -960,7 +982,8 @@ export const path: Form = {
         m = viaSaid(q, w),
         M = q.names[w.via[0]!]!,
         s = shareOf(q, w);
-      if (w.open) return title12([`${M} may not link ${x} to ${y} at all`, `The way through ${m} could be nothing`, "The way through could be nothing"]);
+      if (w.open)
+        return title12([`${M} may not link ${x} to ${y} at all`, `The way through ${m} could be nothing`, "The way through could be nothing"]);
       if (s !== null && s > 50.5)
         return title12([
           `Most of the link from ${x} to ${y} runs through ${m}`,
@@ -1006,7 +1029,9 @@ export const path: Form = {
       w = f.way,
       t = a.title ?? titleOf(g);
     if (q.links.length < 2)
-      return [{ rule: "M7", what: "fewer than two arrows have a number", ask: "What is the number on each arrow, and which two things does it join?" }];
+      return [
+        { rule: "M7", what: "fewer than two arrows have a number", ask: "What is the number on each arrow, and which two things does it join?" },
+      ];
     if (w) {
       const s = shareOf(q, w),
         via = viaSaid(q, w),
@@ -1014,7 +1039,8 @@ export const path: Form = {
         none = /\b(?:not|no|n't|never|nothing|may|might|could|isn't|doesn't|didn't)\b|n['\u2019]t\b/i.test(t);
       const than = /^(.*?)\b(more|bigger|larger|stronger|less|smaller|weaker)\b(.*?)\bthan\b(.*)$/i.exec(t);
       if (than) {
-        const near = (part: string) => q.ways.filter((x) => x.from === w.from && x.to === w.to && x.via.some((k) => speaks(q.names, part).includes(k))),
+        const near = (part: string) =>
+            q.ways.filter((x) => x.from === w.from && x.to === w.to && x.via.some((k) => speaks(q.names, part).includes(k))),
           A = near(`${than[1]} ${than[3]}`),
           B = near(than[4]!);
         if (A.length === 1 && B.length === 1 && A[0] !== B[0]) {
@@ -1024,7 +1050,13 @@ export const path: Form = {
         }
       }
       if (w.open && through && !none)
-        return [{ rule: "M11", what: `the title says it goes through ${via}, and that could be nothing`, ask: `Is the way through ${via} clear of nothing?` }];
+        return [
+          {
+            rule: "M11",
+            what: `the title says it goes through ${via}, and that could be nothing`,
+            ask: `Is the way through ${via} clear of nothing?`,
+          },
+        ];
       if (
         !w.open &&
         w.lo !== null &&
@@ -1056,7 +1088,11 @@ export const path: Form = {
     }
     const no = /\b(?:no|not|nothing|didn['\u2019]t|doesn['\u2019]t|wasn['\u2019]t|isn['\u2019]t|unclear|might|may|could)\b/i.test(t);
     if (l.open && !no) return [{ rule: "M11", what: `the title says ${linkName(q, l)} is a link and it could be nothing` }];
-    if (/\b(?:strongest|most|biggest|largest|main)\b/i.test(t) && !strongest(q, l) && Math.max(...q.links.map((x) => Math.abs(x.v))) > Math.abs(l.v) + 1e-9)
+    if (
+      /\b(?:strongest|most|biggest|largest|main)\b/i.test(t) &&
+      !strongest(q, l) &&
+      Math.max(...q.links.map((x) => Math.abs(x.v))) > Math.abs(l.v) + 1e-9
+    )
       return [{ rule: "M11", what: `the title calls ${linkName(q, l)} the strongest and it isn't` }];
     return [];
   },

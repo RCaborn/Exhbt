@@ -162,5 +162,10 @@ export function timesIn(cells: string[], gap: (s: string) => boolean): { kind: s
   }
   if (new Set(q.map((v) => v.at)).size !== q.length) return null;
   const to = new Map(q.map((v, i) => [v.k, i]));
-  return { kind, levels: q.map((v) => v.own), at: q.map((v) => v.at), lv: Int16Array.from(cells, (c) => (gap(c) ? -1 : to.get(c.trim().toLowerCase())!)) };
+  return {
+    kind,
+    levels: q.map((v) => v.own),
+    at: q.map((v) => v.at),
+    lv: Int16Array.from(cells, (c) => (gap(c) ? -1 : to.get(c.trim().toLowerCase())!)),
+  };
 }

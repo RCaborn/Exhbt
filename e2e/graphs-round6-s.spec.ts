@@ -268,7 +268,11 @@ test("round6-s", async () => {
         ["Week 1, attic", "Week 1, cellar", "Week 6, attic", "Week 6, cellar"],
         "Week 1, attic | Week 6, attic | Week 1, cellar | Week 6, cellar",
       ],
-      ["then and now down the side", ["Then, attic", "Then, cellar", "Now, attic", "Now, cellar"], "Then, attic | Now, attic | Then, cellar | Now, cellar"],
+      [
+        "then and now down the side",
+        ["Then, attic", "Then, cellar", "Now, attic", "Now, cellar"],
+        "Then, attic | Now, attic | Then, cellar | Now, cellar",
+      ],
     ] as const) {
       const g = groups([...names], [42, 55, 61, 78], { title: "Damp rose in both rooms" });
       both(
@@ -433,7 +437,9 @@ test("round6-s", async () => {
           p = a.x.map((x, k) => [x, a.y[k]!] as const),
           near = b.x.flatMap((x, k) => (p.some((q) => Math.hypot(q[0] - x, q[1] - b.y[k]!) < 0.1) ? [] : [[x, b.y[k]!]]));
         const alone1 = p.find((q) => !b.x.some((x, k) => Math.hypot(q[0] - x, q[1] - b.y[k]!) < 0.1))!;
-        return near.length === 2 && Math.abs((near[0]![0]! + near[1]![0]!) / 2 - alone1[0]) < 0.2 && near.every((q) => Math.abs(q[1]! - alone1[1]) < 0.2);
+        return (
+          near.length === 2 && Math.abs((near[0]![0]! + near[1]![0]!) / 2 - alone1[0]) < 0.2 && near.every((q) => Math.abs(q[1]! - alone1[1]) < 0.2)
+        );
       },
       (w) => drawn(paired, w).hits.x,
     );
@@ -477,7 +483,15 @@ test("round6-s", async () => {
   {
     const near = (m: number, n = 20, k = 1) => Array.from({ length: n }, (_, i) => Math.round((m + (((i * 7) % n) - (n - 1) / 2) * k) * 10) / 10);
     for (const o of [
-      { a: "Ivy", b: "Fern", A: near(20), B: [...near(26, 19), 900], what: "leaf length", unit: "mm", title: "Fern leaves grew longer than ivy leaves" },
+      {
+        a: "Ivy",
+        b: "Fern",
+        A: near(20),
+        B: [...near(26, 19), 900],
+        what: "leaf length",
+        unit: "mm",
+        title: "Fern leaves grew longer than ivy leaves",
+      },
       {
         a: "Bus",
         b: "Tram",
@@ -487,8 +501,24 @@ test("round6-s", async () => {
         unit: "min",
         title: "Trams kept people longer than buses",
       },
-      { a: "Tin", b: "Zinc", A: [...near(50, 19), 2600], B: [...near(61, 19), 2900], what: "strain", unit: "mm", title: "Zinc stretched further than tin" },
-      { a: "Hall", b: "Attic", A: near(12), B: [...near(14, 19, 0.5), 160], what: "dust", unit: "g", title: "The attic held more dust than the hall" },
+      {
+        a: "Tin",
+        b: "Zinc",
+        A: [...near(50, 19), 2600],
+        B: [...near(61, 19), 2900],
+        what: "strain",
+        unit: "mm",
+        title: "Zinc stretched further than tin",
+      },
+      {
+        a: "Hall",
+        b: "Attic",
+        A: near(12),
+        B: [...near(14, 19, 0.5), 160],
+        what: "dust",
+        unit: "g",
+        title: "The attic held more dust than the hall",
+      },
     ]) {
       // The far one moves the average as well: it is set so that the averages stay under three hundredths of the scale apart.
       const top = Math.max(...o.A, ...o.B),
@@ -496,7 +526,8 @@ test("round6-s", async () => {
         fix = mean(o.A) + top * 0.012,
         B = [
           ...low.map(
-            (v) => Math.round((v + fix - (mean(low) * low.length + (o.B.includes(top) ? top : 0)) / (low.length + (o.B.includes(top) ? 1 : 0))) * 10) / 10,
+            (v) =>
+              Math.round((v + fix - (mean(low) * low.length + (o.B.includes(top) ? top : 0)) / (low.length + (o.B.includes(top) ? 1 : 0))) * 10) / 10,
           ),
           ...(o.B.includes(top) ? [top] : []),
         ],
@@ -724,11 +755,19 @@ test("round6-s", async () => {
       ["a 0 among strips", two1({ form: "marks", y: ["Count"], log: ["y"], title: "Made by hand" }, num("Count", [0, ...N.slice(1)]))],
       [
         "a day in the year 24 trillion",
-        two1({ form: "time", x: "Day", y: ["Count"], title: "Made by hand" }, { name: "Day", type: "date", v: N.map((d) => 9e15 + d) }, num("Count", N)),
+        two1(
+          { form: "time", x: "Day", y: ["Count"], title: "Made by hand" },
+          { name: "Day", type: "date", v: N.map((d) => 9e15 + d) },
+          num("Count", N),
+        ),
       ],
       [
         "a day before the year 1",
-        two1({ form: "time", x: "Day", y: ["Count"], title: "Made by hand" }, { name: "Day", type: "date", v: N.map((d) => d - 9e5) }, num("Count", N)),
+        two1(
+          { form: "time", x: "Day", y: ["Count"], title: "Made by hand" },
+          { name: "Day", type: "date", v: N.map((d) => d - 9e5) },
+          num("Count", N),
+        ),
       ],
     ] as const)
       is(

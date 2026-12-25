@@ -38,7 +38,8 @@ export type Paper = {
 };
 
 /** A closing tag typed into a file can't end the block it sits in. */
-const inert = (s: string) => s.replace(/<(\/?)\s*(write_up|small_tables|long_files|pictures|material|data_card|system|assistant|user|human)\b/gi, "‹$1$2");
+const inert = (s: string) =>
+  s.replace(/<(\/?)\s*(write_up|small_tables|long_files|pictures|material|data_card|system|assistant|user|human)\b/gi, "‹$1$2");
 const WRITE_UP_CHARS = 24_000;
 /** The same file and the same sheet, however the engine shortened the name. */
 const place = (f: { file: string; part?: string }) => `${tame(f.file).slice(0, 80)}|${f.part ?? ""}`;
@@ -74,7 +75,9 @@ export function paperOf(from: Material | Settled): { system: string; user: strin
       seen = `${a}\n${b}`.replace(/\s+/g, " ");
     for (const g of all) if (g.inText && !g.cells.slice(1).every((r) => r.every((c) => !c || seen.includes(c)))) lost.push(g);
     words = `${a}\n[…]\n${b}`;
-    cut.push(`The middle of the write-up, ${((m.wrote ?? m.text).trim().length - WRITE_UP_CHARS).toLocaleString("en-GB")} characters of it, wasn't sent.`);
+    cut.push(
+      `The middle of the write-up, ${((m.wrote ?? m.text).trim().length - WRITE_UP_CHARS).toLocaleString("en-GB")} characters of it, wasn't sent.`,
+    );
   }
   const files = all.filter((g) => !g.inText),
     small = [...files.filter((g) => g.lines || g.n <= PLAN_LIMITS.typedRows), ...lost],
@@ -84,7 +87,10 @@ export function paperOf(from: Material | Settled): { system: string; user: strin
   const cards = (gs: Grid[], most: number): { text: string; facts: F[]; bare: Grid[] } => {
     const at = new Set(gs.map((g) => place(g.from))),
       tables = m.tables.filter(
-        (t) => !t.turnedInto && at.has(place(t.from)) && (t.n > PLAN_LIMITS.typedRows || gs.some((g) => place(g.from) === place(t.from) && t.n >= g.n * 0.75)),
+        (t) =>
+          !t.turnedInto &&
+          at.has(place(t.from)) &&
+          (t.n > PLAN_LIMITS.typedRows || gs.some((g) => place(g.from) === place(t.from) && t.n >= g.n * 0.75)),
       );
     // A figure read out of a PDF has no sheet of cells of its own, and its card says what it holds.
     const has = new Set(tables.map((t) => place(t.from))),

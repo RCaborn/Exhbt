@@ -190,7 +190,9 @@ function laid(lines: Line[], title: string, notes: string[]): Found | null {
       : null;
   }
   const n = Math.max(...lines.map((l) => l.y.length)),
-    names = l0.scatter ? [first] : lines.reduce((a, l) => (l.levels.length > a.length || l.levels.at(-1)!.length > a.at(-1)!.length ? l.levels : a), l0.levels);
+    names = l0.scatter
+      ? [first]
+      : lines.reduce((a, l) => (l.levels.length > a.length || l.levels.at(-1)!.length > a.at(-1)!.length ? l.levels : a), l0.levels);
   // Under the outer row of names stands no title of its own: years say what they are.
   const outer = (c: string[]) => (c.every((q) => !q || /^(?:19|20)\d\d$/.test(q)) ? "Year" : "Group");
   const cols: { head: string; cells: string[]; of?: string; names?: boolean }[] = names.map((cells, k) => ({
@@ -211,7 +213,8 @@ function laid(lines: Line[], title: string, notes: string[]): Found | null {
       head = !many ? l.up || own || title || "Value" : !l.up || own.toLowerCase() === l.up.toLowerCase() ? own : both.length <= 40 ? both : short;
     if (many && l.up && head === short) left ||= l.up;
     cols.push({ head, cells: l.y });
-    for (const b of l.bars) cols.push({ head: many ? `${own} ${b.head}` : b.head.charAt(0).toUpperCase() + b.head.slice(1), cells: b.cells, of: head });
+    for (const b of l.bars)
+      cols.push({ head: many ? `${own} ${b.head}` : b.head.charAt(0).toUpperCase() + b.head.slice(1), cells: b.cells, of: head });
     if (l.size.some(Boolean)) cols.push({ head: many ? `${own} size` : "Size", cells: l.size });
   });
   const rows = Array.from({ length: n }, (_, i) => cols.map((c) => c.cells[i] ?? "")).filter((r) => r.some(Boolean)),

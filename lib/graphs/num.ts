@@ -79,7 +79,13 @@ const SIZES: Record<string, number> = book({ k: 1e3, K: 1e3, M: 1e6, bn: 1e9 });
 export const sizeOf = (u?: string): number | undefined => (u ? SIZES[u] : undefined);
 /** "M" for "M" and "million", "bn" for "B", "bn" and "billion", "K" for "K" and "thousand". */
 export const sizeIn = (word: string): string | undefined =>
-  /^(?:M|millions?)$/.test(word) ? "M" : /^(?:B|bn|billions?)$/i.test(word) && word !== "b" ? "bn" : /^(?:K|thousands?)$/.test(word) ? "K" : undefined;
+  /^(?:M|millions?)$/.test(word)
+    ? "M"
+    : /^(?:B|bn|billions?)$/i.test(word) && word !== "b"
+      ? "bn"
+      : /^(?:K|thousands?)$/.test(word)
+        ? "K"
+        : undefined;
 const PLAIN = [
   "%",
   "°C",
@@ -128,6 +134,9 @@ const PLAIN = [
   "cm2",
   "cm3",
   "km2",
+  "kbit/s",
+  "Mbit/s",
+  "Gbit/s",
 ];
 const KNOWN = new Set(["pM", "nM", "µM", "mM", "cm-1", ...Object.keys(SIZED), ...PLAIN]);
 /** One letter is a unit only where a unit is written: in brackets, after a slash, or right after a number. */
@@ -145,6 +154,8 @@ export function normaliseUnit(u: string): string {
   if (/^£(m|million|millions)$/i.test(t)) return "£m";
   if (/^£(k|thousands?|000s?|'000s?)$/i.test(t)) return "£k";
   if (/^£(bn|billions?)$/i.test(t)) return "£bn";
+  const bits = /^([kmg])(?:bps|bits?\/s|b\/s|bits?ps)$/i.exec(t);
+  if (bits && !/MB|GB|KB/.test(t)) return `${bits[1]!.toLowerCase() === "k" ? "k" : bits[1]!.toUpperCase()}bit/s`;
   if (t === "GBP/hr" || t === "£/h") return "£/hr";
   return t;
 }
@@ -168,9 +179,10 @@ export function unitFactor(from: string | undefined, to: string | undefined): nu
 
 /** "10 min", "After 30 s", "20 \u00b0C": a step along the top with its own unit, which says nothing of the numbers under it. */
 export const isStep = (name: string): boolean => {
-  const m = /^(?:(?:at|after|for|in|t\s?=)\s*)?[-\u2212<>~\u2248\u2264\u2265]?\s?\d[\d.,]*(?:\s?(?:-|\u2013|to)\s?\d[\d.,]*)?\s?([^\d\s.,()]\S*)$/i.exec(
-    squash(name),
-  );
+  const m =
+    /^(?:(?:at|after|for|in|t\s?=)\s*)?[-\u2212<>~\u2248\u2264\u2265]?\s?\d[\d.,]*(?:\s?(?:-|\u2013|to)\s?\d[\d.,]*)?\s?([^\d\s.,()]\S*)$/i.exec(
+      squash(name),
+    );
   return !!m && (isUnit(m[1]!) || /^(?:days?|weeks?|months?|years?|wks?|metres?|miles?)$/i.test(m[1]!));
 };
 /** The unit in a heading, and the heading without it: "L (cm)", "10 swings /s", "dur_ms", "Max temp °C", "Takings (£)". */
@@ -262,7 +274,12 @@ export const isGap = (s: string) => GAP.has(s.trim().toLowerCase());
 
 const CELL =
   /^([~≈])?\s*([-+−–])?\s*([£$€])?\s*([-+−–])?\s*(\d{1,3}(?:,\d{3})+|\d+|(?=\.\d))(\.\d+)?(?:[eE]([-+]?\d+))?\s*([^\d\s(][^\d(]{0,11}?[23²³]?)?\s*(\([^)]*\))?$/;
-export type Cell = { v: number; dp: number; unit?: string; /** Words stuck to the number that aren't a unit: "approx", "p" for provisional. */ tail?: string };
+export type Cell = {
+  v: number;
+  dp: number;
+  unit?: string;
+  /** Words stuck to the number that aren't a unit: "approx", "p" for provisional. */ tail?: string;
+};
 
 /** An accountant's loss, the whole cell in brackets: "(1.3)", "(£1.3m)", "£(1.3)". "12.4 (1.3)" isn't one: that is a value and its spread. */
 const LOSS = /^([£$€])?\s*\(\s*([£$€])?\s*(\d{1,3}(?:,\d{3})+|\d+|(?=\.\d))(\.\d+)?\s*(%|k|m|bn)?\s*\)\s*(%|k|m|bn)?$/i;
@@ -356,7 +373,10 @@ export function cellNumber(raw: string, comma = false, loss = false): Cell | nul
 export function oneSize(l: (Cell | null)[], own?: string): (Cell | null)[] {
   const has = l.filter((c): c is Cell => !!c),
     size = (c: Cell) => sizeOf(c.unit) ?? (c.unit || (c.tail && !/^\(/.test(c.tail)) ? undefined : 1);
-  if ((own && !sizeOf(own)) || (!has.some((c) => c.unit === "M" || c.unit === "bn") && !(has.some((c) => c.unit === "K") && has.some((c) => size(c) === 1))))
+  if (
+    (own && !sizeOf(own)) ||
+    (!has.some((c) => c.unit === "M" || c.unit === "bn") && !(has.some((c) => c.unit === "K") && has.some((c) => size(c) === 1)))
+  )
     return l;
   if (has.some((c) => !size(c))) return l.map(() => null);
   const n = (u: string) => has.filter((c) => c.unit === u).length,
@@ -390,7 +410,9 @@ export function withUnit(text: string, unit?: string): string {
       .replace(/(m|k|bn)$/, "")}${unit.slice(1)}`;
   if (unit === "£/hr") return `${text.startsWith(MINUS) ? MINUS + "£" + text.slice(1) : "£" + text} an hour`;
   if (unit === "%" || unit === "°" || unit === "p" || (SIZES[unit] && unit !== "K")) return text + (unit === "k" ? "K" : unit);
-  return `${text} ${prettyUnit(unit)}`;
+  // "1 second", where the unit is a word.
+  const u = prettyUnit(unit);
+  return `${text} ${text === "1" && /^[a-z]{3,}[^su]s$/.test(u) ? u.slice(0, -1) : u}`;
 }
 /** Enough decimals for three figures, never more than the file's own plus one. */
 export function sensibleDp(v: number, own: number): number {
@@ -460,7 +482,8 @@ export function parseDay(raw: string, mdy = false): Day | null {
     const [y, q] = m[1]!.length === 4 ? [m[1]!, m[2]!] : [m[2]!, m[1]!];
     return { d: dayNumber(Number(y), (Number(q) - 1) * 3, 1)!, grain: "quarter" };
   }
-  if ((m = new RegExp(`^(${MONTH})[ '-]+(\\d{4}|\\d{2})$`, "i").exec(s))) return { d: dayNumber(longYear(m[2]!), monthOf(m[1]!), 1)!, grain: "month" };
+  if ((m = new RegExp(`^(${MONTH})[ '-]+(\\d{4}|\\d{2})$`, "i").exec(s)))
+    return { d: dayNumber(longYear(m[2]!), monthOf(m[1]!), 1)!, grain: "month" };
   if ((m = /^(\d{4})-(\d{2})$/.exec(s)) && Number(m[2]) <= 12) return { d: dayNumber(Number(m[1]), Number(m[2]) - 1, 1) ?? 0, grain: "month" };
   if ((m = /^(?:c\.?\s?)?(1[4-9]\d{2}|20\d{2})$/.exec(s))) return { d: dayNumber(Number(m[1]), 0, 1)!, grain: "year" };
   return null;

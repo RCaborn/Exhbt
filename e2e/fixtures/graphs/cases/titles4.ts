@@ -6,7 +6,9 @@ export const TITLES4: [string, string, string, Partial<Pick>, string[], string[]
     "# How warm should yoghurt set?\n\nI set jars at five temperatures and timed each one.\n\n## Result\n\nWarmer milk set sooner. At 45 °C it set in 4.1 hours, against 9.8 hours at 25 °C.\n",
     [
       "Jar,Milk temperature (°C),Setting time (h)",
-      ...[25, 30, 35, 40, 45].flatMap((t, k) => [0, 1, 2, 3].map((j) => `${k * 4 + j + 1},${t},${(9.8 - k * 1.42 + ((j * 7) % 4) * 0.15 - 0.2).toFixed(1)}`)),
+      ...[25, 30, 35, 40, 45].flatMap((t, k) =>
+        [0, 1, 2, 3].map((j) => `${k * 4 + j + 1},${t},${(9.8 - k * 1.42 + ((j * 7) % 4) * 0.15 - 0.2).toFixed(1)}`),
+      ),
     ].join("\n"),
     { form: "cloud", x: "Milk temperature (°C)", y: ["Setting time (h)"] },
     [
@@ -78,7 +80,13 @@ export const TITLES4: [string, string, string, Partial<Pick>, string[], string[]
       "Rent rose from £420 to £870",
       "Rent more than doubled while pay rose only by half",
     ],
-    ["Rent tripled in twenty years", "Rent rose while pay fell", "Rent fell from £870 to £420", "Rent rose by half while pay doubled", "Rent peaked in 2015"],
+    [
+      "Rent tripled in twenty years",
+      "Rent rose while pay fell",
+      "Rent fell from £870 to £420",
+      "Rent rose by half while pay doubled",
+      "Rent peaked in 2015",
+    ],
   ],
   [
     "glue",
@@ -152,7 +160,12 @@ export const TITLES4: [string, string, string, Partial<Pick>, string[], string[]
       ...[1, 2, 3, 4, 5, 6].flatMap((t, k) => [0, 1, 2, 3].map((j) => `${k * 4 + j + 1},${t},${31 - k * 5 + ((j * 7) % 4)}`)),
     ].join("\n"),
     { form: "cloud", x: "Tail length (m)", y: ["Dips"] },
-    ["Longer tails meant fewer dips", "Kites with shorter tails dipped more", "The longest tails cut dips to a handful", "Dips fall as the tail gets longer"],
+    [
+      "Longer tails meant fewer dips",
+      "Kites with shorter tails dipped more",
+      "The longest tails cut dips to a handful",
+      "Dips fall as the tail gets longer",
+    ],
     [
       "Longer tails meant more dips",
       "Kites with shorter tails dipped less",
@@ -183,7 +196,11 @@ export const TITLES4: [string, string, string, Partial<Pick>, string[], string[]
     "# Late trains on two lines\n\n## Result\n\nThe valley line got worse and the coast line better.\n",
     "Month,Valley (min late),Coast (min late)\n1,3.1,6.8\n2,3.6,6.1\n3,4.4,5.2\n4,4.9,4.6\n5,5.8,4.1\n6,6.6,3.3\n",
     { form: "time", x: "Month", y: ["Valley (min late)", "Coast (min late)"] },
-    ["Delays on the coast line halved in six months", "Delays on the valley line more than doubled", "The coast line overtook the valley line for punctuality"],
+    [
+      "Delays on the coast line halved in six months",
+      "Delays on the valley line more than doubled",
+      "The coast line overtook the valley line for punctuality",
+    ],
     [
       "Coast trains got later while valley trains improved",
       "Delays on the valley line halved",

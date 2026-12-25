@@ -64,7 +64,8 @@ export const WHEEL: Record<string, Case> = {
         ] as [string, ...number[]][]
       ).map((r) => [...r, Math.round((r.slice(1) as number[]).reduce((a, b) => a + b, 0) / 5)]),
     ],
-    report: "# Which city meets the most needs?\n\nEach city was scored out of 100 on eight needs. A radar chart was hard to read with five cities on it.",
+    report:
+      "# Which city meets the most needs?\n\nEach city was scored out of 100 on eight needs. A radar chart was hard to read with five cities on it.",
   },
   kitchens: {
     title: "Design B beats design A on every measure except cleaning",

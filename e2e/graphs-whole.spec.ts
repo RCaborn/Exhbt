@@ -121,7 +121,15 @@ test("a whole split into its parts, drawn whole and said the same everywhere", a
   is(
     "shares of a file are found",
     JSON.stringify({ ...w1, table: "" }) ===
-      JSON.stringify({ table: "", by: "town", part: "thing", amount: "minutes", parts: [["Bicycles", "Lamps"], ["Clothes"]], wholes: towns, as: "share" }),
+      JSON.stringify({
+        table: "",
+        by: "town",
+        part: "thing",
+        amount: "minutes",
+        parts: [["Bicycles", "Lamps"], ["Clothes"]],
+        wholes: towns,
+        as: "share",
+      }),
     JSON.stringify(w1),
   );
   const g1 = w1 && asWhole(A(), w1, cafe);
@@ -168,7 +176,12 @@ test("a whole split into its parts, drawn whole and said the same everywhere", a
   is(
     "one number that doesn't come back is no whole",
     wholeOf(
-      A({ rows: towns.map((t, i): [string, string[]] => [t, [String(Number(share(t, ["Bicycles", "Lamps"])) + (i === 2 ? 2 : 0)), share(t, ["Clothes"])]]) }),
+      A({
+        rows: towns.map((t, i): [string, string[]] => [
+          t,
+          [String(Number(share(t, ["Bicycles", "Lamps"])) + (i === 2 ? 2 : 0)), share(t, ["Clothes"])],
+        ]),
+      }),
       cafe,
     ) === null,
   );
@@ -234,9 +247,12 @@ test("a whole split into its parts, drawn whole and said the same everywhere", a
   );
   is(
     "two numbers under a name nobody has are no proof",
-    wholeOf(A({ across: ["Widgets"], kind: "dots", rows: towns.slice(0, 2).map((t): [string, string[]] => [t, [share(t, ["Clothes"])]]) }), cafe) === null,
+    wholeOf(A({ across: ["Widgets"], kind: "dots", rows: towns.slice(0, 2).map((t): [string, string[]] => [t, [share(t, ["Clothes"])]]) }), cafe) ===
+      null,
   );
-  const two = await readAll([csv("votes.csv", [["class", "answer"], ...Array.from({ length: 80 }, (_, i) => [i % 2 ? "9A" : "9B", i % 3 ? "Yes" : "No"])])]);
+  const two = await readAll([
+    csv("votes.csv", [["class", "answer"], ...Array.from({ length: 80 }, (_, i) => [i % 2 ? "9A" : "9B", i % 3 ? "Yes" : "No"])]),
+  ]);
   is(
     "yes and no are left to shares",
     wholeOf(
@@ -323,8 +339,13 @@ test("a whole split into its parts, drawn whole and said the same everywhere", a
   is("it has the parts it was told", f1?.recipe.lead?.join() === "Clothes");
   is(
     "rows alone are counted",
-    split(wholeFile({ table: "", form: "whole", x: "thing", y: [], by: "" } as never, { title: "Clothes came in most often", strong: ["Clothes"] }, cafe)!)
-      .lines.length === 1,
+    split(
+      wholeFile(
+        { table: "", form: "whole", x: "thing", y: [], by: "" } as never,
+        { title: "Clothes came in most often", strong: ["Clothes"] },
+        cafe,
+      )!,
+    ).lines.length === 1,
   );
   is(
     "a column of numbers is no column of parts",
@@ -378,7 +399,10 @@ test("a whole split into its parts, drawn whole and said the same everywhere", a
   }
   is(
     "rates that don't make a whole aren't one",
-    wholeIn(kit, await doc("# S\n\n| Club | Kit | Travel | Wins |\n|---|---|---|---|\n| Rovers | 41% | 72% | 30% |\n| United | 18% | 35% | 63% |\n")) === null,
+    wholeIn(
+      kit,
+      await doc("# S\n\n| Club | Kit | Travel | Wins |\n|---|---|---|---|\n| Rovers | 41% | 72% | 30% |\n| United | 18% | 35% | 63% |\n"),
+    ) === null,
   );
   is(
     "counts that are each out of their own total are no parts of one another",
@@ -394,7 +418,9 @@ test("a whole split into its parts, drawn whole and said the same everywhere", a
         ],
         title: "Peas came up best",
       }),
-      await doc("# Seeds\n\n| Seed | Came up | Sown |\n|---|---|---|\n| Peas | 34 | 40 |\n| Beans | 18 | 40 |\n| Kale | 28 | 40 |\n| Total | 80 | 120 |\n"),
+      await doc(
+        "# Seeds\n\n| Seed | Came up | Sown |\n|---|---|---|\n| Peas | 34 | 40 |\n| Beans | 18 | 40 |\n| Kale | 28 | 40 |\n| Total | 80 | 120 |\n",
+      ),
     ) === null,
   );
   const rest = await doc(
@@ -414,7 +440,10 @@ test("a whole split into its parts, drawn whole and said the same everywhere", a
   is("a total column proves counts", wholeIn(books, rest)?.across.length === 3);
   is(
     "no total, no whole",
-    wholeIn(books, await doc("# Rooms\n\n| Room | Books | Films | Games |\n|---|---|---|---|\n| North | 12 | 30 | 8 |\n| South | 25 | 10 | 5 |\n")) === null,
+    wholeIn(
+      books,
+      await doc("# Rooms\n\n| Room | Books | Films | Games |\n|---|---|---|---|\n| North | 12 | 30 | 8 |\n| South | 25 | 10 | 5 |\n"),
+    ) === null,
   );
   const bands = await doc(
       "# Marks\n\n| Books read | Before | After |\n|---|---|---|\n| None | 9 | 2 |\n| 1 or 2 | 8 | 6 |\n| 3 to 5 | 5 | 10 |\n| 6 or more | 2 | 6 |\n\nThere were 24 children both times.\n",
@@ -434,7 +463,11 @@ test("a whole split into its parts, drawn whole and said the same everywhere", a
       title: "Children who read nothing fell from 9 to 2",
     }),
     i2 = wholeIn(b1, bands);
-  is("bands of the same children are a whole", i2?.rows.map((r) => r.name).join() === "Before,After" && i2.lead?.join() === "None", JSON.stringify(i2));
+  is(
+    "bands of the same children are a whole",
+    i2?.rows.map((r) => r.name).join() === "Before,After" && i2.lead?.join() === "None",
+    JSON.stringify(i2),
+  );
   if (i2) {
     const p = plain(i2, paperOf(bands).paper),
       S = split(p);
@@ -568,7 +601,8 @@ test("a whole split into its parts, drawn whole and said the same everywhere", a
     lead: ["Accepted in full"],
     title: "Parks got most of what they asked for",
   });
-  for (const w of [340, 720]) is(`what is dark is named at ${w}`, /accepted in full/i.test(layout(wide, w, { id: "a" }).svg.replace(/<[^>]*>/g, "|")));
+  for (const w of [340, 720])
+    is(`what is dark is named at ${w}`, /accepted in full/i.test(layout(wide, w, { id: "a" }).svg.replace(/<[^>]*>/g, "|")));
   sound("a dark part nearly the whole line", wide);
   /* any whole at all */
   for (let k = 0; k < 60; k++) {

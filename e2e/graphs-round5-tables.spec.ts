@@ -7,7 +7,23 @@ import { blocksOf } from "../lib/graphs/shapes";
 import { type InFile } from "../lib/graphs/read";
 import { book, type Put } from "./fixtures/graphs/cases/book";
 import { is } from "./graphs";
-import { BLOCKS, SIDE, TALLIES, besides, f1, f2, g1, int, lean, paper, some, spread, text, type Case, typedIn } from "./fixtures/graphs/cases/round5-layouts";
+import {
+  BLOCKS,
+  SIDE,
+  TALLIES,
+  besides,
+  f1,
+  f2,
+  g1,
+  int,
+  lean,
+  paper,
+  some,
+  spread,
+  text,
+  type Case,
+  typedIn,
+} from "./fixtures/graphs/cases/round5-layouts";
 import { rng, type Rng } from "./fixtures/graphs/cases/round5-random";
 import { copy, mean } from "./fixtures/graphs/cases/round5-ways";
 
@@ -91,6 +107,7 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
       }
       tried.decoys += asked;
       tried.through += fooled;
+
       is(`${kind}: ${name}: found`, found >= TIMES * 0.75, `${found} of ${TIMES}: ${[...new Set(why)].slice(0, 3).join("; ")}`);
       is(`${kind}: ${name}: every reading once`, right === found, why.join("; "));
       is(`${kind}: ${name}: drawn`, drawn === found, [...new Set(why)].join("; "));
@@ -130,6 +147,7 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
         }
       }
     }
+
     is("another file's numbers: hardly ever taken", through <= Math.max(1, asked * 0.003), `${through} of ${asked}`);
   }
   /* ---------------- a file whose own sums don't bear the counts out ---------------- */
@@ -287,6 +305,7 @@ test("tallies, tables on their side, rates and several tables on a sheet", async
           return { ms: (v.user + v.system) / 1000, b };
         }),
         looked = hunt(c, { ...m }, Infinity).work / 1e6;
+
       is(`speed: ${name}: found`, t[0]!.b?.n === n, JSON.stringify(t[0]!.b && { ...t[0]!.b, made: undefined })?.slice(0, 300) ?? "nothing");
       is(`speed: ${name}: no more than ${most} million rows looked at`, looked <= most, looked.toFixed(3));
     }

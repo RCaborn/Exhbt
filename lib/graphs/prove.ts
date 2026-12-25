@@ -1,5 +1,5 @@
 import { wordsOf, type Word } from "./alike";
-import { denied, type On } from "./denies";
+import { denied, eachBorne, type On } from "./denies";
 import { along, onIt, reckoner, SETTING } from "./elsewhere";
 import { squash, unitFactor } from "./num";
 import type { Paper } from "./paper";
@@ -24,7 +24,11 @@ const AXES: Axis[] = [
     "fell fall falls fallen falling decreased decrease decreases dropped drop drops declined decline declines lost lose loses losing shrank shrinks shrunk down cut cuts lowered lowers lower lowest reduced reduces reduce less least fewer fewest smaller smallest under below slipped slips dipped short missed misses miss halved halves",
     "rose rise rises risen rising increased increase increases grew grow grows grown gained gain gains climbed climbs jumped jumps up lifted lifts raised raises raise boosted boosts higher highest more most larger largest bigger biggest greater greatest above over passed passes exceeded exceeds doubled doubles added add adds reached reaches topped hit",
   ],
-  ["pace", "slow slower slowest slowed slows slowly slowing slowdown slowdowns", "fast faster fastest quick quicker quickest quickly sped speeds quickened"],
+  [
+    "pace",
+    "slow slower slowest slowed slows slowly slowing slowdown slowdowns",
+    "fast faster fastest quick quicker quickest quickly sped speeds quickened",
+  ],
   ["heat", "cool cooler coolest cooled cools cold colder coldest", "hot hotter hottest warm warmer warmest warmed warms"],
   ["firm", "soft softer softest softened loose looser", "hard harder hardest firm firmer firmest stiff stiffer stiffest"],
   ["strong", "weak weaker weakest weakened", "strong stronger strongest strengthened"],
@@ -45,7 +49,11 @@ const AXES: Axis[] = [
   ["round", "sharp sharper sharpest flat flatter flattest", "round rounder roundest"],
   ["shape", "smooth smoother smoothest", "rough rougher roughest"],
   ["wet", "dry drier driest dried", "wet wetter wettest"],
-  ["win", "lost loses refused rejected dismissed failed fail", "beat beats won wins win succeeded succeed allowed granted accepted upheld success successful"],
+  [
+    "win",
+    "lost loses refused rejected dismissed failed fail",
+    "beat beats won wins win succeeded succeed allowed granted accepted upheld success successful",
+  ],
   ["count", "rare rarely seldom", "often common commonly frequent frequently"],
 ];
 const SIDE = new Map<string, [string, 1 | -1][]>();
@@ -71,7 +79,8 @@ const WHOLE = /\b(?:all|every|each|both|always|never|none|nobody|no|only|nothing
 
 const COUNTS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 /** It speaks of some of the rows and not of them all. "Coolest of three", with three drawn, is all of them. */
-const some = (t: string, n: number): boolean => APART.test(t.replace(new RegExp(`\\bof (?:the |our |all )?(?:${n}|${COUNTS[n] ?? n})\\b`, "gi"), " "));
+const some = (t: string, n: number): boolean =>
+  APART.test(t.replace(new RegExp(`\\bof (?:the |our |all )?(?:${n}|${COUNTS[n] ?? n})\\b`, "gi"), " "));
 export type Unread = { word: string; at: number };
 /** The words that claim something, with where they stand. */
 const APART =
@@ -118,7 +127,8 @@ type Line = {
   nil: boolean;
 };
 type Read = { lines: Line[]; often: Map<string, number>; all: Word[]; raw: string };
-const NEG = /^(?:not|no|never|none|nor|neither|without|hardly|barely|cannot|nobody|(?:did|does|do|was|were|is|are|has|had|have|could|would|should|wo|ca)nt)$/,
+const NEG =
+    /^(?:not|no|never|none|nor|neither|without|hardly|barely|cannot|nobody|(?:did|does|do|was|were|is|are|has|had|have|could|would|should|wo|ca)nt)$/,
   NIL =
     /\bno (?:clear |real |meaningful |significant |good )?(?:evidence|sign|proof|link|hint)\b|\bnot? (?:enough|clear|show(?:n)?|find|found|see|seen) (?:evidence|sign|that|any)\b/i,
   read = new WeakMap<Paper, Read>();
@@ -239,7 +249,8 @@ export function bySource(text: string, u: Unread, paper: Paper, f?: Field | null
           )
         : null;
     if (theirs?.size && ![...theirs].some((i) => named!.has(i))) continue;
-    const has = (way: 1 | -1) => l.sides.some((x) => (!est || TOP.test(x.word)) && sides.some(([q, t]) => x.axis === q && x.way === t * (neg ? -1 : 1) * way)),
+    const has = (way: 1 | -1) =>
+        l.sides.some((x) => (!est || TOP.test(x.word)) && sides.some(([q, t]) => x.axis === q && x.way === t * (neg ? -1 : 1) * way)),
       word = l.words.some((w) => w.w === u.word.toLowerCase()),
       y = has(1) || (neg && l.nil && !has(-1)),
       none = !neg && l.nil && n > total * 0.6,
@@ -307,12 +318,14 @@ export type Doubted = {
   kind: "way" | "whole" | "cause" | "number" | "same" | "nothing" | /** A number the write-up has and the graph hasn't: "the 36 bus". */ "told";
 };
 /** The number stands in the write-up as it is written, on its own. */
-const inWords = (paper: Paper, n: string): boolean => new RegExp(`(?<![\\d.,])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d]|[.,]\\d)`).test(paper.text);
+const inWords = (paper: Paper, n: string): boolean =>
+  new RegExp(`(?<![\\d.,])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d]|[.,]\\d)`).test(paper.text);
 const EQUAL =
     /(?<!\b(?:twice|half|times|nearly|almost|third|quarter)\s)\b(?:as (?:well|good|bad|much|many|often|fast|long|high|low|strong|far)\b(?=.*\bas\b)|the same|the same amount|(?:in )?equal (?:numbers?|shares?|parts?|measure)|equally|evenly|level with|match(?:ed|es)|no different|unchanged|stay(?:ed|s) the same|closed the gap)\b/gi,
   SAMES =
     /\b(?:as (?:well|good|much|many|often) as|same|equal(?:ly)?|even(?:ly)?|level|match(?:ed|es)?|close(?:ly)? to|within|no different|no (?:real |clear |significant )?difference|nothing (?:in it|between)|unchanged|little change|closed)\b/i;
-const OVER = /\b(?:over|above|past|pass(?:ed|es)?|exceed(?:ed|s)?|clear(?:ed|s)?|topped|broke(?= (?:the|its|their|our))|went (?:over|past)|goes over)\b/i,
+const OVER =
+    /\b(?:over|above|past|pass(?:ed|es)?|exceed(?:ed|s)?|clear(?:ed|s)?|topped|broke(?= (?:the|its|their|our))|went (?:over|past)|goes over)\b/i,
   UNDER =
     /\b(?:under|below|before(?= (?:(?:the|its|our|their) )?(?:[\w']+ ){0,2}(?:limit|target|threshold|stress|guideline|standard|cut-?off|line)\b)|short of|miss(?:ed|es)?|within|inside|stay(?:ed|s) (?:under|below|within))\b/i,
   MEETS = /\b(?:met|meets?|beat|beats|reach(?:ed|es)?|hit|hits|brought|brings?|kept to)\b/i;
@@ -329,7 +342,9 @@ function goodSide(p: Copied, f: Field, paper?: Paper): 1 | -1 | 0 {
             (!!w.unit && !!f.unit && Math.abs(Math.abs(w.v) * (unitFactor(w.unit, f.unit) ?? 1) - Math.abs(l.v)) < 1e-9),
         ),
     ),
-    up = at.some((x) => /\b(?:at least|minimum|or more|no less than|not less than|or above|or over|needs? to (?:be|stay) (?:over|above)|pass mark)\b/i.test(x)),
+    up = at.some((x) =>
+      /\b(?:at least|minimum|or more|no less than|not less than|or above|or over|needs? to (?:be|stay) (?:over|above)|pass mark)\b/i.test(x),
+    ),
     down = at.some((x) =>
       /\b(?:at most|maximum|no more than|not more than|or less|or below|or under|up to|within|legal limit|safe limit|upper limit|cap|should stay (?:under|below))\b/i.test(
         x,
@@ -370,7 +385,9 @@ function ofLimit(p: Copied, f: Field, c: Clause, s: string, paper?: Paper): bool
     /\b(?:up to|down to|until|till|through|from)\s+$/i.test(c.s.slice(0, c.ents.find((e) => e.of === "pt")?.at ?? 0)) && pts?.length === 1
       ? /\bfrom\s+$/i.test(c.s.slice(0, c.ents.find((e) => e.of === "pt")!.at))
         ? f.pts.map((_, j) => j).filter((j) => j >= pts[0]!)
-        : f.pts.map((_, j) => j).filter((j) => (/\b(?:until|till)\s+$/i.test(c.s.slice(0, c.ents.find((e) => e.of === "pt")!.at)) ? j < pts[0]! : j <= pts[0]!))
+        : f.pts
+            .map((_, j) => j)
+            .filter((j) => (/\b(?:until|till)\s+$/i.test(c.s.slice(0, c.ents.find((e) => e.of === "pt")!.at)) ? j < pts[0]! : j <= pts[0]!))
       : pts;
   const is = rows
     .map((i) => {
@@ -407,7 +424,8 @@ function fromTo(t: string): { at: number; end: number; up: boolean } | null {
   const year = (x: number) => x >= 1500 && x <= 2100 && Number.isInteger(x);
   return a === b || (year(a) && year(b)) ? null : { at: m.index, end: m.index + m[0].length, up: b > a };
 }
-const RISES = /^(?:rose|rise|rises|grew|grows?|climb(?:ed|s)|jump(?:ed|s)|increased?|increases|gained|gains|lifted|lifts|raised|raises|boosted|boosts|up)$/i,
+const RISES =
+    /^(?:rose|rise|rises|grew|grows?|climb(?:ed|s)|jump(?:ed|s)|increased?|increases|gained|gains|lifted|lifts|raised|raises|boosted|boosts|up)$/i,
   FALLS =
     /^(?:fell|falls?|dropp?(?:ed|s)?|decreased?|decreases|declined|declines|lost|loses|lowered|lowers|reduced|reduces|cut|cuts|shrank|shrinks|slipped|slips|down)$/i;
 
@@ -464,7 +482,9 @@ function rowsIn(f: Field, m: Masked, t: string): number[] {
   if (hit.length === 1) return hit;
   const told = names.flatMap((q, i) => {
     const mine = q.filter((x) => (x.n === undefined || x.w.length > 2) && !names.some((o, k) => k !== i && o.some((y) => is(x, y)))),
-      at = mine.map((x) => w.findIndex((y) => (x.n !== undefined ? y.n === x.n : y.w === x.w || (same(y, x) && x.w.length > 4)))).filter((k) => k >= 0);
+      at = mine
+        .map((x) => w.findIndex((y) => (x.n !== undefined ? y.n === x.n : y.w === x.w || (same(y, x) && x.w.length > 4))))
+        .filter((k) => k >= 0);
     return at.length ? [{ i, at: Math.min(...at) }] : [];
   });
   return told.length === f.rows.length && f.rows.length > 2 ? [] : told.sort((a, b) => a.at - b.at).map((x) => x.i);
@@ -524,7 +544,12 @@ function furthest(p: Copied, f: Field, i: number, j: number | undefined, word: s
     }
   }
   const flat = f.V.flat().filter(num);
-  if (flat.length && flat.every((v) => v <= 0) && /^(?:most|least|biggest|smallest|largest)$/i.test(word) && !(f.shape === "pairs" || f.shape === "lines")) {
+  if (
+    flat.length &&
+    flat.every((v) => v <= 0) &&
+    /^(?:most|least|biggest|smallest|largest)$/i.test(word) &&
+    !(f.shape === "pairs" || f.shape === "lines")
+  ) {
     const k = /^(?:least|smallest)$/i.test(word) ? -1 : 1;
     return flat.every((x) => k * (Math.abs(V[i]![0] ?? 0) - Math.abs(x)) >= -1e-9);
   }
@@ -745,7 +770,10 @@ function readings(p: Copied, f: Field, m: Masked, all: Clause[], t: string): Map
       );
   }
   // Words of change, over steps in order.
-  const raw = V.length === 1 ? m.ents.filter((e) => e.of === "pt").reduce((s, e) => s.slice(0, e.at) + "\u2461".repeat(e.end - e.at) + s.slice(e.end), t) : m.s,
+  const raw =
+      V.length === 1
+        ? m.ents.filter((e) => e.of === "pt").reduce((s, e) => s.slice(0, e.at) + "\u2461".repeat(e.end - e.at) + s.slice(e.end), t)
+        : m.s,
     seen = dirs(f, raw),
     more = claimWords(t)
       .filter((u) => !seen.some((d) => u.at < d.end && u.at + u.word.length > d.at) && !wayOf(f, u.word) && orient(f, u.word))
@@ -842,7 +870,16 @@ function readings(p: Copied, f: Field, m: Masked, all: Clause[], t: string): Map
         if (x !== null) out.set(key(d), x);
       });
   }
-  if ((f.shape === "pairs" || f.shape === "lines") && whole && D.length === 1 && D[0]!.verb && !rows.length && !NOTS.test(t) && !bare && V.length > 1) {
+  if (
+    (f.shape === "pairs" || f.shape === "lines") &&
+    whole &&
+    D.length === 1 &&
+    D[0]!.verb &&
+    !rows.length &&
+    !NOTS.test(t) &&
+    !bare &&
+    V.length > 1
+  ) {
     const d = D[0]!,
       ok = V.map((r) => {
         const a = first(r),
@@ -915,7 +952,9 @@ export function unproved(p: Copied, title: string, paper?: Paper, others: string
     all = clausesOf(m),
     out: Doubted[] = [],
     add = (said: string, against: boolean, kind: Doubted["kind"]) => {
-      /* The names are covered over while the words are read. What is told has them back. */ const k = /[\u2460\u2461]/.test(said) ? m.s.indexOf(said) : -1,
+      /* The names are covered over while the words are read. What is told has them back. */ const k = /[\u2460\u2461]/.test(said)
+          ? m.s.indexOf(said)
+          : -1,
         word = k < 0 ? said : t.slice(k, k + said.length);
       if (!out.some((d) => d.word === word)) out.push({ word, against, kind });
     };
@@ -1009,10 +1048,15 @@ export function unproved(p: Copied, title: string, paper?: Paper, others: string
       }
     if (!k && !out.length) add(c.s.trim(), true, "way");
   }
-  const own = readings(p, f, m, all, t),
-    claims = claimWords(t);
+  // "Fell at both desks": each of the two was asked, and that settles the word whatever the other rows did.
+  const claims = claimWords(t);
+  for (const c of all)
+    if (eachBorne(f, m, c))
+      for (const d of dirs(f, c.s))
+        for (const u of claims) if (u.at >= c.at && u.at < c.at + d.end && u.at + u.word.length > c.at + d.at) sure.add(u.at);
+  const own = readings(p, f, m, all, t);
   for (const [at, ok] of own) {
-    if (ok) sure.add(at);
+    if (ok || sure.has(at)) sure.add(at);
     else add(/^[A-Za-z]+/.exec(t.slice(at))?.[0] ?? t, true, "way");
   }
   const strong = SURE.exec(t);
@@ -1059,7 +1103,9 @@ export function unproved(p: Copied, title: string, paper?: Paper, others: string
   if (R)
     for (const x of t.matchAll(EQUAL)) {
       const run =
-        f.shape === "lines" ? (rowsIn(f, m, t).length ? rowsIn(f, m, t) : f.V.map((_, i) => i)).map((i) => f.V[i]!.filter((q): q is number => q !== null)) : [];
+        f.shape === "lines"
+          ? (rowsIn(f, m, t).length ? rowsIn(f, m, t) : f.V.map((_, i) => i)).map((i) => f.V[i]!.filter((q): q is number => q !== null))
+          : [];
       if (run.length && /\b(?:by )?the same (?:amount|number|size|step)/i.test(t)) {
         if (
           run.some((q) => {
@@ -1170,11 +1216,14 @@ export function unproved(p: Copied, title: string, paper?: Paper, others: string
     );
   }
   const gaps =
-    (claims.some((u) => /(?:er|more|less|fewer)$/i.test(u.word)) || /\d\S*\s+(?:[a-z%\u00b0]+\s+){0,2}(?:up|down|above|below|ahead|behind|apart)\b/i.test(t)) &&
+    (claims.some((u) => /(?:er|more|less|fewer)$/i.test(u.word)) ||
+      /\d\S*\s+(?:[a-z%\u00b0]+\s+){0,2}(?:up|down|above|below|ahead|behind|apart)\b/i.test(t)) &&
     f.V.length <= 12
       ? f.V.flatMap((a, i) => [
           ...f.V.slice(i + 1).flatMap((b) => a.map((x, k) => (x !== null && b[k] !== null && b[k] !== undefined ? Math.abs(x - b[k]!) : -1))),
-          ...(a.length > 1 && a.length < 7 ? a.flatMap((x, k) => a.slice(k + 1).flatMap((y) => (x !== null && y !== null ? [Math.abs(y - x)] : []))) : []),
+          ...(a.length > 1 && a.length < 7
+            ? a.flatMap((x, k) => a.slice(k + 1).flatMap((y) => (x !== null && y !== null ? [Math.abs(y - x)] : [])))
+            : []),
         ]).filter((x) => x > 0)
       : [];
   const K = reckoner(p, onIt(p), /\b(?:together|combined|in all|in total)\b/i.test(t));
@@ -1186,7 +1235,8 @@ export function unproved(p: Copied, title: string, paper?: Paper, others: string
       (w.v >= 1400 && w.v <= 2100 && !w.unit) ||
       SETTING.test(after) ||
       along(p, w, after) ||
-      (/^\s*(?:of|out of|in)\s+(?:the\s+)?\d/i.test(after) && new RegExp(`^\\s*(?:of|out of|in)\\s+(?:the\\s+)?${p.rows.length}\\b`, "i").test(after)) ||
+      (/^\s*(?:of|out of|in)\s+(?:the\s+)?\d/i.test(after) &&
+        new RegExp(`^\\s*(?:of|out of|in)\\s+(?:the\\s+)?${p.rows.length}\\b`, "i").test(after)) ||
       (/\b(?:of|out of)\s+(?:the\s+)?$/i.test(t.slice(0, w.at)) && w.v === p.rows.length) ||
       p.across.some((a) => written(a.name).some((q) => Math.round(q.v) === w.v)) ||
       gaps.some((g) => Math.abs(g - w.v) <= 0.5 * 10 ** -(w.text.split(".")[1]?.replace(/\D/g, "").length ?? 0) + 1e-9) ||
@@ -1249,9 +1299,9 @@ export function wholeBorne(p: Copied, title: string, paper: Paper | undefined, o
   if (!q.length || p.kind === "dates") return null;
   // "Every student", over rows that are two averages: nothing drawn is a student.
   const head = (n: string) => n.split(/\s+/).at(-1) ?? "",
-    kind = wordsOf([head(p.rowIs), head(p.rowsAre), head(p.acrossName ?? ""), ...p.rows.map((r) => r.name), ...p.across.map((a) => a.name)].join(" ")).filter(
-      (w) => !w.small && w.n === undefined,
-    ),
+    kind = wordsOf(
+      [head(p.rowIs), head(p.rowsAre), head(p.acrossName ?? ""), ...p.rows.map((r) => r.name), ...p.across.map((a) => a.name)].join(" "),
+    ).filter((w) => !w.small && w.n === undefined),
     noun = (x: RegExpMatchArray) => {
       const rest = wordsOf(t.slice(x.index! + x[0].length).split(/[,.;:]/)[0]!),
         from = rest.findIndex((w) => !w.small && w.n === undefined && w.w !== "one"),
@@ -1299,7 +1349,12 @@ export function noteUnproved(p: Copied, text: string, paper: Paper, on: On): str
     if (TOPS.test(u.word) && !neg && !some(t, f.V.length)) {
       const ok =
         furthest(p, f, i, on.j, u.word, t.slice(u.at + u.word.length)) ??
-        ((f.shape === "lines" && way && on.j !== undefined && v !== null && v !== undefined && f.V[i]!.every((x) => x === null || way * (v - x) >= -1e-9)) ||
+        ((f.shape === "lines" &&
+          way &&
+          on.j !== undefined &&
+          v !== null &&
+          v !== undefined &&
+          f.V[i]!.every((x) => x === null || way * (v - x) >= -1e-9)) ||
           null);
       if (ok) continue;
       if (ok === false) return u.word;
@@ -1311,7 +1366,9 @@ export function noteUnproved(p: Copied, text: string, paper: Paper, on: On): str
     const lvl = (SIDE.get(u.word.toLowerCase()) ?? []).find(([a]) => a === "level"),
       d =
         dirs(f, m.s).find((x) => u.at < x.end && u.at + u.word.length > x.at) ??
-        (lvl && !TOPS.test(u.word) && !/^(?:more|less|fewer|higher|lower|bigger|smaller|larger|greater)$/i.test(u.word) ? { way: lvl[1] } : undefined),
+        (lvl && !TOPS.test(u.word) && !/^(?:more|less|fewer|higher|lower|bigger|smaller|larger|greater)$/i.test(u.word)
+          ? { way: lvl[1] }
+          : undefined),
       before =
         f.shape === "lines" && on.j
           ? f.V[i]!.slice(0, on.j).filter((x): x is number => x !== null)
@@ -1319,7 +1376,8 @@ export function noteUnproved(p: Copied, text: string, paper: Paper, on: On): str
             ? f.V[i]!.slice(0, 1).filter((x): x is number => x !== null)
             : [],
       now = f.shape === "pairs" ? f.V[i]![1] : v;
-    if (d && !neg && before.length && now !== null && now !== undefined && (d.way * (now - before.at(-1)!) > 0 || d.way * (now - before[0]!) > 0)) continue;
+    if (d && !neg && before.length && now !== null && now !== undefined && (d.way * (now - before.at(-1)!) > 0 || d.way * (now - before[0]!) > 0))
+      continue;
     if (byRows(p, t, u, on)) continue;
     if (bySource(whole, { word: u.word, at: whole.length - t.length + u.at }, paper, f, odd) > 0) continue;
     return u.word;
@@ -1335,7 +1393,8 @@ export function noteUnproved(p: Copied, text: string, paper: Paper, on: On): str
     if (
       !R.lines.some(
         (l) =>
-          (nil ? l.nil : fam?.[1].test(l.text) && !HEDGED.test(l.text)) && mine.filter((w) => l.words.some((q) => is(w, q))).length >= Math.min(2, mine.length),
+          (nil ? l.nil : fam?.[1].test(l.text) && !HEDGED.test(l.text)) &&
+          mine.filter((w) => l.words.some((q) => is(w, q))).length >= Math.min(2, mine.length),
       )
     )
       return c[0];

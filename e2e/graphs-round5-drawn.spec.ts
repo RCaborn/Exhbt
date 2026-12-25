@@ -105,7 +105,11 @@ test("what the drawing shows for each kind of row", async () => {
       !wrong.length,
       `${wrong.length}: ${wrong.slice(0, 6).join("\n     ")}`,
     );
-    is("the note and every name picked out are on the page, under it or one press away", !lost.length, `${lost.length}: ${lost.slice(0, 6).join("\n     ")}`);
+    is(
+      "the note and every name picked out are on the page, under it or one press away",
+      !lost.length,
+      `${lost.length}: ${lost.slice(0, 6).join("\n     ")}`,
+    );
     is("no line under a graph names a colour", !colour.length, colour.slice(0, 4).join("\n     "));
   }
 
@@ -242,7 +246,8 @@ test("what the drawing shows for each kind of row", async () => {
             .filter((q) => /gx-lead/.test(q.cls))
             .some((q) =>
               q.at.some(
-                ([p, r, s, t1]) => (Math.hypot(p - x, r - y) < 16 && off(whole, s, t1) < 16) || (Math.hypot(s - x, t1 - y) < 16 && off(whole, p, r) < 16),
+                ([p, r, s, t1]) =>
+                  (Math.hypot(p - x, r - y) < 16 && off(whole, s, t1) < 16) || (Math.hypot(s - x, t1 - y) < 16 && off(whole, p, r) < 16),
               ),
             );
           const near = rowsForm
@@ -273,7 +278,10 @@ test("what the drawing shows for each kind of row", async () => {
           L = at(G[id]!, w),
           T = words(L),
           big = large(T).map(digits),
-          marks = L.hits.x.map((_, i) => ({ t: flat([L.hits.read(i).title, ...L.hits.read(i).rows.map((r) => r.text)].join(", ")), sh: L.hits.shade[i] }));
+          marks = L.hits.x.map((_, i) => ({
+            t: flat([L.hits.read(i).title, ...L.hits.read(i).rows.map((r) => r.text)].join(", ")),
+            sh: L.hits.shade[i],
+          }));
         for (const v of vals) if (!big.includes(digits(v))) bad.push(`${id} at ${w}: ${v} isn't large (${big.join(", ")})`);
         if (vals[0] === vals[1] && big.filter((t) => t === digits(vals[0]!)).length < 2) bad.push(`${id} at ${w}: ${vals[0]} is large only once`);
         for (const n of a.strong) {
@@ -292,7 +300,11 @@ test("what the drawing shows for each kind of row", async () => {
     const d = at(G.d02!, 720),
       n = large(words(d));
     if (n.length < 2) bad.push(`d02: two averages large, not ${n.join(", ")}`);
-    is("2. two strong rows are both dark, two strong lines have a shade each, and both values are large", !bad.length, bad.slice(0, 6).join("\n     "));
+    is(
+      "2. two strong rows are both dark, two strong lines have a shade each, and both values are large",
+      !bad.length,
+      bad.slice(0, 6).join("\n     "),
+    );
   }
 
   /* 3. A limit on the scale along the bottom is an upright line at its own step, with its name at its head. */
@@ -499,7 +511,8 @@ test("what the drawing shows for each kind of row", async () => {
         bad.push(`s16 at ${w}: the scale runs to ${Math.max(...ticks1)}%: ${L.said.join(". ")}`);
       const each = at(G.s17!, w),
         open = (each.svg.match(/<circle class="gx-open"/g) ?? []).length;
-      if (each.hits.x.length !== 3 || open !== 0) bad.push(`s17 at ${w}: ${each.hits.x.length} dots, ${open} of them open, for 12, 12 and 11 testers`);
+      if (each.hits.x.length !== 3 || open !== 0)
+        bad.push(`s17 at ${w}: ${each.hits.x.length} dots, ${open} of them open, for 12, 12 and 11 testers`);
       const t17 = acrossPage(words(each));
       if (!/\b9 of 12\b/.test(t17) || !/\b3 of 12\b/.test(t17) || !/\b6 of 11\b/.test(t17)) bad.push(`s17 at ${w}: ${t17}`);
     }
@@ -531,7 +544,8 @@ test("what the drawing shows for each kind of row", async () => {
   /* 10. Titles break well. */
   {
     const bad: string[] = [],
-      head = (title: string) => /<h3[^>]*>([\s\S]*?)<\/h3>/.exec(figure({ ...G.s06!, recipe: { ...G.s06!.recipe, title } }, [340], { id: "t" }).html)![1]!;
+      head = (title: string) =>
+        /<h3[^>]*>([\s\S]*?)<\/h3>/.exec(figure({ ...G.s06!, recipe: { ...G.s06!.recipe, title } }, [340], { id: "t" }).html)![1]!;
     for (const [t, whole] of [
       ["Setting glue for a 28-day test cost 3 days", ["28-day", "3 days"]],
       ["Loaves kept for 4 days lost 11 g of water each", ["4 days", "11 g"]],
@@ -551,7 +565,8 @@ test("what the drawing shows for each kind of row", async () => {
       const last = /([ \u00a0])(\S+)$/.exec(text)!;
       if (last[2]!.length <= 6 && last[1] !== "\u00a0") bad.push(`"${last[2]}" can stand alone at the end of "${text}"`);
     }
-    if (!/\.gx-keep\{[^}]*white-space:nowrap/.test(GRAPH_CSS.replace(/\s*([{}:;,])\s*/g, "$1"))) bad.push("the stylesheet doesn't keep a hyphened word whole");
+    if (!/\.gx-keep\{[^}]*white-space:nowrap/.test(GRAPH_CSS.replace(/\s*([{}:;,])\s*/g, "$1")))
+      bad.push("the stylesheet doesn't keep a hyphened word whole");
     is("10. a title never breaks inside a number and its unit, and no short word stands alone on its last line", !bad.length, bad.join("\n     "));
   }
 
@@ -761,7 +776,10 @@ test("what the drawing shows for each kind of row", async () => {
               own = all.find((a) => a.v === digits(t.t));
             if (!own) continue;
             near++;
-            if (own.d > all[0]!.d + 0.5 && !joined.some((q) => Math.min(Math.hypot(q[0] - own.x, q[1] - own.y), Math.hypot(q[2] - own.x, q[3] - own.y)) < 14))
+            if (
+              own.d > all[0]!.d + 0.5 &&
+              !joined.some((q) => Math.min(Math.hypot(q[0] - own.x, q[1] - own.y), Math.hypot(q[2] - own.x, q[3] - own.y)) < 14)
+            )
               stray.push(`${tag}: ${t.t} stands by ${all[0]!.v}, ${Math.round(all[0]!.d)} off, and its own mark is ${Math.round(own.d)} off`);
           }
           if (
@@ -796,7 +814,11 @@ test("what the drawing shows for each kind of row", async () => {
             nameless.push(`stretches ${s} at ${w}: ${r.names[id] ?? id}, ${f.text}`);
         }
       }
-    is("every level line has its number and the name of its stretch", !nameless.length, `${nameless.length}: ${nameless.slice(0, 6).join("\n     ")}`);
+    is(
+      "every level line has its number and the name of its stretch",
+      !nameless.length,
+      `${nameless.length}: ${nameless.slice(0, 6).join("\n     ")}`,
+    );
   }
 
   /* Long files: a scale turned over in every form, dates that say their year, a window that hides nothing, and marks that stay fine. */
@@ -823,7 +845,10 @@ test("what the drawing shows for each kind of row", async () => {
             ticks = row
               .filter(
                 (q) =>
-                  q.x + q.w < 56 && row.filter((k) => Math.abs(k.y - q.y) < 3).length < 2 && /^[\u2212\d.,]+$/.test(q.t) && (!z || q.y > z.strip.y + z.strip.h),
+                  q.x + q.w < 56 &&
+                  row.filter((k) => Math.abs(k.y - q.y) < 3).length < 2 &&
+                  /^[\u2212\d.,]+$/.test(q.t) &&
+                  (!z || q.y > z.strip.y + z.strip.h),
               )
               .sort((a, b) => a.y - b.y)
               .map((q) => Number(q.t.replace("\u2212", "-").replace(/,/g, "")));
@@ -942,13 +967,16 @@ test("what the drawing shows for each kind of row", async () => {
           of = (n: number) => [...L.hits.x.keys()].filter((i) => (i < 40 ? 0 : 1) === n).map((i) => L.hits.y[i]!);
         if (leads(L).length) loose.push(`${w} in ${name}: a line joins it to a reading`);
         if (!b) loose.push(`${w} in ${name}: not on the picture`);
-        else if (b.y + b.h < Math.min(...of(0)) || b.y > Math.max(...of(1))) loose.push(`${w} in ${name}: at ${Math.round(b.y)}, outside the two rows`);
+        else if (b.y + b.h < Math.min(...of(0)) || b.y > Math.max(...of(1)))
+          loose.push(`${w} in ${name}: at ${Math.round(b.y)}, outside the two rows`);
       });
     is("the words for a gap between two averages stand between them, joined to no one reading", !loose.length, loose.slice(0, 5).join("\n     "));
     // Two lines through time. A gap between them is joined after the change; a change along one of them at that line's end.
     const T1 = ["Lanes later", "Lanes now"],
       Q = each(16, (i) => new Date(Date.UTC(2019, i * 3, 1)).toISOString().slice(0, 10)),
-      c = Q.flatMap((t, i) => each(12, (j) => ({ t, g: T1[j % 2]!, v: 61 + (j % 2 ? -5 : 0) + (i > 7 && j % 2 ? 2 : 0) + Math.sin(i) * 3 + q.bell() * 6 }))),
+      c = Q.flatMap((t, i) =>
+        each(12, (j) => ({ t, g: T1[j % 2]!, v: 61 + (j % 2 ? -5 : 0) + (i > 7 && j % 2 ? 2 : 0) + Math.sin(i) * 3 + q.bell() * 6 })),
+      ),
       B = rows(
         num(
           "Rides",
@@ -1055,7 +1083,14 @@ test("what the drawing shows for each kind of row", async () => {
           guide: { kind: "level", at: "S1", axis: "x", name: "Weir" },
           names: { Speed: "Speed of the water, m/s", Distance: "Distance downstream, m", row: "reading" },
           facts: [
-            gap("F1", ["Speed", "Distance"], v(160) - v(140), `${(v(160) - v(140)).toFixed(2)} m/s`, undefined, "Distance >= 140 and Distance <= 160"),
+            gap(
+              "F1",
+              ["Speed", "Distance"],
+              v(160) - v(140),
+              `${(v(160) - v(140)).toFixed(2)} m/s`,
+              undefined,
+              "Distance >= 140 and Distance <= 160",
+            ),
             fact(C, "F2", "mean", "Speed", "Distance = 140", { dp: 2, extra: ["Distance"] }),
             fact(C, "F3", "mean", "Speed", "Distance = 160", { dp: 2, extra: ["Distance"] }),
           ],
@@ -1076,9 +1111,14 @@ test("what the drawing shows for each kind of row", async () => {
         }
         if (!bars.length) over.push(`${w} in ${name}: no upright line`);
         for (const a of leads(L))
-          if (bars.some((c) => Math.min(a[0], a[2]) < c[0] - 0.6 && Math.max(a[0], a[2]) > c[0] + 0.6)) over.push(`${w} in ${name}: its line crosses the weir`);
+          if (bars.some((c) => Math.min(a[0], a[2]) < c[0] - 0.6 && Math.max(a[0], a[2]) > c[0] + 0.6))
+            over.push(`${w} in ${name}: its line crosses the weir`);
       });
-    is("the words for a jump never reach across the upright line that stands in it", !over.length, `${over.length}: ${over.slice(0, 5).join("\n     ")}`);
+    is(
+      "the words for a jump never reach across the upright line that stands in it",
+      !over.length,
+      `${over.length}: ${over.slice(0, 5).join("\n     ")}`,
+    );
     // Whole numbers lie in rows. Between two rows there is room for the number of an average, so it stands on its own line, joined by nothing.
     const kept: string[] = [];
     let onLine = 0,
@@ -1089,7 +1129,9 @@ test("what the drawing shows for each kind of row", async () => {
         days = km.map((x) => Math.max(1, Math.min(6, Math.round(1.7 + x * 0.13 + r.bell() * 0.9)))),
         P = rows(num("Days", days, 0), num("Miles", km, 1)),
         cut = [0, 6, 12, 19],
-        F = [0, 1, 2].map((j) => fact(P, `F${j + 1}`, "mean", "Days", `Miles >= ${cut[j]} and Miles <= ${j < 2 ? cut[j + 1]! - 0.1 : cut[3]}`, { dp: 2 }));
+        F = [0, 1, 2].map((j) =>
+          fact(P, `F${j + 1}`, "mean", "Days", `Miles >= ${cut[j]} and Miles <= ${j < 2 ? cut[j + 1]! - 0.1 : cut[3]}`, { dp: 2 }),
+        );
       const g: Checked = {
         data: P,
         recipe: recipe({
@@ -1196,7 +1238,9 @@ test("what the drawing shows for each kind of row", async () => {
       !plain.includes("data-live") &&
         live.includes('id="g" data-live>') &&
         live.replace(" data-live", "") === plain &&
-        /@container \(max-width:479px\)\{\[data-live\][^{}]*\{display:none\}\[data-live\][^{}]*\[data-size=phone\][^{}]*\{display:block\}\}/.test(css) &&
+        /@container \(max-width:479px\)\{\[data-live\][^{}]*\{display:none\}\[data-live\][^{}]*\[data-size=phone\][^{}]*\{display:block\}\}/.test(
+          css,
+        ) &&
         !/\[data-live\][^{}]*\{[^{}]*width/.test(css.replaceAll(":not([data-live])", "")),
       sizes,
     );
@@ -1220,6 +1264,10 @@ test("what the drawing shows for each kind of row", async () => {
           far = Math.max(far, d);
           if (d > 70) bad.push(`${id} at ${w} in ${name}: the note is ${Math.round(d)} from its point`);
         });
-    is(`in every theme the note stands beside its own point (never more than ${Math.round(far)} px off)`, !bad.length, bad.slice(0, 6).join("\n     "));
+    is(
+      `in every theme the note stands beside its own point (never more than ${Math.round(far)} px off)`,
+      !bad.length,
+      bad.slice(0, 6).join("\n     "),
+    );
   }
 });

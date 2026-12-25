@@ -6,7 +6,7 @@ import { footAxis, heart, order, tickSize } from "./plane";
 import { dateTicks, endTicks, logTicks, mean, median, nice, ownEnds, scale, ticks, undated, startsAt } from "./scale";
 import { LEAD, type Graph, type Line, type Note, type Scene, type Shade } from "./scene";
 import type { Both } from "./tells";
-import { cell, dateShow, lettered, lineIs, number, own as ownName, reads, twoTimes, unit, wrap } from "./text";
+import { cell, dateShow, howOf, lettered, lineIs, number, own as ownName, reads, twoTimes, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const places2 = (t: string) => /\.(\d+)/.exec(t)?.[1].length ?? 0;
@@ -79,7 +79,9 @@ export function strips(s: Scene, g: Graph) {
     if (leads) return part && of1(i) === group ? !!picked![i] && (!leads.length || leads.includes(group!)) : leads.includes(of1(i));
     if (alike) return pair.includes(of1(i));
     if (picked) return !!picked[i];
-    return !!by && !dated && !tail && (group !== null ? of1(i) === group : (!!diff || (r.form === "nothing" && by.levels!.length < 3)) && of1(i) === last);
+    return (
+      !!by && !dated && !tail && (group !== null ? of1(i) === group : (!!diff || (r.form === "nothing" && by.levels!.length < 3)) && of1(i) === last)
+    );
   };
   const cut95 = tail && !picked ? [...vs].sort((a, b) => a - b)[Math.floor(vs.length * 0.95)] : Infinity;
   const hot = (i: number) => strong(i) || V[i]! > cut95;
@@ -101,18 +103,30 @@ export function strips(s: Scene, g: Graph) {
   const rowOf = (k: number | null | undefined) => (k === null || k === undefined ? -1 : sets.findIndex((q) => q.k === k));
   // A count is worth its ink only when the marks are too many to count at a glance.
   const own = sets.map((q) => g.every(vn, by?.levels ? q.k : null));
-  for (const [k, q] of sets.entries()) q.count = own[k]!.length > 12 || new Set(own.map((o) => o.length)).size > 1 ? number(own[k]!.length) : "";
+  for (const [k, q] of sets.entries()) q.count = own.some((o) => o.length > 12) ? number(own[k]!.length) : "";
   if (fold) for (const [k, q] of sets.entries()) if (fold.things[Math.floor(k / m2)]!.includes(`(${q.count})`)) q.count = "";
   const shown = new Map(sets.map((q, k) => [q, fold ? cap(fold.parts[k % m2]!) : g.called(q.name)])),
     bolder = (q: Row): "b" | "r" => (fold ? "r" : sets.length < 3 || !leads?.length || leads.includes(q.k) ? "b" : "r");
+  // The first count says what is counted: "31 dots", and 30 under it.
   const countW = Math.max(...sets.map((q) => s.m(q.count, z, "r"))),
-    nameW1 =
-      Math.min(170, Math.max(...sets.map((q) => s.m(shown.get(q)!, s.tag, bolder(q))), ...(fold?.things ?? []).map((t) => s.m(t, s.tag, "b") - countW))) +
-      countW +
-      26;
+    wordy = says && !dated && !tail && sets.length > 1 && !!sets[0]?.count;
+  if (wordy) sets[0]!.count += " dots";
+  const nameW1 =
+    Math.min(
+      170,
+      Math.max(
+        ...sets.map((q) => s.m(shown.get(q)!, s.tag, bolder(q)) + (wordy && q === sets[0] ? s.m(q.count, z, "r") - countW : 0)),
+        ...(fold?.things ?? []).map((t) => s.m(t, s.tag, "b") - countW),
+      ),
+    ) +
+    countW +
+    26;
   // On a phone's page a name stands over its row. A tile that is wider than it is tall has no height to spare for that, so there it stands beside.
-  const side = sets.length > 1 && s.words && (!s.phone || (tile && s.tall! < s.w * 0.75 && nameW1 < s.w * 0.42)),
-    nameW = side ? nameW1 : 0;
+  const side =
+      sets.length > 1 &&
+      s.words &&
+      (!s.phone || (!tile && !fold && nameW1 < s.w * 0.2) || (tile && s.tall! < s.w * 0.75 && (nameW1 < s.w * 0.42 || s.tall! < 260))),
+    nameW = side ? Math.min(nameW1, tile ? s.w * (sets.length > 4 ? 0.47 : 0.4) : nameW1) : 0;
 
   let lo = Math.min(...vs),
     hi = Math.max(...vs);
@@ -189,7 +203,9 @@ export function strips(s: Scene, g: Graph) {
   const ends = two.length === 2 && by && two.every((f) => of(f!) >= 0) ? sets.map((_, k) => two.find((f) => of(f!) === k)) : null;
   // The middles read alike: a fact prints as the student wrote it, and the rest take the same decimals. A tick stands at the number over it, also where that is a rate over everything and not the average of the marks.
   const kind = slow ? "p95" : useMean ? "mean" : "median",
-    known = sets.map((q, k) => ends?.[k] ?? r.facts.find((q2) => q2.kind === kind && q2.cols[0] === vn && (by ? g.group(q2.where) === q.k : !q2.where)));
+    known = sets.map(
+      (q, k) => ends?.[k] ?? r.facts.find((q2) => q2.kind === kind && q2.cols[0] === vn && (by ? g.group(q2.where) === q.k : !q2.where)),
+    );
   const pooled = (k: number) => {
       const f = known[k],
         v = centre(own[k]!);
@@ -199,7 +215,9 @@ export function strips(s: Scene, g: Graph) {
     have = middles.filter((v): v is number => v !== undefined),
     told = known.map((f) => f?.text),
     whole =
-      Math.max(...have.map(Math.abs)) >= 100 ? 0 : Math.max(0, ...told.map((t) => (t ? places2(t) : 0)), told.some(Boolean) ? 0 : reads(have, vc.dp ?? 0));
+      Math.max(...have.map(Math.abs)) >= 100
+        ? 0
+        : Math.max(0, ...told.map((t) => (t ? places2(t) : 0)), told.some(Boolean) ? 0 : reads(have, vc.dp ?? 0));
   // Beside two rows or more the scale names the unit once.
   const bare = sets.length > 1 && lettered(vc.unit) ? new RegExp(`\\s?${vc.unit!.replace(/[^\w]/g, "\\$&")}$`) : /$^/;
   const printed = middles.map((v, k) =>
@@ -225,8 +243,13 @@ export function strips(s: Scene, g: Graph) {
         own1 = Math.max(places2(printed[k]!), places2(printed[k - 1]!)),
         told1 = changeSaid([g.words(r.title), g.words(r.note), r.tested ?? "", ...r.stated.map((q) => q.quote)].join(". "), Math.abs(raw), own1);
       if (told1 === null) return "";
-      const dp = told1 ?? own1,
+      /* "21.8, 23.5, +1.8" looks like a sum gone wrong, so those two averages are printed a place finer: 21.75 and 23.50. */ const apart1 =
+          told1 === null || told1 === undefined || told1 === own1
+            ? Math.abs(near1(raw, own1) - (near1(middles[k]!, own1) - near1(middles[k - 1]!, own1))) > 1e-6
+            : false,
+        dp = told1 ?? own1,
         v = near1(raw, dp);
+      if (apart1 && v) for (const j of [k - 1, k]) printed[j] = unit(number(middles[j]!, own1 + 1), vc.unit).replace(bare, "");
       return !Number.isFinite(v)
         ? ""
         : v === 0
@@ -256,13 +279,17 @@ export function strips(s: Scene, g: Graph) {
       return Math.max(0, ...n.values()) > 3;
     },
     opened = mid && !up && sets.some((_, k) => column(k)),
-    stub = opened ? 9 : 0;
+    stub = opened ? (tile ? 5 : 9) : 0;
 
   // Which row the finding's words stand by. A labelled time line has no count to print: the names are the finding.
   const note0 = tile ? null : g.note(),
     names0 = dated && s.words && !by && rows.length <= 14 && !!g.label(rows[0]),
     note: Note | null =
-      names0 && note0 && !/^\{/.test(r.note ?? "") ? (r.note ? { text: note0.text, ...(note0.chance ? { chance: note0.chance } : {}) } : null) : note0;
+      names0 && note0 && !/^\{/.test(r.note ?? "")
+        ? r.note
+          ? { text: note0.text, ...(note0.chance ? { chance: note0.chance } : {}) }
+          : null
+        : note0;
   const noted = tile ? null : g.noted(),
     about = noted ? [...new Set(noted.rows.filter((i) => rows.includes(i)).map(of1))] : [],
     all1 = (k: number, is: readonly number[]) => {
@@ -300,7 +327,8 @@ export function strips(s: Scene, g: Graph) {
 
   // Rows from the top: a name, a printed middle, then the marks.
   const line = s.words ? s.tag * LEAD : 0,
-    over = (k: number) => Math.max(line, large.has(k) ? big * LEAD : 0, k === star && said1 && s.m(said1, s.tag, "r") > (right - left) * 0.5 ? 2 * line : 0);
+    over = (k: number) =>
+      Math.max(line, large.has(k) ? big * LEAD : 0, k === star && said1 && s.m(said1, s.tag, "r") > (right - left) * 0.5 ? 2 * line : 0);
   // A short list of named moments has every name written, stepped up in lanes so none can touch.
   const lanes = names0
       ? stagger(
@@ -341,20 +369,31 @@ export function strips(s: Scene, g: Graph) {
             .at(-1)
         : undefined,
     lineSaid = lineAt === undefined ? "" : (show && r.guide!.name) || g.limit() || g.value(r.guide!.at)!.text;
-  const hung = lineAt !== undefined && (tile || s.m(lineSaid, s.tag, "r") + 10 > Math.max(lineAt, s.w - EDGE - lineAt)) ? flag(s, lineSaid, lineAt) : null;
+  const hung =
+    lineAt !== undefined && (tile || s.m(lineSaid, s.tag, "r") + 10 > Math.max(lineAt, s.w - EDGE - lineAt)) ? flag(s, lineSaid, lineAt) : null;
   const guided =
-    (tile || (!side && sets.length > 1) || (s.phone && sets.length === 1)) && s.words && r.guide?.kind === "level" ? (hung?.h ?? s.tag * LEAD) + 9 : 0;
+    (tile || (!side && sets.length > 1) || (s.phone && sets.length === 1)) && s.words && r.guide?.kind === "level"
+      ? (hung?.h ?? s.tag * LEAD) + 9
+      : 0;
   let y = head + guided + (s.words && note && !dated ? 8 : 2) + (named ? laneY(-1) + 10 : 0);
   // The change is the finding, so it is the large number: of the one pair the plan names, or of them all. It has a band of its own between the two rows it joins.
   const mainOf = moved && leads?.length ? new Set(leads.map((k) => Math.floor(rowOf(k) / 2))) : null,
     wide = (k: number) => !mainOf || mainOf.has(Math.floor(k / 2)),
     ample = sets.every((_, k) => !moves[k] || !wide(k) || !!beside(k, big, "f")),
     moveSize = (k: number) => (wide(k) && ample ? big : s.tag),
-    heads = sets.map((_, k) => (fold && s.words && k % m2 === 0 ? wrap(cap(fold.things[k / m2]!), side ? nameW - 24 : s.w - EDGE, s.tag, "b", s.m) : [])),
+    heads = sets.map((_, k) =>
+      fold && s.words && k % m2 === 0 ? wrap(cap(fold.things[k / m2]!), side ? nameW - 24 : s.w - EDGE, s.tag, "b", s.m) : [],
+    ),
     bands: number[] = sets.map(() => 0);
   const base: number[] = [],
     tops: number[] = [],
-    nameOf = sets.map((q) => (s.words && q.name ? wrap(shown.get(q)!, side ? nameW - countW - 24 : s.w - 60, s.tag, bolder(q), s.m) : [""]));
+    nameOf = sets.map((q) =>
+      s.words && q.name
+        ? tile && side
+          ? fitRows(s, shown.get(q)!, nameW - countW - 24, bolder(q), 2)
+          : wrap(shown.get(q)!, side ? nameW - countW - 24 : s.w - 60, s.tag, bolder(q), s.m)
+        : [""],
+    );
   if (tile) {
     // What a row needs over and under the line its marks lie on. A name beside them may be taller than they are.
     const nameH = (k: number) => (sets[k]!.name ? nameOf[k]!.length * line : 0),
@@ -363,7 +402,7 @@ export function strips(s: Scene, g: Graph) {
     const over2 = (k: number) => (side ? Math.max(own2(k), headH(k) + nameH(k) / 2) : headH(k) + nameH(k) + (nameH(k) ? 4 : 0) + own2(k)),
       below2 = (k: number) => (side ? Math.max(up ? rad + 2 : own2(k), nameH(k) / 2) : up ? rad + 2 : own2(k));
     const between = (k: number) => (fold && k && k % m2 === 0 ? 8 : 0),
-      foot2 = 13 + z * (1.4 + 1.24 * (dated ? 0 : wrap(g.title(vn), right, z, "r", s.m).length)),
+      foot2 = 13 + z * (1.4 + 1.24 * (dated ? 0 : wrap(g.title(vn), side ? right - left : right, z, "r", s.m).length)),
       need = () => y + sets.reduce((a, _, k) => a + over2(k) + below2(k) + between(k), 0) + foot2;
     // The dots are as large as the height lets them be, down to two thirds of their own size, and what is left over stands between the rows.
     const least = Math.max(1.9, d * 0.66);
@@ -372,6 +411,14 @@ export function strips(s: Scene, g: Graph) {
       rad = Math.max(0.6, (d - (rows.length > 700 ? 0.6 : 1)) / 2);
       bold = rad * (tail ? 1.15 : 1.12);
       piles = piled();
+      reach = reached();
+    }
+    // Thirty readings all but alike make a pile no size of dot brings down far enough. There the dots lie closer, part over part.
+    const past = need() + 4 * (sets.length - 1) - s.tall!,
+      high1 = 2 * reach.reduce((a, b) => a + b - 2 * rad - 1, 0);
+    if (past > 0 && high1 > 0) {
+      const k = Math.max(0.25, 1 - past / high1);
+      piles = piles.map((p) => p.map((v) => v * k));
       reach = reached();
     }
     const air = sets.length > 1 ? Math.max(3, Math.min(44, (s.tall! - need()) / (sets.length - 1))) : 0;
@@ -390,10 +437,27 @@ export function strips(s: Scene, g: Graph) {
         y += moveSize(k) * LEAD - (side ? 2 : 0);
       }
       const above = y;
-      y += side ? (heads[k]!.length ? heads[k]!.length - 1 + (nameOf[k]!.length - 1) / 2 : 0) * line : heads[k]!.length * line + (heads[k]!.length ? 1 : 0);
+      y += side
+        ? (heads[k]!.length ? heads[k]!.length - 1 + (nameOf[k]!.length - 1) / 2 : 0) * line
+        : heads[k]!.length * line + (heads[k]!.length ? 1 : 0);
       const top = side ? above : y;
-      y += !side && q.name ? line * nameOf[k]!.length + 4 : 0;
-      y += mid && s.words ? over(k) + 9 + stub : up ? 4 : 0;
+      // On a phone a name shares its line with the number over the marks, where the two stand clear of each other.
+      const wide1 = large.has(k) ? s.m(printed[k]!, big, "f") : s.m(printed[k] || "", s.tag, "b"),
+        /* Words about the gap between two rows stand in that gap, so it is left open for them. */ gapSaid =
+          !!note && star < 0 && !moved && !(noted && about.length),
+        tuck =
+          !gapSaid &&
+          !side &&
+          !!q.name &&
+          nameOf[k]!.length === 1 &&
+          mid &&
+          !!printed[k] &&
+          k !== star &&
+          k !== lane &&
+          middles[k] !== undefined &&
+          s.m(nameOf[k]![0]!, s.tag, bolder(q)) + (q.count ? 7 + s.m(q.count, z, "r") : 0) + 34 < x(middles[k]!) - wide1 / 2;
+      y += !side && q.name && !tuck ? line * nameOf[k]!.length + 4 : 0;
+      y += mid && s.words ? over(k) + (tuck ? 4 : 0) + 9 + stub : up ? 4 : 0;
       base.push(y + reach[k]!);
       tops.push(top);
       y += reach[k]! + (up ? rad + 2 : reach[k]!) + stub + (sets.length > 1 ? (up || mid ? 14 : 18) : 0) + (k === lane ? s.head : 0);
@@ -404,12 +468,22 @@ export function strips(s: Scene, g: Graph) {
   const all = { x: 0, y: 0, w: s.w, h: foot };
   // Thousands of marks stand in straight columns, each within half a mark of its true place.
   const snap = (a: number) => (up && rows.length > 900 ? (Math.floor(a / d) + 0.5) * d : a);
+  if (sets.length > 5 && !fold && !dated) s.list = { rows: sets.map((q) => q.is[0]!), all: (i) => sets.find((q) => q.is[0] === i)!.is, dark: strong };
+  else if (fold && sets.length > 4 && sets.length % m2 === 0) {
+    const things = Array.from({ length: sets.length / m2 }, (_, k) => sets.slice(k * m2, k * m2 + m2).flatMap((q) => q.is));
+    s.list = {
+      rows: things.map((l) => l[0]!),
+      all: (i) => things.find((l) => l[0] === i)!,
+      dark: (i) => things.find((l) => l[0] === i)!.some(strong),
+    };
+  }
   sets.forEach((q, k) =>
     q.is.forEach((i, j) => {
       names.set(i, [snap(x(V[i]!)), base[k]! - piles[k]![j]!]);
     }),
   );
-  if (rows.length < 700) for (const t of ts) if (t.v >= lo && t.v <= hi && !named) s.line("ground", `M${r1(x(t.v))} ${r1(head + 2)}V${r1(foot)}`, "gx-grid");
+  if (rows.length < 700)
+    for (const t of ts) if (t.v >= lo && t.v <= hi && !named) s.line("ground", `M${r1(x(t.v))} ${r1(head + 2)}V${r1(foot)}`, "gx-grid");
   s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
   if (up && sets.length > 1) sets.forEach((_, k) => s.line("ground", `M${r1(left)} ${r1(base[k]! + rad + 1.5)}H${r1(right)}`, "gx-grid"));
   const end = footAxis(s, x, ts, foot, left, right, dated ? undated(lo, hi, ts, show) : g.title(vn), { gap: 0 });
@@ -440,7 +514,7 @@ export function strips(s: Scene, g: Graph) {
         );
       if (!q.name) return;
       const w = bolder(q);
-      const lines: Line[] = nameOf[k]!.map((text) => ({ text, weight: w }));
+      const lines: Line[] = nameOf[k]!.map((text) => ({ text, weight: w, row: sets.length > 2 && sets.length <= 6 }));
       if (side) {
         const h = s.size(lines).h,
           ty = up ? base[k]! + rad - h + 5 : base[k]! - h / 2,
@@ -537,7 +611,8 @@ export function strips(s: Scene, g: Graph) {
     s.room.line([Math.min(a, b), yy], [Math.max(a, b), yy], 2);
     s.write("finding", [{ text: moves[k]!, size: z1, weight: w1 }], put.x, yy - z1 * 0.62, put.to, { halo: true });
   });
-  if (what >= 0) s.said.push(sets.length > 1 ? `${opened ? "Ticks" : "Tall ticks"} are ${kindly}s` : `The ${opened ? "" : "tall "}tick is the ${kindly}`);
+  if (what >= 0)
+    s.said.push(sets.length > 1 ? `${opened ? "Ticks" : "Tall ticks"} are ${kindly}s` : `The ${opened ? "" : "tall "}tick is the ${kindly}`);
   if (hung) s.write("guides", hung.lines, hung.x, head + 2, hung.anchor, { halo: true });
   else if (r.guide?.kind === "level" && s.words && aims.length) {
     const text = (show && r.guide.name) || g.limit() || g.value(r.guide.at)!.text;
@@ -562,7 +637,14 @@ export function strips(s: Scene, g: Graph) {
         [320, 210, 140].map((m) => wrap(said1, Math.min(m, s.w - EDGE), s.tag, "r", s.m).map((text) => ({ text }))),
         { x: x(middles[star]!), y: base[star]! + h - 3, r: 1 },
         { ...plot, x: 0, w: s.w - EDGE },
-        { must: true, far: s.last ? 70 : 24, near: 5, prefer: [0, 1], pad: 4, say: fronted(sets[star]!.name ? g.called(sets[star]!.name) : "", said1) },
+        {
+          must: true,
+          far: s.last ? 70 : 24,
+          near: 5,
+          prefer: [0, 1],
+          pad: 4,
+          say: fronted(sets[star]!.name ? g.called(sets[star]!.name) : "", said1),
+        },
       );
   } else if (note && star < 0 && late.size && !noted) after = noteLine(g, note);
   else if (note && star < 0) {
@@ -712,6 +794,7 @@ export function strips(s: Scene, g: Graph) {
           ...(dated && g.did(i) ? [{ text: g.did(i) }] : []),
           ...(by ? [{ shade: (hot(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []),
           ...extra.slice(0, 2).map((c) => ({ text: `${short(g.name(c.name))} ${cell(c, i)}` })),
+          ...howOf(vc, i),
         ],
       };
     },
@@ -740,7 +823,7 @@ function listed(s: Scene, g: Graph, rows: number[], V: (number | null)[]) {
     did = o.map((i) => (g.did(i) ? fitRows(s, g.did(i), s.w - EDGE - name, "r") : [])),
     tall = text.map((t, k) => (t.length + did[k]!.length) * line + 6),
     top = 12 + head,
-    high = Math.max(230, tall.reduce((a, b) => a + b, 0) * 1.12),
+    high = Math.max(s.tall ? s.tall - top - 24 : 230, tall.reduce((a, b) => a + b, 0) * 1.12),
     y = scale(lo, hi, top, top + high);
   s.line("ground", `M${r1(left)} ${r1(top - 6)}V${r1(top + high + 6)}`, "gx-axis");
   if (year) s.write("ground", [{ text: year, size: z, tone: "muted" }], 0, 0);
@@ -776,6 +859,7 @@ function listed(s: Scene, g: Graph, rows: number[], V: (number | null)[]) {
   s.marks("marks", "soft", o.filter((i) => !hot(i)).map(pt), R * 0.9);
   s.marks("finding", "strong", o.filter(hot).map(pt), R, { halo: true });
   s.h = Math.max(top + high + 10, ny[ny.length - 1] + tall.at(-1)! / 2);
+  s.list = { rows: o, dark: hot };
   s.hits = {
     x: o.map((i) => pt(i)[0]),
     y: o.map((i) => pt(i)[1]),
@@ -829,7 +913,9 @@ export function few(s: Scene, g: Graph, stacked = false): void {
       s,
       g,
       vals[0].v.text,
-      outOf && !vals[0].v.text.includes(String(outOf)) && !vals[0].name.includes(String(outOf)) ? `${vals[0].name}, out of ${number(outOf)}` : vals[0].name,
+      outOf && !vals[0].v.text.includes(String(outOf)) && !vals[0].name.includes(String(outOf))
+        ? `${vals[0].name}, out of ${number(outOf)}`
+        : vals[0].name,
     );
   const marked = vals.findIndex((q) => q.id === r.mark),
     want = (r.strongs?.length ? r.strongs : r.strong ? [r.strong] : []).map((w) => w.toLowerCase()),
@@ -935,7 +1021,9 @@ export function few(s: Scene, g: Graph, stacked = false): void {
   const runs = (px: number, from: number) =>
     side || two
       ? `M${r1(px)} ${r1(foot)}V${r1(from)}`
-      : at.map(([, b], k) => `M${r1(px)} ${r1(b - R - 5)}V${r1(k < at.length - 1 ? at[k + 1][1] - R - 14 - big * 1.1 - more[k + 1]! : foot)}`).join("");
+      : at
+          .map(([, b], k) => `M${r1(px)} ${r1(b - R - 5)}V${r1(k < at.length - 1 ? at[k + 1][1] - R - 14 - big * 1.1 - more[k + 1]! : foot)}`)
+          .join("");
   for (const t of ts) s.line("ground", runs(x(t.v), top), "gx-grid");
   s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
   if (lo > 0) s.said.push(startsAt(lo, ts, (t) => unit(t, u)));
@@ -1035,10 +1123,17 @@ export function few(s: Scene, g: Graph, stacked = false): void {
       const right1 = (h: number) => ahead(h) && !(ax > a + edge - 4 && ax < a + edge + wide(h) + 4),
         left1 = (h: number) => back(h) && !(ax > a - edge - wide(h) - 4 && ax < a - edge + 4),
         sizes = [big, 24, 20, s.tag];
-      const h = !hot || !side ? (hot ? big : s.tag) : (sizes.slice(0, 3).find((h) => right1(h) || left1(h)) ?? sizes.find((h) => ahead(h) || back(h)) ?? s.tag),
+      const h =
+          !hot || !side
+            ? hot
+              ? big
+              : s.tag
+            : (sizes.slice(0, 3).find((h) => right1(h) || left1(h)) ?? sizes.find((h) => ahead(h) || back(h)) ?? s.tag),
         over = !right1(h) && (left1(h) || !ahead(h)) && (back(h) || !side);
       if (side)
-        s.write(on, [{ text: label, size: h, weight: hot ? "f" : "r" }], over ? a - edge : a + edge, b - h * 0.62, over ? "end" : "start", { halo: true });
+        s.write(on, [{ text: label, size: h, weight: hot ? "f" : "r" }], over ? a - edge : a + edge, b - h * 0.62, over ? "end" : "start", {
+          halo: true,
+        });
       else s.write(on, [{ text: label, size: hot ? 22 : s.tag, weight: hot ? "f" : "r" }], s.w, b - R - 8 - (hot ? 22 : s.tag) * 1.24, "end");
     });
   if (aim && (side || two)) upright(s, "guides", x(aim.value), top - 6, foot, "gx-guide gx-dots", true);

@@ -78,7 +78,9 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
       b = at.at(-1)!,
       rows = [...svg.matchAll(/class="gx-t gx-b" x="0" [^>]*>([^<]+)</g)].map((q) => q[1]!),
       ticks = [...svg.matchAll(/class="gx-l gx-mean" d="M([\d.]+) /g)].map((q) => Number(q[1]));
-    return rows.length === ticks.length && rows.includes(name) ? a[1]! + ((ticks[rows.indexOf(name)]! - a[0]!) * (b[1]! - a[1]!)) / (b[0]! - a[0]!) : NaN;
+    return rows.length === ticks.length && rows.includes(name)
+      ? a[1]! + ((ticks[rows.indexOf(name)]! - a[0]!) * (b[1]! - a[1]!)) / (b[0]! - a[0]!)
+      : NaN;
   }
 
   /* Each way of splitting a file: the picture it should get, drawn at both widths, with every copied number in it. */
@@ -129,7 +131,11 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     const r = g.recipe;
     is(`${name}: draws, in 40 words or fewer`, [720, 340].every((px) => layout(g, px).svg.includes("<svg")) && seen(g) <= 40, `${seen(g)} words`);
     is(`${name}: stores and reads back`, JSON.stringify(RecipeSchema.parse(JSON.parse(JSON.stringify(r)))) === JSON.stringify(r));
-    is(`${name}: every reading is there`, g.data!.rows === (r.form === "shares" || o.b!.each ? g.data!.rows : o.b!.n), `${g.data!.rows} drawn, ${o.b!.n} used`);
+    is(
+      `${name}: every reading is there`,
+      g.data!.rows === (r.form === "shares" || o.b!.each ? g.data!.rows : o.b!.n),
+      `${g.data!.rows} drawn, ${o.b!.n} used`,
+    );
     /* Nobody is picked out, so the row that holds every visit is the one drawn (round six). */ const rows = o.b!.each
         ? w.copied.rows.slice(0, 1)
         : w.copied.rows,
@@ -268,7 +274,11 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
         }),
       ),
       g = o.every;
-    is("an average for each: the marks are called averages", !!g && /^32 averages from 16 shops\b/.test(counts(g, drawn(g))), g ? counts(g, drawn(g)) : say(o));
+    is(
+      "an average for each: the marks are called averages",
+      !!g && /^32 averages from 16 shops\b/.test(counts(g, drawn(g))),
+      g ? counts(g, drawn(g)) : say(o),
+    );
     is(
       "an average for each: and of what",
       (g?.recipe.notes ?? [])[0] === 'Each mark is one shop\'s average "baskets a day", before Jul 2023 or from Jul 2023.',
@@ -346,7 +356,11 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     );
     const f = WAYS["the class is the file"]!(rng(500)),
       two = await picture(f.files, f.copied);
-    is("two files read as one: both are named", two.every?.recipe.from.file === "class 9X.csv and class 9Y.csv", JSON.stringify(two.every?.recipe.from));
+    is(
+      "two files read as one: both are named",
+      two.every?.recipe.from.file === "class 9X.csv and class 9Y.csv",
+      JSON.stringify(two.every?.recipe.from),
+    );
   }
 
   /* A limit this picture has no scale for: the plain picture comes first, and a line says what isn't drawn. */
@@ -380,7 +394,11 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
       `${y.show} ${note(y)}`,
     );
     const x = await at("groups by columns", { v: 5, text: "5", name: "Half term", on: "across" });
-    is("a limit on names along the bottom of dots: said", x.show === "plain" && note(x).startsWith('Not drawn: the line for "Half term", 5'), note(x));
+    is(
+      "a limit on names along the bottom of dots: said",
+      x.show === "plain" && note(x).startsWith('Not drawn: the line for "Half term", 5'),
+      note(x),
+    );
   }
   /* A number the write-up leaves blank: its readings are drawn where the picture has a place for them, and spoken of where it hasn't. */
   {
@@ -440,7 +458,10 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
       S = ["Oats", "Rye", "Maize"],
       rows: Row[] = S.flatMap((s, k) =>
         D.flatMap((d) =>
-          Array.from({ length: 5 }, (_, i): Row => ({ tray: `${s[0]}${d}-${i}`, seed: s, day: d, "height mm": (12 + d * (4 + k) + 4 * normal(r)).toFixed(1) })),
+          Array.from(
+            { length: 5 },
+            (_, i): Row => ({ tray: `${s[0]}${d}-${i}`, seed: s, day: d, "height mm": (12 + d * (4 + k) + 4 * normal(r)).toFixed(1) }),
+          ),
         ),
       ),
       of = (s: string, d: number) => mean(rows.filter((q) => q.seed === s && q.day === d).map((q) => Number(q["height mm"])));
@@ -459,7 +480,11 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
       f = [file("trays.csv", csv(rows)), report()],
       z = (await picture(f, c)).every?.recipe,
       y = (await picture(f, { ...c, strong: ["Maize", "Rye"], title: "Maize and rye outgrew oats" })).every?.recipe;
-    is("three lines and nobody named: all alike", z?.form === "cloud" && z.strong === "" && !z.strongs, JSON.stringify([z?.form, z?.strong, z?.strongs]));
+    is(
+      "three lines and nobody named: all alike",
+      z?.form === "cloud" && z.strong === "" && !z.strongs,
+      JSON.stringify([z?.form, z?.strong, z?.strongs]),
+    );
     is("two of three named: both stand out", y?.strongs?.join("+") === "Maize+Rye", JSON.stringify([y?.strong, y?.strongs]));
   }
 
@@ -486,7 +511,11 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
         }),
       ),
       notes = (o.every?.recipe.notes ?? []).join(" ");
-    is("a remark with somebody's name isn't repeated", !!o.every && !/Priya/.test(notes) && /^1 \w+ with no steps isn't drawn\.$/.test(notes), notes || say(o));
+    is(
+      "a remark with somebody's name isn't repeated",
+      !!o.every && !/Priya/.test(notes) && /^1 \w+ with no steps isn't drawn\.$/.test(notes),
+      notes || say(o),
+    );
   }
 
   /* One number of six is a slip in the write-up: no picture calls it a match, and the student is asked. */
@@ -509,7 +538,11 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     const r = rng(31),
       rows: Row[] = Array.from(
         { length: 5000 },
-        (_, i): Row => ({ order: i + 1, checkout: ["Old", "New"][i % 2]!, "basket £": Math.max(1, 40 + (i % 2 ? 1.1 : 0) + 14 * normal(r)).toFixed(2) }),
+        (_, i): Row => ({
+          order: i + 1,
+          checkout: ["Old", "New"][i % 2]!,
+          "basket £": Math.max(1, 40 + (i % 2 ? 1.1 : 0) + 14 * normal(r)).toFixed(2),
+        }),
       ),
       of = (s: string) => mean(rows.filter((q) => q.checkout === s).map((q) => Number(q["basket £"]))),
       put = (title: string) =>
@@ -532,6 +565,7 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     is("a small gap among 5,000: drawn, and shown second", !!a.every && a.show === "plain", say(a));
     const z = await picture(files, put("The new checkout made no clear difference to the basket"));
     is("no gap is the finding: shown first", !!z.every && z.show === "every", say(z));
+
     const big = rows.map((q): Row => ({ ...q, "basket £": (Number(q["basket £"]) + (q.checkout === "New" ? 25 : 0)).toFixed(2) })),
       up = (s: string) => mean(big.filter((q) => q.checkout === s).map((q) => Number(q["basket £"]))),
       y = await picture(
@@ -652,7 +686,10 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     const r = rng(77),
       codes = ["a", "b", "c", "d"],
       names = ["Salt and vinegar", "pH < 7 = acid", "The very longest name that anybody has ever given to a treatment in a school project", "Crunch"],
-      rows: Row[] = Array.from({ length: 64 }, (_, i): Row => ({ crisp: i + 1, type: codes[i % 4]!, crunch: (50 + 5 * (i % 4) + 2 * normal(r)).toFixed(1) })),
+      rows: Row[] = Array.from(
+        { length: 64 },
+        (_, i): Row => ({ crisp: i + 1, type: codes[i % 4]!, crunch: (50 + 5 * (i % 4) + 2 * normal(r)).toFixed(1) }),
+      ),
       of = (k: string) => mean(rows.filter((q) => q.type === k).map((q) => Number(q.crunch)));
     const o = await picture(
         [file("crisps.csv", csv(rows)), report()],
@@ -707,7 +744,9 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     is("a title one beam denies doesn't", !!z.every && !/Every beam/.test(z.every.recipe.title), say(z));
     is(
       "the limit is drawn",
-      a.every?.recipe.guide?.kind === "level" && a.every.recipe.guide.name === "Design load 20 kN" && /Design load 20\s?kN/.test(plain(text(a.every!))),
+      a.every?.recipe.guide?.kind === "level" &&
+        a.every.recipe.guide.name === "Design load 20 kN" &&
+        /Design load 20\s?kN/.test(plain(text(a.every!))),
       JSON.stringify(a.every?.recipe.guide),
     );
   }
@@ -741,7 +780,8 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
         y = d.cols.find((c) => c.name === p.every!.recipe.y[0])!;
       is(
         `a share of the yeses (${k}): each group's own are filled`,
-        d.rows === all * 3 && q.copied.rows.every((row, i) => x.v!.filter((l, z) => l === i && y.levels![y.v![z]!] === "Yes").length === row.cells[0]!.v),
+        d.rows === all * 3 &&
+          q.copied.rows.every((row, i) => x.v!.filter((l, z) => l === i && y.levels![y.v![z]!] === "Yes").length === row.cells[0]!.v),
         say(p),
       );
     }
@@ -804,7 +844,10 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     const F = ["Ground floor", "First floor", "Second floor"],
       early = [12, 18, 25],
       rows = F.flatMap((f, k) =>
-        Array.from({ length: 31 }, (_, i): Row => ({ parcel: `P${k * 31 + i + 1}`, floor: f, "arrived by noon": (i * 7) % 31 < early[k]! ? "Yes" : "No" })),
+        Array.from(
+          { length: 31 },
+          (_, i): Row => ({ parcel: `P${k * 31 + i + 1}`, floor: f, "arrived by noon": (i * 7) % 31 < early[k]! ? "Yes" : "No" }),
+        ),
       ),
       ask = (title: string, n = early) =>
         copy({
@@ -842,7 +885,11 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     );
     for (const t of ["Early parcels rose by floor, about 45% more upstairs", "Early parcels rose by floor, past the 50% we hoped for"]) {
       const o = await put(t);
-      is(`"${t.slice(30)}" is no row's share, and isn't made one`, !!o.every && !slots(o).some((x) => x.startsWith("share")), slots(o).join(" | ") || say(o));
+      is(
+        `"${t.slice(30)}" is no row's share, and isn't made one`,
+        !!o.every && !slots(o).some((x) => x.startsWith("share")),
+        slots(o).join(" | ") || say(o),
+      );
     }
     const two = [12, 12, 25],
       same = rows.map((q, i): Row => ({ ...q, "arrived by noon": ((i % 31) * 7) % 31 < two[Math.floor(i / 31)]! ? "Yes" : "No" })),
@@ -916,7 +963,10 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     const r = rng(21),
       rows = Array.from(
         { length: 36 },
-        (_, i): Row => ({ night: i + 1, "hours slept": (i < 14 ? 6.1 + 0.4 * normal(r) : i < 26 ? 7.2 + 0.4 * normal(r) : 6.8 + 0.4 * normal(r)).toFixed(1) }),
+        (_, i): Row => ({
+          night: i + 1,
+          "hours slept": (i < 14 ? 6.1 + 0.4 * normal(r) : i < 26 ? 7.2 + 0.4 * normal(r) : 6.8 + 0.4 * normal(r)).toFixed(1),
+        }),
       ),
       of = (a: number, b: number) => mean(rows.filter((q) => Number(q.night) >= a && Number(q.night) <= b).map((q) => Number(q["hours slept"]))),
       parts: [string, number, number][] = [
@@ -960,7 +1010,11 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
     const r = rng(14),
       rows = Array.from(
         { length: 60 },
-        (_, i): Row => ({ run: i + 1, engine: ["Old", "New"][i % 2]!, "burn time s": (i % 2 ? 287 + 30 * normal(r) : 402 + 30 * normal(r)).toFixed(1) }),
+        (_, i): Row => ({
+          run: i + 1,
+          engine: ["Old", "New"][i % 2]!,
+          "burn time s": (i % 2 ? 287 + 30 * normal(r) : 402 + 30 * normal(r)).toFixed(1),
+        }),
       ),
       of = (s: string) => mean(rows.filter((q) => q.engine === s).map((q) => Number(q["burn time s"]))),
       put = (title: string) =>
@@ -1048,7 +1102,10 @@ test("the graph of every reading agrees with the numbers the student wrote", asy
   /* The model named a view of a long file in place of rows: round four's checks hold it to the file. */
   {
     const r = rng(64),
-      rows: Row[] = Array.from({ length: 90 }, (_, i): Row => ({ trip: i + 1, bike: 1 + (i % 2), minutes: (24 - 3 * (i % 2) + 2.5 * normal(r)).toFixed(1) })),
+      rows: Row[] = Array.from(
+        { length: 90 },
+        (_, i): Row => ({ trip: i + 1, bike: 1 + (i % 2), minutes: (24 - 3 * (i % 2) + 2.5 * normal(r)).toFixed(1) }),
+      ),
       m = await readAll([file("trips.csv", csv(rows)), report("I timed 90 trips on two bikes. The electric bike was quicker.")]),
       t = m.tables[0]!,
       o = fromFile(

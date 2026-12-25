@@ -126,7 +126,10 @@ export const ROCK: Record<string, Case> = {
 };
 export const NOT_ROCK: Record<string, { rows: (string | number)[][]; report?: string }> = {
   reruns: {
-    rows: [["part", "old", "new"], ...["door", "hinge", "latch", "frame", "bolt", "pane", "sill", "lock"].map((k, i) => [k, `${2 + i}/49`, `${i % 3}/50`])],
+    rows: [
+      ["part", "old", "new"],
+      ...["door", "hinge", "latch", "frame", "bolt", "pane", "sill", "lock"].map((k, i) => [k, `${2 + i}/49`, `${i % 3}/50`]),
+    ],
     report: "# Which joint fails?\n\nI pulled every joint fifty times and counted the failures. The dip in failures came after the new glue.",
   },
   pickets: {

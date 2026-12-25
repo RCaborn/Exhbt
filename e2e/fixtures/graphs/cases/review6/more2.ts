@@ -312,7 +312,13 @@ export default [
       "README.md": md(
         "# School dinners",
         "",
-        table("School | Meals a day 2022 | Meals a day 2023", "Ashby | 212 | 241", "Birch Lane | 180 | 198", "Cole Park | 305 | 262", "Dale | 96 | 118"),
+        table(
+          "School | Meals a day 2022 | Meals a day 2023",
+          "Ashby | 212 | 241",
+          "Birch Lane | 180 | 198",
+          "Cole Park | 305 | 262",
+          "Dale | 96 | 118",
+        ),
         "",
         "Three of the four schools sold more meals in 2023. Cole Park fell from 305 to 262 after its kitchen closed for a term.",
       ),

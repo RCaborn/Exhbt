@@ -9,7 +9,12 @@ const wide = (id: string, why: string, corner: string, steps: string[], title: s
     "README.md": md(
       "# Which cup keeps tea hot?",
       "",
-      table(`${corner} | ${steps.join(" | ")}`, "Paper cup | 85 | 71 | 60 | 52 | 46", "Steel cup | 85 | 80 | 76 | 72 | 69", "Glass | 85 | 74 | 65 | 57 | 51"),
+      table(
+        `${corner} | ${steps.join(" | ")}`,
+        "Paper cup | 85 | 71 | 60 | 52 | 46",
+        "Steel cup | 85 | 80 | 76 | 72 | 69",
+        "Glass | 85 | 74 | 65 | 57 | 51",
+      ),
       "",
       "Tea temperature in °C, read every five minutes. The paper cup lost the most heat.",
     ),
@@ -29,9 +34,25 @@ const wide = (id: string, why: string, corner: string, steps: string[], title: s
   },
 });
 export default [
-  wide("X1", "Steps are bare numbers under a blank corner", "", ["0", "5", "10", "15", "20"], "The paper cup lost the most heat in 20 minutes", "0", "20"),
+  wide(
+    "X1",
+    "Steps are bare numbers under a blank corner",
+    "",
+    ["0", "5", "10", "15", "20"],
+    "The paper cup lost the most heat in 20 minutes",
+    "0",
+    "20",
+  ),
   wide("X2", "The corner cell names the cups", "Cup", ["0", "5", "10", "15", "20"], "The paper cup lost the most heat in 20 minutes", "0", "20"),
-  wide("X3", "The corner says 'Cup / minutes'", "Cup \\ minutes", ["0", "5", "10", "15", "20"], "The paper cup lost the most heat in 20 minutes", "0", "20"),
+  wide(
+    "X3",
+    "The corner says 'Cup / minutes'",
+    "Cup \\ minutes",
+    ["0", "5", "10", "15", "20"],
+    "The paper cup lost the most heat in 20 minutes",
+    "0",
+    "20",
+  ),
   wide(
     "X4",
     "Headings are '0 min', '5 min'",

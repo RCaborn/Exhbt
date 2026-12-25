@@ -90,7 +90,18 @@ export function web(g: Graph): Web {
         if (ways.some((w) => w.from === d.from && w.to === d.to && w.via.join() === via.join())) continue;
         const S = [d.from, ...via, d.to],
           on = S.slice(1).map((k, j) => links.find((l) => l.from === S[j] && l.to === k)!);
-        ways.push({ i: on[0]!.i, from: d.from, to: d.to, via, v: on.reduce((a, l) => a * l.v, 1), lo: null, hi: null, p: null, open: false, worked: true });
+        ways.push({
+          i: on[0]!.i,
+          from: d.from,
+          to: d.to,
+          via,
+          v: on.reduce((a, l) => a * l.v, 1),
+          lo: null,
+          hi: null,
+          p: null,
+          open: false,
+          worked: true,
+        });
       }
   const proper = set(g, "proper", [] as string[]);
   const q: Web = {
@@ -127,10 +138,16 @@ export const content = (s: string): string[] =>
 export function speaks(names: readonly string[], text: string): number[] {
   const T = content(text),
     N = names.map(content);
-  return names.flatMap((_, k) => (N[k]!.some((w) => !N.some((o, j) => j !== k && o.some((x) => same(x, w))) && T.some((x) => same(x, w))) ? [k] : []));
+  return names.flatMap((_, k) =>
+    N[k]!.some((w) => !N.some((o, j) => j !== k && o.some((x) => same(x, w))) && T.some((x) => same(x, w))) ? [k] : [],
+  );
 }
 /** The arrows drawn dark, and the way through they belong to where it is one. */
-export type Focus = { way?: Way; links: Link[]; /** The box the title is about, where it is about everything that comes to it or leaves it. */ box?: number };
+export type Focus = {
+  way?: Way;
+  links: Link[];
+  /** The box the title is about, where it is about everything that comes to it or leaves it. */ box?: number;
+};
 export const keysOf = (g: Graph): string[] => g.r.facts.filter((f) => g.r.title.includes(`{${f.id}}`)).map((f) => f.key ?? "");
 export const DIRECT = /\b(?:direct(?:ly)?|straight|by itself|on its own|left over)\b/i;
 export function focus(g: Graph, q: Web): Focus {
@@ -182,7 +199,8 @@ export const amount = (q: Web, v: number): string => {
   return /[1-9]/.test(t) ? t : t.replace(/^[\u2212-]/, "");
 };
 /** The same on an arrow, where only a unit that goes with every number is printed. */
-export const bare = (q: Web, v: number): string => (q.unit && !/^[\u00a3$\u20ac%]/.test(q.unit) ? amount({ ...q, unit: undefined }, v) : amount(q, v));
+export const bare = (q: Web, v: number): string =>
+  q.unit && !/^[\u00a3$\u20ac%]/.test(q.unit) ? amount({ ...q, unit: undefined }, v) : amount(q, v);
 export const rangeOf = (q: Web, l: Link): string =>
   l.lo === null || l.hi === null
     ? ""

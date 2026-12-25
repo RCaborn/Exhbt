@@ -61,6 +61,8 @@ test("round6-words", async () => {
   /** Everything a reader can come to, the table and the words read aloud among it. */
   const whole = (g: G | undefined | null, w = 720) => (g ? `${undone(html(g, w))} ${undone(speak(g))}` : "");
   /** The finished title, the same on a phone and a laptop. */
+  /** The title with the doubt that stands in a line of its own under it. */
+  const told = (g: G | undefined | null): string => `${title(g)}${g?.recipe.chance ? ", maybe by chance" : ""}`;
   const title = (g: G | undefined | null): string => {
     if (!g) return "";
     const t = undone(fill(g.recipe.title, g.recipe));
@@ -75,7 +77,9 @@ test("round6-words", async () => {
       paper,
       answer,
       undefined,
-      ask ? { lines: ask.lines.map((l, i) => ({ line: i + 1, check: "", answer: "true", wrong: "", better: "", ...(over[l.part] ?? {}) })) } : undefined,
+      ask
+        ? { lines: ask.lines.map((l, i) => ({ line: i + 1, check: "", answer: "true", wrong: "", better: "", ...(over[l.part] ?? {}) })) }
+        : undefined,
     );
   }
   const table = (head: string[], rows: string[][]) => [head, head.map(() => "---"), ...rows].map((r) => `| ${r.join(" | ")} |`).join("\n");
@@ -112,7 +116,7 @@ test("round6-words", async () => {
   });
   const runs = await paperOf(RH, RR, RP);
   {
-    const cut = (t: string, better: string, more = {}) => title(looked(runs, run(t, more), cutTo(better)).plain),
+    const cut = (t: string, better: string, more = {}, say = title) => say(looked(runs, run(t, more), cutTo(better)).plain),
       Q = "Runners were quicker with music";
     // The look cuts the half a graph can't show, and that half is the student's own doubt.
     for (const end of [
@@ -125,12 +129,15 @@ test("round6-words", async () => {
       ", but it might be the weather",
       ", and it may be chance",
       " but the gap is not clear",
-    ])
-      is(`a doubt stays: "${end.trim()}"`, cut(`${Q}${end}`, Q) === `${Q}${end}`, cut(`${Q}${end}`, Q));
+    ]) {
+      /* A doubt about chance goes under the title, and one about anything else stays in it. */ const luck = /chance|luck/.test(end),
+        got = cut(`${Q}${end}`, Q, {}, luck ? told : title);
+      is(`a doubt stays: "${end.trim()}"`, got === (luck ? `${Q}, maybe by chance` : `${Q}${end}`), got);
+    }
     is(
       "the half with no doubt in it goes, and the doubt stays",
-      cut(`${Q} and drank less, maybe by chance`, Q) === `${Q}, maybe by chance`,
-      cut(`${Q} and drank less, maybe by chance`, Q),
+      cut(`${Q} and drank less, maybe by chance`, Q, {}, told) === `${Q}, maybe by chance`,
+      cut(`${Q} and drank less, maybe by chance`, Q, {}, told),
     );
     // Halves that hold no doubt are cut as they were.
     for (const end of [
@@ -143,11 +150,13 @@ test("round6-words", async () => {
     ])
       is(`a half with no doubt goes: "${end.trim()}"`, cut(`${Q}${end}`, Q) === Q, cut(`${Q}${end}`, Q));
     // The look puts another title in its place.
-    const put = (t: string, better: string, more = {}) => title(looked(runs, run(t, more), { title: { answer: "false", wrong: "a number", better } }).plain);
+    const put = (t: string, better: string, more = {}, say = title) =>
+      say(looked(runs, run(t, more), { title: { answer: "false", wrong: "a number", better } }).plain);
     is(
       "a better title takes the doubt over",
-      put("Asha was 5 s quicker with music, maybe by chance", "Asha was 4 s quicker with music") === "Asha was 4 s quicker with music, maybe by chance",
-      put("Asha was 5 s quicker with music, maybe by chance", "Asha was 4 s quicker with music"),
+      put("Asha was 5 s quicker with music, maybe by chance", "Asha was 4 s quicker with music", {}, told) ===
+        "Asha was 4 s quicker with music, maybe by chance",
+      put("Asha was 5 s quicker with music, maybe by chance", "Asha was 4 s quicker with music", {}, told),
     );
     is(
       "a title whose doubt alone was taken out stands",
@@ -161,9 +170,9 @@ test("round6-words", async () => {
     );
     is(
       "the half two titles share keeps the doubt that closed it",
-      put("Asha gained 4 s with music and Erin 6 s, maybe by chance", "Asha gained 4 s with music and Erin 6.3 s, maybe by chance") ===
+      put("Asha gained 4 s with music and Erin 6 s, maybe by chance", "Asha gained 4 s with music and Erin 6.3 s, maybe by chance", {}, told) ===
         "Asha gained 4 s with music, maybe by chance",
-      put("Asha gained 4 s with music and Erin 6 s, maybe by chance", "Asha gained 4 s with music and Erin 6.3 s, maybe by chance"),
+      put("Asha gained 4 s with music and Erin 6 s, maybe by chance", "Asha gained 4 s with music and Erin 6.3 s, maybe by chance", {}, told),
     );
     is(
       "a better title for one with no doubt stands as the look gave it",
@@ -180,19 +189,19 @@ test("round6-words", async () => {
   /* ---- with no second look: a cause turned into "after", and a wrong number taken out ---- */
   {
     const alone = await paperOf(RH, RR, `${RP} There was no control group.`),
-      t = title(graphOf(alone.m, alone, run("Music made runners quicker, maybe by chance")).plain);
+      t = told(graphOf(alone.m, alone, run("Music made runners quicker, maybe by chance")).plain);
     is("a doubt stays at the end when a cause becomes a time", t === "Runners were quicker after music, maybe by chance", t);
     const plain1 = title(graphOf(alone.m, alone, run("Music made runners quicker")).plain);
     is("a cause with no doubt becomes a time as it did", plain1 === "Runners were quicker after music", plain1);
     const bare = await paperOf(RH, RR, RP),
-      n = title(graphOf(bare.m, bare, run("Runners were quicker with music, by 9.7 s, maybe by chance")).plain);
+      n = told(graphOf(bare.m, bare, run("Runners were quicker with music, by 9.7 s, maybe by chance")).plain);
     is("a wrong number goes and the doubt stays", !/9\.7/.test(n) && (/maybe by chance$/.test(n) || !/quicker/.test(n)), n);
   }
 
   /* ---- a title is as sure as the line about the test ---- */
   const DOUBT = "7 runners, with music and without; the gap could be chance";
   {
-    const t = (over: Record<string, unknown>, title1: string, p = runs, a: any = run) => title(looked(p, a(title1, over)).plain),
+    const t = (over: Record<string, unknown>, title1: string, p = runs, a: any = run, say = title) => say(looked(p, a(title1, over)).plain),
       Q = "Runners were quicker with music";
     for (const tested of [
       DOUBT,
@@ -202,7 +211,7 @@ test("round6-words", async () => {
       "7 runners; the gap is not significant",
       "7 runners; it could easily have happened by chance",
     ])
-      is(`the title says so too: "${tested}"`, t({ tested }, Q) === `${Q}, maybe by chance`, t({ tested }, Q));
+      is(`the title says so too: "${tested}"`, t({ tested }, Q, runs, run, told) === `${Q}, maybe by chance`, t({ tested }, Q, runs, run, told));
     for (const tested of [
       "7 runners; unlikely to be chance",
       "7 runners; only just unlikely to be chance",
@@ -222,7 +231,7 @@ test("round6-words", async () => {
       "Every runner finished in under 91 s",
       "The gain shrank to 1 s once Cerys was left out",
     ])
-      is(`no doubt is added to "${same}"`, t({ tested: DOUBT }, same) === same, t({ tested: DOUBT }, same));
+      is(`no doubt is added to "${same}"`, t({ tested: DOUBT }, same) === same.replace(", perhaps by luck", ""), t({ tested: DOUBT }, same));
     // The other drawings: dots, lines and shares.
     const beds = await paperOf(
         ["Bed", "Lettuce weight, g"],
@@ -248,7 +257,11 @@ test("round6-words", async () => {
         title: "Half shade gave the heaviest lettuces",
         tested: "Three beds of four heads; the gap could be luck",
       };
-    is("dots: the title says so", title(looked(beds, bed).plain) === "Half shade gave the heaviest lettuces, maybe by chance", title(looked(beds, bed).plain));
+    is(
+      "dots: the doubt is under the title",
+      told(looked(beds, bed).plain) === "Half shade gave the heaviest lettuces, maybe by chance",
+      told(looked(beds, bed).plain),
+    );
     const jars = await paperOf(
         ["Jar", "Day 1", "Day 3", "Day 5", "Day 7"],
         [
@@ -274,9 +287,9 @@ test("round6-words", async () => {
         tested: "One jar of each; the difference could be chance",
       };
     is(
-      "lines: the title says so",
-      title(looked(jars, jar).plain) === "Nails rusted faster in salt water than in tap water, maybe by chance",
-      title(looked(jars, jar).plain),
+      "lines: the doubt is under the title",
+      told(looked(jars, jar).plain) === "Nails rusted faster in salt water than in tap water, maybe by chance",
+      told(looked(jars, jar).plain),
     );
     const signs = await paperOf(
         ["Sign", "Picked it up", "People"],
@@ -301,9 +314,9 @@ test("round6-words", async () => {
         tested: "60 people at each sign; the gap could be chance",
       };
     is(
-      "shares: the title says so",
-      title(looked(signs, sign).plain) === "More people took a leaflet by the picture sign, maybe by chance",
-      title(looked(signs, sign).plain),
+      "shares: the doubt is under the title",
+      told(looked(signs, sign).plain) === "More people took a leaflet by the picture sign, maybe by chance",
+      told(looked(signs, sign).plain),
     );
     for (const [p, a, n] of [
       [beds, bed, "dots"],
@@ -314,7 +327,18 @@ test("round6-words", async () => {
       for (const w of [340, 720]) {
         const g = looked(p, a).plain!;
         is(`${n}: forty words at most, ${w}`, inView(g, w) > 5 && inView(g, w) <= 40, String(inView(g, w)));
-        is(`${n}: the doubt is said once in the title`, (heads(g, w).match(/chance/g) ?? []).length === 1, heads(g, w));
+        is(
+          `${n}: the doubt is said once, and not in the title`,
+          !/chance/.test(heads(g, w)) &&
+            (
+              undone(
+                figure(g, [w])
+                  .html.replace(/<details[\s\S]*?<\/details>|<div class="gx-sr">[\s\S]*$/g, "")
+                  .replace(/ aria-label="[^"]*"/g, ""),
+              ).match(/chance/g) ?? []
+            ).length === 1,
+          heads(g, w),
+        );
       }
     // Too long to take three more words: the person is asked, and the title stands meanwhile.
     const long = "Five of the seven runners were quicker over 400 m with music on than without it",
@@ -324,14 +348,18 @@ test("round6-words", async () => {
       title(d.plain) === long && d.questions.some((q) => /could be chance/.test(q) && q.includes("Five of the seven")),
       [title(d.plain), d.questions],
     );
-    is("one with room isn't asked about", !looked(runs, run(Q, { tested: DOUBT })).questions.length, looked(runs, run(Q, { tested: DOUBT })).questions);
+    is(
+      "one with room isn't asked about",
+      !looked(runs, run(Q, { tested: DOUBT })).questions.length,
+      looked(runs, run(Q, { tested: DOUBT })).questions,
+    );
     // The test line the look throws out proves nothing about the title.
     const out = looked(runs, run(Q, { tested: DOUBT }), { tested: { answer: "unsure", wrong: "the write-up never says so" } });
     is("a line the look couldn't bear out adds no doubt", title(out.plain) === Q, title(out.plain));
     const mended = looked(runs, run(Q, { tested: "7 runners; unlikely to be chance" }), {
       tested: { answer: "false", wrong: "it could be chance", better: "7 runners; the gap could be chance" },
     });
-    is("a line the look put right counts as it now stands", title(mended.plain) === `${Q}, maybe by chance`, title(mended.plain));
+    is("a line the look put right counts as it now stands", told(mended.plain) === `${Q}, maybe by chance`, told(mended.plain));
   }
   /* ---- Haiku is asked once ---- */
   {
@@ -343,8 +371,8 @@ test("round6-words", async () => {
       Q = "Runners were quicker with music";
     for (const looks of [true, false]) {
       is(
-        `the follow-up asks for it, look ${looks}`,
-        asked(runs, looks, run(Q, { tested: DOUBT })).includes(ask),
+        `the follow-up leaves it to code, which prints it, look ${looks}`,
+        !asked(runs, looks, run(Q, { tested: DOUBT })).includes(ask),
         asked(runs, looks, run(Q, { tested: DOUBT })),
       );
       is(
@@ -359,20 +387,20 @@ test("round6-words", async () => {
     }
     runs.looks = false;
     const d = graphOf(runs.m, runs, run(Q, { tested: DOUBT }));
-    is("without a second look the title says so too", title(d.plain) === `${Q}, maybe by chance`, title(d.plain));
+    is("without a second look it is said too", told(d.plain) === `${Q}, maybe by chance`, told(d.plain));
   }
 
   /* ---- the other roads to a title: a second answer, every reading, a file's own view, dates, and a long line about the test ---- */
   {
     const Q = "Runners were quicker with music",
-      two = (a: string, b: string, more: Record<string, unknown> = {}) => {
+      two = (a: string, b: string, more: Record<string, unknown> = {}, say = told) => {
         runs.looks = false;
-        return title(graphOf(runs.m, runs, run(a, { rows: RR.map((r) => ({ name: r[0]!, values: [r[1]!, "99.9"] })) }), run(b, more)).plain);
+        return say(graphOf(runs.m, runs, run(a, { rows: RR.map((r) => ({ name: r[0]!, values: [r[1]!, "99.9"] })) }), run(b, more)).plain);
       };
     is(
       "a second answer keeps the first one's doubt",
       two("Most of the seven runners who ran with the music on were quicker, maybe only by chance", "Most runners were quicker with the music on") ===
-        "Most runners were quicker with the music on, maybe only by chance",
+        "Most runners were quicker with the music on, maybe by chance",
       two("Most of the seven runners who ran with the music on were quicker, maybe only by chance", "Most runners were quicker with the music on"),
     );
     is(
@@ -380,8 +408,12 @@ test("round6-words", async () => {
       two(`${Q}, though seven is too few to tell`, Q) === `${Q}, though seven is too few to tell`,
       two(`${Q}, though seven is too few to tell`, Q),
     );
-    is("a second answer about something else is left alone", two("Swimmers may have tired sooner", Q) === Q, two("Swimmers may have tired sooner", Q));
-    is("a second answer to a title with no doubt is left alone", two("Runners drank less", Q) === Q);
+    is(
+      "a second answer about something else is left alone",
+      two("Swimmers may have tired sooner", Q, {}, title) === Q,
+      two("Swimmers may have tired sooner", Q, {}, title),
+    );
+    is("a second answer to a title with no doubt is left alone", two("Runners drank less", Q, {}, title) === Q);
     is(
       "a doubt the write-up settles isn't carried over",
       two(`${Q}, maybe by chance`, Q, { tested: "7 runners; unlikely to be chance" }) === Q,
@@ -394,7 +426,17 @@ test("round6-words", async () => {
     };
     is(
       "a long line about the test keeps the clause on chance",
-      /could be chance/.test(foot("7 runners, each of them timed twice over 400 m on the same track on two dry days in May, and the gap could be chance")),
+      /^7 runners\./.test(
+        foot("7 runners, each of them timed twice over 400 m on the same track on two dry days in May, and the gap could be chance"),
+      ) &&
+        told(
+          looked(
+            runs,
+            run(Q, {
+              tested: "7 runners, each of them timed twice over 400 m on the same track on two dry days in May, and the gap could be chance",
+            }),
+          ).plain,
+        ) === `${Q}, maybe by chance`,
       foot("7 runners, each of them timed twice over 400 m on the same track on two dry days in May, and the gap could be chance"),
     );
     is(
@@ -442,7 +484,7 @@ test("round6-words", async () => {
       marks = (g?: G) => (figure(g!, [720]).html.match(/<(?:circle|path|use)\b/g) ?? []).length;
     is(
       "every reading: both pictures carry the doubt",
-      !!unsure.every && title(unsure.every) === `${Q}, maybe by chance` && title(unsure.plain) === `${Q}, maybe by chance`,
+      !!unsure.every && told(unsure.every) === `${Q}, maybe by chance` && told(unsure.plain) === `${Q}, maybe by chance`,
       [unsure.show, title(unsure.every), title(unsure.plain), unsure.misses.map((m) => m.what)],
     );
     is("every reading: the same picture otherwise", unsure.show === sure.show && marks(unsure.every) === marks(sure.every) && marks(sure.every) > 0, [
@@ -456,8 +498,8 @@ test("round6-words", async () => {
     };
     is(
       "a file's own view says it too",
-      title(own("90 trips; the gap could be chance").every) === `${Q}, maybe by chance`,
-      title(own("90 trips; the gap could be chance").every),
+      told(own("90 trips; the gap could be chance").every) === `${Q}, maybe by chance`,
+      told(own("90 trips; the gap could be chance").every),
     );
     is("a file's own view stands where chance is unlikely", title(own("90 trips; unlikely to be chance").every) === Q);
   }
@@ -467,11 +509,14 @@ test("round6-words", async () => {
           "notes.csv",
           "date,sender\n2 March 1931,Ada\n19 April 1931,Tom\n7 June 1931,Ada\n7 June 1931,Will\n7 June 1931,Nora\n21 June 1931,Tom\n4 July 1931,Ada\n",
         ),
-        file("report.md", "I read seven notes about the lock closure. The lock was closed on 7 June 1931. Five of the seven notes date from that day on."),
+        file(
+          "report.md",
+          "I read seven notes about the lock closure. The lock was closed on 7 June 1931. Five of the seven notes date from that day on.",
+        ),
       ]),
       t = (title1: string) => {
         paper.looks = false;
-        return title(
+        return told(
           graphOf(paper.m, paper, {
             ...base,
             finding: title1,
@@ -572,7 +617,9 @@ test("round6-words", async () => {
       none.every((q) => q.includes("No answer, % of pupils")),
       none[0]!.slice(0, 160),
     );
-    const twice = overIt(await shares("Expert", "Expert parts", BIG, "74 of 310 expert parts went to women before the change and 31 of 295 after it."));
+    const twice = overIt(
+      await shares("Expert", "Expert parts", BIG, "74 of 310 expert parts went to women before the change and 31 of 295 after it."),
+    );
     is(
       "a name that is in the other one isn't said twice",
       twice.every((q) => q.includes("Share of expert parts")),
@@ -749,7 +796,10 @@ test("round6-words", async () => {
     const MIX = ["Coir", "Peat", "Bark"],
       seeds = async (n: number) => {
         const rows = Array.from({ length: n }, (_, i) => `${i + 1},${MIX[i % 3]},${Math.floor(i / 3) % 10 < [4, 8, 6][i % 3]! ? "yes" : "no"}`),
-          count = (k: number) => [rows.filter((r) => r.includes(MIX[k]!) && r.endsWith("yes")).length, rows.filter((r) => r.includes(MIX[k]!)).length];
+          count = (k: number) => [
+            rows.filter((r) => r.includes(MIX[k]!) && r.endsWith("yes")).length,
+            rows.filter((r) => r.includes(MIX[k]!)).length,
+          ];
         const [a, b, c] = [count(0), count(1), count(2)],
           { paper } = await planOf([
             file("seeds.csv", `seed,compost,came up\n${rows.join("\n")}\n`),
@@ -854,7 +904,12 @@ test("round6-words", async () => {
       measure: "Heat lost, W/m2K",
       title: "Solid brick lost four times the heat of an insulated wall",
     };
-    const w = (await dots(walls, { note: { text: "Tested on a 4 m2 panel", on: "Solid brick", at: "" }, tested: "Three walls, one panel of 4 m2 each" })).plain;
+    const w = (
+      await dots(walls, {
+        note: { text: "Tested on a 4 m2 panel", on: "Solid brick", at: "" },
+        tested: "Three walls, one panel each, in a 9 m2 room",
+      })
+    ).plain;
     is(
       "on the scale: W/m\u00b2K",
       overIt(w).every((q) => q.includes("Heat lost, W/m\u00b2K")),
@@ -939,7 +994,11 @@ test("round6-words", async () => {
         title: "The garden flat is the largest",
       })
     ).plain;
-    is("a metre squared by itself, after an area", overIt(flats).every((q) => /Floor area, m\u00b2/.test(q)) && !RAW.test(all2(flats)), overIt(flats)[0]);
+    is(
+      "a metre squared by itself, after an area",
+      overIt(flats).every((q) => /Floor area, m\u00b2/.test(q)) && !RAW.test(all2(flats)),
+      overIt(flats)[0],
+    );
     const { paper } = await planOf([
         file(
           "report.md",
@@ -1053,7 +1112,11 @@ test("round6-words", async () => {
         { tested: "One charge each on 3 M2 machines" },
       )
     ).plain;
-    is("so are the M2 and the M3", title(laptops) === "The M3 Air lasted longest" && !/[\u00b2\u00b3]/.test(all2(laptops)), all2(laptops).slice(0, 300));
+    is(
+      "so are the M2 and the M3",
+      title(laptops) === "The M3 Air lasted longest" && !/[\u00b2\u00b3]/.test(all2(laptops)),
+      all2(laptops).slice(0, 300),
+    );
     const named = (
         await planOf([
           file("water cm3.csv", "jug,water\nBlue,210\nRed,190\nGreen,260\n"),
@@ -1260,7 +1323,11 @@ test("round6-words", async () => {
         ["30", "15"],
         ["40", "24"],
       ],
-      fall = await paperOf(["Drop (cm)", "Eggs broken"], H5, "More eggs broke from higher up. The old rule was a drop of 25 cm. At 40 cm 24 eggs broke."),
+      fall = await paperOf(
+        ["Drop (cm)", "Eggs broken"],
+        H5,
+        "More eggs broke from higher up. The old rule was a drop of 25 cm. At 40 cm 24 eggs broke.",
+      ),
       eggs2 = looked(fall, {
         ...base,
         kind: "lines",
@@ -1313,7 +1380,10 @@ test("round6-words", async () => {
     ])
       is(`every number is still in "${t}"`, title(livers(t)) === t, title(livers(t)));
     const limit = (
-      await dots(T("Growth, g per day", "g per day"), { limit: { value: "55", name: "Farm target", on: "values" }, title: "Maize missed the farm target" })
+      await dots(T("Growth, g per day", "g per day"), {
+        limit: { value: "55", name: "Farm target", on: "values" },
+        title: "Maize missed the farm target",
+      })
     ).plain;
     is(
       "a target's number goes as the others do",
@@ -1515,7 +1585,8 @@ test("round6-words", async () => {
             m = SAYS.exec(over),
             n = inView(g, w);
           seen[m?.[1] ?? "none"] = (seen[m?.[1] ?? "none"] ?? 0) + 1;
-          if (n > 40 || (over && !m) || (m?.[1] === "" && n < 40) || (m?.[1] === " shown" && n < 39)) wrong.push(`${line} at ${w}: ${over}, ${n} words`);
+          if (n > 40 || (over && !m) || (m?.[1] === "" && n < 40) || (m?.[1] === " shown" && n < 39))
+            wrong.push(`${line} at ${w}: ${over}, ${n} words`);
         }
       }
     is("how many there are, as fully as forty words allow", !wrong.length, wrong);

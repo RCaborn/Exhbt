@@ -12,6 +12,8 @@ export type Spots = {
   /** The columns they came from. */ from: Col[];
   /** Whether whole numbers are lines of a national grid. */ grid: boolean;
   /** Turns a pair as the file has it, longitude or easting first, into the same kilometres. */ put: (a: number, b: number) => [number, number];
+  /** On Ireland's grid. */ irish?: boolean;
+  /** Plain eastings and northings that would be somewhere on either grid. */ either?: boolean;
 };
 const LAT = /^(?:.*\s)?lat(?:itude)?(?:\s*\(.*\))?$/i,
   LON = /^(?:.*\s)?(?:lon|lng|long|longitude)(?:\s*\(.*\))?$/i,
@@ -25,7 +27,9 @@ export function degrees(raw: string): number | null {
       .replace(/[\u2032\u2019']/g, "'")
       .replace(/[\u2033\u201d]|''/g, '"')
       .replace(/\u2212/g, "-"),
-    m = /^([NSEW])?\s*([+-]?\d{1,3}(?:\.\d+)?)\s*(?:\u00b0|deg|d)?\s*(?:(\d{1,2}(?:\.\d+)?)\s*'\s*(?:(\d{1,2}(?:\.\d+)?)\s*")?)?\s*([NSEW])?$/i.exec(t);
+    m = /^([NSEW])?\s*([+-]?\d{1,3}(?:\.\d+)?)\s*(?:\u00b0|deg|d)?\s*(?:(\d{1,2}(?:\.\d+)?)\s*'\s*(?:(\d{1,2}(?:\.\d+)?)\s*")?)?\s*([NSEW])?$/i.exec(
+      t,
+    );
   if (!m) return null;
   const v = Math.abs(Number(m[2])) + Number(m[3] ?? 0) / 60 + Number(m[4] ?? 0) / 3600,
     side = (m[1] ?? m[5] ?? "").toUpperCase();
@@ -90,7 +94,7 @@ export function spotted(t: Table): Spots | null {
       const all = Array.from({ length: t.n }, (_, i) => gridRef(c.raw[i] ?? "")),
         irish = all.filter((q) => q?.irish).length > all.filter(Boolean).length / 2,
         at = all.map((q): [number, number] | null => (q && q.irish === irish ? [q.e / 1000, q.n / 1000] : null));
-      if (real(at)) return { at, from: [c], grid: true, put: (e, n) => [e / 1000, n / 1000] };
+      if (real(at)) return { at, from: [c], grid: true, put: (e, n) => [e / 1000, n / 1000], ...(irish ? { irish } : {}) };
     }
     const pair = (r: string) => {
       const q = r.replace(/^[([]|[)\]]$/g, "").split(/\s*[,;]\s*/);
@@ -121,7 +125,13 @@ export function spotted(t: Table): Spots | null {
       named = /easting|\bos\b|\bbng\b/i.test(e.name),
       far = at.filter(Boolean) as [number, number][];
     if (real(at) && far.every(([a, b]) => a < 1000 && b < 11000) && (named || far.every(([a, b]) => a > 10 && b > 1)))
-      return { at, from: [e, n], grid: true, put: (a, b) => [a / 1000, b / 1000] };
+      return {
+        at,
+        from: [e, n],
+        grid: true,
+        put: (a, b) => [a / 1000, b / 1000],
+        ...(!/\bos\b|\bbng\b|british/i.test(`${e.name} ${n.name}`) && far.every(([a, b]) => a < 400 && b < 480) ? { either: true } : {}),
+      };
   }
   return null;
 }
@@ -204,9 +214,14 @@ export const spots = (g: Graph): Spot[] => {
   const x = g.val("x"),
     y = g.val("y"),
     v = g.col("v") ? g.val("v") : [],
-    out = Array.from({ length: g.n }, (_, i) => ({ i, name: word(g, "name", i), group: word(g, "group", i), x: x[i]!, y: y[i]!, v: v[i] ?? null })).filter(
-      (q) => q.x !== null && q.y !== null,
-    );
+    out = Array.from({ length: g.n }, (_, i) => ({
+      i,
+      name: word(g, "name", i),
+      group: word(g, "group", i),
+      x: x[i]!,
+      y: y[i]!,
+      v: v[i] ?? null,
+    })).filter((q) => q.x !== null && q.y !== null);
   kept1.set(g, out);
   return out;
 };
@@ -241,7 +256,10 @@ const lead = (g: Graph): string[] => {
     G = groupsOf(g),
     L = G.filter(
       (n) =>
-        t.includes(` ${plain(n)} `) || t.includes(` ${plain(plural(n, 2))} `) || (g.r.strongs ?? []).includes(n) || set(g, "about", [] as string[]).includes(n),
+        t.includes(` ${plain(n)} `) ||
+        t.includes(` ${plain(plural(n, 2))} `) ||
+        (g.r.strongs ?? []).includes(n) ||
+        set(g, "about", [] as string[]).includes(n),
     );
   const at = (n: string) => ((g.r.strongs ?? []).includes(n) || set(g, "about", [] as string[]).includes(n) ? -1 : t.indexOf(` ${plain(n)}`));
   return L.length === G.length ? L.sort((a, b) => at(a) - at(b)).slice(0, 1) : L;
@@ -328,7 +346,9 @@ export const far = (km: number): string => (km >= 1 ? `${number(km, km % 1 ? 1 :
 const LINE =
   /\b(?:near(?:er|est)?|along|beside|by|from|close(?:r|st)? to|next to|follow(?:s|ed)?|hug(?:s|ged)?|off|on|downstream|upstream)\b[^.]*?\b(river|coast|shore|sea|stream|canal|road|motorway|railway|border|boundary|estuary|cliff|path|trail)s?\b/i;
 const lineOf = (g: Graph): string | null =>
-  set(g, "land", [] as number[]).length && !set(g, "areas", false) && !heaped(g) ? (LINE.exec(titleOf(g))?.[1]?.toLowerCase() ?? null) : null;
+  set(g, "land", [] as number[]).length && !set(g, "coast", false) && !set(g, "areas", false) && !heaped(g)
+    ? (LINE.exec(titleOf(g))?.[1]?.toLowerCase() ?? null)
+    : null;
 const away = new WeakMap<Graph, number[]>();
 function distances(g: Graph): number[] {
   const had = away.get(g);
@@ -457,7 +477,9 @@ function items(g: Graph): Item[] {
   }
   if (P.how === "crowd") {
     const c = crowd(g);
-    return [{ big: `${number(c.n)} of ${number(c.all)}`, text: `${heaped(g) ? what(g) : many(g)} in the ring, ${far(c.r * 2)} across`, shade: "strong" }];
+    return [
+      { big: `${number(c.n)} of ${number(c.all)}`, text: `${heaped(g) ? what(g) : many(g)} in the ring, ${far(c.r * 2)} across`, shade: "strong" },
+    ];
   }
   return [];
 }
@@ -495,6 +517,28 @@ function land(g: Graph, v: View): string {
     last = p;
   }
   return d;
+}
+/** Points along the lines, a few pixels apart, for a name to keep off. */
+function shoreOf(g: Graph, v: View): [number, number][] {
+  const L = set(g, "land", [] as number[]),
+    H = set(g, "h", 1),
+    out: [number, number][] = [];
+  let last: [number, number] | null = null;
+  for (let i = 0; i < L.length; ) {
+    if (L[i] === UP) {
+      last = null;
+      i++;
+      continue;
+    }
+    const p = at(v, H, L[i]! / 100, L[i + 1]! / 100);
+    i += 2;
+    if (last) {
+      const n = Math.min(200, Math.ceil(Math.hypot(p[0] - last[0], p[1] - last[1]) / 6));
+      for (let k = 1; k <= n; k++) out.push([last[0] + ((p[0] - last[0]) * k) / n, last[1] + ((p[1] - last[1]) * k) / n]);
+    }
+    last = p;
+  }
+  return out;
 }
 function cut(a: [number, number], b: [number, number], v: View): [[number, number], [number, number]] | null {
   let t0 = 0,
@@ -541,7 +585,11 @@ function plot(s: Scene, g: Graph, v: View, bare: boolean): Mark[] {
   if (round) {
     for (let n = 0, x = Math.ceil((ox - v.over) / step) * step - ox; n++ < 99 && (x + v.over) * v.k < v.w; x += step)
       d += `M${r1(v.x + (x + v.over) * v.k)} ${r1(v.y)}v${r1(v.h)}`;
-    for (let n = 0, y = Math.ceil((oy - (v.h / v.k - H) / 2) / step) * step - oy, q = at(v, H, 0, y)[1]; n++ < 99 && q > v.y; y += step, q = at(v, H, 0, y)[1])
+    for (
+      let n = 0, y = Math.ceil((oy - (v.h / v.k - H) / 2) / step) * step - oy, q = at(v, H, 0, y)[1];
+      n++ < 99 && q > v.y;
+      y += step, q = at(v, H, 0, y)[1]
+    )
       d += `M${r1(v.x)} ${r1(q)}h${r1(v.w)}`;
     s.line("ground", d, "gx-grid");
   }
@@ -673,6 +721,41 @@ export function drawGround(s: Scene, form: Form, g: Graph): void {
         { far: 26, only: true, close: true, line: false },
       );
     }
+  // The sea's name, where nothing stands in the way: the one in the title first, and a second on a wide page.
+  {
+    const N = set(g, "seas", [] as string[]),
+      title = titleOf(g).toLowerCase(),
+      names = [...new Set(N.map((q) => q.split("|")[0]!))].sort(
+        (a, b) => Number(title.includes(b.toLowerCase().split(" ")[0]!)) - Number(title.includes(a.toLowerCase().split(" ")[0]!)),
+      );
+    let left = s.phone ? 1 : 2,
+      L: [number, number][] | null = null;
+    for (const name of names) {
+      if (!left) break;
+      for (const q of N) {
+        const [n, x0, y0] = q.split("|") as [string, string, string];
+        if (n !== name) continue;
+        const [x, y] = at(v, H, Number(x0), Number(y0)),
+          l = [{ text: name, size: 13, tone: "muted" as const }],
+          b = s.size(l),
+          box1 = { x: x - b.w / 2, y: y - b.h / 2, w: b.w, h: b.h };
+        if (
+          box1.x < within.x ||
+          box1.y < within.y ||
+          box1.x + b.w > within.x + within.w ||
+          box1.y + b.h > within.y + within.h ||
+          !s.room.clear(box1) ||
+          !s.room.free(box1, 5)
+        )
+          continue;
+        L ??= shoreOf(g, v);
+        if (L.some(([a, c]) => a > box1.x - 5 && a < box1.x + b.w + 5 && c > box1.y - 4 && c < box1.y + b.h + 4)) continue;
+        s.write("guides", l, x, box1.y, "middle", { halo: true });
+        left--;
+        break;
+      }
+    }
+  }
   let foot = v.y + v.h + 12;
   const z = s.tag;
   if (set(g, "true", true)) {
@@ -693,7 +776,13 @@ export function drawGround(s: Scene, form: Form, g: Graph): void {
     const most = side ? s.w - v.w - 34 : s.w,
       lines = I.map((it): Line[] => [
         { text: it.big, size: big, weight: "f", ...(it.shade === "soft" ? { tone: "muted" as const } : {}) },
-        ...fitRows(s, it.text, side ? most - 14 : Math.max(84, (most - 26 * (I.length - 1)) / I.length - 14), it.shade === "strong" ? "b" : "r", 3).map(
+        ...fitRows(
+          s,
+          it.text,
+          side ? most - 14 : Math.max(84, (most - 26 * (I.length - 1)) / I.length - 14),
+          it.shade === "strong" ? "b" : "r",
+          3,
+        ).map(
           (text, j): Line => ({
             text,
             weight: it.shade === "strong" ? "b" : "r",
@@ -743,7 +832,8 @@ export function tileGround(s: Scene, form: Form, g: Graph): void {
 
 const an = (w: string) => `${/^[aeiou]/i.test(w) ? "an" : "a"} ${w}`;
 export function countGround(g: Graph, brief: boolean): string {
-  if (heaped(g)) return brief ? `Larger dots are more ${what(g)}.` : `Each dot is a square ${far(set(g, "cell", 1))} across. A larger dot is more ${what(g)}.`;
+  if (heaped(g))
+    return brief ? `Larger dots are more ${what(g)}.` : `Each dot is a square ${far(set(g, "cell", 1))} across. A larger dot is more ${what(g)}.`;
   const first = `Each dot is ${an(one(g))}.`;
   if (!sized(g)) return first;
   return brief
@@ -859,7 +949,7 @@ export function wrongGround(g: Graph, title: string): Fault[] {
     sea = /\b(?:Pacific|Atlantic|Indian Ocean|Arctic|Mediterranean|Caribbean|North Sea|Baltic)\b/.exec(title);
   if (sea && !set(g, "land", [] as number[]).length)
     return [{ rule: "M5", what: `the title is about the ${sea[0]}, and no coast is on the map`, ask: "Can you add a coastline as a GeoJSON file?" }];
-  if (line && !set(g, "land", [] as number[]).length)
+  if (line && (!set(g, "land", [] as number[]).length || (set(g, "coast", false) && !/^(?:coast|shore|sea)$/i.test(line[1]!))))
     return [
       {
         rule: "M5",
@@ -877,7 +967,8 @@ export function wrongGround(g: Graph, title: string): Fault[] {
       b = comes(g, onSide(g, OTHER[H])),
       less = /\b(?:fewer|less|lower|least|fewest|lowest|few)\b/i.test(title),
       more = /\b(?:more|most|higher|highest|mainly|mostly|nearly all|cluster\w*|concentrat\w*|greater)\b/i.test(title);
-    if (less !== more && (more ? a <= b : a >= b)) return [{ rule: "M11", what: `the title says ${more ? "more" : "less"} in the ${H}, and there isn't` }];
+    if (less !== more && (more ? a <= b : a >= b))
+      return [{ rule: "M11", what: `the title says ${more ? "more" : "less"} in the ${H}, and there isn't` }];
   }
   if (line && lineOf(g) && lead(g).length === 1 && /\b(?:along|near|close|beside|hug\w*|follow\w*)\b/i.test(title)) {
     const L = lead(g)[0]!,

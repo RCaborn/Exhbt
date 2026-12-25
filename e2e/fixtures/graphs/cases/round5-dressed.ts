@@ -57,7 +57,9 @@ export const DRESS: Record<string, Dress> = {
   "rows in any order": { order: "any" },
   "rows sorted by the second column": { order: 1 },
   "rows sorted by the last column": { order: -1 },
-  "answers in any case": { cell: (c, r) => (/^[A-Za-z][A-Za-z ]+$/.test(c) && r() < 0.15 ? (r() < 0.5 ? c.toUpperCase() : `${c.toLowerCase()} `) : c) },
+  "answers in any case": {
+    cell: (c, r) => (/^[A-Za-z][A-Za-z ]+$/.test(c) && r() < 0.15 ? (r() < 0.5 ? c.toUpperCase() : `${c.toLowerCase()} `) : c),
+  },
   "a unit in every cell": {
     cell: (c, _, h) => {
       const u = UNIT.exec(h.replace(/_/g, " "))?.[1];

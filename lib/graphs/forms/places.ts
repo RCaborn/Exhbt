@@ -22,6 +22,7 @@ import {
 } from "./kit";
 import { placeIn, placeSets, plainName, SUMS, type Place, type PlaceSet } from "./maps";
 import { Graph } from "@/components/graphs/draw/scene";
+import { coastOf, onGrid } from "./coast";
 import {
   barren,
   countGround,
@@ -39,6 +40,7 @@ import {
 } from "./ground";
 import {
   countSquares,
+  keySquares,
   darkOnes,
   drawSquares,
   factsSquares,
@@ -153,7 +155,9 @@ function perWhat(t: Table, h: Hit, q: Value, text: string): number {
     const r = rate(t, h, q, 1);
     if (median(r) >= 1) return 1;
   }
-  const typed = /\b(?:per|for every|for each|in every)\s+(1[\d,]*0|(?:a |one )?(?:hundred thousand|thousand|million))\b/i.exec(text)?.[1]?.toLowerCase(),
+  const typed = /\b(?:per|for every|for each|in every)\s+(1[\d,]*0|(?:a |one )?(?:hundred thousand|thousand|million))\b/i
+      .exec(text)?.[1]
+      ?.toLowerCase(),
     k = typed ? (/^1/.test(typed) ? Number(typed.replace(/,/g, "")) : /hundred thousand/.test(typed) ? 1e5 : /million/.test(typed) ? 1e6 : 1e3) : 0;
   if (k >= 100) return k;
   return [1, 100, 1000, 1e4, 1e5, 1e6].find((p) => median(rate(t, h, q, p)) >= 3) ?? 1e6;
@@ -224,12 +228,10 @@ function onGround(t: Table, m: Material, s: Spots): Offer[] {
   void m;
   return [
     ...(kept(t).length <= 1500
-      ? cs
-          .slice(0, 2)
-          .map((c) => ({
-            ...base({ v: c.name, ...(sort ? { group: sort.name } : {}) }),
-            says: `where each of the ${what} is, on a map to scale, larger for more ${low((c.say ?? c.name).split(/\s+/).slice(0, 4).join(" "))}`,
-          }))
+      ? cs.slice(0, 2).map((c) => ({
+          ...base({ v: c.name, ...(sort ? { group: sort.name } : {}) }),
+          says: `where each of the ${what} is, on a map to scale, larger for more ${low((c.say ?? c.name).split(/\s+/).slice(0, 4).join(" "))}`,
+        }))
       : []),
     ...(sort ? [{ ...base({ group: sort.name }), says: `where the ${what} are, on a map to scale, one ${low(sort.name)} picked out` }] : []),
     { ...base({}), says: `where the ${what} are, on a map to scale, and where they lie closest` },
@@ -252,6 +254,42 @@ const calledBy = (t: Table): Col | undefined => {
       ) ?? undefined);
 };
 
+/** The coast these places have near them, in the map's own kilometres: the world's where they lie on several continents, Great Britain's and Ireland's where they are far enough apart there. */
+function coastFor(s: Spots, P: readonly [number, number][], span: number): { lines: [number, number][][]; seas: [string, number, number][] } | null {
+  if (s.either) return null;
+  const put = (a: number, b: number): [number, number] => (s.grid ? onGrid(a, b, !!s.irish) : s.put(a, b)),
+    west = put(-11, 55),
+    east = put(2.2, 53),
+    here = P.every(([x, y]) => x > west[0] && x < east[0] && y > put(-5, 49.6)[1] && y < put(-3, 61)[1]),
+    which = span > 2500 && !s.grid ? "world" : here && span > 60 ? "isles" : null;
+  if (!which) return null;
+  const c = coastOf(which);
+  // Where the sheet is cut somewhere else than ours, the pen is lifted.
+  const lines = c.lines.flatMap((l) => {
+    const out: [number, number][][] = [[]];
+    l.map(([a, b]) => put(a, b)).forEach((p) => {
+      const q = out.at(-1)!;
+      if (q.length && Math.abs(p[0] - q.at(-1)![0]) > 9000) out.push([p]);
+      else q.push(p);
+    });
+    return out.filter((q) => q.length > 1);
+  });
+  return { lines, seas: c.seas.flatMap(([n, ...at]) => at.map(([a, b]): [string, number, number] => [n, ...put(a, b)])) };
+}
+/** The stretches of a line that lie in a frame, each with the point it comes from and the one it goes on to. */
+function inside(l: readonly [number, number][], [a, b, c, d]: readonly [number, number, number, number]): [number, number][][] {
+  const out: [number, number][][] = [],
+    here = l.map(([x, y]) => x > a && x < c && y > b && y < d);
+  let run: [number, number][] = [];
+  l.forEach((p, i) => {
+    if (here[i] || here[i - 1] || here[i + 1]) run.push(p);
+    else if (run.length) {
+      out.push(run);
+      run = [];
+    }
+  });
+  return (run.length ? [...out, run] : out).filter((q) => q.length > 1);
+}
 function groundFrom(o: Offer, told: Told, m: Material, t: Table): Made {
   const s = spotted(t);
   if (!s) return { miss: "the coordinates can't be read" };
@@ -264,7 +302,9 @@ function groundFrom(o: Offer, told: Told, m: Material, t: Table): Made {
     heap = (!v && all.length > (sort ? 2500 : 400)) || all.length > 5000;
   // Its own lines, and those of any other map file that lie over these places.
   const from = (m.maps ?? [])
-    .flatMap((q) => q.lines.map((l) => ({ own: q.file === t.from.file, l })).filter(({ l }) => l.every((c, i) => Math.abs(c) <= (i % 2 ? 90 : 180)) !== s.grid))
+    .flatMap((q) =>
+      q.lines.map((l) => ({ own: q.file === t.from.file, l })).filter(({ l }) => l.every((c, i) => Math.abs(c) <= (i % 2 ? 90 : 180)) !== s.grid),
+    )
     .map(({ own, l }) => ({ own, l: Array.from({ length: l.length >> 1 }, (_, i) => s.put(l[2 * i]!, l[2 * i + 1]!)) }))
     .flatMap(({ own, l }) => {
       // A map of the globe that is cut somewhere else than the file's lifts the pen there: no real edge runs so far in one stroke.
@@ -290,13 +330,18 @@ function groundFrom(o: Offer, told: Told, m: Material, t: Table): Made {
   };
   let [x0, y0, x1, y1] = ends(P);
   const near = (l: [number, number][]) => l.some(([x, y]) => x > x0 - (x1 - x0) && x < x1 + (x1 - x0) && y > y0 - (y1 - y0) && y < y1 + (y1 - y0)),
-    over = from.filter(({ own, l }) => own || near(l)),
+    near0 = from.filter(({ own, l }) => own || near(l)),
     span0 = Math.max(x1 - x0, y1 - y0);
   if (span0 <= 0) return { miss: "every place is at one spot" };
+  // A map of continents or of these islands has a coast, so that anybody can see where it is: the file's own, or ours where it has none or draws the globe with a line for every 700 km.
+  const steps = near0.flatMap(({ l }) => l.slice(1).map((q, i) => Math.hypot(q[0] - l[i]![0], q[1] - l[i]![1]))),
+    rough = span0 > 2500 && steps.length > 0 && median(steps) > 700,
+    coast = near0.length && !rough ? null : coastFor(s, P, span0),
+    over = coast ? coast.lines.map((l) => ({ own: false, l })) : near0;
   if (over.length) {
     const e = ends(over.flatMap(({ l }) => l)),
-      fits = over.some((q) => q.own) || Math.max(e[2] - e[0], e[3] - e[1]) < span0 * 2.2,
-      lim = fits ? Infinity : span0 * 0.25;
+      fits = !coast && (over.some((q) => q.own) || Math.max(e[2] - e[0], e[3] - e[1]) < span0 * 2.2),
+      lim = fits ? Infinity : span0 * (!coast ? 0.25 : span0 > 2500 ? 0.05 : 0.12);
     x0 = Math.max(Math.min(x0, e[0]), x0 - lim);
     y0 = Math.max(Math.min(y0, e[1]), y0 - lim);
     x1 = Math.min(Math.max(x1, e[2]), x1 + lim);
@@ -316,8 +361,9 @@ function groundFrom(o: Offer, told: Told, m: Material, t: Table): Made {
       x0 -= a;
       x1 += a;
     }
-    if (h < w * 0.5) {
-      const a = more(w * 0.5 - h);
+    const flat = coast && span0 > 2500 ? 0.36 : 0.5;
+    if (h < w * flat) {
+      const a = more(w * flat - h);
       y0 -= a;
       y1 += a;
     }
@@ -406,7 +452,7 @@ function groundFrom(o: Offer, told: Told, m: Material, t: Table): Made {
     same = P.length - seen.size,
     lines = over.length
       ? lineList(
-          over.map((q) => q.l),
+          coast ? over.flatMap((q) => inside(q.l, [x0 - W * 0.15, y0 - H * 0.15, x1 + W * 0.15, y1 + H * 0.15])) : over.map((q) => q.l),
           [x0, y0],
           wide,
         )
@@ -428,8 +474,11 @@ function groundFrom(o: Offer, told: Told, m: Material, t: Table): Made {
       : !s.grid && wide > 300
         ? ["The scale is true across the middle of the map."]
         : []),
-    ...(lines.length && sort && !over.some((q) => q.own) ? ["A typical distance is the middle one of the group's, straight to the line."] : []),
-    ...(from.length && !over.length ? ["The lines in the map file are nowhere near these places."] : []),
+    ...(lines.length && !coast && sort && !over.some((q) => q.own)
+      ? ["A typical distance is the middle one of the group's, straight to the line."]
+      : []),
+    ...(lines.length && coast ? ["The coast is from Natural Earth, a free map of the world."] : []),
+    ...(from.length && !near0.length ? ["The lines in the map file are nowhere near these places."] : []),
   ];
   return finish(
     places,
@@ -451,6 +500,7 @@ function groundFrom(o: Offer, told: Told, m: Material, t: Table): Made {
         ...(cell ? { cell, adds: true } : {}),
         ...(v && !v.unit && v.dp === 0 && !RATE.test(v.name) ? { adds: true } : {}),
         ...(lines.length ? { land: lines } : {}),
+        ...(lines.length && coast ? { coast: true, seas: coast.seas.map(([n, x, y]) => `${n}|${Math.round(x - x0)}|${Math.round(y - y0)}`) } : {}),
       },
     },
     told,
@@ -478,7 +528,12 @@ function squareOffers(t: Table, m: Material): Offer[] {
       return out;
     }
     if (h.at.size >= 1.5 * new Set(h.at.values()).size)
-      out.push({ ...base, parts: { name: h.col.name }, set: { map: "squares", rows: true }, says: `how many rows there are for each ${h.set.one}, ${where}` });
+      out.push({
+        ...base,
+        parts: { name: h.col.name },
+        set: { map: "squares", rows: true },
+        says: `how many rows there are for each ${h.set.one}, ${where}`,
+      });
     return out;
   }
   for (const q of values(t, h).slice(0, 3)) out.push(offer(q));
@@ -489,7 +544,12 @@ function squareOffers(t: Table, m: Material): Offer[] {
       year = q.v && YEAR.test(q.v.name.trim()) ? q.v.name.trim() : "",
       what = year
         ? "the numbers"
-        : low(((q.n ?? q.v)!.say ?? (q.n ?? q.v)!.name).replace(/^((?:\S+\s+){4}(?:(?:per|for|of|in|by|a|the|each|every|from|to)\s+)*\S+)(?:\s.*)?$/i, "$1"));
+        : low(
+            ((q.n ?? q.v)!.say ?? (q.n ?? q.v)!.name).replace(
+              /^((?:\S+\s+){4}(?:(?:per|for|of|in|by|a|the|each|every|from|to)\s+)*\S+)(?:\s.*)?$/i,
+              "$1",
+            ),
+          );
     return {
       ...base,
       parts: { name: h!.col.name, ...(q.n ? { n: q.n.name, people: q.people!.name } : { v: q.v!.name }), ...(sort ? { group: sort.name } : {}) },
@@ -617,7 +677,9 @@ function squaresFrom(o: Offer, told: Told, m: Material, t: Table): Made {
       ),
     ];
   const spoken = (told.title + " " + told.strong.join(" ")).toLowerCase(),
-    named = Q.filter((p, j) => !gone[j] && [p.name, ...p.also.filter((a) => a.length > 3)].some((a) => spoken.includes(a.toLowerCase()))).map((p) => p.name),
+    named = Q.filter((p, j) => !gone[j] && [p.name, ...p.also.filter((a) => a.length > 3)].some((a) => spoken.includes(a.toLowerCase()))).map(
+      (p) => p.name,
+    ),
     names1 = (l: string) =>
       !Q.some((p) => p.name === l) &&
       (told.strong.some((s) => plainName(s) === plainName(l)) ||
@@ -704,9 +766,15 @@ function wrong(g: Graph, title: string): Fault[] {
   )
     return [{ rule: "M11", what: `the title is about change over time, and the map shows only ${set(g, "when", "")}` }];
   if (by[0]!.v === by.at(-1)!.v) return [{ rule: "M11", what: "every place has the same number" }];
-  if (named.length === 1 && !L.length && (high || low1) && !/\b(?:second|third|among|one of|almost|nearly|mostly|most (?:places|areas|of))\b/i.test(title)) {
+  if (
+    named.length === 1 &&
+    !L.length &&
+    (high || low1) &&
+    !/\b(?:second|third|among|one of|almost|nearly|mostly|most (?:places|areas|of))\b/i.test(title)
+  ) {
     const end = high ? by[0]! : by.at(-1)!;
-    if (named[0]!.v !== end.v) return [{ rule: "M11", what: `the title says ${named[0]!.name} has the ${high ? "most" : "least"}, and ${end.name} does` }];
+    if (named[0]!.v !== end.v)
+      return [{ rule: "M11", what: `the title says ${named[0]!.name} has the ${high ? "most" : "least"}, and ${end.name} does` }];
   }
   if (L.length === 1) {
     const rest = groupsOf(g).filter((n) => n !== L[0]),
@@ -762,6 +830,7 @@ export const places: Form = {
   facts: (g) => (bare(g) ? [] : (scaled(g) ? factsGround : factsSquares)(g)),
   draw: (s, g) => (scaled(g) ? drawGround : drawSquares)(s, places, g),
   tile: (s, g) => (scaled(g) ? tileGround : tileSquares)(s, places, g),
+  key: (g) => (bare(g) || scaled(g) ? [] : keySquares(g)),
   count: (g, brief) => (scaled(g) ? countGround : countSquares)(g, brief),
   speak: (g) => (bare(g) ? `${BARE}.` : (scaled(g) ? speakGround : speakSquares)(g)),
   table: (g) =>

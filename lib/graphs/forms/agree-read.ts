@@ -92,7 +92,8 @@ const side = (c: Col, rows: readonly number[], name: string): Side => ({
   dp: c.dp,
   ...(c.unit ? { unit: c.unit } : {}),
 });
-const both = (a: Side, b: Side): [number, number][] => a.v.flatMap((v, i) => (v !== null && b.v[i] !== null ? [[v, b.v[i]!] as [number, number]] : [])),
+const both = (a: Side, b: Side): [number, number][] =>
+    a.v.flatMap((v, i) => (v !== null && b.v[i] !== null ? [[v, b.v[i]!] as [number, number]] : [])),
   sd = (v: number[]) => {
     const m = mean(v);
     return Math.sqrt(v.reduce((n, x) => n + (x - m) ** 2, 0) / Math.max(1, v.length - 1));
@@ -227,7 +228,10 @@ const idOf = (t: Table): Col | undefined =>
   t.cols.find((c) => !c.made && !c.num && c.type === "label" && new Set(c.raw).size >= c.raw.length * 0.9) ??
   t.cols.find(
     (c) =>
-      !c.made && (c.type === "order" || c.type === "label") && new Set(c.raw).size === c.raw.length && !/\b(?:deg|kg|mm|cm|score|mark|reading)\b/i.test(c.name),
+      !c.made &&
+      (c.type === "order" || c.type === "label") &&
+      new Set(c.raw).size === c.raw.length &&
+      !/\b(?:deg|kg|mm|cm|score|mark|reading)\b/i.test(c.name),
   );
 
 export function find(t: Table, m: Material): Pair[] {
@@ -248,7 +252,10 @@ export function find(t: Table, m: Material): Pair[] {
       l = side(L, rows, "measured"),
       now: Side = { ...f, name: "measured", v: f.v.map((v, i) => (v === null || l.v[i] === null ? null : v + l.v[i]!)), dp: Math.max(f.dp, l.dp) };
     if (both(f, now).length >= FEWEST)
-      out.push({ n: 3, p: { ...settled(t, m, "model", { was: F.name, now: F.name, left: L.name, ...(id ? { name: id.name } : {}) }, f, now, names) } });
+      out.push({
+        n: 3,
+        p: { ...settled(t, m, "model", { was: F.name, now: F.name, left: L.name, ...(id ? { name: id.name } : {}) }, f, now, names) },
+      });
   }
   for (let i = 0; i < nums.length; i++)
     for (let j = i + 1; j < nums.length; j++) {
@@ -260,8 +267,8 @@ export function find(t: Table, m: Material): Pair[] {
       if (!sameUnit(c.unit, d.unit) || again(said(c), said(d), heads) || LEFT.test(said(c)) || LEFT.test(said(d))) continue;
       const model = MODEL.test(said(c)) !== MODEL.test(said(d)) && (TRUE.test(said(c)) || TRUE.test(said(d)) || shares),
         raters = RATER.test(said(c)) && RATER.test(said(d));
-      if (!model && !raters && (STATE.test(na) || STATE.test(nb))) continue;
-      const told = setAgainst(text, na, nb) && (!!c.unit || shares || nums.length === 2),
+      if (!t.ways && !model && !raters && (STATE.test(na) || STATE.test(nb))) continue;
+      const told = t.ways || (setAgainst(text, na, nb) && (!!c.unit || shares || nums.length === 2)),
         kind: Kind = model ? "model" : raters ? "raters" : "two";
       if ((!model && !raters && !told) || !alike(a, b, model || raters ? 0.2 : 0.45)) continue;
       out.push({
@@ -296,7 +303,8 @@ export function normalAt(p: number): number {
   const q = p - 0.5,
     r = q * q;
   return (
-    ((((((a[0]! * r + a[1]!) * r + a[2]!) * r + a[3]!) * r + a[4]!) * r + a[5]!) * q) / (((((b[0]! * r + b[1]!) * r + b[2]!) * r + b[3]!) * r + b[4]!) * r + 1)
+    ((((((a[0]! * r + a[1]!) * r + a[2]!) * r + a[3]!) * r + a[4]!) * r + a[5]!) * q) /
+    (((((b[0]! * r + b[1]!) * r + b[2]!) * r + b[3]!) * r + b[4]!) * r + 1)
   );
 }
 const QQ = /\bQ\s?[-\u2013]?\s?Q\b|\bquantile[\s-]quantile\b|\bnormal (?:probability|quantile) plots?\b|\bdetrended\b/i,
@@ -374,7 +382,9 @@ function long(t: Table, m: Material, text: string): Pair | null {
         a = S(0, la),
         b = S(1, lb);
       if (!alike(a, b, 0.2)) continue;
-      return settled(t, m, raters ? "raters" : model ? "model" : "two", { was: v.name, now: v.name, by: by.name, name: id.name }, a, b, [...at.keys()]);
+      return settled(t, m, raters ? "raters" : model ? "model" : "two", { was: v.name, now: v.name, by: by.name, name: id.name }, a, b, [
+        ...at.keys(),
+      ]);
     }
   }
   return null;

@@ -145,7 +145,8 @@ const RUNS =
 /** The columns a run could go along, likeliest first: dates, then steps with an order, then numbers whose heading says so. */
 const alongs = (t: Table): Col[] => {
   const c = t.cols.filter(
-    (q) => !!q.num && (q.type === "date" || q.type === "order" || ((q.type === "number" || q.type === "group") && RUNS.test(`${q.name} ${q.say ?? ""}`))),
+    (q) =>
+      !!q.num && (q.type === "date" || q.type === "order" || ((q.type === "number" || q.type === "group") && RUNS.test(`${q.name} ${q.say ?? ""}`))),
   );
   return c.sort((a, b) => (a.type === "date" ? 0 : a.type === "order" ? 1 : 2) - (b.type === "date" ? 0 : b.type === "order" ? 1 : 2));
 };
@@ -288,7 +289,15 @@ function put(w: Way, p: Told & { strong: string[] }, words: { y?: string; x?: st
     off = (w.stat === "span" ? (r.ends ?? []) : []).flatMap((e, k) => (e === null ? [] : [{ k, e }])),
     n = r.is.map((l) => l.length),
     flat = r.is.flat(),
-    xdp = r.steps ? 0 : r.elapsed ? ([...r.x.flat(), ...off.map((o) => o.e)].every((v) => Number.isInteger(v)) ? 0 : 2) : X.type === "date" ? 6 : X.dp,
+    xdp = r.steps
+      ? 0
+      : r.elapsed
+        ? [...r.x.flat(), ...off.map((o) => o.e)].every((v) => Number.isInteger(v))
+          ? 0
+          : 2
+        : X.type === "date"
+          ? 6
+          : X.dp,
     row = w.t.rowName && !/^(?:row|name|reading)$/i.test(w.t.rowName) && w.t.rowName !== low(sayCol(w.t, w.G.name)) ? low(w.t.rowName) : "reading";
   const data = {
       rows: flat.length + off.length,
@@ -402,7 +411,11 @@ function steps(p: Copied, paper: Paper): Made | null {
   if (p.rows.length < 1 || (p.across.length < 3 && p.rows.length < 3)) return null;
   for (const q of [
     p,
-    { ...p, across: p.rows.map((r) => ({ name: r.name })), rows: p.across.map((c, j) => ({ name: c.name, cells: p.rows.map((r) => r.cells[j] ?? null) })) },
+    {
+      ...p,
+      across: p.rows.map((r) => ({ name: r.name })),
+      rows: p.across.map((c, j) => ({ name: c.name, cells: p.rows.map((r) => r.cells[j] ?? null) })),
+    },
   ]) {
     const names = q.rows.map((r) => r.name),
       at = q.across.map((a) => a.name);
@@ -471,9 +484,18 @@ const COUNTS =
   /\b(?:half|most|a third|a quarter|two thirds|three quarters|few|hardly any|\d+(?:\.\d+)? ?%|\d+ (?:of|out of|in) (?:the |all )?\d+)\s+(?:of\s+)?(?:the\s+|all\s+|its\s+)?[a-z]/i;
 /** Lines too many to tell apart in one picture. The engine names at most five beside their ends. */
 function many(p: Copied, paper: Paper): Made | null {
-  if (p.kind !== "lines" || p.rows.length < 6 || p.rows.length > MOST || p.across.length < 4 || p.rows.some((r) => r.cells.filter(Boolean).length < 3))
+  if (
+    p.kind !== "lines" ||
+    p.rows.length < 6 ||
+    p.rows.length > MOST ||
+    p.across.length < 4 ||
+    p.rows.some((r) => r.cells.filter(Boolean).length < 3)
+  )
     return null;
-  if (!p.title /* The rows already stand under words of their own, and these are the same numbers. */ || (p.limit?.on === "values" && COUNTS.test(p.title)))
+  if (
+    !p.title /* The rows already stand under words of their own, and these are the same numbers. */ ||
+    (p.limit?.on === "values" && COUNTS.test(p.title))
+  )
     return null;
   const named1 = about(
     p.rows.map((r) => r.name),
@@ -484,7 +506,9 @@ function many(p: Copied, paper: Paper): Made | null {
   const place = p.across.map((a, j) => a.at ?? j),
     names = p.rows.map((r) => r.name),
     dated =
-      p.across.every((a) => a.at !== undefined && Number.isInteger(a.at)) && place.every((v, j) => !j || v > place[j - 1]!) && place.at(-1)! - place[0]! < 200,
+      p.across.every((a) => a.at !== undefined && Number.isInteger(a.at)) &&
+      place.every((v, j) => !j || v > place[j - 1]!) &&
+      place.at(-1)! - place[0]! < 200,
     from = dated ? place[0]! : 0,
     cells = p.rows.flatMap((r, k) => r.cells.flatMap((c, j) => (c ? [{ k, x: dated ? place[j]! : j, v: c.v }] : []))),
     dp = Math.max(...p.rows.flatMap((r) => r.cells.map((c) => c?.dp ?? 0))),
@@ -545,7 +569,10 @@ const lineOf = (q: P, X: (v: number) => number, Y: (v: number) => number, most =
     q.is.map((_, k) => k),
     most,
   )
-    .map((k, n, all) => `${(n && q.x[k]! - q.x[all[n - 1]!]! <= gap) || q.is.length > most /* thinned */ ? "L" : "M"}${r1(X(q.x[k]!))} ${r1(Y(q.y[k]!))}`)
+    .map(
+      (k, n, all) =>
+        `${(n && q.x[k]! - q.x[all[n - 1]!]! <= gap) || q.is.length > most /* thinned */ ? "L" : "M"}${r1(X(q.x[k]!))} ${r1(Y(q.y[k]!))}`,
+    )
     .join("");
 function ends(g: Graph, Q: P[]): { x: [number, number]; y: [number, number] } {
   const X = Q.flatMap((q) => (q.end === undefined ? q.x : [...q.x, q.end])),
@@ -569,7 +596,17 @@ const gapOf = (g: Graph): number => {
   return d[Math.floor(d.length / 2)] ?? Infinity;
 };
 /** The dots of a cloud, or a line with its own dots where it has few enough places to show them. */
-function own(s: Scene, g: Graph, q: P, X: (v: number) => number, Y: (v: number) => number, strong: boolean, marks: Mk[], rad: number, foot = 0): void {
+function own(
+  s: Scene,
+  g: Graph,
+  q: P,
+  X: (v: number) => number,
+  Y: (v: number) => number,
+  strong: boolean,
+  marks: Mk[],
+  rad: number,
+  foot = 0,
+): void {
   const shade = strong ? ("strong" as const) : ("soft" as const),
     pts = q.is.map((i, k) => ({ x: X(q.x[k]!), y: Y(q.y[k]!), k: i, shade })),
     layer = strong ? ("finding" as const) : ("marks" as const),
@@ -786,7 +823,11 @@ function draw(s: Scene, g: Graph): void {
   }
   const under1 = y0 + 6 + z * LEAD,
     says = [
-      g.r.set?.grain ? yearOf(g) : steps1.length && (!g.name("x") || steps1.every((q) => /^[A-Za-z]/.test(q))) ? "" : g.headed(g.name("x"), g.col("x")?.unit),
+      g.r.set?.grain
+        ? yearOf(g)
+        : steps1.length && (!g.name("x") || steps1.every((q) => /^[A-Za-z]/.test(q)))
+          ? ""
+          : g.headed(g.name("x"), g.col("x")?.unit),
       typeof lineAt === "number"
         ? `${cap(set<string>(g, "lineName", "Line"))}${/\d/.test(set<string>(g, "lineName", "")) ? "" : `, ${say(lineAt, needs(lineAt), lineOn === "x" ? g.col("x")?.unit : u)}`}`
         : "",
@@ -839,7 +880,8 @@ export const panels: Form = {
     const out: Offer[] = [];
     for (const G of t.cols) {
       if (out.length) break;
-      if (G.made || !G.levels || !G.lv || (G.num && G.type !== "group") || G.levels.length < 4 || G.levels.length > MOST || t.n < G.levels.length * 5) continue;
+      if (G.made || !G.levels || !G.lv || (G.num && G.type !== "group") || G.levels.length < 4 || G.levels.length > MOST || t.n < G.levels.length * 5)
+        continue;
       for (const X of alongs(t)) {
         if (X === G || out.length) continue;
         const at = G.levels.map((_, k) => k),
@@ -867,7 +909,12 @@ export const panels: Form = {
       r = along(t, G, X, Y, at);
     if (!r) return { miss: "a group has too few readings" };
     if (r.steps) r.x = r.is.map((l) => l.map((i) => X.lv![i]!));
-    return put({ t, G, X, Y, at, names: G.levels, r, stat: "last" }, { ...tell, strong: about(G.levels, tell.title, tell.strong) }, { notes: t.notes }, m.text);
+    return put(
+      { t, G, X, Y, at, names: G.levels, r, stat: "last" },
+      { ...tell, strong: about(G.levels, tell.title, tell.strong) },
+      { notes: t.notes },
+      m.text,
+    );
   },
   fromCopied: (p, paper) => (["cloud", "dates", "whole"].includes(p.kind) ? null : (came(p, paper) ?? steps(p, paper) ?? many(p, paper))),
   facts(g) {
@@ -999,7 +1046,10 @@ export const panels: Form = {
   speak(g) {
     const lim = g.r.set?.line,
       on = set<string>(g, "lineOn", ""),
-      tail = typeof lim === "number" ? ` ${cap(set<string>(g, "lineName", "Line"))}: ${say(lim, needs(lim), on === "x" ? g.col("x")?.unit : unitOf(g))}.` : "";
+      tail =
+        typeof lim === "number"
+          ? ` ${cap(set<string>(g, "lineName", "Line"))}: ${say(lim, needs(lim), on === "x" ? g.col("x")?.unit : unitOf(g))}.`
+          : "";
     return spoken(g) + tail;
   },
   table(g) {

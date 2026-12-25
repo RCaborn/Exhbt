@@ -129,7 +129,8 @@ function things(phrases: string[], text: string): { names: string[]; proper: str
     proper: names.filter((n) => {
       const w = n.split(" ")[0]!;
       return /^[A-Z][a-z]/.test(w) && w.length > 1
-        ? !new RegExp(`(?<![A-Za-z])${w.toLowerCase().replace(/[^a-z]/g, ".")}`).test(text) && new RegExp(`[a-z,] ${w.replace(/[^A-Za-z]/g, ".")}`).test(text)
+        ? !new RegExp(`(?<![A-Za-z])${w.toLowerCase().replace(/[^a-z]/g, ".")}`).test(text) &&
+            new RegExp(`[a-z,] ${w.replace(/[^A-Za-z]/g, ".")}`).test(text)
         : false;
     }),
     of: (s) => named.get(find(seen.indexOf(s)))!,
@@ -145,7 +146,8 @@ const INTERVAL = new RegExp(
     "i",
   ),
   PV = /\bp\s*([<>=\u2264\u2265]|less than|under|over)\s*(\d?\.\d+)/i,
-  NOSIG = /\b(?:not (?:statistically )?significant|non-?significant|n\.?s\.?(?=[\s),;]|$)|(?:includ\w+|cross\w+|contain\w+|span\w+) (?:zero|nought|0\b))/i;
+  NOSIG =
+    /\b(?:not (?:statistically )?significant|non-?significant|n\.?s\.?(?=[\s),;]|$)|(?:includ\w+|cross\w+|contain\w+|span\w+) (?:zero|nought|0\b))/i;
 /** What a test found, kept only as passed or not: nobody is shown a p that isn't in the write-up. */
 export const passed = (s: string): number | undefined => {
   const p = PV.exec(s);
@@ -211,7 +213,10 @@ function sentencesOf(m: Material): { out: Said[]; ends: Ends } {
         stop =
           next < 0
             ? s.length
-            : Math.max(mk.end, s.slice(0, marks[next]!.at).search(/[;,][^,;]*$/) > mk.end ? s.slice(0, marks[next]!.at).lastIndexOf(",") : marks[next]!.at),
+            : Math.max(
+                mk.end,
+                s.slice(0, marks[next]!.at).search(/[;,][^,;]*$/) > mk.end ? s.slice(0, marks[next]!.at).lastIndexOf(",") : marks[next]!.at,
+              ),
         tail = s.slice(mk.end, stop),
         before = s.slice(from, mk.at).replace(/[(\[]?\s*(?:[A-Za-z\u03b2'\u2019\u2032*\u00d7. ]{1,28}=)?\s*$/, ""),
         clause = before.replace(/^[\s,;).\]]*(?:\d%[^,;)]*[),;]\s*)?(?:and |but |while |whereas |then )*/i, "");
@@ -382,7 +387,9 @@ function tableOf(t: Table, story: boolean): Said[] {
     if (!n) return null;
     const two = ci >= 0 ? twoIn(r[ci] ?? "") : lo >= 0 && hi >= 0 ? [starred(r[lo] ?? "")?.v, starred(r[hi] ?? "")?.v] : null,
       raw = pc >= 0 ? squash(r[pc] ?? "") : "",
-      p = raw ? (passed(/^p/i.test(raw) ? raw : /^[<>=]/.test(raw) ? `p ${raw}` : `p = ${raw}`) ?? (/^0?\.0+$/.test(raw) ? 0.0001 : undefined)) : undefined;
+      p = raw
+        ? (passed(/^p/i.test(raw) ? raw : /^[<>=]/.test(raw) ? `p ${raw}` : `p = ${raw}`) ?? (/^0?\.0+$/.test(raw) ? 0.0001 : undefined))
+        : undefined;
     return {
       ...n,
       ...(two && two[0] !== undefined && two[1] !== undefined && two[0] <= n.v + 1e-6 && n.v <= two[1] + 1e-6 ? { lo: two[0], hi: two[1] } : {}),
@@ -422,7 +429,9 @@ function tableOf(t: Table, story: boolean): Said[] {
         inner = /\(([^)]*(?:\u2192|->|\bto\b|\bon\b|\bvia\b|\bthrough\b)[^)]*)\)/.exec(name)?.[1],
         body =
           inner ??
-          name.replace(/^(?:path\s*)?[abc]\d?['\u2019\u2032]?\s*[:.)-]\s*/i, "").replace(/^(?:direct|indirect|total)(?: effect| path| link)?\s*[:(,-]\s*/i, "");
+          name
+            .replace(/^(?:path\s*)?[abc]\d?['\u2019\u2032]?\s*[:.)-]\s*/i, "")
+            .replace(/^(?:direct|indirect|total)(?: effect| path| link)?\s*[:(,-]\s*/i, "");
       if (!n) return [];
       const parts = body.split(ARROW).map((q) => cell(q));
       const kind = /\bindirect\b|\bvia\b|\bthrough\b|\bmediat/i.test(name)
@@ -469,7 +478,9 @@ function tableOf(t: Table, story: boolean): Said[] {
             !/^(?:se|s\.e\.|t|z|n|sd|m|mean)$/i.test(heads[i]!.trim()),
         ),
       side = rows.map((r) => cell(r[0]!)),
-      both = cols.filter((c) => side.some((s) => good(s) && alike(content(s), content(phrase(heads[c]!))) && alike(content(phrase(heads[c]!)), content(s)))); // Where some have stars, one without any wasn't clear of nothing.
+      both = cols.filter((c) =>
+        side.some((s) => good(s) && alike(content(s), content(phrase(heads[c]!))) && alike(content(phrase(heads[c]!)), content(s))),
+      ); // Where some have stars, one without any wasn't clear of nothing.
     const stars = rows.some((r) => cols.some((c) => /\d\s*\*/.test(r[c] ?? "")));
     if (cols.length > 1 && both.length)
       return cols.flatMap((c) =>
@@ -522,7 +533,9 @@ const people = (m: Material, text: string): { n?: number; who?: string } => {
     const n = Number(q[1]!.replace(/,/g, ""));
     if (
       sizes.has(n) ||
-      /\b(?:filled|took part|answered|completed|surveyed|asked|sample|recruited|responded)\b/i.test(text.slice(Math.max(0, q.index - 60), q.index + 90))
+      /\b(?:filled|took part|answered|completed|surveyed|asked|sample|recruited|responded)\b/i.test(
+        text.slice(Math.max(0, q.index - 60), q.index + 90),
+      )
     )
       return { n, who: q[3]!.toLowerCase() };
   }
@@ -536,7 +549,10 @@ function strengths(m: Material): { found: Found; at: string } | null {
   memo.set(m, null);
   const T = text(m),
     story = RUNS.test(T);
-  if (!story && !m.tables.some((t) => !t.made && t.n <= 60 && t.cols.some((c) => FROM.test(c.name) || ARROW.test(c.raw[0] ?? "") || /^op$/i.test(c.name))))
+  if (
+    !story &&
+    !m.tables.some((t) => !t.made && t.n <= 60 && t.cols.some((c) => FROM.test(c.name) || ARROW.test(c.raw[0] ?? "") || /^op$/i.test(c.name)))
+  )
     return null;
   const real = m.tables.filter((t) => !t.made),
     per = real.map((t) => ({ t, q: tableOf(t, story) })),
@@ -852,7 +868,9 @@ export function copied(form: Form, p: Copied, paper: Paper): Made | null {
     nums = p.rows.flatMap((r) => r.cells).filter((c): c is NonNullable<typeof c> => !!c);
   if (
     nums.length < 2 ||
-    !nums.every((c) => q.rows.some((r) => [r.v, r.lo, r.hi].some((v) => v !== undefined && Math.abs(Math.abs(v) - Math.abs(c.v)) <= 0.5 * 10 ** -c.dp + 1e-9)))
+    !nums.every((c) =>
+      q.rows.some((r) => [r.v, r.lo, r.hi].some((v) => v !== undefined && Math.abs(Math.abs(v) - Math.abs(c.v)) <= 0.5 * 10 ** -c.dp + 1e-9)),
+    )
   )
     return null;
   return build(

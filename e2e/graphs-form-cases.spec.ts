@@ -99,11 +99,14 @@ test("the cases form: what it is offered for, what it draws and says, and what i
         ["20 °C", 96, 80],
         ["30 °C", 48, 20],
       ] as const,
-      rows = G.flatMap(([g, n, k]) => some(n, k).map((y, i) => [g, i === 3 && g === "20 °C" ? "" : y ? pick(["Yes", "yes", "Y"]) : "No"])).map((r, i) => [
-        `s${i + 1}`,
-        ...r,
-      ]);
-    const m = await material("cress.csv", [["Seed", "Temperature", "Germinated"], ...rows], "# Cress\n\nSeeds were kept at four temperatures for a week.\n");
+      rows = G.flatMap(([g, n, k]) => some(n, k).map((y, i) => [g, i === 3 && g === "20 °C" ? "" : y ? pick(["Yes", "yes", "Y"]) : "No"])).map(
+        (r, i) => [`s${i + 1}`, ...r],
+      );
+    const m = await material(
+      "cress.csv",
+      [["Seed", "Temperature", "Germinated"], ...rows],
+      "# Cress\n\nSeeds were kept at four temperatures for a week.\n",
+    );
     keep("cress", drawn("cases", m, { title: "Cress came up best at 20 °C", strong: ["20 °C"], rowIs: "temperature", rowsAre: "temperatures" }), {
       spare: ["edit"] /* the title gives no number, and one seed more leaves it true */,
     });
@@ -187,7 +190,14 @@ test("the cases form: what it is offered for, what it draws and says, and what i
     const t = from(
       "cases",
       plan(
-        { kind: "pairs", title: "Version 2 named 73.3% of dawn calls, up from 55.0%", strong: ["Dawn"], unit: "%", rowIs: "version", rowsAre: "versions" },
+        {
+          kind: "pairs",
+          title: "Version 2 named 73.3% of dawn calls, up from 55.0%",
+          strong: ["Dawn"],
+          unit: "%",
+          rowIs: "version",
+          rowsAre: "versions",
+        },
         ["Dawn", "Dusk"],
         [
           ["Version 1", "55.0", "78.3"],
@@ -297,9 +307,9 @@ test("the cases form: what it is offered for, what it draws and says, and what i
     keep("kiln", g, { edit: { part: "yes", row: rows.findIndex((r) => r[1] === "Slow firing" && r[3] === "cracked"), to: 0 } });
     is(
       "kiln: the shelf is named",
-      JSON.stringify(g && LIST.find((f) => f.id === "cases")!.speak(new (await import("../components/graphs/draw/scene")).Graph(g.recipe, g.data!))).includes(
-        "3 of 3 cracked in top",
-      ),
+      JSON.stringify(
+        g && LIST.find((f) => f.id === "cases")!.speak(new (await import("../components/graphs/draw/scene")).Graph(g.recipe, g.data!)),
+      ).includes("3 of 3 cracked in top"),
     );
   }
   {

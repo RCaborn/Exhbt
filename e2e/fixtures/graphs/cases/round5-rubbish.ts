@@ -127,7 +127,10 @@ export function rubbish(r: Rng): { file: () => InFile; answer: (c?: Copied) => C
             kind: pick(["dots", "pairs", "lines", "shares", "cloud", "dates"]),
             measure: pick(NAME),
             across: Array.from({ length: C }, () => ({ name: pick(NAME), ...(r() < 0.3 ? { at: V() } : {}) })),
-            rows: Array.from({ length: R }, () => ({ name: pick(NAME), cells: Array.from({ length: Math.max(0, C + pick([0, 0, 0, 1, -1])) }, cell) })),
+            rows: Array.from({ length: R }, () => ({
+              name: pick(NAME),
+              cells: Array.from({ length: Math.max(0, C + pick([0, 0, 0, 1, -1])) }, cell),
+            })),
             rowIs: pick(NAME),
             rowsAre: pick(NAME),
             strong: Array.from({ length: pick([0, 1, 2, 5]) }, () => pick(NAME)),

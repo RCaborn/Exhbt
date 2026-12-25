@@ -1,15 +1,16 @@
 import type { Form } from "./forms/types";
 import type { Graph } from "@/components/graphs/draw/scene";
-import { isMonth, wordsOf } from "./alike";
+import { isMonth, wordsOf, type Word } from "./alike";
 import { layout, rowsOf, type Checked } from "@/components/graphs/draw";
 import { fill } from "@/components/graphs/draw/text";
 import { stepsOf } from "@/components/graphs/draw/order";
 import { formOf, read } from "./forms";
 import { cap, inside } from "./laid";
-import { parseDay, squash } from "./num";
+import { normaliseUnit, parseDay, squash } from "./num";
 import type { Cell, Copied, Plan } from "./plan";
 import { fieldOf, masked, same } from "./said";
 import { twice } from "./twice";
+import { written } from "./written";
 
 /**
  * Whether a finished picture means something. Everything before this checks that a graph is true; a graph can be true in
@@ -97,7 +98,9 @@ export function exceptNamed(p: Copied, text: string): Copied {
   const at = setApart(p, e.words, text);
   if (!at) return p;
   const name = p.rows[at.i]!.name,
-    rest = new RegExp(`(?:^|[^\\p{L}\\d])${escaped(name)}\\s+(?:was|were|is|had been|has been|got)\\s+(.+)$`, "iu").exec(at.quote.replace(/[.!?]$/, "")),
+    rest = new RegExp(`(?:^|[^\\p{L}\\d])${escaped(name)}\\s+(?:was|were|is|had been|has been|got)\\s+(.+)$`, "iu").exec(
+      at.quote.replace(/[.!?]$/, ""),
+    ),
     cut = rest?.[1]!.split(/,|;|\s[-\u2013\u2014]\s|\s\(|\s(?:and|but|so|because|which|when|while|before|after)\s/)[0]!.trim() ?? "";
   const said =
     cut && has(cut, e.words) && cut.split(" ").length <= 7 && !/\{|\}/.test(cut)
@@ -211,7 +214,8 @@ function columnOf(p: Copied): number {
 }
 /** Only the numbers the title is about, one for each thing: one topic's share on every channel. Null where nothing says which they are. */
 export function onlyTitle(p: Copied): Copied | null {
-  if ((p.kind !== "pairs" && p.kind !== "sides" && p.kind !== "whole" && !(p.kind === "lines" && p.rows.length > 1)) || countsReadings(p)) return null;
+  if ((p.kind !== "pairs" && p.kind !== "sides" && p.kind !== "whole" && !(p.kind === "lines" && p.rows.length > 1)) || countsReadings(p))
+    return null;
   const j = columnOf(p);
   if (j < 0) return null;
   const rows = p.rows.filter((r) => r.cells[j]);
@@ -397,9 +401,12 @@ export function means(g: Checked, a: Around = {}): Fault[] {
 const onIt = (f: Form, q: Graph, names: Record<string, string>, not: (s: string) => boolean = () => false) => {
   const t = f.table(q);
   return content(
-    [f.count(q, false), ...[...Object.values(names), ...t.heads].filter((s) => !not(s)), ...t.rows.slice(0, 60).flat(), ...f.facts(q).map((v) => v.says)].join(
-      " ",
-    ),
+    [
+      f.count(q, false),
+      ...[...Object.values(names), ...t.heads].filter((s) => !not(s)),
+      ...t.rows.slice(0, 60).flat(),
+      ...f.facts(q).map((v) => v.says),
+    ].join(" "),
   );
 };
 /** Whether a picture the answer didn't name shows what its title says: a number of the picture's own stands in the title, or most of what the title is about can be read off it. */
@@ -411,6 +418,40 @@ export function bears(g: Checked, title: string): boolean {
     n = about.filter((w) => shown.some((x) => same(x, w))).length;
   return n >= Math.max(1, about.length * (/\{F\d+\}/.test(g.recipe.title) ? 0.25 : 0.6));
 }
+/** The title gives a heading by its symbol, "pH" or "CO2", which is too short to count as a word. */
+const symbolled = (title: string, g: Checked): boolean => {
+  const heads =
+    Object.values(g.recipe.names)
+      .join(" ")
+      .match(/\b(?=[a-z\d]*[A-Z])[A-Za-z][A-Za-z\d]{1,3}\b/g) ?? [];
+  return heads.some((h) => /[a-z][A-Z]|[A-Z]{2}|[A-Z][a-z]?\d/.test(h) && new RegExp(`(?:^|[^\\w])${h}(?![\\w])`).test(title));
+};
+/** The title gives a place on the picture's own scale, in its own unit: "above about 160 Hz" of a file of readings along Hz. */
+const united = (title: string, g: Checked): boolean =>
+  written(title).some(
+    (w) =>
+      !!w.unit &&
+      !/^(?:%|\u00a3|\$|\u20ac)$/.test(w.unit) &&
+      (g.data?.cols ?? []).some((c) => {
+        if (!c.unit || !c.v || normaliseUnit(c.unit) !== normaliseUnit(w.unit!)) return false;
+        const v = c.v.filter((q): q is number => q !== null).map((q) => q / 10 ** (c.dp ?? 0));
+        return w.v >= Math.min(...v) && w.v <= Math.max(...v);
+      }),
+  );
+/** What the title is about is a word the file never uses, and the write-up ties the two: "the cover of each seaweed every 5 m" stands beside a file of cover along metres. */
+const bridged = (about: Word[], shown: Word[], text: string): boolean =>
+  text.split(/(?<=[.!?])\s+|\n+/).some((s) => {
+    const w = content(s),
+      on = new Set(
+        w.flatMap((x) =>
+          shown
+            .filter((y) => same(x, y))
+            .slice(0, 1)
+            .map((y) => y.w),
+        ),
+      );
+    return on.size >= 3 && w.some((x) => about.some((y) => same(x, y)));
+  });
 function ofForm(f: Form, g: Checked, a: Around): Fault[] {
   const q = read(g),
     now = fill(g.recipe.title, g.recipe),
@@ -419,24 +460,39 @@ function ofForm(f: Form, g: Checked, a: Around): Fault[] {
   const theirs = (s: string) => !!a.measure && a.measure.startsWith(s);
   const shown = onIt(f, q, g.recipe.names, theirs),
     about = content(`${a.title} ${a.finding ?? ""}`);
-  return about.length > 1 && !about.some((w) => shown.some((x) => same(x, w)))
-    ? [
-        {
-          rule: "M5",
-          what: `the finding is about ${about
-            .slice(0, 3)
-            .map((w) => w.w)
-            .join(", ")}, and nothing on the picture has any of its words`,
-          ask: askFor(a.title),
-        },
-      ]
-    : [];
+  if (
+    about.length < 2 ||
+    about.some((w) => shown.some((x) => same(x, w))) ||
+    symbolled(a.title, g) ||
+    united(a.title, g) ||
+    bridged(about, shown, a.text ?? "")
+  )
+    return [];
+  return [
+    {
+      rule: "M5",
+      what: `the finding is about ${about
+        .slice(0, 3)
+        .map((w) => w.w)
+        .join(", ")}, and nothing on the picture has any of its words`,
+      ask: askFor(a.title),
+    },
+  ];
 }
 
 /* ---------------- what the marks mean, for the second look ---------------- */
 
 const and = (l: string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : (l[0] ?? ""));
-/** One plain account of the picture, without its title: what a row is, and what a mark, its length or its place stands for. Written from the recipe, never by the model. */
+const COUNTS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
+  many = (n: number): string => COUNTS[n] ?? String(n);
+/** Marks of their own for each of several things, by name. "One line for A and B" was read as a line that joins the two. */
+const ofOwn = (names: string[], mark: string, more = "s"): string =>
+  names.length > 6
+    ? `Each of the ${names.length} has a ${mark} of its own`
+    : names.length < 2
+      ? `One ${mark}, for ${names[0] ?? "them all"}`
+      : `${cap(many(names.length))} separate ${mark}${more}, ${names.length > 2 ? "none of them joined to another" : "not joined to each other"}: one for ${names.join(", another for ")}`;
+/** One plain account of the picture, without its title: how many marks there are, whose each one is, and what its length or its place stands for, with one real reading. Written from the recipe, never by the model. */
 export function marksOf(g: Checked, p?: Copied | null): string {
   const r = g.recipe,
     n = (c?: string) => (c ? (r.names[c] ?? c) : ""),
@@ -449,33 +505,44 @@ export function marksOf(g: Checked, p?: Copied | null): string {
     ys = r.y.map(n);
   const f = formOf(r.form);
   if (f) return f.count(read(g), false);
+  const own = lv.length ? lv : (p?.rows.map((q) => q.name) ?? []),
+    at = p?.rows.find((q) => p.strong.includes(q.name) && q.cells.some(Boolean)) ?? p?.rows.find((q) => q.cells.every(Boolean)),
+    cell = (k: number) => at?.cells[k]?.text ?? "",
+    eg = (say: string, ...k: number[]) => (at && k.every((q) => cell(q)) ? ` So ${say}.` : ""),
+    first = ys[0] ?? "the first",
+    second = ys[1] ?? "the second";
   switch (r.small ?? r.form) {
     case "names":
-      return `One dot for ${group}. How far right it stands is ${what}.`;
+      return `${ofOwn(own, "dot")}. How far right a dot stands is ${what}. The names are listed one under another, so any two can be compared.${eg(`the dot for ${at?.name} stands at ${cell(0)}`, 0)}`;
     case "pair":
-      return `For ${group}, a line joins two dots: ${ys[0]} and ${ys[1]}. The dots' places are ${what}, and the line's length is how far it moved from the one to the other.`;
+      return `${own.length > 6 ? `Each of the ${own.length} has a line of its own` : ofOwn(own, "line")}. A line joins two numbers of that same one: ${first}, and then ${second}. The scale is ${what}, and an arrow shows which way each one moved.${eg(`the line for ${at?.name} runs from ${cell(0)} to ${cell(1)}`, 0, 1)}`;
     case "sides":
-      return `For ${group}, two lines from nothing, one above the other: ${ys[0]} and ${ys[1]}. Each line's length is ${what}.`;
-    case "run":
-      return `${lv.length > 1 ? `One line for ${group}` : "One line"}, running along ${n(r.x) || "the steps"}. Its height is ${what}.`;
+      return `Each of ${group} has two lines side by side, each starting at nothing: one for ${first}, one for ${second}. No line joins two things. A line's length is ${what}, so the two can be compared within each, and from one to the next.${eg(`for ${at?.name} the ${first} line reaches ${cell(0)} and the ${second} line ${cell(1)}`, 0, 1)}`;
+    case "run": {
+      const n1 = p?.across.length ?? 0;
+      return `${own.length > 1 ? ofOwn(own, "line") : "One line"}. Each line runs along ${n(r.x) || "the steps"}, from left to right, and its height at each step is ${what}.${own.length > 1 ? " The lines stand on one scale, so where one passes another can be seen." : ""}${n1 > 1 ? eg(`the line for ${at?.name} starts at ${cell(0)} (${p!.across[0]!.name}) and ends at ${cell(n1 - 1)} (${p!.across[n1 - 1]!.name})`, 0, n1 - 1) : ""}`;
+    }
     case "points":
       return `One dot for each ${one || "thing"}, with its name. How far right it stands is ${n(r.x)}, and how high is ${n(r.y[0])}.`;
     case "whole": {
       const parts = d.cols.find((c) => c.name === r.x)?.levels ?? p?.across.map((a) => a.name) ?? [];
-      return `One line for ${group}, cut into ${parts.length > 6 ? `${parts.length} parts` : and(parts)}. A part's length is its share of the whole${what ? `: ${what}` : ""}. ${r.lead?.length ? `${and(r.lead)} ${r.lead.length > 1 ? "are" : "is"} dark.` : ""}`.trim();
+      return `${own.length > 1 ? ofOwn(own, "line") : `One line for ${group}`}, cut into ${parts.length > 6 ? `${parts.length} parts` : and(parts)}. A part's length is its share of the whole${what ? `: ${what}` : ""}. ${r.lead?.length ? `${and(r.lead)} ${r.lead.length > 1 ? "are" : "is"} dark.` : ""}`.trim();
     }
-    case "shares":
-      return `One line for ${group}. Its length is how many out of a hundred: ${p?.across.length ? `${p.across[0]!.name} out of ${p.across[1]!.name}` : ys.join(" out of ")}.`;
+    case "shares": {
+      const [part, all] = p?.kind === "shares" ? p.across.map((a) => a.name) : ys,
+        share = at && at.cells[0] && at.cells[1]?.v ? Math.round((100 * at.cells[0].v) / at.cells[1].v) : null;
+      return `${own.length > 1 ? ofOwn(own, "line") : `One line for ${group}`}. What is drawn is a share, worked out from two counts: how many out of every hundred ${all ? `${inside(all)} were "${part}"` : `were "${part}"`}. All stand on one scale from 0 to 100%, and a longer line is a larger share.${share === null ? "" : ` So the line for ${at!.name} is ${share}% long: ${cell(0)} of ${cell(1)}.`}`;
+    }
     case "marks":
     case "nothing":
     case "tail":
-      return `One dot for each ${r.names.row || "reading"}${lv.length > 1 ? `, in rows for ${group}` : ""}. How far right it stands is ${ys[0]}.${lv.length > 1 ? " A short bar marks each row's average." : ""}`;
+      return `One dot for each ${r.names.row || "reading"}${lv.length > 1 ? `, in ${lv.length > 6 ? `a row for ${group}` : `${many(lv.length)} separate rows on one scale: ${lv.join("; ")}`}` : ""}. How far right it stands is ${ys[0]}.${lv.length > 1 ? " A short bar marks each row's average." : ""}`;
     case "spreads":
-      return `One curve for ${lv.length > 1 ? group : and(ys)}. Where it is high, many readings are close to that number of ${ys[0]}.`;
+      return `${lv.length > 1 ? ofOwn(lv, "curve") : ys.length > 1 ? ofOwn(ys, "curve") : `One curve for ${and(ys)}`}. Where it is high, many readings are close to that number of ${ys[0]}.`;
     case "cloud":
       return `One dot for each ${r.names.row || one || "reading"}. How far right it stands is ${n(r.x)}, and how high is ${ys[0]}.${lv.length > 1 ? ` The shades are ${group}.` : ""}`;
     case "time":
-      return `${lv.length > 1 ? `One line for ${group}` : `One line for ${and(ys)}`}, running along ${n(r.x)}. Its height is ${and(ys)}.`;
+      return `${lv.length > 1 ? ofOwn(lv, "line") : ys.length > 1 ? ofOwn(ys, "line") : `One line for ${and(ys)}`}. It runs along ${n(r.x)}, from left to right, and its height is ${lv.length > 1 || ys.length < 2 ? and(ys) : "the number at each step"}.`;
     case "calendar":
       return `One thin line for each date along ${n(r.x)}. Its height is ${and(ys)}.`;
     case "dated":

@@ -15,7 +15,11 @@ export function reachOf(g: Graph, name: string, sign = 1): ((i: number) => [numb
   const c = g.col(name),
     o = c?.out,
     v = g.val(name);
-  if (!o || v.some((q, i) => q !== null && (o.below[i] == null || o.above[i] == null)) || !v.some((q, i) => q !== null && o.below[i]! + o.above[i]! > 0))
+  if (
+    !o ||
+    v.some((q, i) => q !== null && (o.below[i] == null || o.above[i] == null)) ||
+    !v.some((q, i) => q !== null && o.below[i]! + o.above[i]! > 0)
+  )
     return null;
   return (i) => {
     const a = (v[i]! - o.below[i]!) * sign,
@@ -88,7 +92,7 @@ export function withSpread(g: Graph, name: string, i: number): string {
 export function whiskers(
   s: Scene,
   on: Layer,
-  shade: Exclude<Shade, "ink">,
+  shade: Exclude<Shade, "ink"> | "pale",
   all: { at: number; a: number; b: number }[],
   way: "along" | "up",
   cap: number,

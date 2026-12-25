@@ -106,7 +106,10 @@ export function claimsGap(title: string): boolean {
         !ALIKE.test(t) &&
         !DENIES.test(t) &&
         !LESSER.test(t) &&
-        (claimWords(t).some((w) => !PLACES.test(w.word)) || /(?<!\b(?:other|rather) )\bthan\b|\bthe most\b/i.test(t) || MOVED.test(t) || AHEAD.test(t))
+        (claimWords(t).some((w) => !PLACES.test(w.word)) ||
+          /(?<!\b(?:other|rather) )\bthan\b|\bthe most\b/i.test(t) ||
+          MOVED.test(t) ||
+          AHEAD.test(t))
       );
     });
 }

@@ -6,7 +6,16 @@ import type { Layer, Line, Scene } from "@/components/graphs/draw/scene";
 /** What `stay` and `spans` share: how a stretch of time is said, and words set down beside lines that are drawn already. */
 
 /** The words for a stretch of time, shortest first, and how many days each has. */
-export const LONG: Record<string, number> = { second: 1 / 86400, minute: 1 / 1440, hour: 1 / 24, day: 1, week: 7, month: 30.4375, term: 0, year: 365.25 };
+export const LONG: Record<string, number> = {
+  second: 1 / 86400,
+  minute: 1 / 1440,
+  hour: 1 / 24,
+  day: 1,
+  week: 7,
+  month: 30.4375,
+  term: 0,
+  year: 365.25,
+};
 const UNIT = /\b(second|sec|minute|min|hour|hr|day|week|wk|month|mth|term|year|yr)s?\b/i,
   FULL: Record<string, string> = { sec: "second", min: "minute", hr: "hour", wk: "week", mth: "month", yr: "year", s: "second", h: "hour", d: "day" };
 /** "weeks_followed", "Time (days)" and "h" say what a time is counted in: "week", "day", "hour". */

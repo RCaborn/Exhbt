@@ -82,7 +82,10 @@ test("the places form: what it is offered for, what it draws and says, and what 
       part = id === "codes" ? "n" : id === "nests" ? "x" : "v",
       grp = g.data!.cols.find((c) => c.name === "group")!,
       L = grp.levels!.findIndex((l) => l.toLowerCase() === lead1),
-      q = { ...g, data: { ...g.data!, cols: g.data!.cols.map((c) => (c.name === part ? { ...c, v: c.v!.map((v, i) => (grp.v![i] === L ? null : v)) } : c)) } };
+      q = {
+        ...g,
+        data: { ...g.data!, cols: g.data!.cols.map((c) => (c.name === part ? { ...c, v: c.v!.map((v, i) => (grp.v![i] === L ? null : v)) } : c)) },
+      };
     let said = "";
     try {
       const h = recounted(q);
@@ -111,7 +114,11 @@ test("the places form: what it is offered for, what it draws and says, and what 
   if (clubs) {
     const F = facts(clubs);
     is("a count is over the people who live there", Math.abs(F.get("at:Northern Ireland")! - 2) < 1e-9 && Math.abs(F.get("at:England")! - 1) < 1e-9);
-    is("a group's rate is all its count over all its people", Math.abs(F.get("group:North")! - (148 / 7400000) * 1e5) < 1e-9, String(F.get("group:North")));
+    is(
+      "a group's rate is all its count over all its people",
+      Math.abs(F.get("group:North")! - (148 / 7400000) * 1e5) < 1e-9,
+      String(F.get("group:North")),
+    );
     is("the title stands", title(clubs).startsWith("Northern Ireland"), title(clubs));
     const after = recounted(edited(clubs, { part: "n", row: 3, to: 57 })),
       under = recounted(edited(clubs, { part: "n", row: 3, to: 9 }));

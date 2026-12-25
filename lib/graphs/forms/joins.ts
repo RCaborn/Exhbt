@@ -81,7 +81,15 @@ function merges(t: Table, m: Material): Tree | null {
         for (const x of e) nodes[typeof x === "number" ? tips.length + x : at.get(x.toLowerCase())!]!.up = tips.length + r;
       });
       if (h.some((v) => !Number.isFinite(v) || v < 0)) return null;
-      return whole({ nodes, tips: tips.length, kind: "merged", measure: said(t, H), ...(H.unit ? { unit: H.unit } : {}), dp: Math.min(3, H.dp), notes: [] });
+      return whole({
+        nodes,
+        tips: tips.length,
+        kind: "merged",
+        measure: said(t, H),
+        ...(H.unit ? { unit: H.unit } : {}),
+        dp: Math.min(3, H.dp),
+        notes: [],
+      });
     };
   const C = P.filter((c) => c !== H && c !== S);
   for (let a = 0; a < C.length; a++)
@@ -113,7 +121,15 @@ function merges(t: Table, m: Material): Tree | null {
           n = names.length,
           q = out((r, s) => {
             const x = v(r, s);
-            return minus ? (x < 0 ? (names[-x - 1] ? { tip: names[-x - 1]! } : null) : { join: x - 1 }) : x < n ? { tip: names[x]! } : { join: x - n };
+            return minus
+              ? x < 0
+                ? names[-x - 1]
+                  ? { tip: names[-x - 1]! }
+                  : null
+                : { join: x - 1 }
+              : x < n
+                ? { tip: names[x]! }
+                : { join: x - n };
           });
         if (q) return q;
       }
@@ -124,7 +140,10 @@ function merges(t: Table, m: Material): Tree | null {
 function kin(t: Table): Tree | null {
   const R = kept(t),
     P = plain(t).filter((c) => c.type !== "date" && c.type !== "number"),
-    up = headed(P, /\b(?:parent|manager|managed by|reports? to|boss|belongs to|part of|comes under|under|descends? from|derived from|mother|head)\b/i);
+    up = headed(
+      P,
+      /\b(?:parent|manager|managed by|reports? to|boss|belongs to|part of|comes under|under|descends? from|derived from|mother|head)\b/i,
+    );
   if (!up || R.length < 6) return null;
   const id = P.find((c) => c !== up && new Set(R.map((i) => clean(c.raw[i]).toLowerCase())).size === R.length && R.every((i) => clean(c.raw[i])));
   if (!id) return null;

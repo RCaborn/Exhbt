@@ -1,9 +1,10 @@
+import { stepped } from "@/lib/graphs/steps";
 import { apart, clump, pile, r1, radius } from "./marks";
 import { datesOf, dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
 import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./kit";
 import { match } from "./slice";
-import { fill, cell, dateShow, forEach, lineIs, number, unit, wrap } from "./text";
+import { fill, cell, dateShow, forEach, howOf, lineIs, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
 import { inTitle } from "./order";
 import { EACH, type Box } from "./place";
@@ -120,6 +121,8 @@ function fitted(xs: number[], ys: number[]) {
   return { k: p / q, c: b - (p / q) * a };
 }
 
+/** Not a thing there can be more of: a score or a rate is higher. */
+const SCORED = /\b(?:scores?|ratio|index|rate|rating|grade|mark|level|density|average)$/i;
 export function plane(s: Scene, g: Graph) {
   const r = g.r,
     xn = r.x!,
@@ -140,7 +143,7 @@ export function plane(s: Scene, g: Graph) {
   const xs = rows.map((i) => X[i]!),
     ys = rows.map((i) => Y[i]!);
   const kinds = new Set(xs).size,
-    columns = kinds <= 24 && rows.length >= kinds * 2.5;
+    columns = stepped(xs);
 
   // Which rows are picked out. A slice that names a group and something more rings the rows and keeps the whole group strong.
   const mark = g.fact(r.mark),
@@ -565,7 +568,9 @@ export function plane(s: Scene, g: Graph) {
             who && !g.words(r.note).toLowerCase().includes(who.toLowerCase())
               ? wrap(who, m, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const }))
               : [];
-        return n.length ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))] : l;
+        return n.length
+          ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))]
+          : l;
       };
     noteAt = s.tell(said1, max, to, plot, { say: noteLine(g, note) });
   }
@@ -599,7 +604,8 @@ export function plane(s: Scene, g: Graph) {
       const f = g.value(r.guide.at),
         step = (f as { step?: number } | undefined)?.step ?? 1,
         num = f && note?.big?.startsWith(f.text) ? "" : f ? f.text : "",
-        rising = !!f && f.value > 0 && !yc.unit && g.name(yn).split(" ").length < 4;
+        plainY = g.name(yn).replace(/,(?!\d).*$/, ""),
+        rising = !!f && f.value > 0 && !yc.unit && plainY.split(" ").length < 4;
       const text = r.guide.name
         ? r.guide.name.includes(num) && num
           ? r.guide.name
@@ -609,8 +615,8 @@ export function plane(s: Scene, g: Graph) {
           : r.guide.kind === "fit"
             ? num && f && "kind" in f && f.kind === "slope" && (xc.unit || step !== 1) && !lx && !ly
               ? rising
-                ? `${num} more ${low(g.name(yn).replace(/,(?!\d).*$/, ""))} ${forEach(step, xc.unit, true, xc.name)}`
-                : `${num} ${forEach(step, xc.unit, false, xc.name)}`
+                ? `${num} ${SCORED.test(plainY) ? "higher" : `more ${low(plainY)}`} ${forEach(step, xc.unit, true, g.name(xn))}`
+                : `${num} ${forEach(step, xc.unit, false, g.name(xn))}`
               : ""
             : num;
       // A number the write-up works out from the slope in the same breath ("a gradient of 4.0, which gives k = 9.8") stands under it, or a title that gives it has nothing in the picture.
@@ -693,6 +699,7 @@ export function plane(s: Scene, g: Graph) {
           ...(lab(i) ? [{ text: `${g.name(yn).replace(/,(?!\d).*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,(?!\d).*$/, "") }]),
           { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,(?!\d).*$/, "")} ${cell(xc, i)}` },
           ...(by ? [{ shade: shade(i), text: cell(by, i) }] : []),
+          ...howOf(yc, i),
         ],
       };
     },

@@ -156,7 +156,9 @@ function spoken(paper: Paper, unit: string | undefined, not: number[]): { v: num
     n = new Map<string, number>();
   if (!u) return [];
   for (const m of paper.text.matchAll(
-    money ? new RegExp(`\\${u}\\s?(\\d[\\d,]*(?:\\.\\d+)?)(?![\\d.]*\\d)`, "g") : new RegExp(`(?<![\\d.,])(\\d[\\d,]*(?:\\.\\d+)?)\\s?${u}(?![A-Za-z])`, "g"),
+    money
+      ? new RegExp(`\\${u}\\s?(\\d[\\d,]*(?:\\.\\d+)?)(?![\\d.]*\\d)`, "g")
+      : new RegExp(`(?<![\\d.,])(\\d[\\d,]*(?:\\.\\d+)?)\\s?${u}(?![A-Za-z])`, "g"),
   ))
     n.set(m[1]!.replace(/,/g, "").replace(/\.$/, ""), (n.get(m[1]!.replace(/,/g, "").replace(/\.$/, "")) ?? 0) + 1);
   return [...n]
@@ -223,7 +225,8 @@ function look(p: Copied, paper: Paper): Made | null {
     unit = p.unit && p.unit !== "" ? p.unit : k === 1 ? y.unit : undefined;
   const same =
       SAYS.test(p.title) &&
-      (TESTED.test(text) || TESTED.test(words)) /* Without a word on it from the write-up, the engine's own line on chance says more than two alike piles. */ &&
+      (TESTED.test(text) ||
+        TESTED.test(words)) /* Without a word on it from the write-up, the engine's own line on chance says more than two alike piles. */ &&
       apartBy(V[0]!, V[1]!) < 2,
     range = (v: number) => v > Math.min(...all) && v < Math.max(...all),
     line =
@@ -337,7 +340,13 @@ function lay(s: Scene, g: Graph, S: Side[], B: Bin[], x0: number, x1: number, mi
         const lv = Math.floor(n / m),
           w = Math.min(m, l.length - lv * m),
           p: [number, number] = [cx + ((n % m) - (w - 1) / 2) * across, mid + up * (GAP + rad + lv * dy1[k]! * m)],
-          shade = hot ? (on && k === hot.big && n >= both ? ("strong" as const) : ("soft" as const)) : n < both ? ("strong" as const) : ("soft" as const);
+          shade = hot
+            ? on && k === hot.big && n >= both
+              ? ("strong" as const)
+              : ("soft" as const)
+            : n < both
+              ? ("strong" as const)
+              : ("soft" as const);
         put[shade].push(p);
         marks.push({ x: p[0], y: p[1], k: i, shade });
       });
@@ -404,7 +413,7 @@ function draw(s: Scene, g: Graph): void {
       yn = nm.over ? (k ? y + big * LEAD : 0) : y + big * 0.62 - (z * LEAD) / 2 + 1;
     s.write(
       "groups",
-      nm.lines.map((text) => ({ text, weight: "b" as const })),
+      nm.lines.map((text) => ({ text, weight: "b" as const, row: true })),
       x0,
       yn,
       "start",
@@ -412,7 +421,13 @@ function draw(s: Scene, g: Graph): void {
     );
     s.write("groups", midSaid(q), cx, y, "middle", { halo: true });
     if (!k && !g.brief && x1 - cx - nm.w / 2 > s.m("average", z, "r") + 10)
-      beside(s, "groups", [{ text: set<string>(g, "mid", "mean") === "median" ? "median" : "average", tone: "muted" }], cx + nm.w / 2 + 7, y + big * 0.66);
+      beside(
+        s,
+        "groups",
+        [{ text: set<string>(g, "mid", "mean") === "median" ? "median" : "average", tone: "muted" }],
+        cx + nm.w / 2 + 7,
+        y + big * 0.66,
+      );
   });
   const last = foot + 4 + rowH(1),
     st = stepOf(g),
@@ -542,14 +557,26 @@ export const piles: Form = {
       gap = b.mid - a.mid;
     return [
       ...S.map((q) => ({ key: `mid:${q.name}`, value: q.mid, dp, unit: u, says: `${m} average ${q.name}` })),
-      ...(hot ? hot.n.map((n, k) => ({ key: `step:${S[k]!.name}`, value: n, dp: 0, says: `${rows} at ${stepSaid(g, hot.from, hot.to)} ${S[k]!.name}` })) : []),
+      ...(hot
+        ? hot.n.map((n, k) => ({ key: `step:${S[k]!.name}`, value: n, dp: 0, says: `${rows} at ${stepSaid(g, hot.from, hot.to)} ${S[k]!.name}` }))
+        : []),
       { key: "gap", value: Math.abs(gap), dp, unit: u, says: "difference between them more less" },
-      ...(a.mid ? [{ key: "pct", value: Math.abs((100 * gap) / a.mid), dp: 1, unit: "%", says: "percent rise fall change lifted cut more less" }] : []),
+      ...(a.mid
+        ? [{ key: "pct", value: Math.abs((100 * gap) / a.mid), dp: 1, unit: "%", says: "percent rise fall change lifted cut more less" }]
+        : []),
       ...S.map((q) => ({ key: `n:${q.name}`, value: q.is.length, dp: 0, says: `${rows} in ${q.name}` })),
       { key: "n", value: g.n, dp: 0, says: `${rows} in all` },
       { key: "overlap", value: Math.round(overlap(g)), dp: 0, unit: "%", says: "in the same place overlap shared" },
       ...(typeof g.r.set?.line === "number"
-        ? [{ key: "line", value: g.r.set.line, dp: stepDp(g.r.set.line), unit: u, says: `${set<string>(g, "lineName", "line")} over past limit line` }]
+        ? [
+            {
+              key: "line",
+              value: g.r.set.line,
+              dp: stepDp(g.r.set.line),
+              unit: u,
+              says: `${set<string>(g, "lineName", "line")} over past limit line`,
+            },
+          ]
         : []),
       ...(hot
         ? [

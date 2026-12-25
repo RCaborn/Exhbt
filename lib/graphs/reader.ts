@@ -54,6 +54,38 @@ const LETTERS: [string, RegExp][] = [
   ["pressure", /^k?Pa$/],
   ["angle", /^\u00b0$/],
 ];
+/** A heading that is only a unit, "rpm" or "kPa", is what the write-up sets in it: "fan speeds from 300 to 900 rpm" makes it the fan speed. */
+function ofUnit(name: string, said: Sentence[]): string | null {
+  if (!/^[A-Za-z\u00b0\u00b5%/]{1,6}$/.test(name) || !/^(?:[a-z]{2,4}|[a-zA-Z]*[A-Z][a-zA-Z]*)$/.test(name) || SHORT[name.toLowerCase()]) return null;
+  const got = new Map<string, number>(),
+    num = "\\d[\\d.,]*",
+    re = new RegExp(
+      `\\b([a-z]{3,}(?:[ -][a-z]{3,})?),? (?:(?:was|were|is|set|kept|held|fixed|of|at|from|between|to) ){1,3}(?:${num}(?: ?${name})?(?:,? (?:to|and|or) |, )){0,8}${num} ?${name}(?![A-Za-z])`,
+      "gi",
+    );
+  for (const s of said)
+    for (const m of s.text.matchAll(re)) {
+      const w = m[1]!.toLowerCase().split(/ (?=[a-z]+$)/),
+        last = w[w.length - 1]!;
+      if (
+        /(?:ed|ing|ly)$|^(?:run|test|set|one|two|three|four|five|six|seven|eight|nine|ten|value|reading|setting|level|step|result|sample|which|that|this|than|with|and|but|the|then|them|they|again|both|each|was|were|only|exposure|image|using|about|over|compare)s?$/.test(
+          last,
+        )
+      )
+        continue;
+      const lead =
+          w.length > 1 &&
+          !/(?:ed|ly)$|^(?:the|one|two|three|four|five|six|seven|eight|nine|ten|and|but|with|for|our|its|each|all|both|several|different|various|this|that|these|those|had|has|was|were|a|an|at|of|used)$/.test(
+            w[0]!,
+          )
+            ? `${w[0]} `
+            : "",
+        k = `${lead}${single(last) || last}`;
+      got.set(k, (got.get(k) ?? 0) + 1);
+    }
+  const best = [...got].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0];
+  return best ? best[0] : null;
+}
 export function spell(name: string, said: Sentence[], unit?: string): string {
   if (/^[A-Za-z]$/.test(name) && unit) {
     const w = LETTERS.find(
@@ -61,6 +93,8 @@ export function spell(name: string, said: Sentence[], unit?: string): string {
     );
     return w ? w[0] : name;
   }
+  const thing = ofUnit(name, said);
+  if (thing) return `${thing}, ${name}`;
   const out = name
     .replace(/\b[A-Z]{2,4}\b/g, (w, at) => {
       const full = letters(w, said);
@@ -72,7 +106,16 @@ export function spell(name: string, said: Sentence[], unit?: string): string {
     });
   return out.length <= 40 ? out : name;
 }
-const one = (w: string) => (/ies$/.test(w) ? `${w.slice(0, -3)}y` : /(ches|shes|xes|sses)$/.test(w) ? w.slice(0, -2) : /[^su]s$/.test(w) ? w.slice(0, -1) : "");
+const one = (w: string) =>
+  /(?:species|series)$/.test(w)
+    ? w
+    : /ies$/.test(w)
+      ? `${w.slice(0, -3)}y`
+      : /(ches|shes|xes|sses)$/.test(w)
+        ? w.slice(0, -2)
+        : /[^su]s$/.test(w)
+          ? w.slice(0, -1)
+          : "";
 /** More than one of them. */
 export const many = (row: string) =>
   oddPlural(row) ??
@@ -148,7 +191,10 @@ const nounAfter = (rest: string): string => {
       .trim()
       .split(/\s+/) ?? [];
   for (const [i, q] of w.entries()) {
-    if (i > 2 || /^(?:of|in|on|at|to|for|from|by|with|and|or|per|the|a|an|out|more|fewer|less|were|was|had|have|did|are|is|which|that|who|times)$/.test(q))
+    if (
+      i > 2 ||
+      /^(?:of|in|on|at|to|for|from|by|with|and|or|per|the|a|an|out|more|fewer|less|were|was|had|have|did|are|is|which|that|who|times)$/.test(q)
+    )
       return "";
     const s = single(q);
     if (s && s.length > 2 && !NOT_ROWS.test(q)) return s;
@@ -157,6 +203,38 @@ const nounAfter = (rest: string): string => {
 };
 /** "Every night for five weeks" says how long it went on: its weeks aren't five of anything at each night. */
 const LASTED = /\b(?:for|over|during|across|through(?:out)?)\s+(?:the\s+(?:first|last|next|whole)?\s*|about\s+|around\s+|nearly\s+|almost\s+)?$/i;
+/** "Three 100 mm cubes at 7 days" and a column Cube of A, B and C: each row is a cube. The letters start again in every set, a set holds as many as the write-up says, and nobody did anything with them, as three raters would. */
+function pieceOf(t: Table, words: string): string {
+  const cs = t.cols.filter((c) => c.type === "group" && !c.made && c.levels && c.lv),
+    at = (i: number, l: Col[]) => l.map((c) => c.lv![i]).join("|"),
+    rows = [...Array(t.n).keys()].filter((i) => t.keep[i]);
+  for (const c of cs) {
+    const w = plainName(c.name).toLowerCase(),
+      L = c.levels!;
+    if (
+      !/^[a-z]{3,14}$/.test(w) ||
+      L.length < 2 ||
+      L.length > 8 ||
+      !L.every((l) => /^(?:[A-Za-z]|\d{1,2})$/.test(l)) ||
+      PEOPLE.test(w) ||
+      TIMES.test(many(w)) ||
+      NOT_ROWS.test(many(w)) ||
+      /^(?:rep\w*|run|trial|attempt|repeat|test|reading|measurement|group|block|set|batch|class|team|plot|site|round|go)$/.test(w)
+    )
+      continue;
+    const rest = cs.filter((q) => q !== c),
+      sets = new Set(rows.map((i) => at(i, rest))).size;
+    if (!sets || new Set(rows.map((i) => at(i, cs))).size < rows.length || rows.length < sets * (L.length - 0.5)) continue;
+    if (
+      new RegExp(
+        `(?<!\\bby )\\b${spelt(L.length)} (?:\\d+ ?[a-z]{1,2} )?(?:[a-z]+ ){0,2}${many(w)}\\b(?= (?:per|for|from|at|in|of|to|on|were|was)\\b|[,.;)])`,
+        "i",
+      ).test(words)
+    )
+      return w;
+  }
+  return "";
+}
 /** What the write-up counts this many of. "Five runs at each of four temperatures" is twenty runs. */
 export function countedAs(n: number, said: Sentence[], groups: number[] = []): string {
   const got = new Map<string, number>(),
@@ -175,7 +253,12 @@ export function countedAs(n: number, said: Sentence[], groups: number[] = []): s
           const rest = s.text.slice(m.index + m[0].length),
             before = s.text.slice(0, m.index),
             w = nounAfter(rest);
-          if (w && (/^(?:\W+[a-z'-]+){1,5}?\W+(?:each|every)\b/i.test(rest) || (/\b(?:each|every|per)\b[^.;]{0,30}$/i.test(before) && !LASTED.test(before))))
+          if (
+            w &&
+            (/^(?:\W+[a-z'-]+){1,5}?\W+(?:each|every)\b/i.test(rest) ||
+              (/\b(?:each|every|per)\b[^.;]{0,30}$/i.test(before) && !LASTED.test(before))) &&
+            /* "Scored by three raters": the raters did it. */ !/\bby (?:the )?$/i.test(before)
+          )
             put(w, 1);
         }
       }
@@ -185,7 +268,11 @@ export function countedAs(n: number, said: Sentence[], groups: number[] = []): s
 /** A heading for a column of names that has none: what the caption says the table is by, what the write-up counts this many of, or plain "Name". Empty when the cells aren't names. */
 export function namesColumn(cells: string[], caption: string | undefined, said: Sentence[]): string {
   const full = cells.filter((c) => c.trim());
-  if (!full.length || full.filter((c) => /^[A-Za-z]/.test(c.trim())).length < full.length * 0.7 || new Set(full.map((c) => c.toLowerCase())).size < full.length)
+  if (
+    !full.length ||
+    full.filter((c) => /^[A-Za-z]/.test(c.trim())).length < full.length * 0.7 ||
+    new Set(full.map((c) => c.toLowerCase())).size < full.length
+  )
     return "";
   const up = (w: string) => w.charAt(0).toUpperCase() + w.slice(1),
     by = /\b(?:by|for each|at each|in each|from each|per)\s+([a-z]{3,}(?:\s[a-z]{3,})?)\s*(?:[,.;(]|$|\bin\b|\bat\b)/i.exec(caption ?? "")?.[1];
@@ -196,7 +283,9 @@ export function namesColumn(cells: string[], caption: string | undefined, said: 
 /** Words that number the goes themselves, so a row is one of them however often the numbers start again. */
 const GOES = /^(?:run|trial|rep|repeat|replicate|reading|attempt|test|sample|measurement|go|visit|session)$/;
 const repeats = (t: Table, c: Col) => {
-  const v = [...Array(t.n).keys()].filter((i) => t.keep[i] && has(c, i)).map((i) => (c.raw.length ? c.raw[i]!.toLowerCase() : c.num ? c.num[i]! : c.lv![i]!));
+  const v = [...Array(t.n).keys()]
+    .filter((i) => t.keep[i] && has(c, i))
+    .map((i) => (c.raw.length ? c.raw[i]!.toLowerCase() : c.num ? c.num[i]! : c.lv![i]!));
   return new Set(v).size < v.length;
 };
 /** Whether a word can be what one row is: not when it names a column whose values come round again, which is a group or a measurement. */
@@ -217,7 +306,19 @@ export function canBeRow(t: Table, word: string, said: Sentence[]): boolean {
 }
 
 /** Stretches of time from short to long: a week has nights in it. */
-const SPAN: Record<string, number> = { morning: 0, afternoon: 0, evening: 0, night: 0, day: 0, week: 1, month: 2, season: 3, term: 3, quarter: 3, year: 4 };
+const SPAN: Record<string, number> = {
+  morning: 0,
+  afternoon: 0,
+  evening: 0,
+  night: 0,
+  day: 0,
+  week: 1,
+  month: 2,
+  season: 3,
+  term: 3,
+  quarter: 3,
+  year: 4,
+};
 /** What a row is under "Week" and "Night", where each night of each week has one: a night. Empty for any other table. */
 export function nightOf(t: Table): string {
   const at = t.cols.flatMap((c) => {
@@ -234,7 +335,12 @@ export function nightOf(t: Table): string {
 
 /** A heading as what one row is: "Participant id" is a person. */
 export const nounOf = (name: string) => {
-  const bare = name.replace(/\s+(id|no\.?|number|code|ref|name)$/i, "");
+  const bare = name
+    .replace(
+      /^(response|participant|respondent|subject|customer|client|patient|order|user|session|record|sample|site|plot|test|trial|item|product|case|entry|submission)id$/i,
+      "$1",
+    )
+    .replace(/\s+(id|no\.?|number|code|ref|name)$/i, "");
   return PEOPLE.test(bare) ? "person" : bare;
 };
 /** What one row is: the label's own name, a column that numbers the rows, a file named for them, or a day. */
@@ -274,6 +380,8 @@ export function rowOf(t: Table, said: Sentence[]): string {
     if (PEOPLE.test(w)) return "person";
     if (used(w) && w !== "date") return w;
   }
+  const piece = pieceOf(t, words);
+  if (piece) return piece;
   // Rows aren't what a column counts, "Words remembered", nor the thing each group is one of: 32 runs in two hulls are not 32 hulls.
   const taken = (w: string) =>
     t.cols.some((c) =>
@@ -335,10 +443,19 @@ export function rowNoun(t: Table, word: string, y: readonly string[], said: Sent
     head = nounOf(plainName(label.name)).toLowerCase(),
     asked = last(word),
     own = last(head);
-  if (!asked || own === asked || !/^[a-z][a-z -]{2,24}$/.test(head) || /^(?:name|names|label|item|row|id|code|initials|no|number|who)$/.test(own)) return null;
+  if (!asked || own === asked || !/^[a-z][a-z -]{2,24}$/.test(head) || /^(?:name|names|label|item|row|id|code|initials|no|number|who)$/.test(own))
+    return null;
   const row = [...head.split(" ").slice(0, -1), own].join(" "),
     size = t.cols.find((c) => {
-      if (c === label || !c.num || c.type !== "number" || c.unit || c.dp || y.includes(c.name) || c.num.some((v, i) => t.keep[i] && !(v >= 1 && v % 1 === 0)))
+      if (
+        c === label ||
+        !c.num ||
+        c.type !== "number" ||
+        c.unit ||
+        c.dp ||
+        y.includes(c.name) ||
+        c.num.some((v, i) => t.keep[i] && !(v >= 1 && v % 1 === 0))
+      )
         return false;
       const h = plainName(c.name).toLowerCase();
       return (

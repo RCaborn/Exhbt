@@ -100,8 +100,10 @@ test("162 small made-up projects: 35 faults found with them stay mended", async 
       if (!l.length) throw new Error(`${id} isn't drawn`);
       return l;
     },
+    /** The title, with the doubt that stands in a line of its own under it. */ told = (q: Pic) => `${q.title} | ${q.g.recipe.chance ?? ""}`,
     sees = (q: Pic) => [q.title, ...q.on, q.under, q.each].join(" | ");
-  const chance = /chance|luck|random|\bmay\b|\bmight\b|not (?:clear|certain|sure)|seem/i,
+  const chanceAll = /\b(?:chance|random)\b/gi,
+    chance = /chance|luck|random|\bmay\b|\bmight\b|not (?:clear|certain|sure)|seem/i,
     share = (q: Pic, ...t: string[]) => t.every((s) => q.on.some((w) => w.includes(s)));
   const at = (q: Pic, text: string) =>
       Number(new RegExp(`<text\\b[^>]*\\by="([\\d.]+)"[^>]*>(?:<[^>]+>)*${text.replace(".", "\\.")}`).exec(q.html)?.[1] ?? NaN),
@@ -158,12 +160,12 @@ test("162 small made-up projects: 35 faults found with them stay mended", async 
     ],
     [
       '"not significant so it may be chance" and its like are a doubt (W1, W2, W6, W7, W9, V15)',
-      () => ["W1", "W2", "W6", "W7", "W9", "V15"].every((id) => chance.test(p(`${id} plain`).title)),
+      () => ["W1", "W2", "W6", "W7", "W9", "V15"].every((id) => chance.test(told(p(`${id} plain`)))),
     ],
-    ["a gap called by its measure is the title's gap (W3, W4)", () => ["W3", "W4"].every((id) => chance.test(p(`${id} plain`).title))],
+    ["a gap called by its measure is the title's gap (W3, W4)", () => ["W3", "W4"].every((id) => chance.test(told(p(`${id} plain`))))],
     [
       "no doubt is added that the write-up has of something else (V11, V12, V13, O6)",
-      () => ["V11", "V12", "V13", "O6"].every((id) => !/by chance/.test(p(`${id} plain`).title)),
+      () => ["V11", "V12", "V13", "O6"].every((id) => !/by chance|be chance/.test(told(p(`${id} plain`)))),
     ],
     [
       'a finding of no difference gets no doubt ("rose as much in", "barely changed")',
@@ -171,7 +173,7 @@ test("162 small made-up projects: 35 faults found with them stay mended", async 
         !sureOf("Home prices rose as much in the town without a new station", "Six yearly averages in two towns; no clear station gap") &&
         !sureOf("Hours of revision barely changed the mark", "30 students; the link could be chance"),
     ],
-    ["a doubt is said once (V14)", () => !/random, maybe by chance/.test(p("V14 plain").title)],
+    ["a doubt is said once (V14)", () => (told(p("V14 plain")).match(chanceAll) ?? []).length === 1],
     [
       'a claim made with "outsold", "outscored" or "came out on top" is a claim',
       () => ["The oat bar outsold the nut bar", "Year 7 outscored Year 8", "The cheap glue came out on top"].every((t) => claimsGap(t)),
@@ -215,7 +217,10 @@ test("162 small made-up projects: 35 faults found with them stay mended", async 
       "a small change can be seen: its line takes up more than a fifth of the picture's height (M14: 6%, L10: 4%, Z1: 8%, Z3: a tenth, L4: an index)",
       () => ["M14", "L10", "Z1", "Z3", "L4"].every((id) => tall(p(`${id} plain`)) > 0.2),
     ],
-    ["a number at the start of a line stands on its own line's side (L3: 91.2 over 90.8)", () => !(at(p("L3 plain"), "91.2") > at(p("L3 plain"), "90.8"))],
+    [
+      "a number at the start of a line stands on its own line's side (L3: 91.2 over 90.8)",
+      () => !(at(p("L3 plain"), "91.2") > at(p("L3 plain"), "90.8")),
+    ],
     ["the dark line is the one the answer says the finding is about (L13: trams)", () => p("L13 plain").dark.every((t) => /^Trams/.test(t))],
     [
       "the step the title names is the one marked (V6b: the first kilometre, L7: ages 20 to 24)",
@@ -264,7 +269,10 @@ test("162 small made-up projects: 35 faults found with them stay mended", async 
       () => pics.has("S8 plain") && !p("S8 plain").on.some((w) => /^No (?:figure|reading)/.test(w)),
     ],
     ["6m 12s is never printed 6.20 (S9)", () => !p("S9 plain").on.some((w) => /^\d\.\d\d$/.test(w))],
-    ["steps that rise by tens can all be told apart (Q1: 0, 1, 10, 100)", () => ["0", "1", "10", "100"].every((t) => p("Q1 plain").scale.includes(t))],
+    [
+      "steps that rise by tens can all be told apart (Q1: 0, 1, 10, 100)",
+      () => ["0", "1", "10", "100"].every((t) => p("Q1 plain").scale.includes(t)),
+    ],
     [
       "the number printed large on a view of a long file is the finding's (P4: 44 of 240 past 15 minutes, P6: no bare 8)",
       () => !p("P4 every").on.includes("12 of 240") && !p("P6 every").on.includes("8"),

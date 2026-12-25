@@ -168,7 +168,9 @@ function counted(t: Table, not: readonly string[]): { n: (i: number) => number; 
   const V = numbers(t, 3).filter((c) => !not.includes(c.name) && !ID.test(c.name.trim())),
     n = V.find((c) => COUNT.test(c.name.trim()) && !share(c));
   if (!n) return null;
-  const h = V.find((c) => c !== n && (share(c) || Array.from(c.num!).every((x, i) => !Number.isFinite(x) || (x <= n.num![i]! + 1e-9 && Number.isInteger(x))))),
+  const h = V.find(
+      (c) => c !== n && (share(c) || Array.from(c.num!).every((x, i) => !Number.isFinite(x) || (x <= n.num![i]! + 1e-9 && Number.isInteger(x)))),
+    ),
     top = h ? Math.max(...Array.from(h.num!).filter(Number.isFinite)) : 0,
     who = /^(?:n|count|total|size|samples?|cases|in group|how many|all|reached|number)$/i.test(n.name.trim())
       ? undefined
@@ -310,7 +312,11 @@ function choices(t: Table): Forest | null {
     : {
         nodes,
         money: true,
-        ...(w.unit ? { unit: w.unit } : /\(([\u00a3$\u20ac][kKmM]?)\)/.test(w.name) ? { unit: /\(([\u00a3$\u20ac][kKmM]?)\)/.exec(w.name)![1]! } : {}),
+        ...(w.unit
+          ? { unit: w.unit }
+          : /\(([\u00a3$\u20ac][kKmM]?)\)/.test(w.name)
+            ? { unit: /\(([\u00a3$\u20ac][kKmM]?)\)/.exec(w.name)![1]! }
+            : {}),
         dp: w.dp,
         table: t.id,
         notes: ["An average is each amount multiplied by its chance, added up."],
@@ -364,7 +370,9 @@ export function buildForks(form: Form, q: Forest, told: Told, t: Table, m: Mater
         : "yes"),
     who =
       q.who ??
-      (told.rowsAre && !/\b(?:nodes?|rows?|groups?|branch\w*|lea(?:f|ves)|ends|rules?|splits?)\b/i.test(told.rowsAre) ? told.rowsAre.toLowerCase() : undefined);
+      (told.rowsAre && !/\b(?:nodes?|rows?|groups?|branch\w*|lea(?:f|ves)|ends|rules?|splits?)\b/i.test(told.rowsAre)
+        ? told.rowsAre.toLowerCase()
+        : undefined);
   const data = {
     rows: K.length,
     cols: [

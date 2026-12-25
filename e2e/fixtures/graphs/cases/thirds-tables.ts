@@ -1,6 +1,14 @@
 /** Three parts of a whole as people hand them in: made up, from many subjects, tidy and not. And tables with three columns of numbers that are no such thing. */
 type Row = (string | number)[];
-export type Case = { rows: Row[]; report: string; title: string; strong?: string[]; rowIs?: string; rowsAre?: string; note?: { text: string; on: string } };
+export type Case = {
+  rows: Row[];
+  report: string;
+  title: string;
+  strong?: string[];
+  rowIs?: string;
+  rowsAre?: string;
+  note?: { text: string; on: string };
+};
 let seed = 7;
 const rnd = () => {
     seed = (seed * 16807) % 2147483647;
@@ -30,7 +38,8 @@ export const TABLES: Record<string, Case> = {
         return [`P${i + 15}`, "Subsoil", s, z, c, 7.2];
       }),
     ],
-    report: "# What lies under the plough\n\nI dug 14 pits and put each sample on the USDA texture triangle. Subsoil averaged far more clay than topsoil.",
+    report:
+      "# What lies under the plough\n\nI dug 14 pits and put each sample on the USDA texture triangle. Subsoil averaged far more clay than topsoil.",
     title: "Subsoil held far more clay than topsoil",
     rowIs: "sample",
     rowsAre: "samples",
@@ -88,7 +97,8 @@ export const TABLES: Record<string, Case> = {
         return [`B${i + 1}`, "Lower sandstone", q, f, l];
       }),
     ],
-    report: "# Where the sand came from\n\nI counted 300 grains in each of 33 thin sections. On average the upper sandstone was far richer in quartz.",
+    report:
+      "# Where the sand came from\n\nI counted 300 grains in each of 33 thin sections. On average the upper sandstone was far richer in quartz.",
     title: "Upper sandstone held far more quartz than the lower",
     rowIs: "thin section",
     rowsAre: "thin sections",
@@ -112,7 +122,8 @@ export const TABLES: Record<string, Case> = {
         return [`Rower ${i + 1}`, "Rowing", c, f, p];
       }),
     ],
-    report: "# What three squads eat\n\n30 athletes kept a diary. Weightlifters got more of their energy from protein than runners did, 26% on average.",
+    report:
+      "# What three squads eat\n\n30 athletes kept a diary. Weightlifters got more of their energy from protein than runners did, 26% on average.",
     title: "Weightlifting diets held more protein than distance running ones",
     rowIs: "athlete",
     rowsAre: "athletes",
@@ -180,7 +191,10 @@ export const NOT: Record<string, Row[]> = {
     ...N(9, (i) => i).map((i): Row => [1940 + i * 10, 20 - i * 2, 45 - i * 3, 35 + i * 5]),
   ],
   "four parts": [["Site", "Sand %", "Silt %", "Clay %", "Gravel %"], ...N(9, (i) => i).map((i): Row => [`S${i + 1}`, 30 + i, 30, 20 - i, 20])],
-  "two parts and hardly any third": [["Shop", "Card %", "Cash %", "Cheque %"], ...N(9, (i) => i).map((i): Row => [`Shop ${i + 1}`, 60 + i * 2, 40 - i * 2, 0])],
+  "two parts and hardly any third": [
+    ["Shop", "Card %", "Cash %", "Cheque %"],
+    ...N(9, (i) => i).map((i): Row => [`Shop ${i + 1}`, 60 + i * 2, 40 - i * 2, 0]),
+  ],
   "yes, no and don't know": [
     ["Street", "Yes (%)", "No (%)", "Don't know (%)"],
     ...N(9, (i) => i).map((i): Row => [`Street ${i + 1}`, 30 + i * 3, 50 - i * 3, 20]),

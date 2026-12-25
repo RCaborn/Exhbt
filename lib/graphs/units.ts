@@ -18,7 +18,8 @@ export function unitWords(s: string): string | undefined {
     .trim();
   if (!t || t.length > 60) return undefined;
   if (/^(?:%|per ?cent(?:age)?|percentages?)(?:\s+(?:of|who|that|with|in|for)\b.*)?$/i.test(t)) return "%";
-  const big = /^(?:£\s?|pounds? )(?:in )?(m(?:illions?)?|bn|billions?|k|thousands?|'?000s?)$/i.exec(t) ?? /^(thousands|millions|billions) of pounds$/i.exec(t);
+  const big =
+    /^(?:£\s?|pounds? )(?:in )?(m(?:illions?)?|bn|billions?|k|thousands?|'?000s?)$/i.exec(t) ?? /^(thousands|millions|billions) of pounds$/i.exec(t);
   if (big) return normaliseUnit(`£${big[1]!.toLowerCase()}`);
   const word = book<string>({
     millimetres: "mm",

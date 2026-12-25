@@ -139,7 +139,9 @@ const WORDY = book<string>({
 const unitOf = (w: string): string | undefined => {
   const l = w.toLowerCase();
   return (
-    TIMED[l] ?? WORDY[l] ?? (/^(?:[a-z]|[A-Z]{1,2})$/.test(w) && !/^(?:m|g|s|h|N|K|V|A|W|J)$/.test(w) ? undefined : isUnit(w) ? normaliseUnit(w) : undefined)
+    TIMED[l] ??
+    WORDY[l] ??
+    (/^(?:[a-z]|[A-Z]{1,2})$/.test(w) && !/^(?:m|g|s|h|N|K|V|A|W|J)$/.test(w) ? undefined : isUnit(w) ? normaliseUnit(w) : undefined)
   );
 };
 
@@ -179,8 +181,10 @@ function after(rest: string): { unit?: string; noun?: string; words: string; lef
 const OVER =
     "(?:more|greater|higher|longer|later|older|bigger|larger|heavier|farther|further|taller|warmer|hotter|louder|wider|deeper) than|over|above|past|beyond|exceed(?:ed|s|ing)?|in excess of|after|>",
   OVER_ON = "at least|no less than|not less than|no fewer than|a minimum of|reach(?:ed|es|ing)?|scor(?:ed|ing) at least|\u2265|>=",
-  UNDER = "(?:less|fewer|lower|shorter|younger|sooner|earlier|smaller|lighter|cheaper|cooler|colder|narrower|nearer|closer) than|under|below|before|inside|<",
-  UNDER_ON = "within(?: the first)?|(?:in|during) the first|up to|at most|no more than|not more than|no longer than|no later than|a maximum of|until|\u2264|<=",
+  UNDER =
+    "(?:less|fewer|lower|shorter|younger|sooner|earlier|smaller|lighter|cheaper|cooler|colder|narrower|nearer|closer) than|under|below|before|inside|<",
+  UNDER_ON =
+    "within(?: the first)?|(?:in|during) the first|up to|at most|no more than|not more than|no longer than|no later than|a maximum of|until|\u2264|<=",
   EITHER = "(?:faster|quicker|slower|better|worse) than";
 const MORE =
     "(?:or|and) (?:more|over|above|older|later|longer|higher|greater|up|upwards|better|heavier|taller|after|warmer|hotter|faster|beyond|further|farther|louder|wider|deeper|away)|plus|upwards|onwards|\\+",
@@ -337,7 +341,8 @@ export function linesIn(text: string): Hit[] {
       bare = `${m[1]}${m[2]}${q.words}`,
       noun = q.noun ? new RegExp(`^\\s${q.noun}`) : null,
       rest = noun ? q.left.replace(noun, "") : q.left,
-      tail = new RegExp(`^\\s?(?:(${MORE})|(${LESS}))(?![a-z])`, "i").exec(rest) ?? new RegExp(`^\\s?(?:(${MORE})|(${LESS}))(?![a-z])`, "i").exec(q.left),
+      tail =
+        new RegExp(`^\\s?(?:(${MORE})|(${LESS}))(?![a-z])`, "i").exec(rest) ?? new RegExp(`^\\s?(?:(${MORE})|(${LESS}))(?![a-z])`, "i").exec(q.left),
       at = new RegExp(`^\\s?${LIMIT}\\b`, "i").exec(q.left);
     if (tail)
       add({
@@ -356,7 +361,8 @@ export function linesIn(text: string): Hit[] {
   return out;
 }
 
-const PAST = /\b(?:over|above|past|beyond|exceed\w*|broke|breaking|breach\w*|speeding|too (?:fast|long|high|late|loud|hot|warm|many|much|old|big|heavy))\b/i,
+const PAST =
+    /\b(?:over|above|past|beyond|exceed\w*|broke|breaking|breach\w*|speeding|too (?:fast|long|high|late|loud|hot|warm|many|much|old|big|heavy))\b/i,
   SHORT = /\b(?:under|below|within|inside|too (?:slow|short|low|cold|few|young|small|light))\b/i;
 /** "I counted a train as late when it was more than 5 minutes behind." */
 const MEANS =
@@ -398,7 +404,11 @@ export function linesSaid(c: Copied, all: Sentence[]): Line[] {
       clock = hourOf(c.limit.text),
       bare = n ? `${n[1]}${n[2]}${q!.words}` : c.limit.text;
     if (clock !== null)
-      put({ v: clock, as: "clock", ...(side ? { side, on: false } : {}), name: cap(c.limit.text), say: c.limit.text }, 0.85, `${c.limit.name} ; ${own}`);
+      put(
+        { v: clock, as: "clock", ...(side ? { side, on: false } : {}), name: cap(c.limit.text), say: c.limit.text },
+        0.85,
+        `${c.limit.name} ; ${own}`,
+      );
     else
       put(
         {
@@ -535,7 +545,13 @@ function places(t: Table, l: Line): Place[] {
       return d ? [{ c, d }] : [];
     });
     for (const { c, d } of on)
-      out.push({ c, num: d.num, v: (l.v % 24) + (l.v % 24 < d.from ? 24 : 0), as: "clock", fit: on.length === 1 ? 1 : 0.4 + 0.6 * fits(l.near, c.name) });
+      out.push({
+        c,
+        num: d.num,
+        v: (l.v % 24) + (l.v % 24 < d.from ? 24 : 0),
+        as: "clock",
+        fit: on.length === 1 ? 1 : 0.4 + 0.6 * fits(l.near, c.name),
+      });
     return out;
   }
   const dates = cols.filter((c) => c.type === "date" && c.num && c.grain !== "time");
@@ -602,7 +618,8 @@ function places(t: Table, l: Line): Place[] {
       });
       continue;
     }
-    const word = !!l.noun && [...heading].some((w) => w === l.noun!.toLowerCase() || `${w}s` === l.noun!.toLowerCase() || w === `${l.noun!.toLowerCase()}s`);
+    const word =
+      !!l.noun && [...heading].some((w) => w === l.noun!.toLowerCase() || `${w}s` === l.noun!.toLowerCase() || w === `${l.noun!.toLowerCase()}s`);
     out.push({
       c,
       num: c.num!,
@@ -666,7 +683,9 @@ export function splitCols(t: Table, lines: Line[]): Col[] {
             yes = (x: number) => (Math.abs(x - p.v) <= e ? inn : side === "under" ? x < p.v : x > p.v),
             lv = Int16Array.from(p.num, (x) => (x !== x ? -1 : yes(x) ? 1 : 0)),
             base = plainName(p.c.name) || p.c.name,
-            name = squash(`${base}, ${l.say.replace(/[<>=!{}]/g, " ")}${(l.side === side && inn === l.on) || !on ? "" : inn ? ", with it" : ", without it"}`);
+            name = squash(
+              `${base}, ${l.say.replace(/[<>=!{}]/g, " ")}${(l.side === side && inn === l.on) || !on ? "" : inn ? ", with it" : ", without it"}`,
+            );
           out.push({
             name,
             short: name,
@@ -691,7 +710,15 @@ export function splitCols(t: Table, lines: Line[]): Col[] {
               num: p.num,
               w: w * s * i,
               plain:
-                l.said >= 0.75 && p.fit >= 0.65 ? (l.said >= 0.85 ? 0.9 : 0.7) : l.said >= 0.7 && p.fit >= 0.65 ? 0.6 : l.said >= 0.5 && p.fit >= 0.5 ? 0.4 : 0,
+                l.said >= 0.75 && p.fit >= 0.65
+                  ? l.said >= 0.85
+                    ? 0.9
+                    : 0.7
+                  : l.said >= 0.7 && p.fit >= 0.65
+                    ? 0.6
+                    : l.said >= 0.5 && p.fit >= 0.5
+                      ? 0.4
+                      : 0,
             },
           });
         }

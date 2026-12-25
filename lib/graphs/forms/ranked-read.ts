@@ -94,7 +94,9 @@ function told(t: Counted["tally"], of: readonly (number | undefined)[], m: Mater
       const nums = written(s);
       return (
         hit.some((k) =>
-          nums.some((w) => (w.unit === "%" ? of.some((n) => n && Math.abs((100 * top[k]!.n) / n - w.v) <= 0.55 * 10 ** -w.dp) : w.v === top[k]!.n && w.v > 1)),
+          nums.some((w) =>
+            w.unit === "%" ? of.some((n) => n && Math.abs((100 * top[k]!.n) / n - w.v) <= 0.55 * 10 ** -w.dp) : w.v === top[k]!.n && w.v > 1,
+          ),
         ) ||
         (TELLS.test(s) && hit.includes(0))
       );
@@ -102,7 +104,9 @@ function told(t: Counted["tally"], of: readonly (number | undefined)[], m: Mater
 }
 /** "51 of the 112 comments": how many the write-up gives a count out of. */
 function outOf(n: number, m: Material, least: number): { of: number; noun: string } | null {
-  for (const q of wrote(m).matchAll(new RegExp(`(?<![\\d.,])${n}(?: [a-z]+){0,4} (?:of|out of) (?:the |our |all |my )*([\\d,]{2,7})(?: ([a-z]+))?`, "gi"))) {
+  for (const q of wrote(m).matchAll(
+    new RegExp(`(?<![\\d.,])${n}(?: [a-z]+){0,4} (?:of|out of) (?:the |our |all |my )*([\\d,]{2,7})(?: ([a-z]+))?`, "gi"),
+  )) {
     const of = Number(q[1]!.replace(/,/g, ""));
     if (of >= least && of >= n) return { of, noun: q[2] ?? "" };
   }
@@ -195,7 +199,8 @@ function ticks(t: Table, rows: readonly number[]): Col[] {
       on = v.filter((x) => YES.test(x)).length,
       one = new Set(v.filter(Boolean));
     return (
-      (on > 0 && on < v.length && v.every((x) => YES.test(x) || NO.test(x))) || (one.size === 1 && v.some((x) => !x) && fold([...one][0]!) === fold(c.name))
+      (on > 0 && on < v.length && v.every((x) => YES.test(x) || NO.test(x))) ||
+      (one.size === 1 && v.some((x) => !x) && fold([...one][0]!) === fold(c.name))
     );
   });
   return cs.length >= 5 && cs.length <= 40 ? cs : [];
@@ -421,7 +426,16 @@ export function fewIn(words: string, tally: readonly { n: number }[], all: numbe
     }
   return best;
 }
-const PART: Record<string, number> = { "three quarters": 75, "two thirds": 66.7, half: 50, third: 33.3, quarter: 25, fifth: 20, sixth: 16.7, tenth: 10 };
+const PART: Record<string, number> = {
+  "three quarters": 75,
+  "two thirds": 66.7,
+  half: 50,
+  third: 33.3,
+  quarter: 25,
+  fifth: 20,
+  sixth: 16.7,
+  tenth: 10,
+};
 /** A share said in words, as the least and the most it can mean: "almost a third" is from 27 to 33.5, "six in ten" from 56.7 to 63.3. */
 export function portion(t: string): [number, number] | null {
   const m =

@@ -1,5 +1,14 @@
 /** Made-up tables for the form `build`, tidy and messy, from many subjects. None is anybody's project. Shared by form-build.mts and the pictures. */
-type Case = { file: string; rows: (string | number)[][]; report: string; title: string; strong?: string[]; measure?: string; rowIs?: string; rowsAre?: string };
+type Case = {
+  file: string;
+  rows: (string | number)[][];
+  report: string;
+  title: string;
+  strong?: string[];
+  measure?: string;
+  rowIs?: string;
+  rowsAre?: string;
+};
 export const CASES: Record<string, Case> = {
   // A list with headings between its rows, subtotals, and brackets for a loss.
   hall: {
@@ -459,7 +468,10 @@ export const CASES: Record<string, Case> = {
   // Visits, with a pass that costs the same however many there are.
   gym: {
     file: "gym.csv",
-    rows: [["Visits a year", "Pay as you go (\u00a3)", "Membership (\u00a3)"], ...Array.from({ length: 13 }, (_, k) => [k * 10, k * 10 * 6.5, 312 + k * 5])],
+    rows: [
+      ["Visits a year", "Pay as you go (\u00a3)", "Membership (\u00a3)"],
+      ...Array.from({ length: 13 }, (_, k) => [k * 10, k * 10 * 6.5, 312 + k * 5]),
+    ],
     report: "# Is a membership cheaper?\n\nMembership is cheaper beyond 52 visits a year, once a week.",
     title: "Membership is cheaper once you go every week",
     measure: "Cost, \u00a3",

@@ -108,14 +108,32 @@ const WORDS: Record<string, RegExp> = {
 };
 type Stage = { levels: string[]; test: (v: number) => number; where: string[]; said: number; made: string };
 
+/** "Week", "round" or "session", and never "weeks", which counts them: over whole numbers that come round for every place or person: 1 to 10, ten times or more over. */
+export function stepNo(c: Col, n: number): boolean {
+  if (
+    !c.num ||
+    c.dp > 0 ||
+    !Object.keys(WORDS).some(
+      (k) => (k !== "no" && new RegExp(`^${k}$`, "i").test(plainName(c.name).trim())) || (k === "week" && /^wk$/i.test(plainName(c.name).trim())),
+    )
+  )
+    return false;
+  const v = distinct(c),
+    lo = Math.min(...sample(v)),
+    hi = Math.max(...sample(v));
+  return v.size >= 4 && v.size <= n / 2 && (lo === 0 || lo === 1) && hi - lo + 1 <= v.size * 1.5;
+}
 function stages(t: Table, all: Sentence[]) {
   const label = t.cols.find((c) => c.type === "label");
   for (const x of [...t.cols]) {
     if (!x.num || !(x.type === "order" || x.type === "date" || x.type === "number")) continue;
-    if (x.type === "number" && (t.n > 20_000 || !x.unit)) continue;
+    // A week number beside thirty rows a week is no less a step for coming round again.
+    const step = x.type === "number" && !x.unit && stepNo(x, t.n),
+      order = x.type === "order" || step;
+    if (x.type === "number" && (t.n > 20_000 || (!x.unit && !step))) continue;
     const vals = distinct(x);
     // A measured column is an axis to cut only when readings were taken several at a time along it.
-    if (vals.size < 6 || (x.type === "number" && (vals.size > 40 || t.n < vals.size * 2.5))) continue;
+    if (vals.size < 6 || (x.type === "number" && !step && (vals.size > 40 || t.n < vals.size * 2.5))) continue;
     const lo = Math.min(...sample(vals)),
       hi = Math.max(...sample(vals)),
       sorted = vals.size < 5000 ? [...vals].sort((a, b) => a - b) : null;
@@ -125,7 +143,11 @@ function stages(t: Table, all: Sentence[]) {
     const key = date ? "" : (Object.keys(WORDS).find((k) => WORDS[k]!.test(short.replace(/[_.]/g, " ").trim()) || WORDS[k]!.test(x.name)) ?? "");
     const cuts = cutsIn(all, date ? { from: lo, to: hi } : null).filter(
       (c) =>
-        (date ? c.kind === "date" : key ? c.kind === "count" && c.word === key : x.type === "number" && !!x.unit && c.kind === "size" && c.unit === x.unit) &&
+        (date
+          ? c.kind === "date"
+          : key
+            ? c.kind === "count" && c.word === key
+            : x.type === "number" && !!x.unit && c.kind === "size" && c.unit === x.unit) &&
         c.from >= lo &&
         c.from <= hi &&
         (c.to === undefined || (c.to > c.from && c.to <= hi)),
@@ -159,8 +181,8 @@ function stages(t: Table, all: Sentence[]) {
         (c) =>
           c.to === undefined &&
           c.from > lo &&
-          (c.began || x.type === "number") &&
-          !(x.type === "number" && vals.has(c.from)) &&
+          (c.began || (x.type === "number" && !step)) &&
+          !(x.type === "number" && !step && vals.has(c.from)) &&
           !t.left.some((l) => x.num![l.row] === c.from),
       )
       .sort((a, b) => b.said - a.said);
@@ -178,7 +200,9 @@ function stages(t: Table, all: Sentence[]) {
           made: `cut from "${x.name}" at ${say(c.from)}${unit}, where the write-up cuts it`,
         });
         // …and a stretch inside one side that the write-up sets apart.
-        for (const r of ranges.filter((r) => r.from > lo && r.to! < hi && !(r.from < c.from && r.to! >= c.from) && r.to! - r.from < (hi - lo) * 0.4)) {
+        for (const r of ranges.filter(
+          (r) => r.from > lo && r.to! < hi && !(r.from < c.from && r.to! >= c.from) && r.to! - r.from < (hi - lo) * 0.4,
+        )) {
           const inAfter = r.from >= c.from,
             mid = span(r.from, r.to!),
             rest = inAfter ? `${a}, without ${mid}` : `${b}, without ${mid}`;
@@ -201,7 +225,7 @@ function stages(t: Table, all: Sentence[]) {
         }
       }
     // Only a stretch: "from 12 to 25 May, the two exam weeks, the library had 605 visits a day".
-    if (!chain && !found.length && (date || x.type === "order"))
+    if (!chain && !found.length && (date || order))
       for (const r of ranges
         .filter((r) => r.to! - r.from < (hi - lo) * 0.5)
         .sort((a, b) => b.said - a.said)
@@ -325,7 +349,9 @@ function pairs(t: Table, w: Work) {
         continue;
       // Later minus earlier where the names say which is which; otherwise the first column minus the second.
       const [wa, wb] = [whenOf(a.name), whenOf(b.name)],
-        flip = (/before|pre|baseline|old|control/i.test(a.name) && /after|post|new/i.test(b.name)) || (!!wa && !!wb && wa.kind === wb.kind && wa.at < wb.at),
+        flip =
+          (/before|pre|baseline|old|control/i.test(a.name) && /after|post|new/i.test(b.name)) ||
+          (!!wa && !!wb && wa.kind === wb.kind && wa.at < wb.at),
         [p, q] = flip ? [b, a] : [a, b];
       const num = new Float64Array(t.n).fill(NaN);
       for (const k of idx) num[k] = Number((p.num![k]! - q.num![k]!).toPrecision(12));
@@ -640,7 +666,9 @@ function eventTable(e: Event[], id: string): Table {
     notes: [
       `${e.length} dates the write-up gives to events.`,
       ...(years && day
-        ? [`${years} of the ${e.length} events ${years === 1 ? "has" : "have"} only a year, and ${years === 1 ? "is" : "are"} drawn at the start of that year.`]
+        ? [
+            `${years} of the ${e.length} events ${years === 1 ? "has" : "have"} only a year, and ${years === 1 ? "is" : "are"} drawn at the start of that year.`,
+          ]
         : []),
     ],
     rowName: "event",

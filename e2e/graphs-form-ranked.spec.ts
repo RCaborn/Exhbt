@@ -57,7 +57,11 @@ test("the ranked form: what it is offered for, what it draws and says, and what 
   const kitty = await make(Z.kit(), { title: "A tent pole broke on 41 of 96 trips", strong: ["tent pole"] });
   kept("kit", kitty, CASES);
   if (kitty) {
-    is("kit: a comma inside an answer doesn't cut it in two", fact(kitty, "n:Stove, gas or petrol") === 29, JSON.stringify(form.table(G(kitty)).rows));
+    is(
+      "kit: a comma inside an answer doesn't cut it in two",
+      fact(kitty, "n:Stove, gas or petrol") === 29,
+      JSON.stringify(form.table(G(kitty)).rows),
+    );
     is("kit: out of the trips", fact(kitty, "all") === 96, fact(kitty, "all"));
     is("kit: nothing broke isn't ranked", !/nothing/i.test(form.table(G(kitty)).rows[0]![0]!));
   }
@@ -133,7 +137,10 @@ test("the ranked form: what it is offered for, what it draws and says, and what 
   const R = (n: number, f: (i: number) => Z.Cell[]) => Array.from({ length: n }, (_, i) => f(i)),
     N = ["Ash", "Beech", "Cedar", "Elm", "Fir", "Hazel", "Larch", "Maple", "Oak", "Pine"],
     none: Record<string, [Z.Cell[][], string]> = {
-      design: [[["plot", "tree", "height"], ...R(80, (i) => [i + 1, N[i % 10]!, 10 + (i % 7)])], "I grew 8 trees of each of ten kinds. Ash grew most."],
+      design: [
+        [["plot", "tree", "height"], ...R(80, (i) => [i + 1, N[i % 10]!, 10 + (i % 7)])],
+        "I grew 8 trees of each of ten kinds. Ash grew most.",
+      ],
       heights: [[["Tree", "Height, m"], ...N.map((n, i) => [n, 30 - i])], "Ash was the tallest at 30 m."],
       prices: [[["Item", "Price"], ...N.map((n, i) => [n, `£${40 - i * 3}`])], "Ash cost the most, £40."],
       people: [[["Town", "Population"], ...N.map((n, i) => [n, 90000 - i * 7000])], "Ash is the largest town with 90,000 people."],
@@ -147,7 +154,10 @@ test("the ranked form: what it is offered for, what it draws and says, and what 
       teams: [[["Team", "Won", "Drawn", "Lost", "Points"], ...N.map((n, i) => [n, 20 - i, 4, i, 64 - 3 * i])], "Ash came top with 64 points."],
       two: [[["Species", "Wood", "Field"], ...N.map((n, i) => [n, 40 - i * 4, i * 3])], "Ash was the most common in the wood, with 40."],
       flat: [[["Species", "Count"], ...N.map((n, i) => [n, 21 - (i % 3)])], "Ash was the most common with 21."],
-      links: [[["asks", "asked"], ...R(90, (i) => [N[i % 10]!, N[(i * i + 3 * i + (i % 3 ? 0 : 1)) % 4 ? (i * 3) % 7 : 0]!])], "Ash was asked the most."],
+      links: [
+        [["asks", "asked"], ...R(90, (i) => [N[i % 10]!, N[(i * i + 3 * i + (i % 3 ? 0 : 1)) % 4 ? (i * 3) % 7 : 0]!])],
+        "Ash was asked the most.",
+      ],
       numbered: [[["No.", "Case"], ...R(20, (i) => [i + 1, `Re ${N[i % 10]} ${i}`])], "Re Pine 19 is number 20 and the most recent."],
       visits: [
         [["Site", "Visit 1", "Visit 2", "Visit 3", "Visit 4"], ...N.map((n, i) => [n, 30 - 3 * i, 28 - 2 * i, 40 - 4 * i, 9])],

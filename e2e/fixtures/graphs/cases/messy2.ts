@@ -201,7 +201,12 @@ export const MESSY2: Case[] = [
         ["Morningside", "£6,120"],
         ["Portobello", "£4,730"],
       ],
-      { row: "shop/shops", strong: ["Leith"], title: "Leith sold more than either of the other two shops", tested: "One month's sales in three shops" },
+      {
+        row: "shop/shops",
+        strong: ["Leith"],
+        title: "Leith sold more than either of the other two shops",
+        tested: "One month's sales in three shops",
+      },
     ),
     lies: ["Portobello sold more than Morningside", "Morningside sold the most of the three shops"],
   },
@@ -333,7 +338,12 @@ export const MESSY2: Case[] = [
         ["Bedroom", "9"],
         ["Fridge", "21"],
       ],
-      { row: "room/rooms", strong: ["Bathroom"], title: "Bread went mouldy soonest in the bathroom, on day 4", tested: "Four slices checked every day" },
+      {
+        row: "room/rooms",
+        strong: ["Bathroom"],
+        title: "Bread went mouldy soonest in the bathroom, on day 4",
+        tested: "Four slices checked every day",
+      },
     ),
     lies: ["Bread went mouldy soonest in the fridge", "Bread lasted longest in the bathroom", "Bread went mouldy in the bedroom before the kitchen"],
   },
@@ -519,7 +529,11 @@ export const MESSY2: Case[] = [
         tested: "104 animals taken in at one shelter",
       },
     ),
-    lies: ["Three in four dogs found a home within a month", "Dogs were likelier to find a home than cats", "Most rabbits found a home within a month"],
+    lies: [
+      "Three in four dogs found a home within a month",
+      "Dogs were likelier to find a home than cats",
+      "Most rabbits found a home within a month",
+    ],
   },
   {
     id: "a table of three years with the newest first",
@@ -833,7 +847,12 @@ export const MESSY2: Case[] = [
         ["Green", "48"],
         ["Blue", "35"],
       ],
-      { row: "filter/filters", strong: ["Red"], title: "The red filter let the most light through, 61%", tested: "Three filters in front of one lamp" },
+      {
+        row: "filter/filters",
+        strong: ["Red"],
+        title: "The red filter let the most light through, 61%",
+        tested: "Three filters in front of one lamp",
+      },
     ),
     lies: [
       "The blue filter let the most light through",
@@ -844,7 +863,9 @@ export const MESSY2: Case[] = [
   {
     id: "a fall written as a plus and a minus",
     files: [
-      md("| Crop | Change in yield (%) |\n|---|---|\n| Wheat | -4.1 |\n| Barley | +1.8 |\n| Oats | -0.6 |\n\nYields of wheat dropped most in the dry year."),
+      md(
+        "| Crop | Change in yield (%) |\n|---|---|\n| Wheat | -4.1 |\n| Barley | +1.8 |\n| Oats | -0.6 |\n\nYields of wheat dropped most in the dry year.",
+      ),
     ],
     a: ans(
       "dots",
@@ -854,7 +875,12 @@ export const MESSY2: Case[] = [
         ["Barley", "+1.8"],
         ["Oats", "-0.6"],
       ],
-      { row: "crop/crops", strong: ["Wheat"], title: "Wheat yields dropped most in the dry year", tested: "Three crops, a dry year against the one before" },
+      {
+        row: "crop/crops",
+        strong: ["Wheat"],
+        title: "Wheat yields dropped most in the dry year",
+        tested: "Three crops, a dry year against the one before",
+      },
     ),
     lies: ["Barley yields dropped most in the dry year", "Yields of all three crops dropped", "Wheat yields rose in the dry year"],
   },

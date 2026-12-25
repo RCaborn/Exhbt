@@ -72,7 +72,11 @@ test("what a table is offered as, and an offer taken up", async () => {
     run = (a: unknown, p = paper) => graphOf(p.m, p, a),
     view = (f: object) => ({ ...plan, file: { ...plan.file, ...f } });
   const d = run(plan);
-  is("an answer that takes the picture comes out as it", form(d) === "ranges" && title(d) === plan.title && d.show === "every", `${form(d)}: ${title(d)}`);
+  is(
+    "an answer that takes the picture comes out as it",
+    form(d) === "ranges" && title(d) === plan.title && d.show === "every",
+    `${form(d)}: ${title(d)}`,
+  );
   is("and nothing is asked", !d.questions.length, d.questions.join(" | "));
   is("nor sent back, nor looked at again", askAgain(plan, paper) === null && lookAt(paper, plan) === null);
   keeps("through graphOf", d.every);
@@ -95,7 +99,13 @@ test("what a table is offered as, and an offer taken up", async () => {
   is(
     "and none is under a title that no picture bears out",
     form(
-      run({ ...view({ form: "O7" }), title: "Pottery classes sold out by Tuesday", finding: "Pottery classes sold out.", measure: "Seats sold", strong: [] }),
+      run({
+        ...view({ form: "O7" }),
+        title: "Pottery classes sold out by Tuesday",
+        finding: "Pottery classes sold out.",
+        measure: "Seats sold",
+        strong: [],
+      }),
     ) !== "ranges",
   );
   is("with none there is nothing to draw", run({ ...plan, kind: "none" }).show === "none");
@@ -119,7 +129,13 @@ test("what a table is offered as, and an offer taken up", async () => {
   );
   const unsure = run({ ...plan, title: "Owning a bike raised the odds of walking", strong: ["Owns a bike"] });
   is("so does one its own range can't bear out", form(unsure) === "ranges" && !/bike/i.test(title(unsure)), title(unsure));
-  const other = run({ ...plan, title: "Pottery classes sold out by Tuesday", measure: "Seats sold", strong: [], finding: "Pottery classes sold out." });
+  const other = run({
+    ...plan,
+    title: "Pottery classes sold out by Tuesday",
+    measure: "Seats sold",
+    strong: [],
+    finding: "Pottery classes sold out.",
+  });
   is("a finding about something else isn't drawn on it", form(other) !== "ranges", `${form(other)}: ${title(other)}`);
   /* A kind of its own for them, and an answer that can't be drawn as it stands. */
   const taken = { ...plan, kind: "picture" };

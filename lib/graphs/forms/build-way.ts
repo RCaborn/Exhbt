@@ -1,4 +1,5 @@
 import { against, inFull, wayOf, type Way } from "./build-read";
+import { oneOf } from "@/components/graphs/draw/text";
 import type { Box } from "@/components/graphs/draw/place";
 import {
   about,
@@ -27,7 +28,24 @@ import {
   LEAD,
   squash,
 } from "./kit";
-import type { Copied, Form, Graph, Line, Made, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched, Around, Fault, Readout } from "./build-types";
+import type {
+  Copied,
+  Form,
+  Graph,
+  Line,
+  Made,
+  Material,
+  Offer,
+  Scene,
+  Shade,
+  Sheet,
+  Table,
+  Told,
+  Vouched,
+  Around,
+  Fault,
+  Readout,
+} from "./build-types";
 
 /**
  * From one total to another by the steps between: a budgeted profit to the one that was made, a town at two counts, what a boiler burns and what the rooms get.
@@ -86,6 +104,23 @@ const steps = (g: Graph) => rowsOf(g).filter((r) => r.role === "step"),
 const mid = (g: Graph, t: string): string => (set(g, "small", [] as string[]).includes(t) ? low(t) : inside(t));
 /** A total, in the unit of the levels. */
 const tot = (g: Graph, v: number): string => say(v, dpOf(g), set<string>(g, "level", "") || unitOf(g));
+/**
+ * What the two columns of a table of two states are called. "Budgeted profit" is true of the last row alone: over sales and wages it is "Budgeted". With nothing left
+ * of a name once the thing is out of it, the columns are what came before and after.
+ */
+export function heads(from: string, to: string, what: string): [string, string] {
+  const bare = (t: string): string => {
+      const w = what && what !== "the total" ? what : "",
+        out = squash(
+          w ? t.replace(new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"), " ") : (/^(\S+) (in|at|on) (.+)$/i.exec(t)?.[3] ?? ""),
+        )
+          .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "")
+          .replace(/^(?:the|in|at|for|of)\s+/i, "");
+      return cap(out);
+    },
+    [a, b] = [bare(from), bare(to)];
+  return a && b && a.toLowerCase() !== b.toLowerCase() ? [a, b] : ["Before", "After"];
+}
 const signed = (g: Graph, v: number, dp = dpOf(g)): string => (v > 0 ? `+${say(v, dp, unitOf(g))}` : say(v, dp, unitOf(g))),
   size = (g: Graph, v: number) => say(Math.abs(v), dpOf(g), unitOf(g));
 /** The steps a title is about. It can name three or more, where the recipe keeps two. */
@@ -202,6 +237,7 @@ export function build(f: Form, w: Way, t: Table, told: Told, text: string): Made
             ...(w.steps.some((s) => s.stop) ? [made("stop", [0, ...w.steps.map((s) => (s.stop ? 1 : 0)), 0])] : []),
           ],
         };
+  const [was, is] = heads(w.from, w.to, w.what);
   const also = names.filter((n) => told.strong.some((s) => squash(s).toLowerCase() === n.toLowerCase()) || about(names, told.title).includes(n)),
     measure = squash(told.measure || `${w.what ? `Effect on ${w.what}` : "What each step came to"}`).split(/[;.]/)[0]!,
     row = told.rowIs || "step";
@@ -216,8 +252,8 @@ export function build(f: Form, w: Way, t: Table, told: Told, text: string): Made
         name: cap(row),
         total: "Total",
         v: measure,
-        before: w.from,
-        after: w.to,
+        before: was,
+        after: is,
         way: "Adds or takes away",
         stop: "A total on the way",
         row,
@@ -298,8 +334,14 @@ export function strokes(o: {
 }
 /** A title about no one step is about where they end, and then the last total is the dark one. */
 const shadeOf = (g: Graph): ((b: Row) => Shade) => {
-  const L = new Set(leads(g).map((r) => r.i));
-  return (b) => (b.role === "end" && !L.size ? "strong" : b.role !== "step" ? "quiet" : L.has(b.i) ? "strong" : "soft");
+  const L = new Set(leads(g).map((r) => r.i)),
+    ways = new Set(
+      steps(g)
+        .map((r) => Math.sign(r.v))
+        .filter(Boolean),
+    );
+  /* Where some add and some take away, what takes away is grey, so the two are told apart by more than the way they point. */ return (b) =>
+    b.role === "end" && !L.size ? "strong" : b.role !== "step" ? "quiet" : L.has(b.i) ? "strong" : ways.size > 1 && b.v < 0 ? "quiet" : "soft";
 };
 const layerOf = (sh: Shade) => (sh === "strong" ? ("finding" as const) : ("marks" as const));
 /** The leads where they stand side by side and go one way, so that one bracket can take them in. */
@@ -329,14 +371,15 @@ export function draw(s: Scene, f: Form, g: Graph): void {
     s.h = 40;
     return;
   }
-  if (s.phone || s.w < 600 || !stands(g, B) || !B.every((b) => b.role !== "step" || widest(s, b.name, "b") < wide + 14) || !up(s, f, g, B)) lying(s, f, g, B);
+  if (s.phone || s.w < 600 || !stands(g, B) || !B.every((b) => b.role !== "step" || widest(s, b.name, "b") < wide + 14) || !up(s, f, g, B))
+    lying(s, f, g, B);
   tell(s, g, B);
 }
 function tell(s: Scene, g: Graph, B: Bar[]): void {
   const none = steps(g).filter((r) => r.v === 0),
     fold = B.find((b) => b.fold),
     q = reach(B);
-  if (q.cut) under(s, `The scale starts at ${say(floorOf(q), dpFor((q.hi - q.lo) / 5), unitOf(g))}.`);
+  if (q.cut) under(s, `The scale starts at ${say(floorOf(q), dpFor((q.hi - q.lo) / 5), unitOf(g))}, not zero, so the totals look short.`);
   if (none.length)
     under(
       s,
@@ -345,7 +388,8 @@ function tell(s: Scene, g: Graph, B: Bar[]): void {
         : `${list(none.map((r) => mid(g, r.name)))} didn't change.`.replace(/^./, (c) => c.toUpperCase()),
       g.brief,
     );
-  if (fold) under(s, `${fold.name.replace(/^./, (c) => c.toUpperCase())}: ${fold.fold!.map((r) => `${mid(g, r.name)} ${signed(g, r.v)}`).join(", ")}.`, true);
+  if (fold)
+    under(s, `${fold.name.replace(/^./, (c) => c.toUpperCase())}: ${fold.fold!.map((r) => `${mid(g, r.name)} ${signed(g, r.v)}`).join(", ")}.`, true);
 }
 const floorOf = (q: { lo: number; hi: number }) => (q.lo > 0 ? q.lo : q.hi);
 
@@ -382,7 +426,8 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
       rise = b.to > b.from,
       z2 = s.size([...name, value]),
       px = Math.max(z2.w / 2, Math.min(s.w - EDGE - z2.w / 2, x(k)));
-    const clear = (t: number, way: number) => (!q.cut && q.lo < 0 && t < base + 2 && t + z2.h > base - 2 ? (way > 0 ? base + 5 : base - 5 - z2.h) : t),
+    const clear = (t: number, way: number) =>
+        !q.cut && q.lo < 0 && t < base + 2 && t + z2.h > base - 2 ? (way > 0 ? base + 5 : base - 5 - z2.h) : t,
       high = clear(Math.min(y(b.from), y(b.to)) - 9 - z2.h, -1),
       deep = clear(Math.max(y(b.from), y(b.to)) + 8, 1),
       sits = deep + z2.h <= (q.cut || q.lo < 0 ? foot : base) - 1,
@@ -414,7 +459,13 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
     const sh = on(b),
       step = b.role === "step",
       a = step ? b.from : q.cut ? floorOf(q) : 0;
-    fine(s, layerOf(sh), sh, strokes({ from: a, to: b.to, unit, at: y, mid: x(k), half, tip: step ? 7 : 0, down: true }), sh === "strong" ? 1.9 : 1.6);
+    fine(
+      s,
+      layerOf(sh),
+      sh,
+      strokes({ from: a, to: b.to, unit, at: y, mid: x(k), half, tip: step ? 7 : 0, down: true }),
+      sh === "strong" ? 1.9 : 1.6,
+    );
     s.room.hold({ x: x(k) - half, y: Math.min(y(a), y(b.to)) - 3, w: half * 2, h: Math.abs(y(a) - y(b.to)) + 6 }, "mark");
   });
   B.forEach((b, k) => {
@@ -438,7 +489,10 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
       b = R.at(-1)!.to,
       k = B.indexOf(R.at(-1)!),
       px = x(k) + half + 11,
-      lines: Line[] = [{ text: signed(g, b - a), weight: "f", size: big }, ...together(s, g, R, Math.min(190, s.w - EDGE - px - 14)).map((text) => ({ text }))],
+      lines: Line[] = [
+        { text: signed(g, b - a), weight: "f", size: big },
+        ...together(s, g, R, Math.min(190, s.w - EDGE - px - 14)).map((text) => ({ text })),
+      ],
       sz = s.size(lines),
       y0 = Math.min(y(a), y(b)),
       y1 = Math.max(y(a), y(b)),
@@ -479,7 +533,8 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
 /** What the bracket takes in, by name. */
 const together = (s: Scene, g: Graph, R: Bar[], max: number): string[] => fitRows(s, cap(list(R.map((r) => short(mid(g, r.name))))), max, "r", 3);
 /** A mark's own number: its row, and past the rows the folded ones and the second total of a table of two states. */
-const keyOf = (g: Graph, B: Bar[], k: number): number => (B[k]!.fold ? g.n : B[k]!.role === "end" ? g.n + 1 : B[k]!.role === "start" ? g.n + 2 : B[k]!.i);
+const keyOf = (g: Graph, B: Bar[], k: number): number =>
+  B[k]!.fold ? g.n : B[k]!.role === "end" ? g.n + 1 : B[k]!.role === "start" ? g.n + 2 : B[k]!.i;
 
 /** A phone, or names too long for columns: the same walk lying down, a line for each, its name over it. */
 function lying(s: Scene, f: Form, g: Graph, B: Bar[]): void {
@@ -505,7 +560,8 @@ function lying(s: Scene, f: Form, g: Graph, B: Bar[]): void {
     half = 7,
     zero = x(q.lo > 0 ? q.lo : q.hi < 0 ? q.hi : 0);
   let y = 0;
-  const Y: number[] = [];
+  const Y: number[] = [],
+    words: Box[] = [];
   B.forEach((b, k) => {
     const sh = on(b),
       step = b.role === "step",
@@ -520,10 +576,12 @@ function lying(s: Scene, f: Form, g: Graph, B: Bar[]): void {
       top = y;
     const mid = s.phone ? top + h + 4 + half : top + h / 2 + 2;
     Y[k] = mid;
-    if (s.phone) {
-      s.write(layer, name, 0, top + (one ? 5 : 0), "start", { halo: true });
-      s.write(layer, [value], s.w - EDGE, top + h - (value.size ?? z) * LEAD + (one ? 1 : 0), "end", { halo: true });
-    } else {
+    if (s.phone)
+      words.push(
+        s.write(layer, name, 0, top + (one ? 5 : 0), "start", { halo: true }),
+        s.write(layer, [value], s.w - EDGE, top + h - (value.size ?? z) * LEAD + (one ? 1 : 0), "end", { halo: true }),
+      );
+    else {
       beside(s, layer, name, 0, mid);
       beside(s, layer, [value], s.w - EDGE, mid, "end");
     }
@@ -550,7 +608,14 @@ function lying(s: Scene, f: Form, g: Graph, B: Bar[]): void {
       y = at.y + at.h + 10;
     }
   });
-  B.slice(0, -1).forEach((b, k) => s.line("ground", `M${r1(x(b.to))} ${r1(Y[k]! + half)}V${r1(Y[k + 1]! - half)}`, "gx-lead gx-tick"));
+  // On a phone the names and numbers stand between the rows. A line that would run into one of them is left out: the next strokes start under where the last ended.
+  B.slice(0, -1).forEach((b, k) => {
+    const px = x(b.to),
+      y0 = Y[k]! + half,
+      y1 = Y[k + 1]! - half;
+    if (!s.phone || !words.some((w) => px > w.x - 4 && px < w.x + w.w + 4 && w.y < y1 && w.y + w.h > y0))
+      s.line("ground", `M${r1(px)} ${r1(y0)}V${r1(y1)}`, "gx-lead gx-tick");
+  });
   if (q.cut) scaleOf();
   else if (!s.phone) s.line("ground", `M${r1(zero)} ${r1(Y[0]! - half - 2)}V${r1(Y.at(-1)! + half + 2)}`, "gx-axis");
   else if (q.lo < 0) s.line("ground", Y.map((m) => `M${r1(zero)} ${r1(m - half - 2)}v${2 * half + 4}`).join(""), "gx-axis"); // On a phone the names stand between the rows, so the line for nothing is drawn beside each row alone.
@@ -610,7 +675,12 @@ export function tile(s: Scene, f: Form, g: Graph): void {
     s,
     f,
     g,
-    B.map((b, k) => ({ x: x(k), y: y(b.role === "step" ? (b.from + b.to) / 2 : (b.to + (q.cut ? floorOf(q) : 0)) / 2), k: keyOf(g, B, k), shade: on(b) })),
+    B.map((b, k) => ({
+      x: x(k),
+      y: y(b.role === "step" ? (b.from + b.to) / 2 : (b.to + (q.cut ? floorOf(q) : 0)) / 2),
+      k: keyOf(g, B, k),
+      shade: on(b),
+    })),
     leads(g).length ? leads(g).map((r) => r.i) : [g.n + 1],
   );
 }
@@ -619,7 +689,8 @@ export function tile(s: Scene, f: Form, g: Graph): void {
 
 const each = (g: Graph): string => {
   const u = worthOf(g, { phone: false, w: 720 }),
-    noun = set(g, "noun", "");
+    many = set(g, "noun", ""),
+    noun = u === 1 && many ? oneOf(many) || many : many;
   return `${say(u, dpFor(u), unitOf(g))}${noun ? ` ${noun}` : ""}`;
 };
 export function count(g: Graph, brief: boolean): string {
@@ -642,7 +713,8 @@ export function facts(g: Graph): Vouched[] {
     upw = R.filter((r) => r.v > 0),
     way = (v: number) => (v < 0 ? "took away cost lost less below down hurt" : "added gained more brought in up helped"),
     out: Vouched[] = [];
-  if (L.length > 1) out.push({ key: "lead", value: sum(L), dp, unit: un, says: `together between them ${way(sum(L))} ${L.map((r) => r.name).join(" ")}` });
+  if (L.length > 1)
+    out.push({ key: "lead", value: sum(L), dp, unit: un, says: `together between them ${way(sum(L))} ${L.map((r) => r.name).join(" ")}` });
   out.push(...order.map((r) => ({ key: `step:${r.name}`, value: r.v, dp, unit: un, says: `${way(r.v)} ${r.name}` })));
   if (a) out.push({ key: "start", value: a.v, dp, unit: set<string>(g, "level", "") || un, says: `from ${a.name} ${t} at first` });
   if (b) out.push({ key: "end", value: b.v, dp, unit: set<string>(g, "level", "") || un, says: `to ${b.name} ${t} made ended` });
@@ -656,7 +728,13 @@ export function facts(g: Graph): Vouched[] {
     });
   if (a && b && a.v)
     out.push(
-      { key: "pct", value: Math.abs(d / a.v) * 100, dp: 0, unit: "%", says: `${t} ${d < 0 ? "fell down lower drop" : "rose up grew growth higher"} in all` },
+      {
+        key: "pct",
+        value: Math.abs(d / a.v) * 100,
+        dp: 0,
+        unit: "%",
+        says: `${t} ${d < 0 ? "fell down lower drop" : "rose up grew growth higher"} in all`,
+      },
       { key: "left", value: (100 * b.v) / a.v, dp: 0, unit: "%", says: `${b.name} of ${a.name} left reached` },
     );
   const share = (k: string, l: Row[]) => {
@@ -714,8 +792,19 @@ export function facts(g: Graph): Vouched[] {
     for (const r of order.slice(0, 14))
       if (r !== one && r.v)
         out.push(
-          { key: `more:${r.name}`, value: Math.abs(Math.abs(one.v) - Math.abs(r.v)), dp, unit: un, says: `${one.name} more than less than against ${r.name}` },
-          { key: `times:${r.name}`, value: Math.max(Math.abs(one.v / r.v), Math.abs(r.v / one.v)), dp: 1, says: `times as much as ${one.name} ${r.name}` },
+          {
+            key: `more:${r.name}`,
+            value: Math.abs(Math.abs(one.v) - Math.abs(r.v)),
+            dp,
+            unit: un,
+            says: `${one.name} more than less than against ${r.name}`,
+          },
+          {
+            key: `times:${r.name}`,
+            value: Math.max(Math.abs(one.v / r.v), Math.abs(r.v / one.v)),
+            dp: 1,
+            says: `times as much as ${one.name} ${r.name}`,
+          },
         );
   return inFull(out);
 }
@@ -740,22 +829,32 @@ export function table(g: Graph): Sheet {
     B = bars(g, MOST),
     fold = B.find((b) => b.fold),
     L = run(g, B),
-    heads = [g.name("name") || "Step", ...(two ? [set(g, "from", "Before"), set(g, "to", "After")] : []), "Added or taken away"],
+    // Steps and totals share the last column where it is the only one, so its heading has to be true of both.
+    cols = [
+      g.name("name") || "Step",
+      ...(two
+        ? [...heads(set(g, "from", ""), set(g, "to", ""), thing(g)), "Added or taken away"]
+        : ["Amount, with a sign where it was added or taken away"]),
+    ],
     a = first(g),
     b = last(g),
     blank = two ? ["", ""] : [];
-  if (!a || !b) return { heads, rows: [[...heads.map(() => "")]] };
+  if (!a || !b) return { heads: cols, rows: [[...cols.map(() => "")]] };
   return {
-    heads,
+    heads: cols,
     rows: [
-      [a.name, ...blank, tot(g, a.v)],
+      ...(two ? [] : [[a.name, tot(g, a.v)]]),
       ...rowsOf(g)
         .filter((r) => r.role === "step" || r.role === "stop")
         .map((r) => [r.name, ...(two ? [un(r.x), un(r.y)] : []), r.role === "stop" ? un(r.v) : r.v ? signed(g, r.v) : "No change"]),
       ...(fold ? [[fold.name, ...blank, signed(g, fold.v)]] : []),
       ...(L.length ? [[`${cap(list(L.map((r) => mid(g, r.name))))} together`, ...blank, signed(g, L.at(-1)!.to - L[0]!.from)]] : []),
-      [b.name, ...blank, tot(g, b.v)],
-      ["In all", ...blank, signed(g, b.v - a.v)],
+      ...(two
+        ? [[cap(thing(g) || "the total"), tot(g, a.v), tot(g, b.v), signed(g, b.v - a.v)]]
+        : [
+            [b.name, tot(g, b.v)],
+            ["The whole change", signed(g, b.v - a.v)],
+          ]),
     ],
   };
 }
@@ -809,7 +908,9 @@ export function means(g: Graph, a: Around): Fault[] {
     L = leads(g),
     un = (v: number) => say(v, dpOf(g), unitOf(g));
   if (!s || !e || R.filter((r) => r.v !== 0).length < 2)
-    return [{ rule: "M11", what: "there aren't two totals with two steps between them", ask: "What are the two totals, and what changed between them?" }];
+    return [
+      { rule: "M11", what: "there aren't two totals with two steps between them", ask: "What are the two totals, and what changed between them?" },
+    ];
   const gap = gapOf(g);
   if (gap)
     return [
@@ -838,7 +939,10 @@ export function means(g: Graph, a: Around): Fault[] {
       total !== "the total" &&
       new RegExp(`\\b${total.split(" ").at(-1)}\\b[^,;]{0,12}\\b(?:fell|dropped|shrank|sank|missed)\\b`, "i").test(t) &&
       d > 0) ||
-    (total && total !== "the total" && new RegExp(`\\b${total.split(" ").at(-1)}\\b[^,;]{0,12}\\b(?:rose|grew|climbed|beat)\\b`, "i").test(t) && d < 0)
+    (total &&
+      total !== "the total" &&
+      new RegExp(`\\b${total.split(" ").at(-1)}\\b[^,;]{0,12}\\b(?:rose|grew|climbed|beat)\\b`, "i").test(t) &&
+      d < 0)
   )
     return [{ rule: "M11", what: `the title has ${total} going the wrong way` }];
   const off = against(
@@ -856,6 +960,18 @@ export function means(g: Graph, a: Around): Fault[] {
       {
         rule: "M11",
         what: `the title says ${inside(L[0]!.name)} ${took ? "took away" : "added"} and it ${took ? "added" : "took away"} ${un(Math.abs(L[0]!.v))}`,
+      },
+    ];
+  // "Food sales and wages cost the most": both of them have to have gone that way.
+  const odd =
+    took !== gave && L.length === 2 && new RegExp(`^[^,;]*\\band\\b[^,;]*${(took ? LOST : WON).source}`, "i").test(t)
+      ? L.find((r) => (took ? r.v > 0 : r.v < 0))
+      : undefined;
+  if (odd)
+    return [
+      {
+        rule: "M11",
+        what: `the title says ${inside(odd.name)} ${took ? "took away" : "added"} and it ${took ? "added" : "took away"} ${un(Math.abs(odd.v))}`,
       },
     ];
   if (MOST_OF.test(t) && !/\b(?:second|third|not|than most|almost)\b/i.test(t) && L.length === 1) {

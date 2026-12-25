@@ -1,13 +1,14 @@
 import { test } from "@playwright/test";
 /* eslint-disable @typescript-eslint/no-explicit-any -- the engine's own check, which looks inside a finished graph by hand */
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { is as check } from "./graphs";
+import { DRAW } from "./fixtures/graphs/cases/where";
 import { graphOf, planOf } from "../lib/graphs/graph5";
 import { layout, speak, type Checked } from "../components/graphs/draw";
 import { countWords, figure } from "../components/graphs/draw/figure";
 import { fill, guess } from "../components/graphs/draw/text";
 import { readLook } from "../components/graphs/draw/look";
-import { join } from "node:path";
 
 /**
  * Six things that were left, each held to what a reader sees: the finished title, the words on the picture, and the lines round it.
@@ -89,7 +90,9 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
       ...l.flatMap((a, i) =>
         l
           .slice(i + 1)
-          .flatMap((b) => (a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1 ? [`${a.text} on ${b.text}`] : [])),
+          .flatMap((b) =>
+            a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1 ? [`${a.text} on ${b.text}`] : [],
+          ),
       ),
       ...l.flatMap((a) => (a.x < -1.5 || a.x + a.w > w + 1.5 || a.y < -1.5 || a.y + a.h > h + 1.5 ? [`${a.text} runs out`] : [])),
     ];
@@ -434,7 +437,10 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
           ],
         },
       );
-    is("1: the days are drawn in order, with two level lines", sign.every?.recipe.form === "time", { form: sign.every?.recipe.form, misses: sign.misses });
+    is("1: the days are drawn in order, with two level lines", sign.every?.recipe.form === "time", {
+      form: sign.every?.recipe.form,
+      misses: sign.misses,
+    });
     if (sign.every) {
       says("two level lines", sign.every, "40% more");
       beside("two level lines", sign.every, "40% more", "70", "50");
@@ -666,7 +672,15 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
           y: ["Slugs"],
           centre: "mean",
           title: "Slugs in a trap rose 107% in four weeks",
-          facts: [1, 2, 3, 4].map((k) => ({ id: `F${k}`, kind: "mean", cols: ["Slugs"], where: `Week = ${k}`, value: avg(k), text: `${avg(k)}`, n: 6 })),
+          facts: [1, 2, 3, 4].map((k) => ({
+            id: `F${k}`,
+            kind: "mean",
+            cols: ["Slugs"],
+            where: `Week = ${k}`,
+            value: avg(k),
+            text: `${avg(k)}`,
+            n: 6,
+          })),
           names: { row: "trap", rows: "traps" },
         },
         { name: "Week", type: "number", dp: 0, v: jars.map((q) => q[0]) },
@@ -800,7 +814,7 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
     }
     is(
       "2 must: the page's own script tells a screen reader nothing of marks",
-      !/Arrow keys read[^`]*\bmarks?\b/i.test(readFileSync(join(process.cwd(), "components/graphs/draw/feel.ts"), "utf8")),
+      !/Arrow keys read[^`]*\bmarks?\b/i.test(readFileSync(join(DRAW, "feel.ts"), "utf8")),
     );
     // The line that says which are the readings and which their averages is about the same marks.
     {
@@ -816,7 +830,15 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
             y: ["Damp"],
             centre: "mean",
             title: "Lower shelves were damper",
-            facts: [1, 2, 3, 4].map((k) => ({ id: `F${k}`, kind: "mean", cols: ["Damp"], where: `Shelf = ${k}`, value: avg(k), text: `${avg(k)}%`, n: 6 })),
+            facts: [1, 2, 3, 4].map((k) => ({
+              id: `F${k}`,
+              kind: "mean",
+              cols: ["Damp"],
+              where: `Shelf = ${k}`,
+              value: avg(k),
+              text: `${avg(k)}%`,
+              n: 6,
+            })),
             names: { row: "box", rows: "boxes" },
           },
           { name: "Shelf", type: "number", dp: 0, v: shelf.map((q) => q[0]) },
@@ -894,7 +916,10 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
     );
     keeps(
       "spreads count them all",
-      made({ form: "spreads", y: ["Wait"], title: "Most waits were short", names: { row: "wait" } }, num("Wait", lots.slice(0, 390), { unit: "min" })),
+      made(
+        { form: "spreads", y: ["Wait"], title: "Most waits were short", names: { row: "wait" } },
+        num("Wait", lots.slice(0, 390), { unit: "min" }),
+      ),
       "390 waits, all of them counted.",
     );
     keeps("rows that are marks themselves", joggers({ names: { row: "mark" } }), "40 marks, one dot each.");
@@ -1056,7 +1081,11 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
       is("3 must not: a note with a reason of its own", /heat of the lamp/.test(n.on), n.on);
     }
 
-    stays("a title with no doubt in it", basil("Basil grew taller under red light", "24 pots; the gap could be chance"), "24 pots; the gap could be chance.");
+    stays(
+      "a title with no doubt in it",
+      basil("Basil grew taller under red light", "24 pots; the gap could be chance"),
+      "24 pots; the gap could be chance.",
+    );
     stays("a test and its number", basil(MAYBE, "The gap could be chance on a t test, p = 0.31"), "The gap could be chance on a t test, p = 0.31.");
     stays(
       "a test and what it found, in one sentence",
@@ -1074,7 +1103,11 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
       basil(MAYBE, "Welch\u2019s t test. The gap could be chance"),
       "Welch\u2019s t test. The gap could be chance.",
     );
-    stays("a title that says it isn\u2019t clear, and not why", basil("No clear gain from red light", "The gap could be chance"), "The gap could be chance.");
+    stays(
+      "a title that says it isn\u2019t clear, and not why",
+      basil("No clear gain from red light", "The gap could be chance"),
+      "The gap could be chance.",
+    );
     stays(
       "a doubt about something else",
       basil("Basil grew taller under red light, perhaps because of the heat", "The gap could be chance"),
@@ -1083,7 +1116,14 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
     stays(
       "luck is what the title is about",
       made(
-        { form: "marks", small: "names", by: "Player", y: ["Wins"], title: "New players won by luck in 3 rounds of 10", tested: "The gap could be chance" },
+        {
+          form: "marks",
+          small: "names",
+          by: "Player",
+          y: ["Wins"],
+          title: "New players won by luck in 3 rounds of 10",
+          tested: "The gap could be chance",
+        },
         lev("Player", ["New", "Old"]),
         num("Wins", [3, 7]),
       ),
@@ -1130,7 +1170,8 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
           o.answer ?? { kind: "dots", rows: Object.entries(o.averages).map(([name, v]) => ({ name, values: [v] })), ...rest(o) },
         );
     type Got = Awaited<ReturnType<typeof graph>>;
-    const on = (d: Got) => (d.every ? SIZES.map((w) => seen(d.every!, w)).join(" || ") : ""),
+    const on = (d: Got) =>
+        d.every ? SIZES.map((w) => `${d.every!.recipe.chance ? `${d.every!.recipe.chance} | ` : ""}${seen(d.every!, w)}`).join(" || ") : "",
       about = (d: Got) => ({ form: d.every?.recipe.form, title: title(d.every), on: on(d), asks: d.questions, first: d.first, misses: d.misses });
     const drawn = (what: string, d: Got) =>
       is(`4: ${what}: every reading is drawn`, !!d.every && ["marks", "time", "cloud", "piles"].includes(d.every.recipe.form), about(d));
@@ -1146,7 +1187,16 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
       drawn(what, d);
       is(
         `4 must: ${what}: the pictures say so in view, on the phone and on the laptop`,
-        [d.every, d.plain].every((g) => !g || SIZES.every((w) => inView(g, w).split(DOUBT).length === 2)),
+        [d.every, d.plain].every(
+          (g) =>
+            !g ||
+            SIZES.every(
+              (w) =>
+                /* "p = 0.29: a gap this size could be chance", where the write-up has the number. */ inView(g, w).split(
+                  /a gap this size could be chance/i,
+                ).length === 2,
+            ),
+        ),
         about(d),
       );
       is(`4 must: ${what}: the title is the person\u2019s own`, title(d.every) === t, title(d.every));
@@ -1233,7 +1283,11 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
         strong: ["Blue"],
         title: "Cress grew tallest under blue light",
         head: "Light,Height (mm)",
-        rows: [...round(41, 12, 16).map((v) => ["White", v]), ...round(43, 12, 16).map((v) => ["Blue", v]), ...round(42, 12, 16).map((v) => ["Red", v])],
+        rows: [
+          ...round(41, 12, 16).map((v) => ["White", v]),
+          ...round(43, 12, 16).map((v) => ["Blue", v]),
+          ...round(42, 12, 16).map((v) => ["Red", v]),
+        ],
       }),
       "Cress grew tallest under blue light",
     );
@@ -1273,7 +1327,10 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
     asked("a cut-off that nothing is said to have passed", await study({ ...sheet40, more: "I set the cut-off at p < 0.05." }), mat);
     asked(
       "a test that passed on something else",
-      await study({ ...sheet40, more: "Comfort was rated higher off the mat, t(38) = 9.2, p < .001. For the jumps the test gave t(38) = 1.1, p = 0.29." }),
+      await study({
+        ...sheet40,
+        more: "Comfort was rated higher off the mat, t(38) = 9.2, p < .001. For the jumps the test gave t(38) = 1.1, p = 0.29.",
+      }),
       mat,
     );
     asked("rain that was significant", await study({ ...sheet40, more: "There was significant rain the night before." }), mat);
@@ -1296,7 +1353,13 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
     );
     silent(
       "five jumps each",
-      await study({ ...jump, strong: [], title: soft, head: "Jumper,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [own(Math.floor(i / 5)), ...r]) }),
+      await study({
+        ...jump,
+        strong: [],
+        title: soft,
+        head: "Jumper,Surface,Jump height (cm)",
+        rows: plainRows.map((r, i) => [own(Math.floor(i / 5)), ...r]),
+      }),
     );
     silent(
       "every bed had both, four pots of each",
@@ -1330,7 +1393,12 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
     );
     silent(
       "one day after another, with nothing to say which part",
-      await study({ ...stall, strong: [], head: "Date,Visits", rows: [...round(50, 15, 20, 0), ...round(53, 15, 20, 0)].map((v, i) => [date(i), v]) }),
+      await study({
+        ...stall,
+        strong: [],
+        head: "Date,Visits",
+        rows: [...round(50, 15, 20, 0), ...round(53, 15, 20, 0)].map((v, i) => [date(i), v]),
+      }),
     );
     silent(
       "the write-up tested it better than we can",
@@ -1407,11 +1475,23 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
       silent(`the line about the test says ${p}`, await study({ ...sheet40, strong: [], title: soft, tested: `40 people, ${p}` }));
     silent(
       "pupils by number, in both",
-      await study({ ...sheet40, strong: [], title: soft, head: "Pupil,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [101 + (i % 20), ...r]) }),
+      await study({
+        ...sheet40,
+        strong: [],
+        title: soft,
+        head: "Pupil,Surface,Jump height (cm)",
+        rows: plainRows.map((r, i) => [101 + (i % 20), ...r]),
+      }),
     );
     silent(
       "the same samples in both, twice over",
-      await study({ ...sheet40, strong: [], title: soft, head: "Sample,Surface,Jump height (cm)", rows: plainRows.map((r, i) => [`S${(i % 10) + 1}`, ...r]) }),
+      await study({
+        ...sheet40,
+        strong: [],
+        title: soft,
+        head: "Sample,Surface,Jump height (cm)",
+        rows: plainRows.map((r, i) => [`S${(i % 10) + 1}`, ...r]),
+      }),
     );
     asked(
       "twenty goes on each, numbered from one",
@@ -1456,11 +1536,11 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
       await study({ ...jump, strong: [], title: "Grass and the mat gave much the same jumps", head: "Surface,Jump height (cm)", rows: plainRows }),
       true,
     );
-    keeps(
-      "a title that says maybe by chance",
-      await study({ ...jump, title: "The mat lifted jumps by 3 cm, maybe by chance", head: "Surface,Jump height (cm)", rows: plainRows }),
-      false,
-    );
+    {
+      const d = await study({ ...jump, title: "The mat lifted jumps by 3 cm, maybe by chance", head: "Surface,Jump height (cm)", rows: plainRows });
+      keeps("a title that says maybe by chance: the line under it does, once", d, true);
+      is("4 must not: a title that says maybe by chance: and the title no longer", title(d.every) === "The mat lifted jumps by 3 cm", title(d.every));
+    }
     keeps(
       "a gap well outside the scatter",
       await study({
@@ -1503,14 +1583,22 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
       });
       drawn("the write-up has the doubt itself", d);
       is(
-        "4 must not: the write-up has the doubt itself: the title is given it, and nobody is asked twice",
-        title(d.every) === "The mat lifted jumps by 3 cm, maybe by chance" && !d.questions.some((q) => /^Your numbers/.test(q)) && !on(d).includes(DOUBT),
+        "4 must not: the write-up has the doubt itself: the line under the title says it once, and nobody is asked twice",
+        title(d.every) === "The mat lifted jumps by 3 cm" &&
+          !d.questions.some((q) => /^Your numbers/.test(q)) &&
+          SIZES.every((w) => inView(d.every!, w).split(DOUBT).length === 2),
         about(d),
       );
     }
     {
       const t = "The rubber mat lifted the average jump of all forty people by 3 cm",
-        d = await study({ ...jump, title: t, tested: "40 people, 20 on each; the gap could be chance", head: "Surface,Jump height (cm)", rows: plainRows });
+        d = await study({
+          ...jump,
+          title: t,
+          tested: "40 people, 20 on each; the gap could be chance",
+          head: "Surface,Jump height (cm)",
+          rows: plainRows,
+        });
       drawn("the write-up\u2019s doubt has no room in the title", d);
       is(
         "4 must not: the write-up\u2019s doubt has no room in the title: one question, about the write-up\u2019s own",
@@ -1766,7 +1854,13 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
             doc(o, `| Weight (g) | ${o.measure} |\n|---|---|\n${steps.map((s, i) => `| ${s} | ${mean(tries[i]!)} |`).join("\n")}`),
             file("stretch.csv", `Weight (g),Stretch (mm)\n${steps.flatMap((s, i) => tries[i]!.map((x) => `${s},${x}`)).join("\n")}\n`),
           ],
-          { kind: "lines", across: steps.map(String), acrossName: "Weight (g)", rows: [{ name: "Stretch", values: tries.map((l) => mean(l)) }], ...rest(o) },
+          {
+            kind: "lines",
+            across: steps.map(String),
+            acrossName: "Weight (g)",
+            rows: [{ name: "Stretch", values: tries.map((l) => mean(l)) }],
+            ...rest(o),
+          },
         ),
       );
     }
@@ -1840,7 +1934,11 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
       ],
       [
         "must: the same, told in sentences",
-        { ...typed, names: ["Number of misprints", "Words checked"], say: (n, a, b) => `The ${n} shift made ${a} misprints in the ${b} words I checked.` },
+        {
+          ...typed,
+          names: ["Number of misprints", "Words checked"],
+          say: (n, a, b) => `The ${n} shift made ${a} misprints in the ${b} words I checked.`,
+        },
         "Misprints, % of words checked",
       ],
       [
@@ -1862,7 +1960,13 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
       ],
       [
         "must: a total of the broken ones",
-        { ...typed, title: "The night shift broke the most eggs", measure: "Eggs broken", names: ["Total broken", "Eggs"], heads: ["Total broken", "Eggs"] },
+        {
+          ...typed,
+          title: "The night shift broke the most eggs",
+          measure: "Eggs broken",
+          names: ["Total broken", "Eggs"],
+          heads: ["Total broken", "Eggs"],
+        },
         "Total broken, % of eggs",
       ],
       [
@@ -1891,7 +1995,13 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
       ],
       [
         "must: cases of a fault, out of the tests",
-        { ...typed, title: "The fault showed most often at night", measure: "Cases of the fault", names: ["Cases", "Tests"], heads: ["Cases", "Tests"] },
+        {
+          ...typed,
+          title: "The fault showed most often at night",
+          measure: "Cases of the fault",
+          names: ["Cases", "Tests"],
+          heads: ["Cases", "Tests"],
+        },
         "Cases, % of tests",
       ],
       // A word that would do for either name tells nothing, and "12 of the 310 words were misprints" says of the 12 what follows the 310.
@@ -1991,7 +2101,11 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
         { ...lids, names: ["Number of lids", "Shut"], heads: ["Closed", "Tried"] },
         "Shut, % of lids",
       ],
-      ["must not: the total, over the shut ones", { ...lids, names: ["Total", "Shut"], heads: ["Closed lids", "Lids tried"] }, "Shut, % of the total"],
+      [
+        "must not: the total, over the shut ones",
+        { ...lids, names: ["Total", "Shut"], heads: ["Closed lids", "Lids tried"] },
+        "Shut, % of the total",
+      ],
       [
         "must not: everyone, over the ones who came back",
         {
@@ -2015,7 +2129,11 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
         "Seeds that sprouted",
       ],
       // "All lids" beside "Closed lids": the name that says it is all of them is the whole.
-      ["must not: all the lids, over the closed lids", { ...lids, names: ["All lids", "Closed lids"], heads: ["Shut", "Tried"] }, "Closed lids, % of all lids"],
+      [
+        "must not: all the lids, over the closed lids",
+        { ...lids, names: ["All lids", "Closed lids"], heads: ["Shut", "Tried"] },
+        "Closed lids, % of all lids",
+      ],
       ["must not: all the lids, over the lids", { ...lids, names: ["All lids", "Lids"], heads: ["Shut", "Tried"] }, "Share of all lids"],
       [
         "must not: every visit, over the paid ones",
@@ -2124,13 +2242,16 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
     const day = (i: number) => new Date(Date.UTC(2021, 0, 4) + i * 864e5).toISOString().slice(0, 10),
       odd = (i: number) => (Math.imul(i * 2654435761, 1597334677) >>> 16) / 65536;
     const project = async (row: string, csv: string[], view: object, says: string) => {
-      const d = await graph([file("report.md", `# What I found\n\nI wrote down every ${row} myself.\n\n${says}.\n`), file("log.csv", csv.join("\n"))], {
-        title: says,
-        rowIs: row,
-        rowsAre: `${row}s`,
-        rows: [],
-        file: { ...none, table: "T1", ...view },
-      });
+      const d = await graph(
+        [file("report.md", `# What I found\n\nI wrote down every ${row} myself.\n\n${says}.\n`), file("log.csv", csv.join("\n"))],
+        {
+          title: says,
+          rowIs: row,
+          rowsAre: `${row}s`,
+          rows: [],
+          file: { ...none, table: "T1", ...view },
+        },
+      );
       if (!d.every) throw new Error(`no graph of ${csv.length} rows: ${JSON.stringify(d.misses).slice(0, 400)}`);
       return d.every;
     };
@@ -2140,7 +2261,10 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
         "day",
         [
           "date,visitors",
-          ...Array.from({ length: n }, (_, i) => `${day(i)},${i === Math.floor(n * 0.6) ? 1204 : Math.round(240 + 90 * odd(i + 1) + (i % 7 > 4 ? 180 : 0))}`),
+          ...Array.from(
+            { length: n },
+            (_, i) => `${day(i)},${i === Math.floor(n * 0.6) ? 1204 : Math.round(240 + 90 * odd(i + 1) + (i % 7 > 4 ? 180 : 0))}`,
+          ),
         ],
         { form: "calendar", x: "date", y: ["visitors"] },
         "The busiest day brought 1,204 visitors",
@@ -2167,10 +2291,11 @@ test("a worked-out number stands on the picture, a doubt is said once, and marks
         what = `6 must: ${count(n)} ${row}, and ${count(most)} of them drawn`;
       is(`${what}: no mark is promised for each`, !/\beach\b/.test(`${p.over} ${p.under}`) && p.over === `${count(n)} ${row}.`, [p.over, p.under]);
       is(`${what}: how many are drawn is said in view`, p.under.includes(`Showing ${count(most)} of ${count(n)}, chosen evenly.`), p.under);
-      is(`${what}: a screen reader hears no more than that`, !/\beach\b/.test(p.told) && !/\beach\b/.test(speak(g)) && p.told.includes(`${count(n)} ${row}.`), [
-        p.told,
-        speak(g),
-      ]);
+      is(
+        `${what}: a screen reader hears no more than that`,
+        !/\beach\b/.test(p.told) && !/\beach\b/.test(speak(g)) && p.told.includes(`${count(n)} ${row}.`),
+        [p.told, speak(g)],
+      );
       both(
         `${what}: as many are drawn as it says`,
         (w) => marks1(g, w) === most,

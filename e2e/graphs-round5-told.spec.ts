@@ -220,8 +220,15 @@ test("what is left out is told", async () => {
       ),
       g = d.every ?? d.plain;
     is(
-      `${gap ? "nine words apart" : "no gap"}: "${title}" ${stands ? "stands" : "doesn't stand, and the person is asked"}`,
-      stands ? words(g) === title : words(g) !== title && d.questions.length === 1,
+      `${gap ? "nine words apart" : "no gap"}: "${title}" ${stands ? "stands" : "doesn't stand, and what the readings do say is said, or the person is asked"}`,
+      stands
+        ? words(g) === title
+        : words(g) !== title &&
+            (d.questions.length === 1 ||
+              (!d.questions.length &&
+                (gap ? /^Recall averaged 19 for aisle and 28 for window$/ : /^No clear difference in recall, 19 for aisle and 19 for window$/).test(
+                  words(g),
+                ))),
       `${words(g)} | ${d.questions.join()}`,
     );
   }
@@ -242,7 +249,15 @@ test("what is left out is told", async () => {
         ["Cafe", ...l],
         ["Stall", 120, 118, 110, 90],
       ];
-    const kept = async (title: string, rows: (string | number)[][], across: string[], acrossName: string, measure: string, rowIs: string, limit = "") => {
+    const kept = async (
+      title: string,
+      rows: (string | number)[][],
+      across: string[],
+      acrossName: string,
+      measure: string,
+      rowIs: string,
+      limit = "",
+    ) => {
       const md = `# Notes\n\nI kept a record${limit ? `, with a limit of ${limit} g` : ""}.\n\n| ${rowIs} | ${across.join(" | ")} |\n|---|${across.map(() => "---|").join("")}\n${rows.map((l) => `| ${l.join(" | ")} |`).join("\n")}\n`,
         d = await go([T("report.md", md)], {
           kind: "lines",
@@ -308,12 +323,36 @@ test("what is left out is told", async () => {
       cases.push([true, t, lid(2, 4, 6, 7), D, "Day", "Water lost, g", "jar", "8"]);
     cases.push(
       [false, "The open jar stayed under the limit until day 4", lid(2, 4, 6, 7), D, "Day", "Water lost, g", "jar", "8"],
-      [false, "The open jar lost more than the lidded jar every day, but the lidded jar held its lid", jars(3, 9, 11, 21), D, "Day", "Water lost, g", "jar"],
+      [
+        false,
+        "The open jar lost more than the lidded jar every day, but the lidded jar held its lid",
+        jars(3, 9, 11, 21),
+        D,
+        "Day",
+        "Water lost, g",
+        "jar",
+      ],
     );
     // What the scale isn't in can't be told from here.
     cases.push(
-      [true, "The cafe took more than the stall every day", cafe(310, 340, 325, 100), ["2021", "2022", "2023", "2024"], "", "Takings, \u00a3", "place"],
-      [false, "The cafe took more than the stall every year", cafe(310, 340, 325, 80), ["2021", "2022", "2023", "2024"], "", "Takings, \u00a3", "place"],
+      [
+        true,
+        "The cafe took more than the stall every day",
+        cafe(310, 340, 325, 100),
+        ["2021", "2022", "2023", "2024"],
+        "",
+        "Takings, \u00a3",
+        "place",
+      ],
+      [
+        false,
+        "The cafe took more than the stall every year",
+        cafe(310, 340, 325, 80),
+        ["2021", "2022", "2023", "2024"],
+        "",
+        "Takings, \u00a3",
+        "place",
+      ],
     );
     for (const [want, title, rows, across, name, measure, rowIs, limit] of cases)
       is(

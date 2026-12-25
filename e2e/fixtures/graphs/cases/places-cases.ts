@@ -27,7 +27,9 @@ const england = set("england")
   .map((p) => [
     codeOf(p),
     p.name.replace(/^(Bristol)$/, "Bristol, City of").replace("Kingston upon Hull", "Kingston upon Hull, City of"),
-    one(79.6 + (({ "North East": -2, "North West": -1.6, "South East": 1.2, "South West": 1, London: 0.6 } as any)[p.part!] ?? 0) + (r() - 0.5) * 2.6),
+    one(
+      79.6 + (({ "North East": -2, "North West": -1.6, "South East": 1.2, "South West": 1, London: 0.6 } as any)[p.part!] ?? 0) + (r() - 0.5) * 2.6,
+    ),
   ]);
 const states = set("states")
   .places.filter((p) => p.id !== "DC")
@@ -75,7 +77,10 @@ const river = {
       properties: { name: "River Aske" },
       geometry: {
         type: "LineString",
-        coordinates: Array.from({ length: 160 }, (_, i) => [-1.98 + i * 0.0016, 54.36 + 0.022 * Math.sin(i / 17) + 0.008 * Math.sin(i / 5) - i * 0.0002]),
+        coordinates: Array.from({ length: 160 }, (_, i) => [
+          -1.98 + i * 0.0016,
+          54.36 + 0.022 * Math.sin(i / 17) + 0.008 * Math.sin(i / 5) - i * 0.0002,
+        ]),
       },
     },
   ],
@@ -218,7 +223,12 @@ export const cases: Case[] = [
         json("river.geojson", river),
         file("report.md", "# Nests\n\nI walked the valley and marked every nest. Sand martins nested along the river and lapwings in the fields."),
       ]),
-    told: { title: "Sand martins nest along the river, and lapwings spread over the fields", strong: ["Sand martin"], rowIs: "nest", rowsAre: "nests" },
+    told: {
+      title: "Sand martins nest along the river, and lapwings spread over the fields",
+      strong: ["Sand martin"],
+      rowIs: "nest",
+      rowsAre: "nests",
+    },
     which: 0,
     keep: { spare: ["edit"], edit: { part: "x", row: 0, to: 1 } },
   },
@@ -279,7 +289,12 @@ export const cases: Case[] = [
   },
   {
     id: "states",
-    m: sheet("wood.csv", "", [["State", "Homes heated by wood (%)"], ...states], "# Wood\n\nMore homes in Vermont burn wood for heat than anywhere else."),
+    m: sheet(
+      "wood.csv",
+      "",
+      [["State", "Homes heated by wood (%)"], ...states],
+      "# Wood\n\nMore homes in Vermont burn wood for heat than anywhere else.",
+    ),
     told: { title: "Vermont heats more homes with wood than any other state", strong: ["Vermont"] },
   },
   {
@@ -331,7 +346,12 @@ export const cases: Case[] = [
   },
   {
     id: "complaints",
-    m: sheet("log.csv", "", [["Ref", "Date", "Borough", "Type"], ...calls], "# Complaints\n\nEvery complaint, by borough. Barking and Dagenham had the most."),
+    m: sheet(
+      "log.csv",
+      "",
+      [["Ref", "Date", "Borough", "Type"], ...calls],
+      "# Complaints\n\nEvery complaint, by borough. Barking and Dagenham had the most.",
+    ),
     told: {
       title: `Three boroughs made ${Math.round(
         (Object.values(calls.reduce((n: Record<string, number>, c) => ({ ...n, [c[2]!]: (n[c[2]!] ?? 0) + 1 }), {}))
@@ -348,7 +368,12 @@ export const cases: Case[] = [
   },
   {
     id: "ni",
-    m: sheet("solar.csv", "", [["Council", "Year", "Homes with solar panels per 1,000"], ...ni], "# Solar\n\nDerry City and Strabane had the most in 2023."),
+    m: sheet(
+      "solar.csv",
+      "",
+      [["Council", "Year", "Homes with solar panels per 1,000"], ...ni],
+      "# Solar\n\nDerry City and Strabane had the most in 2023.",
+    ),
     told: { title: "Derry and Strabane put up solar panels fastest", strong: ["Derry City and Strabane"] },
   },
   {

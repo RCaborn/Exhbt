@@ -164,7 +164,8 @@ export function tableOf(cols: Column[], n: number, file: string, problems: strin
     some = own.slice(0, READ_LIMITS.columns),
     rows: string[][] = [],
     most = Math.min(n, READ_LIMITS.rows, Math.floor(READ_LIMITS.cells / Math.max(1, some.length)));
-  if (own.length > some.length) problems.push(`${file} has ${own.length.toLocaleString("en-GB")} columns. The first ${READ_LIMITS.columns} were read.`);
+  if (own.length > some.length)
+    problems.push(`${file} has ${own.length.toLocaleString("en-GB")} columns. The first ${READ_LIMITS.columns} were read.`);
   for (let i = 0; i < most; i++) rows.push(some.map((c) => c.at(i)));
   const head = heads(some);
   return {
@@ -214,7 +215,9 @@ export function worded(labels: Map<number, string> | undefined, values: Iterable
 export function endsSaid(name: string, labels: Map<number, string> | undefined, notes: string[]): void {
   const q = [...(labels ?? [])].sort((a, b) => a[0] - b[0]);
   if (q.length < 2 || q.length > 4 || notes.length > 5) return;
-  notes.push(`"${squash(name).slice(0, 60)}" runs from ${q[0]![0]} ("${q[0]![1].slice(0, 40)}") to ${q.at(-1)![0]} ("${q.at(-1)![1].slice(0, 40)}").`);
+  notes.push(
+    `"${squash(name).slice(0, 60)}" runs from ${q[0]![0]} ("${q[0]![1].slice(0, 40)}") to ${q.at(-1)![0]} ("${q.at(-1)![1].slice(0, 40)}").`,
+  );
 }
 /** A file may hold a whole term's tables. The engine draws from a few, so the largest are read and the rest are said to be there. */
 export function largest(tables: Found[], file: string, problems: string[], most = 6): Found[] {

@@ -37,6 +37,8 @@ export interface Form {
   draw(s: Scene, g: Graph): void;
   /** Draws a tile: the finding's shape in `s.w` by `s.tall`, which is all the room there is. `s.words` is false on most, and then nothing is written whatever you call. */
   tile(s: Scene, g: Graph): void;
+  /** The names under a tile that has room for words, at most two, where the dark marks' own (draw/caption.ts) would say too little: "Inner 13.7", "Outer 4.8". */
+  key?(g: Graph): { shade?: "strong" | "soft" | "quiet"; name: string; text?: string }[];
   /** The line under the title: what one mark is and what its place or its length means. `short` is for a page with no words to spare: at most ten or so. */
   count(g: Graph, short: boolean): string;
   /** What a screen reader hears after the title: the finding's own numbers and the rest, in a sentence or two. */
@@ -55,7 +57,9 @@ export interface Form {
 export type Offer = {
   /** "O1", given by the engine when the offers are listed. Left out by a form. */
   id?: string;
-  form: MoreForm;
+  form: MoreForm | "time" | "cloud" | "marks" | "spreads";
+  /** One of the plain views of a file, over a column code worked out (worked.ts). No module of forms/ draws it. */
+  view?: { form: string; x: string; y: string[]; by: string };
   table: string;
   /** The part each column plays, by the table's own column names: { name: "Factor", est: "Odds ratio", low: "95% CI lower" }. */
   parts: Record<string, string>;
@@ -92,6 +96,8 @@ export type Vouched = {
   unit?: string;
   /** What it is, in words, with the names of its row and group: "times the odds, in a society". `bind` chooses by these where two numbers agree. */
   says: string;
+  /** What a person is shown for it: "Food sales, what it took away". `namedFacts` in ./names.ts fills it for every form, so a form gives one only where that file's line wouldn't do. */
+  name?: string;
   /** Out of how many, for a count: "3 of 5" ties both. */
   of?: number;
   /** The key of the number it is out of, where an edit can change that too: the 86 in "61 of the 86". */

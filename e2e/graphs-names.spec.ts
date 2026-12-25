@@ -74,10 +74,11 @@ test("what a graph's scales, keys and marks are called, and the numbers a table 
     };
     const d = await draw({ "report.md": report }, a),
       g = shown(d);
-    is("odds ratios get their line at 1, though nobody asked for it", g?.recipe.guide?.kind === "level" && /no difference/i.test(g.recipe.guide.name ?? ""), [
-      g?.recipe.guide,
-      d.misses,
-    ]);
+    is(
+      "odds ratios get their line at 1, though nobody asked for it",
+      g?.recipe.guide?.kind === "level" && /no difference/i.test(g.recipe.guide.name ?? ""),
+      [g?.recipe.guide, d.misses],
+    );
     is("and it is named on the picture", /No difference/.test(d.text), d.text);
     const e = await draw({ "report.md": report }, { ...a, limit: { value: "1", name: "Same odds either way", on: "values" } });
     is("the answer's own line at 1 stands without the write-up", shown(e)?.recipe.guide?.kind === "level", e.misses);
@@ -230,17 +231,20 @@ test("what a graph's scales, keys and marks are called, and the numbers a table 
         file: view(h.split(",")),
       };
     const d = await draw({ "report.md": report, "tests.csv": csv(h) }, a);
-    is("the answer's words name both scales", /Grip strength/.test(d.text) && /Start time/.test(d.text) && !/hgs|ssq/i.test(d.text), [d.text, d.misses]);
+    is("the answer's words name both scales", /Grip strength/.test(d.text) && /Start time/.test(d.text) && !/hgs|ssq/i.test(d.text), [
+      d.text,
+      d.misses,
+    ]);
     is("the start he was taken out for isn't drawn", !!shown(d)?.data && !shown(d)!.data!.cols.some((c) => c.v?.includes(642)), shown(d)?.data?.rows);
     const u = await draw({ "report.md": report, "tests.csv": csv(h) }, { ...a, across: ["Start time, s", "Grip strength, kg"] }),
       g = shown(u);
     is("given the wrong way round, their units put them right", g?.recipe.names[g.recipe.x ?? ""] === "Grip strength", g?.recipe.names);
     const n = await draw({ "report.md": report, "tests.csv": csv(h) }, { ...a, across: [], measure: "" });
-    is("with no words for them nothing is drawn, and the person is asked", n.show === "none" && /What does .hgs_max_kg. measure/.test(n.questions[0] ?? ""), [
-      n.show,
-      n.questions,
-      n.text,
-    ]);
+    is(
+      "with no words for them nothing is drawn, and the person is asked",
+      n.show === "none" && /What does .hgs_max_kg. measure/.test(n.questions[0] ?? ""),
+      [n.show, n.questions, n.text],
+    );
     const w = await draw(
       { "report.md": report, "tests.csv": csv("rower,Grip strength (kg),Start time (s)") },
       { ...a, across: ["Squeeze, kg", "Go, s"], file: view(["rower", "Grip strength (kg)", "Start time (s)"]) },
@@ -285,8 +289,12 @@ test("what a graph's scales, keys and marks are called, and the numbers a table 
   ] as const)
     is(
       `${h} ${asks ? "needs a word" : "is plain enough"}`,
-      !!unnamed({ cols: [{ name: h, num: new Float64Array(3), type: "number" }] } as never, [h], { [h]: n }, "None of these words is in the write-up.") ===
-        asks,
+      !!unnamed(
+        { cols: [{ name: h, num: new Float64Array(3), type: "number" }] } as never,
+        [h],
+        { [h]: n },
+        "None of these words is in the write-up.",
+      ) === asks,
     );
 
   /* ---- M5: two measures in two units stand one over the other ---- */

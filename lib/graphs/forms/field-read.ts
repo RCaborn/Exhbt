@@ -182,7 +182,9 @@ export function square(cells: readonly string[][], m: Material, comma = false, c
       const s = raw ? sideOf(raw) : { name: "" };
       return {
         ...s,
-        name: s.name || (st.stem ? plainName(st.stem) : st.kind === "month" ? "Month" : st.kind === "date" ? "Date" : st.kind === "clock" ? "Time of day" : ""),
+        name:
+          s.name ||
+          (st.stem ? plainName(st.stem) : st.kind === "month" ? "Month" : st.kind === "date" ? "Date" : st.kind === "clock" ? "Time of day" : ""),
         ...(st.unit ? { unit: st.unit } : {}),
         dp: st.dp,
         kind: st.kind,
@@ -204,7 +206,9 @@ export function square(cells: readonly string[][], m: Material, comma = false, c
         [3, 4],
         [2, 3],
       ].some(([a, b]) => side.v.length === a && top.v.length === b);
-    const lines = [caption.replace(/^(?:table|figure)\s*\d+[.:]?\s*/i, ""), ...over].filter((o) => o && ![...o.matchAll(SIDES)].length && o !== overTop),
+    const lines = [caption.replace(/^(?:table|figure)\s*\d+[.:]?\s*/i, ""), ...over].filter(
+        (o) => o && ![...o.matchAll(SIDES)].length && o !== overTop,
+      ),
       named = valueName(lines, m),
       dp = Math.min(4, Math.max(0, ...all.map((q) => q?.dp ?? 0))),
       unit = named.unit ?? all.find((q) => q?.unit)?.unit;
@@ -280,7 +284,12 @@ const numbersOf = (t: Table): Col[] => t.cols.filter((c) => !c.made && !!c.num &
 const sideFrom = (t: Table, c: Col): Side => {
   const s = sideOf(c.name),
     month = c.levels && !c.num;
-  return { ...s, ...(c.unit ? { unit: c.unit } : {}), dp: c.dp, kind: c.type === "date" ? (c.grain === "time" ? "clock" : "date") : month ? "month" : "n" };
+  return {
+    ...s,
+    ...(c.unit ? { unit: c.unit } : {}),
+    dp: c.dp,
+    kind: c.type === "date" ? (c.grain === "time" ? "clock" : "date") : month ? "month" : "n",
+  };
 };
 const valued = (c: Col): Found["v"] => ({ name: squash(plainName(headingUnit(c.name).short)), ...(c.unit ? { unit: c.unit } : {}), dp: c.dp });
 /** "u_cm_s" is in cm/s, which a heading of underscores can't say. */
@@ -294,7 +303,10 @@ const changes = (cs: readonly Col[], x: Col): Col | undefined => {
   const n = (c: Col) => squash(headingUnit(c.name).short).toLowerCase().replace(/[_-]/g, " "),
     k = n(x).replace(/[^a-z\d ]/g, "");
   return k.length > 1
-    ? cs.find((c) => c !== x && new RegExp(`^(?:d ?${k} ?/? ?dt|(?:change|rate of change|growth) (?:in|of) (?:the )?${k}|${k} (?:change|rate))$`).test(n(c)))
+    ? cs.find(
+        (c) =>
+          c !== x && new RegExp(`^(?:d ?${k} ?/? ?dt|(?:change|rate of change|growth) (?:in|of) (?:the )?${k}|${k} (?:change|rate))$`).test(n(c)),
+      )
     : undefined;
 };
 /** The column that says how far each arrow goes along `x`, and the one along `y`: "u" and "v", "vx" and "vy", "dx/dt" and "dy/dt". */
@@ -351,7 +363,15 @@ export function listed(t: Table, m: Material): Found[] {
       parts: { x: x.name, y: y.name, ...(v ? { v: v.name } : {}), ...(uv ? { u: uv[0].name, w: uv[1].name } : {}) },
       cells: rows.flatMap((i): Found["cells"] =>
         has(x, i) && has(y, i) && (!uv || (has(uv[0], i) && has(uv[1], i)))
-          ? [[x.num![i]!, y.num![i]!, uv ? Math.hypot(uv[0].num![i]!, uv[1].num![i]!) : has(v!, i) ? v!.num![i]! : null, uv?.[0].num![i], uv?.[1].num![i]]]
+          ? [
+              [
+                x.num![i]!,
+                y.num![i]!,
+                uv ? Math.hypot(uv[0].num![i]!, uv[1].num![i]!) : has(v!, i) ? v!.num![i]! : null,
+                uv?.[0].num![i],
+                uv?.[1].num![i],
+              ],
+            ]
           : [],
       ),
     });
@@ -502,7 +522,9 @@ export function limitOf(f: Pick<Found, "v" | "x" | "y" | "cells">, lo: number, h
         .map((w) => ({
           w,
           s: s.text,
-          k: (LIMIT.test(s.text) ? 2 : 0) + (CROSS.test(s.text.slice(0, w.at)) || /^\s?(?:\S+ )?is (?:the|a|what|too)/.test(s.text.slice(w.end)) ? 1 : 0),
+          k:
+            (LIMIT.test(s.text) ? 2 : 0) +
+            (CROSS.test(s.text.slice(0, w.at)) || /^\s?(?:\S+ )?is (?:the|a|what|too)/.test(s.text.slice(w.end)) ? 1 : 0),
         })),
     ),
     tally = (v: number) => all.filter((q) => q.w.v === v).reduce((n, q) => n + q.k, 0);

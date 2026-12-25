@@ -15,7 +15,9 @@ import { unitWords } from "./units";
  * Anything that doesn't repeat evenly is left as prose: a wrong table is worse than none.
  */
 export const isNumberish = (s: string) =>
-  (/^[~<>≈]?\s*[-+−–]?\s*[£$€]?\s*[-+−–]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\s*(%|°C?|[a-zA-Zµ/²³]{1,5})?(\s*\([^)]*\))?\s?[*\u2020\u2021]*$/.test(s.trim()) &&
+  (/^[~<>≈]?\s*[-+−–]?\s*[£$€]?\s*[-+−–]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\s*(%|°C?|[a-zA-Zµ/²³]{1,5})?(\s*\([^)]*\))?\s?[*\u2020\u2021]*$/.test(
+    s.trim(),
+  ) &&
     /\d/.test(s.replace(/\([^)]*\)/g, ""))) ||
   inBrackets(s) ||
   oddly(s);
@@ -112,7 +114,12 @@ function under(line: string, full: string[], k: number): string[] | null {
 }
 /** A line of data: a name and then nothing but numbers. */
 const isData = (c: string[]) =>
-  c.length > 1 && !!c[0] && !isNumberish(c[0]) && /[a-z]/i.test(c[0]) && c.slice(1).every((v) => isNumberish(v) || isLost(v)) && c.slice(1).some(isNumberish);
+  c.length > 1 &&
+  !!c[0] &&
+  !isNumberish(c[0]) &&
+  /[a-z]/i.test(c[0]) &&
+  c.slice(1).every((v) => isNumberish(v) || isLost(v)) &&
+  c.slice(1).some(isNumberish);
 /** The heading of a table whose first line is already a row: a line just above with one name fewer, over the number columns. */
 function shortHead(lines: string[], i: number, k: number, cut: (l: string) => string[], used: Set<number>): { at: number; head: string[] } | null {
   for (let n = i - 1; n >= Math.max(0, i - 3); n--) {
@@ -139,9 +146,12 @@ function shortHead(lines: string[], i: number, k: number, cut: (l: string) => st
 
 function spaced(lines: string[], used: Set<number>, add: Add) {
   const cut = (l: string) =>
-    (l.includes("|") && l.split("|").length > 2 ? l.replace(/^\s*\||\|\s*$/g, "").split("|") : l.includes("\t") ? l.split("\t") : l.trim().split(/\s{2,}/)).map(
-      (c) => c.trim(),
-    );
+    (l.includes("|") && l.split("|").length > 2
+      ? l.replace(/^\s*\||\|\s*$/g, "").split("|")
+      : l.includes("\t")
+        ? l.split("\t")
+        : l.trim().split(/\s{2,}/)
+    ).map((c) => c.trim());
   for (let i = 0; i < lines.length; i++) {
     const k = cut(lines[i]!).length;
     if (k < 2 || !lines[i]!.trim()) continue;
@@ -242,7 +252,8 @@ function spaced(lines: string[], used: Set<number>, add: Add) {
     i = j - 1;
   }
 }
-const same = (a: string[], b: string[]) => a.filter((c, i) => c.toLowerCase().replace(/\s*\(.*\)$/, "") === (b[i] ?? "").toLowerCase()).length >= a.length - 1;
+const same = (a: string[], b: string[]) =>
+  a.filter((c, i) => c.toLowerCase().replace(/\s*\(.*\)$/, "") === (b[i] ?? "").toLowerCase()).length >= a.length - 1;
 
 function counts(lines: string[], used: Set<number>, add: Add) {
   for (let i = 0; i < lines.length; i++) {
@@ -346,7 +357,8 @@ function fold(cells: string[], whole1 = false): { head: string[]; rows: string[]
   // Paragraphs with nothing over them are a list of contents or a title page as often as a table, so those need their headings.
   for (let k = 2; k <= 8; k++)
     for (const off of whole1 ? [k, k - 1] : [k, k - 1, 0]) {
-      const head = off === k ? cells.slice(0, k) : off ? ["", ...cells.slice(0, k - 1)] : Array.from({ length: k }, (_, i) => (i ? `Column ${i + 1}` : ""));
+      const head =
+        off === k ? cells.slice(0, k) : off ? ["", ...cells.slice(0, k - 1)] : Array.from({ length: k }, (_, i) => (i ? `Column ${i + 1}` : ""));
       if (off && head.some((c) => c && isNumberish(c) && !/[a-z]{3}/i.test(c))) continue;
       const rest = cells.slice(off),
         whole = Math.floor(rest.length / k),
@@ -512,7 +524,8 @@ function named(lines: string[], used: Set<number>, add: Add) {
       words = over.trim().split(/\s+/),
       caps = over.trim().split(/\s+(?=[A-Z])/),
       cut = over.includes("/") ? over.split(/\s*\/\s*/) : words;
-    const parts = [cut, words].find((q) => q.length === k + 1) ?? (caps.length === k + 1 && over.length <= 90 && !/[.:;,!?]\s*$/.test(over) ? caps : cut);
+    const parts =
+      [cut, words].find((q) => q.length === k + 1) ?? (caps.length === k + 1 && over.length <= 90 && !/[.:;,!?]\s*$/.test(over) ? caps : cut);
     const brief =
         parts.length === k &&
         !CAPTION.test(over) &&
@@ -640,6 +653,11 @@ function together(lines: string[], used: Set<number>, add: Add, rest: (i: number
       used.delete(i);
       rest(i, left);
     }
-    add(named ? ["", ...names] : names, rows, i, caption && squash(caption.slice(0, caption.length - names[0]!.replace(/\s*\([^()]*\)$/, "").length)));
+    add(
+      named ? ["", ...names] : names,
+      rows,
+      i,
+      caption && squash(caption.slice(0, caption.length - names[0]!.replace(/\s*\([^()]*\)$/, "").length)),
+    );
   }
 }

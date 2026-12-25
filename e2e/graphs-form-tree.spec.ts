@@ -164,12 +164,11 @@ test("the tree form: what it is offered for, what it draws and says, and what it
       return [`Bird ${i + 1}`, k, fam[k]!];
     }),
     song = birds.filter((b) => b[2] === "Songbirds").length;
-  const g6 = drawn("tree", await material("birds.csv", [["Species", "Family", "Order"], ...birds], "# Birds on the estuary\n\nEvery kind I saw in a year."), {
-    title: `${song} of the 48 kinds were songbirds`,
-    strong: ["Songbirds"],
-    rowIs: "species",
-    rowsAre: "species",
-  });
+  const g6 = drawn(
+    "tree",
+    await material("birds.csv", [["Species", "Family", "Order"], ...birds], "# Birds on the estuary\n\nEvery kind I saw in a year."),
+    { title: `${song} of the 48 kinds were songbirds`, strong: ["Songbirds"], rowIs: "species", rowsAre: "species" },
+  );
   keep("birds", g6, { spare: ["edit"] });
   is("birds: the branch is the title's", g6?.recipe.facts.some((x) => x.key === "under:Songbirds") === true, JSON.stringify(g6?.recipe.facts));
 

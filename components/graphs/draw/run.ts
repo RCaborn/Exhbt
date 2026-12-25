@@ -4,8 +4,8 @@ import { keyed, noteLine, turned } from "./kit";
 import { levels, mainStep } from "./levels";
 import { moment } from "./parts";
 import { dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, startsAt } from "./scale";
-import { LEAD, type Graph, type Note, type Scene, type Shade } from "./scene";
-import { cell, date, dateShow, day, month, number, unit, wrap } from "./text";
+import { DOT, LEAD, type Graph, type Note, type Scene, type Shade } from "./scene";
+import { cell, date, dateShow, day, howOf, month, number, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const path = (p: [number, number][]) => (p.length ? `M${p.map(([a, b]) => `${r1(a)} ${r1(b)}`).join("L")}` : "");
@@ -26,11 +26,18 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   rows.sort((a, b) => X[a]! - X[b]!);
   const xs = rows.map((i) => X[i]!),
     show = xc.type === "date" ? dateShow(xc.v!) : null,
-    windowed = !!(open ?? r.window) && rows.length >= 400 && s.words;
+    windowed =
+      !!(open ?? r.window) && rows.length >= 400 && s.words && !((s.tall && s.tall < 340) /* a strip and an open window under it need two heights */);
   const facts = (r.steps ?? []).map((id) => g.fact(id)).filter((f) => !!f),
     picked = g.picked(),
     L = g.leads(),
-    group = by ? (L && L.length < 2 ? (L[0] ?? null) : L ? by.levels!.length - 1 : (g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1)) : null;
+    group = by
+      ? L && L.length < 2
+        ? (L[0] ?? (rows.length > new Set(xs).size * 3 ? by.levels!.length - 1 : null))
+        : L
+          ? by.levels!.length - 1
+          : (g.group(g.fact(r.mark)?.where) ?? by.levels!.length - 1)
+      : null;
   const all = rows.flatMap((i) => Y.map((v) => v[i]!));
   let lo = Math.min(...all),
     hi = Math.max(...all);
@@ -45,6 +52,8 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   } else [lo, hi] = nice(lo > 0 && lo < hi * 0.35 && !r.flip ? 0 : lo, hi, 5);
   const yt = log ? logTicks(lo, hi, 5) : ticks(lo, hi, 5),
     left = leftRoom(s, yt),
+    mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean" || f.kind === "diff") ? "mean" : "median")) === "mean" ? mean : median,
+    told = by && s.words ? by.levels!.slice(0, 2).map((_, k) => fromTo(rows, X, Y[0]!, by.v!, k, mid, yc.dp ?? 0, yc.unit)) : [],
     own = !by && ys.length > 1 && facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])) && s.words,
     ownW = own
       ? Math.max(
@@ -55,7 +64,11 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
         ) + 12
       : 0,
     tags = by && s.words ? by.levels!.slice(0, 2).map((n) => wrap(g.called(n), s.phone ? 92 : 140, s.tag, "b", s.m)) : [],
-    tagW = own ? ownW : tags.length ? Math.max(...tags.flat().map((n) => s.m(n, s.tag, "b"))) + 12 : 0,
+    tagW = own
+      ? ownW
+      : tags.length
+        ? Math.max(...tags.flat().map((n) => s.m(n, s.tag, "b") + DOT), ...told.map((n) => (n ? s.m(n, s.tag, "r") + DOT : 0))) + 12
+        : 0,
     margin = tagW > 0 && tagW < (own ? (s.phone ? 84 : 150) : s.phone ? 106 : 154) && tags.every((t) => t.length < 4),
     right = s.w - 4 - (margin ? tagW : 0);
   // Two lines whose names are too wide for the margin are named over the plot instead, each beside a mark of its own shade.
@@ -81,7 +94,8 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   const range: [number, number] = [xs[0], xs[xs.length - 1]];
   leftAxis(s, y, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, left, right, title, 0, { grid: true });
   frame(s, left, top, right, foot);
-  if (!log && lo > 0 && !r.flip) s.said.push(startsAt(lo, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, (t) => unit(t, yc.unit)));
+  if (!log && lo > 0 && !r.flip)
+    s.said.push(startsAt(lo, windowed ? yt.filter((_, i) => i % 2 === 0 || yt.length < 4) : yt, (t) => unit(t, yc.unit)));
   if (log) s.said.push("The upright scale is logarithmic");
   const xt = (a: number, b: number) =>
     show
@@ -121,7 +135,8 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     jitter = by && rows.length > new Set(xs).size * 2 ? Math.min(5, Math.abs(x(xs[0] + gap) - x(xs[0])) * 0.2) : 0;
   const strong = (i: number, k: number) => (ys.length > 1 ? k === 1 : by ? by.v![i] === group : !!picked?.[i]);
   const pts: { i: number; k: number; p: [number, number] }[] = [];
-  for (const i of rows) ys.forEach((_, k) => pts.push({ i, k, p: [x(X[i]!) + (jitter ? (by!.v![i] === group ? jitter : -jitter) : 0), y(Y[k][i]!)] }));
+  for (const i of rows)
+    ys.forEach((_, k) => pts.push({ i, k, p: [x(X[i]!) + (jitter ? (by!.v![i] === group ? jitter : -jitter) : 0), y(Y[k][i]!)] }));
 
   // Between two measures, or two groups' middles, a hairline shows the difference at every step.
   if (ys.length > 1) {
@@ -187,8 +202,9 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
 
   const mids: { name: string; pts: [number, number][]; strong: boolean }[] = [];
   if (by?.levels) {
-    const centre = (r.centre ?? (r.facts.some((f) => f.kind === "mean" || f.kind === "diff") ? "mean" : "median")) === "mean" ? mean : median,
-      vs = [...new Set(xs)];
+    const centre = mid,
+      vs = [...new Set(xs)],
+      few = rows.length <= vs.length * 4;
     by.levels.slice(0, 2).forEach((name, k) =>
       mids.push({
         name: g.called(name),
@@ -199,11 +215,18 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
         }),
       }),
     );
-    s.line("groups", mids[0].pts.map(([a, b], j) => (mids[1].pts[j] ? `M${r1(a)} ${r1(b)}V${r1(mids[1].pts[j][1])}` : "")).join(""), "gx-hair gx-s-ink");
+    // The gap is ruled at each step only where few readings stand there: among many, the rules bury both lines.
+    if (few)
+      s.line(
+        "groups",
+        mids[0].pts.map(([a, b], j) => (mids[1].pts[j] ? `M${r1(a)} ${r1(b)}V${r1(mids[1].pts[j][1])}` : "")).join(""),
+        "gx-hair gx-s-ink",
+      );
     // A word never lies on one of these, and a joining line may cross them.
-    mids[0].pts.forEach((p, j) => {
-      if (mids[1].pts[j]) s.room.line(p, [p[0], mids[1].pts[j]![1]], 1, true);
-    });
+    if (few)
+      mids[0].pts.forEach((p, j) => {
+        if (mids[1].pts[j]) s.room.line(p, [p[0], mids[1].pts[j]![1]], 1, true);
+      });
     for (const m of mids) {
       s.line("groups", path(m.pts), `gx-run ${m.strong ? "gx-s-strong" : "gx-s-deep"}`);
       m.pts.forEach((q, j) => {
@@ -231,13 +254,15 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
 
   // Where the finding is one of the level lines, its own number is the large one and the note stands with it.
   const main = facts.length && !by && !own && !windowed ? mainStep(g, facts) : -1,
-    label = facts.length && !by ? levels(s, g, facts, x, y, [range[0] - pad * 0.7, range[1] + pad * 0.7], box, own ? right + 8 : undefined, main) : null;
+    label =
+      facts.length && !by ? levels(s, g, facts, x, y, [range[0] - pad * 0.7, range[1] + pad * 0.7], box, own ? right + 8 : undefined, main) : null;
 
   const noted = g.noted(),
     at0 = noted ? pts.filter((q) => noted.rows.includes(q.i) && (!noted.col || ys[q.k] === noted.col)) : [],
     H = at0.length && at0.length < pts.length ? at0 : picked ? pts.filter((q) => picked[q.i]) : [],
     note = main >= 0 ? null : g.note();
-  if (windowed) end = opened(s, g, { rows, X, Y, xs, x, y, yt, left, right, top, foot, end, log, show, open: open ?? r.window!, rad, strong, note, picked });
+  if (windowed)
+    end = opened(s, g, { rows, X, Y, xs, x, y, yt, left, right, top, foot, end, log, show, open: open ?? r.window!, rad, strong, note, picked });
   else if (note) {
     // A difference between two lines is joined to the gap itself, a little after the change.
     // A change along one line, or in one group, is told at that line's end.
@@ -287,19 +312,23 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     if (mids.length && !key) {
       // Each line is named where it ends, in the margin kept for it.
       const h = s.tag * LEAD,
-        e = mids.map((m, k) => ({ m, l: tags[k]!, y: m.pts[m.pts.length - 1][1] - (tags[k]!.length * h) / 2 })).sort((a, b) => a.y - b.y);
+        e = mids
+          .map((m, k) => ({
+            m,
+            l: [...tags[k]!.map((text) => ({ text, weight: "b" as const })), ...(told[k] ? [{ text: told[k]! }] : [])],
+            y: m.pts[m.pts.length - 1][1] - (tags[k]!.length * h) / 2,
+          }))
+          .sort((a, b) => a.y - b.y);
       const over = e.length > 1 ? e[0]!.y + e[0]!.l.length * h + 2 - e[1]!.y : 0;
       if (over > 0) {
         e[0]!.y -= over / 2;
         e[1]!.y += over / 2;
       }
-      for (const q of e)
-        s.write(
-          "groups",
-          q.l.map((text) => ({ text, weight: "b" as const })),
-          right + 8,
-          q.y,
-        );
+      // A name has a piece of its own line before it. A dot there would be read as one more reading.
+      for (const q of e) {
+        s.write("groups", q.l, right + 8 + DOT, q.y);
+        s.line("groups", `M${r1(right + 8)} ${r1(q.y + s.tag * 0.64)}h9`, `gx-run ${q.m.strong ? "gx-s-strong" : "gx-s-deep"}`);
+      }
     } else if (!by && ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0]))))
       ys.forEach((n, k) => {
         const p = pts.filter((q) => q.k === k),
@@ -322,6 +351,28 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
       read: (j) => said(g, pts[j].i, ys, strong),
     };
 }
+/** "8.4 to 11.2": one line's first average and its last, under its name. Null where fewer than three readings stand at either end. */
+function fromTo(
+  rows: number[],
+  X: (number | null)[],
+  Y: (number | null)[],
+  by: (number | null)[],
+  k: number,
+  mid: (v: number[]) => number,
+  dp: number,
+  u?: string,
+): string | null {
+  const mine = rows.filter((i) => by[i] === k),
+    at = (x: number | null) => mine.filter((i) => X[i] === x).map((i) => Y[i]!),
+    a = at(X[mine[0]!] ?? null),
+    b = at(X[mine[mine.length - 1]!] ?? null);
+  if (!mine.length || a.length < 3 || b.length < 3 || X[mine[0]!] === X[mine[mine.length - 1]!]) return null;
+  const p = mid(a),
+    q = mid(b),
+    big = Math.max(Math.abs(p), Math.abs(q)),
+    d = big >= 100 ? 0 : Math.min(dp + 1, big >= 10 ? 1 : 2);
+  return `${number(p, d)} to ${unit(number(q, d), u)}`;
+}
 const middle = (a: [number, number][], b: [number, number][], at: number): [number, number] => {
   const j = Math.max(0, Math.min(a.length - 1, b.length - 1, at));
   return [(a[j][0] + b[j][0]) / 2, (a[j][1] + b[j][1]) / 2];
@@ -336,18 +387,28 @@ function said(g: Graph, i: number, ys: string[], strong: (i: number, k: number) 
     return { title: when, rows: ys.map((n, k) => ({ shade: (k ? "strong" : "soft") as Shade, text: `${short(g.name(n))} ${cell(g.col(n)!, i)}` })) };
   return {
     title: cell(g.col(ys[0])!, i),
-    rows: [{ text: lab ? `${lab}, ${when}` : when }, ...(by ? [{ shade: (strong(i, 0) ? "strong" : "soft") as Shade, text: cell(by, i) }] : [])],
+    rows: [
+      { text: lab ? `${lab}, ${when}` : when },
+      ...(by ? [{ shade: (strong(i, 0) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []),
+      ...howOf(g.col(ys[0])!, i),
+    ],
   };
 }
 
 /** The one mark that is the smallest or the largest the words give: a number points at the reading it is. */
-function tip(g: Graph, pts: { p: [number, number]; i: number; k: number }[], Y: (number | null)[][], picked: boolean[] | null): [number, number] | null {
+function tip(
+  g: Graph,
+  pts: { p: [number, number]; i: number; k: number }[],
+  Y: (number | null)[][],
+  picked: boolean[] | null,
+): [number, number] | null {
   const f = g.fact(g.r.mark),
     k = f && (f.kind === "min" || f.kind === "max") ? g.r.y.indexOf(f.cols[0]!) : -1;
   return k < 0
     ? null
-    : (pts.find((q) => (g.r.y.length < 2 || q.k === k) && Math.abs((Y[g.r.y.length < 2 ? 0 : k]![q.i] ?? NaN) - f!.value) < 1e-9 && (!picked || picked[q.i]))
-        ?.p ?? null);
+    : (pts.find(
+        (q) => (g.r.y.length < 2 || q.k === k) && Math.abs((Y[g.r.y.length < 2 ? 0 : k]![q.i] ?? NaN) - f!.value) < 1e-9 && (!picked || picked[q.i]),
+      )?.p ?? null);
 }
 type Ctx = {
   rows: number[];
@@ -553,7 +614,9 @@ export function calendar(s: Scene, g: Graph) {
         "ground",
         [
           {
-            text: String(day(f).getUTCFullYear()) + (day(f + span).getUTCFullYear() > day(f).getUTCFullYear() ? ` to ${day(f + span).getUTCFullYear()}` : ""),
+            text:
+              String(day(f).getUTCFullYear()) +
+              (day(f + span).getUTCFullYear() > day(f).getUTCFullYear() ? ` to ${day(f + span).getUTCFullYear()}` : ""),
             weight: "b",
           },
         ],

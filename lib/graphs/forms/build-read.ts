@@ -45,7 +45,10 @@ export function cellsOf(t: Table, m: Material): Cells {
     same && !t.turned
       ? same.cells.slice(0, 12).findIndex((r) => {
           const l = r.map(low1);
-          return wants.filter((w) => l.some((c) => c && (c === w || c.startsWith(w) || w.startsWith(c)))).length >= Math.max(2, Math.ceil(wants.length * 0.6));
+          return (
+            wants.filter((w) => l.some((c) => c && (c === w || c.startsWith(w) || w.startsWith(c)))).length >=
+            Math.max(2, Math.ceil(wants.length * 0.6))
+          );
         })
       : -1;
   let heads = (at < 0 ? own.map((c) => c.name) : same!.cells[at]!.map(squash)).map((h) => h.replace(/_/g, " ")),
@@ -133,7 +136,10 @@ export const unitSaid = (m: Material, vals: readonly number[]): string | undefin
 /** What a heading counts, or nothing where it is a unit or a word for any number. */
 const counted = (h: string): string => {
   const w = low1(h.replace(/[(,].*$/, ""));
-  return !w || /[\u00a3$\u20ac\d]/.test(w) || isUnit(h.trim().split(/\s+/)[0]!) || /^(?:amount|value|figure|number|total|result|quantity|sum|count)s?$/.test(w)
+  return !w ||
+    /[\u00a3$\u20ac\d]/.test(w) ||
+    isUnit(h.trim().split(/\s+/)[0]!) ||
+    /^(?:amount|value|figure|number|total|result|quantity|sum|count)s?$/.test(w)
     ? ""
     : w;
 };
@@ -212,7 +218,9 @@ function states(t: Table, m: Material, C: Cells): Way | null {
     L = listed(heads, body),
     lab = L.find((q) => q.words >= 3 && q.words > q.n)?.c;
   if (lab === undefined) return null;
-  const N = L.filter((q) => q.c > lab && q.n >= 3 && !DIFF.test(heads[q.c]!) && !/%|\bper ?cent|\bshare\b|\brank\b/i.test(heads[q.c]!)).map((q) => q.c);
+  const N = L.filter((q) => q.c > lab && q.n >= 3 && !DIFF.test(heads[q.c]!) && !/%|\bper ?cent|\bshare\b|\brank\b/i.test(heads[q.c]!)).map(
+    (q) => q.c,
+  );
   let pair: [number, number] | null = null;
   for (const a of N)
     for (const b of N) {
@@ -230,7 +238,8 @@ function states(t: Table, m: Material, C: Cells): Way | null {
       c !== lab &&
       c !== X &&
       c !== Y &&
-      body.filter((r) => INCOME.test(r[c] ?? "") || COST.test(r[c] ?? "") || /^(?:in|out|\+|-|\u2212|cr|dr)$/i.test(squash(r[c] ?? ""))).length >= 3 &&
+      body.filter((r) => INCOME.test(r[c] ?? "") || COST.test(r[c] ?? "") || /^(?:in|out|\+|-|\u2212|cr|dr)$/i.test(squash(r[c] ?? ""))).length >=
+        3 &&
       !num(body.find((r) => r[c])?.[c]),
   );
   type R = { name: string; x: Num; y: Num; way: 1 | -1 | 0; sum: boolean };
@@ -351,7 +360,9 @@ const START =
 const YEARS = /\b(?:19|20)\d\d\b/,
   plainNoun = (h: string) => {
     const as = squash(h.replace(/_/g, " "));
-    if (/^(?:[A-Za-z\u00b3\u00b2\d]{1,10} (?:an?|per) (?:second|minute|hour|day|week|month|year|person|head)|(?:kt|Mt|t|kg|g|tonnes) ?CO2e?)$/.test(as))
+    if (
+      /^(?:[A-Za-z\u00b3\u00b2\d]{1,10} (?:an?|per) (?:second|minute|hour|day|week|month|year|person|head)|(?:kt|Mt|t|kg|g|tonnes) ?CO2e?)$/.test(as)
+    )
       return as;
     const w = low1(h.replace(/[(,].*$/, ""));
     return /^(?:people|persons?|residents|students|members|pupils|staff|employees|households|animals|birds|fish|trees|items|books|patients|users|customers|units|jobs|homes|cells|cases|cattle|cows|sheep|pigs|hens|beds|cars|bikes|volunteers|subscribers|followers|visitors|tenants|houses|shops|loans|copies|species)$/.test(
@@ -405,7 +416,8 @@ function chain(t: Table, m: Material, C: Cells): Way | null {
       if (R.length < 4 || R.length > 16 || R.filter((r) => dated(r.name)).length > 1) continue;
       const dp = dpIn(R.flatMap((r) => [r.c, r.l])),
         at = R.findIndex((r) => r.c && r.c.v !== 0);
-      if (at < 0 || !R.slice(1).every((r, i) => Math.abs(R[i]!.l!.v + (r.c?.v ?? 0) - r.l!.v) <= 1.6 * 10 ** -dp) || !R.some((r) => r.c && r.c.v < 0)) continue;
+      if (at < 0 || !R.slice(1).every((r, i) => Math.abs(R[i]!.l!.v + (r.c?.v ?? 0) - r.l!.v) <= 1.6 * 10 ** -dp) || !R.some((r) => r.c && r.c.v < 0))
+        continue;
       const open = !R[0]!.c || R[0]!.c.v === 0 || Math.abs(R[0]!.c.v - R[0]!.l!.v) < 1e-9,
         rest = open ? R.slice(1) : R,
         tail = rest.at(-1)!,
@@ -436,7 +448,9 @@ function chain(t: Table, m: Material, C: Cells): Way | null {
     }
   for (const c of cols) {
     if (cols.length > 1 && !DIFF.test(heads[c]!)) continue;
-    const R = body.map((r) => ({ name: squash(r[lab] ?? ""), n: num(r[c]), flag: flag >= 0 ? squash(r[flag] ?? "") : "" })).filter((r) => r.name && r.n);
+    const R = body
+      .map((r) => ({ name: squash(r[lab] ?? ""), n: num(r[c]), flag: flag >= 0 ? squash(r[flag] ?? "") : "" }))
+      .filter((r) => r.name && r.n);
     if (R.length < 4 || R.length > 26 || R.slice(1, -1).filter((r) => dated(r.name)).length > 1) continue;
     const dp = dpIn(R.map((r) => r.n)),
       first = R[0]!,
@@ -557,7 +571,9 @@ function loose(t: Table, m: Material, R: { name: string; n: Num | null }[], head
       .filter((q) => (q.unit ?? "") === (unit ?? "") || (!unit && q.unit !== "%"))
       .map((q) => ({ v: q.value, text: m.sentences.find((s) => s.text.includes(q.text))?.text ?? "" }))
       .filter((q) => !rows.some((r) => Math.abs(Math.abs(r.n!.v) - q.v) < 1e-9)),
-    pairs = said.flatMap((p, i) => said.flatMap((q, k) => (i !== k && Math.abs(q.v - p.v - S) <= tol && Math.min(p.v, q.v) > 0 ? [[p, q] as const] : []))),
+    pairs = said.flatMap((p, i) =>
+      said.flatMap((q, k) => (i !== k && Math.abs(q.v - p.v - S) <= tol && Math.min(p.v, q.v) > 0 ? [[p, q] as const] : [])),
+    ),
     one = [...new Map(pairs.map((p) => [`${p[0].v}|${p[1].v}`, p])).values()];
   if (one.length !== 1 || String(Math.round(one[0]![0].v)).length < 3) return null;
   const [p, q] = one[0]!,

@@ -44,7 +44,10 @@ function titration(): Rows {
   for (let k = 0; k <= 80; k++) {
     const v = k * 0.5,
       d = v - 24.6;
-    rows.push([to(v, 1), k === 21 || k === 22 ? "" : to(7.2 + (d < 0 ? -1 : 1) * (Math.log10(1 + Math.abs(d) * 40) * 1.72) + 0.045 * d + bell(r) * 0.02, 2)]);
+    rows.push([
+      to(v, 1),
+      k === 21 || k === 22 ? "" : to(7.2 + (d < 0 ? -1 : 1) * (Math.log10(1 + Math.abs(d) * 40) * 1.72) + 0.045 * d + bell(r) * 0.02, 2),
+    ]);
   }
   return rows;
 }
@@ -371,7 +374,11 @@ export const NOT: Record<string, () => Promise<Material>> = {
     "sales.csv",
     [
       ["Month", "Sales", "Visits"],
-      ...["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((n, k) => [n, 100 + ((k * 37) % 60), 400 + ((k * 91) % 200)]),
+      ...["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((n, k) => [
+        n,
+        100 + ((k * 37) % 60),
+        400 + ((k * 91) % 200),
+      ]),
     ],
     "# A year of the shop\n\nSales peaked in June.",
   ),

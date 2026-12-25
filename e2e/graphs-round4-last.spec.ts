@@ -90,7 +90,10 @@ P9 Gravel pit far end,3.1,0.05,0.06,0.05,0.07,0.08,0.08
     }
   }
   {
-    const m = await read("# Shirts\n\nI asked which size people wore.\n", "Name,Sex,Size,Age\nJo,m,s,14\nSam,f,m,15\nAli,m,l,15\nBea,f,s,16\nCal,m,m,14\n");
+    const m = await read(
+      "# Shirts\n\nI asked which size people wore.\n",
+      "Name,Sex,Size,Age\nJo,m,s,14\nSam,f,m,15\nAli,m,l,15\nBea,f,s,16\nCal,m,m,14\n",
+    );
     is("a first row of letters isn't a row of units", m.tables[0]!.n === 5, String(m.tables[0]!.n));
   }
 
@@ -140,7 +143,11 @@ P9 Gravel pit far end,3.1,0.05,0.06,0.05,0.07,0.08,0.08
       l = levelOf(m, { form: "marks", table: t.id, y: [y.name], only: [], score: 0 } as never);
     is("what two goes can differ by is a limit on a change", !!s && isLeast(s));
     is("a lower time is better, and the column is in seconds", !!s && goodWay(m, s, y) === -1);
-    is("so the limit stands on the quicker side", l?.side === "below" && /\u22120\.4 s/.test(l.text), JSON.stringify(l && { side: l.side, text: l.text }));
+    is(
+      "so the limit stands on the quicker side",
+      l?.side === "below" && /\u22120\.4 s/.test(l.text),
+      JSON.stringify(l && { side: l.side, text: l.text }),
+    );
   }
 
   /* ---------------- words and groups ---------------- */
@@ -170,7 +177,11 @@ P9 Gravel pit far end,3.1,0.05,0.06,0.05,0.07,0.08,0.08
       });
     is('"more homework" doesn\'t name the group "More than 6 hours"', a.title === "More homework goes with more late nights", a.why);
     const b = ask(m, { form: "shares", x, y: [col], mark: f?.id ?? "", title: "", names: ["Weekend homework", "Late to bed", "pupil"] });
-    is("a question for a heading gives its short name to the label", !/How much homework/.test(b.title) && /weekend homework/i.test(b.title), b.title);
+    is(
+      "a question for a heading gives its short name to the label",
+      !/How much homework/.test(b.title) && /weekend homework/i.test(b.title),
+      b.title,
+    );
     is(
       'a note can\'t open with "than"',
       !ask(m, {
@@ -188,7 +199,9 @@ P9 Gravel pit far end,3.1,0.05,0.06,0.05,0.07,0.08,0.08
   /* ---------------- three averages asked for, and a file of something else ---------------- */
   {
     const log = Array.from({ length: 120 }, (_, i) =>
-      [i * 10, 21 + 38 * (1 - Math.exp(-i / 30)), 21 + 26 * (1 - Math.exp(-i / 25)), 21 + 31.9 * (1 - Math.exp(-i / 18))].map((v) => v.toFixed(1)).join(","),
+      [i * 10, 21 + 38 * (1 - Math.exp(-i / 30)), 21 + 26 * (1 - Math.exp(-i / 25)), 21 + 31.9 * (1 - Math.exp(-i / 18))]
+        .map((v) => v.toFixed(1))
+        .join(","),
     );
     const m = await read(
       "# Lagging a pipe\n\nThree pipes ran side by side at the same power.\n\nTable 1. Steady state\n\n| Lagging | T pipe |\n|---|---|\n| 5 mm | 57.6 °C |\n| 10 mm | 46.7 °C |\n| 20 mm | 52.4 °C |\n\nThe 10 mm pipe ran coolest, at 46.7 °C. It never passed the 55 °C limit, and only the 5 mm pipe did.\n",

@@ -83,13 +83,20 @@ export function wholesOf(g: Graph): Split {
   const rows = !yn || [...cells.values()].some((l) => l.length > 1),
     sum = (l: number[]) => l.reduce((n, v) => n + v, 0),
     counted =
-      !!yn && !rows && !yc?.unit && !(yc?.dp ?? 0) && !GAUGE.test(`${g.name(yn)} ${r.names.scale ?? ""}`) && [...cells.values()].every(([a]) => a! % 1 === 0);
+      !!yn &&
+      !rows &&
+      !yc?.unit &&
+      !(yc?.dp ?? 0) &&
+      !GAUGE.test(`${g.name(yn)} ${r.names.scale ?? ""}`) &&
+      [...cells.values()].every(([a]) => a! % 1 === 0);
   const lines0 = (by?.levels ?? [""])
     .map((l, k): Whole => {
       const parts = names.flatMap((t, p): Part[] => {
           const items = (cells.get(`${k}|${p}`) ?? []).sort((a, b) => b - a),
             a = sum(items);
-          return a > 0 ? [{ k: p, name: g.called(t, r.x), lead: want.has(t.toLowerCase()), a, share: 0, items, n: rows ? items.length : counted ? a : 0 }] : [];
+          return a > 0
+            ? [{ k: p, name: g.called(t, r.x), lead: want.has(t.toLowerCase()), a, share: 0, items, n: rows ? items.length : counted ? a : 0 }]
+            : [];
         }),
         all = parts.reduce((n, q) => n + q.a, 0);
       for (const q of parts) q.share = q.a / all;
@@ -149,7 +156,8 @@ export function wholesOf(g: Graph): Split {
   const plain = num || (!pc && !!yc?.unit && yc.unit !== "%" && told((w) => [w.lead, amountSaid(g, w.lead)]));
   return { lines, mark, per, dots: mark === "thing" && most <= DOTS, ordered, plain };
 }
-const leadAt = (lead: readonly string[], names: readonly string[], k: number): number => lead.findIndex((t) => t.toLowerCase() === names[k]!.toLowerCase());
+const leadAt = (lead: readonly string[], names: readonly string[], k: number): number =>
+  lead.findIndex((t) => t.toLowerCase() === names[k]!.toLowerCase());
 const rising = (v: readonly number[]): boolean => v.every((x, i) => !i || x > v[i - 1]!) || v.every((x, i) => !i || x < v[i - 1]!);
 /** More lines than this stand close together, with their names at the left and their numbers at the right. */
 const MANY = 4;
@@ -233,7 +241,8 @@ export function wholeCount(g: Graph, short1: boolean, dot: string): string {
     same = new Set(S.lines.map((w) => w.n)).size === 1 && S.lines.length > 1,
     per = `${number(S.per)} ${things(g, S.per)}`.trim(),
     r = g.r;
-  if (S.mark === "hundredth") return `Each dash is 1%${short1 || !r.y[0] || g.col(r.y[0])?.unit === "%" ? "" : ` of the ${timeOf(g) ? "time" : "total"}`}.`;
+  if (S.mark === "hundredth")
+    return `Each dash is 1%${short1 || !r.y[0] || g.col(r.y[0])?.unit === "%" ? "" : ` of the ${timeOf(g) ? "time" : "total"}`}.`;
   if (S.mark === "some") return `${number(n)}${things(g, n) ? ` ${things(g, n)}` : ""}, one dash for every ${per}.`;
   const what = things(g, n),
     many = !what
@@ -274,7 +283,11 @@ export function wholeTable(g: Graph, caption: string): string {
       const pc = shareSaid(g, w, a),
         c = g.col(r.y[0]),
         what = S.mark !== "item" && S.mark !== "hundredth" ? "" : r.y[0] && c?.unit !== "%" ? amountSaid(g, a) : "";
-      return [S.plain && !what ? `${number(a)} (${pc})` : pc, what, n && !(S.plain && !what) ? `${number(n)}${things(g, n) ? ` ${things(g, n)}` : ""}` : ""]
+      return [
+        S.plain && !what ? `${number(a)} (${pc})` : pc,
+        what,
+        n && !(S.plain && !what) ? `${number(n)}${things(g, n) ? ` ${things(g, n)}` : ""}` : "",
+      ]
         .filter(Boolean)
         .join(", ");
     };
@@ -414,7 +427,11 @@ export function whole(s: Scene, g: Graph) {
     scale2 = u ? scale1.replace(new RegExp(`(?:,\\s*|\\s*\\()${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)?$`), "") : scale1,
     scale0 = S.mark !== "hundredth" && scale2.toLowerCase() === (r.names.rows ?? "").toLowerCase() ? "" : scale2,
     scale =
-      !g.brief && scale0 && /^[a-z][a-z ]+$/.test(part) && !/^(?:part|answer|name)s?$/.test(part) && !new RegExp(`\\b(?:by|${part})\\b`, "i").test(scale0)
+      !g.brief &&
+      scale0 &&
+      /^[a-z][a-z ]+$/.test(part) &&
+      !/^(?:part|answer|name)s?$/.test(part) &&
+      !new RegExp(`\\b(?:by|${part})\\b`, "i").test(scale0)
         ? `${scale0}, by ${part}`
         : scale0;
   // The title may say it already: "Channel A gave most bulletin time to …" over shares of bulletin time.
@@ -486,7 +503,8 @@ export function whole(s: Scene, g: Graph) {
       return;
     }
     const put = (as0: "strong" | "soft", [a, b]: string[][], as = !grey ? as0 : as0 === "strong" ? "quiet" : "pale") =>
-      (a!.length ? `<path class="gx-dash gx-${as}" d="${a!.join("")}"/>` : "") + (b!.length ? `<path class="gx-fill gx-${as}" d="${b!.join("")}"/>` : "");
+      (a!.length ? `<path class="gx-dash gx-${as}" d="${a!.join("")}"/>` : "") +
+      (b!.length ? `<path class="gx-fill gx-${as}" d="${b!.join("")}"/>` : "");
     s.add("marks", put("soft", light));
     if (dark[0]!.length + dark[1]!.length) {
       s.add("marks", `<g class="gx-till-finding">${put("soft", dark)}</g>`);
@@ -543,13 +561,16 @@ export function whole(s: Scene, g: Graph) {
         l = words && tell ? wrap(tell, right, s.tag, "r", s.m) : [],
         one = l.length === 1 && wide(l[0]!, s.tag) <= right,
         two = l.length === 2 && (level || nameW[i]! + 10 <= from) && l.every((q) => wide(q, s.tag) <= right);
-      const base = Math.max(y + (level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1), two && !tile ? y + s.tag * (0.97 + LEAD) : 0),
+      const base = Math.max(
+          y + (level || !nm.length ? big * 0.86 : nm.length * s.tag * LEAD + big * 0.86 + 1),
+          two && !tile ? y + s.tag * (0.97 + LEAD) : 0,
+        ),
         mid = base + (phone ? 21 : 23),
         h = thick;
       if (nm.length)
         s.write(
           "marks",
-          nm.map((text) => ({ text, weight: heavy })),
+          nm.map((text) => ({ text, weight: heavy, row: true })),
           0,
           level ? base - s.tag * 0.97 : y,
         );
@@ -617,7 +638,9 @@ export function whole(s: Scene, g: Graph) {
       most = Math.max(0, ...S.lines.map((w) => wide(w.name, s.tag))),
       side = !words || tile || most <= W * (phone ? 0.3 : 0.34) || !phone,
       nm = S.lines.map((w) =>
-        words && w.name ? fitRows(s, w.name, side ? W * (tile && phone ? 0.42 : 0.34) : W - numW - 14, "r", tile && s.tall! / n < s.tag * 2.7 ? 1 : 2) : [],
+        words && w.name
+          ? fitRows(s, w.name, side ? W * (tile && phone ? 0.42 : 0.34) : W - numW - 14, "r", tile && s.tall! / n < s.tag * 2.7 ? 1 : 2)
+          : [],
       ),
       nameW = side && words ? Math.ceil(Math.max(0, ...nm.flat().map((t) => wide(t, s.tag)))) : 0,
       left = nameW ? nameW + (phone ? 12 : 20) : 0,
@@ -649,7 +672,7 @@ export function whole(s: Scene, g: Graph) {
       if (words) {
         s.write(
           "marks",
-          nm[i]!.map((text) => ({ text, weight })),
+          nm[i]!.map((text) => ({ text, weight, row: true })),
           0,
           side ? mid - (nm[i]!.length * s.tag * LEAD) / 2 : y,
         );

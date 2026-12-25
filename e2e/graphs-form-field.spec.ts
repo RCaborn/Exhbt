@@ -201,7 +201,9 @@ test("the field form: what it is offered for, what it draws and says, and what i
             "Heat in the shed (W/m2) at waist height",
             "Rows = distance from door (m); columns = distance along wall from left (m)",
             `d\\a,${[0, 1, 2, 3, 4, 5, 6].map((x) => x + 0.5).join(",")}`,
-            ...[0, 1, 2, 3, 4, 5].map((y) => `${y + 0.5},${[0, 1, 2, 3, 4, 5, 6].map((x) => (120 - 17 * y + 3 * Math.sin(x * 7 + y)).toFixed(1)).join(",")}`),
+            ...[0, 1, 2, 3, 4, 5].map(
+              (y) => `${y + 0.5},${[0, 1, 2, 3, 4, 5, 6].map((x) => (120 - 17 * y + 3 * Math.sin(x * 7 + y)).toFixed(1)).join(",")}`,
+            ),
           ].join("\n"),
         ),
         file("report.md", "# A cold shed\n\nI walked a heat meter over the floor. The back two metres averaged much less than the rest."),
@@ -250,7 +252,10 @@ test("the field form: what it is offered for, what it draws and says, and what i
             ...rows.map((y) => `${y + 0.5},${cols.map((x) => 900 - 110 * y + 5 * ((x * 3) % 4)).join(",")}`),
           ].join("\n"),
         ),
-        file("report.md", "# Light in a hut\n\nReading needs at least 500 lux. The hut passes that near the window and falls short of it further in."),
+        file(
+          "report.md",
+          "# Light in a hut\n\nReading needs at least 500 lux. The hut passes that near the window and falls short of it further in.",
+        ),
       ]),
       g = drawn("field", m, { title: "Light fell under 500 lux past 4.5 m from the window" });
     is(

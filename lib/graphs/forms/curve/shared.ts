@@ -43,10 +43,18 @@ export function saysOf(m: Material): Say[] {
 }
 export const wordsBy = (m: Material): string => m.wrote ?? m.text;
 /** Whether a number of the data is the one written: the same at the precision it was written with. */
-export const agrees = (v: number, w: { v: number; dp: number }): boolean => Math.abs(Math.abs(v) - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9;
+/** A number as it was printed, where the words beside it already say what it is: "nearly 3 points per hour" for 2.8. */
+export const near = (v: number, w: { v: number; dp: number }): boolean => Math.abs(Math.abs(v) - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9;
+export const agrees = (v: number, w: { v: number; dp: number }): boolean => {
+  const off = Math.abs(Math.abs(v) - Math.abs(w.v));
+  return off <= 0.5 * 10 ** -w.dp + 1e-9 && (w.dp > 0 || off <= Math.abs(v) * 0.05 + 1e-9);
+};
 /** Units that could be one: the same, or one of them not given. */
 export const alikeUnits = (a?: string, b?: string): boolean =>
-  !a || !b || normaliseUnit(a).toLowerCase() === normaliseUnit(b).toLowerCase() || normaliseUnit(b).toLowerCase().startsWith(normaliseUnit(a).toLowerCase());
+  !a ||
+  !b ||
+  normaliseUnit(a).toLowerCase() === normaliseUnit(b).toLowerCase() ||
+  normaliseUnit(b).toLowerCase().startsWith(normaliseUnit(a).toLowerCase());
 const SMALL = /^(?:the|a|an|of|per|in|and|for|by|to|no|cm\d?|mm|m|s|pct|bpm|w|kn|mpa|v|ma|nm|average|mean|value|reading|level|total)$/i;
 /** A column's own words, without its units: "heart_rate_bpm" is heart and rate. */
 export const ownWords = (c: Col): string[] =>
@@ -88,7 +96,10 @@ export function strays(Y: readonly (number | null)[], m: Material): number[] {
     const mid = (round[Math.floor((round.length - 1) / 2)]! + round[Math.ceil((round.length - 1) / 2)]!) / 2,
       own = Math.max(round.at(-1)! - round[0]!, range * 0.004),
       off = Math.abs(v[k]! - mid);
-    if ((off > 6 * own && off > range * 0.12) || (off > 2.5 * own && given.some((w) => w.v === v[k]) && (v[k] === sorted[0] || v[k] === sorted.at(-1))))
+    if (
+      (off > 6 * own && off > range * 0.12) ||
+      (off > 2.5 * own && given.some((w) => w.v === v[k]) && (v[k] === sorted[0] || v[k] === sorted.at(-1)))
+    )
       out.push(at[k]!);
   }
   return out.length && out.length <= Math.max(3, v.length * 0.01) ? out : [];
@@ -208,7 +219,13 @@ export function answers(
   const on = (q: { shade: string }) => (q.shade === "strong" ? 0 : 1),
     all = [...marks].sort((a, b) => on(a) - on(b)),
     top = all[0];
-  reply(s, f, g, all, first.length && top?.shade === "strong" && !all.some((q) => first.includes(q.k) && q.shade === "strong") ? [top.k, ...first] : first);
+  reply(
+    s,
+    f,
+    g,
+    all,
+    first.length && top?.shade === "strong" && !all.some((q) => first.includes(q.k) && q.shade === "strong") ? [top.k, ...first] : first,
+  );
 }
 
 /* ---------------- drawing ---------------- */

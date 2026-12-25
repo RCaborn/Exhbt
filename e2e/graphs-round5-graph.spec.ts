@@ -95,11 +95,18 @@ test("from the answer to the graph, whole", async () => {
     const { system, user, paper } = await planOf(kettle),
       go = (a: unknown, b?: unknown) => graphOf(paper.m, paper, a, b),
       d = go(right);
-    is("the message holds the rules, the write-up and its table", /Answer with one object/.test(system) && /five kettles/.test(user) && /Office/.test(user));
+    is(
+      "the message holds the rules, the write-up and its table",
+      /Answer with one object/.test(system) && /five kettles/.test(user) && /Office/.test(user),
+    );
     sound("kettles", d);
     is(
       "a true answer is drawn as given, and nothing is asked",
-      d.show === "plain" && words(d.plain) === right.title && !d.questions.length && d.misses.every((m) => m.id !== "broke") && askAgain(right, paper) === null,
+      d.show === "plain" &&
+        words(d.plain) === right.title &&
+        !d.questions.length &&
+        d.misses.every((m) => m.id !== "broke") &&
+        askAgain(right, paper) === null,
       JSON.stringify(d.misses),
     );
     is(
@@ -112,7 +119,10 @@ test("from the answer to the graph, whole", async () => {
     const bad = put(1, 1, "118"),
       more = askAgain(bad, paper);
     is("a number that isn't there goes back, by name", /"118" for Kitchen, After isn't in the source/.test(more ?? ""), more ?? "null");
-    is("the second answer is taken when it is right", JSON.stringify(go(bad, right).plain) === JSON.stringify(d.plain) && !go(bad, right).questions.length);
+    is(
+      "the second answer is taken when it is right",
+      JSON.stringify(go(bad, right).plain) === JSON.stringify(d.plain) && !go(bad, right).questions.length,
+    );
     is(
       "the first is kept when the second is worse",
       JSON.stringify(go(right, bad).plain) === JSON.stringify(d.plain) &&
@@ -129,9 +139,17 @@ test("from the answer to the graph, whole", async () => {
         /^Which number is right for Kitchen, After\? We read 118, which isn't in your files\.$/.test(still.questions[0] ?? ""),
       `${still.questions} ${printed(still.plain).slice(0, 200)}`,
     );
-    is("and code doesn't draw the number it thinks belongs there", !!still.plain?.data?.cols.some((c) => c.v?.[1] === null), JSON.stringify(still.plain?.data));
+    is(
+      "and code doesn't draw the number it thinks belongs there",
+      !!still.plain?.data?.cols.some((c) => c.v?.[1] === null),
+      JSON.stringify(still.plain?.data),
+    );
     const moved = go(put(0, 1, "183"));
-    is("a number from another row is a gap, and says whose it is", !!moved.questions[0]?.includes("your files give for Attic"), moved.questions.join());
+    is(
+      "a number from another row is a gap, and says whose it is",
+      !!moved.questions[0]?.includes("your files give for Attic"),
+      moved.questions.join(),
+    );
     const many = structuredClone(right);
     many.rows.forEach((r) => (r.values[1] = "9".repeat(3)));
     const lost = go(many);
@@ -395,7 +413,11 @@ test("from the answer to the graph, whole", async () => {
       }),
     );
     sound("a view of the file", view);
-    is("a view of a file is drawn from the file", view.show === "every" && view.every?.data?.rows === 60, `${view.show} ${JSON.stringify(view.misses)}`);
+    is(
+      "a view of a file is drawn from the file",
+      view.show === "every" && view.every?.data?.rows === 60,
+      `${view.show} ${JSON.stringify(view.misses)}`,
+    );
   }
   {
     const { paper } = await planOf([
@@ -407,7 +429,11 @@ test("from the answer to the graph, whole", async () => {
     const none = graphOf(paper.m, paper, answer({ kind: "none" })),
       rubbish = graphOf(paper.m, paper, "{}");
     is("an essay with no result has no graph and no question", none.show === "none" && !none.questions.length);
-    is("rubbish over an essay is no graph and one question", rubbish.show === "none" && rubbish.questions.join() === FOUND_ASK, JSON.stringify(rubbish));
+    is(
+      "rubbish over an essay is no graph and one question",
+      rubbish.show === "none" && rubbish.questions.join() === FOUND_ASK,
+      JSON.stringify(rubbish),
+    );
   }
   {
     // The write-up and its table don't agree. Both are the person's own, so the person says.

@@ -33,7 +33,11 @@ test("the quarters form: what it is offered for, what it draws and says, and wha
     keeps(name, g, { ...o, spare: [...(o.spare ?? []), "words"] });
     if (g)
       for (const w of [340, 720])
-        is(`${name}: words beside the names are ${PLOT_LIMITS.seenWords} at most at ${w}`, view(g, w) <= PLOT_LIMITS.seenWords, `${view(g, w)}: ${seen(g, w)}`);
+        is(
+          `${name}: words beside the names are ${PLOT_LIMITS.seenWords} at most at ${w}`,
+          view(g, w) <= PLOT_LIMITS.seenWords,
+          `${view(g, w)}: ${seen(g, w)}`,
+        );
   };
   const all = Object.fromEntries(
     await Promise.all(

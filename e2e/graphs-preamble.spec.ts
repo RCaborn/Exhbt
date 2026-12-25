@@ -8,7 +8,8 @@ import { is as check } from "./graphs";
 
 /** A file that opens with notes: loggers, lab machines, R and SPSS, a title typed over a sheet. The headings are found, and the notes are kept as notes. */
 test("a file that opens with notes: the headings are found and the notes are kept", async () => {
-  const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : (JSON.stringify(got) ?? String(got)).slice(0, 500));
+  const is = (what: string, good: boolean, got?: unknown) =>
+    check(what, good, got === undefined ? "" : (JSON.stringify(got) ?? String(got)).slice(0, 500));
   const csv = (l: string[]): RawTable => readCsv(l.join("\n"), "a.csv", [])[0]!,
     same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const rows = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i));
@@ -123,8 +124,18 @@ test("a file that opens with notes: the headings are found and the notes are kep
   // What has no notes is read as before.
   reads("a plain file", ["Town,Shops,Cafes", "Ely,40,12", "Diss,22,7"], ["Town", "Shops", "Cafes"], 2);
   reads("years for headings", ["Town,2023,2024", "Ely,40,12", "Diss,22,7", "Holt,9,3"], ["Town", "2023", "2024"], 3);
-  reads("a first row with a gap in it", ["Town,Shops,Cafes", "Ely,closed,closed", "Diss,22,7", "Holt,9,3", "Wells,9,4"], ["Town", "Shops", "Cafes"], 4);
-  reads("words in the first row of answers", ["name,job,score", "Ann,Clerk,none", "Bo,Cook,4", "Cy,Clerk,6", "Di,Cook,7"], ["name", "job", "score"], 4);
+  reads(
+    "a first row with a gap in it",
+    ["Town,Shops,Cafes", "Ely,closed,closed", "Diss,22,7", "Holt,9,3", "Wells,9,4"],
+    ["Town", "Shops", "Cafes"],
+    4,
+  );
+  reads(
+    "words in the first row of answers",
+    ["name,job,score", "Ann,Clerk,none", "Bo,Cook,4", "Cy,Clerk,6", "Di,Cook,7"],
+    ["name", "job", "score"],
+    4,
+  );
   reads("no headings at all", ["1,2,3", "4,5,6", "7,8,9"], ["Column 1", "Column 2", "Column 3"], 3);
   reads("a hash for a heading", ["#,name,score", "1,Ann,4", "2,Bo,5", "3,Cy,7"], ["#", "name", "score"], 3);
   is(
@@ -195,6 +206,18 @@ test("a file that opens with notes: the headings are found and the notes are kep
       "depth's unit is its heading's",
       m.tables[0]?.cols[0]?.unit === "cm",
       m.tables[0]?.cols.map((c) => [c.name, c.unit]),
+    );
+  }
+  for (const [h, want] of [
+    ["% of pupils", "% of pupils"],
+    ["% depth", "depth"],
+  ] as const) {
+    // A heading of a percentage keeps its sign, and one marked as a note loses it.
+    const m = await readAll([{ name: "a.csv", bytes: new TextEncoder().encode([`${h},Books`, "10,1", "20,4", "30,9", "40,15"].join("\n")) }]);
+    is(
+      `"${h}" is read as "${want}"`,
+      m.tables[0]?.cols[0]?.name === want,
+      m.tables[0]?.cols.map((c) => c.name),
     );
   }
   void readFileSync;

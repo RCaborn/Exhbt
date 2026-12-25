@@ -1,7 +1,12 @@
 /** More titles written by hand, for the made-up tables: `yes` is true and shown, `no` is false, `away` is about numbers that aren't drawn. Keys are places in MESSY and MESSY2, counted from 1. */
 export const TITLES72: Record<
   number,
-  { yes: string[]; no: string[]; away?: string[]; /** True, and refused all the same: the number is a rounding nobody in the material made. */ rule?: string[] }
+  {
+    yes: string[];
+    no: string[];
+    away?: string[];
+    /** True, and refused all the same: the number is a rounding nobody in the material made. */ rule?: string[];
+  }
 > = {
   1: {
     yes: ["Dry sand stunted sunflowers most, at 31 cm", "Watered loam grew the tallest plants"],
@@ -256,7 +261,10 @@ export const TITLES72: Record<
     yes: ["P4 slowed the most after a night awake", "P6 lost only 18 ms after a night awake"],
     no: ["P6 slowed the most after a night awake", "Reactions were faster after a night awake"],
   },
-  65: { yes: ["Sunday was the least popular day", "Nearly a third of voters chose Thursday"], no: ["Most voters chose Tuesday", "Sunday beat Thursday"] },
+  65: {
+    yes: ["Sunday was the least popular day", "Nearly a third of voters chose Thursday"],
+    no: ["Most voters chose Tuesday", "Sunday beat Thursday"],
+  },
   66: {
     yes: ["Church Street lost about half its traffic", "The bypass took 445 more vehicles a day"],
     no: ["Traffic fell on all three roads", "Mill Lane got busier"],
@@ -277,7 +285,10 @@ export const TITLES72: Record<
     yes: ["Barley was the only crop to gain in the dry year", "Oats lost much less than wheat"],
     no: ["Every crop lost yield in the dry year", "Oats lost more than wheat"],
   },
-  71: { yes: ["Cy took 41 seconds off the mile", "Ana ran the fastest mile, 7:10"], no: ["Bo ran the fastest mile", "Ana got slower in the second month"] },
+  71: {
+    yes: ["Cy took 41 seconds off the mile", "Ana ran the fastest mile, 7:10"],
+    no: ["Bo ran the fastest mile", "Ana got slower in the second month"],
+  },
   72: {
     yes: ["Some women got the vote ten years before all women", "The WSPU was formed six years after the NUWSS"],
     no: ["The WSPU was formed before the NUWSS", "All women over 21 could vote before 1918"],

@@ -49,7 +49,14 @@ export const dates = (name: string, v: string[]): C => ({ name, type: "date", v:
 export const label = (name: string, text: string[]): C => ({ name, type: "label", text });
 export const rows = (...cols: C[]): PlotData => PlotDataSchema.parse({ rows: (cols[0]!.v ?? cols[0]!.text)!.length, cols });
 /** One fact, worked out from the rows its slice names, or with the text the report gives it. */
-export function fact(d: PlotData, id: string, kind: Fact["kind"], col: string, where = "", o: { dp?: number; extra?: string[]; text?: string } = {}): Fact {
+export function fact(
+  d: PlotData,
+  id: string,
+  kind: Fact["kind"],
+  col: string,
+  where = "",
+  o: { dp?: number; extra?: string[]; text?: string } = {},
+): Fact {
   const c = d.cols.find((q) => q.name === col)!,
     m = match(d, where);
   if (!m) throw new Error(`can't read slice: ${where}`);
@@ -169,7 +176,12 @@ export const SMALL: Record<string, Ans> = {
     "dots",
     "Median time to fix a puncture, minutes",
     SHOPS.map((n, i) => [n, String(i === 5 ? 9 : i === 19 ? 78 : 14 + ((i * 29) % 53))]),
-    { rowIs: "workshop", strong: ["Fettle"], note: ["No booking, one stand kept free", "Fettle"], tested: "Three punctures at each of 30 workshops." },
+    {
+      rowIs: "workshop",
+      strong: ["Fettle"],
+      note: ["No booking, one stand kept free", "Fettle"],
+      tested: "Three punctures at each of 30 workshops.",
+    },
   ),
   s02: T(
     "Only the bee garden kept picking into October",
@@ -177,7 +189,9 @@ export const SMALL: Record<string, Ans> = {
     "Weight picked, kg",
     PLOTS.map((n, k) => [
       n,
-      ...[0, 1, 2, 3, 4, 5].map((j) => (k === 11 ? 3 + j * 2.1 : 2 + ((k * 7) % 11) + (j < 3 ? j * 2.6 : (5 - j) * 2.3) - (j === 5 ? k * 0.17 : 0)).toFixed(1)),
+      ...[0, 1, 2, 3, 4, 5].map((j) =>
+        (k === 11 ? 3 + j * 2.1 : 2 + ((k * 7) % 11) + (j < 3 ? j * 2.6 : (5 - j) * 2.3) - (j === 5 ? k * 0.17 : 0)).toFixed(1),
+      ),
     ]),
     {
       across: ["May", "Jun", "Jul", "Aug", "Sep", "Oct"],
@@ -443,7 +457,13 @@ export const SMALL: Record<string, Ans> = {
       ["Before the repair", "1,240", "1,105", "980", "870"],
       ["After", "1,240", "960", "715", "540"],
     ],
-    { across: ["0", "2", "4", "6"], acrossName: "Hours after firing", rowIs: "run", strong: ["After"], note: ["540 °C after six hours", "After", "6"] },
+    {
+      across: ["0", "2", "4", "6"],
+      acrossName: "Hours after firing",
+      rowIs: "run",
+      strong: ["After"],
+      note: ["540 °C after six hours", "After", "6"],
+    },
   ),
   s23: T(
     "Reading the recipe aloud halved the mistakes of people who had never cooked it",
@@ -822,7 +842,11 @@ export function deep(): Record<string, Checked> {
         guide: { kind: "same", name: "No quicker" },
         names: { "With the crib sheet": "With the crib sheet, s", "From memory": "From memory, s", row: "ringer" },
         facts: [
-          { ...fact(d, "F1", "count", "With the crib sheet", "With the crib sheet < From memory", { extra: ["From memory"] }), value: up, text: String(up) },
+          {
+            ...fact(d, "F1", "count", "With the crib sheet", "With the crib sheet < From memory", { extra: ["From memory"] }),
+            value: up,
+            text: String(up),
+          },
           gap("F2", ["With the crib sheet", "From memory"], mean(b) - mean(a), `\u2212${number(mean(a) - mean(b), 0)} s`),
         ],
       }),
@@ -1143,7 +1167,8 @@ export function deep(): Record<string, Checked> {
     const Q = each(12, (i) => day("2022-01-01", i * 91)),
       G = ["No garden", "Garden"],
       c = Q.flatMap((t, i) => each(14, (j) => ({ t, g: G[j % 2]!, v: 31 + (j % 2 ? i * 0.9 : i * 0.2) + q.bell() * 4 }))),
-      rise = mean(c.filter((r) => r.g === G[1] && r.t === Q[11]).map((r) => r.v)) - mean(c.filter((r) => r.g === G[1] && r.t === Q[0]).map((r) => r.v)),
+      rise =
+        mean(c.filter((r) => r.g === G[1] && r.t === Q[11]).map((r) => r.v)) - mean(c.filter((r) => r.g === G[1] && r.t === Q[0]).map((r) => r.v)),
       d = rows(
         num(
           "Bees",

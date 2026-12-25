@@ -20,7 +20,8 @@ export function averaged(g: Graph): { graph: Graph; behind: Behind } | null {
     yn = r.y[0],
     yc = g.col(yn),
     by = g.col(r.by);
-  if (r.form !== "cloud" || r.small || !xc?.v || xc.levels || !yn || !yc?.v || (r.by && !by?.levels) || (r.guide && r.guide.kind !== "level")) return null;
+  if (r.form !== "cloud" || r.small || !xc?.v || xc.levels || !yn || !yc?.v || (r.by && !by?.levels) || (r.guide && r.guide.kind !== "level"))
+    return null;
   const all = g.whole,
     col = (n?: string) => all.cols.find((c) => c.name === n),
     wx = col(r.x)!,
@@ -57,7 +58,14 @@ export function averaged(g: Graph): { graph: Graph; behind: Behind } | null {
     steps = new Set(list.map((c) => c.raw)).size,
     lines = new Set(list.map((c) => c.k)).size,
     given = list.filter((c) => c.f).length;
-  if (!kinds || steps < 3 || steps > 24 || lines > 5 || (given * 2 < list.length && given < 20) || list.reduce((n, c) => n + c.v.length, 0) < list.length * 2)
+  if (
+    !kinds ||
+    steps < 3 ||
+    steps > 24 ||
+    lines > 5 ||
+    (given * 2 < list.length && given < 20) ||
+    list.reduce((n, c) => n + c.v.length, 0) < list.length * 2
+  )
     return null;
   // The averages take the decimals the write-up gives them, and print as it writes them.
   const plain = (t: string) => /^[£$€]?([<>\u2264\u2265~]?\s?[-\u2212]?\d[\d.,]*\+?)/.exec(t)?.[1]?.replace(/[.,]$/, "") ?? "",
@@ -86,7 +94,8 @@ export function averaged(g: Graph): { graph: Graph; behind: Behind } | null {
   const X = g.val(r.x!),
     Y = g.val(yn),
     readings: Reading[] = [];
-  for (let i = 0; i < g.n; i++) if (X[i] !== null && Y[i] !== null && (!by || by.v![i] !== null)) readings.push({ i, k: by?.v?.[i] ?? 0, x: X[i]!, v: Y[i]! });
+  for (let i = 0; i < g.n; i++)
+    if (X[i] !== null && Y[i] !== null && (!by || by.v![i] !== null)) readings.push({ i, k: by?.v?.[i] ?? 0, x: X[i]!, v: Y[i]! });
   const nm = g.name(r.x).replace(/,(?!\d).*$/, "");
   return {
     graph,
@@ -99,7 +108,9 @@ export function averaged(g: Graph): { graph: Graph; behind: Behind } | null {
           ...(g.label(i) ? [{ text: cell(yc, i) }] : []),
           {
             ...(by ? { shade } : {}),
-            text: [by ? g.called(by.levels![by.v![i]!]!, r.by) : "", xc.type === "date" ? cell(xc, i) : `${nm} ${cell(xc, i)}`].filter(Boolean).join(", "),
+            text: [by ? g.called(by.levels![by.v![i]!]!, r.by) : "", xc.type === "date" ? cell(xc, i) : `${nm} ${cell(xc, i)}`]
+              .filter(Boolean)
+              .join(", "),
           },
         ],
       }),

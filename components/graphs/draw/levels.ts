@@ -148,9 +148,15 @@ export function levels(
         more = (max: number): Line[] => (said1 ? wrap(said1, max, s.tag, "r", s.m).map((text) => ({ text })) : []),
         twice = !!said1 && !!q.own && said1.toLowerCase().startsWith(q.own.toLowerCase()),
         named = (max: number, whole = twice): Line[] =>
-          q.own && !whole ? wrap(q.own, max, s.tag, q.main ? "b" : "r", s.m).map((text) => ({ text, ...(q.main ? { weight: "b" as const } : {}) })) : [],
+          q.own && !whole
+            ? wrap(q.own, max, s.tag, q.main ? "b" : "r", s.m).map((text) => ({ text, ...(q.main ? { weight: "b" as const } : {}) }))
+            : [],
         base = (max: number, whole = twice): Line[] => [num, ...(q.name ? [{ text: q.name, weight: "b" as const }] : []), ...named(max, whole)];
-      const wide1 = said1 ? [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 96 : 130] : q.own ? [s.phone ? 150 : 260, s.phone ? 104 : 150, 84] : [0],
+      const wide1 = said1
+          ? [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 96 : 130]
+          : q.own
+            ? [s.phone ? 150 : 260, s.phone ? 104 : 150, 84]
+            : [0],
         forms = wide1.map((m) => [...base(m), ...more(m)]),
         least = [wide1[0]!, 84].map((m) => base(m, false)),
         layer = q.main ? ("finding" as const) : ("guides" as const);
@@ -215,7 +221,8 @@ export function levels(
               box,
               { clean: true },
             ),
-        ) || q.pts.some((p, i) => !(i % 2) && !!s.callout(layer, [l], { x: p[0], y: p[1], r: 2 }, all, { near: 8, far: REACH, only: true, strict: true }));
+        ) ||
+        q.pts.some((p, i) => !(i % 2) && !!s.callout(layer, [l], { x: p[0], y: p[1], r: 2 }, all, { near: 8, far: REACH, only: true, strict: true }));
       if (said1 && least.some(at)) s.below.push(note1);
       else {
         // Among many marks a pointer that passes one is sooner drawn than a number the title gives is left off.

@@ -350,7 +350,10 @@ test("the fair test's mends, held for good", async () => {
       ),
       u = html(h),
       y = (n: string) => Number(new RegExp(`<text class="[^"]*"[^>]*\\by="([\\d.]+)"[^>]*>(?:<[^>]+>)*${n}`).exec(u)?.[1] ?? NaN);
-    is("a limit in brackets stands below nothing, as the rows' losses do", y("Overdraft") > y("\u2212\u00a3300"), [y("Overdraft"), y("\u2212\u00a3300")]);
+    is("a limit in brackets stands below nothing, as the rows' losses do", y("Overdraft") > y("\u2212\u00a3300"), [
+      y("Overdraft"),
+      y("\u2212\u00a3300"),
+    ]);
     is(
       "and is printed as they are",
       texts(h).some((q) => /^Overdraft limit,? \u2212\u00a31,000$/.test(q.says)),
@@ -365,7 +368,11 @@ test("the fair test's mends, held for good", async () => {
         ["Head one", ["605.2"]],
         ["Head three", ["587.2"]],
       ],
-      { strong: ["Head three"], title: "Head three filled its pots too lightly", note: { text: "Down to 587.2 g by the end", on: "Head three", at: "" } },
+      {
+        strong: ["Head three"],
+        title: "Head three filled its pots too lightly",
+        note: { text: "Down to 587.2 g by the end", on: "Head three", at: "" },
+      },
     );
     is(
       "no second 587.2",
@@ -588,7 +595,8 @@ test("the fair test's mends, held for good", async () => {
     const held = !!ask?.lines.some((l) => l.part === "cell");
     if (held) {
       is("a number the look finds is drawn", /29\.28/.test(words(graphOf(paper.m, paper, a, a, say("true")).plain)));
-      for (const w of ["false", "unsure"]) is(`one it finds ${w} is not`, !/Before the offer/.test(words(graphOf(paper.m, paper, a, a, say(w)).plain)));
+      for (const w of ["false", "unsure"])
+        is(`one it finds ${w} is not`, !/Before the offer/.test(words(graphOf(paper.m, paper, a, a, say(w)).plain)));
       is("nor one nobody has read", !/Before the offer/.test(words(graphOf(paper.m, paper, a, a).plain)));
       is("nor one given once", !/Before the offer/.test(words(graphOf(paper.m, paper, a, undefined, say("true")).plain)));
     } else is("the number was refused to begin with", false, ask?.lines);

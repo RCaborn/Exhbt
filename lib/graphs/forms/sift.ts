@@ -66,7 +66,8 @@ function about(g: Graph, S: Sieve): Way[] {
 const each = (total: number): number =>
   total <= 600
     ? 1
-    : ([2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3, 2e3, 2500, 5e3, 1e4, 2e4, 5e4, 1e5, 1e6, 1e7].find((k) => total / k <= 420) ?? Math.ceil(total / 400));
+    : ([2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1e3, 2e3, 2500, 5e3, 1e4, 2e4, 5e4, 1e5, 1e6, 1e7].find((k) => total / k <= 420) ??
+      Math.ceil(total / 400));
 const told = (w: Way): string => (STOPPED.test(w.name) ? "stopped here" : w.name);
 
 type Bundle = {
@@ -134,7 +135,8 @@ export const sift: Form = {
     if (nums.length < 3 || p.kind === "dates" || p.kind === "cloud" || p.kind === "lines") return null;
     const names = new Map<number, string>();
     for (const q of nums)
-      if (!names.has(q.v) && nums.filter((x) => x.v === q.v).length === 1 && squash(q.name).split(" ").length <= 6) names.set(q.v, low(squash(q.name)));
+      if (!names.has(q.v) && nums.filter((x) => x.v === q.v).length === 1 && squash(q.name).split(" ").length <= 6)
+        names.set(q.v, low(squash(q.name)));
     const got = proseOf(paper.text, names);
     if (!got) return null;
     if (isOdd(got)) return [got.had, ...got.gone, got.says].filter((v) => nums.some((q) => q.v === v)).length > 1 ? miss(got) : null;
@@ -252,7 +254,12 @@ export const sift: Form = {
       heads: ["Step", "Left", "Went next", "Why"],
       rows: S.left.map((v, k) => {
         const w = S.ways.filter((q) => q.at === k && q.n);
-        return [cap(S.steps[k]!), number(v), k < S.left.length - 1 ? number(v - S.left[k + 1]!) : "", w.map((q) => `${number(q.n)} ${told(q)}`).join("; ")];
+        return [
+          cap(S.steps[k]!),
+          number(v),
+          k < S.left.length - 1 ? number(v - S.left[k + 1]!) : "",
+          w.map((q) => `${number(q.n)} ${told(q)}`).join("; "),
+        ];
       }),
     };
   },
@@ -275,7 +282,10 @@ export const sift: Form = {
         .map((c) => `${g.name(c.name)}: ${c.levels ? c.levels[c.v![k]!] : g.print(c.name, k)}`);
     return {
       title: id || cap(one(g)),
-      rows: [{ shade: shade(w), text: w === S.stay ? cap(S.steps.at(-1)!) : cap(STOPPED.test(w.name) ? w.name : w.name) }, ...more.map((text) => ({ text }))],
+      rows: [
+        { shade: shade(w), text: w === S.stay ? cap(S.steps.at(-1)!) : cap(STOPPED.test(w.name) ? w.name : w.name) },
+        ...more.map((text) => ({ text })),
+      ],
     };
   },
   own(g) {
@@ -287,7 +297,9 @@ export const sift: Form = {
     const S = sieve(g),
       t = a.title ?? titleOf(g);
     if (S.left.length < 3 || S.total < 2 || !S.ways.some((w) => w.n))
-      return [{ rule: "M7", what: "fewer than two steps that anybody left at", ask: "How many were there at the start, after each step and at the end?" }];
+      return [
+        { rule: "M7", what: "fewer than two steps that anybody left at", ask: "How many were there at the start, after each step and at the end?" },
+      ];
     const most = /\b(?:most|biggest|largest|main|commonest)\b[^.]*\b(?:reason|left|lost|dropped|went|out)\b|\bmain(?:ly)?\b[^.]*\bbecause\b/i.test(t),
       hot = about(g, S)[0]!;
     if (most && hot !== S.stay && S.ways.some((w) => w.at === hot.at && w.n > hot.n))
@@ -459,8 +471,10 @@ function page(s: Scene, g: Graph): void {
     if (alone(w) && !hot.includes(w))
       label.set(
         w,
-        say(/^duplicates$/.test(w.name) && mid.has(w.at + 1) ? "out" : told(w), STOPPED.test(w.name) || /^out /.test(w.name) ? "out" : curt(told(w))) ||
-          say("out"),
+        say(
+          /^duplicates$/.test(w.name) && mid.has(w.at + 1) ? "out" : told(w),
+          STOPPED.test(w.name) || /^out /.test(w.name) ? "out" : curt(told(w)),
+        ) || say("out"),
       );
 
   // Across: a count stands where its step starts, and those who stayed have the right-hand side to spread in.
@@ -503,9 +517,14 @@ function page(s: Scene, g: Graph): void {
     tallest = Math.max(...cells.map((c) => c.lines.length)),
     top = Math.ceil(head * LEAD + tallest * z * LEAD + 8);
   cells.forEach((c, i) =>
-    s.write("groups", [{ text: number(c.v), size: head, weight: "f" }, ...c.lines.map((text) => ({ text, tone: "muted" as const }))], X[i]!, 0, "start", {
-      halo: true,
-    }),
+    s.write(
+      "groups",
+      [{ text: number(c.v), size: head, weight: "f" }, ...c.lines.map((text) => ({ text, tone: "muted" as const }))],
+      X[i]!,
+      0,
+      "start",
+      { halo: true },
+    ),
   );
 
   const B = bundles(S, k, pitch, top, hot, ph ? 3 : 3.6),
@@ -515,7 +534,11 @@ function page(s: Scene, g: Graph): void {
     wideOf = (b: Bundle) => Math.max(thin, Math.min(1.6, (b.h / b.m) * 0.46)),
     marks: Mark[] = [],
     line = (on: boolean, d: string, w: number) => {
-      if (d) s.add(on ? "finding" : "marks", `<path class="gx-l gx-fine gx-s-${on ? "strong" : "soft"}" style="--w:${Math.round(w * 100) / 100}px" d="${d}"/>`);
+      if (d)
+        s.add(
+          on ? "finding" : "marks",
+          `<path class="gx-l gx-fine gx-s-${on ? "strong" : "soft"}" style="--w:${Math.round(w * 100) / 100}px" d="${d}"/>`,
+        );
     };
   const mark = (b: Bundle, i: number, x: number, y: number) => {
     if (k === 1 && b.w.rows.length === b.w.n) marks.push({ x, y, k: b.w.rows[i]!, shade: hot.includes(b.w) ? "strong" : "soft" });
@@ -552,7 +575,14 @@ function page(s: Scene, g: Graph): void {
       "end",
     );
   } else {
-    beside(s, "finding", [{ text: "0", size: big, weight: "f" }, ...endLines.map((text) => ({ text, weight: "b" as const }))], W - EDGE, top + endH / 2, "end");
+    beside(
+      s,
+      "finding",
+      [{ text: "0", size: big, weight: "f" }, ...endLines.map((text) => ({ text, weight: "b" as const }))],
+      W - EDGE,
+      top + endH / 2,
+      "end",
+    );
     floor = top + endH;
   }
   // Each step's ways out, the last one first: its words stand to the right of where the lines turn, under those of the steps after it.

@@ -7,11 +7,12 @@ import { date, day, month, type DateShow } from "@/components/graphs/draw/text";
 import { isGap, parseDay } from "../num";
 import {
   answers,
+  around,
   beside,
   cap,
   cellNumber,
   colOf,
-  dark,
+  dark as darkTwo,
   dateTicks,
   fine,
   finish,
@@ -68,10 +69,16 @@ const kindOf = (g: Graph): Kind => set<string>(g, "kind", "number") as Kind,
   planned = (g: Graph) => set(g, "plan", false),
   last1 = (g: Graph) => (kindOf(g) === "month" ? 1 : kindOf(g) !== "date" ? 0 : set<string>(g, "grain", "day") === "month" ? 30.4 : 1);
 function rowsOf(g: Graph): Row[] {
-  const [a0, a1, b0, b1] = ["a0", "a1", "b0", "b1"].map((n) => g.val(n)) as [(number | null)[], (number | null)[], (number | null)[], (number | null)[]],
+  const [a0, a1, b0, b1] = ["a0", "a1", "b0", "b1"].map((n) => g.val(n)) as [
+      (number | null)[],
+      (number | null)[],
+      (number | null)[],
+      (number | null)[],
+    ],
     said = set(g, "until", NaN),
     timed = /^(?:date|month|year)$/.test(kindOf(g)),
-    until = Number.isFinite(said) || !two(g) || !timed ? said : Math.max(...[a0, a1, b0, b1].flatMap((v) => v.filter((x): x is number => x !== null))),
+    until =
+      Number.isFinite(said) || !two(g) || !timed ? said : Math.max(...[a0, a1, b0, b1].flatMap((v) => v.filter((x): x is number => x !== null))),
     lanes = new Map<string, number>(),
     names = Array.from({ length: g.n }, (_, i) => cap(word(g, "name", i)));
   const order = Array.from({ length: g.n }, (_, i) => i).filter((i) => a0[i] !== null && (a1[i] !== null || (!two(g) && Number.isFinite(until))));
@@ -90,6 +97,47 @@ function rowsOf(g: Graph): Row[] {
       none: two(g) && !B,
     };
   });
+}
+/** The rows the title names. The recipe keeps two of them, and a title that lists three or four by name is about them all. */
+const dark = (g: Graph): number[] => {
+  const two1 = darkTwo(g),
+    t = ` ${titleOf(g)
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")} `,
+    by = (i: number) =>
+      ` ${word(g, "name", i)
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim()} `;
+  if (two1.length < 2 || !two1.every((i) => t.includes(by(i)))) return two1;
+  const all = Array.from({ length: g.n }, (_, i) => i).filter((i) => two1.includes(i) || (by(i).length > 4 && t.includes(by(i))));
+  return all.length > 4 || all.length === g.n ? two1 : all;
+};
+/** One value the write-up holds every row against: "the heap's soil is pH 4.1", where the rows the title names are the ones that reach it and the others don't. */
+const mark = (g: Graph): { v: number; dp: number; name: string } | null =>
+  kindOf(g) === "number" && g.r.set && typeof g.r.set.mark === "number"
+    ? { v: g.r.set.mark, dp: set(g, "markDp", 0), name: set<string>(g, "markName", "") }
+    : null;
+function markIn(g: Graph, text: string): { mark: number; markDp: number; markName?: string } | null {
+  const R = rowsOf(g),
+    hot = dark(g),
+    t = titleOf(g),
+    [lo, hi] = allOf(g, R);
+  if (kindOf(g) !== "number" || two(g) || R.length < 3) return null;
+  for (const m of text.matchAll(/(?<![\d.,\u2013-])(\d+(?:\.\d+)?)(?![\d%]|\.\d|,\d)/g)) {
+    const v = Number(m[1]);
+    if (v <= lo || v >= hi || R.some((r) => r.a.includes(v))) continue;
+    const on = R.filter((r) => r.a[0] < v && r.a[1] > v);
+    if (!on.length || on.length === R.length) continue;
+    if (!(hot.length ? on.length === hot.length && on.every((r) => hot.includes(r.i)) : t.includes(m[1]!))) continue;
+    const start = text.slice(Math.max(0, m.index - 60), m.index),
+      name =
+        /(?:^|[.;:\n]\s*|\b(?:and|but|because|since|as)\s)((?:The|Our|My|the|our|my)\s[\p{L}'\u2019 -]{3,24}?)\s(?:is|was|has|had|sits at|stood at|stands at|stays at)\s(?:an?\s)?(?:[\p{L}]+\s(?:of\s)?)?$/u.exec(
+          start,
+        )?.[1];
+    return { mark: v, markDp: m[1]!.split(".")[1]?.length ?? 0, ...(name ? { markName: low(name).replace(/^(?:our|my) /, "the ") } : {}) };
+  }
+  return null;
 }
 /** The set a row's length is read from: what happened, where that is known. */
 const main1 = (r: Row): [number, number] => r.b ?? r.a;
@@ -133,7 +181,11 @@ const lengthSaid = (g: Graph, r: Row): string => longSaid(g, lenOf(g, r));
 const longSaid = (g: Graph, n: number): string => {
   const q = long(g, n),
     v = number(q.v, q.dp);
-  return kindOf(g) === "number" && unitOf(g) ? say(q.v, q.dp, q.unit) : !q.unit ? v : `${v} ${plural(q.unit.replace(/s$/, ""), Number(v.replace(/,/g, "")))}`;
+  return kindOf(g) === "number" && unitOf(g)
+    ? say(q.v, q.dp, q.unit)
+    : !q.unit
+      ? v
+      : `${v} ${plural(q.unit.replace(/s$/, ""), Number(v.replace(/,/g, "")))}`;
 };
 const show = (g: Graph): DateShow => set<string>(g, "grain", "day") as DateShow,
   clock = (h: number): string => {
@@ -197,7 +249,8 @@ function run(g: Graph, [a, b]: [number, number], open = false): string {
 const LOW = /\b(?:min(?:imum)?|low(?:est|er)?|coldest|smallest|cheapest|from)\b/i,
   HIGH = /\b(?:max(?:imum)?|high(?:est)?|upper|hottest|warmest|largest|dearest|to)\b/i,
   SURE = /\b(?:c\.?i\.?|conf\w*|credible|interval|9\d(?:\.\d+)?\s?%|quartile|q[13])\b/i;
-const PLAN = /\b(?:plan(?:ned)?|baseline|schedul(?:ed?)|target|forecast|expected|programmed?|due|estimated?|budget(?:ed)?|intended|original|proposed)\b/i,
+const PLAN =
+    /\b(?:plan(?:ned)?|baseline|schedul(?:ed?)|target|forecast|expected|programmed?|due|estimated?|budget(?:ed)?|intended|original|proposed)\b/i,
   DONE = /\b(?:actual(?:ly)?|real|done|happened|as[\s-]built|achieved|outturn|as-run|observed)\b/i,
   LAST = /\b(?:duration|length|lasted|how long|time taken|days|weeks|months)\b/i;
 const OPEN = /^(?:present|now|ongoing|current(?:ly)?|today|still\b.*|in progress|not (?:yet )?(?:finished|complete\w*)|to date|open|incumbent)$/i,
@@ -231,7 +284,9 @@ function readEnd(c: Col, rows: readonly number[]): Read | null {
   const m = every(monthAt);
   if (m) return { kind: "month", v: m, dp: 0, open };
   const y = every((s) =>
-    /^(?:c\.?\s?)?\d{3,4}$/.test(s) && Number(s.replace(/\D/g, "")) >= 500 && Number(s.replace(/\D/g, "")) <= 2150 ? Number(s.replace(/\D/g, "")) : null,
+    /^(?:c\.?\s?)?\d{3,4}$/.test(s) && Number(s.replace(/\D/g, "")) >= 500 && Number(s.replace(/\D/g, "")) <= 2150
+      ? Number(s.replace(/\D/g, ""))
+      : null,
   );
   if (y && !c.unit) return { kind: "year", v: y, dp: 0, open };
   const d = every((s) => parseDay(s)?.d ?? null);
@@ -251,7 +306,15 @@ function halves(c: Col): [Col, Col] | null {
   });
   if (cut.some((x) => !x) || cut.filter((x) => x![0]).length < 3) return null;
   const make = (k: 0 | 1): Col =>
-    ({ ...c, name: `${c.name} ${k ? "end" : "start"}`, type: "label", raw: cut.map((x) => x![k]!), num: undefined, lv: undefined, levels: undefined }) as Col;
+    ({
+      ...c,
+      name: `${c.name} ${k ? "end" : "start"}`,
+      type: "label",
+      raw: cut.map((x) => x![k]!),
+      num: undefined,
+      lv: undefined,
+      levels: undefined,
+    }) as Col;
   return [make(0), make(1)];
 }
 type Pair = { key: string; a: string; b?: string; /** A length to add to the start, and what it is in. */ dur?: string; both?: string };
@@ -269,7 +332,9 @@ function pairsIn(t: Table): Found | null {
           .replace(/\b(?:date|time|year|temp(?:erature)?|day)s?\b/gi, " "),
       ).toLowerCase();
   const name =
-    namer(t) ?? own.find((c) => (c.type === "label" || (c.type === "group" && !c.num)) && !START.test(head(c)) && !END.test(head(c)) && !halves(c)) ?? null;
+    namer(t) ??
+    own.find((c) => (c.type === "label" || (c.type === "group" && !c.num)) && !START.test(head(c)) && !END.test(head(c)) && !halves(c)) ??
+    null;
   if (!name) return null;
   const cs = own.filter((c) => c !== name && c.raw.length);
   const build = (S: RegExp, E: RegExp, ok: (r: Read) => boolean): Pair[] => {
@@ -308,7 +373,12 @@ function pairsIn(t: Table): Found | null {
       const h = halves(q);
       if (!h) return false;
       const [x, y] = [readEnd(h[0], rows), readEnd(h[1], rows)];
-      return !!x && !!y && x.kind === y.kind && x.v.every((v, k) => v === null || y.v[k] === null || v <= y.v[k]! || x.kind === "clock" || x.kind === "month");
+      return (
+        !!x &&
+        !!y &&
+        x.kind === y.kind &&
+        x.v.every((v, k) => v === null || y.v[k] === null || v <= y.v[k]! || x.kind === "clock" || x.kind === "month")
+      );
     });
     if (c) P = [{ key: "", a: c.name, both: c.name }];
   }
@@ -367,18 +437,26 @@ function offers(t: Table): Offer[] {
         ? `each ${one} from its lowest to its highest`
         : `each ${one} from its start to its end`;
   return [
-    { form: "spans", table: t.id, parts: { name: f.name.name }, set: { kind: f.kind, pairs: f.pairs.map(bothWays), ...(f.plan ? { plan: true } : {}) }, says },
+    {
+      form: "spans",
+      table: t.id,
+      parts: { name: f.name.name },
+      set: { kind: f.kind, pairs: f.pairs.map(bothWays), ...(f.plan ? { plan: true } : {}) },
+      says,
+    },
   ];
 }
 
 /* ---------------- taking the rows ---------------- */
 
-const DATE = /\b(\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{4}|\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/i;
+const DATE =
+  /\b(\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{4}|\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/i;
 /** How far a thing that isn't finished is known to have run: the day the file says it was brought up to, or the last date there is in it. */
 function untilOf(t: Table, text: string, seen: number): { d: number; said: boolean } {
   const from = `${(t.over ?? []).join(" ")} ${t.caption ?? ""}`,
     a =
-      DATE.exec(from)?.[1] ?? new RegExp(`\\b(?:as of|as at|up to|updated(?: on)?|on site until|last visit\\w*(?: on)?)\\s${DATE.source}`, "i").exec(text)?.[1],
+      DATE.exec(from)?.[1] ??
+      new RegExp(`\\b(?:as of|as at|up to|updated(?: on)?|on site until|last visit\\w*(?: on)?)\\s${DATE.source}`, "i").exec(text)?.[1],
     d = a ? parseDay(a)?.d : undefined;
   return d !== undefined && d >= seen && d - seen < 400 ? { d, said: true } : { d: seen, said: false };
 }
@@ -411,7 +489,9 @@ function start(o: Offer, told: Told, m: Material): Made {
   const turned = all.map((_, k) => k).filter((k) => E.some(([a, b]) => a.v[k] !== null && b.v[k] !== null && b.v[k]! < a.v[k]!)),
     ok = all
       .map((_, k) => k)
-      .filter((k) => !turned.includes(k) && named(all[k]!) && A![0].v[k] !== null && (A![1].v[k] !== null || (openA[k] && (K === "date" || K === "year")))),
+      .filter(
+        (k) => !turned.includes(k) && named(all[k]!) && A![0].v[k] !== null && (A![1].v[k] !== null || (openA[k] && (K === "date" || K === "year"))),
+      ),
     gone = all.map((_, k) => k).filter((k) => !ok.includes(k) && !turned.includes(k) && named(all[k]!));
   if (turned.length)
     notes.push(
@@ -462,7 +542,10 @@ function start(o: Offer, told: Told, m: Material): Made {
             r.unit,
           ),
     rows = ok.map((k) => all[k]!),
-    data = { rows: rows.length, cols: [groups("name", rows.map(named)), col("a0", A![0]), col("a1", A![1]), ...(B ? [col("b0", B[0]), col("b1", B[1])] : [])] };
+    data = {
+      rows: rows.length,
+      cols: [groups("name", rows.map(named)), col("a0", A![0]), col("a1", A![1]), ...(B ? [col("b0", B[0]), col("b1", B[1])] : [])],
+    };
   for (const c of t.cols
     .filter(
       (c) =>
@@ -504,7 +587,9 @@ function start(o: Offer, told: Told, m: Material): Made {
     const u = clockOf(names.scale ?? "");
     if (u) S.in = `${u}s`;
   }
-  return finish(spans, { t, data, names, set: S, notes, y: ["a0", "a1", ...(B ? ["b0", "b1"] : [])] }, told, text);
+  const f = finish(spans, { t, data, names, set: S, notes, y: ["a0", "a1", ...(B ? ["b0", "b1"] : [])] }, told, text),
+    line = K === "number" && "g" in f ? markIn(new Graph(f.g.recipe, f.g.data!), text) : null;
+  return line && "g" in f ? { g: { ...f.g, recipe: { ...f.g.recipe, set: { ...f.g.recipe.set, ...line } } } } : f;
 }
 /** What a scale of numbers measures: the words both headings share, "Temperature", or the one column that held both. */
 const scaleWords = (p: Pair, plain: (s: string) => string): string => {
@@ -740,7 +825,8 @@ function draw(s: Scene, g: Graph): void {
     pad = (hi - lo) * 0.006;
   // A row with several spans says a number only where the title gives that span's own. On a phone a long range goes under its dashes.
   const quietLane = (r: Row) => R.filter((q) => q.lane === r.lane).length > 1 && !g.r.facts.some((f) => f.key?.endsWith(`:${same(g, r, R)}`)),
-    under1 = (r: Row) => s.phone && s.words && !both && hot.includes(r.i) && !quietLane(r) && s.m(bigSaid(g, r).text, big0, "f") + 14 > (s.w - left) * 0.5,
+    under1 = (r: Row) =>
+      s.phone && s.words && !both && hot.includes(r.i) && !quietLane(r) && s.m(bigSaid(g, r).text, big0, "f") + 14 > (s.w - left) * 0.5,
     low1 = (k: number) => R.some((r) => r.lane === k && under1(r));
   // The scale ends where every row still has room for its own length after it.
   const edge = s.w - EDGE,
@@ -751,7 +837,13 @@ function draw(s: Scene, g: Graph): void {
         ...(!s.words
           ? []
           : R.flatMap((r) => {
-              if (r.none || under1(r) || (hot.includes(r.i) && quietLane(r)) || (both && !hot.includes(r.i)) || (!both && !hot.includes(r.i) && !tails))
+              if (
+                r.none ||
+                under1(r) ||
+                (hot.includes(r.i) && quietLane(r)) ||
+                (both && !hot.includes(r.i)) ||
+                (!both && !hot.includes(r.i) && !tails)
+              )
                 return [];
               const isHot = hot.includes(r.i);
               if (both && !lateOf(g, r)) return [];
@@ -762,7 +854,9 @@ function draw(s: Scene, g: Graph): void {
                 at = (v: number) => (v - lo + pad) / (hi - lo + 2 * pad),
                 full = edge - left,
                 end = Math.max(main1(r)[1], r.a[1]) + last1(g);
-              return (1 - at(end)) * full > W || (isHot && at(Math.min(r.a[0], main1(r)[0])) * full > W) ? [] : [left + (full - W) / Math.max(0.05, at(end))];
+              return (1 - at(end)) * full > W || (isHot && at(Math.min(r.a[0], main1(r)[0])) * full > W)
+                ? []
+                : [left + (full - W) / Math.max(0.05, at(end))];
             })),
       ),
     );
@@ -782,7 +876,8 @@ function draw(s: Scene, g: Graph): void {
             ? 22
             : 27,
     tall = lines.map((l, k) => Math.max(least, many ? 0 : l.length * z * LEAD + 6, stack(k) ? (big0 + z) * LEAD : 0) + (low1(k) ? big0 * LEAD : 0)),
-    top = Z * LEAD + 16,
+    M = s.words ? mark(g) : null,
+    top = Z * LEAD + 16 + (M ? z * LEAD + 7 : 0),
     tops = tall.map((_, k) => top + tall.slice(0, k).reduce((a, b) => a + b, 0)),
     mid = (k: number) => tops[k]! + (tall[k]! - (low1(k) ? big0 * LEAD : 0)) / 2,
     foot = tops.at(-1)! + tall.at(-1)! + 2;
@@ -816,7 +911,7 @@ function draw(s: Scene, g: Graph): void {
       ) ?? marks.length;
   for (const [i, q] of marks.entries()) {
     const cx = at0(q);
-    s.line("ground", `M${r1(x(q.v))} ${r1(top - 6)}V${r1(foot)}`, "gx-grid");
+    s.line("ground", `M${r1(x(q.v))} ${r1(top - 6 - (M ? z * LEAD + 7 : 0))}V${r1(foot)}`, "gx-grid");
     if (s.words && i % step === 0) {
       s.write("ground", [{ text: q.text, size: Z, tone: "muted", tick: true }], cx, 0, "middle");
       heads.push(q);
@@ -858,6 +953,17 @@ function draw(s: Scene, g: Graph): void {
   if (base.faint) s.add("marks", `<path class="gx-l gx-fine gx-s-soft gx-faded" style="--w:${r1(w)}px" d="${base.faint}"/>`);
   fine(s, "marks", "soft", base.soft, w);
   fine(s, "finding", "strong", base.strong, w * (pitch >= 8 ? 1.4 : 1.1));
+  // The value every row is held against runs down through them all, with its name over it.
+  if (M) {
+    const v = say(M.v, M.dp, unitOf(g)),
+      n = M.name,
+      vw = s.m(v, z, "b") + (n ? 6 : 0),
+      W = vw + (n ? s.m(n, z, "r") : 0),
+      x0 = Math.max(left, Math.min(edge - W, x(M.v) - vw / 2));
+    s.line("finding", `M${r1(x(M.v))} ${r1(top - 5)}V${r1(foot)}`, "gx-l gx-fine gx-s-ink");
+    s.write("finding", [{ text: v, weight: "b" }], x0, Z * LEAD + 9);
+    if (n) s.write("finding", [{ text: n }], x0 + vw, Z * LEAD + 9);
+  }
   nm.forEach((_, k) => {
     if (lines[k]!.length) beside(s, on(k) ? "finding" : "groups", lines[k]!, 0, mid(k));
   });
@@ -929,7 +1035,8 @@ function draw(s: Scene, g: Graph): void {
   }
   if (tails)
     for (const r of R)
-      if (!hot.includes(r.i)) clear.put("groups", [{ text: endSaid(g, r), tone: "muted" }], [{ x: x(r.a[1] + last1(g)) + 8, y: mid(r.lane), ay: 0.5 }], 1);
+      if (!hot.includes(r.i))
+        clear.put("groups", [{ text: endSaid(g, r), tone: "muted" }], [{ x: x(r.a[1] + last1(g)) + 8, y: mid(r.lane), ay: 0.5 }], 1);
   // The two lines are named once, beside the first row with room, and what never finished says so.
   if (both && s.words && !g.brief) {
     const [na, nb] = [low(g.name("a")), low(g.name("b"))];
@@ -968,7 +1075,9 @@ function draw(s: Scene, g: Graph): void {
   const nameless = nm.filter((_, k) => !named(k)).length;
   if (nameless) under(s, `${nameless} of the ${lanes} rows have no name beside them, to keep the picture clear. Press a row to read its name.`, true);
   const yr =
-    K === "date" && heads.length && !heads.some((q) => /\d{4}/.test(q.text)) ? [...new Set([lo, hi - 1].map((d) => day(d).getUTCFullYear()))].join(" to ") : "";
+    K === "date" && heads.length && !heads.some((q) => /\d{4}/.test(q.text))
+      ? [...new Set([lo, hi - 1].map((d) => day(d).getUTCFullYear()))].join(" to ")
+      : "";
   if (yr) under(s, `The dates are in ${yr}.`, true);
   if (base.faint) under(s, "Dashes are darker once past the planned finish.", true);
   answers(
@@ -998,18 +1107,31 @@ function ticksOf(g: Graph, lo: number, hi: number, n: number, room: number): { v
       .map((v) => ({ v, text: month((((v - 1) % 12) + 12) % 12) }));
   if (K === "clock") {
     const by = [1, 2, 3, 4, 6].find((k) => (hi - lo) / k <= n) ?? 6;
-    return Array.from({ length: Math.floor(hi / by) - Math.ceil(lo / by) + 1 }, (_, i) => (Math.ceil(lo / by) + i) * by).map((v) => ({ v, text: clock(v) }));
+    return Array.from({ length: Math.floor(hi / by) - Math.ceil(lo / by) + 1 }, (_, i) => (Math.ceil(lo / by) + i) * by).map((v) => ({
+      v,
+      text: clock(v),
+    }));
   }
   const q = clockTicks(hi - lo, undefined, n)[1]?.v ?? 1,
     by = Math.max(1, q);
-  return Array.from({ length: Math.floor(hi / by) - Math.ceil(lo / by) + 1 }, (_, i) => (Math.ceil(lo / by) + i) * by).map((v) => ({ v, text: String(v) }));
+  return Array.from({ length: Math.floor(hi / by) - Math.ceil(lo / by) + 1 }, (_, i) => (Math.ceil(lo / by) + i) * by).map((v) => ({
+    v,
+    text: String(v),
+  }));
 }
 function tile(s: Scene, g: Graph): void {
-  const R = rowsOf(g),
+  // A hundred rows in a tile are a scratch each: it shows those round the finding, at the size of a line.
+  const all = rowsOf(g),
     hot = dark(g),
     H = s.tall ?? s.w * 0.75,
     p = 8,
-    lanes = Math.max(...R.map((r) => r.lane)) + 1,
+    [a0, n0] = around(
+      Math.max(...all.map((r) => r.lane)) + 1,
+      all.filter((r) => hot.includes(r.i)).map((r) => r.lane),
+      24,
+    ),
+    R = all.filter((r) => r.lane >= a0 && r.lane < a0 + n0).map((r) => ({ ...r, lane: r.lane - a0 })),
+    lanes = n0,
     [lo, hi] = allOf(g, R),
     x = scale(lo, hi, p, s.w - p),
     y = (k: number) => p + ((H - 2 * p) * (k + 0.5)) / lanes,
@@ -1075,15 +1197,28 @@ function facts(g: Graph): Vouched[] {
     for (const r of L) {
       const n = r.b![0] - r.a[0],
         q = same(g, r, R);
-      if (!r.open) put({ key: `end:${q}`, value: r.b![1] - r.a[1], dp, unit: u, says: `${q} finished, ended, over, ${late[r.b![1] >= r.a[1] ? 0 : 1]}` });
+      if (!r.open)
+        put({ key: `end:${q}`, value: r.b![1] - r.a[1], dp, unit: u, says: `${q} finished, ended, over, ${late[r.b![1] >= r.a[1] ? 0 : 1]}` });
       put({ key: `start:${q}`, value: n, dp, unit: u, says: `${q} started, starting, began, ${late[n >= 0 ? 0 : 1]}` });
     }
     if (K === "date" && set<string>(g, "grain", "day") === "day")
       for (const r of L) {
         const q = same(g, r, R);
         if (!r.open)
-          put({ key: `endw:${q}`, value: apart(r.a[1], r.b![1]), dp: 0, unit: "working days", says: `${q} finished working days, weekdays ${late[0]}` });
-        put({ key: `startw:${q}`, value: apart(r.a[0], r.b![0]), dp: 0, unit: "working days", says: `${q} started working days, weekdays ${late[0]}` });
+          put({
+            key: `endw:${q}`,
+            value: apart(r.a[1], r.b![1]),
+            dp: 0,
+            unit: "working days",
+            says: `${q} finished working days, weekdays ${late[0]}`,
+          });
+        put({
+          key: `startw:${q}`,
+          value: apart(r.a[0], r.b![0]),
+          dp: 0,
+          unit: "working days",
+          says: `${q} started working days, weekdays ${late[0]}`,
+        });
       }
     const done = L.filter((r) => !r.open);
     if (done.length) {
@@ -1124,8 +1259,15 @@ function facts(g: Graph): Vouched[] {
           ["years", LONG.year!, 300],
         ] as const)
           if (all >= least && (w !== "weeks" || byDay))
-            put({ key: `${w}:${q}`, value: Math.round(((byDay && !whole(g) ? n : all) / d) * 100) / 100, dp: 1, unit: w, says: `${q} lasted, took ${w}` });
-      } else if (K === "month") put({ key: `after:${q}`, value: n, dp: 0, unit: "months", says: `${q} harvested, ended months later, after the start` });
+            put({
+              key: `${w}:${q}`,
+              value: Math.round(((byDay && !whole(g) ? n : all) / d) * 100) / 100,
+              dp: 1,
+              unit: w,
+              says: `${q} lasted, took ${w}`,
+            });
+      } else if (K === "month")
+        put({ key: `after:${q}`, value: n, dp: 0, unit: "months", says: `${q} harvested, ended months later, after the start` });
       else {
         put({ key: `from:${q}`, value: m[0], dp, ...(K === "number" && u ? { unit: u } : {}), says: `${q} from, began, started, lowest, down to` });
         put({ key: `to:${q}`, value: m[1], dp, ...(K === "number" && u ? { unit: u } : {}), says: `${q} to, ended, highest, up to` });
@@ -1136,7 +1278,8 @@ function facts(g: Graph): Vouched[] {
     put({ key: "open", value: R.filter((r) => r.open).length, dp: 0, of: R.length, says: `${g.r.names.rows} not finished, still going` });
   return out;
 }
-const daysOf = (g: Graph, n: number): string => (kindOf(g) === "date" ? `${number(Math.abs(n), 0)} ${plural("day", Math.abs(n))}` : longSaid(g, Math.abs(n)));
+const daysOf = (g: Graph, n: number): string =>
+  kindOf(g) === "date" ? `${number(Math.abs(n), 0)} ${plural("day", Math.abs(n))}` : longSaid(g, Math.abs(n));
 
 /** "from when it arrived to when it departed", where the headings are what happened at each end. */
 function whenSaid(a: string, b: string): string | null {
@@ -1238,7 +1381,9 @@ export const spans: Form = {
         title: r.name,
         rows: [
           { shade: "ink", text: `${g.name("a")} ${run(g, r.a)}` },
-          ...(r.none ? [{ text: "No dates for what happened" }] : [{ shade: sh, text: `${g.name("b")} ${run(g, r.b!, r.open)}` }, { text: gapSaid2(g, r) }]),
+          ...(r.none
+            ? [{ text: "No dates for what happened" }]
+            : [{ shade: sh, text: `${g.name("b")} ${run(g, r.b!, r.open)}` }, { text: gapSaid2(g, r) }]),
           ...more,
         ],
       };
@@ -1281,7 +1426,9 @@ export const spans: Form = {
       turned = R.find((r) => r.a[1] < r.a[0] || (r.b && r.b[1] < r.b[0]));
     if (R.length < 2) return [{ rule: "M7", what: "fewer than two rows have a start and an end", ask: "When did each one start and finish?" }];
     if (turned)
-      return [{ rule: "M11", what: `${turned.name} ends before it starts`, ask: `Which of the two is right for ${turned.name}? It ends before it starts.` }];
+      return [
+        { rule: "M11", what: `${turned.name} ends before it starts`, ask: `Which of the two is right for ${turned.name}? It ends before it starts.` },
+      ];
     if (two(g)) {
       const word1 = /\b(?:late|behind|overran|over[\s-]?ran|delay\w*|slipped|later)\b/i.test(t) ? 1 : /\b(?:early|earlier|ahead)\b/i.test(t) ? -1 : 0,
         said = g.r.facts.filter((f) => f.key && /^(?:start|end)w?:/.test(f.key));
@@ -1294,8 +1441,10 @@ export const spans: Form = {
     const len = (r: Row) => r.a[1] - r.a[0],
       L = R.filter((r) => !r.open).map(len);
     if (H.length === 1 && !H[0]!.open && L.length) {
-      if (/\b(?:longest|widest|broadest)\b/i.test(t) && len(H[0]!) < Math.max(...L) - 1e-9) return [{ rule: "M11", what: `${H[0]!.name} isn't the longest` }];
-      if (/\b(?:shortest|narrowest)\b/i.test(t) && len(H[0]!) > Math.min(...L) + 1e-9) return [{ rule: "M11", what: `${H[0]!.name} isn't the shortest` }];
+      if (/\b(?:longest|widest|broadest)\b/i.test(t) && len(H[0]!) < Math.max(...L) - 1e-9)
+        return [{ rule: "M11", what: `${H[0]!.name} isn't the longest` }];
+      if (/\b(?:shortest|narrowest)\b/i.test(t) && len(H[0]!) > Math.min(...L) + 1e-9)
+        return [{ rule: "M11", what: `${H[0]!.name} isn't the shortest` }];
     }
     return [];
   },

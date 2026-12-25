@@ -3,6 +3,7 @@ import { attr, elements, openZip, Refused, TooBig, xmlText, type Zip } from "./z
 import type { Held } from "./files/bytes";
 import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
+import { drawnIn } from "./pdf-drawn";
 import { textTables } from "./text-tables";
 import { opening, OPENING } from "./preamble";
 import { dayShown, formatOf, numberShown } from "./shown";
@@ -92,7 +93,8 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   const out: ReadFile = { name: f.name, tables: [], text: "", prose: "", problems: [], grids: [] };
   try {
     const e = ext(f.name);
-    if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "xlsm" && e !== "docx" && e !== "pdf" && e !== "pptx") throw new TooBig(f.name);
+    if (f.bytes.length > READ_LIMITS.textBytes && e !== "xlsx" && e !== "xlsm" && e !== "docx" && e !== "pdf" && e !== "pptx")
+      throw new TooBig(f.name);
     if (e === "csv" || e === "tsv") out.tables.push(...readCsv(decode(f.bytes), f.name, out.grids));
     else if (e === "xlsx" || e === "xlsm") await readOffice(f, out, await readSheets(f, out));
     else if (e === "pptx") await readOffice(f, out, await openZip(f.bytes));
@@ -128,7 +130,10 @@ export async function readFile(f: InFile): Promise<ReadFile> {
       out.grids!.push({
         name: `${f.name}, ${q.from.part}`,
         from: q.from,
-        cells: [/* a heading the reader made up isn't the person's */ q.head.map((h) => (/^Column \d+$/.test(h) ? "" : h)), ...q.rows.slice(0, GRID_ROWS - 1)],
+        cells: [
+          /* a heading the reader made up isn't the person's */ q.head.map((h) => (/^Column \d+$/.test(h) ? "" : h)),
+          ...q.rows.slice(0, GRID_ROWS - 1),
+        ],
         at: Array.from({ length: Math.min(GRID_ROWS, q.rows.length + 1) }, (_, k) => k + 1),
         n: q.rows.length + 1,
         inText: true,
@@ -294,14 +299,17 @@ export function headed(
   if (o1) {
     h = o1.h;
     if (o1.head) grid = grid.map((r, i) => (i === h ? o1.head! : r));
-  } else while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
+  } else
+    while (h < Math.min(grid.length - 1, 15) && filled(grid[h]!) < Math.max(2, Math.min(width, 3)) && width > 1 && !short(grid[h]!, grid[h + 1])) h++;
   if (grid[h]!.length === width - 1 && short(grid[h]!, grid[h + 1])) grid = grid.map((r, i) => (i === h ? ["", ...r] : r));
   const numeric = (r: string[]) => r.filter((c) => /^[~£$€]?\s*[-+−]?[\d.,]+\s*%?$/.test(c.trim())).length;
   // A file with no headings at all: the first row is already numbers like the rest.
   const first = grid[h]!,
     second = grid[h + 1];
   const yearsAcross = first.slice(1).every((c) => !c.trim() || /^(19|20)\d{2}$/.test(c.trim()));
-  const bare = second && numeric(first) >= Math.max(1, filled(first) * 0.5) && !yearsAcross && numeric(second) >= numeric(first) * 0.8;
+  /** "25%", "50%" and "75%" over a table are the quarters of what stands under them, and no readings. */
+  const quarters = ["25%", "50%", "75%"].every((q) => first.some((c) => c.replace(/\s/g, "") === q)) && !numeric(first.slice(0, 1));
+  const bare = second && !quarters && numeric(first) >= Math.max(1, filled(first) * 0.5) && !yearsAcross && numeric(second) >= numeric(first) * 0.8;
   if (bare)
     return [
       {
@@ -582,7 +590,9 @@ function cellText(c: { attrs: string; body: string }, shared: string[], isDate: 
       .toISOString()
       .replace("T00:00:00.000Z", "")
       .replace(/\.(\d+)Z$/, (_, f: string) =>
-        /* 7:20.4 on a rowing machine keeps its tenth. The moment a form was sent doesn't need one. */ n < 1 && Number(f) ? `.${f.replace(/0+$/, "")}` : "",
+        /* 7:20.4 on a rowing machine keeps its tenth. The moment a form was sent doesn't need one. */ n < 1 && Number(f)
+          ? `.${f.replace(/0+$/, "")}`
+          : "",
       );
   // 0.30000000000000004 is how Excel saves 0.3
   return String(Number(n.toPrecision(12)));
@@ -604,7 +614,9 @@ const joined = (v: unknown): string => (Array.isArray(v) ? v.map((x) => String(x
 
 /** A notebook's words and what its cells printed, in order. Code is left out: it is neither data nor a finding. */
 function readNotebook(json: string, file: string, out: ReadFile) {
-  const nb = JSON.parse(json) as { cells?: { cell_type?: string; source?: unknown; outputs?: { text?: unknown; data?: Record<string, unknown> }[] }[] };
+  const nb = JSON.parse(json) as {
+    cells?: { cell_type?: string; source?: unknown; outputs?: { text?: unknown; data?: Record<string, unknown> }[] }[];
+  };
   const words: string[] = [],
     notes: string[] = [],
     printed: string[] = [];
@@ -844,11 +856,13 @@ async function readDocx(f: InFile, out: ReadFile) {
 
 /* ---------------- PDF ---------------- */
 
-/** Text with unpdf. */
+/** Text with unpdf, and the points of each vector graph with the reader in pdf-drawn.ts. */
 async function readPdf(f: InFile, out: ReadFile) {
   const { extractText, getDocumentProxy } = await import("unpdf");
   const pdf = await getDocumentProxy(f.bytes.slice());
   const pages = (await extractText(pdf, { mergePages: false })).text;
   out.text = pages.join("\n\n");
-  if (out.text.replace(/\s/g, "").length < 40) out.problems.push(`${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`);
+  if (out.text.replace(/\s/g, "").length < 40)
+    out.problems.push(`${f.name} looks like a scan: it holds pictures of pages, so there are no numbers to read.`);
+  await drawnIn(pdf, f.name, out);
 }

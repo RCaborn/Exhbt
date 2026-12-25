@@ -33,7 +33,11 @@ const TAIL = "(?:\\s*(?:score|rating|rank|level|mark|\\(.*\\)|,.*|out of \\d+|\\
       `^(?:(?:the|average|mean|avg|overall|perceived|current|inherent|gross|raw|initial|level of|degree of|their|before controls|pre-mitigation)\\s+)*(?:${w})${TAIL}`,
       "i",
     );
-const be = (label: string, rest = label): Said => ({ label: label.charAt(0).toUpperCase() + label.slice(1), one: `is ${low(rest)}`, many: `are ${low(rest)}` }),
+const be = (label: string, rest = label): Said => ({
+    label: label.charAt(0).toUpperCase() + label.slice(1),
+    one: `is ${low(rest)}`,
+    many: `are ${low(rest)}`,
+  }),
   have = (label: string, rest: string): Said => ({ label, one: `has ${rest}`, many: `have ${rest}` });
 /** How bad a risk would be, by what its column is called. */
 const harm = (Y: string): Ends =>
@@ -117,7 +121,9 @@ export const PAIRS: readonly Pair[] = [
     x: whole(
       "performance|satisfaction|satisfied|quality|delivery|how well(?: it is| it's| is it)? (?:done|delivered)|how well (?:we|they|it) (?:do|does|did)(?: it)?|how satisfied|(?:customer |visitor |user |student |patient )?(?:satisfaction|performance)|performance (?:rating|score)|rating",
     ),
-    y: whole("importance|how important(?: is it| it is)?|importance to (?:customers|visitors|users|students|patients|them|people)|how much it matters"),
+    y: whole(
+      "importance|how important(?: is it| it is)?|importance to (?:customers|visitors|users|students|patients|them|people)|how much it matters",
+    ),
     say: (at, X) => {
       const { hi, lo } = doing(X);
       return be(
@@ -370,7 +376,13 @@ export function valuesOf(cells: readonly string[], said: string, unit?: string):
       return {
         v: cut.map((m) => (m ? Number(m[1]) : null)),
         dp: 0,
-        rung: { lo: 1, hi, steps: hi <= 5, rated: true, ...(names.size === hi ? { words: Array.from({ length: hi }, (_, i) => names.get(i + 1)!) } : {}) },
+        rung: {
+          lo: 1,
+          hi,
+          steps: hi <= 5,
+          rated: true,
+          ...(names.size === hi ? { words: Array.from({ length: hi }, (_, i) => names.get(i + 1)!) } : {}),
+        },
       };
   }
   const nums = raw.map((r) => (r ? cellNumber(r) : null));
@@ -384,7 +396,8 @@ export function valuesOf(cells: readonly string[], said: string, unit?: string):
   const tops = upTo(said),
     top = min >= 1 && max <= 10 && !unit ? [...tops.filter((n) => n >= max && n <= 10), max <= 5 ? 5 : 10].find((n) => n >= max)! : 0;
   if (top) return { v, dp, rung: { lo: 1, hi: top, steps: int && top <= 5, rated: true } };
-  if (min >= 0 && max <= 10 && !unit && max > 1) return { v, dp, rung: { lo: 0, hi: max <= 5 && tops.includes(5) ? 5 : 10, steps: false, rated: true } };
+  if (min >= 0 && max <= 10 && !unit && max > 1)
+    return { v, dp, rung: { lo: 0, hi: max <= 5 && tops.includes(5) ? 5 : 10, steps: false, rated: true } };
   return {
     v,
     dp,
@@ -442,7 +455,8 @@ function spell(C: readonly Col[], said: string): void {
   }
 }
 const cap1 = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
-const plainHead = (c: { name: string; say?: string }): string => inFull.get(c) ?? squash((c.say && c.say.length > 1 ? c.say : c.name).replace(/[_?]/g, " "));
+const plainHead = (c: { name: string; say?: string }): string =>
+  inFull.get(c) ?? squash((c.say && c.say.length > 1 ? c.say : c.name).replace(/[_?]/g, " "));
 const heads = (c: Col): string[] => [plainHead(c), squash(c.name.replace(/[_?]/g, " "))];
 const crossed = (names: readonly string[][]): { p: Pair; x: number; y: number } | null => {
   for (const p of PAIRS) {
@@ -549,7 +563,9 @@ function finishUp(
       ? ("x" as const)
       : hit((x, y) => x + y)
         ? ("+" as const)
-        : /\bmultipl\w+|\blikelihood (?:times|x|\u00d7) |\bprobability (?:times|x|\u00d7) |\btimes (?:its |the )?(?:impact|severity|consequence)/i.test(said)
+        : /\bmultipl\w+|\blikelihood (?:times|x|\u00d7) |\bprobability (?:times|x|\u00d7) |\btimes (?:its |the )?(?:impact|severity|consequence)/i.test(
+              said,
+            )
           ? ("x" as const)
           : "";
   const isHigh = (w: string) => /^(?:very high|high|extreme|critical|red|severe|major)$/i.test(squash(w));
@@ -682,7 +698,10 @@ function wide(t: Table, rows: number[], said: string): Two | null {
       rows.length >= 3 * c.levels.length,
   );
   if (!by || !cx.num || !cy.num) return null;
-  const sets = by.levels!.map((l, k) => ({ l, at: rows.filter((i) => by.lv![i] === k && Number.isFinite(cx.num![i]!) && Number.isFinite(cy.num![i]!)) })),
+  const sets = by.levels!.map((l, k) => ({
+      l,
+      at: rows.filter((i) => by.lv![i] === k && Number.isFinite(cx.num![i]!) && Number.isFinite(cy.num![i]!)),
+    })),
     n = sets.map((s) => s.at.length);
   if (Math.min(...n) < 3 || Math.max(...n) > 3 * Math.min(...n)) return null;
   const dp = (c: Col) => Math.min(2, c.dp + 1),
@@ -812,7 +831,8 @@ export function lineOf(q: Two, text: string): number {
     ok = (n: number) => n > 2 && n < top && S.some((s) => s >= n) && S.some((s) => s < n);
   for (const s of text.split(/(?<=[.!?])\s|\n/)) {
     if (!/\bscor|\bmultipl|\brat(?:ed|ing)\b|\brisks?\b/i.test(s)) continue;
-    const m = /\b(\d{1,2})\s?(?:or (?:more|above|over|higher)|and (?:above|over|up)|\+)/i.exec(s) ?? /\b(?:at least|minimum of|from)\s(\d{1,2})\b/i.exec(s),
+    const m =
+        /\b(\d{1,2})\s?(?:or (?:more|above|over|higher)|and (?:above|over|up)|\+)/i.exec(s) ?? /\b(?:at least|minimum of|from)\s(\d{1,2})\b/i.exec(s),
       o = /\b(?:over|above|more than|higher than)\s(\d{1,2})\b/i.exec(s),
       n = m ? Number(m[1]) : o ? Number(o[1]) + 1 : 0;
     if (n > Math.max(q.x.hi, q.y.hi) && ok(n)) return n;

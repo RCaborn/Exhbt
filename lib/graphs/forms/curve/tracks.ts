@@ -1,5 +1,6 @@
 import {
   beside,
+  wordsFor,
   cap,
   colOf,
   finish,
@@ -170,7 +171,8 @@ const lead = (g: Graph): string => {
       .sort((a, b) => a.at - b.at);
   return named[0]?.p ?? partsOf(g)[0]!;
 };
-const inTitle = (g: Graph, v: number, dp: number): boolean => new RegExp(`(?<![\\d.])${number(v, dp).replace(".", "\\.")}(?!\\d|\\.\\d)`).test(titleOf(g));
+const inTitle = (g: Graph, v: number, dp: number): boolean =>
+  new RegExp(`(?<![\\d.])${number(v, dp).replace(".", "\\.")}(?!\\d|\\.\\d)`).test(titleOf(g));
 
 /* ---------------- offers ---------------- */
 
@@ -181,7 +183,10 @@ function runOf(t: Table, m: Material): { x: Col; down: boolean; ys: Col[] } | nu
   const x = cs.find((c) => {
     const n = plainName(c.name);
     return (
-      (DOWN.test(n) || CLOCK.test(n) || ALONG.test(n)) && !NOT_X.test(n) && runs(c, rows) !== 0 && new Set(rows.map((i) => c.num![i])).size > rows.length * 0.9
+      (DOWN.test(n) || CLOCK.test(n) || ALONG.test(n)) &&
+      !NOT_X.test(n) &&
+      runs(c, rows) !== 0 &&
+      new Set(rows.map((i) => c.num![i])).size > rows.length * 0.9
     );
   });
   if (!x) return null;
@@ -199,14 +204,14 @@ export const tracks: Kind = {
   offers(t, m) {
     const r = force(t, m) ? null : runOf(t, m);
     if (!r) return [];
-    const names = r.ys.map((c) => low(plainName(c.name)));
+    const names = r.ys.map((c) => low(wordsFor(c)));
     return [
       {
         form: "curve",
         table: t.id,
         parts: { x: r.x.name, ...Object.fromEntries(r.ys.map((c, k) => [PARTS[k]!, c.name])) },
         set: { kind: "tracks", ...(r.down ? { down: true } : {}) },
-        says: `${names.slice(0, -1).join(", ")} and ${names.at(-1)}, ${r.down ? "side by side down one depth" : `one over the other along the same ${low(plainName(r.x.name).split(" ")[0]!)}`}`,
+        says: `${names.slice(0, -1).join(", ")} and ${names.at(-1)}, ${r.down ? "side by side down one depth" : `one over the other along the same ${low(wordsFor(r.x).split(" ")[0]!)}`}`,
       } satisfies Offer,
     ];
   },
@@ -239,18 +244,18 @@ export const tracks: Kind = {
     if (gone) notes.push(gone === 1 ? "One false reading is left out" : `${gone} false readings are left out`);
     for (const y of ys.filter((q) => B.counts.includes(q.part)))
       notes.push(
-        `The averages of ${low(plainName(y.col.name))} count the reading of ${[...y.out].map((i) => number(y.V[i]!, y.col.dp)).join(" and ")} that isn't drawn, as the write-up's do`,
+        `The averages of ${low(wordsFor(y.col))} count the reading of ${[...y.out].map((i) => number(y.V[i]!, y.col.dp)).join(" and ")} that isn't drawn, as the write-up's do`,
       );
     for (const y of ys) {
       const n = y.V.filter((v) => v === null).length;
-      if (n) notes.push(`${n === 1 ? "One place has" : `${number(n, 0)} places have`} no reading of ${low(plainName(y.col.name))} in the file`);
+      if (n) notes.push(`${n === 1 ? "One place has" : `${number(n, 0)} places have`} no reading of ${low(wordsFor(y.col))} in the file`);
     }
     const data = { rows: rows.length, cols: [column("x", X, x.dp, clockUnit(x)), ...ys.map((y) => column(y.part, y.V, y.col.dp, y.col.unit))] },
       names: Record<string, string> = {
-        x: x.unit || !clockUnit(x) ? cap(plainName(x.name)) : "Time",
+        x: x.unit || !clockUnit(x) ? cap(wordsFor(x)) : "Time",
         row: "reading",
         rows: "readings",
-        ...Object.fromEntries(ys.map((y) => [y.part, cap(plainName(y.col.name))])),
+        ...Object.fromEntries(ys.map((y) => [y.part, cap(wordsFor(y.col))])),
       };
     const g0 = bare(S, data),
       says = saysOf(m),
@@ -525,7 +530,9 @@ export const tracks: Kind = {
       title: at(g, X),
       rows: T.flatMap((t) => {
         const j = t.i.indexOf(k);
-        return j < 0 ? [] : [{ shade: t.part === first ? ("strong" as const) : ("soft" as const), text: `${g.name(t.part)} ${say(t.V[j]!, t.dp, t.unit)}` }];
+        return j < 0
+          ? []
+          : [{ shade: t.part === first ? ("strong" as const) : ("soft" as const), text: `${g.name(t.part)} ${say(t.V[j]!, t.dp, t.unit)}` }];
       }),
     };
   },
@@ -599,7 +606,9 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
     lastW =
       B.length && !B[last]!.rest
         ? Math.max(
-            ...T.map((t, k) => (avg[k]![last] === null ? 0 : Math.max(s.m(text(t, last, avg[k]![last]!), big, "f"), s.m(unitSaid(t.unit), tickSize(s), "r")))),
+            ...T.map((t, k) =>
+              avg[k]![last] === null ? 0 : Math.max(s.m(text(t, last, avg[k]![last]!), big, "f"), s.m(unitSaid(t.unit), tickSize(s), "r")),
+            ),
           ) + 12
         : 0,
     toEnd = B.length > 0 && B[last]!.hi >= end0 - (hi - lo) * 0.06,
@@ -666,7 +675,10 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
             .filter((p) => p[0] >= from - 3 && p[0] <= from + size.w + 3)
             .map((p) => p[1])
             .sort((p, r) => p - r);
-          return { up: Math.min(Y - 4, o[Math.floor(o.length * 0.01)] ?? Y) - size.h - 1, dn: Math.max(Y + 3, o[Math.ceil(o.length * 0.99) - 1] ?? Y) + 3 };
+          return {
+            up: Math.min(Y - 4, o[Math.floor(o.length * 0.01)] ?? Y) - size.h - 1,
+            dn: Math.max(Y + 3, o[Math.ceil(o.length * 0.99) - 1] ?? Y) + 3,
+          };
         },
         spot =
           [x0 + 2, x1 - size.w, (x0 + x1 - size.w) / 2]
@@ -685,7 +697,8 @@ function time(f: Parameters<Kind["draw"]>[0], s: Scene, g: Graph): void {
                 b1 + size.h <= box.y + box.h &&
                 s.room.free({ x: a1, y: b1, w: size.w, h: size.h }, 1),
             )
-            .sort((p, r) => Math.abs(p[1] + size.h / 2 - Y) - Math.abs(r[1] + size.h / 2 - Y))[0] ?? ([x0 + 2, Math.max(box.y, span1(x0 + 2).up)] as P);
+            .sort((p, r) => Math.abs(p[1] + size.h / 2 - Y) - Math.abs(r[1] + size.h / 2 - Y))[0] ??
+          ([x0 + 2, Math.max(box.y, span1(x0 + 2).up)] as P);
       s.write("finding", [num], spot[0]!, spot[1]!, "start", { halo: true });
     });
     for (const q of tipsOf(g).filter((p) => p.part === t.part)) {

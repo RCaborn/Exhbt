@@ -23,7 +23,11 @@ export default [
     files: doc(
       "# Does a lid keep tea hot?",
       "",
-      table("Temperature (°C) | 0 min | 10 min | 20 min | 30 min | 40 min", "Without lid | 88 | 71 | 60 | 52 | 46", "With lid | 88 | 79 | 72 | 66 | 61"),
+      table(
+        "Temperature (°C) | 0 min | 10 min | 20 min | 30 min | 40 min",
+        "Without lid | 88 | 71 | 60 | 52 | 46",
+        "With lid | 88 | 79 | 72 | 66 | 61",
+      ),
       "",
       "With the lid on, the tea was still 61 °C after 40 minutes.",
     ),
@@ -131,7 +135,11 @@ export default [
     files: doc(
       "# Does a lid keep tea hot?",
       "",
-      table("Mug | Start | 10 | 20 | 30 | 40", "Without lid | 88 °C | 71 °C | 60 °C | 52 °C | 46 °C", "With lid | 88 °C | 79 °C | 72 °C | 66 °C | 61 °C"),
+      table(
+        "Mug | Start | 10 | 20 | 30 | 40",
+        "Without lid | 88 °C | 71 °C | 60 °C | 52 °C | 46 °C",
+        "With lid | 88 °C | 79 °C | 72 °C | 66 °C | 61 °C",
+      ),
       "",
       "Without a lid the tea cooled to 46 °C.",
     ),
@@ -260,7 +268,14 @@ export default [
     files: doc(
       "# Canteen food waste",
       "",
-      table("Week | Our school (kg) | Next school (kg)", "1 | 52.0 | 51.2", "2 | 50.9 | 51.5", "3 | 49.1 | 50.8", "4 | 48.0 | 51.1", "5 | 46.8 | 51.4"),
+      table(
+        "Week | Our school (kg) | Next school (kg)",
+        "1 | 52.0 | 51.2",
+        "2 | 50.9 | 51.5",
+        "3 | 49.1 | 50.8",
+        "4 | 48.0 | 51.1",
+        "5 | 46.8 | 51.4",
+      ),
       "",
       "A smaller plate cut our food waste by a tenth in five weeks.",
     ),

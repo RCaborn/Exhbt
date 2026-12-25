@@ -81,7 +81,9 @@ function inBoth(s: string, names: { of: string[]; each: string[][] } = { of: [],
   // Said the other way round: "both rooms were tried by everyone", "each person's two times", "the difference for each plant".
   const turned =
     /\bboth\b[^.;,]{1,50}\bby (?:each|every|all|everyone|everybody|the same)\b|\b(?:each|every) [a-z]+['\u2019]s? (?:two|three|both|pair)\b|\b(?:two|both|three) [a-z]+ (?:of|for|from) (?:each|every) ([a-z]+)|\bdifferences? (?:for|within) (?:each|every) ([a-z]+)/g;
-  if ([...low.matchAll(turned)].some((m) => !is(m[1] ?? m[2], kinds) && !/^(?:group|day|week)$/.test(m[1] ?? m[2] ?? "") && meant(s.slice(0, m.index))))
+  if (
+    [...low.matchAll(turned)].some((m) => !is(m[1] ?? m[2], kinds) && !/^(?:group|day|week)$/.test(m[1] ?? m[2] ?? "") && meant(s.slice(0, m.index)))
+  )
     return true;
   return [...s.matchAll(ONES)].some((m) => {
     const end = m.index + m[0].length,
@@ -121,9 +123,11 @@ function inBoth(s: string, names: { of: string[]; each: string[][] } = { of: [],
     if (
       AGAIN.some((r) => [...rest.matchAll(r)].some((k) => sure(k.index, k[0]))) ||
       (came &&
-        [...rest.matchAll(/\b(?:later|again|back|returned|the (?:next|following|second) (?:day|week|month|time)|(?:every|each) time|both times)\b/gi)].some(
-          (k) => /returned/i.test(k[0]) || sure(k.index),
-        ))
+        [
+          ...rest.matchAll(
+            /\b(?:later|again|back|returned|the (?:next|following|second) (?:day|week|month|time)|(?:every|each) time|both times)\b/gi,
+          ),
+        ].some((k) => /returned/i.test(k[0]) || sure(k.index)))
     )
       return true;
     if (
@@ -239,7 +243,9 @@ export function believable(t: Table, groups: number[][], cols: { y: string[]; by
               .match(/[a-z]{3,}/g) ?? [],
         )
         .map((w) => single(w) || w),
-      each: called.map((l, k) => l.filter((w) => !/^(?:the|and|with|for|before|after|without)$/.test(w) && !called.some((o, j) => j !== k && o.includes(w)))),
+      each: called.map((l, k) =>
+        l.filter((w) => !/^(?:the|and|with|for|before|after|without)$/.test(w) && !called.some((o, j) => j !== k && o.includes(w))),
+      ),
     };
   const { ones, both, tests } = told(said),
     key = JSON.stringify(names);

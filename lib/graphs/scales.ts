@@ -42,7 +42,9 @@ export function component(heading: string, text: string): string | null {
     said = new RegExp(`\\bfirst\\s+(?:two\\s+)?(?:principal )?(?:components?|dimensions?)\\b`, "i").test(text);
   if (!said) return null;
   const of = /\d%\s+(of the (?:variation|variance)|of variance|of variation)/i.exec(text)?.[1],
-    n = new RegExp(`\\b${w}\\b(?: principal)?(?: component| dimension)?(?: [a-z]+){0,3} (\\d{1,2}(?:\\.\\d+)?)\\s?(?:%|per cent)`, "i").exec(text)?.[1];
+    n = new RegExp(`\\b${w}\\b(?: principal)?(?: component| dimension)?(?: [a-z]+){0,3} (\\d{1,2}(?:\\.\\d+)?)\\s?(?:%|per cent)`, "i").exec(
+      text,
+    )?.[1];
   return n && of ? `${w[0]!.toUpperCase()}${w.slice(1)} component, ${n}% ${of.toLowerCase()}` : `${w[0]!.toUpperCase()}${w.slice(1)} component`;
 }
 
@@ -96,7 +98,10 @@ export function scaleNames(
     if (!typedHeading(h)) return as;
     return (
       fair(
-        (two ? two[i]!.name : h === file.y[0] && one && c && agrees(one, h) ? one.name : h === file.x && along ? along.name : "").replace(/\s*\([^)]*\)$/, ""),
+        (two ? two[i]!.name : h === file.y[0] && one && c && agrees(one, h) ? one.name : h === file.x && along ? along.name : "").replace(
+          /\s*\([^)]*\)$/,
+          "",
+        ),
       ) || as
     );
   });

@@ -94,7 +94,8 @@ function ranks(t: Table, v: View, s: string): true | string | null {
     if (t.keep[i] && has(by, i) && has(y, i))
       rows.push({ name: by.lv && by.levels ? by.levels[by.lv[i]!]! : by.num ? String(by.num[i]) : by.raw[i]!, words: new Set(), y: y.num[i]! });
   if (rows.some((r) => r.y < 0) || rows.length < 2 || new Set(rows.map((r) => r.name.toLowerCase())).size < rows.length) return null;
-  for (const r of rows) r.words = new Set(tokens(r.name.replace(/^\W+/, "")).length ? tokens(`x ${r.name}`).filter((w) => w !== "x") : [r.name.toLowerCase()]);
+  for (const r of rows)
+    r.words = new Set(tokens(r.name.replace(/^\W+/, "")).length ? tokens(`x ${r.name}`).filter((w) => w !== "x") : [r.name.toLowerCase()]);
   const shared = new Set([...rows[0]!.words].filter((w) => rows.every((r) => r.words.has(w)))),
     own = new Set(rows.flatMap((r) => [...r.words]).filter((w) => !shared.has(w)));
   const who = (q: string) => {
@@ -126,7 +127,9 @@ function ranks(t: Table, v: View, s: string): true | string | null {
     top = A.every((a) => rest.every((r) => a.y > r.y)),
     low = A.every((a) => rest.every((r) => a.y < r.y)),
     way = e[3] || /most/i.test(e[1] ?? e[2] ?? "") ? 1 : e[4] || /least|fewest/i.test(e[1] ?? e[2] ?? "") ? -1 : 0;
-  return (way > 0 ? top : way < 0 ? low : top || low) ? true : `"${e[0]}", and ${A.map((a) => a.name).join(" and ")} ${A.length > 1 ? "aren't" : "isn't"}`;
+  return (way > 0 ? top : way < 0 ? low : top || low)
+    ? true
+    : `"${e[0]}", and ${A.map((a) => a.name).join(" and ")} ${A.length > 1 ? "aren't" : "isn't"}`;
 }
 export function race(m: Settled, t: Table, v: View, s: string): true | 1 | string | null {
   const rank = ranks(t, v, s);
@@ -170,7 +173,8 @@ export function race(m: Settled, t: Table, v: View, s: string): true | 1 | strin
         ),
       p = /\bfrom (?:about |around |just )?[£$€]?(\d[\d,]*(?:\.(\d+))?)(?!\d|st|nd|rd|th)/i.exec(s),
       year = (z: RegExpExecArray | null) => !z || /^(?:19|20)\d\d$/.test(z[1]!),
-      is = (z: RegExpExecArray, x?: number) => x !== undefined && Math.abs(x - Number(z[1]!.replace(/,/g, ""))) <= 0.5 * 10 ** -(z[2]?.length ?? 0) + 1e-9;
+      is = (z: RegExpExecArray, x?: number) =>
+        x !== undefined && Math.abs(x - Number(z[1]!.replace(/,/g, ""))) <= 0.5 * 10 ** -(z[2]?.length ?? 0) + 1e-9;
     if (year(q)) return true;
     const k2 = when(s.slice(q!.index)) ?? k;
     if (!is(q!, at(r, k2)) && !(k2 === k && is(q!, Math.max(...r.at.values())))) return `${q![1]} isn't where ${r.name} got to`;
@@ -231,7 +235,9 @@ export function race(m: Settled, t: Table, v: View, s: string): true | 1 | strin
     size =
       /\b(?:the )?(most|fastest|quickest|furthest|least|slowest)\b|\bmore than (?:any|all|every|the others?|the rest)\b/i.exec(tail) ??
       /\b(most|least)\b$/i.exec(head.trim());
-  const every = /\b(?:every|each) (?:year|month|week|day|time|term|visit|stage|season|round|quarter)\b|\b(?:steadily|throughout|non-?stop)\b/i.test(tail),
+  const every = /\b(?:every|each) (?:year|month|week|day|time|term|visit|stage|season|round|quarter)\b|\b(?:steadily|throughout|non-?stop)\b/i.test(
+      tail,
+    ),
     only = /\bonly\b/i.test(head),
     both = /\b(?:both|all|every|each)\b/i.exec(head),
     none = /\b(?:neither|none|no)\b/i.test(head),

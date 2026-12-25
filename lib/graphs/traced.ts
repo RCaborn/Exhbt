@@ -210,7 +210,11 @@ export class Tracer {
       const of = (p: number): string[] =>
         p === 50
           ? ["p50", "50th percentile", "median", "half"]
-          : [`p${p}`, `${p}th percentile`, ...(p > 50 ? [`slowest ${Math.round((100 - p) * 10) / 10}%`, `top ${Math.round((100 - p) * 10) / 10}%`] : [])];
+          : [
+              `p${p}`,
+              `${p}th percentile`,
+              ...(p > 50 ? [`slowest ${Math.round((100 - p) * 10) / 10}%`, `top ${Math.round((100 - p) * 10) / 10}%`] : []),
+            ];
       for (const g of grids)
         for (const r of g.cells)
           for (const c of r) {
@@ -219,7 +223,9 @@ export class Tracer {
                 ? Math.round(Number(s) * 1000) / 10
                 : s === "median"
                   ? 50
-                  : Number(/^p\s?(\d{1,2}(?:\.\d)?)\b/.exec(s)?.[1] ?? /^(\d{1,2}(?:\.\d)?)(?:st|nd|rd|th) (?:percentile|centile)/.exec(s)?.[1] ?? NaN);
+                  : Number(
+                      /^p\s?(\d{1,2}(?:\.\d)?)\b/.exec(s)?.[1] ?? /^(\d{1,2}(?:\.\d)?)(?:st|nd|rd|th) (?:percentile|centile)/.exec(s)?.[1] ?? NaN,
+                    );
             if (p > 0) also.set(s, [...new Set([...(also.get(s) ?? []), ...of(p)])]);
           }
     }
@@ -288,7 +294,9 @@ export class Tracer {
           this.also2.set(names[i]!, [...(this.also2.get(names[i]!) ?? []), k]);
       }
     }
-    const labels = (s: Sheet) => [...new Set([...s.spots.flatMap((p) => [...p.side, ...p.heads, ...p.titles, ...(p.block ? [p.block] : [])]), ...s.place])];
+    const labels = (s: Sheet) => [
+      ...new Set([...s.spots.flatMap((p) => [...p.side, ...p.heads, ...p.titles, ...(p.block ? [p.block] : [])]), ...s.place]),
+    ];
     this.byRow = this.sheets.map((s) => new Names(this.rowNames, labels(s), also));
     this.byAcross = this.sheets.map((s) => new Names(q.across, labels(s), also));
     this.byMeasure = this.sheets.map((s) => new Names([q.measure], labels(s)));
@@ -297,7 +305,8 @@ export class Tracer {
   /** A label that is a name of the other kind and nothing more: "bright" is the row called Bright light, and says nothing of the column called Brightness added. */
   private readonly other = new Map<Names, Map<string, boolean>>();
   private theirs(n: Names, g: number, l: string): boolean {
-    const m = !this.rowDim || !this.acrossDim ? undefined : n === this.byRow[g] ? this.byAcross[g] : n === this.byAcross[g] ? this.byRow[g] : undefined;
+    const m =
+      !this.rowDim || !this.acrossDim ? undefined : n === this.byRow[g] ? this.byAcross[g] : n === this.byAcross[g] ? this.byRow[g] : undefined;
     if (!m) return false;
     const kept = this.other.get(n) ?? new Map<string, boolean>(),
       had = kept.get(l);
@@ -557,7 +566,8 @@ export class Tracer {
     }
     if (heap.length < there.length && like.length === heap.length) return heap[like.indexOf(first)]?.some((q) => q.x === i) ? 1 : -1;
     // The nearest name in its own part of the sentence.
-    const cut = (a: number, b: number) => /[;,.]|\b(?:and|but|while|against|compared|versus|than|whereas)\b/.test(low.slice(Math.min(a, b), Math.max(a, b))),
+    const cut = (a: number, b: number) =>
+        /[;,.]|\b(?:and|but|while|against|compared|versus|than|whereas)\b/.test(low.slice(Math.min(a, b), Math.max(a, b))),
       close = there.filter((q) => !cut(q.at, w.at));
     if (close.length === 1) return close[0]!.x === i ? 0.9 : -0.6;
     return there.some((q) => q.x === i) ? 0.45 : -0.2;
@@ -585,7 +595,8 @@ export class Tracer {
         across = (part === 1) !== (j === 0) ? -1 : mate && other && !equal(mate, other) ? -0.6 : 1;
       } else if (this.q.shares && mate && !near(mate.v, v.v) && t.w.some((x) => equal(x, mate)))
         across = Math.abs(v.v) < Math.abs(mate.v) === (j === 0) ? 1 : -1;
-      else if (move && !named) across = this.inTime ? ((move === 1) === (j === (this.inTime > 0 ? 0 : 1)) ? 0.8 : -1) : (move === 1) === (j === 0) ? 0.3 : -0.2;
+      else if (move && !named)
+        across = this.inTime ? ((move === 1) === (j === (this.inTime > 0 ? 0 : 1)) ? 0.8 : -1) : (move === 1) === (j === 0) ? 0.3 : -0.2;
       else across = this.said(t, k, A, j);
     }
     return { row, across, all: (row + across) / this.dims };
@@ -611,7 +622,11 @@ export class Tracer {
           !(/* "Two of 18 (11 per cent)" */ (this.q.shares && !v.unit && inUnit(w.unit, "%"))) &&
           !(itself && t.w.filter((q) => equal(q, w)).length < 2)
         )
-          out.push({ fit: this.inSentence(t, k, i, j, v), w, place: { file: "", quote: t.s.text.length > 160 ? `${t.s.text.slice(0, 159)}…` : t.s.text } });
+          out.push({
+            fit: this.inSentence(t, k, i, j, v),
+            w,
+            place: { file: "", quote: t.s.text.length > 160 ? `${t.s.text.slice(0, 159)}…` : t.s.text },
+          });
       });
     // A table typed one cell to a line, that the reader made no table of.
     for (const l of this.lone) {
@@ -700,7 +715,8 @@ export class Tracer {
       return false;
     if (this.unit && (w.unit || /^(?:%|£|€|\$)$/.test(this.unit)) && !inUnit(w.unit, this.unit)) return false;
     if (
-      (/\b(?:by|another|extra|further|only an?|of the|out of)\s*(?:about |around |just |only |over |nearly )?[£$€]?$/i.test(before) && !this.q.shares) ||
+      (/\b(?:by|another|extra|further|only an?|of the|out of)\s*(?:about |around |just |only |over |nearly )?[£$€]?$/i.test(before) &&
+        !this.q.shares) ||
       /^\s*(?:%|percent|per cent)?\s*(?:[a-z%°/²³]{1,14}\s+){0,4}?(?:more|less|fewer|higher|lower|faster|slower|quicker|longer|shorter|better|worse|above|below|ahead|behind|apart|times|difference|gap|better)\b/i.test(
         after,
       )
@@ -709,7 +725,8 @@ export class Tracer {
     const heard = (l: string[], x: number) => this.hears(s, l).much[x]! >= 0.75,
       like = t.w.filter((q) => sameKind(q, w)).length,
       many =
-        Math.max(1, this.rowDim ? this.hears(s, this.rowNames).there.length : 1) * Math.max(1, this.acrossDim ? this.hears(s, this.q.across).there.length : 1);
+        Math.max(1, this.rowDim ? this.hears(s, this.rowNames).there.length : 1) *
+        Math.max(1, this.acrossDim ? this.hears(s, this.q.across).there.length : 1);
     if (
       (this.rowDim && !heard(this.rowNames, i)) ||
       (this.acrossDim && !heard(this.q.across, j) && !(this.q.shares && partOf(s, t.w, k)) && !fromTo(s, t.w, k))
@@ -727,7 +744,9 @@ export class Tracer {
   all(): Trace[][] {
     const { rows } = this.q,
       cells = rows.flatMap((r, i) =>
-        r.values.flatMap((v, j) => (v ? [{ v, i, j, hits: this.inTables(v, i, j), words: this.inWords(v, i, j), facts: this.inFacts(v, i, j) }] : [])),
+        r.values.flatMap((v, j) =>
+          v ? [{ v, i, j, hits: this.inTables(v, i, j), words: this.inWords(v, i, j), facts: this.inFacts(v, i, j) }] : [],
+        ),
       );
     type C = (typeof cells)[number];
     // A table that holds most of the numbers can say which of them stand in the wrong place. One that holds a few by chance can't, and nor can a column that counts the rows.
@@ -855,7 +874,8 @@ export class Tracer {
         if (this.q.shares && c.j === 1 && this.oneWhole) {
           const parts = cells.flatMap((o) => (o.j === 0 && best.get(o)![g] ? [best.get(o)![g]!.spot!] : [])),
             t = here.find(
-              (h) => (this.addsUp || h.spot!.sum) && parts.length > 0 && (parts.every((p) => p.c === h.spot!.c) || parts.every((p) => p.r === h.spot!.r)),
+              (h) =>
+                (this.addsUp || h.spot!.sum) && parts.length > 0 && (parts.every((p) => p.c === h.spot!.c) || parts.every((p) => p.r === h.spot!.r)),
             );
           if (t) {
             own = { ...t, fit: { row: 1, across: 1, all: 1 } };
@@ -987,7 +1007,9 @@ export class Tracer {
           ...(wrong ? { hit: wrong } : {}),
           ...(wrong?.spot ? { under: differs(wrong.spot, there) } : {}),
           there: there.w[0]!,
-          ...(minus >= 0.7 && !(this.q.shares && best.get(cells.find((o) => o.i === c.i && o.j !== c.j)!)?.[there.g]?.spot === there) ? { own: there } : {}),
+          ...(minus >= 0.7 && !(this.q.shares && best.get(cells.find((o) => o.i === c.i && o.j !== c.j)!)?.[there.g]?.spot === there)
+            ? { own: there }
+            : {}),
         });
         continue;
       }
@@ -1038,7 +1060,9 @@ export class Tracer {
     if (this.rowDim) {
       const at = rows.map((_, i) => {
           const p = out[i]!.find((t) => (t.is === "placed" || t.is === "line") && t.hit?.spot)?.hit!.spot;
-          return p ? ([...p.side, ...p.heads].find((l) => /^(?:[A-Z][a-z]+ )?[A-Z]{1,2}\d{0,2}$/.test(l) && this.byRow[p.g]!.of([l])[i]! < 0.5) ?? "") : "";
+          return p
+            ? ([...p.side, ...p.heads].find((l) => /^(?:[A-Z][a-z]+ )?[A-Z]{1,2}\d{0,2}$/.test(l) && this.byRow[p.g]!.of([l])[i]! < 0.5) ?? "")
+            : "";
         }),
         says = saidOf(
           this.told.map((t) => t.s.text),
@@ -1246,7 +1270,11 @@ export function inOrder(names: string[]): number {
       : undefined;
   });
   if (n[0] !== undefined && n[1] !== undefined && n[0] !== n[1]) return n[0]! < n[1]! ? 1 : -1;
-  return EARLY.test(x) && LATE.test(y) && !(LATE.test(x) && EARLY.test(y)) ? 1 : EARLY.test(y) && LATE.test(x) && !(LATE.test(y) && EARLY.test(x)) ? -1 : 0;
+  return EARLY.test(x) && LATE.test(y) && !(LATE.test(x) && EARLY.test(y))
+    ? 1
+    : EARLY.test(y) && LATE.test(x) && !(LATE.test(y) && EARLY.test(x))
+      ? -1
+      : 0;
 }
 /** "Figure 3", "Table 2", "section 4", "page 6". */
 const NOT_A_NUMBER = /\b(?:fig(?:ure|\.)?|photo|table|tab\.|section|chapter|part|listing|appendix|eq(?:uation|\.)?|page|pp?\.|step)\s*$/i;
@@ -1266,7 +1294,9 @@ function whereSaid(text: string, name: string, all: string[]): number {
       list.some((w) =>
         wordsOf(m[0]).some(
           (q) =>
-            q.w === w.w || (q.n !== undefined && q.n === w.n) || (q.w.length > 3 && w.w.length > 3 && (q.w.startsWith(w.w.slice(0, 5)) || w.w.startsWith(q.w))),
+            q.w === w.w ||
+            (q.n !== undefined && q.n === w.n) ||
+            (q.w.length > 3 && w.w.length > 3 && (q.w.startsWith(w.w.slice(0, 5)) || w.w.startsWith(q.w))),
         ),
       )
     ) {

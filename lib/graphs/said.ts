@@ -110,12 +110,18 @@ export function fieldOf(p: Copied, others: string[] = []): Field | null {
       l
         .flatMap(wordsOf)
         .filter(
-          (w) => !w.small && w.n === undefined && !/^(?:mean|average|median|total|number|count|rate|share|percentage|figure|change|amount|level)$/.test(w.w),
+          (w) =>
+            !w.small &&
+            w.n === undefined &&
+            !/^(?:mean|average|median|total|number|count|rate|share|percentage|figure|change|amount|level)$/.test(w.w),
         ),
     known = words([name, p.tail ?? "", p.rowIs, p.rowsAre, p.acrossName ?? "", ...p.rows.map((r) => r.name), ...p.across.map((a) => a.name)]),
     sort = sortOf(p.kind === "shares" ? undefined : unit, headOf(name));
   known.push(...wordsOf(sort ? (CALLED[sort] ?? "") : ""));
-  const subj = [...words([headOf(name), p.tail ?? "", p.rowIs, p.rowsAre, ...p.rows.map((r) => r.name)]), ...wordsOf(sort ? (CALLED[sort] ?? "") : "")];
+  const subj = [
+    ...words([headOf(name), p.tail ?? "", p.rowIs, p.rowsAre, ...p.rows.map((r) => r.name)]),
+    ...wordsOf(sort ? (CALLED[sort] ?? "") : ""),
+  ];
   return {
     p,
     shape: (p.kind === "sides" ? "pairs" : p.kind) as Shape,
@@ -178,7 +184,8 @@ const headOf = (name: string): string => {
   const x = /^(\S.*?)\s(?:for|of|in|on|at|per|to|from|after|before|by)\s/i.exec(name.replace(/\(.*\)/, ""));
   return x &&
     wordsOf(x[1]!).some(
-      (w) => !w.small && w.n === undefined && !/^(?:mean|average|median|total|number|count|rate|share|percentage|figure|change|amount|level)$/.test(w.w),
+      (w) =>
+        !w.small && w.n === undefined && !/^(?:mean|average|median|total|number|count|rate|share|percentage|figure|change|amount|level)$/.test(w.w),
     )
     ? x[1]!
     : name;
@@ -240,10 +247,12 @@ export function masked(f: Field, raw: string): Masked {
         nothing = not && own.length === 1,
         twin = !not && names.some((n, z) => z !== k && NEGATIVE.test(n) && W[z]!.some((w) => own.some((o) => same(o, w)))),
         months = own.filter((w) => isMonth(w.w));
-      const fits = (q: Word, w: Word) => (w.code ? !!q.code && q.n === w.n : w.nth !== undefined || w.n !== undefined ? sameWord(q, w) >= 0.9 : same(q, w)),
+      const fits = (q: Word, w: Word) =>
+          w.code ? !!q.code && q.n === w.n : w.nth !== undefined || w.n !== undefined ? sameWord(q, w) >= 0.9 : same(q, w),
         hit = toks.map((t) => own.some((w) => t.w.some((q) => fits(q, w)))),
         side = asides(name),
-        /* its first words tell it from the rest without the aside */ headed = side.length > 0 && own.some((w) => !side.includes(w.w) && rare.get(w.w) === 1),
+        /* its first words tell it from the rest without the aside */ headed =
+          side.length > 0 && own.some((w) => !side.includes(w.w) && rare.get(w.w) === 1),
         label = /^([A-Za-z]+)\s?\d+/.exec(name)?.[1];
       for (let a = 0; a < toks.length; a++) {
         if (!hit[a]) continue;
@@ -295,7 +304,8 @@ export function masked(f: Field, raw: string): Masked {
         // "Run 3" is run three, and never three runs. "Years 9 and 11" names both.
         if (label && [...got].some((w) => w.n !== undefined) && !labelled(raw.slice(0, at + 1), raw.slice(at, end), label)) continue;
         // "The dressing" for "Dressing clean, dry and intact": its first word, when no other name has it.
-        if (got.has(own[0]!) && own.length > 1 && own[0]!.n === undefined && weigh(own[0]!) === 1 && !STATS.test(own[0]!.w)) full = Math.max(full, 0.5);
+        if (got.has(own[0]!) && own.length > 1 && own[0]!.n === undefined && weigh(own[0]!) === 1 && !STATS.test(own[0]!.w))
+          full = Math.max(full, 0.5);
         // The one word that is left of "No tutor" is enough for "Had a tutor" when nothing says no.
         if (names.some((n, z) => z !== k && NEGATIVE.test(n) && [...got].some((w) => W[z]!.some((o) => same(o, w)))) && !not && names.length < 4)
           full = Math.max(full, 0.6);
@@ -318,7 +328,13 @@ export function masked(f: Field, raw: string): Masked {
         if (full < 0.95 && !digits && /\d\s$/.test(raw.slice(0, at)) && !own.some((w) => w.n !== undefined)) continue;
         if (digits && own.length > 1 && got.size < own.length) continue;
         // "The 40 N/mm² limit" isn't 40% glass.
-        if (digits && f.unit && f.unit !== shortUnit(f.p.acrossUnit) && !squash(name).includes(f.unit) && raw.slice(end).trimStart().startsWith(f.unit))
+        if (
+          digits &&
+          f.unit &&
+          f.unit !== shortUnit(f.p.acrossUnit) &&
+          !squash(name).includes(f.unit) &&
+          raw.slice(end).trimStart().startsWith(f.unit)
+        )
           continue;
         if (
           ((digits ||
@@ -331,7 +347,9 @@ export function masked(f: Field, raw: string): Masked {
                   wordsOf(name).some((w) => w.n === undefined && !/^(?:to|and|or|under|over)$/.test(w.w) && w.w === q.w),
                 )
               : /^\s?(?:%|°|[a-z]+\b)/.test(raw.slice(end)))) ||
-          (digits && /[£$€]\s?$|\b(?:to|than|of|by)\s+(?:about |just |only |nearly )?$/i.test(raw.slice(0, at)) && !unitAfter(f, name, raw.slice(end)))
+          (digits &&
+            /[£$€]\s?$|\b(?:to|than|of|by)\s+(?:about |just |only |nearly )?$/i.test(raw.slice(0, at)) &&
+            !unitAfter(f, name, raw.slice(end)))
         )
           continue;
         found.push({ of, ks: [k], at, end, full, much: got.size });
@@ -402,7 +420,13 @@ export function masked(f: Field, raw: string): Masked {
   const some = (k: Hit): number[] => {
     const l = [...new Set(k.ks)].sort((a, b) => a - b),
       part = l.length > 1 && k.of === "pt" ? /\b(early|late|mid)(?:\s+in)?[\s-]+$/i.exec(raw.slice(0, k.at))?.[1]?.toLowerCase() : undefined;
-    return part === "early" ? l.slice(0, 1) : part === "late" ? l.slice(-1) : part ? l.slice(Math.floor((l.length - 1) / 2), Math.ceil((l.length + 1) / 2)) : l;
+    return part === "early"
+      ? l.slice(0, 1)
+      : part === "late"
+        ? l.slice(-1)
+        : part
+          ? l.slice(Math.floor((l.length - 1) / 2), Math.ceil((l.length + 1) / 2))
+          : l;
   };
   for (const k of kept) {
     s += raw.slice(last, k.at) + (k.of === "row" ? ROW : PT).repeat(k.end - k.at);
@@ -506,7 +530,10 @@ const MORE =
     /^(?:more|most|higher|highest|bigger|biggest|larger|largest|greater|greatest|top|maximum|busier|busiest|commoner|commonest|likelier|likeliest|fuller|fullest|favourite|main|richer|richest)$/,
   FEWER = /^(?:less|least|fewer|fewest|lower|lowest|smaller|smallest|minimum|rarer|rarest|emptier|emptiest|poorer|poorest)$/;
 /** One word: 1 for more of what was measured, -1 for less, 0 for one end or the other, null when it is about something else. */
-export function wayOf(f: { sort: Sort | null; good: 1 | -1 | 0; count: boolean; stems?: string[]; sense?: 1 | -1 | 0 }, word: string): 1 | -1 | 0 | null {
+export function wayOf(
+  f: { sort: Sort | null; good: 1 | -1 | 0; count: boolean; stems?: string[]; sense?: 1 | -1 | 0 },
+  word: string,
+): 1 | -1 | 0 | null {
   const w = word.toLowerCase(),
     g = FORMS.get(w),
     own = g ? BASES.get(g.base)!.find(([s]) => s === f.sort) : undefined;
@@ -642,9 +669,20 @@ export function dirs(f: Field, s: string): Dir[] {
     }
   }
   const l = out
-    .filter((d) => !(d.verb && idle(f, s, d.at, d.end)))
+    .filter(
+      (d) =>
+        !(
+          d.verb &&
+          (idle(f, s, d.at, d.end) ||
+            (/^(?:falls?|fell)$/i.test(d.word) && /\b(?:rain|snow|sleet|hail|lea(?:f|ves)|shadow|light)\s$/i.test(s.slice(0, d.at))) ||
+            (/^falls?$/i.test(d.word) &&
+              /\b(?:most|half|third|quarter|much|%) of (?:the |its |all )*(?:\u2460+|[a-z]+) $/i.test(s.slice(0, d.at)) &&
+              /^\s+(?:from|between|in|on|within|during|before|after)\b/i.test(s.slice(d.end))))
+        ),
+    )
     .sort((a, b) => a.at - b.at || b.end - a.end)
     .filter((d, i, a) => !a.slice(0, i).some((e) => d.at < e.end));
+  // Rain falls whether there is more of it or less, and "most of it falls from May" says where it sits.
   // The losing is what was measured: "lost more water" is the "more".
   // "Lost 18 ms" is slower, and "lost 18 seconds" off a mile is quicker.
   return l.filter(

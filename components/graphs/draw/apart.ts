@@ -98,7 +98,8 @@ export function apart(s: Scene, g: Graph): void {
   // A long run is a cloud of fine dots, and the middle reading of each short stretch is joined to the next. A short one joins its own readings.
   const many = all.length > 200,
     wide = many
-      ? (WIDTHS.map((w) => w * 10 ** Math.max(0, Math.floor(Math.log10((hi - lo) / 6000)))).find((w) => (hi - lo) / w <= (s.phone ? 40 : 70)) ?? (hi - lo) / 50)
+      ? (WIDTHS.map((w) => w * 10 ** Math.max(0, Math.floor(Math.log10((hi - lo) / 6000)))).find((w) => (hi - lo) / w <= (s.phone ? 40 : 70)) ??
+        (hi - lo) / 50)
       : 0,
     bins = many ? Math.ceil((hi - lo) / wide) : 0,
     rad = Math.min(many ? 1.5 : 2.6, radius(all.length, s.look.dot, s.phone));
@@ -241,11 +242,21 @@ export function apart(s: Scene, g: Graph): void {
     s.said.push(`Each line joins the middle reading of every ${n === 1 && /s$/.test(u) ? u.slice(0, -1) : `${number(n)}${u ? ` ${u}` : " steps"}`}`);
   }
   const ts = to
-    ? Array.from({ length: Math.floor(hi / to[0] / by2) + 1 }, (_, j) => ({ v: j * by2 * to[0], text: number(j * by2) })).filter((t) => t.v >= lo && t.v <= hi)
+    ? Array.from({ length: Math.floor(hi / to[0] / by2) + 1 }, (_, j) => ({ v: j * by2 * to[0], text: number(j * by2) })).filter(
+        (t) => t.v >= lo && t.v <= hi,
+      )
     : show
       ? dateTicks(lo, hi, s.phone ? 5 : 8, show)
       : ticks(lo, hi, s.phone ? 5 : 8).filter((t) => t.v >= lo - 1e-9 && t.v <= hi + 1e-9);
-  const end = footAxis(s, x, ts, foot, left, right, show ? undated(lo, hi, ts, show) : to ? `${g.name(r.x!).replace(/,.*$/, "")}, ${to[1]}` : g.title(r.x!));
+  const end = footAxis(
+    s,
+    x,
+    ts,
+    foot,
+    left,
+    right,
+    show ? undated(lo, hi, ts, show) : to ? `${g.name(r.x!).replace(/,.*$/, "")}, ${to[1]}` : g.title(r.x!),
+  );
   s.h = Math.max(s.h, end + 2);
   const note = s.words ? g.note() : null;
   if (note && r.note) under(s, noteLine(g, note));

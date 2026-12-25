@@ -231,7 +231,11 @@ test("the known kinds of row are still drawn as they were", async () => {
         PLACES.slice(0, 11).every((q) => written(p.svg).includes(q)) && !/\d+ more\b/.test(p.shown),
         p.shown,
       );
-      is(`${w}: and what else it says keeps to forty words`, besideNames(html) <= 40, `${besideNames(html)} beside the names, ${countWords(html)} in all`);
+      is(
+        `${w}: and what else it says keeps to forty words`,
+        besideNames(html) <= 40,
+        `${besideNames(html)} beside the names, ${countWords(html)} in all`,
+      );
     }
   if (lamps)
     for (const w of [340, 720]) {
@@ -259,7 +263,9 @@ test("the known kinds of row are still drawn as they were", async () => {
   is("three loaves within 9 g are drawn", !!cut);
   if (cut)
     for (const w of [340, 720]) {
-      const t = [...layout(cut, w, { id: "c" }).svg.matchAll(/<text class="[^"]*gx-tk[^"]*"[^>]*>([^<]*)</g)].map((m) => Number(m[1]!.replace(/,/g, "")));
+      const t = [...layout(cut, w, { id: "c" }).svg.matchAll(/<text class="[^"]*gx-tk[^"]*"[^>]*>([^<]*)</g)].map((m) =>
+        Number(m[1]!.replace(/,/g, "")),
+      );
       is(`${w}: a scale that leaves most of itself out prints at least three of its numbers`, t.length >= 3 && t.every((q) => q > 700), t);
     }
   const cups = (

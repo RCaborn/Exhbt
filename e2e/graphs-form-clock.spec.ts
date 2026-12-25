@@ -369,7 +369,12 @@ test("the clock form: what it is offered for, what it draws and says, and what i
       ],
       "# Where moss grows\n\nMost patches of moss faced north.\n\n| Side of the trunk facing | Patches |\n|---|---|\n| North | 21 |\n| North-east | 13 |\n| East | 6 |\n| South-east | 2 |\n| South | 1 |\n| South-west | 3 |\n| West | 7 |\n| North-west | 15 |\n",
     );
-    const g = drawn("clock", m, { title: "49 of 68 patches of moss face between north-west and north-east", strong: [], rowIs: "patch", rowsAre: "patches" });
+    const g = drawn("clock", m, {
+      title: "49 of 68 patches of moss face between north-west and north-east",
+      strong: [],
+      rowIs: "patch",
+      rowsAre: "patches",
+    });
     is("a table in the write-up alone", !!g && title(g).startsWith("49 of 68"), g ? `${title(g)} | ${g.recipe.misses?.join()}` : "");
     keeps("moss", g);
   }

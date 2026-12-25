@@ -11,6 +11,7 @@ import { OVER, UNDER, across, along, among, aside, oneLine, counted, farEnds, ot
 import { kindOf, waysOf, type Kind } from "./ways";
 import { ended, moreOf, oftenest, pairSays } from "./ends";
 import { levelOf as levelLine } from "./lines";
+import { parted } from "./parted";
 
 /**
  * What a sentence claims, held against the student's own rows and, where the rows can't say, against
@@ -53,9 +54,11 @@ export function moves(s: string, unit?: string, count = false): Move[] {
   const event =
       /\b(?:when|once|after|since|before|until|as)\b[^,{]*?\b(?:went|goes|go|going|gone|put|came|come|comes|taken|took|was|were|is|are|been)\s+(?=(?:up|down)\b)/gi,
     when = new Set([...s.matchAll(event)].map((q) => q.index + q[0].length));
-  // "Five events fall in 1882", "more than half": where things sit and how many, not a change.
+  // "Five events fall in 1882", "most of the rain falls from May", "more than half": where things sit and how many, not a change.
   const plain = (q: Move) =>
-    (/^falls?$/i.test(q.word) && /^\s+(?:in|on|between|within|inside|either|after|before)\b/i.test(s.slice(q.at + q.word.length))) ||
+    (/^(?:falls?|fell)$/i.test(q.word) &&
+      ((/^falls?$/i.test(q.word) && /^\s+(?:in|on|between|within|inside|either|after|before)\b/i.test(s.slice(q.at + q.word.length))) ||
+        /\b(?:rain|snow|sleet|hail|lea(?:f|ves)|shadow|light)\s$/i.test(s.slice(0, q.at)))) ||
     (/^(?:more|less|fewer)$/i.test(q.word) &&
       /^\s+than\s+(?:half|a|one|two|three|four|five|six|seven|eight|nine|ten|doubl\w+|tripl\w+|trebl\w+|quadrupl\w+|twice|halv\w+|\{|\d)/i.test(
         s.slice(q.at + q.word.length),
@@ -65,7 +68,7 @@ export function moves(s: string, unit?: string, count = false): Move[] {
   // "Delivery came up in half of them": it was mentioned, nothing rose.
   const idiom = (q: Move) =>
     /^up$/i.test(q.word) &&
-    /\b(?:c[ao]mes?|turn(?:s|ed)?|show(?:s|ed)?|end(?:s|ed)?|ma[dk]es?|set|sign(?:s|ed)?|brought|pick(?:s|ed)?|wakes?|woke|took|takes?|taken|looks?|looked|soak(?:s|ed)?|suck(?:s|ed)?|mop(?:s|ped)?|us(?:e|es|ed)|add(?:s|ed)?|fill(?:s|ed)?|dr(?:y|ies|ied)|clean(?:s|ed)?|burn(?:s|t|ed)?|eat(?:s|en)?|ate|back(?:s|ed)?|h[eo]ld(?:s)?) $/i.test(
+    /\b(?:c[ao]mes?|turn(?:s|ed)?|show(?:s|ed)?|end(?:s|ed)?|ma[dk]es?|set|sign(?:s|ed)?|brought|pick(?:s|ed)?|wakes?|woke|took|takes?|taken|looks?|looked|soak(?:s|ed)?|suck(?:s|ed)?|mop(?:s|ped)?|us(?:e|es|ed)|add(?:s|ed)?|fill(?:s|ed)?|dr(?:y|ies|ied)|clean(?:s|ed)?|burn(?:s|t|ed)?|eat(?:s|en)?|ate|back(?:s|ed)?|h[eo]ld(?:s)?|stay(?:s|ed)?|ke(?:pt|eps?)(?: (?!\w+ing\b)[\w'\u2019-]+){1,3}) $/i.test(
       s.slice(0, q.at),
     ) &&
     !/^\s+(?:from|to|by)\b/i.test(s.slice(q.at + 2));
@@ -118,7 +121,8 @@ const N = book({
   fifty: 50,
   hundred: 100,
 });
-export const count = (w?: string) => (w === undefined ? undefined : (N[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined)));
+export const count = (w?: string) =>
+  w === undefined ? undefined : (N[w.toLowerCase()] ?? (/^\d/.test(w) ? Number(w.replace(/,/g, "")) : undefined));
 
 /* ---------------- which side of a comparison a clause is about ---------------- */
 
@@ -168,14 +172,20 @@ export function marksOf(t: Table, over: string): { level: string; re: RegExp | n
   ) {
     const w = gone.replace(/s$/, ""),
       no = `(?:no|without(?: a| the| any)?|un)[\\s_-]?`;
-    return ls.map((level, i) => ({ level, re: new RegExp(i === off ? `\\b${no}${w}|\\bwithout (?:it|one|them)\\b` : `(?<!\\b${no})\\b${w}s?\\b`, "i") }));
+    return ls.map((level, i) => ({
+      level,
+      re: new RegExp(i === off ? `\\b${no}${w}|\\bwithout (?:it|one|them)\\b` : `(?<!\\b${no})\\b${w}s?\\b`, "i"),
+    }));
   }
   // Day 1 is "the first day" too.
   const nth = ls.every((l) => /^(?:[a-z]+ )?\d$/i.test(l)) ? ls.map((_, i) => (FIRST[i] ? [FIRST[i]!] : [])) : ls.map(() => [] as string[]);
   const all = ls.map((l, i) => [...words(l), ...nth[i]!]);
   return ls.map((level, i) => {
     const mine = [...new Set(all[i]!)].filter(
-      (w) => !all.some((o, k) => k !== i && o.includes(w)) && !/^(to|and|of|the|in|on)$/.test(w) && (all[i]!.length === 1 || !/^(?:more|less|than)$/.test(w)),
+      (w) =>
+        !all.some((o, k) => k !== i && o.includes(w)) &&
+        !/^(to|and|of|the|in|on)$/.test(w) &&
+        (all[i]!.length === 1 || !/^(?:more|less|than)$/.test(w)),
     );
     return {
       level,
@@ -191,7 +201,9 @@ export function marksOf(t: Table, over: string): { level: string; re: RegExp | n
 const THAN = /\b(than|against|compared (?:with|to)|versus|vs\.?|rather than|instead of|as (?:many|much) as)\b/i;
 /** The table with this column's own values standing in as groups, for one line a group. */
 export const grouped = (t: Table, name: string): Table =>
-  colOf(t, name)?.levels ? t : ({ ...t, cols: t.cols.map((c) => (c.name === name ? { ...c, levels: [...new Set(c.raw.filter(Boolean))] } : c)) } as Table);
+  colOf(t, name)?.levels
+    ? t
+    : ({ ...t, cols: t.cols.map((c) => (c.name === name ? { ...c, levels: [...new Set(c.raw.filter(Boolean))] } : c)) } as Table);
 /** The one level a clause is about: the only one it names, or the one before "than". */
 export function about(t: Table, over: string, clause: string): string | null {
   // "More than doubled in the north" compares with a number, so it has no second side.
@@ -224,7 +236,8 @@ const sayUnit = (q: F | Said) => q.unit ?? "";
 /* ---------------- the tests ---------------- */
 
 type Said2 = { s: string; at: At; facts: F[]; saids: Said[]; m: Settled };
-const CAUSE = /\b(caus(?:e[sd]?|ing)|prov(?:es?|ed|en|ing)|proof|thanks to|because|due to|leads? to|led to|results? in|resulted in|guarantees?|the reason)\b/i;
+const CAUSE =
+  /\b(caus(?:e[sd]?|ing)|prov(?:es?|ed|en|ing)|proof|thanks to|because|due to|leads? to|led to|results? in|resulted in|guarantees?|the reason)\b/i;
 export const causes = (s: string) => CAUSE.exec(s)?.[0] ?? null;
 /** "One door let in more than half of the visitors", over a log that says which door each visitor used: a share of the log, and no more than that. */
 const loggedCause = (m: Settled, s: string, at: At): boolean => {
@@ -247,12 +260,21 @@ function backed(m: Settled, s: string, kind: RegExp, need: number, more: (q: Sen
   const mine = stems(s);
   return m.sentences.some((q) => {
     const hit = kind.exec(q.text);
-    return !!hit && !q.wary && !NOT.test(q.text.slice(Math.max(0, hit.index - 60), hit.index)) && shared(mine, stems(q.text)).length >= need && more(q, hit);
+    return (
+      !!hit &&
+      !q.wary &&
+      !NOT.test(q.text.slice(Math.max(0, hit.index - 60), hit.index)) &&
+      shared(mine, stems(q.text)).length >= need &&
+      more(q, hit)
+    );
   });
 }
 
 /** "{a} to {b}", "{b} against {a}", "{b}, up from {a}": which number is where it began. */
-export function runs(s: string, vals: Map<string, F | Said>): { from: number; to: number; at: number; gap: string; head: string; ids: [string, string] }[] {
+export function runs(
+  s: string,
+  vals: Map<string, F | Said>,
+): { from: number; to: number; at: number; gap: string; head: string; ids: [string, string] }[] {
   const slots = [...s.matchAll(/\{([FS]\d+)\}/g)],
     out: ReturnType<typeof runs> = [];
   for (let i = 0; i + 1 < slots.length; i++) {
@@ -292,19 +314,27 @@ const only = (a: string, b: string) => {
 };
 /** Which of two paired columns a clause names: "on the desk" or "in another room". */
 function sideOf(p: { a: string; b: string }, clause: string): 1 | -1 | 0 {
-  const has = (l: string[]) => l.some((w) => new RegExp(`\\b${w === "other" ? "(?:an)?other|elsewhere|away|without" : w.slice(0, 5)}`, "i").test(clause)),
+  const has = (l: string[]) =>
+      l.some((w) => new RegExp(`\\b${w === "other" ? "(?:an)?other|elsewhere|away|without" : w.slice(0, 5)}`, "i").test(clause)),
     a = has(only(p.a, p.b)),
     b = has(only(p.b, p.a));
   return a === b ? 0 : a ? 1 : -1;
 }
 /** The run a column is cut into, finest first: three stretches say more than before and after. */
 const stagesOf = (t: Table, v: View) =>
-  t.cols.filter((c) => c.levels && c.ordered && (c.spans?.on === v.x || c.name === v.x || c.name === v.by)).sort((a, b) => b.levels!.length - a.levels!.length);
+  t.cols
+    .filter((c) => c.levels && c.ordered && (c.spans?.on === v.x || c.name === v.x || c.name === v.by))
+    .sort((a, b) => b.levels!.length - a.levels!.length);
 const middles = (m: Settled, t: Table, v: View, c: Col) =>
   c.levels!.map(
     (l) =>
       m.facts.find(
-        (x) => x.table === t.id && ["share", "mean", "median"].includes(x.kind) && x.cols[0] === v.y[0] && x.conds.length === 1 && levelOf(x, c.name) === l,
+        (x) =>
+          x.table === t.id &&
+          ["share", "mean", "median"].includes(x.kind) &&
+          x.cols[0] === v.y[0] &&
+          x.conds.length === 1 &&
+          levelOf(x, c.name) === l,
       )?.value,
   );
 /** The unit the measurements are in, whatever the marked number itself is counted in: "four times quicker" is about milliseconds. */
@@ -316,7 +346,8 @@ const scale = (m: Settled, at: At) => {
     : (u ?? plainly(kindOf(undefined, at.v.y[0] && !["ratio", "percent", "count", "tail", "share"].includes(at.f.kind) ? plainName(at.v.y[0]) : "")));
 };
 /** A column with no unit whose name says what it holds, "Noise" or "Price", is read with that quantity's own words. */
-const plainly = (k: Kind | null) => (k ? ({ sound: "dB", cost: "£", heat: "°C", force: "N", time: "min" } as Partial<Record<Kind, string>>)[k] : undefined);
+const plainly = (k: Kind | null) =>
+  k ? ({ sound: "dB", cost: "£", heat: "°C", force: "N", time: "min" } as Partial<Record<Kind, string>>)[k] : undefined;
 /** Which side of the straight line through the other rows this one stands on. */
 function offLine(t: Table, v: View, f: F): number {
   const x = colOf(t, v.x)?.num,
@@ -341,7 +372,9 @@ function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
     f = at?.f,
     unit = scale(m, at),
     sore = !!f && HURTS.test(f.cols[0] ?? ""),
-    ms = moves(s, unit, f && f.of !== undefined).map((x) => (sore && /^(?:better|worse|improv\w*)$/i.test(x.word) ? { ...x, way: -x.way as 1 | -1 } : x)),
+    ms = moves(s, unit, f && f.of !== undefined).map((x) =>
+      sore && /^(?:better|worse|improv\w*)$/i.test(x.word) ? { ...x, way: -x.way as 1 | -1 } : x,
+    ),
     ways = new Set(ms.map((x) => x.way));
   if (!ms.length) return null;
   const wrong = (w: Move, way: number): Verdict =>
@@ -351,7 +384,10 @@ function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
   let sure = false;
   for (const r of rs) {
     const end = r.at + r.ids[0].length + 2,
-      w = ms.filter((x) => x.at > end && x.at < end + r.gap.length).pop() ?? ms.filter((x) => x.at < r.at).pop() ?? ms.find((x) => x.at > end + r.gap.length);
+      w =
+        ms.filter((x) => x.at > end && x.at < end + r.gap.length).pop() ??
+        ms.filter((x) => x.at < r.at).pop() ??
+        ms.find((x) => x.at > end + r.gap.length);
     if (!w) continue;
     const bad = wrong(w, r.to - r.from);
     if (typeof bad === "string") return bad;
@@ -362,14 +398,16 @@ function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
   const t = tableOf(m, f.table)!,
     line2 = ["slope", "link"].includes(f.kind);
   // Good and bad are the writer's to say: a slope holds neither.
-  if (line2 && /\b(better|worse)\b/i.test(s) && !backed(m, s, /\b(better|worse|agree\w*|accura\w*|closer)\b/i, 1)) return '"better" isn\'t in the material';
+  if (line2 && /\b(better|worse)\b/i.test(s) && !backed(m, s, /\b(better|worse|agree\w*|accura\w*|closer)\b/i, 1))
+    return '"better" isn\'t in the material';
   // "A shallower line than the first": two slopes, side by side.
   const steep = /\b(steeper|shallower|flatter)\b/i.exec(s),
     g = steep && line2 ? colOf(t, f.conds.find((c) => colOf(t, c.col)?.levels)?.col ?? at.v.by) : undefined;
   if (steep && g?.levels) {
     const who = about(t, g.name, s),
       mine = m.facts.filter(
-        (x) => x.table === t.id && x.kind === "slope" && x.cols[0] === f.cols[0] && x.cols[1] === f.cols[1] && x.conds.length === 1 && levelOf(x, g.name),
+        (x) =>
+          x.table === t.id && x.kind === "slope" && x.cols[0] === f.cols[0] && x.cols[1] === f.cols[1] && x.conds.length === 1 && levelOf(x, g.name),
       ),
       a = mine.find((x) => levelOf(x, g.name) === who),
       rest = mine.filter((x) => x !== a);
@@ -387,7 +425,9 @@ function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
     for (const c of stagesOf(t, at.v)) {
       const x = vals.get(into[1]!)!,
         k = c.levels!.findIndex((l) =>
-          m.facts.some((y) => y.table === t.id && !y.parts && y.conds.length === 1 && levelOf(y, c.name) === l && (y === x || y.meets.some((h) => h.s === x))),
+          m.facts.some(
+            (y) => y.table === t.id && !y.parts && y.conds.length === 1 && levelOf(y, c.name) === l && (y === x || y.meets.some((h) => h.s === x)),
+          ),
         ),
         v = middles(m, t, at.v, c);
       if (k > 0 && v[k] !== undefined && v[k - 1] !== undefined) return wrong(before, v[k]! - v[k - 1]!);
@@ -515,10 +555,16 @@ function direction(q: Said2, vals: Map<string, F | Said>): Verdict {
       const l = new Set(parts.map((x) => Math.sign(x.value)));
       return l.size === 1 ? wrong(ms[0]!, [...l][0]!) : null;
     }
-    return ways.size > 1 ? null : wrong(ms[0]!, /\bjust (?:before|short of)\b/i.test(s) && !/\b(?:past|after|beyond)\b/i.test(s) ? -f.value : f.value);
+    return ways.size > 1
+      ? null
+      : wrong(ms[0]!, /\bjust (?:before|short of)\b/i.test(s) && !/\b(?:past|after|beyond)\b/i.test(s) ? -f.value : f.value);
   }
+  const lines = parted(t, at.v, s, ms, (p) => about(t, at.v.by!, p), m.said, m.sentences);
+  if (lines !== undefined) return lines;
   const order = (steps: number[]): Verdict =>
-    ms.slice(0, 2).some((x, i) => x.way !== steps[i]) && !(ms.length > 2) ? `"${ms[0]!.word}" then "${ms[1]!.word}", and the numbers go the other way` : true;
+    ms.slice(0, 2).some((x, i) => x.way !== steps[i]) && !(ms.length > 2)
+      ? `"${ms[0]!.word}" then "${ms[1]!.word}", and the numbers go the other way`
+      : true;
   const turns = ways.size > 1 && /\b(then|but|before|and|later|until)\b/i.test(s);
   // "Rose after the notice, then slipped": the order of the words is the order of the steps.
   if (turns)
@@ -610,7 +656,13 @@ function told(m: Settled, s: string, unit: string | undefined, vals: Map<string,
         way = new Set(its.map((x) => x.way)),
         same = ms.length ? way.size === 1 && ms.some((x) => way.has(x.way)) : pace.some((p) => new RegExp(`\\b${p.slice(0, 4)}`, "i").test(part));
       if (same && !NOT.test(part) && shared(mine, stems(part)).length >= (nums.some((n) => part.includes(n)) ? 1 : 2)) return null;
-      if (ms.length && new Set(ms.map((x) => x.way)).size > 1 && way.size > 1 && its[0]!.way === ms[0]!.way && shared(mine, stems(k.text)).length >= 2)
+      if (
+        ms.length &&
+        new Set(ms.map((x) => x.way)).size > 1 &&
+        way.size > 1 &&
+        its[0]!.way === ms[0]!.way &&
+        shared(mine, stems(k.text)).length >= 2
+      )
         return null;
     }
   }
@@ -764,7 +816,9 @@ function every(q: Said2): string | null {
       const over = at.v.by ?? undefined,
         g = over ? colOf(t, over) : undefined,
         who = g?.levels ? about(t, over!, q.s) : null,
-        is = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] === 1 && Number.isFinite(y.num![i]!) && (!who || g!.levels![g!.lv![i]!] === who)),
+        is = Array.from({ length: t.n }, (_, i) => i).filter(
+          (i) => t.keep[i] === 1 && Number.isFinite(y.num![i]!) && (!who || g!.levels![g!.lv![i]!] === who),
+        ),
         hits = is.filter((i) => (up ? y.num![i]! > line.value : y.num![i]! < line.value)).length;
       if (is.length && (n === undefined || n === is.length)) return hits === (none ? 0 : is.length) ? null : `"${word}" isn't what the readings say`;
     }
@@ -834,7 +888,9 @@ function portionOf(s: string): { p: number; text: string; near: number } | null 
     return a <= b ? { p: (100 * a) / b, text: h[0], near: 100 / b / 3 } : null;
   }
   const w = /\b(two|three) (thirds|quarters|fifths)\b/i.exec(s);
-  return w ? { p: (100 * count(w[1])!) / ({ thirds: 3, quarters: 4, fifths: 5 } as Record<string, number>)[w[2]!.toLowerCase()]!, text: w[0], near: 4 } : null;
+  return w
+    ? { p: (100 * count(w[1])!) / ({ thirds: 3, quarters: 4, fifths: 5 } as Record<string, number>)[w[2]!.toLowerCase()]!, text: w[0], near: 4 }
+    : null;
 }
 /** One of two paired columns named beside the other one's number. */
 function paired(q: Said2, vals: Map<string, F | Said>): string | null {
@@ -851,7 +907,9 @@ function paired(q: Said2, vals: Map<string, F | Said>): string | null {
   const few = /\b(?:hardly any(?:one|body)?|almost no(?:body| one)|very few|few (?:people|students|of))\b/i.exec(s);
   if (one) {
     const op = one.way * k > 0 ? ">" : "<",
-      f = m.facts.find((x) => x.table === at.v.table && x.kind === "count" && x.cols[0] === p.diff && x.conds.length === 1 && x.conds[0]!.op === op && x.of);
+      f = m.facts.find(
+        (x) => x.table === at.v.table && x.kind === "count" && x.cols[0] === p.diff && x.conds.length === 1 && x.conds[0]!.op === op && x.of,
+      );
     if (f) {
       if (few && f.value / f.of! > 0.34) return `"${few[0]}", and it was ${f.value} of ${f.of}`;
       if (po && Math.abs((100 * f.value) / f.of! - po.p) > Math.max(4, po.near)) return `"${po.text}" isn't the count for "${one.word}"`;
@@ -865,7 +923,11 @@ function paired(q: Said2, vals: Map<string, F | Said>): string | null {
   if (!x || !side) return null;
   const own = m.facts.find(
     (f) =>
-      f.table === at.v.table && f.kind === "mean" && !f.conds.length && (f === x || f.meets.some((h) => h.s === x)) && (f.cols[0] === p.a || f.cols[0] === p.b),
+      f.table === at.v.table &&
+      f.kind === "mean" &&
+      !f.conds.length &&
+      (f === x || f.meets.some((h) => h.s === x)) &&
+      (f.cols[0] === p.a || f.cols[0] === p.b),
   );
   if (!own) return null;
   return (own.cols[0] === p.a ? 1 : -1) !== side ? `{${first![1]}} is the number for the other side` : null;
@@ -899,7 +961,9 @@ function lonely(q: Said2): string | null {
     const me = all.find((x) => x.l === who);
     return me && /\b(average|mean|typical)/i.test(s) && way > 0 !== me.f!.value >= aim ? "the average is on the other side of the line" : null;
   }
-  return all.length > 1 && all.some((x) => (x.l === who) !== (way > 0 ? x.f!.value >= aim : x.f!.value < aim)) ? `"only" isn't what the averages say` : null;
+  return all.length > 1 && all.some((x) => (x.l === who) !== (way > 0 ? x.f!.value >= aim : x.f!.value < aim))
+    ? `"only" isn't what the averages say`
+    : null;
 }
 /** "Typical requests got faster": the middle of each group has to have moved that way. */
 function typical(q: Said2): string | null {
@@ -920,7 +984,9 @@ function typical(q: Said2): string | null {
       ? null
       : by?.levels?.length === 2
         ? by.levels.map((l) =>
-            m.facts.find((x) => x.kind === "median" && x.table === at.v.table && x.cols[0] === at.v.y[0] && x.conds.length === 1 && levelOf(x, by.name) === l),
+            m.facts.find(
+              (x) => x.kind === "median" && x.table === at.v.table && x.cols[0] === at.v.y[0] && x.conds.length === 1 && levelOf(x, by.name) === l,
+            ),
           )
         : null;
   const move = f?.value ?? (two?.[0] && two[1] ? (100 * (two[1].value - two[0].value)) / two[0].value : undefined);
@@ -1024,7 +1090,8 @@ function thronged(q: Said2): string | null {
   const stop = /\b(stopped|stops|ceased|no longer|ended|(?:shut|closed|slammed) the door|blocked|barred|put an end)\b/i.exec(s);
   if (stop && lv.length && (rate(who ?? lv[lv.length - 1]!) ?? 0) > 0) return `"${stop[0]}", and there are some after`;
   const ms = moves(s, undefined, true);
-  if (colOf(tableOf(m, at.v.table)!, over)?.levels || lv.length !== 2 || !ms.length || new Set(ms.map((x) => x.way)).size > 1 || /\{/.test(s)) return null;
+  if (colOf(tableOf(m, at.v.table)!, over)?.levels || lv.length !== 2 || !ms.length || new Set(ms.map((x) => x.way)).size > 1 || /\{/.test(s))
+    return null;
   const me = who ?? (lv.filter((l) => BASE.test(l)).length === 1 ? lv.find((l) => !BASE.test(l))! : null),
     a = me && rate(me),
     b = me && rate(lv.find((l) => l !== me)!);
@@ -1063,7 +1130,9 @@ function portion(q: Said2, top = false): string | null {
         : []),
     ];
   const most =
-    /(?<!\b(?:the|at|its|their) )\b(most|the majority) (?!likely|often|frequently|recent|of all\b|(?:by|in|over|from|between|on|at)\b)(?:of )?\w+/i.exec(s);
+    /(?<!\b(?:the|at|its|their) )\b(most|the majority) (?!likely|often|frequently|recent|of all\b|(?:by|in|over|from|between|on|at)\b)(?:of )?\w+/i.exec(
+      s,
+    );
   if (most && MOST_OF.test(s)) return backed(m, s, /\bmost of\b|\bmainly\b|\bmostly\b/i, 2) || remainder(q) ? null : `"most of" isn't in the numbers`;
   // "Most under 25s": said of one group, it is held against that group's own share.
   const set = most && at && (at.v.by ?? at.v.x),
@@ -1118,7 +1187,8 @@ function portion(q: Said2, top = false): string | null {
       who = about(t, on, s);
     const own = who
         ? m.facts.filter(
-            (x) => x.table === t.id && x.cols[0] === at.v.y[0] && ["count", "share"].includes(x.kind) && levelOf(x, on) === who && x.conds.length <= 2,
+            (x) =>
+              x.table === t.id && x.cols[0] === at.v.y[0] && ["count", "share"].includes(x.kind) && levelOf(x, on) === who && x.conds.length <= 2,
           )
         : [],
       fit = (x: F) => Math.abs((x.kind === "share" ? x.value : (100 * x.value) / x.of!) - po.p) <= po.near;
@@ -1150,7 +1220,8 @@ function portion(q: Said2, top = false): string | null {
       if (!sum.ok) return `"${sum.text}" isn't what the rows count`;
       continue;
     }
-    if (!m.said.some((x) => x.of === b && x.value === a) && !m.facts.some((x) => x.of === b && x.value === a)) return `"${h[0]}" isn't in the material`;
+    if (!m.said.some((x) => x.of === b && x.value === a) && !m.facts.some((x) => x.of === b && x.value === a))
+      return `"${h[0]}" isn't in the material`;
     const over = at?.v.by ?? at?.v.x;
     if (!over || !at) continue;
     const hits = m.facts.filter((x) => x.table === at.v.table && x.kind === "count" && x.of === b && x.value === a && levelOf(x, over)),
@@ -1166,7 +1237,12 @@ function remainder(q: Said2): boolean {
   const { m, at } = q;
   if (!at) return false;
   const p = m.facts.filter(
-      (f) => f.kind === "percent" && f.table === at.f.table && f.cols[0] === at.v.y[0] && f.conds.length <= 1 && f.parts?.every((x) => x.conds.length === 1),
+      (f) =>
+        f.kind === "percent" &&
+        f.table === at.f.table &&
+        f.cols[0] === at.v.y[0] &&
+        f.conds.length <= 1 &&
+        f.parts?.every((x) => x.conds.length === 1),
     ),
     out = p.find((f) => / without /.test(f.words) && f.parts!.some((x) => /^before/.test(x.conds[0]!.value))),
     whole =
@@ -1196,9 +1272,10 @@ const TIMES: [RegExp, number][] = [
 ];
 function times(q: Said2, vals: Map<string, F | Said>): string | null {
   const { s, at, m, facts } = q,
-    n = /\b(\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|fifty|hundred) times (?:as |the |more|less|\w+er\b|over\b)/i.exec(
-      s,
-    ),
+    n =
+      /\b(\d+(?:\.\d+)?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|fifty|hundred) times (?:as |the |more|less|\w+er\b|over\b)/i.exec(
+        s,
+      ),
     word = TIMES.find(([re]) => re.test(s)),
     want =
       word && /\bby half\b/i.test(s) && moves(s).length > 0 && moves(s).every((x) => x.way > 0)
@@ -1258,8 +1335,9 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
     const mid = (l: string | null) =>
         l === null
           ? undefined
-          : m.facts.find((x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of))
-              ?.value,
+          : m.facts.find(
+              (x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of),
+            )?.value,
       p = mid(a),
       o = mid(b);
     if (a !== b && p && o) first = p / o;
@@ -1276,8 +1354,9 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
           .map((c) => `${c.col}${c.op}${c.value}`)
           .join(),
       mid = (l?: string | null) =>
-        m.facts.find((x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of))
-          ?.value;
+        m.facts.find(
+          (x) => x.table === t.id && x.kind === kind && !x.parts && x.cols[0] === of.cols[0] && levelOf(x, over) === l && rest(x) === rest(of),
+        )?.value;
     if (a !== null && about(t, over, after) === null && /\bas (?:much|many|long|often|big|high|heavy|far|loud|deep)\b/i.test(s)) {
       const p = mid(a),
         o = mid(b);
@@ -1344,7 +1423,11 @@ function times(q: Said2, vals: Map<string, F | Said>): string | null {
             : big(x) < W * 1.005 && big(x) >= W * 0.75
           : Math.abs(big(x) - W) <= W * 0.12;
   // "About twice" is read more loosely than "twice", and "exactly twice" to the letter.
-  if (/\b(?:exactly|about|around|roughly|approximately|close to|just under|at least)\s*$/i.test(by) ? r.some((x) => timesFit(s, k, want, x)) : r.some(fits))
+  if (
+    /\b(?:exactly|about|around|roughly|approximately|close to|just under|at least)\s*$/i.test(by)
+      ? r.some((x) => timesFit(s, k, want, x))
+      : r.some(fits)
+  )
     return null;
   // The word may be about another column of the table, "while pay nearly tripled".
   return otherColumn(m, s, at, text, want) ? null : `"${text}" doesn't match the numbers`;
@@ -1387,7 +1470,9 @@ function extreme(q: Said2): string | null {
     down = !up;
   const label = t.cols.find((c) => c.type === "label"),
     row = label
-      ? label.raw.findIndex((r, i) => t.keep[i] === 1 && r.length > 1 && new RegExp(`(?<!\\w)${r.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "i").test(s))
+      ? label.raw.findIndex(
+          (r, i) => t.keep[i] === 1 && r.length > 1 && new RegExp(`(?<!\\w)${r.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "i").test(s),
+        )
       : -1,
     all = [...y.num].filter((x, i) => t.keep[i] === 1 && Number.isFinite(x)).sort((a, b) => a - b),
     mid = all[Math.floor(all.length / 2)];
@@ -1433,7 +1518,9 @@ function extreme(q: Said2): string | null {
 /** The scatter could make the difference by itself: this one, or every one these groups show when a single average is marked. */
 export function unmoved(m: Settled, v: View, f: F): boolean {
   if (f.parts) return !!f.unclear;
-  const d = visible(m, v).filter((q) => q.kind === "diff" && q.cols[0] === f.cols[0] && q.parts?.[0].kind === (f.kind === "median" ? "median" : "mean"));
+  const d = visible(m, v).filter(
+    (q) => q.kind === "diff" && q.cols[0] === f.cols[0] && q.parts?.[0].kind === (f.kind === "median" ? "median" : "mean"),
+  );
   return !!f.unclear || (d.length > 0 && d.every((q) => q.unclear));
 }
 /** A thing done to a result, "the card lifted takings", where a plain "takings rose" would say only what was seen. */
@@ -1452,7 +1539,8 @@ function per(q: Said2, vals: Map<string, F | Said>): string | null {
       `\\b(?:per|each|every|for an?|an?)\\s+(?:extra |more |further |added )?(\\d[\\d,.]*)?\\s?(?:${SPOKEN[u] ?? u.replace(/[^\w%°]/g, "\\$&")})(?!\\w)`,
       "i",
     ).exec(q.s);
-    if (said && Number((said[1] ?? "1").replace(/,/g, "")) !== step) return `"${said[0]}", and the number is for each ${step === 1 ? "" : `${step} `}${u}`;
+    if (said && Number((said[1] ?? "1").replace(/,/g, "")) !== step)
+      return `"${said[0]}", and the number is for each ${step === 1 ? "" : `${step} `}${u}`;
   }
   return null;
 }
@@ -1465,7 +1553,9 @@ const acid = (m: Settled, s: string, at: At): string => {
   const y = colOf(tableOf(m, at.v.table)!, at.v.y[0]);
   return y?.unit || /acid/i.test(y?.name ?? "") || !/\bpH\b/.test(`${y?.name ?? ""} ${m.text}`)
     ? s
-    : s.replace(/\b(more|less) (acid|acidic|alkaline)\b/gi, (_, w: string, a: string) => (/more/i.test(w) === /alkaline/i.test(a) ? "higher" : "lower"));
+    : s.replace(/\b(more|less) (acid|acidic|alkaline)\b/gi, (_, w: string, a: string) =>
+        /more/i.test(w) === /alkaline/i.test(a) ? "higher" : "lower",
+      );
 };
 /** "The older the person, the less often they texted", over groups in their own order: every pair of groups has to go that way, or nearly every one. */
 function stepped(m: Settled, s: string, at: At): string | true | null {
@@ -1616,7 +1706,10 @@ export function claim(m: Settled, said: string, at: At, facts: F[], saids: Said[
 }
 /** "Typical ones didn't change" beside a slow end that did: true when the middle of that column barely moved. */
 function stood(m: Settled, at: NonNullable<At>, s: string): boolean {
-  if (!/\b(typical|median|middle|usual|ordinary|most|normal)\b/i.test(s) || (at.f.kind !== "p95" && at.f.parts?.[0].kind !== "p95" && at.f.kind !== "ratio"))
+  if (
+    !/\b(typical|median|middle|usual|ordinary|most|normal)\b/i.test(s) ||
+    (at.f.kind !== "p95" && at.f.parts?.[0].kind !== "p95" && at.f.kind !== "ratio")
+  )
     return false;
   return m.facts.some(
     (x) => x.table === at.f.table && x.kind === "percent" && x.parts?.[0].kind === "median" && x.cols[0] === at.f.cols[0] && Math.abs(x.value) < 5,

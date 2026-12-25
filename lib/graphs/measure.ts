@@ -1,4 +1,5 @@
 import { book, isUnit, normaliseUnit, squash } from "./num";
+import { saysUnit } from "./unit-said";
 
 /**
  * The unit of a measure as the model writes it: "Time above 60 °C, minutes" is a time, in minutes. A short unit is
@@ -93,8 +94,10 @@ export const afterNumber = (m: { unit?: string; tail?: string }): string | undef
 export const wholeUnit = (m: { unit?: string; tail?: string }): string | undefined => (m.tail && RATED.test(m.tail) ? m.tail : (m.unit ?? m.tail));
 /** What a writer may put after a number on such a scale: "20 mg" as well as "20 mg per kg". */
 export const shortUnit = (u: string | undefined): string | undefined => (u && RATED.test(u) ? u.split(" ")[0] : u);
-const TRITE = /^(?:longer is slower|shorter is (?:faster|quicker)|higher is more|more is (?:more|higher)|lower is (?:less|fewer)|fewer is less|less is less)$/i,
-  CLOCKED = /^(?:in )?(?:h{1,2}:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)\s?:\s?(?:mins?|minutes?|secs?|seconds?)(?:\s?:\s?(?:secs?|seconds?))?)$/i;
+const TRITE =
+    /^(?:longer is slower|shorter is (?:faster|quicker)|higher is more|more is (?:more|higher)|lower is (?:less|fewer)|fewer is less|less is less)$/i,
+  CLOCKED =
+    /^(?:in )?(?:h{1,2}:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)\s?:\s?(?:mins?|minutes?|secs?|seconds?)(?:\s?:\s?(?:secs?|seconds?))?)$/i;
 /**
  * The measure as it stands over the scale: one sentence, with nothing in it the graph says already. "Sales in January and
  * August" under dots called January and August is sales, "longer is slower" tells nobody anything, and the way a time is
@@ -138,6 +141,9 @@ export function measured(text: string): Measured {
     if (COUNTED.test(p[k]!)) return { ...measured(rest) };
     const u = unitIn(p[k]!);
     if (u) return { name: rest, ...u };
+    // "Rubs before the first hole, in rubs", "Pages read, number of pages": what is counted, said again.
+    const again = /^(?:in |(?:count|number|total) of )?([a-z]{3,})$/.exec(p[k]!)?.[1];
+    if (again && saysUnit(rest, again)) return measured(rest);
   }
   // A unit in brackets at the end, or before the last few words: "Distance along the beach (m)".
   const b = /^(.{2,}?)\s*[([]([^()[\]]{1,24})[)\]]\s*(.*)$/.exec(s),

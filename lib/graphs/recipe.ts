@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import { PLOT_LIMITS, MORE_FORMS } from "./limits";
 
-export * from "./limits";
+export { MORE_FORMS, PLOT_LIMITS, READ_LIMITS, SHAPES, THEME_VARS, type MoreForm, type Shape } from "./limits";
 
 /**
  * The graph engine's contract (decision 0046 explains the choices).
@@ -122,7 +122,13 @@ export const FORM_RULES: Record<Form, FormRule> = {
     rows: [2, 20000],
     small: "few",
   },
-  whole: { x: { types: ["group", "order"], min: 1, max: 1 }, y: { types: ["number"], min: 0, max: 1 }, byLevels: [1, 12], rows: [2, 20000], small: null },
+  whole: {
+    x: { types: ["group", "order"], min: 1, max: 1 },
+    y: { types: ["number"], min: 0, max: 1 },
+    byLevels: [1, 12],
+    rows: [2, 20000],
+    small: null,
+  },
   spreads: { x: { types: [], min: 0, max: 0 }, y: { types: ["number"], min: 1, max: 3 }, byLevels: [1, 3], rows: [80, 20000], small: "marks" },
   nothing: { x: { types: ["number"], min: 0, max: 1 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 8], rows: [12, 6000], small: "marks" },
   tail: { x: { types: [], min: 0, max: 0 }, y: { types: ["number"], min: 1, max: 1 }, byLevels: [1, 2], rows: [50, 20000], small: "marks" },
@@ -404,6 +410,8 @@ export const PlotColumnSchema = z.object({
   say: z.array(z.string()).optional(),
   /** The whole cell where the picture prints only its first number: "21.4 ± 1.2". "" for the rest. The hidden table and a pressed mark have it. */
   typed: z.array(z.string()).optional(),
+  /** What each number was worked out from, in a column code worked out: "18 mm over 40 mm". A pressed mark and the hidden table say it. */
+  how: z.array(z.string()).optional(),
   /** How far each side of an average its own spread reaches, in the column's unit: drawn as a thin line through the mark. Every number has one, or the column has none. A number somebody changes keeps the spread it had. */
   out: z
     .object({
@@ -524,6 +532,8 @@ export const RecipeSchema = z.object({
   steps: z.array(z.string()).max(8).optional(),
   /** The gap in the words is no bigger than the scatter could make by chance. The graph says so beside the number, unless the note already does. */
   unclear: z.boolean().optional(),
+  /** The line under the title that says so, with its number where the write-up has one: "p = 0.31: a gap this size could be chance". Where it stands, neither the title nor the picture says it again. */
+  chance: z.string().max(160).optional(),
   /** What each mark is where it isn't one reading: the average or the median of several, by our own sums or by the source's own word for it, or "unsure" for a number typed with a ± that nothing says more of. The page never calls it one reading. */
   each: z.enum(["average", "median", "unsure"]).optional(),
   /** Whether each group's tick is its median or its mean: the mean only when the write-up's own figures are means and they stand for the rows. Median when unset. */
@@ -624,7 +634,8 @@ export const CHECKS = [
   },
   {
     id: "honest",
-    checks: "The drawing rules: stems and bars from zero, one unit per axis, a share with its whole, no fitted line under ten rows, log and clamped axes said.",
+    checks:
+      "The drawing rules: stems and bars from zero, one unit per axis, a share with its whole, no fitted line under ten rows, log and clamped axes said.",
     fails: "The drawing is corrected, or refused with a question (a share with no whole: 'Out of how many?').",
   },
   {

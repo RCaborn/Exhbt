@@ -57,8 +57,9 @@ export function sided(s: Scene, g: Graph): void {
       return n === undefined ? "" : `${number(Math.round((q.fact!.value * n) / 100))} of ${number(n)}`;
     };
   const share = (q: Row) => (!q.fact ? "" : (whole(q) ?? FEW) < FEW ? counted(q) : q.fact.text),
-    count = (q: Row) => (!q.name || g.brief || (whole(q) ?? FEW) < FEW ? "" : counted(q) || number(g.every(vn, by?.levels ? q.k : null).length)),
-    size = (q: Row) => (lead(q) ? (s.phone ? 21 : 25) : s.tag + 1),
+    count = (q: Row) =>
+      !q.name || g.brief || s.tall || (whole(q) ?? FEW) < FEW ? "" : counted(q) || number(g.every(vn, by?.levels ? q.k : null).length),
+    size = (q: Row) => (lead(q) ? (s.tall ? s.tag + 5 : s.phone ? 21 : 25) : s.tag + 1),
     weight = (q: Row) => (lead(q) ? ("f" as const) : ("b" as const));
   // Where the page has too many words, the counts wait for the press.
   if (g.brief && sets.some((q) => q.name && (whole(q) ?? 0) >= FEW))
@@ -70,7 +71,7 @@ export function sided(s: Scene, g: Graph): void {
     );
   const first = sets.find((q) => q.fact),
     alone = sets.length === 1 && !sets[0]!.name && (whole(sets[0]!) ?? 0) >= FEW ? counted(sets[0]!) : "",
-    words = [r.names.share ?? "", alone].filter(Boolean).join(", ");
+    words = s.tall ? "" : [r.names.share ?? "", alone].filter(Boolean).join(", ");
 
   const side = !s.phone && sets.length > 1 && s.words,
     bold = (q: Row) => (sets.length < 3 || lead(q) ? ("b" as const) : ("r" as const)),
@@ -100,7 +101,8 @@ export function sided(s: Scene, g: Graph): void {
     right = s.w - edge,
     x = scale(lo, hi, left, right, false);
 
-  const rad = radius(rows.length, s.look.dot, s.phone),
+  const room0 = s.tall && s.words ? s.tall - 54 - sets.length * (s.tag * LEAD * 2 + 26) : s.tall ? s.tall - 14 - sets.length * 14 : 0,
+    rad = radius(rows.length, s.look.dot, s.phone),
     strong = rad * 1.12,
     d = 2 * rad + (rows.length < 700 ? 1.4 : rows.length > 900 ? 1 : 0.6),
     piles = sets.map((q) =>
@@ -110,7 +112,13 @@ export function sided(s: Scene, g: Graph): void {
         (74 / Math.sqrt(sets.length)) * (s.phone ? 0.8 : 1),
       ),
     ),
-    reach = piles.map((p) => Math.max(rad + 2, ...p.map(Math.abs)) + rad);
+    tight = s.tall ? Math.min(1, room0 / (2 * piles.reduce((a, p) => a + Math.max(rad + 2, ...p.map(Math.abs)) + rad, 0))) : 1;
+  if (tight < 1)
+    for (const p of piles)
+      p.forEach((v, j) => {
+        p[j] = v * Math.max(0.3, tight);
+      });
+  const reach = piles.map((p) => Math.max(rad + 2, ...p.map(Math.abs)) + rad);
   // Readings on the line itself stand whole on the side they count on: the line passes them by, never through them.
   const on = rows.find((i) => Math.abs(V[i]! - cut) <= 1e-9 * Math.max(1, Math.abs(cut))),
     way = on === undefined ? 0 : over === hot(on) ? -1 : 1,
@@ -150,7 +158,8 @@ export function sided(s: Scene, g: Graph): void {
     tops.push(y);
     if (!side && nameOf[k]!.length) y += L * nameOf[k]!.length + 2;
     sayAt.push(y);
-    if (s.words && share(q)) y += Math.max(size(q) * LEAD, q === first && beside ? beside.length * L : 0) + (q === first && below ? below.length * L : 0) + 3;
+    if (s.words && share(q))
+      y += Math.max(size(q) * LEAD, q === first && beside ? beside.length * L : 0) + (q === first && below ? below.length * L : 0) + 3;
     base.push(y + reach[k]!);
     y += 2 * reach[k]! + (sets.length > 1 ? 10 : 2);
   });
@@ -163,9 +172,12 @@ export function sided(s: Scene, g: Graph): void {
     }),
   );
   if (rows.length < 700)
-    for (const t of ts) if (t.v >= lo && t.v <= hi && Math.abs(x(t.v) - px) > strong + 3) s.line("ground", `M${r1(x(t.v))} ${r1(top0)}V${r1(foot)}`, "gx-grid");
+    for (const t of ts)
+      if (t.v >= lo && t.v <= hi && Math.abs(x(t.v) - px) > strong + 3) s.line("ground", `M${r1(x(t.v))} ${r1(top0)}V${r1(foot)}`, "gx-grid");
   s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
-  const end = footAxis(s, x, ts, foot, left, right, clock ? g.name(vn) : show ? datesOf(g.name(vn), undated(lo, hi, ts, show)) : g.title(vn), { gap: 0 });
+  const end = footAxis(s, x, ts, foot, left, right, clock ? g.name(vn) : show ? datesOf(g.name(vn), undated(lo, hi, ts, show)) : g.title(vn), {
+    gap: 0,
+  });
   const p = (i: number) => pts.get(i)!,
     H = rows.filter(hot);
   s.marks("marks", "soft", rows.filter((i) => !hot(i)).map(p), rad);
@@ -242,7 +254,11 @@ export function sided(s: Scene, g: Graph): void {
       return {
         title: t || cell(vc, i, nm),
         rows: [
-          ...(t || vc.type === "date" ? [{ text: t && vc.type !== "date" ? `${nm} ${cell(vc, i)}` : t ? cell(vc, i) : nm }] : nm ? [{ text: nm }] : []),
+          ...(t || vc.type === "date"
+            ? [{ text: t && vc.type !== "date" ? `${nm} ${cell(vc, i)}` : t ? cell(vc, i) : nm }]
+            : nm
+              ? [{ text: nm }]
+              : []),
           ...(by ? [{ shade: (hot(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []),
           ...extra.slice(0, 2).map((c) => ({ text: `${g.name(c.name).replace(/,(?!\d).*$/, "")} ${cell(c, i)}` })),
         ],

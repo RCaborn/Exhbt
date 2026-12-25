@@ -182,7 +182,13 @@ export const tree: Form = {
             ),
           ],
         },
-        names: { name: cap(row), row, rows: row === "name" ? "names" : (told.rowsAre || plural(row, 2)).toLowerCase(), h: cap(measure), up: "Joined at" },
+        names: {
+          name: cap(row),
+          row,
+          rows: row === "name" ? "names" : (told.rowsAre || plural(row, 2)).toLowerCase(),
+          h: cap(measure),
+          up: "Joined at",
+        },
         set: { tips: q.tips, kin: q.kind === "kin", in: !!q.ranks },
         y: ["h"],
         notes: q.notes,
@@ -232,7 +238,10 @@ export const tree: Form = {
           { key: `more:${n.name}`, value: b.ends.length, dp: 0, says: `other ${many(g)} rest larger side group` },
         );
       }
-    out.push({ key: "tips", value: q.tips, dp: 0, says: `${many(g)} in all` }, { key: "forks", value: F.length, dp: 0, says: "joins forks steps in all" });
+    out.push(
+      { key: "tips", value: q.tips, dp: 0, says: `${many(g)} in all` },
+      { key: "forks", value: F.length, dp: 0, says: "joins forks steps in all" },
+    );
     return out;
   },
   draw(s, g) {
@@ -660,7 +669,10 @@ function branches(s: Scene, g: Graph, q: Plan): void {
     if (
       words(t) > room ||
       !/[a-z]/i.test(t) ||
-      q.N.some((o) => o.deep === 1 && o.k !== m.k && y[o.k]! < y[m.k]! === y[m.k]! <= y[q.root]! && Math.abs(o.deep === 1 ? y[o.k]! - y[m.k]! : 99) < z * 2.6)
+      q.N.some(
+        (o) =>
+          o.deep === 1 && o.k !== m.k && y[o.k]! < y[m.k]! === y[m.k]! <= y[q.root]! && Math.abs(o.deep === 1 ? y[o.k]! - y[m.k]! : 99) < z * 2.6,
+      )
     )
       continue;
     const under1 = y[m.k]! > y[q.root]! + 2,

@@ -2,32 +2,22 @@ import type { Checked } from "@/components/graphs/draw";
 import { conditions, match } from "@/components/graphs/draw/slice";
 import { Graph } from "@/components/graphs/draw/scene";
 import { wholeAgain } from "@/components/graphs/draw/whole";
-import { date, number, sized, unit as withUnit } from "@/components/graphs/draw/text";
+import { date, fill, number, sized, unit as withUnit } from "@/components/graphs/draw/text";
 import type { Fact, PlotData } from "./recipe";
 import { between } from "./num";
-import { wordNumber } from "./written";
+import { again, places } from "./retell";
+import { lineAgain } from "./lines-again";
+import { mended } from "./mended";
+import { newly, saidCant, type Cant } from "./cant";
 import { formOf, read } from "./forms";
+import type { Vouched } from "./forms/types";
 import { about, portionAgain, Ties, titleOf } from "./forms/kit";
 
 /**
  * The same graph with its facts read off its rows again, so an edited cell changes the words that give it. A title
  * that gave a number with fewer decimals, without its minus or in words goes on doing so.
  */
-const FIRST = /[-\u2212]?\d[\d,]*(?:\.\d+)?/,
-  SMALL = ["nought", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
-  places = (t: string): number => /\.(\d+)/.exec(t)?.[1]!.length ?? 0,
-  near = (a: number, b: number) => Math.abs(a - b) < 1e-9 * Math.max(1, Math.abs(a));
-function again(text: string, now: number, was?: number): string {
-  // "£42,000" over a column in £k goes on in pounds.
-  const n = wordNumber(text),
-    had = Number((FIRST.exec(text)?.[0] ?? "").replace(/,/g, "").replace("\u2212", "-")),
-    k = n === null && was && had ? Math.log10(Math.abs(had / was)) : 0,
-    value = now * 10 ** ([3, 6, -3, -6].find((z) => Math.abs(k - z) < 0.02) ?? 0);
-  if (n === null) return text.replace(FIRST, number(/[-\u2212]\d/.test(text) ? value : Math.abs(value), places(text)));
-  const w = SMALL[Math.round(Math.abs(value))],
-    t = w && Math.abs(value) % 1 === 0 ? w : number(Math.abs(value), Math.abs(value) % 1 ? 1 : 0);
-  return /^[A-Z]/.test(text) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
-}
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-9 * Math.max(1, Math.abs(a));
 const CLOCK = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(\.\d{1,3})?$/;
 /** "25 min 2 s" for 25:02 is "24 min 50 s" once it is 24:50: the same words, in the units they were said in. Null for anything but a length of time. */
 function lengthAgain(say: string, was: string, now: string): string | null {
@@ -57,11 +47,69 @@ export function totalOf(data: PlotData, [name, by]: string[]): number | null {
   const all = [...new Set(each.values())];
   return all.length === 1 ? all[0]! / 10 ** (c.dp ?? 0) : null;
 }
-/** A form of forms/ after an edit: its numbers are worked out again by their keys, and a title the rows no longer bear out gives way to one of code's own. */
-function formAgain(g: Checked): Checked {
+/** What an edit has done: the graph as it stands now, and each thing the person has to be told, a sentence or two each. */
+export type Edited = {
+  g: Checked;
+  told: string[];
+  /** The cells the edit has made impossible, each with its reason. A page keeps such a value from being saved: every other sentence is about a graph that can stand. */ cant: Cant[];
+};
+/** The lines that stand with a graph, each worked out again or let go. */
+function lines(g: Checked, was: readonly Vouched[], now: readonly Vouched[], told: string[]): Checked {
+  const r = { ...g.recipe },
+    say = (what: string, q: ReturnType<typeof lineAgain>, line: string) => {
+      const [from, to] = q.moved[0] ?? [];
+      if (q.line === null)
+        told.push(
+          `${what} gave ${from}, which has changed, so it has been taken off: \u201c${line}\u201d Write it again with the number as it is now.`,
+        );
+      else if (from) told.push(`${what} gave ${from} and now gives ${to}: \u201c${q.line}\u201d Is that right?`);
+      if (q.doubt.length)
+        told.push(
+          `${what} says ${q.doubt[0]}, and a number of the graph that was ${q.doubt[0]} has changed. Check that it is still true: \u201c${line}\u201d`,
+        );
+    };
+  if (r.tested) {
+    const q = lineAgain(r.tested, was, now);
+    say("The line under the graph", q, r.tested);
+    if (q.line === null) delete r.tested;
+    else r.tested = q.line;
+  }
+  if (r.notes?.length) {
+    const L = r.notes.map((t) => ({ t, q: lineAgain(t, was, now) }));
+    for (const { t, q } of L) say("A note on how it was drawn", { ...q, doubt: [] }, t);
+    r.notes = L.flatMap(({ q }) => (q.line === null ? [] : [q.line]));
+    if (!r.notes.length) delete r.notes;
+  }
+  // A sentence of the write-up is a quotation: it is given as it was written or not at all.
+  if (r.names.said && lineAgain(r.names.said, was, now).moved.length) {
+    const { said: _s, ...names } = r.names;
+    void _s;
+    r.names = names;
+  }
+  const w = g.data?.cols.find((c) => c.name === "words" && c.levels),
+    stale = (w?.levels ?? []).map((t) => lineAgain(t, was, now).moved.length > 0);
+  if (!w || !stale.some(Boolean)) return { ...g, recipe: r };
+  for (const [k, t] of w.levels!.entries())
+    if (stale[k] && w.v!.includes(k))
+      told.push(
+        `A sentence from your write-up gives a number that has changed, so a press no longer shows it: \u201c${t}\u201d Change your write-up too.`,
+      );
+  return {
+    ...g,
+    recipe: r,
+    data: { ...g.data!, cols: g.data!.cols.map((c) => (c === w ? { ...c, v: c.v!.map((k) => (k !== null && stale[k] ? null : k)) } : c)) },
+  };
+}
+/**
+ * A form of forms/ after an edit: its numbers are worked out again by their keys, a title the rows no longer bear out gives way to one of code's own, and so do the
+ * lines under it. With `was`, the graph before the edit, every number the picture gave then is known. Without it only those its words used are.
+ */
+function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
   const f = formOf(g.recipe.form)!,
+    told: string[] = [],
     G = read(g),
-    now = new Map(f.facts(G).map((v) => [v.key, v]));
+    F = f.facts(G),
+    now = new Map(F.map((v) => [v.key, v]));
   let gone = false;
   const facts = g.recipe.facts.map((x): Fact => {
       const v = x.key ? now.get(x.key) : undefined;
@@ -74,21 +122,62 @@ function formAgain(g: Checked): Checked {
             return { ...x, value: v.value, text: part ?? again(x.text, v.value, x.value) };
           })();
     }),
-    next: Checked = { ...g, recipe: { ...g.recipe, facts } },
-    N = read(next);
-  if (!gone && !f.means(N, { title: titleOf(N) }).length) return next;
+    old = was
+      ? f.facts(read(was))
+      : g.recipe.facts.flatMap((x) => (x.key ? [{ key: x.key, value: x.value, dp: places(x.text), says: now.get(x.key)?.says ?? "" }] : [])),
+    next: Checked = lines({ ...g, recipe: { ...g.recipe, facts } }, old, F, told),
+    N = read(next),
+    // The whole reason comes before the title: "the steps no longer come to the last total" is put right in the rows, and no other title would mend it.
+    wrong = f.means(N, { title: titleOf(N) });
+  told.push(...wrong.flatMap((w) => (w.ask ? [w.ask] : [])));
+  if (!gone && !wrong.length) return { g: next, told };
   const names = N.col(g.recipe.by)?.levels ?? [],
     title = f.own(N),
     ties = new Ties(f.facts(N), "", g.recipe.table),
     t = ties.tie(title),
     strongs = about(names, title),
-    { strongs: _s, note: _n, noteOn: _o, ...rest } = next.recipe;
-  return { ...g, recipe: { ...rest, origin: "code", title: t.words, ...(strongs.length ? { strongs } : {}), facts: ties.facts, stated: [] } };
+    { strongs: _s, note: _n, noteOn: _o, ...rest } = next.recipe,
+    done: Checked = {
+      ...next,
+      recipe: { ...rest, origin: "code", title: t.words, ...(strongs.length ? { strongs } : {}), facts: ties.facts, stated: [] },
+    },
+    a = fill((was ?? g).recipe.title, (was ?? g).recipe),
+    b = fill(done.recipe.title, done.recipe);
+  if (a !== b)
+    told.push(`The title said \u201c${a}\u201d, and the numbers no longer show that. It now reads \u201c${b}\u201d. What does the graph show now?`);
+  return { g: done, told };
 }
-export function recounted(g: Checked): Checked {
+/**
+ * A graph after somebody has changed its rows, with everything that hangs on them put right or asked about: totals that were the sum of the rows, the numbers in its
+ * words, a title that no longer holds, the lines under it, and values that can't be. Hand the page's own sentences in `told` to the person who made the edit.
+ * `today` is there for a test.
+ */
+export function editedAgain(was: Checked, now: Checked, today?: number): Edited {
+  if (!formOf(now.recipe.form)) return { g: recounted(now), told: [], cant: [] };
+  try {
+    const m = mended(was, now),
+      q = formAgain(m.g, was),
+      no = newly(read(was), read(m.g), today);
+    // What is wrong with a cell is said once, and not again as a question about its row.
+    return {
+      g: q.g,
+      cant: no,
+      told: [
+        ...new Set([
+          ...m.told,
+          ...saidCant(no),
+          ...q.told.filter((t) => !(t.endsWith("?") || /^Which/.test(t)) || !no.some((c) => c.name && t.includes(` for ${c.name}?`))),
+        ]),
+      ],
+    };
+  } catch {
+    return { g: now, told: [], cant: [] };
+  }
+}
+export function recounted(g: Checked, was?: Checked): Checked {
   if (formOf(g.recipe.form))
     try {
-      return formAgain(g);
+      return formAgain(g, was).g;
     } catch {
       return g;
     } // Every cell of a column emptied: the page says there is nothing to draw.

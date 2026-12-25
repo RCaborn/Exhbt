@@ -36,7 +36,10 @@ export default [
         "",
         "I used the median because one student at home had paid for a party. Students who live away spent more.",
       ),
-      "food.csv": csv("student,lives,week_food_gbp", [...home.map((v, i) => [`H${i + 1}`, "At home", v]), ...away.map((v, i) => [`A${i + 1}`, "Away", v])]),
+      "food.csv": csv("student,lives,week_food_gbp", [
+        ...home.map((v, i) => [`H${i + 1}`, "At home", v]),
+        ...away.map((v, i) => [`A${i + 1}`, "Away", v]),
+      ]),
     },
     answer: {
       finding: "Students who live away spent more",

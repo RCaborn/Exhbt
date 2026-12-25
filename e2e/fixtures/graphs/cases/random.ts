@@ -127,7 +127,9 @@ const middle = (v: string[]) => {
   return n[Math.floor(n.length * 0.7)]!;
 };
 const limitOf = (d: Dice, v: string[]) =>
-  d.some(0.35) ? { value: number(middle(v), v.some((t) => t.includes(".")) ? 1 : 0), name: d.pick(LIMITS), on: "values" } : { value: "", name: "", on: "" };
+  d.some(0.35)
+    ? { value: number(middle(v), v.some((t) => t.includes(".")) ? 1 : 0), name: d.pick(LIMITS), on: "values" }
+    : { value: "", name: "", on: "" };
 const strongOf = (d: Dice, names: string[]) => {
   const n = d.pick([0, 1, 1, 1, 2]),
     a = d.int(0, names.length - 1),
@@ -449,7 +451,12 @@ const DEEP: Record<string, (d: Dice) => Checked> = {
         ...(d.some(0.5) ? { note: d.pick(NOTES.slice(2)) } : {}),
         ...(d.some(0.5)
           ? {
-              guide: { kind: "level", at: "S1", axis: "x", name: d.pick(["New timetable", "Clocks change", "The week the bridge on the main road closed"]) },
+              guide: {
+                kind: "level",
+                at: "S1",
+                axis: "x",
+                name: d.pick(["New timetable", "Clocks change", "The week the bridge on the main road closed"]),
+              },
               stated: [says("S1", at(cut), kind === "order" ? cut + 0.5 : Date.parse(at(cut)) / 864e5)],
             }
           : d.some(0.3)
@@ -794,7 +801,10 @@ const DEEP: Record<string, (d: Dice) => Checked> = {
       names = pickNames(d, n),
       v = each(n, () => 1 + d.next() * 90),
       pm = d.some(0.4),
-      S = v.map((t, i) => ({ ...says(`S${i + 1}`, `${t.toFixed(1)} mm`, Number(t.toFixed(1)), "mm"), ...(pm ? { pm: 1 + Math.round(d.next() * 4) } : {}) })),
+      S = v.map((t, i) => ({
+        ...says(`S${i + 1}`, `${t.toFixed(1)} mm`, Number(t.toFixed(1)), "mm"),
+        ...(pm ? { pm: 1 + Math.round(d.next() * 4) } : {}),
+      })),
       hot = d.int(1, n);
     return {
       recipe: recipe({
@@ -842,7 +852,12 @@ const DEEP: Record<string, (d: Dice) => Checked> = {
         steps: F.map((f) => f.id),
         ...(d.some(0.6) ? { mark: F[on]!.id } : {}),
         ...(text ? { note: text, noteOn: F[on]!.where } : {}),
-        names: { Slept: "Time asleep", Night: "Night", row: "night", ...Object.fromEntries(F.flatMap((f, j) => (d.some(0.8) ? [[f.id, P[j]!]] : []))) },
+        names: {
+          Slept: "Time asleep",
+          Night: "Night",
+          row: "night",
+          ...Object.fromEntries(F.flatMap((f, j) => (d.some(0.8) ? [[f.id, P[j]!]] : []))),
+        },
         facts: F,
       }),
       data: D,

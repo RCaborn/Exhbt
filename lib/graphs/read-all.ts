@@ -8,9 +8,12 @@ import { isNumberish } from "./text-tables";
 import { isGap } from "./num";
 import { losses, toTable, type Table } from "./table";
 import { derive, type Work } from "./derive";
+import { worked } from "./worked";
 import { factsOf, type F } from "./facts";
 import { events, references, sentences, statedNumbers, withoutSources, type Said, type Sentence } from "./text";
 import { holdsTimes } from "./times";
+import { nameCodes, nameHeadings } from "./codes";
+import { meanings } from "./traced";
 
 /** Everything the choice is made from: the tables, the words, and every number worked out or stated. */
 export type Material = Work & {
@@ -58,10 +61,21 @@ export async function readAll(files: InFile[]): Promise<Material> {
       from.set(t, r);
     }
   }
+  // What a code stands for is settled before a single fact is worked out, so that it is said in words wherever the graph speaks.
+  nameCodes(
+    tables,
+    all,
+    meanings(
+      read.flatMap((r) => r.grids ?? []),
+      text,
+    ),
+  );
+  nameHeadings(tables, all);
   for (const t of tables) {
     giveUnits(t, from.get(t)!, said, all, (c, i) => keySaid(t, c, i));
     finished(t, all);
   }
+  for (const t of tables) worked(t, all, said);
   const kept = new Set([...from].flatMap(([t, r]) => (t.cols.some((c) => c.num || c.lv) ? [r] : []))),
     unread = raw.filter((r) => !kept.has(r) && holdsTimes(r)).slice(0, 6);
   const refs = read.flatMap((r) => references(r.text)),
@@ -98,7 +112,13 @@ export function finished(t: Table, all: Sentence[]): Table {
   const k = isSmall(t) && !nameCol(t) && !t.rowSaid ? runCol(t) : undefined;
   if (k)
     t.rowName =
-      k.type === "date" ? (k.grain === "time" || !k.grain ? "day" : k.grain) : k.type === "order" ? plainName(k.name).toLowerCase().split(" ")[0]! : "reading";
+      k.type === "date"
+        ? k.grain === "time" || !k.grain
+          ? "day"
+          : k.grain
+        : k.type === "order"
+          ? plainName(k.name).toLowerCase().split(" ")[0]!
+          : "reading";
   else if (isSmall(t) && !nameCol(t) && t.rowName === "row") t.rowName = "reading";
   t.holds = holdsOf(t, all);
   return t;
@@ -116,6 +136,9 @@ export function gather(t: RawTable): RawTable {
     stem = at.map((m) => (m && REPEAT.test(m[1]!.trim()) ? `${m[1]!.trim().toLowerCase()}|${m[3]!.trim()}` : ""));
   const key = stem.find((s) => s && stem.filter((q) => q === s).length >= 3);
   if (!key) return t;
+  const nth = at.flatMap((m, i) => (stem[i] === key ? [Number(m![2])] : []));
+  // t0, t15 and t30 are times and no repeats: a reading taken again is counted one, two, three.
+  if (/^(?:t|time)\|/.test(key) && nth.some((v, k) => k > 0 && v - nth[k - 1]! !== 1)) return t;
   const reps = stem.flatMap((s, i) => (s === key ? [i] : [])),
     rest = t.head.flatMap((h, i) => (reps.includes(i) || /\b(mean|average|avg|sd|std|median|range|uncertainty|error)\b/i.test(h) ? [] : [i]));
   if (

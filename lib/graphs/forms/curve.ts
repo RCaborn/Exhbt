@@ -3,11 +3,12 @@ import { line } from "./curve/line";
 import { plane } from "./curve/plane";
 import { roc } from "./curve/roc";
 import { fit } from "./curve/fit";
+import { copiedFit, fitted, unfitted } from "./curve/fitted";
 import { tracks } from "./curve/tracks";
 import { against, type Kind } from "./curve/shared";
 import type { Form, Graph } from "./types";
 
-const KINDS: Record<string, Kind> = { fit, roc, plane, tracks, line };
+const KINDS: Record<string, Kind> = { fit, fitted, roc, plane, tracks, line };
 const of = (g: Graph): Kind => KINDS[set(g, "kind", "line")] ?? line;
 const NONE = "No readings are left to draw.";
 const ask = <T,>(g: Graph, what: (k: Kind) => T, none: T): T => {
@@ -27,7 +28,12 @@ export const curve: Form = {
       ...all.filter((o) => o !== pair || !all.some((q) => q.set?.kind === "tracks")),
     ].slice(0, 3);
   },
-  fromFile: (o, told, m) => (KINDS[String(o.set?.kind)] ?? line).made(curve, o, told, m),
+  fromFile: (o, told, m) => {
+    const q = (KINDS[String(o.set?.kind)] ?? line).made(curve, o, told, m),
+      miss = "g" in q && o.set?.kind !== "fitted" ? unfitted(m) : null;
+    return miss && "g" in q ? { g: { ...q.g, recipe: { ...q.g.recipe, misses: [...q.g.recipe.misses, miss] } } } : q;
+  },
+  fromCopied: (p, paper) => copiedFit(curve, p, paper),
   facts: (g) => ask(g, (k) => k.facts(g), []),
   draw: (s, g) => of(g).draw(curve, s, g),
   tile: (s, g) => of(g).tile(curve, s, g),

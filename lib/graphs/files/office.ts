@@ -94,14 +94,17 @@ export async function readOffice(
         tables = [...elements(xml, "a:tbl")].slice(0, 20);
       tables.forEach((t, i) => {
         const g = slideTable(t.body);
-        if (g) slides.tables.push({ ...g, part: `slide ${k + 1}${tables.length > 1 ? `, table ${i + 1}` : ""}`, ...(title ? { caption: title } : {}) });
+        if (g)
+          slides.tables.push({ ...g, part: `slide ${k + 1}${tables.length > 1 ? `, table ${i + 1}` : ""}`, ...(title ? { caption: title } : {}) });
       });
       const drawn = drawnIn(xml, rel);
       for (const [i, c] of drawn.entries()) await chart(c, `chart${drawn.length > 1 ? ` ${i + 1}` : ""} on slide ${k + 1}`, title);
       const notes = [...rel.values()].find((p) => /\/notesSlides\//.test(p));
       said.push(
         ...shapes.sort((a, b) => Number(b.title) - Number(a.title)).flatMap((s) => s.lines),
-        ...(notes ? [...elements(await text(notes), "p:sp")].filter((s) => /<p:ph\b[^>]*type="body"/.test(s.body)).flatMap((s) => paragraphs(s.body)) : []),
+        ...(notes
+          ? [...elements(await text(notes), "p:sp")].filter((s) => /<p:ph\b[^>]*type="body"/.test(s.body)).flatMap((s) => paragraphs(s.body))
+          : []),
       );
     }
   } else if (zip.names.includes("word/document.xml")) {
@@ -109,7 +112,8 @@ export async function readOffice(
     for (const [i, c] of all.entries()) await chart(c, `chart ${i + 1}`);
   }
   if (!zip.names.includes("ppt/presentation.xml"))
-    for (const p of zip.names.filter((n) => /^(?:word|xl)\/charts\/chart(?:Ex)?\d*\.xml$/.test(n)).sort(byNumber)) await chart(p, `chart ${done.size + 1}`);
+    for (const p of zip.names.filter((n) => /^(?:word|xl)\/charts\/chart(?:Ex)?\d*\.xml$/.test(n)).sort(byNumber))
+      await chart(p, `chart ${done.size + 1}`);
   for (const p of zip.names
     .filter((n) => /^(?:word|ppt)\/embeddings\/[^/]+\.xlsx$/i.test(n))
     .sort(byNumber)
@@ -150,7 +154,9 @@ function slideTable(xml: string): { head: string[]; rows: string[][] } | null {
       if (line.length >= 60) break;
       const mine = paragraphs(c.body).join(" ");
       if (attr(c.attrs, "gridSpan")) joined = true;
-      line.push(attr(c.attrs, "hMerge") ? (grid.length ? "" : (line.at(-1) ?? "")) : attr(c.attrs, "vMerge") ? (grid.at(-1)?.[line.length] ?? "") : mine);
+      line.push(
+        attr(c.attrs, "hMerge") ? (grid.length ? "" : (line.at(-1) ?? "")) : attr(c.attrs, "vMerge") ? (grid.at(-1)?.[line.length] ?? "") : mine,
+      );
     }
     grid.push(line);
     over.push(joined);

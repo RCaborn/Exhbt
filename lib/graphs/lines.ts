@@ -220,13 +220,17 @@ function nameCut(m: Material, at: RegExp): { name: string; from: Sentence } | nu
     return !/\d/.test(t) && /[a-z]{4}/i.test(t) && t.split(" ").length <= PLOT_LIMITS.nameWords && t.length <= 28 ? t : null;
   };
   for (const s of m.sentences) {
-    const k = /\b(?:dashed|dotted|upright|vertical|red|grey|black) line\s*(?:=|:|is|marks|shows|for)\s*(?:when |where )?([a-z][a-z' -]{3,40})/i.exec(s.text);
+    const k = /\b(?:dashed|dotted|upright|vertical|red|grey|black) line\s*(?:=|:|is|marks|shows|for)\s*(?:when |where )?([a-z][a-z' -]{3,40})/i.exec(
+      s.text,
+    );
     const n = k && good(k[1]!.trim());
     if (n) return { name: n, from: s };
   }
   const near = m.sentences.filter((s) => at.test(s.text) && s.under !== "table");
   for (const s of near)
-    for (const k of s.text.matchAll(new RegExp(`\\b(?:the|a|an|our|my|new)\\s+(?:[a-z-]+\\s){0,3}?([a-z-]{3,})\\s+(?:was |were |is )?(${DONE})\\b`, "gi"))) {
+    for (const k of s.text.matchAll(
+      new RegExp(`\\b(?:the|a|an|our|my|new)\\s+(?:[a-z-]+\\s){0,3}?([a-z-]{3,})\\s+(?:was |were |is )?(${DONE})\\b`, "gi"),
+    )) {
       if (EMPTY.has(k[1]!.toLowerCase())) continue;
       const n = good(`${k[1]} ${k[2]}`);
       if (n) return { name: n, from: s };

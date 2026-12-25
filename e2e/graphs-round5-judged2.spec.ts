@@ -52,7 +52,9 @@ test("the sealed test's mends, held for good", async () => {
         paper,
         answer,
         undefined,
-        ask ? { lines: ask.lines.map((l, i) => ({ line: i + 1, check: "", answer: "true", wrong: "", better: "", ...(over[l.part] ?? {}) })) } : undefined,
+        ask
+          ? { lines: ask.lines.map((l, i) => ({ line: i + 1, check: "", answer: "true", wrong: "", better: "", ...(over[l.part] ?? {}) })) }
+          : undefined,
       ),
       lines: ask?.lines ?? [],
     };
@@ -69,7 +71,14 @@ test("the sealed test's mends, held for good", async () => {
   ) =>
     looked(
       await paperOf(head, rows, prose || more.title),
-      { ...base, kind: "pairs", measure: "Score", across: head.slice(1, 3), rows: copied.map((r) => ({ name: r[0]!, values: r.slice(1, 3) })), ...more },
+      {
+        ...base,
+        kind: "pairs",
+        measure: "Score",
+        across: head.slice(1, 3),
+        rows: copied.map((r) => ({ name: r[0]!, values: r.slice(1, 3) })),
+        ...more,
+      },
       over,
     );
   const order = (g: G | undefined | null, names: string[]) => texts(g).filter((t) => names.includes(t));
@@ -83,7 +92,11 @@ test("the sealed test's mends, held for good", async () => {
       dayShown(at, "mm:ss") === "07:20" && dayShown("1899-12-30T00:07:59.7", "mm:ss") === "08:00",
       dayShown("1899-12-30T00:07:59.7", "mm:ss"),
     );
-    is("a whole number of seconds keeps its nought", dayShown("1899-12-30T00:07:17", "mm:ss.0") === "07:17.0", dayShown("1899-12-30T00:07:17", "mm:ss.0"));
+    is(
+      "a whole number of seconds keeps its nought",
+      dayShown("1899-12-30T00:07:17", "mm:ss.0") === "07:17.0",
+      dayShown("1899-12-30T00:07:17", "mm:ss.0"),
+    );
     is(
       "a date is as it was",
       dayShown("2025-03-04", "dd/mm/yyyy") === "04/03/2025" && dayShown("2025-03-04T09:30:00", "dd/mm/yyyy hh:mm") === "04/03/2025 09:30",
@@ -174,7 +187,12 @@ test("the sealed test's mends, held for good", async () => {
         ["Golf", "1.50", "1.20"],
         ["Squash", "1.50", "0.45"],
       ],
-      a = { kind: "shares", measure: "Height, m", across: ["Bounce height", "Drop height"], title: "A golf ball kept 80% of its height, a squash ball 30%" };
+      a = {
+        kind: "shares",
+        measure: "Height, m",
+        across: ["Bounce height", "Drop height"],
+        title: "A golf ball kept 80% of its height, a squash ball 30%",
+      };
     const d = looked(await paperOf(H, R, "The golf ball kept 80% of its height and the squash ball 30%."), {
         ...base,
         ...a,
@@ -326,7 +344,12 @@ test("the sealed test's mends, held for good", async () => {
       ],
       names = R.map((r) => r[0]!),
       m = { measure: "Reading score, 0 to 100", limit: { value: "60", name: "Easy reading mark", on: "values" } };
-    const d = await pairs(H, R, { ...m, title: "Only one of five leaflets was easy reading" }, "Only one of five leaflets passed the easy reading mark of 60."),
+    const d = await pairs(
+        H,
+        R,
+        { ...m, title: "Only one of five leaflets was easy reading" },
+        "Only one of five leaflets passed the easy reading mark of 60.",
+      ),
       o = order(d.plain, names);
     is("the one past it is first and picked out", o[0] === "Rash" && d.plain?.recipe.strong === "Rash", [o, d.plain?.recipe.strong]);
     is("the rest follow by the same number", o.join() === "Rash,Cough,Cold,Hay fever,Reflux", o);
@@ -379,9 +402,17 @@ test("the sealed test's mends, held for good", async () => {
         "The borage was the busiest bed.",
       ],
       t = read(lines.join("\n"));
-    is("a number that counts beds of one name is part of the name", t?.rows.map((r) => r[0]).join() === "Lavender 1,Lavender 2,Borage,Mint 1,Mint 2,Sage", t);
+    is(
+      "a number that counts beds of one name is part of the name",
+      t?.rows.map((r) => r[0]).join() === "Lavender 1,Lavender 2,Borage,Mint 1,Mint 2,Sage",
+      t,
+    );
     is("no row is left out", t?.rows.length === 6 && !t.notes, t?.notes);
-    is("and every row keeps its own numbers", t?.rows[2]?.join() === "Borage,55,9.7,21.3" && t.rows[1]?.join() === "Lavender 2,38,11.0,28.4", t?.rows);
+    is(
+      "and every row keeps its own numbers",
+      t?.rows[2]?.join() === "Borage,55,9.7,21.3" && t.rows[1]?.join() === "Lavender 2,38,11.0,28.4",
+      t?.rows,
+    );
     is("a heading over three lines names the columns", t?.head.join("|") === "|Visits|Mean stay|Longest stay", t?.head);
     const torn = read(
       [
@@ -428,7 +459,11 @@ test("the sealed test's mends, held for good", async () => {
     const claim = await pairs(H, R, { ...m, title: "A rubber band gives back more than a spring, 99%" }, `${whole}. I hung 100 g masses on each.`, {
       title: { answer: "false", wrong: "the spring gave back more", better: "A spring gives back 100% and a rubber band less" },
     });
-    is("a claim that is false never stands, whatever the figure", !/rubber band gives back more/i.test(said(claim)) && !/100/.test(said(claim)), said(claim));
+    is(
+      "a claim that is false never stands, whatever the figure",
+      !/rubber band gives back more/i.test(said(claim)) && !/100/.test(said(claim)),
+      said(claim),
+    );
     const right = await pairs(H, R, { ...m, title: "Rubber band gave back 1.32 J of the work" }, "Rubber band gave back 1.02 J of the work.", {
       title: { answer: "false", wrong: "it gave back 1.02", better: "Rubber band gave back 1.02 J of the work" },
     });
@@ -589,7 +624,12 @@ test("the sealed test's mends, held for good", async () => {
       is(`${steps[0]}: the axis says ${name}`, words(g.plain).includes(name), words(g.plain).slice(0, 400));
     }
     {
-      const g = await line(["Under \u00a3300", "\u00a3300 to \u00a3499", "\u00a3500 to \u00a3749", "\u00a3750 and over"], "Weekly income, \u00a3", v, t);
+      const g = await line(
+        ["Under \u00a3300", "\u00a3300 to \u00a3499", "\u00a3500 to \u00a3749", "\u00a3750 and over"],
+        "Weekly income, \u00a3",
+        v,
+        t,
+      );
       is("the pound sign isn't said twice", /Weekly income(?!, \u00a3)/.test(words(g.plain)), words(g.plain).slice(0, 400));
     }
     for (const [steps, name] of [

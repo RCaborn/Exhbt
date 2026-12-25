@@ -22,7 +22,11 @@ test("forms", async () => {
       b(t, text)
         .facts.map((f) => f.key)
         .join();
-  is("a number is tied at the precision it has", key("Society members had 4.4 times the odds") === "a", key("Society members had 4.4 times the odds"));
+  is(
+    "a number is tied at the precision it has",
+    key("Society members had 4.4 times the odds") === "a",
+    key("Society members had 4.4 times the odds"),
+  );
   is("of two that would do, the words round it choose", key("Those in halls had 4.4 times the odds") === "b");
   is("3 of 5 is one count", key("3 of 5 factors stood clear") === "c" && !b("3 of 5 factors stood clear").loose.length);
   is("a small number in words is tied too", key("Only three factors stood clear") === "c");
@@ -104,8 +108,16 @@ test("forms", async () => {
   if (g) {
     const low = recounted(edited(g, { part: "est", row: 0, to: 6.02 })),
       none = recounted(edited(g, { part: "low", row: 0, to: 0.8 }));
-    is("an edited cell changes the number in the title", fill(low.recipe.title, low.recipe).includes("6.0 times"), fill(low.recipe.title, low.recipe));
-    is("a title the rows no longer bear out gives way", !/near meant/.test(fill(none.recipe.title, none.recipe)), fill(none.recipe.title, none.recipe));
+    is(
+      "an edited cell changes the number in the title",
+      fill(low.recipe.title, low.recipe).includes("6.0 times"),
+      fill(low.recipe.title, low.recipe),
+    );
+    is(
+      "a title the rows no longer bear out gives way",
+      !/near meant/.test(fill(none.recipe.title, none.recipe)),
+      fill(none.recipe.title, none.recipe),
+    );
   }
   /* differences, round nought */
   const sleep = await material(
@@ -120,7 +132,11 @@ test("forms", async () => {
   );
   keeps(
     "sleep",
-    drawn("ranges", sleep, { title: "Phones out of bed gave 23 more minutes of sleep", strong: ["No phone in bed"], measure: "Extra sleep, minutes" }),
+    drawn("ranges", sleep, {
+      title: "Phones out of bed gave 23 more minutes of sleep",
+      strong: ["No phone in bed"],
+      measure: "Extra sleep, minutes",
+    }),
   );
   const flat = drawn("ranges", sleep, { title: "Darker curtains gave 6 more minutes", strong: ["Darker curtains"] });
   is(

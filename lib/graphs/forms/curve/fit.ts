@@ -1,4 +1,5 @@
 import {
+  wordsFor,
   cap,
   colOf,
   dark,
@@ -35,7 +36,8 @@ import type { Graph, Material, Offer, Scene, Table, Vouched } from "../types";
  * vial, and then multiplied by how far it had been watered down, on the same scale, so that the row it ends in is the answer.
  */
 const KNOWN = /\b(?:conc(?:entration)?|standards?|known|nominal|added|amount|mass|spiked?|(?:m|\u00b5|u|n)g ?\/ ?m?l|ppm|ppb|(?:m|\u00b5|n)m)\b/i,
-  SIGNAL = /\b(?:areas?|absorbance|abs|signal|response|intensity|counts?|peak|od ?\d*|a ?\d{3}|height|voltage|fluorescence|reading|ratio|emission)\b/i,
+  SIGNAL =
+    /\b(?:areas?|absorbance|abs|signal|response|intensity|counts?|peak|od ?\d*|a ?\d{3}|height|voltage|fluorescence|reading|ratio|emission)\b/i,
   DILUTE = /\b(?:dilut\w*|factor|df|watered)\b/i,
   PORTION = /\b(?:serving|portion|volume|size|glass|can|dose)\b/i,
   KIND = /\b(?:type|kind|class|role)\b/i,
@@ -56,7 +58,9 @@ function got(t: Table, m: Material): Got | null {
   if (!x) return null;
   const ys = cs.filter((c) => c !== x && SIGNAL.test(plainName(c.name)) && !DILUTE.test(c.name));
   if (!ys.length) return null;
-  const type = t.cols.find((c) => !c.num && (KIND.test(c.name) || (c.levels && c.levels.some((l) => /^(?:std|standards?|calibrat\w*|calibrants?)$/i.test(l))))),
+  const type = t.cols.find(
+      (c) => !c.num && (KIND.test(c.name) || (c.levels && c.levels.some((l) => /^(?:std|standards?|calibrat\w*|calibrants?)$/i.test(l)))),
+    ),
     rows = kept(t),
     known = (i: number) => has(x, i) && (!type || /^(?:std|standards?|cal\w*|known|blank)/i.test(type.raw[i] ?? "")),
     std = rows.filter(known),
@@ -77,7 +81,8 @@ function got(t: Table, m: Material): Got | null {
     const mine = same.map((y) => measures2(q).find((c) => plain(c.name) === plain(y.name))),
       first = mine.filter((c): c is Col => !!c),
       name = nameIn(q);
-    if (!first.length || !name || q.n > 14 || measures2(q).some((c) => plain(c.name) === plain(x.name) && first.length && new Set(c.raw).size > 3)) continue;
+    if (!first.length || !name || q.n > 14 || measures2(q).some((c) => plain(c.name) === plain(x.name) && first.length && new Set(c.raw).size > 3))
+      continue;
     return { t, x, ys: same, std, u: { t: q, name, ys: first, rows: kept(q), ...extra(q, first) } };
   }
   return { t, x, ys: same, std, u: null };
@@ -105,7 +110,17 @@ const pointsOf = (x: Col, ys: readonly Col[], rows: readonly number[]): P[] =>
 
 /* ---------------- asking the graph ---------------- */
 
-type Unknown = { k: number; name: string; rows: number[]; signal: number; read: number; times: number; is: number; serve: number | null; over: boolean };
+type Unknown = {
+  k: number;
+  name: string;
+  rows: number[];
+  signal: number;
+  read: number;
+  times: number;
+  is: number;
+  serve: number | null;
+  over: boolean;
+};
 type Cal = { pts: { x: number; y: number; i: number }[]; b: number; a: number; r2: number; top: number; unknowns: Unknown[] };
 const CAL = new WeakMap<Graph, Cal | null>();
 function calOf(g: Graph): Cal | null {
@@ -172,7 +187,8 @@ export const fit: Kind = {
             return v.length ? [((mean(v) - f.a) / f.b) * (c.u!.dil && has(c.u!.dil, i) ? c.u!.dil.num![i]! : 1)] : [];
           })
         : [],
-      close = (v: number) => says.some((w) => alikeUnits(w.unit, c.x.unit) && (agrees(v, w) || (Math.abs(v - w.v) <= Math.abs(v) * 0.015 && w.v !== 0)));
+      close = (v: number) =>
+        says.some((w) => alikeUnits(w.unit, c.x.unit) && (agrees(v, w) || (Math.abs(v - w.v) <= Math.abs(v) * 0.015 && w.v !== 0)));
     if ((c.u && !ends.some(close)) || (!c.u && !says.some((w) => agrees(f.b, w) || (w.dp >= 2 && agrees(f.r2, w))))) return [];
     const parts: Record<string, string> = { x: c.x.name, ...Object.fromEntries(c.ys.map((y, k) => [k ? `y${k + 1}` : "y", y.name])) };
     return [
@@ -182,7 +198,7 @@ export const fit: Kind = {
         parts,
         set: { kind: "fit" },
         says: c.u
-          ? `the line the known amounts make, and what each ${low(plainName(c.u.name.name))} comes to read off it`
+          ? `the line the known amounts make, and what each ${low(wordsFor(c.u.name))} comes to read off it`
           : `the line the known amounts make, every ${c.ys.length > 1 ? "repeat" : "reading"} a dot`,
       } satisfies Offer,
     ];
@@ -199,7 +215,8 @@ export const fit: Kind = {
       dil: (number | null)[] = [],
       serve: (number | null)[] = [],
       gone =
-        c.std.reduce((n, i) => n + c.ys.filter((y) => !has(y, i)).length, 0) + (u ? u.rows.reduce((n, i) => n + u.ys.filter((y) => !has(y, i)).length, 0) : 0);
+        c.std.reduce((n, i) => n + c.ys.filter((y) => !has(y, i)).length, 0) +
+        (u ? u.rows.reduce((n, i) => n + u.ys.filter((y) => !has(y, i)).length, 0) : 0);
     for (const i of c.std)
       for (const y of c.ys)
         if (has(y, i)) {
@@ -225,9 +242,9 @@ export const fit: Kind = {
       );
     const unit = c.x.unit ?? undefined,
       names = {
-        x: cap(plainName(c.x.name).replace(/^conc\w*\b.*$/i, "Concentration")),
-        y: cap(plainName(c.ys[0]!.name).replace(/\s?\d+$/, "")),
-        name: u ? cap(plainName(u.name.name)) : "Sample",
+        x: cap(wordsFor(c.x).replace(/^conc\w*\b.*$/i, "Concentration")),
+        y: cap(wordsFor(c.ys[0]!).replace(/\s?\d+$/, "")),
+        name: u ? cap(wordsFor(u.name)) : "Sample",
         row: "reading",
         rows: "readings",
       };
@@ -237,7 +254,11 @@ export const fit: Kind = {
           column("x", X, c.x.dp, unit),
           column("y", Y, c.ys[0]!.dp, c.ys[0]!.unit),
           ...(u
-            ? [groups("name", who), column("dil", dil, Math.min(3, u.dil?.dp ?? 0)), ...(u.serve ? [column("serve", serve, u.serve.dp, u.serve.unit)] : [])]
+            ? [
+                groups("name", who),
+                column("dil", dil, Math.min(3, u.dil?.dp ?? 0)),
+                ...(u.serve ? [column("serve", serve, u.serve.dp, u.serve.unit)] : []),
+              ]
             : []),
         ],
       },
@@ -261,7 +282,8 @@ export const fit: Kind = {
     for (const u of order) {
       out.push({ key: `is:${u.name}`, value: u.is, dp: Math.max(1, dpOf(g)), unit: unitX(g), says: `${u.name} ${inWords(g, "x")}` });
       const litre = /^(.*)\/L$/.exec(unitX(g) ?? "")?.[1];
-      if (litre) out.push({ key: `litre:${u.name}`, value: u.is, dp: Math.max(1, dpOf(g)), unit: litre, says: `${u.name} ${inWords(g, "x")} in a litre` });
+      if (litre)
+        out.push({ key: `litre:${u.name}`, value: u.is, dp: Math.max(1, dpOf(g)), unit: litre, says: `${u.name} ${inWords(g, "x")} in a litre` });
       const p = portion(g, u);
       if (p) out.push({ key: `serve:${u.name}`, value: p.v, dp: 1, unit: p.unit, says: `${u.name} in one serving can cup mug` });
       out.push({ key: `read:${u.name}`, value: u.read, dp: 1, unit: unitX(g), says: `${u.name} as read off the line diluted` });
@@ -304,7 +326,9 @@ export const fit: Kind = {
         (U.length
           ? Math.max(
               EDGE - 14,
-              ...U.map((u) => s.m(number(u.is, dpOf(g)), hot.includes(u) ? big : z, hot.includes(u) ? "f" : "b") - ((x0max - u.is) / x0max) * s.w * 0.5),
+              ...U.map(
+                (u) => s.m(number(u.is, dpOf(g)), hot.includes(u) ? big : z, hot.includes(u) ? "f" : "b") - ((x0max - u.is) / x0max) * s.w * 0.5,
+              ),
             ) + 14
           : EDGE),
       xt = ticks(0, xmax, s.phone ? 3 : 6),
@@ -358,14 +382,15 @@ export const fit: Kind = {
       const name = fitRows(s, u.name, nameW - 12, on ? "b" : "r", 2);
       s.write(
         "groups",
-        name.map((text) => ({ text, weight: on ? ("b" as const) : ("r" as const) })),
+        name.map((text) => ({ text, weight: on ? ("b" as const) : ("r" as const), row: true })),
         0,
         Y - (name.length * z * LEAD) / 2,
       );
       const times = `\u00d7${number(u.times, Number.isInteger(u.times) ? 0 : 1)}`,
         tw = s.m(times, ts, "r"),
         mid = (px + X2) / 2;
-      if (u.times !== 1 && X2 - px > tw + 22) s.write("ground", [{ text: times, size: ts, tone: "muted" }], mid, Y - ts * LEAD - 3, "middle", { halo: true });
+      if (u.times !== 1 && X2 - px > tw + 22)
+        s.write("ground", [{ text: times, size: ts, tone: "muted" }], mid, Y - ts * LEAD - 3, "middle", { halo: true });
       s.write(
         "finding",
         [{ text: number(u.is, dpOf(g)), ...(on ? { size: big, weight: "f" as const } : { weight: "b" as const }) }],

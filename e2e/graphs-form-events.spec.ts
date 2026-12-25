@@ -56,7 +56,9 @@ test("the events form: what it is offered for, what it draws and says, and what 
   }
   is(
     "centuries and their parts are in order",
-    (["early", "mid", "late"] as const).map((p) => whenIn(`${p} 14th century`)!.t).every((v, i, a) => v > 1300 && v < 1401 && (!i || v > a[i - 1]!)) &&
+    (["early", "mid", "late"] as const)
+      .map((p) => whenIn(`${p} 14th century`)!.t)
+      .every((v, i, a) => v > 1300 && v < 1401 && (!i || v > a[i - 1]!)) &&
       whenIn("2nd century BC")!.t < -99 &&
       whenIn("2nd century BC")!.t > -200,
   );
@@ -172,7 +174,14 @@ test("the events form: what it is offered for, what it draws and says, and what 
       dark = at.filter((q) => q[2] === "strong");
     is("trams: the four of 1914 are the dark ones", dark.length === 4, dark.length);
     is("trams: down stands on the left of up", tr.data!.cols.find((c) => c.name === "side")!.levels!.join() === "Down,Up");
-    is("trams: three of one year stand side by side", new Set(dark.map((q) => Math.round(q[0]))).size === 3, dark.map((q) => q[0]).join());
+    {
+      const xs = dark.map((q) => q[0]).sort((a, b) => a - b);
+      is(
+        "trams: the four of one year stand side by side, and none lies on another, whichever side of the line it is on",
+        new Set(xs.map((x) => Math.round(x))).size === 4 && xs.slice(1).every((x, i) => x - xs[i]! > 8),
+        xs.join(),
+      );
+    }
   }
   for (const [w, ok] of [
     ["Every ruling since 1978 went for the worker", 0],
@@ -220,7 +229,10 @@ test("the events form: what it is offered for, what it draws and says, and what 
         "Papers from 2009 to 2020 on sleep.",
       ],
       staff: [
-        [["Name", "Joined", "Salary", "Age", "Hours"], ...R(12, (i) => [`Person ${"ABCDEFGHIJKL"[i]}`, 2001 + ((i * 7) % 20), 20000 + i * 900, 24 + i, 35])],
+        [
+          ["Name", "Joined", "Salary", "Age", "Hours"],
+          ...R(12, (i) => [`Person ${"ABCDEFGHIJKL"[i]}`, 2001 + ((i * 7) % 20), 20000 + i * 900, 24 + i, 35]),
+        ],
         "Pay rose with age.",
       ],
       sales: [
@@ -231,7 +243,10 @@ test("the events form: what it is offered for, what it draws and says, and what 
         [["Student", "Handed in", "Mark"], ...R(20, (i) => [`Student ${i + 1}`, `${(i % 20) + 1} May 2024`, 40 + i])],
         "Those who handed in late did worse.",
       ],
-      sizes: [[["Name", "Length"], ...R(8, (i) => [`Bridge ${"ABCDEFGH"[i]}`, 1200 + i * 90])], "Bridge H is the longest at 1830 m. A timeline isn't given."],
+      sizes: [
+        [["Name", "Length"], ...R(8, (i) => [`Bridge ${"ABCDEFGH"[i]}`, 1200 + i * 90])],
+        "Bridge H is the longest at 1830 m. A timeline isn't given.",
+      ],
     };
   for (const [n, [rows, text]] of Object.entries(none)) {
     const m = await material(`${n}.csv`, rows, `# A study\n\n${text}`);

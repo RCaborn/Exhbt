@@ -100,15 +100,25 @@ test("the curve form: what it is offered for, what it draws and says, and what i
   {
     const m = await material("bar.csv", pull(false), words),
       all = m.tables.flatMap((t) => f.offers(t, m));
-    is("a pulled bar is stress against stretch, clock or no clock", all[0]?.set?.kind === "line" && /^Extension/.test(all[0].parts.x!), JSON.stringify(all));
+    is(
+      "a pulled bar is stress against stretch, clock or no clock",
+      all[0]?.set?.kind === "line" && /^Extension/.test(all[0].parts.x!),
+      JSON.stringify(all),
+    );
     const g = drawn("curve", m, { title: "The bar held 339 MPa" });
     keeps("bar", g);
     is("its strongest is worked out from the load and the bar", !!g && speak(g).includes("339 MPa"), g ? speak(g) : "");
   }
   {
     const a = drawn("curve", await material("bar.csv", pull(true), words), { title: "The bar pulled" }),
-      b = drawn("curve", await material("bar.csv", pull(true), `${words} One reading of 95 kN was a glitch, so I left it out.`), { title: "The bar pulled" });
-    is("a leap stays in where the write-up says nothing of it", !!a && !/left out/.test(JSON.stringify(a.recipe.notes ?? [])), JSON.stringify(a?.recipe.notes));
+      b = drawn("curve", await material("bar.csv", pull(true), `${words} One reading of 95 kN was a glitch, so I left it out.`), {
+        title: "The bar pulled",
+      });
+    is(
+      "a leap stays in where the write-up says nothing of it",
+      !!a && !/left out/.test(JSON.stringify(a.recipe.notes ?? [])),
+      JSON.stringify(a?.recipe.notes),
+    );
     is("and goes, and is said to, where it calls it false", !!b && /left out/.test(JSON.stringify(b.recipe.notes)), JSON.stringify(b?.recipe.notes));
   }
   /* two measures set against each other come before the same two along the clock */

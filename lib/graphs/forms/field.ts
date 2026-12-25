@@ -1,5 +1,6 @@
 import {
   answers,
+  around,
   cap,
   date,
   dateTicks,
@@ -281,8 +282,10 @@ const what = (g: Graph): string => {
 
 /* ---------------- what was found ---------------- */
 
-const DOWN = /\b(?:lowest|least|coldest|coolest|darkest|dimmest|quietest|weakest|smallest|slowest|thinnest|shallowest|minimum|driest|worst|fewest)\b/i,
-  UP = /\b(?:highest|most|hottest|warmest|brightest|loudest|strongest|largest|biggest|fastest|thickest|deepest|maximum|peak\w*|wettest|best|greatest|top)\b/i,
+const DOWN =
+    /\b(?:lowest|least|coldest|coolest|darkest|dimmest|quietest|weakest|smallest|slowest|thinnest|shallowest|minimum|driest|worst|fewest)\b/i,
+  UP =
+    /\b(?:highest|most|hottest|warmest|brightest|loudest|strongest|largest|biggest|fastest|thickest|deepest|maximum|peak\w*|wettest|best|greatest|top)\b/i,
   UNDER =
     /\b(?:under|below|less than|too (?:dark|cold|dim|quiet|dry|weak|low|thin)|never reach\w*|short of|doesn't reach|don't reach|frost\w*|froze|freez\w*|icy|starv\w*|dead zone|no oxygen)\b/i;
 type Sides = {
@@ -355,7 +358,8 @@ function hotOf(g: Graph): Set<number> {
   );
 }
 /** Whether larger dots stand for lower readings: where the title is about the low side, that side is the one to see. */
-const flipped = (g: Graph): boolean => (limit(g) === null ? !mixed(g) && !arrows(g) && DOWN.test(titleOf(g)) && !UP.test(titleOf(g)) : !!sidesOf(g)?.low),
+const flipped = (g: Graph): boolean =>
+    limit(g) === null ? !mixed(g) && !arrows(g) && DOWN.test(titleOf(g)) && !UP.test(titleOf(g)) : !!sidesOf(g)?.low,
   sizeAt = (g: Graph, k: number): number => (flipped(g) ? STEPS - 1 - k : k);
 const lineOf = (g: Graph): Chain[] => {
   const l = layOf(g),
@@ -511,7 +515,10 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
     rows = low(squash(told.rowsAre ?? "")),
     one = f.wells
       ? "wells"
-      : f.way !== "square" && by === 1 && /^[a-z]+s$/.test(rows) && !/^(?:rows|records|places|times|distances|depths|settings|values|lines|numbers)$/.test(rows)
+      : f.way !== "square" &&
+          by === 1 &&
+          /^[a-z]+s$/.test(rows) &&
+          !/^(?:rows|records|places|times|distances|depths|settings|values|lines|numbers)$/.test(rows)
         ? rows
         : /\b(?:finite element|simulat\w+|FEA|FEM|mesh|modell?ed|solver)\b/i.test(text(m))
           ? "points"
@@ -522,7 +529,9 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
         : by > 1
           ? [`Each dot is the highest of the ${by} readings that stand side by side there, ${number(f.cells.length, 0)} in all.`]
           : []),
-      ...(gone ? [`${number(gone, 0)} ${gone > 1 ? "places have" : "place has"} no reading in the file and ${gone > 1 ? "are" : "is"} left empty.`] : []),
+      ...(gone
+        ? [`${number(gone, 0)} ${gone > 1 ? "places have" : "place has"} no reading in the file and ${gone > 1 ? "are" : "is"} left empty.`]
+        : []),
     ];
   const side = (s: Side, e: End) => ({
       [`${e}Kind`]: s.kind,
@@ -637,7 +646,15 @@ function facts(g: Graph): Vouched[] {
         unit: "%",
         says: `of ${WHERE(g)} stays under below less than short of never reaches ${edgeSaid(g)} too little`,
       },
-      { key: "nover", value: s.over.length, dp: 0, unit: ones(g), of: s.n, whole: "n", says: `${ones(g)} reached at least over above ${edgeSaid(g)} or more` },
+      {
+        key: "nover",
+        value: s.over.length,
+        dp: 0,
+        unit: ones(g),
+        of: s.n,
+        whole: "n",
+        says: `${ones(g)} reached at least over above ${edgeSaid(g)} or more`,
+      },
       { key: "nunder", value: s.under.length, dp: 0, unit: ones(g), of: s.n, whole: "n", says: `${ones(g)} under below less than ${edgeSaid(g)}` },
       { key: "limit", value: s.L, dp: set(g, "limitDp", 0), unit: u, says: `the line limit guideline mark needed at least under over reach ${n}` },
     );
@@ -729,7 +746,8 @@ function facts(g: Graph): Vouched[] {
           { key: `min:${e}:${q.at}`, value: q.lo, dp, unit: u, says: `lowest at least down to ${n} ${at}` },
         );
       }
-  if (l.on.length <= 130) for (const i of l.on) out.push({ key: `at:${g.val("x")[i]}:${g.val("y")[i]}`, value: v[i]!, dp, unit: u, says: `${n} ${pos(i)}` });
+  if (l.on.length <= 130)
+    for (const i of l.on) out.push({ key: `at:${g.val("x")[i]}:${g.val("y")[i]}`, value: v[i]!, dp, unit: u, says: `${n} ${pos(i)}` });
   out.push({ key: "n", value: l.on.length, dp: 0, unit: ones(g), says: `${ones(g)} places points in all` });
   for (const e of ["x", "y"] as const)
     if (place(g) && l.grid && g.col(e)?.unit)
@@ -737,7 +755,9 @@ function facts(g: Graph): Vouched[] {
   // "Past 4.75 m from the glass" is where the line is crossed, so it moves with the readings: a comma keeps it from being read as the bare name of a row.
   const turns = [
       ...new Set(
-        out.filter((f) => /^(cross|reach|edge|clear|safe|start|none|all):/.test(f.key) && Number.isFinite(f.value)).map((f) => say(f.value, f.dp ?? 0, f.unit)),
+        out
+          .filter((f) => /^(cross|reach|edge|clear|safe|start|none|all):/.test(f.key) && Number.isFinite(f.value))
+          .map((f) => say(f.value, f.dp ?? 0, f.unit)),
       ),
     ],
     bare = (t: string) => turns.reduce((q, w) => ` ${q} `.split(` ${w} `).join(` ${w}, `).trim(), t);
@@ -1023,7 +1043,12 @@ function saidOf(g: Graph, key: string, p: Px, big: (t: string, main: boolean) =>
     f = facts(g).find((q) => q.key === key),
     Y = (y: number) => p.y(y);
   if (!f) return null;
-  const level = (words: string): Say => ({ y: Y(f.value), lead: Y(f.value), main: true, lines: [big(say(f.value, f.dp, f.unit), true), { text: words }] });
+  const level = (words: string): Say => ({
+    y: Y(f.value),
+    lead: Y(f.value),
+    main: true,
+    lines: [big(say(f.value, f.dp, f.unit), true), { text: words }],
+  });
   if (MARKED.test(key)) {
     const k = l.on.reduce((a, i) => ((kind1 === "min" ? v[i]! < v[a]! : v[i]! > v[a]!) ? i : a)),
       y = Y(g.val("y")[k]!);
@@ -1097,7 +1122,10 @@ function sayings(s: Scene, g: Graph, p: Px): Say[] {
       });
     const over = part(S.over, S.low ? "soft" : "strong", `${T} or more`, !less),
       below = part(S.under, S.low ? "strong" : "soft", `under ${T}`, less);
-    const both = [...(S.over.length && !(g.brief && !none && S.low) ? [over] : []), ...(S.under.length && !(g.brief && !none && !S.low) ? [below] : [])]; // Side by side in the picture, the one the title is about is said first.
+    const both = [
+      ...(S.over.length && !(g.brief && !none && S.low) ? [over] : []),
+      ...(S.under.length && !(g.brief && !none && !S.low) ? [below] : []),
+    ]; // Side by side in the picture, the one the title is about is said first.
     if (both.length > 1 && Math.abs(over.y - below.y) < 70) {
       const m = both.find((q) => q.main) ?? over,
         o = both.find((q) => q !== m)!;
@@ -1258,7 +1286,12 @@ function draw(s: Scene, g: Graph): void {
     odd = set(g, "odd", -1),
     noted = odd >= 0 && V[odd] !== null && X[odd] !== undefined && !C.some((c) => c.closed && c.pts.length < 9) ? odd : null,
     ring = (i: number) =>
-      s.ring("finding", p.x(X[i]!), told ? up(p.y, 8)(Y[i]!) : p.y(Y[i]!), told ? Math.min(p.pitch * 0.32, 14) : Math.max(5, Math.min(p.pitch * 0.62, 17)));
+      s.ring(
+        "finding",
+        p.x(X[i]!),
+        told ? up(p.y, 8)(Y[i]!) : p.y(Y[i]!),
+        told ? Math.min(p.pitch * 0.32, 14) : Math.max(5, Math.min(p.pitch * 0.62, 17)),
+      );
   if (k !== null) ring(k);
   if (noted !== null && noted !== k) ring(noted);
   // Laptop: the words stand at the right, each as near its own part of the picture as the others let it.
@@ -1401,8 +1434,57 @@ function key(s: Scene, g: Graph, p: Px, y: number, line: string): number {
   }
   return end;
 }
-function tile(s: Scene, g: Graph): void {
+/** What a tile shows of a field with too many readings to tell apart: the part round the peak or the marked spot, as many each way as stand five to the inch. */
+function close(s: Scene, g: Graph): Graph {
   const l = layOf(g),
+    H = s.tall ?? s.w * 0.75,
+    least = 5.5;
+  if (!l.grid || arrows(g) || l.on.length < 900) return g;
+  const nx = Math.floor((s.w - 12) / least),
+    ny = Math.floor((H - 12) / least);
+  if (l.X.length <= nx * 1.25 && l.Y.length <= ny * 1.25) return g;
+  const hot = hotOf(g),
+    k = ringed(g) ?? peakOf(g),
+    X = g.val("x"),
+    Y = g.val("y"),
+    at = (L: number[], v: number) => L.indexOf(v),
+    is = k !== null ? [k] : [...hot],
+    [a, n] = around(
+      l.X.length,
+      is.map((i) => at(l.X, X[i]!)),
+      nx,
+    ),
+    [b, m] = around(
+      l.Y.length,
+      is.map((i) => at(l.Y, Y[i]!)),
+      ny,
+    ),
+    keep = l.on.filter((i) => {
+      const p = at(l.X, X[i]!),
+        q = at(l.Y, Y[i]!);
+      return p >= a && p < a + n && q >= b && q < b + m;
+    });
+  const cut = <T,>(L: T[][]): T[][] => L.slice(b, b + m).map((r) => r.slice(a, a + n)),
+    side = (L: number[], from: number, many: number, e: End): [number, number] => {
+      const P = L.slice(from, from + many),
+        h = l.mid[e] / 2;
+      return l.log[e] ? [P[0]!, P.at(-1)!] : [P[0]! - h, P.at(-1)! + h];
+    };
+  const part: Graph = Object.create(g);
+  LAID.set(part, {
+    ...l,
+    X: l.X.slice(a, a + n),
+    Y: l.Y.slice(b, b + m),
+    id: cut(l.id),
+    V: cut(l.V),
+    on: keep,
+    ends: { x: side(l.X, a, n, "x"), y: side(l.Y, b, m, "y") },
+  });
+  return part;
+}
+function tile(s: Scene, all: Graph): void {
+  const g = close(s, all),
+    l = layOf(g),
     H = s.tall ?? s.w * 0.75;
   s.h = H;
   if (!l.on.length) return;
@@ -1472,7 +1554,8 @@ export const field: Form = {
       return short
         ? `${n} places, an arrow each.`
         : `${n} places. Each arrow points the way both ${pathOf(g).length ? "move from there, and the line follows them" : "move from there"}.`;
-    if (arrows(g)) return short ? `${n} arrows. Longer ones are faster.` : `${n} ${o}, an arrow each. It points the way things move, and longer is faster.`;
+    if (arrows(g))
+      return short ? `${n} arrows. Longer ones are faster.` : `${n} ${o}, an arrow each. It points the way things move, and longer is faster.`;
     if (by) return short ? `${n} dots, larger for higher readings.` : `Each dot is the highest of ${by} readings side by side. Larger is higher.`;
     const way = flipped(g) ? "lower" : "higher";
     return short
@@ -1503,7 +1586,10 @@ export const field: Form = {
         rows: l.on.slice(0, 200).map((i) => [cap(spot(g, i)), ...(mixed(g) ? [] : [own(g, v[i]!)]), push(g, "u", i), push(g, "w", i)]),
       };
     if (!l.grid || l.on.length <= NAMED)
-      return { heads: ["Place", N], rows: [...l.on, ...l.gaps].slice(0, 200).map((i) => [cap(spot(g, i)), v[i] === null ? "No reading" : own(g, v[i]!)]) };
+      return {
+        heads: ["Place", N],
+        rows: [...l.on, ...l.gaps].slice(0, 200).map((i) => [cap(spot(g, i)), v[i] === null ? "No reading" : own(g, v[i]!)]),
+      };
     const a = along(g, "y"),
       pct = (n: number, of: number) => `${number((100 * n) / of, 0)}%`;
     return {
@@ -1538,7 +1624,10 @@ export const field: Form = {
       y = g.val("y")[k]!,
       shade: Shade = hotOf(g).has(k) ? "strong" : "soft";
     if (mixed(g))
-      return { title: cap(spot(g, k)), rows: [{ shade, text: `${pushName(g, "u")} ${push(g, "u", k)}` }, { text: `${pushName(g, "w")} ${push(g, "w", k)}` }] };
+      return {
+        title: cap(spot(g, k)),
+        rows: [{ shade, text: `${pushName(g, "u")} ${push(g, "u", k)}` }, { text: `${pushName(g, "w")} ${push(g, "w", k)}` }],
+      };
     return {
       title: own(g, v),
       rows: wells(g)
@@ -1580,9 +1669,17 @@ export const field: Form = {
         clear = !/\b(?:average|mean|past|beyond|from|within|at|near|by)\b/i.test(t.replace(/\bat least\b/gi, ""));
       if (clear && /\b(?:most of|mostly|the majority)\b/i.test(t) && (under ? 100 - share : share) < 50)
         return [
-          { rule: "M11", what: `the title says most of it is ${under ? "under" : "over"} ${edgeSaid(g)} and ${number(under ? 100 - share : share, 0)}% is` },
+          {
+            rule: "M11",
+            what: `the title says most of it is ${under ? "under" : "over"} ${edgeSaid(g)} and ${number(under ? 100 - share : share, 0)}% is`,
+          },
         ];
-      if (clear && /\b(?:all of|every|everywhere|the whole)\b/i.test(t) && !/\b(?:not|almost|nearly)\b/i.test(t) && (under ? S.over.length : S.under.length))
+      if (
+        clear &&
+        /\b(?:all of|every|everywhere|the whole)\b/i.test(t) &&
+        !/\b(?:not|almost|nearly)\b/i.test(t) &&
+        (under ? S.over.length : S.under.length)
+      )
         return [{ rule: "M11", what: `the title speaks of all of it and some is on the other side of ${edgeSaid(g)}` }];
     }
     return [];

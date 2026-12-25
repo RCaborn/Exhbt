@@ -12,7 +12,8 @@ export const turned = (p: Copied): Copied => ({
   rows: p.across.map((c, j) => ({ name: c.name, cells: p.rows.map((r) => r.cells[j] ?? null) })),
 });
 /** Columns that sort a table's rows into a few groups. */
-export const sorts = (t: Table, most = 12): Col[] => t.cols.filter((c) => !c.made && !!c.levels && !!c.lv && c.levels.length >= 2 && c.levels.length <= most);
+export const sorts = (t: Table, most = 12): Col[] =>
+  t.cols.filter((c) => !c.made && !!c.levels && !!c.lv && c.levels.length >= 2 && c.levels.length <= most);
 /** For each name, the level of the column it stands for, or null where one of them stands for none. */
 export const levelsFor = (c: Col, names: string[]): number[] | null => {
   const q = named(names, c.levels!, c.name);

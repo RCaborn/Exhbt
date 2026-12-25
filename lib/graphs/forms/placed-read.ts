@@ -14,7 +14,9 @@ export type Spots = {
   parts: Record<string, string>;
   /** What the two are called: "First component". */ first: string;
   second: string;
-  /** How much of what varies each holds, in per cent, where the write-up, the heading or a note over the table says. */ holds: [number, number] | null;
+  /** How much of what varies each holds, in per cent, where the write-up, the heading or a note over the table says. */ holds:
+    | [number, number]
+    | null;
   /** The same things placed twice, once in each of two groups: the vowels of two sets of speakers. */ joined?: boolean;
 };
 const FAMILY: [RegExp, Way, string][] = [
@@ -55,7 +57,8 @@ export const isLoadings = (t: Table, m: Material): boolean => {
     !!axes.length &&
     axes.every((c) => values(c, kept(t)).every((v) => Math.abs(v) <= 1.0001)) &&
     m.tables.some(
-      (q) => q !== t && q.cols.filter((c) => names.has(plainName(c.name).toLowerCase()) || names.has(c.name.toLowerCase())).length >= Math.min(3, t.n),
+      (q) =>
+        q !== t && q.cols.filter((c) => names.has(plainName(c.name).toLowerCase()) || names.has(c.name.toLowerCase())).length >= Math.min(3, t.n),
     )
   );
 };
@@ -235,7 +238,10 @@ export function find(t: Table, m: Material): Spots | null {
   const text = m.wrote ?? m.text,
     v = vowels(t),
     p0 = v ? null : pair(t),
-    p = p0?.way === "map" && /^dim|^axis/.test(p0.key) && /\bPCA\b|principal component/i.test(text) ? { ...p0, way: "parts" as const, word: "component" } : p0;
+    p =
+      p0?.way === "map" && /^dim|^axis/.test(p0.key) && /\bPCA\b|principal component/i.test(text)
+        ? { ...p0, way: "parts" as const, word: "component" }
+        : p0;
   if (!v && (!p || isLoadings(t, m) || (LOOSE.test(p.key) && !DONE.test(`${text} ${t.caption ?? ""} ${(t.over ?? []).join(" ")}`)))) return null;
   const { x, y } = (v ?? p)!;
   if (kept(t).filter((i) => has(x, i) && has(y, i)).length < FEWEST) return null;

@@ -100,14 +100,19 @@ test("fifty-six made-up projects: true titles are kept and false ones are refuse
     const h = p(id).html;
     is(`${id}: a row that goes the other way keeps both its shades`, !/class="[^"]*gx-quiet/.test(h.split("<text")[0]!));
   }
-  is("a step in sheets is said in sheets", /122 g for each sheet/.test(P("a5").seen) && !/for each step/.test(P("a5").seen), P("a5").seen.slice(0, 400));
+  is(
+    "a step in sheets is said in sheets",
+    /122 g for each sheet/.test(P("a5").seen) && !/for each step/.test(P("a5").seen),
+    P("a5").seen.slice(0, 400),
+  );
   for (const id of ["d1", "c3", "f5", "g4"])
     is(
       `${id}: the page says what its tall ticks are, in one word beside the first number or a line under the graph`,
       /(?:Tall ticks|Ticks) are (?:averages|medians)|\d[^|]{0,8}(?: \|)+ (?:average|median) \|/.test(P(id).seen),
       P(id).seen.slice(0, 600),
     );
-  for (const id of ["a6", "e4", "f3"]) is(`${id}: a cut scale says so`, /scale starts at [^,|]*\d[^,|]*, not zero/i.test(P(id).seen), P(id).seen.slice(-300));
+  for (const id of ["a6", "e4", "f3"])
+    is(`${id}: a cut scale says so`, /scale starts at [^,|]*\d[^,|]*, not zero/i.test(P(id).seen), P(id).seen.slice(-300));
   for (const c of [...CASES4, ...CASES5, ...CASES6, ...CASES7])
     for (const o of [code(c.id), right(c.id)])
       for (const w of [720, 340]) {
@@ -140,7 +145,12 @@ test("fifty-six made-up projects: true titles are kept and false ones are refuse
   is("rows aren't called the thing they are grouped by or count", !/32 hulls/.test(P("f5").seen) && !/40 words/.test(P("g4").seen));
   is("26 leaves, not leafs", /26 leaves/.test(P("g5").seen), P("g5").seen.slice(0, 200));
   is("a winter's months run over the new year", order(p("f4").html, ["Nov", "Dec", "Jan", "Feb", "Mar"]) && code("f4").graph!.recipe.small === "run");
-  is("a month keeps its capital in a label", titleOf(code("g3")) === "Humidity in March and June for each room", titleOf(code("g3")));
+  is(
+    "a month keeps its capital in a label",
+    /\bMarch\b/.test(P("g3").seen) && /\bJune\b/.test(P("g3").seen) && !/\b(?:march|june)\b/.test(P("g3").seen),
+    P("g3").seen.slice(0, 200),
+  );
+  is("and the write-up's own finding is the title", titleOf(code("g3")) === "The bathroom fell most, by 18 points", titleOf(code("g3")));
   is("an event on the edge of a bunch is owned up to", !/The \d+ include/.test(P("e2").seen) || /itself/.test(P("e2").seen));
   const mo = (id: string, bit: string) => {
     const q = MORE_RIGHT4.find((x) => x[0] === id && x[1].title.includes(bit))!;
@@ -148,7 +158,9 @@ test("fifty-six made-up projects: true titles are kept and false ones are refuse
   };
   is(
     "the picture picks out the thing the title is about, whichever number was marked",
-    /32\.8 s/.test(page(mo("b1", "Cal").graph!).seen) && !/36\.9 s/.test(page(mo("b1", "Cal").graph!).seen) && /93\.1%/.test(page(mo("b3", "7D").graph!).seen),
+    /32\.8 s/.test(page(mo("b1", "Cal").graph!).seen) &&
+      !/36\.9 s/.test(page(mo("b1", "Cal").graph!).seen) &&
+      /93\.1%/.test(page(mo("b3", "7D").graph!).seen),
     titleOf(mo("b1", "Cal")),
   );
   is("two readings that differ aren't rounded into one", titleOf(mo("b1", "Cal")).endsWith("32.8 s then 32.7 s"), titleOf(mo("b1", "Cal")));
@@ -169,7 +181,8 @@ test("fifty-six made-up projects: true titles are kept and false ones are refuse
   }
   is(
     "counts in a title are the counts in the picture",
-    /120 of 260/.test(page(mo("d4", "More").graph!).seen.split("against")[1]!) && /165 of 260/.test(page(mo("d4", "More").graph!).seen.split("against")[1]!),
+    /120 of 260/.test(page(mo("d4", "More").graph!).seen.split("against")[1]!) &&
+      /165 of 260/.test(page(mo("d4", "More").graph!).seen.split("against")[1]!),
   );
   is(
     "two numbers in one sentence are named for what they are of",

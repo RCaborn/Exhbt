@@ -39,7 +39,8 @@ export function again5(read: Read): string | null {
       }
     }
   };
-  if (a.shape) say(a.shape === "column" && a.column ? `The numbers aren't the ones your measure names. Those are under ${quoted(a.column)}.` : SHAPES[a.shape]);
+  if (a.shape)
+    say(a.shape === "column" && a.column ? `The numbers aren't the ones your measure names. Those are under ${quoted(a.column)}.` : SHAPES[a.shape]);
   const at = (n: Ask["numbers"][number]) => `${quoted(n.text)} for ${short(n.row)}${n.at ? `, ${short(n.at, 24)}` : ""}`,
     gone = a.numbers.filter((n) => !n.moved),
     moved = a.numbers.filter((n) => n.moved);

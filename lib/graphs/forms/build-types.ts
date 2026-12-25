@@ -1,5 +1,23 @@
 import type { Line } from "@/components/graphs/draw/scene";
-import type { Around, Checked, Copied, Fault, Form, Graph, Made, Material, Offer, Paper, Readout, Scene, Shade, Sheet, Table, Told, Vouched } from "./types";
+import type {
+  Around,
+  Checked,
+  Copied,
+  Fault,
+  Form,
+  Graph,
+  Made,
+  Material,
+  Offer,
+  Paper,
+  Readout,
+  Scene,
+  Shade,
+  Sheet,
+  Table,
+  Told,
+  Vouched,
+} from "./types";
 
 /** One of the three pictures of forms/build.ts. It is handed the form it belongs to, since `finish` and a press ask that for everything. */
 export type Part = {

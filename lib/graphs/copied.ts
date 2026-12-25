@@ -89,7 +89,10 @@ const listed = (names: string[], most = 6): string => {
 
 /** A measure without the words that say how its times are written: "Time to soak in (mm:ss)", "Finish, hours and minutes". */
 export const unclocked = (name: string): string =>
-  name.replace(/[\s,(]+(?:in )?(?:h:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)(?:(?:,| and|:)\s*(?:mins?|minutes?|secs?|seconds?)){0,2})\)?$/i, "");
+  name.replace(
+    /[\s,(]+(?:in )?(?:h:mm(?::ss)?|m{1,2}:ss|(?:hours?|mins?|minutes?)(?:(?:,| and|:)\s*(?:mins?|minutes?|secs?|seconds?)){0,2})\)?$/i,
+    "",
+  );
 /** Whether the parts and the wholes were measured and not counted: they have a unit, or decimals. "12 of 40 minutes" is an amount too, and "12 of 40 people" isn't. */
 function amounts(values: (Written | null)[][], measure: string): boolean {
   const all = values.flat().filter((v): v is Written => !!v),
@@ -128,7 +131,12 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
       plan,
       misses,
       ...(ask.numbers.length || ask.names.length || ask.title.length || ask.left.length || ask.shape || ask.words || ask.measure ? { ask } : {}),
-      ...(unsettled.differs.length || unsettled.names.length || unsettled.unheard.length || unsettled.twice.length || unsettled.loose.length || unsettled.ours
+      ...(unsettled.differs.length ||
+      unsettled.names.length ||
+      unsettled.unheard.length ||
+      unsettled.twice.length ||
+      unsettled.loose.length ||
+      unsettled.ours
         ? { doubt: unsettled }
         : {}),
     };
@@ -374,7 +382,10 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
       called1.set(w.i, n);
       continue;
     }
-    miss("name", w.from === "nowhere" ? `${n} isn't in the source: the table calls it ${w.there}.` : `${n} isn't the name beside its numbers: ${w.there} is.`);
+    miss(
+      "name",
+      w.from === "nowhere" ? `${n} isn't in the source: the table calls it ${w.there}.` : `${n} isn't the name beside its numbers: ${w.there} is.`,
+    );
     if (w.from !== "nowhere") ask.names.push({ name: n, there: w.there });
     called1.set(w.i, own);
   }
@@ -539,7 +550,10 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
   if (top && !new RegExp(`(?<![\\d.])${top}(?![\\d.])`).test(called2)) called2 = `${called2}, out of ${top}`;
   // The unit beside the numbers, or over them, is theirs, whatever the answer calls it.
   const first = (m.unit ?? m.tail) ? undefined : opens(m.name),
-    beside = kind === "cloud" || kind === "shares" || clock ? null : unitThere(tr, own, cells, paper, a.file?.table ? a.file.x : undefined, cornerUnit(T, tr)),
+    beside =
+      kind === "cloud" || kind === "shares" || clock
+        ? null
+        : unitThere(tr, own, cells, paper, a.file?.table ? a.file.x : undefined, cornerUnit(T, tr)),
     wrongUnit = !!beside && !!(m.unit ?? m.tail ?? first) && otherUnit((m.unit ?? m.tail ?? first)!, beside);
   if (wrongUnit) miss("unit", `The answer is in ${m.unit ?? m.tail ?? first}, and the source has ${beside} there.`);
   if (wrongUnit && first) {
@@ -574,7 +588,8 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
   for (const k of ["rowIs", "rowsAre"] as const) {
     const f = a[k] ? unknownName(a[k], paper, true) : null;
     if (!f) continue;
-    /* The table has its own word for them, so a word nobody wrote isn't used. */ if (telling(headingAlong(T, tables, "things") ?? "").length) a[k] = "";
+    /* The table has its own word for them, so a word nobody wrote isn't used. */ if (telling(headingAlong(T, tables, "things") ?? "").length)
+      a[k] = "";
     else unsettled.ours ??= a[k];
   }
   const alongside = a.acrossName && kind === "lines" ? measured(a.acrossName) : null,
@@ -600,7 +615,15 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
         }),
       ),
     ].slice(0, 2);
-  const limit = limitIn(a, paper, { ...m, ...(unit ? { unit } : {}) }, alongside, kind, cells, miss),
+  const limit = limitIn(
+      a,
+      paper,
+      { ...m, ...(unit ? { unit } : {}) },
+      alongside ? { ...alongside, ...(alongside.unit ? {} : { unit: where.unit }) } : where.unit ? { unit: where.unit } : null,
+      kind,
+      cells,
+      miss,
+    ),
     on = a.note.text ? match(a.note.on, names, rows) : -1,
     at = a.note.at ? match(a.note.at, across, q.across) : -1,
     turned = q.turned && a.note.at ? match(a.note.at, names, rows) : -1;
@@ -685,9 +708,12 @@ function middleThere(T: Tracer, tr: Trace[][], cells: (Cell | null)[][], text: s
     r.flatMap((c, j) => {
       if (!c) return [];
       const p = tr[i]?.[j]?.hit?.spot,
-        /* "512 (38)": what stands in brackets is a spread where the words say so. */ held = !c.typed && !!p && /\d\s*\(\s*\d[\d.,]*\s*\)/.test(p.raw),
+        /* "512 (38)": what stands in brackets is a spread where the words say so. */ held =
+          !c.typed && !!p && /\d\s*\(\s*\d[\d.,]*\s*\)/.test(p.raw),
         over =
-          c.typed || held ? [...(p ? [...p.titles, ...T.sheets[p.g]!.place, ...lines(p.g)] : []), all].filter((s) => c.typed || OF_TYPED.test(s ?? "")) : [];
+          c.typed || held
+            ? [...(p ? [...p.titles, ...T.sheets[p.g]!.place, ...lines(p.g)] : []), all].filter((s) => c.typed || OF_TYPED.test(s ?? ""))
+            : [];
       return [[...(p ? [...p.heads, p.side[0], p.block] : []), ...over].map((s) => middleIn(s?.replace(/_/g, " "))).find(Boolean)];
     }),
   );
@@ -716,7 +742,9 @@ function averageRow(spots: Spot[], col: (number | undefined)[], cells: (Cell | n
     const got = l.map(cellOf);
     // A whole step of its last printed place, since the rows were rounded too.
     const step = (c: Cell) =>
-      clock ? 10 ** -(/\.(\d+)/.exec(c.text)?.[1]?.length ?? 0) / (clock === "h" && !/:.*:/.test(c.text) ? 60 : clock === "h" ? 3600 : 60) : 10 ** -c.dp;
+      clock
+        ? 10 ** -(/\.(\d+)/.exec(c.text)?.[1]?.length ?? 0) / (clock === "h" && !/:.*:/.test(c.text) ? 60 : clock === "h" ? 3600 : 60)
+        : 10 ** -c.dp;
     if (got.every((c, j) => Math.abs(cells.reduce((n, row) => n + row[j]!.v, 0) / cells.length - c.v) <= step(c) * 1.01)) return got;
   }
   return null;
@@ -844,7 +872,10 @@ function shaped(a: Answer, miss: (id: Miss["id"], what: string) => void, comma: 
       return {
         kind,
         rows,
-        across: across.length === 2 ? across : [a.measure.split(/[,(]/)[0]!.trim() || "Part", a.rowsAre && !/group/i.test(a.rowsAre) ? cap(a.rowsAre) : "All"],
+        across:
+          across.length === 2
+            ? across
+            : [a.measure.split(/[,(]/)[0]!.trim() || "Part", a.rowsAre && !/group/i.test(a.rowsAre) ? cap(a.rowsAre) : "All"],
         values: two as Written[][],
       };
     say("shares without their wholes were read as dots");
@@ -920,7 +951,10 @@ function points(names: string[]): { at?: number[]; unit?: string } {
       return l.length === 1 ? l[0]! : null;
     }),
     start =
-      names.length > 2 && !w[0] && /^(?:start|baseline|outset|beginning|begin|control|none|before)\b/i.test(names[0]!) && w.slice(1).every((x) => x && x.v > 0);
+      names.length > 2 &&
+      !w[0] &&
+      /^(?:start|baseline|outset|beginning|begin|control|none|before)\b/i.test(names[0]!) &&
+      w.slice(1).every((x) => x && x.v > 0);
   const steps = (l: number[]) => l.every((v, i) => i === 0 || v > l[i - 1]!) || l.every((v, i) => i === 0 || v < l[i - 1]!);
   if (start) {
     const l = [0, ...w.slice(1).map((x) => x!.v)];
@@ -1067,7 +1101,14 @@ function leftOut(
   tables: Table[],
   kind: Shaped["kind"],
   a: Answer,
-): { rows: string[]; points: string[]; most?: string[]; said: string[]; rest: { name: string; spots: Spot[] }[]; steps: { name: string; spots: Spot[] }[] } {
+): {
+  rows: string[];
+  points: string[];
+  most?: string[];
+  said: string[];
+  rest: { name: string; spots: Spot[] }[];
+  steps: { name: string; spots: Spot[] }[];
+} {
   const all = tables.map((t) => others(T, t)),
     join = (f: (o: (typeof all)[number]) => string[]) => [...new Set(all.flatMap(f))],
     rows = join((o) => o.things),
@@ -1077,7 +1118,8 @@ function leftOut(
   const things = a.rowsAre || (a.rowIs && plural(a.rowIs)) || "",
     word = things && things.split(" ").length < 3 ? cap(things) : "Rows";
   if (rows.length) said.push(`${word} not shown: ${listed(rows)}`);
-  if (points.length) said.push(`Not shown: ${listed(points)}${points.every((p) => /^[\d.,\s\u2212-]+$/.test(p)) && a.acrossName ? ` (${a.acrossName})` : ""}`);
+  if (points.length)
+    said.push(`Not shown: ${listed(points)}${points.every((p) => /^[\d.,\s\u2212-]+$/.test(p)) && a.acrossName ? ` (${a.acrossName})` : ""}`);
   if (more.length) said.push(`Also in the table: ${listed(more)}`);
   // Most of it was left out, and it would have fitted.
   const few = (left: number, had: number, room: number) => left > had && left + had <= room,
@@ -1110,6 +1152,7 @@ const TOP_NAME =
 /** What a level others are judged by is called. */
 const LINE_NAME =
   /\b(?:limits?|targets?|ceilings?|floors?|thresholds?|cut-?offs?|guidelines?|minimum|maximum|min|max|pass mark|standards?|goals?|aims?|briefs?|specs?|specifications?|budgets?|benchmarks?|requirements?|recommend\w*|required|allowed|averages?|means?|medians?|typical|normal|usual|expected|accepted|rated|declared|label\w*|design|book|published|textbook|national|legal|safe|safety|trigger|baseline|chance|random|guess\w*)\b/i;
+export const ABOUT = /^\s*(?:about|around|roughly|approximately|approx\.?|circa|~)\s/i;
 const RATIO_CAPS = /\b(?:OR|HR|RR|IRR|aOR|aHR)s?\b/,
   RATIO = /\b(?:odds|risk|hazards?|(?:incidence |incident |mortality |event )?rate|prevalence)[- ]ratios?\b|\brelative risks?\b/i,
   LOGGED = /\b(?:log|ln)\b/i;
@@ -1198,6 +1241,7 @@ function limitIn(
     text: k === 1 ? w.text : `${w.text} ${w.unit}`,
     name: name.length <= 40 ? name : name.slice(0, 41).replace(/[\s,]+\S*$/, ""),
     on,
+    ...(ABOUT.test(a.limit.value) ? { about: true as const } : {}),
     ...(loose ? { loose } : {}),
   };
 }
@@ -1219,7 +1263,8 @@ function sourceOf(tr: Trace[][], paper: Paper): Source {
 
 /* Dates --------------------------------------------------------------------------------------- */
 
-const MONTHS = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const MONTHS =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 const DATE = new RegExp(
   `\\b\\d{4}-\\d\\d-\\d\\d\\b|\\b\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4}\\b|\\b(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?)?${MONTHS}\\.?,?\\s+\\d{4}\\b|\\b${MONTHS}\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+\\d{4}\\b|\\bAD\\s?\\d{2,4}\\b|\\b\\d{2,4}\\s?(?:AD|CE)\\b|(?<![\\d,.£$€-])(?:1[0-9]|20)\\d\\d(?![\\d,]|\\.\\d)`,
   "gi",
@@ -1266,11 +1311,19 @@ function dated(a0: Answer, paper: Paper, miss: (id: Miss["id"], what: string) =>
     ),
     called = (n: string) => two?.names.get(n) ?? n,
     a: Answer = two
-      ? { ...a0, rows: a0.rows.map((r) => ({ ...r, name: called(r.name) })), strong: a0.strong.map(called), note: { ...a0.note, on: called(a0.note.on) } }
+      ? {
+          ...a0,
+          rows: a0.rows.map((r) => ({ ...r, name: called(r.name) })),
+          strong: a0.strong.map(called),
+          note: { ...a0.note, on: called(a0.note.on) },
+        }
       : a0;
   // "It became law on 19 May 1884": what it is stands in the sentences before.
   const at: { days: Day[]; text: string; round: string }[] = [
-    ...sentences(paper.text).map((s, i, all) => ({ text: s.text, round: [s.under, ...all.slice(Math.max(0, i - 3), i + 1).map((q) => q.text)].join(" ") })),
+    ...sentences(paper.text).map((s, i, all) => ({
+      text: s.text,
+      round: [s.under, ...all.slice(Math.max(0, i - 3), i + 1).map((q) => q.text)].join(" "),
+    })),
     ...paper.grids.flatMap((g) => g.cells.map((r) => ({ text: r.filter(Boolean).join(" | "), round: "" }))),
   ]
     .map(({ text, round }) => ({

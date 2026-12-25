@@ -3,6 +3,7 @@ import { PLOT_LIMITS } from "@/lib/graphs/limits";
 import { countAlone, counted } from "./counted";
 import { cap } from "./kit";
 import { isSided } from "./sided";
+import { leaner } from "./lean";
 import { formOf } from "@/lib/graphs/forms";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
 import type { Marks } from "./look";
@@ -17,6 +18,22 @@ import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, own, READIN
  * script says so with `live`, so what stands under the graph hardly moves when it does.
  */
 export function figure(g: Checked, widths: readonly number[], o: Options = {}): { html: string; drawings: Laid[] } {
+  let best = fitted(g, widths, o);
+  for (let thrift = 1; thrift < 4 && inViewOf(best.html) > PLOT_LIMITS.seenWords; thrift++) best = fitted(g, widths, { ...o, thrift });
+  return best;
+}
+/** The words of a page before anything on it is pressed, at its widest, without the names of a short list's rows. */
+function inViewOf(html: string): number {
+  return besideNames(
+    html
+      .replace(/<ul>[\s\S]*?<\/ul>/g, " ")
+      .replace(/<p class="gx-each" data-doubt>[^<]*<\/p>/g, " ")
+      .replace(/<div class="gx-sr">[\s\S]*$/, " ")
+      .replace(/ aria-label="[^"]*"/g, "")
+      .replace(/<div data-size="(?:phone|mid)">[\s\S]*?<\/svg><\/div>(?=<div data-size)/g, " "),
+  );
+}
+function fitted(g: Checked, widths: readonly number[], o: Options): { html: string; drawings: Laid[] } {
   const all = noted(g, widths, o),
     own = all.drawings.slice(0, widths.length),
     hopes = [...new Set(own.flatMap((d) => d.scene.hopes))];
@@ -40,7 +57,11 @@ function noted(g: Checked, widths: readonly number[], o: Options): ReturnType<ty
     ? all
     : page(g, widths, { ...o, noteless: true });
 }
-function page(g: Checked, widths: readonly number[], o: Options): { html: string; drawings: Laid[]; /** How many words are in view. */ words: number } {
+function page(
+  g: Checked,
+  widths: readonly number[],
+  o: Options,
+): { html: string; drawings: Laid[]; /** How many words are in view. */ words: number } {
   const r = g.recipe,
     seen = drawn(g),
     blank = r.small || formOf(r.form) ? 0 : rowsOf(g).rows - seen,
@@ -107,22 +128,33 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
       .filter((t) => !seen1.includes(t))
       .map((t) => (SUMS.test(t) ? (/^\d/.test(t) ? "The file's own rows of totals aren't drawn." : "The file's own row of totals isn't drawn.") : t)),
   ];
-  const inView = [...new Set(seen1.map(curt).map(stop))];
+  const thrift = o.thrift ?? 0,
+    inView = [
+      ...new Set(
+        seen1
+          .map(curt)
+          .map((t) => (thrift ? tally(t) : t))
+          .map(stop),
+      ),
+    ];
+  if (thrift > 2) more.push(...[...new Set(leaner(r).map(([, had]) => had))].map((t) => `The scale in full: ${t}.`));
+  if (thrift) more.push(...seen1.filter((t) => tally(curt(t)) !== curt(t)));
   let lines = spelt.join(" ");
   const footed = () => [blank && r.form !== "few" ? `${said[0]}.` : "", lines, ...inView].filter(Boolean).join(" ");
   // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then what `fewer` takes from the lines under it.
   // A gap that could be chance is said in view whatever else has to go. Where the title says it, a sentence that only says it again waits behind the press.
   const scale = r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : "",
     own1 = (r.tested ?? "").replace(/^(?:We|I) tested /, ""),
-    { line: test, again } = once(own1, fill(r.title, r), scale),
-    chance = saysChance(fill(r.title, r)) ? "" : doubtIn(test, fill(r.title, r), scale) || doubtIn(test),
-    must = countWords(chance);
+    { line: test, again } = once(own1, r.chance ? `${fill(r.title, r)}, maybe by chance` : fill(r.title, r), scale),
+    chance = r.chance || saysChance(fill(r.title, r)) ? "" : doubtIn(test, fill(r.title, r), scale) || doubtIn(test),
+    must = countWords(chance),
+    /* The doubt has a line of its own under the title. */ doubt = r.chance ? `<p class="gx-each" data-doubt>${esc(stop(r.chance))}</p>` : "";
   const title = typeset(glue(fill(r.title, r))),
     last = (k: number) => k % widths.length === widths.length - 1,
     total = () =>
       must +
       countWords(
-        `${title} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings
+        `${title} ${doubt} ${r.minis.map((m) => fill(m.title, r)).join(" ")} ${footed()} ${drawings
           .filter((_, k) => last(k))
           .map((d) => d.svg)
           .join(" ")} How the data was read`,
@@ -157,15 +189,25 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   // The counts beside a column of percentages, and a note that says only what the page has already, wait for the press before a line about the scale does.
   // Where a dozen of them would push the line about the test out of view altogether, and without them it stays, they wait too.
   const stays = (now: number) => tests.some((t) => now - must + countWords(`${least} ${t}`) <= PLOT_LIMITS.seenWords),
-    crowd = r.form !== "shares" || !tests.length || stays(rest) ? 0 : (drawings[widths.length - 1]!.svg.match(/>\d[\d,]* of \d[\d,]*</g) ?? []).length;
+    crowd =
+      r.form !== "shares" || !tests.length || stays(rest) ? 0 : (drawings[widths.length - 1]!.svg.match(/>\d[\d,]* of \d[\d,]*</g) ?? []).length;
   if (
-    ((r.form === "shares" || r.form === "whole" || r.small || isSided(r) || formOf(r.form)) && rest + countWords(least) > PLOT_LIMITS.seenWords) ||
+    ((r.form === "shares" || r.form === "whole" || r.small || isSided(r) || formOf(r.form)) &&
+      /* The doubt's own line doesn't cost a row its name. */ rest - countWords(doubt) + countWords(least) > PLOT_LIMITS.seenWords) ||
     (crowd && stays(rest - crowd))
   ) {
     const spare = drawings.splice(widths.length);
     drawings.length = 0;
     /* What the lines about the scale can give up they give before a row loses its name. */ over1 = r.small
-      ? Math.max(0, rest + countWords(least) - PLOT_LIMITS.seenWords - countWords(spelt.join(" ")) + countWords(fewer(spelt, CUTS - 1, keeps).join(" ")))
+      ? Math.max(
+          0,
+          rest -
+            countWords(doubt) +
+            countWords(least) -
+            PLOT_LIMITS.seenWords -
+            countWords(spelt.join(" ")) +
+            countWords(fewer(spelt, CUTS - 1, keeps).join(" ")),
+        )
       : 0;
     plots = widths.map((w) => at(g, w, "a", { brief: true, over: over1 })).join("");
     drawings.push(...spare);
@@ -207,7 +249,7 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
     twice = (q: { t: string; w: string }) => !!mark && !marks?.large && !!middleIn(q.t) && !!middleIn(plain(q.w));
   // The caution that a gap could be chance never pushes the count it rests on out of view. Where the rest of that line has no room and the line over the graph has no count, it stays by itself, "603 orders", or before the doubt in the line's own words, "62 students; the gap could be chance".
   const rows1 = [r.names.row, r.names.rows].filter((t): t is string => !!t),
-    doubted = chance || drawings.slice(0, widths.length).some((d) => d.scene.says(CAUTION) || d.said.some((t) => t.includes(CAUTION))),
+    doubted = chance || !!r.chance || drawings.slice(0, widths.length).some((d) => d.scene.says(CAUTION) || d.said.some((t) => t.includes(CAUTION))),
     many = doubted ? countAlone(test, rows1) : "",
     alone = !many || !chance ? many : test.indexOf(chance) > many.length ? `${many}; ${chance}` : "";
   const missed = (w: string) => {
@@ -222,7 +264,7 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
         ...ws.flatMap(chance ? (w) => [{ t: none, w }] : withCount(none)),
       ])
       .find((q) => !twice(q) && rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least },
-    what = fit.w,
+    what = thrift > 1 ? fit.w.replace(ONLY_COUNT, "") : fit.w,
     seenTest = fit.t;
   if (mark && !marks?.large) {
     if (!middleIn(plain(what)) && !middleIn(seenTest)) more.unshift(what ? mark : counts(g, n, false, false, marks));
@@ -245,7 +287,9 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
       [
         fill(r.title, r),
         footed(),
-        ...drawings.slice(0, widths.length).flatMap((d) => [...d.svg.matchAll(/<text\b(?![^>]*gx-tk)[^>]*>([\s\S]*?)<\/text>/g)].map((q) => plain(q[1]!))),
+        ...drawings
+          .slice(0, widths.length)
+          .flatMap((d) => [...d.svg.matchAll(/<text\b(?![^>]*gx-tk)[^>]*>([\s\S]*?)<\/text>/g)].map((q) => plain(q[1]!))),
       ],
       mark,
     ),
@@ -269,13 +313,30 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
         again,
       ];
   more.unshift(...unsaid.filter((t) => /\w/.test(t)).map((t) => cap(t.replace(/^[;.,\s]+|[;,\s]+$/g, ""))));
-  const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? ` data-brief${over1 ? `="${over1}"` : ""}` : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${o.live ? " data-live" : ""}>
-<h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${over}
+  const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? ` data-brief${over1 ? `="${over1}"` : ""}` : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${thrift ? ` data-thrift="${thrift}"` : ""}${o.live ? " data-live" : ""}>
+<h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${doubt}${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
 <figcaption class="gx-foot">${line ? `<p data-tested>${esc(stop(cap(line)))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;
   return { html, drawings, words: rest - must + countWords(`${over} ${line}`) };
 }
+/** What a full page says of the rows that were left out: how many. Their names wait behind the press. */
+const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
+  tally = (t: string): string => {
+    const m = /^(.+?)(?: (row|reading|column|record|answer)s?)?(?: marked as not used)?(?: (?:is|are))? left out\.?$/i.exec(t);
+    if (!m) return /^No (?:figure|reading)s? for .*\d.*,/.test(t) ? "Some figures are missing" : t;
+    const lead = /^(\d[\d,]*|[a-z]+) /i.exec(`${m[1]} `)?.[1]!.toLowerCase() ?? "",
+      n = /^\d/.test(lead)
+        ? Number(lead.replace(/,/g, ""))
+        : NUMBER.indexOf(lead) > 0
+          ? NUMBER.indexOf(lead)
+          : /"[^"]*,|\b(?:other|every|all)\b/i.test(m[1]!)
+            ? 0
+            : m[1]!.split(/, | and /).length;
+    return n ? `${number(n)} ${plural((m[2] ?? "row").toLowerCase(), n)} left out` : t;
+  };
+/** What the line over the graph says after how many there are: that shared dots are the strongest, or that each picture is one of what its name says. */
+const ONLY_COUNT = /, the shared ones strongest(?=\.)|<p class="gx-each">A picture for each of [^<]*<\/p>/;
 /** The words of a piece of the page, without its marks. */
 const plain = (html: string): string =>
   html
@@ -294,10 +355,11 @@ const besides = (line: string, part: string): string => {
     b = line.slice(i + part.length).replace(/^[;.,\s]+/, "");
   return a && b ? `${stop(a)} ${cap(b)}` : a || b;
 };
-/** Words in view: anything with a letter in it, but not a code such as R7, which is read as a number is. The numbers on a scale are left out, and so is the unit that ends a number, "335 ms": it is read as one thing. */
+/** Words in view: anything with a letter in it, but not a code such as R7, which is read as a number is. The numbers on a scale are left out, and so is the unit that ends a number, "335 ms" and "7 min 38 s": it is read as one thing. */
 export const countWords = (html: string) =>
   html
-    .replace(/(>[^<]*\d) [^\s<>\d]{1,7}(?=<\/(?:text|tspan)>)/g, "$1")
+    .replace(/(>[^<]*\d) (?:[^\s<>\d]{1,7}|[^\s<>\d]{1,3} [^\s<>\d/]{1,3}\/[^\s<>\d]{1,4})(?=<\/(?:text|tspan)>)/g, "$1")
+    .replace(/>(?:\d+\s(?:h|min)\s)+\d+\s?s?(?=<)/g, ">0")
     .replace(/<text class="[^"]*gx-tk[^"]*"[^>]*>[^<]*<\/text>/g, " ")
     .replace(/<[^>]+>/g, " ")
     .split(/\s+/)

@@ -1,7 +1,9 @@
-import { find, tidy as spoken, type Found, type Of } from "./ranges-read";
+import { finished } from "./finished";
+import { chance, find, tidy as spoken, type Found, type Of } from "./ranges-read";
 import {
   about,
   answers,
+  around,
   beside,
   cap,
   dark,
@@ -90,6 +92,11 @@ const value = (g: Graph, r: Est): string => {
     return line(g) === 0 && r.v > 0 && /[1-9]/.test(t) ? `+${t}` : t;
   },
   range = (g: Graph, r: Est, bare = false) => span(r.lo, r.hi, dpOf(g), bare && !/^[%£$€°]/.test(unitOf(g) ?? "") ? undefined : unitOf(g));
+/** What the estimates are, with odds said where their own heading doesn't. */
+const estSaid = (g: Graph): string => {
+  const t = g.name("est");
+  return ratio(g) && kind(g) === "odds" && !/\bodds\b/i.test(t) ? `${t}, times the odds` : t;
+};
 /** The rows drawn dark: those the title names, or where it names none and speaks of how many, those clear of no difference. */
 const leads = (g: Graph): number[] => {
   const hot = dark(g);
@@ -123,7 +130,10 @@ function offers(t: Table, m: Material): Offer[] {
     .slice(0, 1)
     .map((f) => {
       const each =
-          (NAMED.test(t.rowName) && !/^(?:factor|predictor|characteristic)s?$/i.test(t.rowName)) || f.start || f.parts.se || t.rowName.split(" ").length > 2
+          (NAMED.test(t.rowName) && !/^(?:factor|predictor|characteristic)s?$/i.test(t.rowName)) ||
+          f.start ||
+          f.parts.se ||
+          t.rowName.split(" ").length > 2
             ? "row"
             : low(t.rowName),
         what = f.ratio
@@ -147,7 +157,9 @@ function offers(t: Table, m: Material): Offer[] {
 const same = (a: Record<string, string>, b: Record<string, string>) => a.est === b.est && a.name === b.name;
 /** Who the model stands on, where a file has a row for each of them. */
 const whoIn = (m: Material, n?: number): string | undefined =>
-  n ? m.tables.find((t) => t.n >= n && t.n <= n * 1.2 && !/^(?:row|name|id)$/i.test(t.rowName) && t.rowName.split(" ").length < 3)?.rowName : undefined;
+  n
+    ? m.tables.find((t) => t.n >= n && t.n <= n * 1.2 && !/^(?:row|name|id)$/i.test(t.rowName) && t.rowName.split(" ").length < 3)?.rowName
+    : undefined;
 
 /** The rows as a picture. A review's own last row is said as what it is: "All 6 trials". */
 function build(f: Found, told: Told, t: Table, m: Material, text: string): Made {
@@ -156,7 +168,9 @@ function build(f: Found, told: Told, t: Table, m: Material, text: string): Made 
     all = f.rows[k]?.all ? f.rows[k]! : undefined,
     names = f.rows.map((r) => (r === all && many ? `All ${k} ${many}` : r.name)),
     tail = /, ([^,]+)$/.exec(told.measure ?? "")?.[1]?.trim() ?? "",
-    unit = f.unit ?? (!f.ratio && isUnit(tail) ? (Object.keys(LONG_UNIT).find((u) => LONG_UNIT[u] === tail.toLowerCase()) ?? normaliseUnit(tail)) : undefined),
+    unit =
+      f.unit ??
+      (!f.ratio && isUnit(tail) ? (Object.keys(LONG_UNIT).find((u) => LONG_UNIT[u] === tail.toLowerCase()) ?? normaliseUnit(tail)) : undefined),
     who = whoIn(m, f.n),
     people = who && plural(who, 2);
   const data = {
@@ -204,7 +218,9 @@ function build(f: Found, told: Told, t: Table, m: Material, text: string): Made 
   const by = (s: string) => f.rows.findIndex((r) => r.name.toLowerCase() === s.toLowerCase()),
     tidied = told.strong.map((s) => names[by(spoken(s))] ?? names[by(s)] ?? s),
     strong =
-      all && !f.rows.some((r) => r !== all && tidied.some((s) => s.toLowerCase() === r.name.toLowerCase())) && !about(names.slice(0, k), told.title).length
+      all &&
+      !f.rows.some((r) => r !== all && tidied.some((s) => s.toLowerCase() === r.name.toLowerCase())) &&
+      !about(names.slice(0, k), told.title).length
         ? [names[k]!]
         : tidied;
   const est = squash(told.measure || (f.ratio ? `${cap(f.of)} ratio` : cap(f.heading))),
@@ -220,11 +236,16 @@ function build(f: Found, told: Told, t: Table, m: Material, text: string): Made 
             `${f.gone.slice(0, 4).join(", ")}${f.gone.length > 4 ? ` and ${f.gone.length - 4} more` : ""} ${f.gone.length > 1 ? "have" : "has"} no range in the file, so ${f.gone.length > 1 ? "they are" : "it is"} left out.`,
           ]
         : []),
-      ...(f.start ? [`${f.start} is where the model starts and no effect, so it isn't drawn.`] : []),
+      ...(f.start
+        ? [
+            `The file has a row called ${/^\(?(?:constant|intercept|const|_cons)\)?$/i.test(f.start) ? low(f.start) : `“${f.start}”`}. It is the starting point the others are added to, and tells you nothing by itself, so it isn't drawn.`,
+          ]
+        : []),
     ];
   // The rows of a review name studies and never what was tried. The sentence that gives its overall answer with both ends does, in the write-up's own words.
   const typed = all && [all.v, all.lo, all.hi].map((v) => number(Math.abs(v), f.dp)),
-    said = typed && m.sentences.find((q) => typed.every((n) => new RegExp(`(^|[^\\d.])${n.replace(/\./g, "\\.")}(?![\\d]|\\.\\d)`).test(q.text)))?.text;
+    said =
+      typed && m.sentences.find((q) => typed.every((n) => new RegExp(`(^|[^\\d.])${n.replace(/\./g, "\\.")}(?![\\d]|\\.\\d)`).test(q.text)))?.text;
   return finish(
     ranges,
     {
@@ -252,7 +273,9 @@ function build(f: Found, told: Told, t: Table, m: Material, text: string): Made 
 
 /** "Odds of voting", "Odds ratio for voting": what the odds are of. */
 const subject = (g: Graph): string =>
-  /^(?:the )?(?:\w+ )?(?:odds|risk|hazards?|rate|chance|prevalence|likelihood)(?: ratios?)?(?: (?:of|for|that) )(.+?)(?:,.*)?$/i.exec(g.name("est"))?.[1] ?? "";
+  /^(?:the )?(?:\w+ )?(?:odds|risk|hazards?|rate|chance|prevalence|likelihood)(?: ratios?)?(?: (?:of|for|that) )(.+?)(?:,.*)?$/i.exec(
+    g.name("est"),
+  )?.[1] ?? "";
 const covered = (g: Graph, what: string): boolean => {
   const T = titleOf(g).toLowerCase();
   return what
@@ -266,7 +289,8 @@ function sides(g: Graph): { ways: [string, string]; axis: string } {
   if (!ratio(g)) return { ways: ["\u2190 lower", "higher \u2192"], axis: g.name("est") };
   const of = subject(g),
     k = kind(g),
-    w = k === "rate" ? ["less often", "more often"] : ["less likely", "more likely"];
+    // Odds of 4.4 to 1 are nowhere near 4.4 times as likely, so beside a number of times the picture says odds in every look and at every size.
+    w = k === "odds" ? ["lower odds", "higher odds"] : k === "rate" ? ["less often", "more often"] : ["less likely", "more likely"];
   return { ways: [`\u2190 ${w[0]}`, `${w[1]} \u2192`], axis: of && covered(g, of) ? "" : g.name("est") };
 }
 
@@ -306,7 +330,9 @@ function saidOn(g: Graph, tight = g.brief): Said {
     ok = new Set(cut.map((c) => c.toLowerCase())).size === cut.length && cut.every(Boolean),
     NO = at === null ? "" : "no difference";
   const make = (long: boolean, all: boolean, ways: boolean | 2, none: string, axis: string, few = false): Omit<Said, "each"> => ({
-    names: new Map(named.filter((r) => !few || hot.includes(r.i) || r.all || (r.clear && at !== null)).map((r) => [r.i, long || !ok ? r.name : short(r.name)])),
+    names: new Map(
+      named.filter((r) => !few || hot.includes(r.i) || r.all || (r.clear && at !== null)).map((r) => [r.i, long || !ok ? r.name : short(r.name)]),
+    ),
     ranges: new Set(named.filter((r) => (all && full) || hot.includes(r.i)).map((r) => r.i)),
     ways: at === null || !ways ? null : ways === 2 ? [S.ways[0], S.ways[1].replace(/^more \w+/, "more")] : S.ways,
     axis,
@@ -329,26 +355,40 @@ function saidOn(g: Graph, tight = g.brief): Said {
     ];
   const sure = set(g, "sure", 0),
     tail = sure ? `, ${sure}% sure` : "",
-    each = [`The line is the range it could be${tail}.`, `Lines show where each could be${tail}.`];
+    each =
+      ratio(g) && kind(g) === "odds"
+        ? [
+            `Each number is times the odds, with the range it could be${tail}.`,
+            `Times the odds, with the range each could be${tail}.`,
+            `Times the odds, and the range${tail}.`,
+          ]
+        : [`The line is the range it could be${tail}.`, `Lines show where each could be${tail}.`];
   if (!tight) return { ...rungs[0]!, each: each[0]! };
   const own = HOW + words([titleOf(g)]);
-  for (const q of rungs)
-    for (const e of each)
-      if (
-        own +
-          words([
-            e,
-            ...q.names.values(),
-            ...R.filter((r) => q.ranges.has(r.i)).map((r) => range(g, r)),
-            ...R.map((r) => value(g, r)),
-            q.none,
-            ...(q.ways ?? []),
-            q.axis,
-          ]) <=
-        LIMIT
-      )
-        return { ...q, each: e };
-  return { ...rungs.at(-1)!, each: each[1]! };
+  // A short list keeps all its names. Where that and the rest are more than the limit, the names are the ones not counted.
+  for (const [L, named] of full
+    ? ([
+        [rungs.slice(0, -2), true],
+        [rungs, false],
+      ] as const)
+    : ([[rungs, true]] as const))
+    for (const q of L)
+      for (const e of each)
+        if (
+          own +
+            words([
+              e,
+              ...(named ? q.names.values() : []),
+              ...R.filter((r) => q.ranges.has(r.i)).map((r) => range(g, r)),
+              ...R.map((r) => value(g, r)),
+              q.none,
+              ...(q.ways ?? []),
+              q.axis,
+            ]) <=
+          LIMIT
+        )
+          return { ...q, each: e };
+  return { ...rungs.at(-1)!, each: each.at(-1)! };
 }
 
 /* ---------------- drawing ---------------- */
@@ -441,6 +481,8 @@ function draw(s: Scene, g: Graph): void {
       (named(r) ? fitRows(s, named(r), s.phone ? right : nameW, on(r) === "strong" && hot.includes(r.i) ? "b" : "r", 2) : []).map((text) => ({
         text,
         weight: hot.includes(r.i) ? ("b" as const) : ("r" as const),
+        row: order.length <= 6,
+        ...(full ? { row: true } : {}),
       })),
     ),
     tall = order.map((r, k) => (full ? (s.phone ? Math.max(1, lines[k]!.length) * row + 38 : pitch) : r.all ? 46 : pitch)),
@@ -490,11 +532,16 @@ function draw(s: Scene, g: Graph): void {
     else if (!s.phone && lines[k]!.length) {
       const b = beside(s, h ? "finding" : "groups", lines[k]!, 0, put.get(r.i)!);
       if (Math.abs(put.get(r.i)! - y) > 5)
-        s.line("guides", `M${r1(b.x + b.w + 5)} ${r1(put.get(r.i)!)}L${r1(Math.max(b.x + b.w + 12, Math.max(left, x(r.lo)) - 6))} ${r1(y)}`, "gx-lead");
+        s.line(
+          "guides",
+          `M${r1(b.x + b.w + 5)} ${r1(put.get(r.i)!)}L${r1(Math.max(b.x + b.w + 12, Math.max(left, x(r.lo)) - 6))} ${r1(y)}`,
+          "gx-lead",
+        );
     }
     if (few.includes(r)) {
       const b = beside(s, h ? "finding" : "groups", numbers(r), s.w - EDGE, put.get(r.i)!, "end");
-      if (Math.abs(put.get(r.i)! - y) > 5) s.line("guides", `M${r1(Math.min(right, x(r.hi)) + 6)} ${r1(y)}L${r1(b.x - 5)} ${r1(put.get(r.i)!)}`, "gx-lead");
+      if (Math.abs(put.get(r.i)! - y) > 5)
+        s.line("guides", `M${r1(Math.min(right, x(r.hi)) + 6)} ${r1(y)}L${r1(b.x - 5)} ${r1(put.get(r.i)!)}`, "gx-lead");
     }
   }
   if (R.some((r) => r.all)) {
@@ -568,7 +615,7 @@ export const ranges: Form = {
           paper.text,
         );
       }
-    return null;
+    return finished(ranges, p, paper);
   },
   facts(g) {
     const R = rowsOf(g),
@@ -595,7 +642,9 @@ export const ranges: Form = {
             says: `${r.v < 1 ? "lower less cut fewer" : "higher more raised"} ${r.name}`,
           }))
         : []),
-      ...(k ? order.map((r) => ({ key: `whole:${r.name}`, value: Number(r.v.toFixed(dpOf(g))) * k, dp: 0, unit: cash, says: `${what} ${r.name}` })) : []),
+      ...(k
+        ? order.map((r) => ({ key: `whole:${r.name}`, value: Number(r.v.toFixed(dpOf(g))) * k, dp: 0, unit: cash, says: `${what} ${r.name}` }))
+        : []),
       ...(line(g) === null
         ? []
         : [
@@ -628,11 +677,17 @@ export const ranges: Form = {
       H = s.tall ?? s.w * 0.75,
       at = line(g),
       pad = 10,
-      order = R.length <= FULL ? R : [...R.filter((r) => !r.all).sort((a, b) => b.v - a.v), ...R.filter((r) => r.all)],
-      [lo, hi] = reach(g, R),
+      all = R.length <= FULL ? R : [...R.filter((r) => !r.all).sort((a, b) => b.v - a.v), ...R.filter((r) => r.all)],
+      [from, n1] = around(
+        all.length,
+        all.flatMap((r, k) => (hot.includes(r.i) ? [k] : [])),
+        26,
+      ),
+      order = all.slice(from, from + n1),
+      [lo, hi] = reach(g, order),
       x = ratio(g) ? ratioScale(lo, hi, pad, s.w - pad).at : plainScale(lo, hi, pad, s.w - pad).at,
-      step = H / R.length,
-      y = (k: number) => step * (k + 0.5),
+      step = (H - 8) / order.length,
+      y = (k: number) => 4 + step * (k + 0.5),
       rad = Math.max(1.7, Math.min(7, step * 0.2)),
       size = sizes(R, rad);
     s.h = H;
@@ -663,13 +718,15 @@ export const ranges: Form = {
       who = set(g, "who", ""),
       first = n && who ? `${number(n, 0)} ${who}. ` : "";
     if (brief) return saidOn(g, true).each;
-    return `${first}The dot is the best estimate; the line is the range it could be${tail}.`;
+    return ratio(g) && kind(g) === "odds"
+      ? `${first}The dot is how many times the odds, the best estimate; the line is the range it could be${tail}.`
+      : `${first}The dot is the best estimate; the line is the range it could be${tail}.`;
   },
   speak(g) {
     const R = rowsOf(g),
       hot = dark(g),
       all = [...R.filter((r) => hot.includes(r.i)), ...R.filter((r) => !hot.includes(r.i))];
-    return `${all
+    return `${ratio(g) && kind(g) === "odds" ? "How many times the odds. " : ""}${all
       .slice(0, 8)
       .map((r) => `${r.name} ${value(g, r)}, ${range(g, r)}`)
       .join("; ")}${all.length > 8 ? `; and ${all.length - 8} more` : ""}.`;
@@ -689,11 +746,11 @@ export const ranges: Form = {
       ],
       rows: rowsOf(g).map((r) => [
         r.name,
-        value(g, r),
+        estSaid(g) === g.name("est") ? value(g, r) : value(g, r).replace("\u00d7", " times the odds"),
         range(g, r),
         ...(at === null ? [] : [r.clear ? "Yes" : "No"]),
         ...(n ? [r.n ? number(r.n, n.dp ?? 0) : ""] : []),
-        ...(p ? [word(g, "p", r.i)] : []),
+        ...(p ? [chance(word(g, "p", r.i), p.levels ?? [])] : []),
       ]),
     };
   },
@@ -704,9 +761,11 @@ export const ranges: Form = {
     return {
       title: r.name,
       rows: [
-        { shade, text: `${g.name("est")} ${value(g, r)}` },
+        { shade, text: `${estSaid(g)} ${value(g, r)}` },
         { text: `It could be ${range(g, r)}` },
-        ...(r.n ? [{ text: g.name("n") === "Weight" ? `Weight ${number(r.n, g.col("n")?.dp ?? 0)}` : `${number(r.n, g.col("n")?.dp ?? 0)} people` }] : []),
+        ...(r.n
+          ? [{ text: g.name("n") === "Weight" ? `Weight ${number(r.n, g.col("n")?.dp ?? 0)}` : `${number(r.n, g.col("n")?.dp ?? 0)} people` }]
+          : []),
         ...(at === null || r.clear ? [] : [{ text: "The range takes in no difference" }]),
       ],
     };
@@ -730,6 +789,14 @@ export const ranges: Form = {
       at = line(g),
       t = a.title ?? titleOf(g),
       hot = R.filter((r) => dark(g).includes(r.i));
+    if (ratio(g) && kind(g) === "odds" && /\btimes\s+(?:as|more|less)\s+likely\b/i.test(t))
+      return [
+        {
+          rule: "M11",
+          what: "the title says so many times as likely, and these are odds",
+          ask: "These numbers are odds. Four times the odds isn't four times as likely. Can the title say “times the odds”?",
+        },
+      ];
     if (R.length < 2) return [{ rule: "M7", what: "fewer than two ranges", ask: "What is the range for each estimate?" }];
     if (
       hot.length === 1 &&
@@ -752,9 +819,12 @@ export const ranges: Form = {
     }
     if (doubts(t)) return [];
     const wrong = hot.find((r) => !r.clear);
-    if (wrong && hot.length === 1) return [{ rule: "M11", what: `the title says ${inside(wrong.name)} made a difference and its range takes in none` }];
-    const up = /\b(?:higher|more|raised|greater|increase\w*|times|double\w*|treble\w*|tripled)\b/i.test(t),
-      down = /\b(?:lower|less|fewer|cut|reduced|decrease\w*|halve\w*)\b/i.test(t);
+    if (wrong && hot.length === 1)
+      return [{ rule: "M11", what: `the title says ${inside(wrong.name)} made a difference and its range takes in none` }];
+    /* "Lowered it more than" is a larger fall, and no rise. */ const falls =
+        /\b(?:lower(?:ed|s|ing)|fell|falls?|dropp?(?:ed|s)?|reduc\w+|cut|shorten\w*|shrank|lost|eas(?:ed|es)|decreas\w+)\b/i.test(t),
+      up = !falls && /\b(?:higher|more|raised|greater|increase\w*|times|double\w*|treble\w*|tripled)\b/i.test(t),
+      down = falls || /\b(?:lower|less|fewer|halve\w*)\b/i.test(t);
     return hot.length === 1 && up !== down && (up ? hot[0]!.v < at && !/\btimes\b/i.test(t) : hot[0]!.v > at)
       ? [{ rule: "M11", what: `the title says ${up ? "higher" : "lower"} and ${inside(hot[0]!.name)} is not` }]
       : [];

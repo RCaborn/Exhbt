@@ -200,8 +200,13 @@ function named(q: Split, s: Set1, low: string): number {
   // "A large garden or bigger" names the end of an order by the group it starts at.
   if (q.ordered && s.a !== s.b) {
     const from = (l: string, way: string) =>
-      new RegExp(`\\b${esc(l.toLowerCase())}\\b(?: [a-z]+){0,3} (?:or|and) (?:${way})\\b|\\bat (?:least|most) (?:an? )?${esc(l.toLowerCase())}\\b`).test(low);
-    if (s.b === L - 1 && from(q.names[s.a]!, "more|over|above|up|bigger|larger|higher|longer|better|worse|later|older|heavier|faster|stronger|beyond"))
+      new RegExp(
+        `\\b${esc(l.toLowerCase())}\\b(?: [a-z]+){0,3} (?:or|and) (?:${way})\\b|\\bat (?:least|most) (?:an? )?${esc(l.toLowerCase())}\\b`,
+      ).test(low);
+    if (
+      s.b === L - 1 &&
+      from(q.names[s.a]!, "more|over|above|up|bigger|larger|higher|longer|better|worse|later|older|heavier|faster|stronger|beyond")
+    )
       return 1;
     if (s.a === 0 && from(q.names[s.b]!, "less|under|below|down|smaller|lower|shorter|worse|earlier|younger|lighter|slower|weaker|fewer")) return 1;
   }
@@ -249,10 +254,12 @@ const runs = (n: number, ordered: boolean): Set1[] => {
   for (let a = 0; a < n; a++) for (let b = a; b < n && (ordered || b - a < 2); b++) if (b - a < n - 1) out.push({ a, b });
   return out;
 };
-const LIKERT = /^(strongly |slightly |very |quite |not |never|rarely|sometimes|often|always|neither|neutral|agree|disagree|poor|fair|good|excellent)/i;
+const LIKERT =
+  /^(strongly |slightly |very |quite |not |never|rarely|sometimes|often|always|neither|neutral|agree|disagree|poor|fair|good|excellent)/i;
 
 /** "Every day" is what a column called "daily" says. */
-const often = (s: string) => s.replace(/\b(?:every|each) (day|week|month|year|night|hour)\b/g, (q, w: string) => `${q} ${w === "day" ? "daily" : `${w}ly`}`);
+const often = (s: string) =>
+  s.replace(/\b(?:every|each) (day|week|month|year|night|hour)\b/g, (q, w: string) => `${q} ${w === "day" ? "daily" : `${w}ly`}`);
 
 /** Finds the cuts and adds their columns to the table. */
 export function crossed(t: Table, said: Said[]): Cut[] {
@@ -347,7 +354,8 @@ export function crossed(t: Table, said: Said[]): Cut[] {
               for (const w of near(p)) {
                 const q = wordsOf(sayCol(t, O.col.name)),
                   eo = yes
-                    ? q.filter((z) => inText(z, w.both)).length >= Math.min(2, q.length) && /\b(not|never|no|none|without)\b|n['’]t\b/.test(w.own) === neg
+                    ? q.filter((z) => inText(z, w.both)).length >= Math.min(2, q.length) &&
+                      /\b(not|never|no|none|without)\b|n['’]t\b/.test(w.own) === neg
                       ? 1
                       : 0
                     : Math.max(...[named(O, o, w.own), named(O, o, w.both) * 0.95]),
@@ -396,7 +404,8 @@ export function crossed(t: Table, said: Said[]): Cut[] {
               let ev = 0;
               for (const w of near(p)) {
                 const es = sole.some((z) => new RegExp(`\\b${esc(z)}\\b`).test(w.own)) ? 1 : named(S, s, w.own);
-                if (es >= (one || p.figs < 2 ? 1 : 0.6)) ev = Math.max(ev, es + (wordsOf(sayCol(t, m.name)).some((z) => inText(z, w.both)) ? 1 : 0.5));
+                if (es >= (one || p.figs < 2 ? 1 : 0.6))
+                  ev = Math.max(ev, es + (wordsOf(sayCol(t, m.name)).some((z) => inText(z, w.both)) ? 1 : 0.5));
               }
               if (ev) hits.push({ p, set: s, ev });
             }
@@ -511,7 +520,8 @@ function ticked(c: Col, idx: number[]): { levels: string[]; hits: number[] } | n
     ]),
     n = new Map<string, number>();
   for (const s of sets) for (const q of s) n.set(q, (n.get(q) ?? 0) + 1);
-  if (n.size < 3 || n.size > 12 || sets.filter((s) => s.length > 1).length < full.length * 0.15 || [...n.values()].filter((v) => v > 1).length < 3) return null;
+  if (n.size < 3 || n.size > 12 || sets.filter((s) => s.length > 1).length < full.length * 0.15 || [...n.values()].filter((v) => v > 1).length < 3)
+    return null;
   const l = [...n].sort((a, b) => b[1] - a[1]);
   return { levels: l.map((q) => q[0]), hits: l.map((q) => q[1]) };
 }
@@ -596,7 +606,9 @@ export function summed(t: Table, id: () => string, said: Said[], only?: string):
           got = told(
             v,
             (s) =>
-              s.figs > 1 && (s.unit ?? "") === (m.unit ?? "") && s.where.some((w) => /\btotal|altogether|in all|spent|sold|cost|took|made|sum\b/.test(w.low)),
+              s.figs > 1 &&
+              (s.unit ?? "") === (m.unit ?? "") &&
+              s.where.some((w) => /\btotal|altogether|in all|spent|sold|cost|took|made|sum\b/.test(w.low)),
           );
         if (got.n > 1) qs.push({ got, v, name: `Total ${lower(sayCol(t, m.name))}`, unit: m.unit, dp: m.dp, how: "added up" });
       }

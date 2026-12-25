@@ -75,7 +75,10 @@ const tokens = (): Row[] => {
 const cities = (): Row[] => {
   const w = walk(6),
     N = ["Leeds", "Bristol", "Cardiff", "Glasgow", "Belfast", "Norwich", "Hull", "Exeter", "Derby", "Swansea", "Dundee", "York"];
-  return [["City", "PC1", "PC2"], ...N.map((n, i): Row => [n, f(n === "York" ? 2.6 : w.n() * 1.3 - 0.3), f(n === "York" ? 1.9 : w.n() * 0.8 + (i % 3) * 0.2)])];
+  return [
+    ["City", "PC1", "PC2"],
+    ...N.map((n, i): Row => [n, f(n === "York" ? 2.6 : w.n() * 1.3 - 0.3), f(n === "York" ? 1.9 : w.n() * 0.8 + (i % 3) * 0.2)]),
+  ];
 };
 const reviews = (): Row[] => [
   ["review_no", "tsne_1", "tsne_2", "stars"],
@@ -170,7 +173,8 @@ export const TABLES: Record<string, Case> = {
     rowsAre: "bottles",
     also: ["Kent and Sussex wines are the closest"],
     not: ["Kent and Essex wines are the closest"],
-    report: "# Can chemistry tell where a wine is from?\n\nA linear discriminant analysis of six acids. The first function separates Essex from the other two.",
+    report:
+      "# Can chemistry tell where a wine is from?\n\nA linear discriminant analysis of six acids. The first function separates Essex from the other two.",
   },
 };
 

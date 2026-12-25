@@ -30,7 +30,8 @@ export const monthAt = (s: string): number =>
     ? MONTHS.findIndex((d) => s.trim().toLowerCase().startsWith(d.toLowerCase()))
     : -1;
 /** "6 am", "noon", "9 pm". */
-export const hourName = (h: number): string => (h === 0 || h === 24 ? "midnight" : h === 12 ? "noon" : `${h % 12 || 12}\u00a0${h < 12 ? "am" : "pm"}`);
+export const hourName = (h: number): string =>
+  h === 0 || h === 24 ? "midnight" : h === 12 ? "noon" : `${h % 12 || 12}\u00a0${h < 12 ? "am" : "pm"}`;
 /** The hour in "18", "18:00", "6 pm", "18h", "0600", "9-10". -1 for anything else. */
 export function hourOf(s: string): number {
   const m =

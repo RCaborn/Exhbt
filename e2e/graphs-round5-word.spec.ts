@@ -43,7 +43,9 @@ test("words that say more than the test did", async () => {
     );
   }
   {
-    const t = read(`${word("Site", "May", "June", "Mill", "41", "38", "Weir", "", "29", "Bridge", "17", "22")}The meter failed at the weir in May.\n`);
+    const t = read(
+      `${word("Site", "May", "June", "Mill", "41", "38", "Weir", "", "29", "Bridge", "17", "22")}The meter failed at the weir in May.\n`,
+    );
     is("an empty cell keeps its place", t.length === 1 && same(t[0]?.rows[1], ["Weir", "", "29"]), t);
   }
   {

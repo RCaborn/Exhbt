@@ -1,6 +1,7 @@
 /**
  * The graph engine's plain constants: what is drawn, stored and said at most, the mark shapes and the
  * theme's variables. Apart from recipe.ts so the script a reader's browser loads doesn't carry zod.
+ * Anything draw/ or a form uses (not only as a type) is imported from here, never from recipe.ts.
  */
 
 /** The forms that are each a module of their own, found through forms/index.ts. */
@@ -30,6 +31,10 @@ export const MORE_FORMS = [
   "control",
   "boxes",
   "volcano",
+  "prices",
+  "classes",
+  "band",
+  "evens",
   "quarters",
   "pyramid",
   "orbit",

@@ -1,10 +1,13 @@
 import { agree } from "./agree";
+import { band } from "./band";
 import { boxes } from "./boxes";
 import { build } from "./build";
 import { cases } from "./cases";
+import { classes } from "./classes";
 import { clock } from "./clock";
 import { control } from "./control";
 import { curve } from "./curve";
+import { evens } from "./evens";
 import { events } from "./events";
 import { field } from "./field";
 import { grid } from "./grid";
@@ -14,6 +17,7 @@ import { path } from "./path";
 import { piles } from "./piles";
 import { placed } from "./placed";
 import { places } from "./places";
+import { prices } from "./prices";
 import { quarters } from "./quarters";
 import { ranges } from "./ranges";
 import { ranked } from "./ranked";
@@ -30,7 +34,7 @@ import { hold } from "./index";
 import type { Form } from "./types";
 
 /** Every form that is a module of its own, for a server and for the tests. A new one is one more file, one more line here and one in one.ts (its id is in MORE_FORMS already). The order is the order offers are made in. */
-export const LIST: readonly Form[] = [
+export const LIST: readonly Form[] = hold(
   ranges,
   stay,
   spans,
@@ -44,6 +48,10 @@ export const LIST: readonly Form[] = [
   control,
   boxes,
   volcano,
+  prices,
+  classes,
+  band,
+  evens,
   placed,
   events,
   ranked,
@@ -59,6 +67,5 @@ export const LIST: readonly Form[] = [
   cases,
   piles,
   panels,
-];
-hold(...LIST);
+);
 export { formOf, read } from "./index";

@@ -64,7 +64,11 @@ test("the sift form: what it is offered for, what it draws and says, and what it
   );
   const g2 = drawn("sift", shop, { title: "Only 388 of 5,230 visitors bought a ticket", strong: [], rowIs: "visitor", rowsAre: "visitors" });
   keep("funnel", g2);
-  is("past 600 a line stands for several, and says so", !!g2 && /every 20 visitors/.test(f.count(read(g2), false)), g2 ? f.count(read(g2), false) : "");
+  is(
+    "past 600 a line stands for several, and says so",
+    !!g2 && /every 20 visitors/.test(f.count(read(g2), false)),
+    g2 ? f.count(read(g2), false) : "",
+  );
 
   /* 3. those who stayed and those who went, one under another, with the reasons under their total */
   const bats = await material(
@@ -101,7 +105,12 @@ test("the sift form: what it is offered for, what it draws and says, and what it
   const g4 = drawn("sift", field, { title: "52 of 84 pupils stayed all year", strong: [], rowIs: "pupil", rowsAre: "pupils" });
   keep("pupils", g4);
   /* the title is about one way out */
-  const g4b = drawn("sift", field, { title: "Missing the last test lost us 15 pupils", strong: ["missed the last test"], rowIs: "pupil", rowsAre: "pupils" });
+  const g4b = drawn("sift", field, {
+    title: "Missing the last test lost us 15 pupils",
+    strong: ["missed the last test"],
+    rowIs: "pupil",
+    rowsAre: "pupils",
+  });
   keep("pupils, one way out", g4b);
   is("a way out that the title names is dark", g4b?.recipe.strongs?.[0] === "missed the last test");
 
@@ -109,7 +118,11 @@ test("the sift form: what it is offered for, what it draws and says, and what it
   const trial =
       "# Balance classes for over-70s\n\nWe wrote to 212 people on the surgery's list. 61 never replied and 24 said no. Of the 127 who came to the first class, 19 withdrew because of illness and 8 moved away. That left 100 people, and 6 of them missed the last visit. 94 finished the study.",
     p5 = proseOf(trial);
-  is("a chain is read out of sentences", !!p5 && !isOdd(p5) && p5.ways.at(-1)!.n === 94 && p5.ways.reduce((a, w) => a + w.n, 0) === 212, JSON.stringify(p5));
+  is(
+    "a chain is read out of sentences",
+    !!p5 && !isOdd(p5) && p5.ways.at(-1)!.n === 94 && p5.ways.reduce((a, w) => a + w.n, 0) === 212,
+    JSON.stringify(p5),
+  );
   const cell = (v: number) => ({ v, dp: 0, text: String(v) }) as never,
     copied = (rows: [string, number][], title: string) =>
       ({
@@ -170,7 +183,8 @@ test("the sift form: what it is offered for, what it draws and says, and what it
   is("one that doesn't add up isn't drawn", !odd || isOdd(odd) || odd.ways.reduce((a, w) => a + w.n, 0) !== 212, JSON.stringify(odd));
   const wrong2 = proseOf(trial.replace("94 finished", "93 finished"));
   is("and says which", isOdd(wrong2), JSON.stringify(wrong2));
-  if (isOdd(wrong2)) is("in one question", /100/.test(askOdd(wrong2)) && /\b94\b/.test(askOdd(wrong2)) && /\b93\b/.test(askOdd(wrong2)), askOdd(wrong2));
+  if (isOdd(wrong2))
+    is("in one question", /100/.test(askOdd(wrong2)) && /\b94\b/.test(askOdd(wrong2)) && /\b93\b/.test(askOdd(wrong2)), askOdd(wrong2));
   const table = await material(
     "steps.csv",
     [
@@ -193,7 +207,12 @@ test("the sift form: what it is offered for, what it draws and says, and what it
     is("an edited way out changes the start", T(e).includes("131") || T(e).includes("142") || T(e) !== T(g3), T(e));
   }
   /* the title has the largest reason wrong */
-  const g8 = drawn("sift", field, { title: "Most of those we lost had stopped coming", strong: ["stopped coming"], rowIs: "pupil", rowsAre: "pupils" });
+  const g8 = drawn("sift", field, {
+    title: "Most of those we lost had stopped coming",
+    strong: ["stopped coming"],
+    rowIs: "pupil",
+    rowsAre: "pupils",
+  });
   is("a title is drawn that nothing here denies", !!g8);
 
   /* what is nothing of the kind */
@@ -226,7 +245,10 @@ test("the sift form: what it is offered for, what it draws and says, and what it
     );
   /* what looks like a sift and is none */
   const none: Record<string, (string | number)[][]> = {
-    agree: [["id", "q1", "q2", "q3"], ...Array.from({ length: 60 }, (_, i) => [i + 1, 1 + (i % 5), i % 5 ? 1 + ((i * 3) % 4) : "", i % 5 ? "" : 1 + (i % 3)])],
+    agree: [
+      ["id", "q1", "q2", "q3"],
+      ...Array.from({ length: 60 }, (_, i) => [i + 1, 1 + (i % 5), i % 5 ? 1 + ((i * 3) % 4) : "", i % 5 ? "" : 1 + (i % 3)]),
+    ],
     nothing: [
       ["Reading", "Start", "After"],
       ["Lamp", 0, 0],
@@ -252,5 +274,9 @@ test("the sift form: what it is offered for, what it draws and says, and what it
     ),
     t0 = process.cpuUsage(),
     offers = wide.tables.flatMap((t) => formOf("sift")!.offers(t, wide));
-  is("a wide table of ticks is no sift, and is soon told", !offers.length && process.cpuUsage(t0).user < 3e6, `${process.cpuUsage(t0).user / 1000} ms`);
+  is(
+    "a wide table of ticks is no sift, and is soon told",
+    !offers.length && process.cpuUsage(t0).user < 3e6,
+    `${process.cpuUsage(t0).user / 1000} ms`,
+  );
 });

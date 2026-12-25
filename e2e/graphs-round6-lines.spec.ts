@@ -98,7 +98,16 @@ test("round6-lines", async () => {
       w: Number(m[3]),
       at: at.get(m[1]!) ?? [],
     }));
-    return { title: fill(g.recipe.title, g.recipe), words, lines, dots, said: l.said, w, h: l.height, all: [...words.map((q) => q.t), ...l.said].join(" | ") };
+    return {
+      title: fill(g.recipe.title, g.recipe),
+      words,
+      lines,
+      dots,
+      said: l.said,
+      w,
+      h: l.height,
+      all: [...words.map((q) => q.t), ...l.said].join(" | "),
+    };
   }
   const both = (g: Checked): [Pic, Pic] => [seen(g, 720), seen(g, 340)];
   const of = (p: Pic) =>
@@ -249,7 +258,11 @@ test("round6-lines", async () => {
       },
     );
     for (const p of both(two))
-      is(`1 must: both of two picked out by name are in two shades, at ${p.w}`, shades(p) === "soft strong" && shadeOf(p, "My roots") === "strong", of(p));
+      is(
+        `1 must: both of two picked out by name are in two shades, at ${p.w}`,
+        shades(p) === "soft strong" && shadeOf(p, "My roots") === "strong",
+        of(p),
+      );
     const cross: Case = {
       title: "Hall fell behind while Annexe and Library filled up",
       measure: "People at noon",
@@ -800,7 +813,11 @@ test("round6-lines", async () => {
         note = p.words.find((q) => o.note![0].startsWith(q.t) && q.t.length > 3);
       is(`3 must: ${what}: the two ends are the points picked out, at ${p.w}`, pickedAt(p) === `0,${n}`, `${pickedAt(p)} ${of(p)}`);
       is(`3 must: ${what}: the ends have the bold numbers, at ${p.w}`, ends.every((q) => !!q?.bold) && ends[0]!.z === ends[1]!.z, of(p));
-      is(`3 must: ${what}: the note's own number is an ordinary one, at ${p.w}`, !!mine && !mine.bold && mine.z <= Math.min(ends[0]?.z ?? 0, 16), of(p));
+      is(
+        `3 must: ${what}: the note's own number is an ordinary one, at ${p.w}`,
+        !!mine && !mine.bold && mine.z <= Math.min(ends[0]?.z ?? 0, 16),
+        of(p),
+      );
       is(
         `3 must: ${what}: the note stands beside its point in ordinary weight, at ${p.w}`,
         !!note && !note.bold && Math.abs(note.x - every(p)[at]![0]) < p.w * 0.34,
@@ -1009,7 +1026,13 @@ test("round6-lines", async () => {
         .map((q) => Number(q.t.replace(/[^\d.\u2212-]/g, "").replace("\u2212", "-")))
         .filter((v) => !Number.isNaN(v)),
       said = /(?:scale|It) starts at (?:\u00a3)?([\d.,]+)/.exec(p.said.join(". "))?.[1];
-    return said ? Number(said.replace(/,/g, "")) : p.said.some((t) => /starts above zero/.test(t)) ? Math.min(...s) : s.length > 2 ? Math.min(...s) : 0;
+    return said
+      ? Number(said.replace(/,/g, ""))
+      : p.said.some((t) => /starts above zero/.test(t))
+        ? Math.min(...s)
+        : s.length > 2
+          ? Math.min(...s)
+          : 0;
   };
   for (const [what, o] of [
     [
@@ -1177,7 +1200,10 @@ test("round6-lines", async () => {
     rowIs: "parish",
     steps,
     across: "Period",
-    rows: { Upton: "31 26 18 11 7".split(" ").slice(0, steps.length).join(" "), Netherby: "22 21 15 13 12".split(" ").slice(0, steps.length).join(" ") },
+    rows: {
+      Upton: "31 26 18 11 7".split(" ").slice(0, steps.length).join(" "),
+      Netherby: "22 21 15 13 12".split(" ").slice(0, steps.length).join(" "),
+    },
     strong: ["Upton"],
     ...over,
   });
@@ -1188,13 +1214,21 @@ test("round6-lines", async () => {
     ["weeks", parish(["Weeks 1–4", "Weeks 5–8", "Weeks 13–16", "Weeks 17–20"]), /between weeks? 8 and (?:week )?13\b/i],
     ["quarters of a year", parish(["Jan–Mar", "Apr–Jun", "Oct–Dec"]), /between June? and Oct(?:ober)?\b/],
     ["days of a month", parish(["1–7 May", "8–14 May", "22–28 May", "29 May–4 June"], { across: "Dates" }), /between 14 May and 22 May\b/],
-    ["school weeks, with a holiday between", parish(["6–10 May", "13–17 May", "3–7 June", "10–14 June"], { across: "Dates" }), /between 17 May and 3 June\b/],
+    [
+      "school weeks, with a holiday between",
+      parish(["6–10 May", "13–17 May", "3–7 June", "10–14 June"], { across: "Dates" }),
+      /between 17 May and 3 June\b/,
+    ],
     [
       "quarters of two years",
       parish(["Jul–Sep 2023", "Oct–Dec 2023", "Apr–Jun 2024", "Jul–Sep 2024"], { across: "Quarter" }),
       /between December 2023 and April 2024\b/,
     ],
-    ["a line on its own", parish(["1650–79", "1680–99", "1730–59", "1760–89"], { rows: { Upton: "31 26 18 11" }, strong: [] }), /between 1699 and 1730\b/],
+    [
+      "a line on its own",
+      parish(["1650–79", "1680–99", "1730–59", "1760–89"], { rows: { Upton: "31 26 18 11" }, strong: [] }),
+      /between 1699 and 1730\b/,
+    ],
   ] as [string, Case, RegExp][])
     for (const p of both(await made(o))) {
       const n = Object.keys(o.rows).length,
@@ -1243,7 +1277,9 @@ test("round6-lines", async () => {
         d = x.slice(1).map((v, i) => v - x[i]!);
       is(`5 must not: ranges of other lengths that follow on stay evenly apart, at ${p.w}`, Math.max(...d) - Math.min(...d) <= 1, `${x} ${of(p)}`);
     }
-    for (const p of both(await made(parish(["1650–79", "1680–99", "1730–59", "1760–89"], { note: ["Book lost from 1700 to 1729", "Upton", "1730–59"] }))))
+    for (const p of both(
+      await made(parish(["1650–79", "1680–99", "1730–59", "1760–89"], { note: ["Book lost from 1700 to 1729", "Upton", "1730–59"] })),
+    ))
       is(
         `5 must not: the page doesn't say again what the note says, at ${p.w}`,
         /Book lost/.test(p.all) && p.lines.some((l) => l.dashed) && !p.said.some((t) => /between 1699/.test(t)),

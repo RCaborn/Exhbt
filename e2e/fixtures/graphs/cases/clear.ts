@@ -127,7 +127,8 @@ export function smudged(L: Laid, wide = 1, few = 60): string[] {
       .flatMap((p) => p.at);
   h.x.forEach((x, i) => {
     const y = h.y[i]!;
-    for (const t of T) if (x > t.x - 1.5 && x < t.x + t.w + 1.5 && y > t.y && y < t.y + t.h) out.push(`"${t.t}" lies over the mark at ${r(x)},${r(y)}`);
+    for (const t of T)
+      if (x > t.x - 1.5 && x < t.x + t.w + 1.5 && y > t.y && y < t.y + t.h) out.push(`"${t.t}" lies over the mark at ${r(x)},${r(y)}`);
     for (const [a, b, c, d] of leads) {
       const dx = c - a,
         dy = d - b,

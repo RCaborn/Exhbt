@@ -215,7 +215,10 @@ export default [
       ),
       "meter.csv": csv(
         "Day,Bulbs,Electricity (kWh)",
-        [...readings(28, 9.4, 1.1, 1, 5).map((v) => ["Before", v]), ...readings(28, 7.9, 1, 1, 6).map((v) => ["After", v])].map((r, i) => [i + 1, ...r]),
+        [...readings(28, 9.4, 1.1, 1, 5).map((v) => ["Before", v]), ...readings(28, 7.9, 1, 1, 6).map((v) => ["After", v])].map((r, i) => [
+          i + 1,
+          ...r,
+        ]),
       ),
     },
     answer: {

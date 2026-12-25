@@ -48,7 +48,10 @@ const COLONS = /^(\d{1,3}):([0-5]?\d)(?::([0-5]?\d))?(\.\d+)?$/,
 function partsOf(raw: string): Parts | null {
   const s = squash(raw);
   let m = COLONS.exec(s);
-  if (m) return { at: m[3] !== undefined ? [Number(m[1]), Number(m[2]), Number(m[3]) + Number(m[4] ?? 0)] : [Number(m[1]), Number(m[2]) + Number(m[4] ?? 0)] };
+  if (m)
+    return {
+      at: m[3] !== undefined ? [Number(m[1]), Number(m[2]), Number(m[3]) + Number(m[4] ?? 0)] : [Number(m[1]), Number(m[2]) + Number(m[4] ?? 0)],
+    };
   if ((m = SHEET.exec(s)))
     return {
       at: [
@@ -79,13 +82,25 @@ export function lengths(raw: string[], name: string, as: Clock, fine: boolean): 
     three = threes.length > 0 && !typed,
     head = name.toLowerCase(),
     two: Clock =
-      /\bm{1,2}:ss\b/.test(head) && !/h:mm/.test(head) ? "min" : /\bh{1,2}:mm\b(?!:)/.test(head) ? "h" : three ? "min" : as === "h" && !fine ? "h" : "min";
+      /\bm{1,2}:ss\b/.test(head) && !/h:mm/.test(head)
+        ? "min"
+        : /\bh{1,2}:mm\b(?!:)/.test(head)
+          ? "h"
+          : three
+            ? "min"
+            : as === "h" && !fine
+              ? "h"
+              : "min";
   return Float64Array.from(raw, (r, i) => {
     const q = cells[i];
     if (!q) return squash(r) === "0" ? 0 : NaN;
     const m =
       q.min ??
-      (q.at!.length === 3 && !typed ? q.at![0] * 60 + q.at![1]! + q.at![2]! / 60 : two === "h" ? q.at![0] * 60 + q.at![1]! : q.at![0] + q.at![1]! / 60);
+      (q.at!.length === 3 && !typed
+        ? q.at![0] * 60 + q.at![1]! + q.at![2]! / 60
+        : two === "h"
+          ? q.at![0] * 60 + q.at![1]!
+          : q.at![0] + q.at![1]! / 60);
     return as === "h" ? m / 60 : m;
   });
 }
@@ -315,7 +330,10 @@ export function clockSaid(v: number, as: Clock, like: string): string {
 
 /** The hour of the day a cell or a name gives: 6.5 for "06:30", 18 for "6 pm". It takes a colon, "am" or "pm", or the word. A date before it is passed over. */
 export function hourOf(raw: string): number | null {
-  const s = squash(raw).replace(/^(?:\d{4}-\d\d-\d\d[T ]|\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d\d),?\s+|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)/i, "");
+  const s = squash(raw).replace(
+    /^(?:\d{4}-\d\d-\d\d[T ]|\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d\d),?\s+|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)/i,
+    "",
+  );
   if (/^(?:12 )?(?:noon|midday)$/i.test(s)) return 12;
   if (/^(?:12 )?midnight$/i.test(s)) return 0;
   const m = /^(\d{1,2})(?:[:.]([0-5]\d))?(?::([0-5]\d)(?:\.\d+)?)?\s?(?:([ap])\.?m\.?)?(?:Z|\s?h(?:rs)?)?$/i.exec(s);
@@ -385,7 +403,8 @@ function byHour(names: string[], hour: Float64Array, said: string): Way[] {
   // Nine, ten, eleven, twelve, one: past twelve on a clock with no "am" or "pm".
   if (!own && !names.some((n) => /[ap]\.?m|noon|midnight/i.test(n)))
     for (let i = 1; i < at.length; i++)
-      if (at[i]!.a <= at[i - 1]!.a && at[i]!.a < 12 && at[i - 1]!.a - at[i]!.a > 3 && at[i]!.a >= 1 && at[i]!.a <= 8 && at[i - 1]!.a < 20) at[i]!.a += 12;
+      if (at[i]!.a <= at[i - 1]!.a && at[i]!.a < 12 && at[i - 1]!.a - at[i]!.a > 3 && at[i]!.a >= 1 && at[i]!.a <= 8 && at[i - 1]!.a < 20)
+        at[i]!.a += 12;
   const gaps = at.slice(1).map((q, i) => on(q!.a - at[i]!.a)),
     step = Math.min(...gaps);
   if (
@@ -607,7 +626,9 @@ function byDay(names: string[], day: Float64Array, said: string, all: Sentence[]
     },
     mo = tidy.map(M);
   if (mo.every((m) => m >= 0))
-    return apart(mo) && first(ym(lo).y, ym(lo).m + 12) <= hi ? [{ to: on((d) => mo.indexOf(ym(d).m)), how: "by month, the years together", w: 1 }] : [];
+    return apart(mo) && first(ym(lo).y, ym(lo).m + 12) <= hi
+      ? [{ to: on((d) => mo.indexOf(ym(d).m)), how: "by month, the years together", w: 1 }]
+      : [];
   const runs = tidy.map((n) => new RegExp(`^(${MONTH})\\.?\\s*(?:-|/|to)\\s*(${MONTH})\\.?(?:\\s+((?:19|20)\\d\\d))?$`, "i").exec(n));
   if (runs.every(Boolean)) {
     const at = runs.map((m) => ({ a: monthOf(m![1]!), n: ((monthOf(m![2]!) - monthOf(m![1]!) + 12) % 12) + 1, y: m![3] ? Number(m![3]) : null }));
@@ -628,7 +649,8 @@ function byDay(names: string[], day: Float64Array, said: string, all: Sentence[]
   const short = tidy.map((n) => new RegExp(`^(${MONTH})\\.?\\s*['\\u2019-]?\\s*(\\d\\d)$`, "i").exec(n));
   if (short.every(Boolean)) {
     const at = short.map((m) => first(2000 + Number(m![2]), monthOf(m![1]!)));
-    if (at.every((d) => d <= hi && d >= lo - 31) && apart(at)) return [{ to: spans(at.map((d) => [d, first(ym(d).y, ym(d).m + 1)])), how: "by month", w: 1 }];
+    if (at.every((d) => d <= hi && d >= lo - 31) && apart(at))
+      return [{ to: spans(at.map((d) => [d, first(ym(d).y, ym(d).m + 1)])), how: "by month", w: 1 }];
   }
   // Quarters with no year on them, by the calendar or from April; and years that start in April, August, September or October.
   const Q = tidy.map(
@@ -753,7 +775,9 @@ function whens(t: Table, told: number | undefined): { c: Col; day?: Float64Array
       return [{ c, day: c.num, ...(hour ? { hour } : {}) }];
     }
     if (c.type === "number" || c.type === "order" || c.num)
-      return c.num && /\bhours?\b|\bhr\b/i.test(c.name) && c.num.every((v) => Number.isNaN(v) || (v >= 0 && v < 24 && v % 1 === 0)) ? [{ c, hour: c.num }] : [];
+      return c.num && /\bhours?\b|\bhr\b/i.test(c.name) && c.num.every((v) => Number.isNaN(v) || (v >= 0 && v < 24 && v % 1 === 0))
+        ? [{ c, hour: c.num }]
+        : [];
     if (full.length < 4) return [];
     const hour = clock();
     if (hour) return [{ c, hour }];

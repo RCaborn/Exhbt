@@ -15,7 +15,8 @@ export type Three = {
   /** The file's rows have names of their own. */ named: boolean;
 };
 type Col = Table["cols"][number];
-const PCT = /\s*(?:\(\s*%\s*\)|\[\s*%\s*\]|%|\bper ?cent(?:age)?s?\b|\bpct\b|\bproportions?\b|\bfractions?\b|\bshares?\b|\bcontents?\b)\s*(?:of\b)?\s*/gi;
+const PCT =
+  /\s*(?:\(\s*%\s*\)|\[\s*%\s*\]|%|\bper ?cent(?:age)?s?\b|\bpct\b|\bproportions?\b|\bfractions?\b|\bshares?\b|\bcontents?\b)\s*(?:of\b)?\s*/gi;
 /** "Sand %", "pct_clay" and "Clay content (%)" are sand and clay. */
 export const partName = (s: string, text = ""): string =>
   plain(
@@ -173,7 +174,8 @@ function fromLong(t: Table, rows: number[], text: string): Three | null {
     );
   if (!part) return null;
   for (const id of C.filter(
-    (c) => c !== part && new Set(rows.map((i) => word(c, i))).size >= rows.length / 3 - 1 && new Set(rows.map((i) => word(c, i))).size <= rows.length / 2,
+    (c) =>
+      c !== part && new Set(rows.map((i) => word(c, i))).size >= rows.length / 3 - 1 && new Set(rows.map((i) => word(c, i))).size <= rows.length / 2,
   ))
     for (const val of numbers(t, 18).filter((c) => c !== id && c !== part)) {
       const by = new Map<string, (number | undefined)[]>(),

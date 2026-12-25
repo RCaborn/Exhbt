@@ -12,7 +12,9 @@ export async function readOds(bytes: Uint8Array, file: string): Promise<Book> {
     problems: string[] = [];
   if (!xml)
     throw new Refused(
-      zip.names.some((n) => n === "META-INF/manifest.xml") ? "% is locked with a password. Save a copy without one and add that." : "We couldn't read %.",
+      zip.names.some((n) => n === "META-INF/manifest.xml")
+        ? "% is locked with a password. Save a copy without one and add that."
+        : "We couldn't read %.",
     );
   const hidden = new Set<string>();
   for (const s of elements(xml, "style:style"))

@@ -9,7 +9,13 @@ const UP = /^(?:more|higher|stronger|gain|gained|win|won|for|yes|up|increase[ds]
   ALONE = /^(?:more|less|fewer|higher|lower|stronger|weaker|positive|negative)$/i;
 
 /** "Rent Act 1957, less" and "Rent Act 1965, more": the word that ends every name is a sort, and what there is more or less of stands in the measure, or over those words in the table. */
-export function sortsOf(names: readonly string[], measure: string, title: string, text: string, grids: readonly { cells: string[][] }[]): Sorted | null {
+export function sortsOf(
+  names: readonly string[],
+  measure: string,
+  title: string,
+  text: string,
+  grids: readonly { cells: string[][] }[],
+): Sorted | null {
   const cut = names.map((n) => /^(.*\S)\s*(?:,|:|\u2013|\()\s*([A-Za-z][A-Za-z ]{0,22}?)\)?$/.exec(squash(n)));
   if (names.length < 4 || cut.some((c) => !c)) return null;
   const low = cut.map((c) => c![2]!.toLowerCase()),
@@ -27,7 +33,8 @@ export function sortsOf(names: readonly string[], measure: string, title: string
               .slice(r + 1)
               .map((q) => squash(q[c] ?? "").toLowerCase())
               .filter(Boolean);
-            if (/^[A-Za-z][a-z ]{2,24}$/.test(squash(h)) && under.length >= 4 && under.every((u) => u === a || u === b)) return squash(h).toLowerCase();
+            if (/^[A-Za-z][a-z ]{2,24}$/.test(squash(h)) && under.length >= 4 && under.every((u) => u === a || u === b))
+              return squash(h).toLowerCase();
           }
       return undefined;
     };

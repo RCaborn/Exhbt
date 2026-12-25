@@ -5,14 +5,14 @@ import { figure } from "../components/graphs/draw/figure";
 import { fill } from "../components/graphs/draw/text";
 import { conditions, match } from "../components/graphs/draw/slice";
 import { type Fact, type Pick, type PlotData, type Recipe } from "../lib/graphs/recipe";
-import { FIXTURES, dirs, filesOf, is } from "./graphs";
+import { dirs, filesOf, is } from "./graphs";
 import { CASES, filesFor } from "./fixtures/graphs/cases/cases3";
 import { CASES4 } from "./fixtures/graphs/cases/cases4";
 import { CASES5, CASES6, CASES7, RIGHT5, RIGHT6, RIGHT7 } from "./fixtures/graphs/cases/cases5";
 import { MORE_RIGHT4, RIGHT4, answer } from "./fixtures/graphs/cases/picks4";
 import { asShown } from "./fixtures/graphs/cases/shown";
+import { ANSWERS } from "./fixtures/graphs/cases/where";
 import { unseen } from "./fixtures/graphs/cases/title-seen";
-import { join } from "node:path";
 
 /**
  * Reads back every word a graph prints, at 720 and 340 px, takes each number out and works it out again
@@ -100,7 +100,10 @@ test("every number a graph prints is worked out again from its rows", async () =
     }
     for (const c of d.cols) if (c.levels) out.push({ v: c.levels.length, why: `groups in ${c.name}` });
     for (const s of r.stated)
-      out.push({ v: s.value, unit: s.unit ?? s.tail, why: `written: ${s.quote.slice(0, 60)}` }, ...(s.of ? [{ v: s.of, why: "written, out of" }] : []));
+      out.push(
+        { v: s.value, unit: s.unit ?? s.tail, why: `written: ${s.quote.slice(0, 60)}` },
+        ...(s.of ? [{ v: s.of, why: "written, out of" }] : []),
+      );
     for (const t of full.tables)
       out.push(
         { v: t.n, why: "rows in the file" },
@@ -288,7 +291,8 @@ test("every number a graph prints is worked out again from its rows", async () =
           seen++;
           const said = unit && (units.has(unit) ? unit : undefined),
             money = /[£$€]/.exec(text)?.[0],
-            fits = (u?: string) => (money ? u === money : !said || u === said || (u ?? "").startsWith(`${said} `) || (u ?? "").startsWith(`${said}/`));
+            fits = (u?: string) =>
+              money ? u === money : !said || u === said || (u ?? "").startsWith(`${said} `) || (u ?? "").startsWith(`${said}/`);
           const f =
             r.facts.find((x) => good.has(x.id) && near(Math.abs(x.value), text, Math.abs(v)) && fits(factUnit(x))) ??
             r.stated.find((x) => near(Math.abs(x.value), text, Math.abs(v)) && fits(x.unit));
@@ -296,7 +300,9 @@ test("every number a graph prints is worked out again from its rows", async () =
             ? `fact ${f.id}`
             : (vs.find((w) => near(Math.abs(w.v), text, Math.abs(v)) && fits(w.unit))?.why ??
               (names.some((n) => new RegExp(`(?<![\\d.])${text.replace(/[.+]/g, "\\$&")}(?![\\d])`).test(n)) ? "a name" : undefined) ??
-              (d?.cols.some((c) => c.type === "date" && c.v!.some((k) => k !== null && new Date(k * 864e5).toISOString().split("-").map(Number).includes(v)))
+              (d?.cols.some(
+                (c) => c.type === "date" && c.v!.some((k) => k !== null && new Date(k * 864e5).toISOString().split("-").map(Number).includes(v)),
+              )
                 ? "a date"
                 : undefined) ??
               (d?.cols.some((c) => c.v && !c.levels && c.type !== "date" && fits(c.unit) && c.v.includes(v)) ? "a cell" : undefined) ??
@@ -306,7 +312,9 @@ test("every number a graph prints is worked out again from its rows", async () =
                 : undefined) ??
               // How the rows were read is said from the write-up or the file, and is checked against them.
               // Where a scale starts is its own lowest tick, and a line number is the source's own.
-              (new RegExp(`starts at ${text}`).test(t) && (h.includes(`>${text}<`) || h.includes(`>${q[0].trim()}<`)) ? "the lowest tick" : undefined) ??
+              (new RegExp(`starts at ${text}`).test(t) && (h.includes(`>${text}<`) || h.includes(`>${q[0].trim()}<`))
+                ? "the lowest tick"
+                : undefined) ??
               // With every value printed and no scale beside them, the start only has to be under them all.
               (new RegExp(`starts at ${text}`).test(t) &&
               r.small === "run" &&
@@ -322,11 +330,13 @@ test("every number a graph prints is worked out again from its rows", async () =
               // How many of the rows are drawn is counted off the drawing.
               (/chosen evenly|counted, [\d,]+ drawn/.test(t) &&
               dots.some(
-                (n) => v === n || (/of each set|Each set shows/.test(t) && v * (d!.cols.find((c) => c.name === r.by)?.levels?.length ?? r.y.length) === n),
+                (n) =>
+                  v === n || (/of each set|Each set shows/.test(t) && v * (d!.cols.find((c) => c.name === r.by)?.levels?.length ?? r.y.length) === n),
               )
                 ? "marks counted"
                 : undefined) ??
-              (new RegExp(`(?<![\\d.,])${text.replace(/[.+]/g, "\\$&")}(?![\\d])`).test(m.text) || m.tables.some((k) => k.notes.join(" ").includes(text))
+              (new RegExp(`(?<![\\d.,])${text.replace(/[.+]/g, "\\$&")}(?![\\d])`).test(m.text) ||
+              m.tables.some((k) => k.notes.join(" ").includes(text))
                 ? "the write-up"
                 : undefined));
           is(
@@ -338,7 +348,9 @@ test("every number a graph prints is worked out again from its rows", async () =
         }
     }
     // 3. "For each": the step printed is the step the number is for.
-    const lines = [720, 340].flatMap((w) => [...figure(g, [w], { id: "p" }).html.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map((q) => plain(q[1]!)));
+    const lines = [720, 340].flatMap((w) =>
+      [...figure(g, [w], { id: "p" }).html.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map((q) => plain(q[1]!)),
+    );
     // A number in the title is in the picture as it is written, or the two it is made of are.
     // Two of the sceptic's titles give a number the picture doesn't print: a 60 °C the write-up sets, and a share it pools over two of the groups shown.
     const known =
@@ -365,8 +377,8 @@ test("every number a graph prints is worked out again from its rows", async () =
     return open.length;
   }
 
-  const A = JSON.parse(readFileSync(join(FIXTURES, "haiku-answers.json"), "utf8")) as Record<string, Pick>,
-    B = JSON.parse(readFileSync(join(FIXTURES, "haiku-answers-2.json"), "utf8")) as Record<string, Pick>;
+  const A = JSON.parse(readFileSync(ANSWERS[0], "utf8")) as Record<string, Pick>,
+    B = JSON.parse(readFileSync(ANSWERS[1], "utf8")) as Record<string, Pick>;
   let open = 0;
   for (const x of dirs()) {
     const nn = x.slice(0, 2),
