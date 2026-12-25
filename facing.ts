@@ -23,7 +23,14 @@ const low = (s: string) =>
 /** Where a title compares the values of a factor with each other, or names the factor itself, and how surely: two names with a comparing word between them, or the words that all its names share. */
 function facedAt(title: string, names: readonly string[]): { by: "names" | "factor"; at: number } | null {
   const N = names.map(low),
-    P = N.map((n) => ({ n, at: at(title, n) })).sort((a, b) => a.at - b.at);
+    /* "White roofs beat black ones" names both, by the words that only one of them has. */ OWN = N.map((n, i) =>
+      n.split(/[^\p{L}\d]+/u).filter((w) => w.length > 2 && !BARE.test(w) && !N.some((o, j) => j !== i && o.split(/[^\p{L}\d]+/u).includes(w))),
+    ),
+    P = N.map((n, i) => {
+      const own = OWN[i]!,
+        whole = at(title, n);
+      return whole >= 0 || own.length !== 1 ? { n, at: whole } : { n: own[0]!, at: at(title, own[0]!) };
+    }).sort((a, b) => a.at - b.at);
   if (
     P.every((p) => p.at >= 0) &&
     // "Rye and oats sold out" is one thing said of both. "Rye and oats sold alike" sets one against the other.
