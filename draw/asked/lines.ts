@@ -5,6 +5,7 @@ import { dateTicks, decades, decadeTicks, nice, ownEnds, scale, ticks, type Scal
 import type { Graph, Line, Scene } from "../scene";
 import { dateShow, unit as withUnit } from "../text";
 import type { Mark } from "../../forms/types";
+import { cutSaid, footNames, logSaid } from "./foot";
 import { along, darkRows, faint, isLog, limitOf, marksOf, names, noteAt, noted, place, plain, pooled, said, stepValues, type One } from "./marks";
 
 /**
@@ -102,7 +103,14 @@ export function lines(s: Scene, g: Graph): Mark[] {
     y = scale(side.lo, side.hi, foot, top, isLog(g) && side.lo > 0),
     { x, ticks: T } = footScale(g, left + (s.words ? 12 : 4), right - 6, s.phone);
   leftAxis(s, y, side.ticks, left, right, title, 0, { grid: true });
-  s.h = s.words ? footAxis(s, x, T, foot, left, right, g.name("at"), {}) : (s.tall ?? foot + 8);
+  const told = (g.r.set?.darkAt as string[] | undefined) ?? [];
+  s.h = !s.words
+    ? (s.tall ?? foot + 8)
+    : g.col("at")?.levels
+      ? footNames(s, x, T, foot, left, right, g.name("at"), told)
+      : footAxis(s, x, T, foot, left, right, g.name("at"), {});
+  logSaid(s, g);
+  if (!isLog(g)) cutSaid(s, g, side, side.ticks, "The upright scale");
 
   /* The limit first, so that the lines lie over it. */
   const lim = limitOf(g);
@@ -177,8 +185,7 @@ export function lines(s: Scene, g: Graph): Mark[] {
       if (s.words && !put(`${list[t.r]}, ${said(g, p.m)}`, 110) && !put(list[t.r]!, 70)) s.asides.push(`${list[t.r]}: ${said(g, p.m)} at most.`);
     }
   /* And the places along the bottom that the finding is about: October's peak and December's low. */
-  const told = (g.r.set?.darkAt as string[] | undefined) ?? [],
-    // A title about a peak has its number at the top of each dark line.
+  const // A title about a peak has its number at the top of each dark line.
     tops = /\bpeak(?:s|ed|ing)?\b/i.test(titleOf(g)) ? dark.map((k) => pts.filter((p) => p.m.row === k).sort((a, b) => a.y - b.y)[0]) : [];
   for (const p of level ? [] : pts)
     if (dark.includes(p.m.row) && (told.includes(place(g, p.m.at)) || tops.includes(p)) && last[p.m.row]?.at !== p.m.at) {
@@ -233,14 +240,14 @@ export function limitName(s: Scene, g: Graph, o: { x: Scale; y: Scale; left: num
 export function limitSaid(g: Graph): string {
   const l = limitOf(g)!;
   // A day has no number to print beside its name.
-  if (l.on === "across" && g.col("at")?.type === "date") return l.name.trim();
+  if (l.on === "across" && (g.col("at")?.type === "date" || (l.low === l.high && stepValues(g).includes(l.low)))) return l.name.trim();
   const dp = Math.max(...[l.low, l.high].map((v) => (String(v).split(".")[1] ?? "").length)),
     num = (v: number, bare = false) => {
       const u = l.on === "values" ? String(g.r.set?.unit ?? "") : "";
       return withUnit(plain(v, dp), bare && !/^[£$€]/.test(u) ? undefined : u || undefined);
     },
     name = l.name.trim();
-  if (new RegExp(`(?<![\\d.])${String(l.high).replace(".", "\\.")}(?![\\d.])`).test(name)) return name;
+  if (new RegExp(`(?<![\\d.])${String(l.high).replace(".", "\\.")}(?![\\d.])`).test(name.replace(/(?<=\d),(?=\d{3})/g, ""))) return name;
   const amount = l.low === l.high ? num(l.high) : `${num(l.low, true)} to ${num(l.high)}`;
   return name ? `${name}, ${amount}` : amount;
 }

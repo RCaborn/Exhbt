@@ -31,7 +31,7 @@ export const names = (g: Graph): string[] => g.col("name")?.levels ?? [];
 /** The names across: the steps of a line where they are no numbers, the two sides, the parts of a whole. */
 export const steps = (g: Graph): string[] => g.col("at")?.levels ?? [];
 export const unitOf = (g: Graph): string | undefined => setting<string>(g, "unit", "") || undefined;
-export const isLog = (g: Graph, both = false): boolean => (both ? /^log both$/ : /^log/).test(setting(g, "log", ""));
+export const isLog = (g: Graph, both = false): boolean => (both ? /^(?:log both|along)$/ : /^log/).test(setting(g, "log", ""));
 /** The rows of the picture that are dark, by their place in `names(g)`. */
 export const darkRows = (g: Graph): number[] => (g.r.strongs ?? []).map((n) => names(g).indexOf(n)).filter((k) => k >= 0);
 /** The names across that are dark: the one of two sides the title is about, or the parts of a whole. */
@@ -67,14 +67,18 @@ export const along = (g: Graph, all: readonly One[], row: number): One[] =>
 
 /** A number as the picture prints it, with the figures the write-up uses: "160 J", "0.72", "1.2e−3". */
 export function show(g: Graph, v: number, bare = false): string {
-  return withUnit(plain(v, setting(g, "dp", 0), isLog(g)), bare ? undefined : unitOf(g));
+  // Of a middle worked out in the thousands nobody reads the tenths.
+  const dp = pooled(g) && Math.abs(v) >= 1000 ? 0 : setting(g, "dp", 0);
+  return withUnit(plain(v, dp, isLog(g)), bare ? undefined : unitOf(g));
 }
 /** One mark's number: as the source wrote it where it was copied ("57" beside "57.3"), and by `show` where code worked it out. */
 export function said(g: Graph, m: One, bare = false): string {
   if (g.col("v")?.type === "date" && m.v !== null) return date(m.v, dateShow(g.val("v")));
   const own = pooled(g) ? "" : (g.col("v")?.say?.[m.from[0]!] ?? "");
   // Eleven noughts after the point are no number a reader can take in.
-  return own && !(isLog(g) && own.length > 7) ? withUnit(own, bare ? undefined : unitOf(g)) : m.v === null ? "" : show(g, m.v, bare);
+  // Money has two figures after the point or none: "£405.80".
+  const money = /^[£$€]$/.test(unitOf(g) ?? "") && /\.\d$/.test(own) ? `${own}0` : own;
+  return own && !(isLog(g) && own.length > 7) ? withUnit(money, bare ? undefined : unitOf(g)) : m.v === null ? "" : show(g, m.v, bare);
 }
 /** Far apart numbers are written with two figures each, and the very small as a calculator writes them. */
 export function plain(v: number, dp: number, wide = false): string {
@@ -96,7 +100,9 @@ export function place(g: Graph, at: number | null): string {
   if (c.type === "date") return date(at, dateShow(c.v ?? []));
   const own = setting<string[]>(g, "stepsSaid", []),
     k = own.length ? stepValues(g).indexOf(at) : -1;
-  return own[k] ?? number(at, c.dp ?? 0);
+  if (own[k] !== undefined) return own[k]!;
+  // A year is never written "1,580".
+  return Number.isInteger(at) && at >= 1000 && at < 2200 && /\byears?\b/i.test(g.name("at")) ? String(at) : number(at, c.dp ?? 0);
 }
 /** Every place along the bottom, from the first to the last. */
 export const stepValues = (g: Graph): number[] => [...new Set(g.val("at").filter((v): v is number => v !== null))].sort((a, b) => a - b);
@@ -116,6 +122,17 @@ export function noted(g: Graph, all: readonly One[]): { m: One; reading?: number
     at = setting<number | null>(g, "noteAt", null),
     reading = setting(g, "noteReading", -1),
     m = reading >= 0 ? all.find((q) => q.from.includes(reading)) : all.find((q) => q.row === row && (at === null || q.at === at));
+  // A note on a blank ("still going on") stands at the number its row does have.
+  if (m && m.v === null) {
+    const beside = all.filter((q) => q.row === m.row && q.v !== null);
+    if (["pairs", "sides"].includes(shapeOf(g))) return beside.length ? { m: beside.at(-1)! } : null;
+    // On a line it stands in the gap, half way between the readings on each side of it.
+    const [a, b] = [
+      beside.filter((q) => q.at! < m.at!).sort((p, q) => q.at! - p.at!)[0],
+      beside.filter((q) => q.at! > m.at!).sort((p, q) => p.at! - q.at!)[0],
+    ];
+    return shapeOf(g) === "lines" && m.at !== null && a && b ? { m: { ...m, v: (a.v! + b.v!) / 2 } } : null;
+  }
   if (!m || m.v === null) return null;
   return reading < 0 ? { m } : g.val("v")[reading] === null ? null : { m, reading };
 }

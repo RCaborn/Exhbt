@@ -24,6 +24,7 @@ import {
   unitOf,
   type One,
 } from "./marks";
+import { cutSaid } from "./foot";
 import { hatch, limitSaid } from "./lines";
 
 /**
@@ -31,7 +32,8 @@ import { hatch, limitSaid } from "./lines";
  * on a phone, and every number is printed at its mark.
  */
 type Row = { id: number; name: string; is: One[]; dark: boolean };
-type Placed = Row & { y: number };
+/** `band` is the height the row has to itself: its name, its marks and the room for its note. */
+type Placed = Row & { y: number; band: [number, number] };
 const DASHES = 100;
 
 /** The rows from the top: in their own order where it means something, and otherwise by size. */
@@ -55,6 +57,9 @@ function rowsOf(g: Graph, all: readonly One[]): Row[] {
             : shape === "whole" && !parts
               ? 0
               : (r.is[0]!.v ?? 0);
+  // What was there before stands first.
+  if (!parts && rows.length === 2 && rows.filter((r) => /^before\b/i.test(r.name)).length === 1)
+    return rows.sort((a) => (/^before\b/i.test(a.name) ? -1 : 1));
   return (g.r.set?.inOrder || g.col("v")?.type === "date") && !parts ? rows : rows.sort((a, b) => size(b) - size(a) || a.id - b.id);
 }
 
@@ -97,8 +102,9 @@ function listed(
     const h = room || (over ? size[i]!.h + 4 + o.high : Math.max(size[i]!.h + 8, o.high)),
       mid = over && !room ? y + size[i]!.h + 4 + (o.up ?? o.high / 2) : y + (room ? h / 2 : (o.up ?? h / 2));
     if (named) s.write(r.dark ? "finding" : "groups", text[i]!, 0, over ? y : mid - size[i]!.h / 2, "start");
+    const from = y;
     y += h + (over && !room ? 8 : 0) + (!room && r.id === o.gap?.id && (o.axis || i < rows.length - 1) ? o.gap.h : 0);
-    return { ...r, y: mid };
+    return { ...r, y: mid, band: [from, y] };
   });
   return { rows: put, left, right: s.w - o.tail, top: o.head, foot: y, high: o.high };
 }
@@ -193,15 +199,11 @@ const limitHigh = (s: Scene, g: Graph): number =>
   s.words && limitOf(g) ? fitRows(s, limitSaid(g), Math.min(260, s.w * 0.7), "r", 2).length * s.tag * 1.24 + 10 : 0;
 
 /** The room the note takes under its row, where the row below would be in its way. */
-function noteGap(s: Scene, g: Graph, rows: readonly Row[], reach: number): { id: number; h: number } | null {
+function noteGap(s: Scene, g: Graph, rows: readonly Row[]): { id: number; h: number } | null {
   const n = s.words && !s.tall ? noted(g, marksOf(g)) : null,
     i = n ? rows.findIndex((r) => r.is.some((m) => m.k === n.m.k)) : -1;
   if (i < 0 || !n) return null;
-  const words = fitRows(s, g.words(g.r.note), s.phone ? 150 : 210, "r", 4),
-    w = s.size(words.map((text) => ({ text }))).w,
-    v = (r: Row) => r.is[0]!.v ?? 0;
-  // The rows under a long one may be short enough to leave its end clear.
-  if (reach && rows.slice(i + 1, i + 3).every((r) => ((v(rows[i]!) - v(r)) / reach) * (s.w - 220) > w)) return null;
+  const words = fitRows(s, g.words(g.r.note), s.phone ? 150 : 210, "r", 4);
   return { id: rows[i]!.id, h: words.length * s.tag * 1.24 + 4 };
 }
 /** Numbers over their marks, in one line of them: each over its own, moved only as far as its neighbours need. */
@@ -223,15 +225,18 @@ function overMarks(s: Scene, list: { x: number; line: Line; dark: boolean }[], y
 /** The words about one mark, beside it, or nowhere. */
 function noteBy(s: Scene, g: Graph, all: readonly One[], at: (m: One, reading?: number) => { x: number; y: number } | null, p: Plot): void {
   const n = noted(g, all),
-    to = n && at(n.m, n.reading);
+    to = n && at(n.m, n.reading),
+    own = n && p.rows.find((r) => r.is.some((m) => m.k === n.m.k)),
+    // Its own row's height and no more: beside the next row it would be read as that one's. The last row has the room under it.
+    [from, end] = own?.band ?? [p.top - 4, p.foot],
+    last = !own || own === p.rows.at(-1);
   if (n && to && s.words)
-    // No further off than the next row, so that its line never runs through somebody else's.
     noteAt(
       s,
       g,
       { ...to, r: 6 },
-      { x: p.left, y: p.top - 4, w: s.w - p.left - 4, h: p.foot - p.top + 46 },
-      Math.max(16, (p.foot - p.top) / p.rows.length - 14),
+      { x: p.left, y: from, w: s.w - p.left - 4, h: end - from + (last ? 46 : -2) },
+      Math.max(16, end - to.y),
       s.phone ? 150 : 210,
     );
 }
@@ -259,7 +264,7 @@ export function dots(s: Scene, g: Graph): Mark[] {
       tail: readings.length ? 10 : tail,
       head: top + lim,
       ...(readings.length && s.words ? { high: s.phone ? 42 : 54, up: s.phone ? 28 : 36 } : { high: s.phone ? 24 : 34 }),
-      gap: noteGap(s, g, rows, readings.length || !e.zero ? 0 : e.hi - Math.min(e.lo, 0)),
+      gap: noteGap(s, g, rows),
       axis: !e.zero,
     }),
     x = scale(e.lo, e.hi, p.left + 4, p.right - 4),
@@ -290,6 +295,7 @@ export function dots(s: Scene, g: Graph): Mark[] {
   }
   s.h = s.tall ?? p.foot + 6;
   if (!e.zero && s.words) s.h = footAxis(s, x, ticks(e.lo, e.hi, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
+  if (!e.zero) cutSaid(s, g, e, ticks(e.lo, e.hi, s.phone ? 4 : 6));
   if (whole) together(s, g, p, x);
   limitDown(s, g, x, p, top - 2);
   noteBy(
@@ -358,7 +364,7 @@ export function pairs(s: Scene, g: Graph): Mark[] {
       tail: many ? 10 : each + 4,
       head: top + lim,
       ...(many ? { high: s.phone ? 13 : 15 } : above ? { high: s.phone ? 42 : 54, up: s.phone ? 28 : 36 } : { high: s.phone ? 24 : 36 }),
-      gap: many ? null : noteGap(s, g, rows, 0),
+      gap: many ? null : noteGap(s, g, rows),
       axis: !e.zero,
     }),
     x = scale(e.lo, e.hi, p.left + (many ? 6 : each), p.right - 4),
@@ -404,6 +410,7 @@ export function pairs(s: Scene, g: Graph): Mark[] {
   }
   s.h = s.tall ?? p.foot + 6;
   if (s.words && (many || !e.zero)) s.h = footAxis(s, x, marksAlong(g, e, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
+  if (!e.zero) cutSaid(s, g, e, marksAlong(g, e, s.phone ? 4 : 6));
   limitDown(s, g, x, p, top - 2);
   noteBy(
     s,
@@ -438,7 +445,7 @@ export function shares(s: Scene, g: Graph): Mark[] {
       ];
     },
     tail = s.words ? Math.max(...rows.map((r) => s.size(lines(r)).w)) + 14 : 6,
-    p = listed(s, g, rows, { tail, head: top + lim, high: s.phone ? 44 : 54, gap: noteGap(s, g, rows, 0) }),
+    p = listed(s, g, rows, { tail, head: top + lim, high: s.phone ? 44 : 54, gap: noteGap(s, g, rows) }),
     x = scale(0, 100, p.left + 2, p.right - 2),
     out: Mark[] = [];
   for (const r of p.rows) {
@@ -512,7 +519,7 @@ export function wholes(s: Scene, g: Graph): Mark[] {
     tone = (k: number, row: number): Shade =>
       dark.includes(k) || (!dark.length && darkRows(g).includes(row)) ? "strong" : light.indexOf(k) % 2 ? "quiet" : "soft",
     top = measureNamed(s, g),
-    p = listed(s, g, rows, { tail: 4, head: top, high: s.phone ? 84 : 92, up: s.phone ? 52 : 58, gap: noteGap(s, g, rows, 0) }),
+    p = listed(s, g, rows, { tail: 4, head: top, high: s.phone ? 84 : 92, up: s.phone ? 52 : 58, gap: noteGap(s, g, rows) }),
     out: Mark[] = [];
   for (const r of p.rows) {
     const half = s.tall ? ((p.foot - p.top) / p.rows.length) * 0.32 : s.phone ? 11 : 14;
@@ -579,7 +586,7 @@ function columns(s: Scene, g: Graph): Mark[] {
       tail: 0,
       head: top + head + 12,
       ...(above ? { high: s.phone ? 40 : 46, up: s.phone ? 28 : 32 } : { high: s.phone ? 26 : 34 }),
-      gap: noteGap(s, g, rows, 0),
+      gap: noteGap(s, g, rows),
     }),
     most = Math.max(...all.flatMap((m) => (m.v === null ? [] : [share1(m)]))),
     at = (c: number) => left + c * (wide1 + gap),

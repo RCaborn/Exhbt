@@ -2,6 +2,8 @@ import { fine, fitRows, near } from "../../forms/kit";
 import type { Mark } from "../../forms/types";
 import { fitLine } from "../../num";
 import { r1 } from "../marks";
+import { cutSaid, logSaid } from "./foot";
+import { under as below } from "../../forms/kit";
 import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
 import { decades, decadeTicks, scale, type Tick } from "../scale";
 import type { Graph, Line, Scene, Shade } from "../scene";
@@ -60,10 +62,15 @@ export function cloud(s: Scene, g: Graph): Mark[] {
       : under,
     foot = top + (s.tall ? s.tall - top - (s.words ? 40 : 8) : s.phone ? 270 : 360),
     x = scale(ex.lo, ex.hi, left + 10, right - 8, isLog(g, true) && ex.lo > 0),
-    y = scale(ey.lo, ey.hi, foot - 6, top, isLog(g) && ey.lo > 0),
+    // Less is more on some scales: a star's magnitude, a finishing place. The better end is at the top there, as the trade draws it.
+    y = g.r.flip ? scale(ey.lo, ey.hi, top, foot - 6, isLog(g) && ey.lo > 0) : scale(ey.lo, ey.hi, foot - 6, top, isLog(g) && ey.lo > 0),
     box = { x: left + 2, y: top - 4, w: right - left, h: foot - top + 2 };
   leftAxis(s, y, ey.ticks, left, right, title, 0, { grid: true });
   s.h = s.words ? footAxis(s, x, ex.ticks, foot, left, right, g.name("at"), {}) : (s.tall ?? foot + 8);
+  logSaid(s, g);
+  if (g.r.flip && s.words && !s.tall) below(s, "The upright scale runs downwards: the smallest number is at the top.");
+  else if (!isLog(g)) cutSaid(s, g, ey, ey.ticks, "The upright scale");
+  if (!isLog(g, true) && g.col("at")?.type !== "date") cutSaid(s, g, ex, ex.ticks, "The scale along the bottom", undefined);
   if (ey.lo < 0 && ey.hi > 0) s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis");
   if (ex.lo < 0 && ex.hi > 0) s.line("ground", `M${r1(x(0))} ${r1(top)}V${r1(foot)}`, "gx-axis");
   if (lim) {

@@ -30,7 +30,7 @@ import type { Form, Mark, Scene, Vouched } from "./types";
  * A graph drawn as Haiku asked for it (asked.ts). It never offers itself to a file: the plan names the kind, the rows and the measure, and this draws those or
  * nothing. Its numbers are worked out from its rows each time, in draw/asked/marks.ts.
  */
-const one = (g: Graph): string => g.name("row") || (shapeOf(g) === "lines" ? "line" : "row");
+const one = (g: Graph): string => g.name("row") || (shapeOf(g) === "lines" ? "line" : shapeOf(g) === "cloud" ? "dot" : "row");
 const whole1 = (g: Graph): boolean => shapeOf(g) === "whole" && names(g).length === 1;
 /** The units a person turns a long number into. */
 const LARGER = ["s", "min", "h", "cm", "m", "km", "kg"];
@@ -190,6 +190,8 @@ export const asked: Form = {
     const shape = shapeOf(g),
       n = one(g);
     if (pooled(g)) return `${shape === "lines" ? "Lines" : "Large marks"} are ${how(g)}s, ${short ? "dots" : "faint dots the"} single readings`;
+    // A mark that nobody has a word for goes without one.
+    if (!g.name("row") && !["shares", "whole"].includes(shape)) return "";
     if (shape === "lines") return names(g).length < 2 || set<string>(g, "each", "") === "dot" ? `Each dot is one ${n}` : `Each line is one ${n}`;
     if (shape === "pairs") return `Each line is one ${n}`;
     if (shape === "sides") return `Each row is one ${n}`;
@@ -197,7 +199,7 @@ export const asked: Form = {
       return marksOf(g).every((m) => !set(g, "pct", false) && !!m.of && m.of <= 100)
         ? "Thin lines are everything counted, coloured ones the share"
         : "Each thin line is 1%";
-    if (shape === "whole") return whole1(g) ? "Each row is one part of the whole" : `The parts of each ${n} add up to 100%`;
+    if (shape === "whole") return whole1(g) ? "Each row is one part of the whole" : `The parts of each ${g.name("row") || "row"} add up to 100%`;
     return `Each dot is one ${n}`;
   },
   speak(g) {

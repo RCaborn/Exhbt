@@ -13,7 +13,9 @@ function lessOf(r: Recipe, t: string): string {
   return m &&
     m[1]!.split(" ").length > 2 &&
     m[2]!.split(" ").length > 1 &&
-    !/\b(?:higher|lower|more|less|better|worse|averages?|means?|medians?|per|out of|in|adjusted|log|not)\b|[%\u00b0/]/i.test(m[2]!)
+    !/\b(?:higher|lower|more|less|better|worse|averages?|means?|medians?|per|out of|in|thousands?|millions?|billions?|hundreds?|tens|number|share|adjusted|log|not)\b|[%\u00b0/]/i.test(
+      m[2]!,
+    )
     ? m[1]!
     : t;
 }

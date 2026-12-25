@@ -7,7 +7,9 @@ import { marksOf, share, type Shape } from "./draw/asked/marks";
 import { stepsOf } from "./draw/order";
 import { median } from "./draw/scale";
 import { number } from "./draw/text";
-import { akin, asked as form } from "./forms/asked";
+import { limitSide, multiplying, noLine, runsDown, twoNames, unsaid } from "./asked-axes";
+import { markOf } from "./asked-one";
+import { asked as form } from "./forms/asked";
 import { read } from "./forms";
 import { callings, low, Ties } from "./forms/kit";
 import type { Vouched } from "./forms/types";
@@ -26,6 +28,8 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
   const p = {
     ...p0,
     across: p0.across.map((a) => a.replace(/\s*\((?:%|[^\d\s()]{1,3})\)$/, "")),
+    measure: unsaid(p0.measure),
+    acrossName: unsaid(p0.acrossName),
     title: squash(p0.title).replace(/(?<!\.)\.$/, ""),
   };
   if (p.kind === "none") return { cant: "The plan says that no number proves the finding." };
@@ -38,6 +42,9 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
   const few = tooFew(p.kind, n);
   if (few) return { cant: few };
   // "Heart rate, bpm" and "Power, W" can't stand on one scale.
+  const own = p.kind === "whole" || p.kind === "shares" ? [] : ownUnits(n.names);
+  if (own.length > 1)
+    return { cant: `The rows are in different units (${listed(own)}), and one scale can't hold them. Draw the one that proves the finding.` };
   const units = (l: readonly string[]) => (l.length > 1 && l.every((q) => measured(q).unit) ? [...new Set(l.map((q) => measured(q).unit!))] : []),
     mixed = p.kind === "cloud" || p.kind === "dates" ? [] : [units(n.names), units(n.at?.steps ?? [])].find((u) => u.length > 1);
   if (mixed?.length)
@@ -46,8 +53,28 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
   if (less >= 0) return { cant: `A part of a whole can't be less than nought, and ${n.at?.steps?.[n.at.v[less]!] ?? "one"} is. Ask for "dots".` };
   const lim = limitIn(p, n, text, paper);
   if (lim && isCant(lim)) return lim;
+  const nowhere =
+    p.kind === "lines" && n.at && !n.at.steps
+      ? n.names.filter((_, r) => {
+          const own = [...n.row.keys()].filter((i) => n.row[i] === r && n.at!.v[i] !== null);
+          return noLine(
+            own.map((i) => n.at!.v[i]!),
+            own.map((i) => n.v[i] ?? null),
+            /^log/.test(p.scale),
+          );
+        })
+      : [];
+  if (nowhere.length)
+    return {
+      cant: `The line for ${nowhere[0]} jumps up and down hundreds of times, so it would be a solid block. Ask for "cloud", with a dot for each.`,
+    };
 
-  const unit = n.days ? undefined : (n.unit ?? shortUnit(p, n.column)),
+  const upright =
+      p.kind === "cloud"
+        ? (p.across[1] ?? twoNames(p.measure, n.called?.at && n.called.v ? { up: n.called.v, along: n.called.at } : undefined)?.up)
+        : undefined,
+    // Of a cloud's two measures the upright one's unit is the numbers' own.
+    unit = n.days ? undefined : (n.unit ?? shortUnit(upright ? { ...p, measure: upright, rows: [] } : p, n.column)),
     shares = p.kind === "shares",
     dp = (shares && !n.pct) || n.days ? 0 : figuresOf(n, text, unit),
     data = dataOf(n),
@@ -55,7 +82,7 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
     sides = n.at?.steps ?? [],
     darkAt = [...new Set(p.strong.map((s) => meant(sides, s)).filter((k) => k >= 0))],
     // Two lines that the finding tells apart by nothing are still two: the later one is dark.
-    dark = p.kind === "lines" && n.names.length === 2 && !strong.length ? [1] : first(n.names, strong, p.title),
+    dark = p.kind === "lines" && n.names.length === 2 && !strong.length ? [1] : first(n.names, strong, p.title, middleOf(n)),
     // Along a scale the places the finding names are numbers, days or months: "October".
     spots =
       n.at && !n.at.steps && p.kind === "lines" ? (n.at.said ?? [...new Set(n.at.v)].filter((v) => v !== null).map((v) => number(v, n.at!.dp))) : [],
@@ -71,8 +98,8 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
           ? []
           : p.kind === "pairs" && darkAt.length === sides.length
             ? [sides.length - 1]
-            : p.kind === "sides" && !darkAt.length
-              ? titled(sides, p.title)
+            : ["sides", "pairs"].includes(p.kind) && !darkAt.length
+              ? found(sides, titled(sides, p.title))
               : first(sides, darkAt, p.title);
   const set: NonNullable<Recipe["set"]> = {
     shape: p.kind as Shape,
@@ -92,14 +119,20 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
 
   const cloud = p.kind === "cloud",
     // "Sprint time (s) against jump height (cm)" names the two scales, the upright one first.
-    [up, along2] = cloud ? p.measure.split(/\s+(?:against|versus|vs\.?)\s+/i) : [],
+    two = cloud ? twoNames(p.measure, n.called?.at && n.called.v ? { up: n.called.v, along: n.called.at } : undefined) : null,
     names = {
-      v: capital(cloud ? p.across[1] || (along2 && up) || n.called?.v || p.measure : p.measure),
-      at: capital(p.acrossName || (cloud ? p.across[0] || along2?.replace(/,\s*(?:one|each)\b.*$/i, "") || n.called?.at : n.called?.at) || ""),
-      row: squash(p.oneIs).replace(/^(?:one|an?|each|every)\s+(?=\S)/i, ""),
-    };
+      v: capital(cloud ? p.across[1] || two?.up || n.called?.v || p.measure : p.measure),
+      at: capital(p.acrossName || (cloud ? p.across[0] || two?.along || n.called?.at : n.called?.at) || ""),
+      row: "",
+    },
+    mark = markOf(p, n, names.at, paper);
+  names.row = mark.row;
   set.measure = names.v;
-  if (p.kind === "lines") Object.assign(set, eachIs(p, n, names, paper));
+  if (mark.each) set.each = mark.each;
+  if (cloud && lim) set.limitOn = limitSide(p.limit.name, p.measure, names.v, names.at) ?? lim.on;
+  // Octaves and dilutions stand an even step apart, as the names of steps do, and the scale says so.
+  if (p.kind === "lines" && !p.scale && n.at && !n.at.steps && !n.days && multiplying(n.at.v.filter((v): v is number => v !== null)))
+    set.log = "along";
   const base: Recipe = {
     v: 1,
     form: "asked",
@@ -108,6 +141,7 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
     y: ["v"],
     by: "name",
     names,
+    ...(cloud && runsDown(names.v, text) ? { flip: true } : {}),
     title: "",
     minis: [],
     facts: [],
@@ -153,28 +187,6 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
   if (!good.success) return { cant: `The plan doesn't fit a graph: ${good.error.issues[0]?.path.join(".")}, ${good.error.issues[0]?.message}.` };
   const g: Checked = { recipe, data };
   return { g, differs: copied ? [] : differing(p, g, unit) };
-}
-
-/** What the plan calls one may be the line or the dot on it: a "station" is the dot where the lines are the species found at each. */
-function eachIs(p: AskedPlan, n: Numbers, names: { at: string; row: string }, paper: Paper): { each?: string } {
-  const one = names.row;
-  // "Company A" and "Company B" are the companies.
-  if ((p.file.by && akin(one, p.file.by)) || (n.names.length > 1 && n.names.every((q) => akin(one, q)))) return {};
-  if (n.names.length < 2 || akin(one, names.at) || /\b(?:mean|average|median|total|reading|error)\b/i.test(one)) return { each: "dot" };
-  // "Patient", where patients are what is counted, is neither the line nor the dot.
-  const place = names.at.split(/[,(]/)[0]!.trim();
-  if (akin(one, p.measure) && place && place.split(" ").length < 4) {
-    names.row = low(place);
-    return { each: "dot" };
-  }
-  const heads = paper.grids.flatMap((g) =>
-    g.cells
-      .slice(0, 4)
-      .flatMap((top, i) =>
-        top.flatMap((h, c) => (h.split(" ").length < 4 && akin(one, h) ? [g.cells.slice(i + 1).map((r) => bare(r[c] ?? ""))] : [])),
-      ),
-  );
-  return heads.length && !heads.some((c) => n.names.some((q) => c.includes(bare(q)))) ? { each: "dot" } : {};
 }
 
 /** The picture's numbers that words may be tied to. "Below 1" beside a value of 1.12 is the 1 the write-up speaks of, and not that value rounded. */
@@ -244,6 +256,11 @@ function shortUnit(p: AskedPlan, column?: string): string | undefined {
     u = m.unit ? afterNumber(m) : (inside ?? (column && new RegExp(`(?<!\\w)${esc(column)}(?!\\w)`).test(measure) ? column : undefined));
   return u && (/^[%£$€°]/.test(u) || (u.length <= 5 && !/^(?:times|out|per|n|no|mean|number|count|score)$/i.test(u))) ? u : undefined;
 }
+/** "Profit (£)" beside "Lamps sold (units)": the ends of the names, where every one has its own in brackets and one of them at least is a unit. */
+function ownUnits(names: readonly string[]): string[] {
+  const ends = names.map((n) => /\(([^()\d]{1,14})\)$/.exec(n)?.[1]?.trim() ?? "");
+  return ends.every(Boolean) && ends.some(isUnit) ? [...new Set(ends)] : [];
+}
 const inBrackets = (t: string): string[] => [...t.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]!.trim()).filter(isUnit);
 /** Names that are steps, ages or amounts, already going one way. */
 function runs(names: readonly string[]): boolean {
@@ -251,8 +268,11 @@ function runs(names: readonly string[]): boolean {
   return !!at && (at.every((v, i) => !i || v > at[i - 1]!) || at.every((v, i) => !i || v < at[i - 1]!));
 }
 /** Of the names the finding is about, those drawn dark: all of them where others stand beside them, and otherwise the one the title says first. */
-function first(names: readonly string[], strong: readonly number[], title: string): number[] {
+function first(names: readonly string[], strong: readonly number[], title: string, v: readonly (number | null)[] = []): number[] {
   if (strong.length < names.length || names.length < 2) return strong.slice(0, 2);
+  // Of a before and an after, the finding is what came of it.
+  const was = names.map((n) => /^(?:before|pre|baseline|start|old)\b/i.test(n));
+  if (names.length === 2 && was[0] !== was[1]) return [was[0] ? 1 : 0];
   const T = ` ${bare(title)} `,
     own = names.map((n) =>
       bare(n)
@@ -260,7 +280,30 @@ function first(names: readonly string[], strong: readonly number[], title: strin
         .filter((w) => names.filter((o) => ` ${bare(o)} `.includes(` ${w} `)).length === 1),
     ),
     at = own.map((w) => Math.min(...[...w, Infinity].map((q) => (typeof q === "string" && T.includes(` ${q}`) ? T.indexOf(` ${q}`) : Infinity))));
+  // The title names none of them in their own words. "Repaid a bit more" is about the highest, and "slowest" about the lowest where that is what it says.
+  if (at.every((k) => k === Infinity) && v.length === names.length && v.every((q) => q !== null)) {
+    const up = /\b(?:more|most|higher|highest|longer|longest|bigger|biggest|larger|largest|greater|greatest|above|heavier|taller)\b/i.test(title),
+      down = /\b(?:less|least|fewer|fewest|lower|lowest|shorter|shortest|smaller|smallest|below|lighter)\b/i.test(title);
+    if (up !== down) return [strong.reduce((a, k) => ((up ? v[k]! > v[a]! : v[k]! < v[a]!) ? k : a))];
+  }
   return [strong.reduce((a, k) => (at[k]! < at[a]! ? k : a))];
+}
+/** The one number of each name, in the order of the names, for a list that has one each. */
+function middleOf(n: Numbers): (number | null)[] {
+  return n.names.map((_, r) => {
+    const l = n.v.filter((v, i): v is number => v !== null && n.row[i] === r);
+    return l.length && (l.length === 1 || n.how) ? (n.how === "median" ? median(l) : l.reduce((a, b) => a + b, 0) / l.length) : null;
+  });
+}
+/** Of what was found and what it is held against, a label, a plan or a textbook's number, the first is the finding's. */
+function found(sides: readonly string[], said: number[]): number[] {
+  if (said.length) return said;
+  const held = sides.map((q) =>
+    /\b(?:label(?:led)?|target|planned|budget(?:ed)?|expected|predicted|theor(?:y|etical)|textbook|formula|published|reference|standard|forecast|claimed|accepted)\b/i.test(
+      q,
+    ),
+  );
+  return sides.length === 2 && held[0] !== held[1] ? [held[0] ? 1 : 0] : [];
 }
 
 /** The one side that the title speaks of, by its own words: "clay" of clay and sand. */
@@ -365,6 +408,14 @@ function alone(text: string, mine: readonly number[], v: Numbers["v"]): number |
   return far(a!) > 2 * far(b!) ? a : undefined;
 }
 
+/** Whether a day, counted from 1970, is the one that words without a year speak of: "10 November", and at "02:00" where they give an hour. */
+function dayFits(v: number, said: string): boolean {
+  const t = new Date(Math.round(v * 1440) * 60_000),
+    month = t.toLocaleString("en-GB", { month: "short", timeZone: "UTC" }).slice(0, 3),
+    day = new RegExp(`(?<!\\d|:)0?${t.getUTCDate()}(?:st|nd|rd|th)?(?: of)? ${month}|${month}[a-z]* 0?${t.getUTCDate()}(?!\\d|:)`, "i").test(said),
+    hour = /(?<!\d)(\d{1,2}):(\d{2})/.exec(said);
+  return day && (!hour || (Number(hour[1]) === t.getUTCHours() && Number(hour[2]) === t.getUTCMinutes()));
+}
 /** Which mark the note is on: its row, its place along the bottom, and, where the note is about one reading behind an average, that reading. With no such mark there is no note. */
 function noteAt(p: AskedPlan, n: Numbers): NonNullable<Recipe["set"]> {
   const { text, on, at } = p.note;
@@ -387,24 +438,42 @@ function noteAt(p: AskedPlan, n: Numbers): NonNullable<Recipe["set"]> {
     const step = steps ? meant(steps, at) : -1;
     if (step >= 0) place = step;
     else if (n.at.date) {
-      const day = parseDay(squash(at))?.d;
-      place = day !== undefined && n.at.v.includes(day) ? day : undefined;
+      const day = parseDay(squash(at))?.d,
+        // "02:00, 10 November" leaves the year to the picture, where only one day and hour can be meant.
+        days = [...new Set(n.at.v.filter((v): v is number => v !== null))],
+        told = days.filter((v) => dayFits(v, at));
+      place = day !== undefined && n.at.v.includes(day) ? day : told.length === 1 ? told[0] : undefined;
     } else if (!steps && said !== undefined && n.at.v.some((v, i) => v === said && n.row[i] === row)) place = said;
   }
   const mine = n.v.flatMap((v, i) => (v !== null && n.row[i] === row && (place === undefined || !n.at || n.at.v[i] === place) ? [i] : [])),
     // "97 J kept in the mean", or "600": a number of the note's own that is one of the readings behind this mark.
     told = [...written(text).map((w) => w.v), ...(said === undefined || said === place ? [] : [said])],
     reading = n.how ? (mine.find((i) => told.some((v) => Math.abs(v - n.v[i]!) < 1e-9)) ?? alone(text, mine, n.v)) : undefined,
-    mark = reading ?? (place === undefined && said !== undefined ? mine.find((i) => Math.abs(n.v[i]! - said) < 1e-9) : undefined);
+    // "Near 0.8" is the one reading that rounds to it, where there is only one.
+    nearly =
+      n.how && reading === undefined && /\b(?:near|about|around|roughly|almost)\b/i.test(text)
+        ? written(text).flatMap((w) => {
+            const l = mine.filter((i) => Math.abs(n.v[i]! - w.v) <= 0.5 * 10 ** -w.dp + 1e-9);
+            return l.length === 1 ? l : [];
+          })[0]
+        : undefined,
+    mark = reading ?? nearly ?? (place === undefined && said !== undefined ? mine.find((i) => Math.abs(n.v[i]! - said) < 1e-9) : undefined);
   // A line and a cloud have many marks for one name, and the note is about one of them.
   if (reading === undefined && mark === undefined && place === undefined && mine.length > 1 && ["lines", "cloud"].includes(p.kind)) return {};
-  if (!mine.length) return {};
+  // Its number is a blank ("still going on"): the row has another that the note can stand by.
+  const blank =
+    !mine.length &&
+    place !== undefined &&
+    ["pairs", "sides", "lines"].includes(p.kind) &&
+    n.at?.v.includes(place) &&
+    n.v.some((v, i) => v !== null && n.row[i] === row);
+  if (!mine.length && !blank) return {};
   const where = place ?? (mark === undefined ? undefined : (n.at?.v[mark] ?? undefined));
   return {
     noteText: squash(text),
     noteRow: n.names[row]!,
     ...(where === undefined ? {} : { noteAt: where }),
-    ...(reading === undefined ? {} : { noteReading: reading }),
+    ...((reading ?? nearly) === undefined ? {} : { noteReading: (reading ?? nearly)! }),
   };
 }
 

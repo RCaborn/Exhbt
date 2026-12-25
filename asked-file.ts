@@ -155,12 +155,11 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
       lost = want.find(isCant);
     if (lost) return lost;
     const yes = (e: Entry) => [Y[e.k]!.raw[e.i] ?? "", wordOf(Y[e.k]!, e.i)].some((w) => (want[e.k] as Set<string>).has(bare(w)));
-    return {
-      ...each,
-      v: cells.map((c) => c.is.filter(yes).length),
-      of: cells.map((c) => c.is.filter((e) => has(Y[e.k]!, e.i) || !!squash(Y[e.k]!.raw[e.i] ?? "")).length),
-      dp: 0,
-    };
+    const part = cells.map((c) => c.is.filter(yes).length),
+      of = cells.map((c) => c.is.filter((e) => has(Y[e.k]!, e.i) || !!squash(Y[e.k]!.raw[e.i] ?? "")).length);
+    // Only a picture of shares draws a part beside its whole. On a line or a list of dots the number is the share itself, out of a hundred.
+    if (p.kind !== "shares") return { ...each, v: part.map((v, i) => (of[i] ? (100 * v) / of[i]! : null)), dp: 1 };
+    return { ...each, v: part, of, dp: 0 };
   }
   if (how === "count") return { ...each, v: cells.map((c) => c.is.filter((e) => !Y.length || has(Y[e.k]!, e.i)).length), dp: 0 };
   const v = cells.map((c): number | null => {
@@ -315,8 +314,24 @@ function levelsOf(c: Col, rows: readonly number[], said: readonly string[]): { n
               .map((w) => (w === best[full] ? n : w))
               .join(" "),
           ),
-    at = new Map(raw.map((r, k) => [r, k]));
-  return { names: whole, of: (i) => at.get(squash(c.raw[i] ?? "")) ?? -1, inOrder };
+    at = new Map(raw.map((r, k) => [r, k])),
+    // "1", "2" and "3", or "Y" and "N", say nothing by themselves: the column's own heading, or its unit, goes with them.
+    bareCodes = /\p{L}{3}/u.test(head) && whole.every((n) => /^(?:\d{1,3}|\p{L}|yes|no)$/iu.test(n)),
+    Head = headed1[0]!.slice(0, headed1[0]!.length - raw[0]!.length).trim(),
+    clear = !bareCodes
+      ? whole
+      : whole.every((n) => /^(?:y|n|yes|no)$/i.test(n))
+        ? whole.map((n) => `${Head}: ${/^y/i.test(n) ? "yes" : "no"}`)
+        : c.unit
+          ? whole.map((n) => `${n} ${c.unit}`)
+          : whole.map((n) => `${Head} ${n}`);
+  // Among worded answers a bare number is one the codebook gives no word for, and as a rule it means that nobody answered.
+  const odd = clear.filter((n) => /^-?\d{1,4}$/.test(n));
+  if (odd.length && odd.length < clear.length && clear.every((n) => odd.includes(n) || /\p{L}{3}/u.test(n)))
+    return {
+      cant: `The column "${c.name}" holds ${listed(odd)} among its worded answers, and nothing says what ${odd.length > 1 ? "they stand" : "it stands"} for. If it means no answer, name it in leaveOut.`,
+    };
+  return { names: clear, of: (i) => at.get(squash(c.raw[i] ?? "")) ?? -1, inOrder };
 }
 type Places = { of: (i: number) => number | null; dp: number; date?: boolean; steps?: string[] };
 const stepsIn = (c: Col, rows: readonly number[], said: readonly string[]): Places | Cant => {

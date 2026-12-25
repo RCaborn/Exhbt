@@ -24,3 +24,7 @@ export { ASKED_RULES } from "./asked-rules";
 export { AskedSchema, type AskedPlan } from "./asked-plan";
 // `askedPaper` stands in asked-paper.ts: it needs the readers of files, and check.ts, which reads this file, has to do without them (test/doors.mts).
 export { askedOf } from "./asked-draw";
+
+/** The one second try. After the question and the first answer, this is said when its graph can't be drawn, or when nobody could see the finding in it. There is no third. */
+export const askedAgain = (cant: string): string =>
+  `That plan gave no graph, for this reason: ${cant.trim().replace(/(?<![.!?])$/, ".")}\n\nPlan it again so that this is put right. Answer with the whole object, every field of it, and change nothing that was right. If the finding can't be shown without it, answer with the kind "none".`;
