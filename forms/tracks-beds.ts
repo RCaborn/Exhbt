@@ -39,7 +39,7 @@ export function runsIn(B: readonly Bed[], way: 1 | -1 = 1): Bed[][] {
   end();
   return out;
 }
-export const finer = (title: string): boolean => /\b(?:fin(?:es|ed|ing)|finer)\b/i.test(title) && !/\bcoars/i.test(title);
+export const finer = (title: string): boolean => /\b(?:fin(?:es|ed|ing)|finer|fine up(?:wards?)?)\b/i.test(title) && !/\bcoars/i.test(title);
 
 /** The strokes of a log, laid inside one bed. */
 function texture(rock: string, x0: number, x1: number, y0: number, y1: number): string {
@@ -67,7 +67,8 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
   const t = titleOf(g),
     way = finer(t) ? -1 : 1,
     R = runsIn(B, way),
-    dark = new Set(R.flat().map((b) => b.i)),
+    // Where no run of beds is the finding, the whole edge is: how the grains go from the foot to the top.
+    dark = new Set((R.length ? R.flat() : B).map((b) => b.i)),
     z = tickSize(s),
     words = s.words && !tile,
     tall = tile ? (s.tall ?? s.w * 0.75) : 0,
@@ -95,7 +96,7 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
       s.write("ground", [{ text: q.text, size: z, tone: "muted", tick: true }], left - 9, y(q.v) - z * 0.62, "end");
     }
     for (let k = fine0; k <= most; k++) s.line("ground", `M${r1(left + step * (k - fine0 + 1))} ${r1(top)}V${r1(foot)}`, "gx-grid");
-    const last = { x: -9 };
+    const last = { x: -9, y: -9 };
     for (let k = fine0; k <= most; k++) {
       const text = s.phone ? (["clay", "silt", "v fine", "fine", "med", "coarse", "v coarse", "gravel", "pebbles", "cobbles"][k] ?? "") : GRAINS[k]!,
         px = left + step * (k - fine0 + 1),
@@ -104,7 +105,10 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
       if (px - w / 2 > last.x + 5) {
         s.write("ground", [{ text, size: z - 1, tone: "muted", tick: true }], px, foot + 8, "middle");
         last.x = px + w / 2;
-      } else s.write("ground", [{ text, size: z - 1, tone: "muted", tick: true }], px, foot + 8 + z * 1.15, "middle");
+      } else if (px - w / 2 > last.y + 5) {
+        s.write("ground", [{ text, size: z - 1, tone: "muted", tick: true }], px, foot + 8 + z * 1.15, "middle");
+        last.y = px + w / 2;
+      }
     }
     s.write("ground", [{ text: "Grain size", size: z, tone: "muted" }], s.w - EDGE, foot + 8, "end");
   }

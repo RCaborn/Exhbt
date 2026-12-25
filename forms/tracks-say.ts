@@ -232,7 +232,7 @@ export function stripFacts(g: Graph): Vouched[] {
     }
     for (const [w, v, words] of [["max", s.hi, "highest peak peaked most largest"], ["min", s.v.reduce((a: number, q, i) => (q === null || s.out.has(i) ? a : Math.min(a, q)), Infinity), "lowest least smallest fell to"]] as const) {
       const i = rowOf(s, v);
-      out.push({ key: `${w}:${s.key}`, value: v, dp: s.dp, ...unit, says: `${words} ${n} at ${whereOf(g, i)}` });
+      out.push({ key: `${w}:${s.key}`, value: v, dp: s.dp, ...unit, says: `${words} ${n}${c?.type === "number" ? "" : ` at ${whereOf(g, i)}`}` });
       if (c?.type === "number") out.push({ key: `${w}At:${s.key}`, value: X[i]!, dp: c.dp ?? 0, ...(c.unit ? { unit: c.unit } : {}), says: `where ${n} was ${words}` });
     }
     const at = s.v.flatMap((q, i) => (q === null || s.out.has(i) ? [] : [i]));

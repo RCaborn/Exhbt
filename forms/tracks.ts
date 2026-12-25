@@ -62,7 +62,7 @@ function rawOf(o: Offer, told: Told, m: Material): Raw | null {
     if (col.type !== "number") Object.assign(col, made(p, rows.map((r) => (has(c, r) ? c.num![r]! : null)), c.dp), { levels: undefined });
     if (h.unit) col.unit = h.unit;
     if (kind === "strips") {
-      for (const r of new Set([...falseOnes(c, t, m), ...left.filter((r) => t.left.some((l) => l.row === r && (!l.col || l.col === n)))])) if (has(c, r)) out.push(k, rows.indexOf(r));
+      for (const r of new Set([...falseOnes(c, t, m, h.name, others), ...left.filter((r) => t.left.some((l) => l.row === r && (!l.col || l.col === n)))])) if (has(c, r)) out.push(k, rows.indexOf(r));
       if (!places.length) for (const l of levelsOf(h.name, h.unit, [...c.num!].filter((v) => !Number.isNaN(v)), others, m)) lv.push({ on: k, v: l.v, name: l.name, side: l.side });
     }
     if (o.parts[`e${k}`]) names[`e${k}`] = `${names[p]}, lower`;
@@ -144,7 +144,7 @@ const facing = (g: Graph) => (as(g) === "core" ? coreOf(g) : as(g) === "kite" ? 
 /** What the picture shows that a title says the other way round, for the last look at a title too. */
 export function tracksAgainst(g: Graph, title: string): string | null {
   if (as(g) === "beds") {
-    const c = /\bcoars\w+|\bfin(?:es|ed|ing|er)\b/i.exec(title);
+    const c = /\bcoars\w+|\bfin(?:es|ed|ing|er)\b|\bfine up/i.exec(title);
     if (!c || /\b(?:not|no|never|hardly)\b/i.test(title) || !/\bup(?:wards?)?\b/i.test(title)) return null;
     const B = bedsIn(g),
       n = runsIn(B, finer(title) ? -1 : 1).length;

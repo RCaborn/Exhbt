@@ -2,7 +2,7 @@ import { bodeIn } from "./tracks-bode";
 import { cellNumber } from "../num";
 import type { Col, Table } from "../table";
 import { heading } from "./curve/worked";
-import { strays, saysOf } from "./curve/shared";
+import { FALSE, strays } from "./curve/shared";
 import { cap, has, kept, low, numbers, squash } from "./kit";
 import type { Material, Offer } from "./types";
 
@@ -227,12 +227,12 @@ export function levelsOf(name: string, unit: string | undefined, V: readonly num
     };
   for (const s of lines) {
     const about = spokenAt(name, others, s) >= 0;
-    for (const q of s.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)\s?([^\s\d.,;()]{1,8})?(?: or (more|above|over|higher|greater|less|below|under|lower))(?:(?:, or [^,;.]{3,30},)? for (?:an? )?([a-z]+(?: [a-z]+)?))?/g))
+    for (const q of s.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)\s?([^\s\d.,;()]{1,8})?(?: or (more|above|over|higher|greater|less|below|under|lower))(?:(?:, or [^,;.]{3,30},)? (?:(?:calls?|asks?) for|for|needs|means|triggers) (?:an? |the )?([a-z]+(?: (?!(?:and|or|in|on|at|by|to|of|is|was)\b)[a-z]+)?))?/g))
       if (about && (!q[2] || q[2] === unit) && !(q[4] === undefined && / in any /.test(s.slice(q.index, q.index + 40)))) put(Number(q[1]), q[4] ?? "limit", /less|below|under|lower/.test(q[3]!) ? -1 : 1);
     const w = LIMIT.exec(s);
     if (w && unit)
       for (const q of s.matchAll(new RegExp(`(?<![\\d.])(\\d+(?:\\.\\d+)?) ?${esc(unit)}(?![A-Za-z/])`, "g")))
-        if (Math.abs(q.index - w.index) < 60 && !/\bby (?:about |only |just )?$/.test(s.slice(0, q.index))) put(Number(q[1]), w[1]!.toLowerCase(), /\b(?:minimum|at least|lowest)\b/i.test(s) ? -1 : 1);
+        if (Math.abs(q.index - w.index) < 60 && !/\bby (?:about |only |just )?$/.test(s.slice(0, q.index))) put(Number(q[1]), w[1]!.toLowerCase().replace(/ allowed$/, ""), /\b(?:minimum|at least|lowest)\b/i.test(s) ? -1 : 1);
   }
   // A level that no reading comes near a write-up's word for is its own sentence's business, and one that is only the highest reading again is no level.
   return out.filter((l) => l.v !== hi).sort((a, b) => a.v - b.v);
@@ -301,13 +301,16 @@ export function togetherIn(C: readonly Col[], L: Line, t: Table, m: Material): {
   const rows = kept(t),
     whole = rows.map((i) => C.reduce((n, c) => n + (has(c, i) ? c.num![i]! : 0), 0)),
     given: { name: string; row: number; v: number }[] = [];
-  for (const s of m.sentences)
-    for (const q of s.text.matchAll(/\b([a-z]+ (?:and|or|&) [a-z]+)\b([^.%]{0,40}?)(\d+(?:\.\d+)?) ?%/gi)) {
-      const near = `${s.text.slice(q.index + q[0].length).split(/%/)[0]} `,
+  for (const s of m.sentences) {
+    const called1 = [...s.text.matchAll(/\b([a-z]{3,} (?:and|or|&) [a-z]{3,})\b/gi)];
+    for (const q of s.text.matchAll(/(\d+(?:\.\d+)?) ?%/g)) {
+      const who = called1.filter((w) => w.index < q.index && q.index - w.index < 120).at(-1),
+        near = `${s.text.slice(q.index + q[0].length).split(/%/)[0]} `,
         at = /\bat (\d+(?:\.\d+)?)/i.exec(near) ?? /\b(?:by|at) (\d+(?:\.\d+)?) ?[a-z]*m\b/i.exec(s.text.slice(0, q.index)),
         row = at ? rows.findIndex((i) => L.col.num![i] === Number(at[1])) : -1;
-      if (row >= 0) given.push({ name: q[1]!, row, v: Number(q[3]) });
+      if (who && row >= 0) given.push({ name: who[1]!, row, v: Number(q[1]) });
     }
+  }
   const names = [...new Set(given.map((g) => g.name.toLowerCase()))];
   for (const name of names) {
     const G = given.filter((g) => g.name.toLowerCase() === name),
@@ -444,8 +447,18 @@ function pick(C: readonly Col[], most: number, m: Material): Col[] {
   return C.filter((c) => take.includes(c));
 }
 /** Readings the write-up calls false: by a reading of theirs that leaps away and comes straight back, or by the moment it gives. */
-export function falseOnes(c: Col, t: Table, m: Material): number[] {
+export function falseOnes(c: Col, t: Table, m: Material, name: string, others: readonly string[]): number[] {
+  // The write-up says which thing read false. A shower or a burst that comes and goes by itself is no fault of the gauge's.
+  const told = m.sentences.filter((s) => FALSE.test(s.text)).map((s) => s.text.replace(/\b(?:no|without(?: any)?) [a-z]+/gi, "")),
+    at = lineOf(t),
+    // "The reading at 02:00": a row whose own time the sentence gives is the one it means, whatever else it names.
+    timed = (r: number) => {
+      const clock = /\b\d{1,2}:\d\d\b/.exec(`${at?.clock?.raw[r] ?? ""} ${at?.col.raw[r] ?? ""}`)?.[0].padStart(5, "0");
+      return !!clock && told.some((s) => [...s.matchAll(/\b\d{1,2}:\d\d\b/g)].some((q) => q[0].padStart(5, "0") === clock));
+    },
+    mine = told.some((s) => spokenAt(name, others, s) >= 0),
+    theirs = told.some((s) => others.some((o) => spokenAt(o, [name], s) >= 0)),
+    comes = vals(c).filter((v) => v === c.num![0]).length > t.n * 0.6;
   const rows = Array.from({ length: t.n }, (_, i) => i);
-  return strays(rows.map((i) => (has(c, i) ? c.num![i]! : null)), m);
+  return strays(rows.map((i) => (has(c, i) ? c.num![i]! : null)), m).filter((r) => timed(r) || (!comes && (mine || !theirs)));
 }
-export { saysOf, cellNumber };

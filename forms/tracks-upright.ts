@@ -68,19 +68,18 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     room = s.w - EDGE - left - gap * (L.length - 1),
     // Every share is to one scale. Measures with units of their own each fill a strip as wide as the next.
     most = L.map((q) => (share ? Math.max(q.hi, 1) : 1)),
-    nameW = (q: Strip) => Math.max(...q.name.split(" ").map((w) => s.m(w, z, "b"))) + 4;
+    nameW = (q: Strip) => Math.max(...q.name.split(" ").map((w) => s.m(w, z, "b"))) + 6;
   // A narrow strip takes the room of its name, and the scale is what is left for the rest.
-  let per = room / most.reduce((a, b) => a + b, 0);
-  if (words)
-    for (let k = 0; k < 8; k++) {
-      const thin = L.filter((q, i) => most[i]! * per < nameW(q)),
-        rest = most.filter((_, i) => !thin.includes(L[i]!)).reduce((a, b) => a + b, 0);
-      if (!rest) break;
-      per = (room - thin.reduce((n, q) => n + nameW(q), 0)) / rest;
-    }
-  per = Math.max(per, 0.2);
-  const wides = L.map((q, i) => Math.max(most[i]! * per, words ? Math.min(nameW(q), room / L.length) : 0)),
-    names = L.map((q, i) => (words ? fitRows(s, `${q.name}${!share && q.unit ? `, ${q.unit}` : ""}`, Math.max(wides[i]! + gap - 5, 40), "b", 3) : [])),
+  const least = L.reduce((n, q) => n + nameW(q), 0) < room ? L.map((q) => (words ? nameW(q) : 0)) : L.map((q) => (words ? Math.min(nameW(q), room / L.length) : 0));
+  let [thin, broad] = [0, room];
+  for (let k = 0; k < 40; k++) {
+    const mid = (thin + broad) / 2;
+    if (most.reduce((n, v, i) => n + Math.max(v * mid, least[i]!), 0) > room) broad = mid;
+    else thin = mid;
+  }
+  const per = Math.max(thin, 0.02),
+    wides = most.map((v, i) => Math.max(v * per, least[i]!)),
+    names = L.map((q, i) => (words ? fitRows(s, `${q.name}${!share && q.unit ? `, ${q.unit}` : ""}`, Math.max(wides[i]! + (i < L.length - 1 ? gap - 5 : 0), 40), "b", 3) : [])),
     HEAD = words ? Math.max(...names.map((l) => l.length)) * z * LEAD + 10 + z * LEAD : 6,
     H = tall ? tall - 14 : s.phone ? 380 : 420,
     top = HEAD,
@@ -113,16 +112,17 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     s.line("marks", P.map(([a, b], i) => `${i ? "L" : "M"}${r1(a)} ${r1(b)}`).join(""), share ? `gx-fine gx-s-${shade}` : `gx-run gx-s-${shade}`);
     if (!share) s.marks("marks", shade as Exclude<Shade, "ink">, P, s.phone ? 2.4 : 3);
     P.forEach(([a, b], i) => {
+      if (i) s.room.line(P[i - 1]!, [a, b], 1);
       s.room.hold({ x: x0, y: b - 1.6, w: Math.max(2, a - x0), h: 3.2 }, "mark");
       hits.push({ x: a, y: b, k: q.k * 100000 + ok[i]!, shade });
     });
     // The scale of each strip, at its foot: nothing and its last whole step.
     if (words) {
       const st = own ? ticks(own[0], own[1], 2) : ticks(0, q.hi, 2).filter((t) => t.v <= q.hi + 1e-9),
-        l = [st[0], st.at(-1)].filter((t, i, a) => t && (i === 0 || (t !== a[0] && at(t.v) - at(a[0]!.v) > s.m(a[0]!.text, z, "r") + s.m(`${t.text}%`, z, "r") / 2 + 8)));
+        l = [st[0], st.at(-1)].filter((t, i, a) => t && (i === 0 || (t !== a[0] && at(t.v) - at(a[0]!.v) > s.m(a[0]!.text, z, "r") + s.m(`${t.text}%`, z, "r") / 2 + 8 && (!share || at(t.v) + s.m(`${t.text}%`, z, "r") / 2 < x0 + w + gap - 4))));
       for (const t of l) {
         s.line("ground", `M${r1(at(t!.v))} ${r1(foot)}v5`, "gx-tick");
-        s.write("ground", [{ text: `${t!.text}${share && t !== st[0] ? "%" : ""}`, size: z - (s.phone ? 1 : 0), tone: "muted", tick: true }], at(t!.v), foot + 8, t === st[0] ? "start" : "middle");
+        s.write("ground", [{ text: `${t!.text}${share && t !== st[0] ? "%" : ""}`, size: z - (s.phone ? 1 : 0), tone: "muted", tick: true }], Math.min(at(t!.v), s.w - s.m(`${t!.text}%`, z, "r") / 2 - 1), foot + 8, t === st[0] ? "start" : "middle");
       }
     }
     if (on && ok.length > 1) {
@@ -156,7 +156,7 @@ export function coreFacts(g: Graph): Vouched[] {
       const n = s.name.toLowerCase(),
         unit = s.unit ? { unit: s.unit } : {};
       return [
-        { key: `max:${s.key}`, value: s.hi, dp: s.dp, ...unit, says: `${n} highest peak most at ${whereOf(g, rowOf(s, s.hi))}` },
+        { key: `max:${s.key}`, value: s.hi, dp: s.dp, ...unit, says: `${n} highest peak most` },
         { key: `maxAt:${s.key}`, value: X[rowOf(s, s.hi)] ?? 0, dp: c?.dp ?? 0, ...(c?.unit ? { unit: c.unit } : {}), says: `where ${n} was highest` },
         ...s.v.flatMap((v, i): Vouched[] => (v === null ? [] : [{ key: `at:${s.key}:${i}`, value: v, dp: s.dp, ...unit, says: `${n} at ${whereOf(g, i)}` }])),
       ];
@@ -178,7 +178,7 @@ export function kitesOf(g: Graph): Strip[] {
 function topOf(g: Graph, q: Strip): string {
   const at = whereOf(g, rowOf(q, q.hi)),
     much = say(q.hi, dpOf(q), q.unit);
-  return !g.brief || stripsOf(g).length < 5 ? `${much} at ${at}` : stripsOf(g).some((o) => (o.unit ?? "") === (q.unit ?? "") && o.hi > q.hi) ? at : `${at}, ${much}`;
+  return !g.brief || stripsOf(g).length < 5 ? `${much} at ${at}` : stripsOf(g).some((o) => (o.unit ?? "") === (q.unit ?? "") && o.hi > q.hi) ? at : `${at}, ${much}${q.unit ? "" : " counted"}`;
 }
 export function drawKites(s: Scene, f: Form, g: Graph, tile = false): void {
   const all = kitesOf(g),

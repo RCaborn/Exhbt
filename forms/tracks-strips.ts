@@ -4,7 +4,7 @@ import { answers, dateTicks, fine, fitRows, footAxis, LEAD, near, nice, r1, scal
 import { logTicks, type Scale } from "../draw/scale";
 import { spokenAt } from "./tracks-read";
 import { aboutOf, alongOf, lagSaid, marksIn, pastOf, placesIn, saidOf, stripsOf, sumOf, whereOf, type Mark, type Strip } from "./tracks-say";
-import type { Box } from "../draw/place";
+import { cuts, hit, type Box } from "../draw/place";
 import type { Form, Graph, Mark as Hit, Scene, Shade } from "./types";
 
 /**
@@ -58,7 +58,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
   /* how tall each is */
   const base = R.length <= 2 ? (cutsOf(g) ? 165 : 140) : R.length === 3 ? 108 : R.length === 4 ? 84 : 66,
     leveled = (l: Strip[]) => words && l.some((q) => q.levels.length > 1),
-    size = (l: Strip[]) => (leveled(l) ? (R.length > 3 ? 2.3 : 1.5) : l.some(lit) && R.length > 1 ? (R.length > 3 ? 1.75 : 1.25) : l[0]!.way === "hung" ? 0.72 : 1),
+    size = (l: Strip[]) => (leveled(l) ? (R.length > 3 ? (s.phone ? 2.75 : 2.3) : 1.5) : l.some(lit) && R.length > 1 ? (R.length > 3 ? 1.75 : 1.25) : l[0]!.way === "hung" ? 0.72 : 1),
     HEAD = words ? Math.ceil(z * LEAD) + 7 : 0,
     GAP = words ? (s.phone ? 13 : 16) : 12,
     BAND = lag && words ? (s.phone ? 30 : 34) : 0,
@@ -166,8 +166,8 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
         // The calculated curve runs behind the readings and stops where the scale of the readings does.
         let c1 = "",
           on = false;
-        for (let k = 0; k <= 200; k++) {
-          const f1 = lo * (hi / lo) ** (k / 200),
+        for (let k = 0; k <= (tile ? 60 : 200); k++) {
+          const f1 = lo * (hi / lo) ** (k / (tile ? 60 : 200)),
             yy = r.y(calc(f1)),
             inside = yy <= r.top + r.h + 0.5 && yy >= r.top - 3;
           if (inside) c1 += `${on ? "L" : "M"}${r1(p.at(f1))} ${r1(yy)}`;
@@ -204,14 +204,18 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
           main = said.length !== 1 || said[0] === l,
           text = `${l.name}, ${saidOf(q, l.v)}`,
           // Of two levels, the lower one's name goes under its line and the higher one's over it.
-          below = down(q.way) !== (q.levels.length > 1 && j === 0),
-          up = below ? yy + 3 : yy - s.tag * LEAD - 1,
+          below = down(q.way) !== (q.levels.length > 1 ? j === 0 : l.side < 0),
           w = s.m(text, s.tag, "r"),
           h = s.tag * LEAD,
-          // From the right end leftwards, the first stretch of its own line with nothing under the words.
-          tries = Array.from({ length: Math.max(1, Math.floor((p.x1 - p.x0 - w) / 6) + 1) }, (_, k) => p.x1 - w - 6 * k),
-          free = (x: number) => !s.room.held.some((b) => b.x < x + w + 4 && b.x + b.w > x - 4 && b.y < up + h - 2 && b.y + b.h > up + 2);
-        if (words) s.write("guides", [{ text, ...(main ? {} : { tone: "muted" as const }) }], tries.find(free) ?? p.x1 - w, up, "start", { halo: true });
+          // From the right end leftwards, the first stretch of its own line with nothing where the words go, and then the line's other side.
+          tries = [below, !below].flatMap((under1) => Array.from({ length: Math.max(1, Math.floor((p.x1 - p.x0 - w) / 6) + 1) }, (_, k) => ({ x: p.x1 - w - 6 * k, y: under1 ? yy + 3 : yy - h - 1 }))),
+          free = (o: { x: number; y: number }) => {
+            const box = { x: o.x - 3, y: o.y + 1, w: w + 6, h: h - 4.5 };
+            return !s.room.held.some((b) => (b.ends ? cuts(...b.ends, box) : hit(b, box)));
+          },
+          spot1 = tries.find(free);
+        if (words && spot1) s.write("guides", [{ text, ...(main ? {} : { tone: "muted" as const }) }], spot1.x, spot1.y, "start", { halo: true });
+        else if (words) s.below.push(`The line across ${q.name} is the ${l.name.toLowerCase()}, ${saidOf(q, l.v)}.`);
         fine(s, "guides", main ? "ink" : "quiet", `M${r1(p.x0)} ${r1(yy)}H${r1(p.x1)}`, main ? 1.2 : 1);
         s.room.line([p.x0, yy], [p.x1, yy], 1, true);
       });
@@ -273,7 +277,7 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
         "finding",
         [
           { text: saidHz(g, cut.cut), size: s.phone ? 21 : 25, weight: "f" },
-          { text: "measured cut-off", weight: "b" },
+          ...fitRows(s, "measured cut-off", (high ? p.x1 - a : a - p.x0) - 14, "b", 2).map((text) => ({ text, weight: "b" as const })),
           ...fitRows(s, `${saidHz(g, cut.design)} calculated`, (high ? p.x1 - a : a - p.x0) - 14, "r", 2).map((text) => ({ text })),
         ],
         a + (high ? 10 : -10),
