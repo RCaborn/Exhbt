@@ -6,7 +6,7 @@ import { FORMAT_RULES, type Format } from "./exhbt/formats";
 import { tidyName } from "./folder/tidy";
 import type { IntakeItem } from "./draft-intake";
 import type { GraphBench } from "./graph-maker/open";
-import { graphRoad, type Asked } from "./graph-maker/road";
+import type { Asked } from "./graph-maker/road";
 import type { ToKeep } from "./graph-maker/steps";
 import { FOUND_QUESTION, NEW_GRAPH } from "./graph-question";
 import { dropWaiting, graphWaits, keepWaiting, readWaiting } from "./graph-waiting";
@@ -147,6 +147,8 @@ async function filesOf(items: IntakeItem[], notes: string): Promise<InFile[]> {
 async function make(exhbtId: string, bench: GraphBench, paper: string | null, { waits = false, quiet }: How): Promise<GraphNews | null> {
   // No number anywhere: nothing to draw, and no call is made.
   if (!paper) return null;
+  // Fetched now, as the pictures' code is: every editor carries this file, and few of them make a graph.
+  const { graphRoad } = await import("./graph-maker/road");
   const came = await graphRoad({
     paper,
     ask: (body) => ask(exhbtId, body, waits),
