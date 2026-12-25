@@ -473,11 +473,6 @@ function side(s: Scene, g: Graph): void {
       for (const r of R) marks.push({ x: X(r.x), y: A.at(r.v!), k: r.i, shade: sh });
     }
     fine(s, "guides", "ink", `M${r1(left)} ${r1(A.at(p.mid))}H${r1(right)}`, 1.1);
-    for (const r of p.all.filter((q1) => q1.v === null)) {
-      const gx = X(r.x);
-      s.add("guides", `<circle class="gx-ring" cx="${r1(gx)}" cy="${r1(A.at(0) - 5)}" r="3"/>`);
-      marks.push({ x: gx, y: A.at(0) - 5, k: r.i, shade: "quiet" });
-    }
     s.room.hold({ x: left, y: top, w: right - left, h: tall }, "mark");
     const hiX = p.all.at(-1)!.x,
       F = [lo, c.at[0]?.x, c.at.at(-1)?.x, hiX].filter((v): v is number => v !== undefined),
@@ -507,7 +502,6 @@ function side(s: Scene, g: Graph): void {
     `The level line is each ${g.name("by")}’s ${per(g) ? "rate overall" : midSaid(g)}. ${part.says ? `The bracket marks the ${part.says}.` : ""}`.trim(),
     true,
   );
-  if (marks.some((m) => m.shade === "quiet")) under(s, `An open ring is ${an(one(g))} with no number in the file.`, true);
   answers(
     s,
     course,

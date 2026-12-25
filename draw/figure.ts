@@ -8,7 +8,7 @@ import { formOf } from "../forms";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
 import { asDrawn, ownWords, type Marks } from "./look";
 import { whiskerTold } from "./whisker";
-import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, READINGS, sentences, typeset, maySay } from "./text";
+import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, READINGS, sentences, saidOnly, typeset, maySay } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -293,7 +293,8 @@ function page(
       ],
       mark,
     ),
-    over = once1.over === each1 ? what : once1.over ? `<p class="gx-each">${esc(once1.over)}</p>` : "",
+    said1 = saidOnly(once1.over, r.hushed),
+    over = !said1 ? "" : said1 === each1 ? what : `<p class="gx-each">${esc(said1)}</p>`,
     line = once1.test;
   const thin = marks?.whisk ? rowsOf(g).cols.find((c) => c.name === r.y[0])?.out : undefined;
   if (thin) more.unshift(whiskerTold(thin));
@@ -317,7 +318,7 @@ function page(
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${doubt}${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
 <figcaption class="gx-foot">${line ? `<p data-tested>${esc(stop(cap(line)))}</p>` : ""}<p class="gx-told"><span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more
-    .filter((t) => /[\p{L}\d]/u.test(t))
+    .filter((t) => /[\p{L}\d]/u.test(t) && maySay(t, r.hushed))
     .map((t) => `<li>${esc(stop(t))}</li>`)
     .join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;

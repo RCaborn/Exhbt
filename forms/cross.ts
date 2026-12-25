@@ -289,10 +289,9 @@ export function byLong(t: Table, a: Col, b: Col, v: Col): Cross {
   for (const i of rows) if (has(v, i)) cell[R.indexOf(wordAt(a, i))]![C.indexOf(wordAt(b, i))] = v.num![i]!;
   return { R, C, cell, dp: v.dp, ...(v.unit ? { unit: v.unit } : {}), notes: [] };
 }
-/** A square of cells. An empty one is nought in a count, where the noughts were left blank, and nothing at all among measured values. */
+/** A square of cells. An empty one stays empty. */
 export function byWide(t: Table, name: Col, cs: readonly Col[], kind: Kind): Cross {
-  const rows = kept(t).filter((i) => squash(name.raw[i] ?? "")),
-    empty = kind === "count" && cs.some((c) => c.gaps) && !cs.some((c) => c.num && rows.some((i) => c.num![i] === 0));
+  const rows = kept(t).filter((i) => squash(name.raw[i] ?? ""));
   return {
     R: rows.map((i) => squash(name.raw[i]!)),
     C: cs.map((c) => short(cap(sayCol(t, c.name)))),
@@ -308,14 +307,12 @@ export function byWide(t: Table, name: Col, cs: readonly Col[], kind: Kind): Cro
               : 0
           : has(c, i)
             ? c.num![i]!
-            : empty
-              ? 0
-              : null,
+            : null,
       ),
     ),
     dp: kind === "tick" ? 0 : Math.max(...cs.map((c) => c.dp)),
     ...(cs[0]!.unit ? { unit: cs[0]!.unit } : {}),
-    notes: empty ? ["An empty cell in the file is read as none."] : [],
+    notes: [],
   };
 }
 export type { Material };

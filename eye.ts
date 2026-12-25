@@ -347,7 +347,10 @@ export type Choice = { g: Checked; letter: string; off: string[] } | { cant: str
 export function chosen(list: readonly Candidate[], answer: EyeAnswer): Choice {
   const best = answer.best.trim().toUpperCase(),
     of = (c: Candidate) => answer.pictures.find((p) => p.letter.trim().toUpperCase().endsWith(c.letter));
-  for (const c of [...list].sort((a, b) => Number(b.letter === best) - Number(a.letter === best))) {
+  // Every picture has the same title, so what is wrong with it on one is wrong on all.
+  const title = clean(printed(list[0]!.g).title),
+    lie = answer.pictures.flatMap((p) => p.untrue).find((u) => clean(u.said) && (title.includes(clean(u.said)) || clean(u.said).includes(title)));
+  for (const c of lie ? [] : [...list].sort((a, b) => Number(b.letter === best) - Number(a.letter === best))) {
     const saw = of(c);
     if (saw?.shows !== "yes") continue;
     const g = without(
@@ -357,7 +360,7 @@ export function chosen(list: readonly Candidate[], answer: EyeAnswer): Choice {
     if (g) return { g, letter: c.letter, off: saw.untrue.map((u) => u.said) };
   }
   const saw = list.map(of).find((p) => p?.letter.trim().toUpperCase().endsWith(best)) ?? of(list[0]!),
-    wrong = saw?.untrue[0];
+    wrong = lie ?? saw?.untrue[0];
   return {
     cant: [
       "The picture of this plan was looked at and isn't shown.",
@@ -400,10 +403,13 @@ function lineOff(g: Checked, quote: string): Checked | null {
     const { chance: _c, unclear: _u, ...rest } = r;
     return { ...g, recipe: rest };
   }
-  const lines = [...p.over, ...p.under, ...p.behind].flatMap((s) => s.split(/(?<=[.!?])\s+/)).filter(holds);
-  if (!lines.length) return null;
-  const next = { ...g, recipe: { ...r, hushed: [...(r.hushed ?? []), ...lines] } };
-  // A line that comes back in other words is still that line.
-  const left = printed(next);
-  return [...left.over, ...left.under, ...left.behind].some(holds) ? null : next;
+  // A line taken off the page can come back behind the press in other words, and those go too.
+  let next = g;
+  for (let k = 0; k < 4; k++) {
+    const now = printed(next),
+      lines = [...now.over, ...now.under, ...now.behind].flatMap((s) => s.split(/(?<=[.!?])\s+/)).filter(holds);
+    if (!lines.length) return k ? next : null;
+    next = { ...g, recipe: { ...r, hushed: [...(next.recipe.hushed ?? []), ...lines] } };
+  }
+  return null;
 }
