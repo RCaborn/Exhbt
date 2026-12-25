@@ -185,8 +185,8 @@ export const cases: Form = {
     answers(s, cases, g, marks, marks.filter((m) => m.shade === "strong").map((m) => m.k));
   },
   count(g, brief) {
-    const n = as(g) === "twice" ? twos(g).reduce((a, q) => a + q.n, 0) : lots(g).reduce((a, q) => a + q.n, 0), row = g.r.names.row ?? "case"; if (as(g) === "bundles") return brief ? `Each column is one ${set(g, "one", "lot")}.` : `Each column is one ${set(g, "one", "lot")}${g.r.names.part && g.r.names.part !== "Part" ? ` and each dot a ${low(g.r.names.part)}` : ""}; the large dots ${set(g, "bad", "failed").replace(/^fail$/, "failed")}.`;
-    if (as(g) === "twice") return brief ? `One dot is one ${row}.` : `${many(g, n)}, one dot each, in the same place for both.`; return brief ? `One dot is one ${row}.` : `${many(g, n)}, one dot each. Every strip is as long, so its counted part is the share.`;
+    const n = as(g) === "twice" ? twos(g).reduce((a, q) => a + q.n, 0) : lots(g).reduce((a, q) => a + q.n, 0), row = g.r.names.row ?? "case"; if (as(g) === "bundles") return `Each column is one ${set(g, "one", "lot")}${g.r.names.part && g.r.names.part !== "Part" ? ` and each dot a ${low(g.r.names.part)}` : ""}; the large dots ${set(g, "bad", "failed").replace(/^fail$/, "failed")}.`;
+    if (as(g) === "twice") return brief ? `One dot is one ${row}.` : `${many(g, n)}, one dot each, in the same place for both.`; return brief ? `One dot is one ${row}.` : `${many(g, n)}, one dot each. All the rows are drawn the same length, so a longer one is a larger share.`;
   },
   speak(g) {
     if (as(g) === "bundles") return `${N2(g).map((q) => `${q.k} of ${q.n} ${set(g, "lots", "")} ${yesWord(g)}, ${low(q.name)}${q.worst ? `, ${q.worst.k} of ${q.worst.of} ${failures(g)} in ${low(q.worst.name)}` : ""}`).join("; ")}.`;
