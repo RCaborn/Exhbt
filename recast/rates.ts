@@ -38,6 +38,8 @@ export function calledIn(level: string, v: { v: number; dp: number }[], sentence
   return all.length === 1 ? cap(all[0]!) : level;
 }
 /** What a heading counts, without the "n_" or "number of" in front of it. */
+/** "Distracted, 1 to 7" is an answer on a scale, and no count of anything. */
+const ANSWER = /\b(?:score|scale|rating|rank|level|grade|mark|reliance|agreement|likert)\b|\b\d\s?(?:to|-|\u2013)\s?\d{1,2}\b|out of \d/i;
 const counted = (c: Col): string =>
   wordsIn(c.name.replace(/\([^)]*\)/g, " ")).replace(/^(?:n|no|num|number|count|total)(?:\s+of)?\s+(?=\p{L}{2})/iu, "");
 const SHORT: Record<string, string> = {
@@ -84,7 +86,14 @@ function rateOf(t: Table, m: Parameters<Reading>[0]): Rate | null {
     );
   if (!list.length) return null;
   const nums = t.cols.filter(
-      (c) => !c.made && !!c.num && !c.errorOf && c.type !== "date" && !/^(?:id|no\.?|#|year|month|week|day|age|rank|index)$/i.test(plainName(c.name)),
+      (c) =>
+        !c.made &&
+        !!c.num &&
+        !c.errorOf &&
+        c.type !== "date" &&
+        !/^(?:id|no\.?|#|year|month|week|day|age|rank|index)$/i.test(plainName(c.name)) &&
+        !ANSWER.test(wordsIn(c.name)) &&
+        !ANSWER.test(c.name),
     ),
     by = t.cols.filter((c) => {
       if (c.made || c.type === "date" || c.type === "number") return false;
@@ -116,7 +125,7 @@ function rateOf(t: Table, m: Parameters<Reading>[0]): Rate | null {
               const r = of[k]!,
                 sum = (r.reduce((n, i) => n + a.num![i]!, 0) / r.reduce((n, i) => n + b.num![i]!, 0)) * p.per,
                 avg = mean(r.map((i) => (a.num![i]! / b.num![i]!) * p.per)),
-                w = says.find((q) => agrees(sum, q) && (p.word || !q.unit || q.unit === "%"));
+                w = says.find((q) => agrees(sum, q) && (p.word || q.unit === "%" || (!q.unit && /\bper ?cent\b/i.test(q.s))));
               return { l, v: sum, w, other: !w && says.some((q) => agrees(avg, q)), apart: !!w && !agrees(avg, w) };
             }),
             hits = got.flatMap((q) => (q.w ? [{ l: q.l, v: q.v, w: q.w }] : []));

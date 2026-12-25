@@ -84,7 +84,7 @@ const stem = (c: Col): string =>
 const GOES =
   /\b(?:rep(?:eat|licate)?|swatch|sample|run|trial|go|attempt|reading|measurement|specimen|plate|pot|plot|well|cup|loaf|batch|shot|throw|test|tile|strip|piece|slice|coupon|disc|cube|beam|leaf|plant|seedling|tube|dish|flask|position|time|panel|jar|bottle|judge|taster|rater|assessor|marker|slide|square|quadrat|core|pass|block)\b/i;
 const PLACE =
-  /\b(?:zone|site|area|field|region|q|question|day|week|month|year|hour|stage|step|phase|level|item|factor|group|round|lane|channel|sensor|product|store|shop|room|floor|line|machine|class|team|species|brand|type|model|city|town|school|quarter|term|dose|layer)\b/i;
+  /\b(?:zone|site|area|field|region|q|question|day|week|month|year|hour|cycle|audit|wave|period|visit|session|stage|step|phase|level|item|factor|group|round|lane|channel|sensor|product|store|shop|room|floor|line|machine|class|team|species|brand|type|model|city|town|school|quarter|term|dose|layer)\b/i;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -172,7 +172,7 @@ export const repeats: Reading = (m) =>
     }
     const [go, cols] = [...by].sort((a, b) => b[1].length - a[1].length)[0] ?? ["", []];
     // "Force 1 (N), Force 2 (N)" is one measure read again. "Zone 1 (kg), Zone 2 (kg)" is two places.
-    const again = GOES.test(go) || (!PLACE.test(go) && cols.every((c) => !!c.unit && c.unit === cols[0]!.unit));
+    const again = GOES.test(go) || (/\p{L}{3}/u.test(go) && !PLACE.test(go) && cols.every((c) => !!c.unit && c.unit === cols[0]!.unit));
     if (cols.length < 2 || cols.length > 12 || !again) return [];
     const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] !== 0),
       cells = cols.flatMap((c) => rows.map((i) => c.raw[i] ?? "")),

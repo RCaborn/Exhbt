@@ -219,6 +219,46 @@ await check(
   },
 );
 
+// Answers on a scale are no count, whatever two of them come to over two others. "C1" and "C2" are two rounds of an audit.
+{
+  const R = Array.from({ length: 40 }, (_, i) => [i % 2 ? "Day pupils" : "Boarders", 1 + ((i * 5) % 7), 20 + ((i * 13) % 45)] as const),
+    both = (w: string) => {
+      const q = R.filter((r) => r[0] === w);
+      return ((q.reduce((a, r) => a + r[1], 0) / q.reduce((a, r) => a + r[2], 0)) * 100).toFixed(1);
+    },
+    audit = [
+      ["Rail at the right height", 61, 84],
+      ["Bell in reach", 72, 90],
+      ["Floor dry", 80, 93],
+      ["Notes signed", 55, 79],
+    ] as const;
+  await check(
+    "scales",
+    rates,
+    {},
+    {
+      "tiredness from 1 to 7 beside a score for screens": [
+        csv("survey.csv", [["Who", "Tired 1to7", "Screen score"], ...R.map((r) => [...r])]),
+        file("report.md", `# Tired\n\nThe rate was ${both("Boarders")}% for boarders and ${both("Day pupils")}% for day pupils.`),
+      ],
+    },
+  );
+  await check(
+    "rounds",
+    repeats,
+    {},
+    {
+      "an audit done twice": [
+        csv("audit.csv", [["Standard", "C1 (%)", "C2 (%)"], ...audit.map((r) => [...r])]),
+        file(
+          "report.md",
+          `# Audit\n\nRails averaged ${((61 + 84) / 2).toFixed(1)} and bells ${((72 + 90) / 2).toFixed(1)}. The floor averaged 86.5%.`,
+        ),
+      ],
+    },
+  );
+}
+
 // A row for each reading: two things tried, three pots of each.
 const feeds = ["Compost", "Seaweed", "Pellets", "Nothing"],
   soils = ["Clay", "Sand", "Loam"],
@@ -295,6 +335,17 @@ await check(
       "after.csv",
       `The plants averaged ${tall(plain)} cm before the feed and ${tall(fed)} cm after it.`,
     ),
+    "two classes whose write-up is about where each child started": [
+      csv("Class A.csv", [
+        ["Child", "Autumn", "Spring", "Gain", "Started"],
+        ...plain.map((r, i) => [r[0]!, 12 + (i % 9), 12 + (i % 9) + Math.round(r[2]!), r[1]!, i % 2 ? "low" : "high"]),
+      ]),
+      csv("Class B.csv", [
+        ["Child", "Autumn", "Spring", "Gain", "Started"],
+        ...fed.map((r, i) => [r[0]!, 12 + (i % 9), 12 + (i % 9) + Math.round(r[2]!), r[1]!, i % 2 ? "low" : "high"]),
+      ]),
+      file("report.md", `# Reading\n\nThe low starters gained most. Class A gained ${tall(plain)} and class B ${tall(fed)}.`),
+    ],
     "a control whose average is nowhere": beans(
       "control.csv",
       "treated.csv",

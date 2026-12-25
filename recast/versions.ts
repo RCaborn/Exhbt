@@ -367,6 +367,8 @@ function groupsOf(a: Table, b: Table, names: readonly string[], m: Material): Sh
   if (ca.length < 2 || b.cols.filter((c) => !c.made).length !== ca.length || !ca.every((c) => mateIn(c) && alike(c.unit, mateIn(c)!.unit)))
     return null;
   if (!alike(unitOver(a), unitOver(b))) return null;
+  // Pupils with a first score, a second and a starting group were sorted for something else than which file they are in.
+  if (ca.length > 4 || ca.slice(1).some((c) => c.type === "group")) return null;
   // Each row is one of them, by a number or a name no other row has.
   const id = ca[0]!,
     once = (t: Table, c: Col) => new Set(c.raw).size === t.n;
