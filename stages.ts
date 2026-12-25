@@ -139,6 +139,14 @@ export function stagesOf(g: Checked, at: readonly number[] = [340, 720], look?: 
     numbers = known(told),
     before = new Set<string>(),
     seen = (at: Step) => ["ground" as const, ...STEPS.slice(0, STEPS.indexOf(at) + 1)].flatMap((q) => held[q].map((p) => p.html)).join(""),
+    named = (at: Step, names: string) =>
+      took.every((all) => {
+        const there = all
+          .filter((p) => p.step === "ground" || STEPS.indexOf(p.step as Step) <= STEPS.indexOf(at))
+          .map((p) => p.text ?? "")
+          .join(" ");
+        return names.split(/,? and |, | /).every((word) => there.includes(word));
+      }),
     said = on.flatMap((at): Stage[] => {
       for (const t of says[at] ?? []) {
         if (typeof t !== "string") continue;
@@ -146,7 +154,9 @@ export function stagesOf(g: Checked, at: readonly number[] = [340, 720], look?: 
           .replace(/ (\S+) \1(?= )/g, " $1")
           // A look whose marks are all strokes: the ones on their own, and the ones a line joins.
           .replace(/Each (\S+) is (one .+), each \1 its (.+)\.$/, "Each upright $1 is $2, the joined line its $3.")
-          .replace(/; (\p{Ll})/gu, (_m, q: string) => `. ${q.toUpperCase()}`);
+          .replace(/; (\p{Ll})/gu, (_m, q: string) => `. ${q.toUpperCase()}`)
+          // "Each line joins one group's averages: Tea and Water." names the lines only where every width has the names by then.
+          .replace(/^(Each line joins one group's \S+): (.+)\.$/, (all, bare: string, names: string) => (named(at, names) ? all : `${bare}.`));
         if (fits(line, numbers) && drawnSo(line, seen(at)) && (at === "finding" || !EARLY.test(line)) && !before.has(line)) {
           before.add(line);
           return [{ at, says: line }];

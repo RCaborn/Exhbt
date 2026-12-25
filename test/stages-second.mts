@@ -36,6 +36,20 @@ for (const [id, g] of Object.entries(ALL)) {
   is(`${id}: the same at 720 and 340 as at 340 and 720`, JSON.stringify(stagesOf(g, [720, 340])) === JSON.stringify(S));
   is(`${id}: nothing is "set side by side" when nobody set it there`, !S.some((s) => /set side by side/i.test(s.says)));
   is(`${id}: nothing is said to be "its own" and no more`, !S.some((s) => /^The number in each is its own\.$/.test(s.says)));
+  // Lines named in the words are named on the picture by then, on a phone too.
+  const named = S.map((s) => ({ at: s.at, l: /^Each line joins one group's \S+: (.+)\.$/.exec(s.says)?.[1] })).find((s) => s.l);
+  if (named)
+    for (const w of WIDTHS) {
+      const there = drawn(id, w)
+        .filter((p) => !STEPS.slice(STEPS.indexOf(named.at) + 1).includes(p.step as (typeof STEPS)[number]))
+        .map((p) => p.text ?? "")
+        .join(" ");
+      is(
+        `${id} ${w}: the lines named in the words are named on the picture`,
+        named.l!.split(/ and |, | /).every((q) => there.includes(q)),
+        named.l,
+      );
+    }
   // Two things with commas of their own need more than one more "and" between them.
   is(`${id}: two things with commas are kept apart`, !S.some((s) => /, from \S+ to [^\s,]+ and /.test(s.says)));
   figure(g, WIDTHS, { id: "how" })
@@ -121,6 +135,7 @@ if (!only) {
       (w) => drawn("349-every*", w).filter((p) => p.step === "groups" && / s$/.test(p.text ?? "") && /\bgx-(?:b|heavy)\b/.test(p.cls)).length === 5,
     ),
   );
+  line("324-every*", "groups", "Each line joins one group's medians.");
   // A wide picture names three groups of stars and a narrow one two.
   line("520-every*", "groups", "181 belong to the cluster. The paler ones are other stars.");
   // Both books have a bracket and a name.
