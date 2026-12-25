@@ -14,7 +14,7 @@ export function mainStep(g: Graph, facts: readonly Fact[]): number {
 }
 
 /** The furthest a level line's words stand from it. A pointer longer than this is one more line to read, so past it only an upright one will do, which passes between the marks. */
-const REACH = 58, FAR = 110;
+const REACH = 58, FAR = 150;
 /**
  * Level lines: each fact's value drawn over the stretch of rows it describes, and printed on it.
  * The lines are drawn at once; the words come when the returned function is called, after the note.
@@ -51,17 +51,17 @@ export function levels(s: Scene, g: Graph, facts: Fact[], x: (v: number) => numb
       const wide1 = said1 ? [s.phone ? 130 : 190, s.phone ? 180 : 280, s.phone ? 96 : 130] : q.own ? [s.phone ? 150 : 260, s.phone ? 104 : 150, 84] : [0], forms = wide1.map((m) => [...base(m), ...more(m)]), least = [wide1[0]!, 84].map((m) => base(m, false)), layer = q.main ? "finding" as const : "guides" as const;
       if (!s.words) continue;
       // On the line where it is clear of every mark, or off the marks with a hairline to it.
-      const sum = sumOf(q), /* Over a short stretch it may be a size smaller, as the numbers along the scale are. */ full = sum.length ? [s.tag, tickSize(s)].flatMap((size) => wide1.map((m) => [...base(m), ...sum.map((l) => ({ ...l, size })), ...s.apart(more(m))])) : [], tryAt = (forms: Line[][], far1 = REACH) => q.boxes.slice(0, -1).some((box) => {
-        const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1);
+      const sum = sumOf(q), /* Over a short stretch it may be a size smaller, as the numbers along the scale are. */ full = sum.length ? [s.tag, tickSize(s)].flatMap((size) => wide1.map((m) => [...base(m), ...sum.map((l) => ({ ...l, size })), ...s.apart(more(m))])) : [], tryAt = (forms: Line[][], far1 = REACH, crowded = false) => q.boxes.slice(0, -1).some((box) => {
+        const own = q.pts.filter(([a]) => a >= box.x - 1 && a <= box.x + box.w + 1), way = far1 === REACH ? { strict: true } : { strict: "guides" as const, upright: true };
         if (far1 === REACH && forms.some((lines) => s.along(layer, lines, own, box, { gap: 5, clean: true }))) return true;
-        const spots = own.filter((_, i) => roomy || i % 2 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: far1, line: true, clean: true, strict: far1 === REACH || "guides" }) })).filter((k) => k.b && (far1 === REACH || (k.b.long < REACH || Math.abs(k.b.from[0] - k.p[0]) < 3) && !s.room.met(...k.b.from, ...k.b.end)));
+        const spots = own.filter((_, i) => roomy || i % 2 === 0).map((p) => ({ p, b: s.room.place(forms.map((l) => s.size(l)), { x: p[0], y: p[1], r: 2 }, box, { near: 8, far: far1, line: true, clean: true, ...way }) })).filter((k) => k.b && (far1 === REACH || crowded || !s.room.met(...k.b.from, ...k.b.end)));
         if (!spots.length) return false;
         // The hairline is short, upright where it can be, and passes between the marks where it can.
         const far = (k: (typeof spots)[number]) => k.b!.long + 1.5 * Math.abs(k.b!.from[0] - k.p[0]) + 24 * s.room.met(...k.b!.from, ...k.b!.end), best = spots.reduce((a, b) => (far(b) < far(a) ? b : a)).p;
-        return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: far1, only: true, strict: far1 === REACH || "guides" });
-      }), told = !!full.length && (tryAt(full) || tryAt(full, FAR)), put = told || tryAt(forms) || tryAt(forms, FAR); if (told) s.sums.push(sum[0]!.text); else if (full.length && put && !s.last) { s.want = 20; s.asks++; }
+        return !!s.callout(layer, forms, { x: best[0], y: best[1], r: 2 }, box, { near: 8, far: far1, only: true, ...way });
+      }), told = !!full.length && (tryAt(full) || tryAt(full, FAR) || s.last && tryAt(full, FAR, true)), put = told || tryAt(forms) || tryAt(forms, FAR); if (told) s.sums.push(sum[0]!.text); else if (full.length && put && !s.last) { s.want = 20; s.asks++; }
       if (!put && !s.last) { s.want = 20; s.asks++; continue; }
-      if (put) continue;
+      if (put || !said1 && tryAt(forms, FAR, true)) continue;
       // With no clear place even then, the words go under the graph, and the number with them if it has none either.
       const line1 = !q.place ? "The thick line" : q.place.startsWith("a") || q.place.startsWith("i") ? `The thick line ${q.place}` : `The ${q.place.replace(" from", " thick line from")}`, say = q.own ? `${q.own}${q.place ? ` (${q.place})` : ""}: ${num.text}` : `${line1} is ${num.text}`, note1 = said1 && fronted(q.own, said1);
       // Its number with its name, or its number alone, still stands on the line: sooner that than a long line across everything else.
