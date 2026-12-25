@@ -325,7 +325,7 @@ function saidOn(g: Graph, tight = g.brief): Rungs {
     th = set(g, "line", 0),
     cells = squared(g, D),
     avg = c.how === "mean" ? " Lines mark the averages." : c.how === "median" ? " Half stand each side of a line." : "",
-    score = p.top ? ` Dark ones score ${th} or more.` : "";
+    score = p.top ? ` Bold ones score ${th} or more.` : "";
   const long = cells
       ? `${n}, each in the square of its two scores.`
       : `${n}, each placed by its two ${g.col("x")?.unit || g.col("y")?.unit ? "figures" : "scores"}.`,

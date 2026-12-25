@@ -1584,7 +1584,7 @@ export const line: Kind = {
     const one1 = set<string>(g, "dots", ""),
       lit = set<number[]>(g, "lit", []);
     if (one1)
-      return `${lit.length ? `The ${number(lit.length, 0)} dark dots (${set<string>(g, "litSaid", "")}) hold ${say(litShare(g), 0, "%")} of the ${set<string>(g, "of", "")}` : `Each dot is ${one1}`}.`;
+      return `${lit.length ? `The ${number(lit.length, 0)} bold dots (${set<string>(g, "litSaid", "")}) hold ${say(litShare(g), 0, "%")} of the ${set<string>(g, "of", "")}` : `Each dot is ${one1}`}.`;
     if (brief) return `${dots}.${joins || many}`;
     return C.length > 1
       ? `${dots}${C.length > 6 ? `, on ${C.length} curves` : ""}.${joins || (g.r.names.name ? ` Each curve is one ${low(g.name("name"))}.` : "")}`

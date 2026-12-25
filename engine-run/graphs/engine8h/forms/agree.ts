@@ -590,7 +590,7 @@ function named(s: Scene, name: string, [x, y]: [number, number], box: { x: numbe
       if (!best || c < best.c) best = { x: px, y: py, c };
     }
   if (!best) {
-    under(s, `The dark line is ${name}.`);
+    under(s, `The bold line is ${name}.`);
     return;
   }
   const ex = Math.max(best.x, Math.min(best.x + b.w, x)),
