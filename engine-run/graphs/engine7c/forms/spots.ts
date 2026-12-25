@@ -1,0 +1,530 @@
+import {
+  answers,
+  cap,
+  EDGE,
+  finish,
+  fitRows,
+  footAxis,
+  groups,
+  has,
+  kept,
+  LEAD,
+  leftAxis,
+  list,
+  low,
+  made,
+  median,
+  number,
+  numbers,
+  plural,
+  r1,
+  scale,
+  set,
+  squash,
+  ticks,
+  tickSize,
+  titleOf,
+  under,
+  word,
+} from "./kit";
+import { gives, says, wrote } from "./cloud-kit";
+import type { Col } from "../table";
+import type { Box } from "../draw/place";
+import type { Line } from "../draw/scene";
+import type { Fault, Form, Graph, Mark, Material, Scene, Table, Told, Vouched } from "./types";
+
+/**
+ * What happened at each place: a shot scored or missed, a tree alive or dead, a nest that fledged. A dot stands where each one was, drawn to scale, and those that
+ * ended the way the finding speaks of are dark. Shots at a football goal have the goal and the penalty area drawn round them, but only when the write-up's own
+ * counts, inside the area and outside, come out of these places.
+ *
+ * On the recipe: `hit` is the ending that is dark, `did` how it is said ("were goals"), `pitch` that the area is drawn. On a pitch x is how far across from the
+ * left touchline and y how far out from the goal line.
+ */
+type T = { i: number; x: number; y: number; hit: boolean; in: boolean };
+const X = /^(?:x|east\w*|across|shot[\s_]?x|loc\w*[\s_]?x|pos\w*[\s_]?x|coord\w*[\s_]?x|start[\s_]?x)\b/i,
+  Y = /^(?:y|north\w*|up|along|shot[\s_]?y|loc\w*[\s_]?y|pos\w*[\s_]?y|coord\w*[\s_]?y|start[\s_]?y)\b/i,
+  END =
+    /\b(?:outcome|result|scored|goal|status|state|alive|survived|survival|fate|condition|found|present|occupied|success|made|hit|health|damage\w*|fledged|germinated|infected)\b/i,
+  YES =
+    /^(?:goals?|scored|hit|made|in|yes|y|true|1|dead|died|infected|present|found|failed|fledged|hatched|collapsed|damaged|diseased|occupied|success\w*)$/i,
+  headOf = (c: Col) => squash(c.name.replace(/[_]+/g, " "));
+/** A football pitch by its laws, in metres: the penalty area, the six-yard area, the goal, the spot and the arc. */
+const PITCH = { wide: 68, deep: 105, area: [40.32, 16.5], six: [18.32, 5.5], goal: 7.32, spot: 11, arc: 9.15 } as const;
+type Found = { x: Col; y: Col; end: Col };
+function find(t: Table, m: Material): Found | null {
+  if (t.n < 15 || t.n > 4000 || t.made) return null;
+  const C = numbers(t, 12),
+    x = C.find((c) => X.test(headOf(c))),
+    y = C.find((c) => c !== x && Y.test(headOf(c)));
+  if (!x || !y || (x.unit ?? "") !== (y.unit ?? "")) return null;
+  const text = wrote(m),
+    E = t.cols.filter((c) => !c.made && c !== x && c !== y && (c.levels?.length ?? 0) >= 2 && c.levels!.length <= 8 && !c.num),
+    // The ending is a column headed as one, or one whose words the write-up counts.
+    end = E.find((c) => END.test(headOf(c))) ?? E.find((c) => c.levels!.length === 2 && c.levels!.some((l) => YES.test(l)));
+  if (!end || !/[a-z0-9]/i.test(text)) return null;
+  const both = kept(t).filter((i) => has(x, i) && has(y, i));
+  // Places along one line, or the same few over again, are no plan.
+  if (both.length < 12 || new Set(both.map((i) => x.raw[i])).size < 6 || new Set(both.map((i) => y.raw[i])).size < 6) return null;
+  return { x, y, end };
+}
+/** The ending the finding is about: the one the title names, else the one that means "it happened", else the one the write-up counts. */
+function hitOf(f: Found, t: Table, title: string, text: string): string {
+  const L = f.end.levels!,
+    n = (l: string) => kept(t).filter((i) => (f.end.levels![f.end.lv![i]!] ?? "") === l).length,
+    root = (l: string) => l.toLowerCase().replace(/s$/, "");
+  return (
+    L.find(
+      (l) => l.length > 2 && (says(title, l) || says(title, plural(l, 2)) || new RegExp(`\\b${root(l).replace(/[^\w ]/g, ".")}`, "i").test(title)),
+    ) ??
+    L.find((l) => YES.test(l)) ??
+    L.find((l) => new RegExp(`\\b${n(l)}\\s(?:\\w+\\s)?${root(l).replace(/[^\w ]/g, ".")}`, "i").test(text)) ??
+    [...L].sort((a, b) => n(a) - n(b))[0]!
+  );
+}
+const inArea = (x: number, y: number): boolean => y <= PITCH.area[1] + 1e-9 && Math.abs(x - PITCH.wide / 2) <= PITCH.area[0] / 2 + 1e-9;
+/** The ways a file can give places on a pitch, turned to metres across from the left and out from the goal line: which one gives back the write-up's own counts. */
+function onPitch(P: { x: number; y: number; hit: boolean }[], text: string): ((p: { x: number; y: number }) => [number, number]) | null {
+  if (
+    !/\bpenalty (?:area|box)\b|\b(?:18|eighteen)[- ]yard box\b|\binside the box\b/i.test(text) ||
+    !/\b(?:shots?|goals?|football|soccer)\b/i.test(text)
+  )
+    return null;
+  const { wide: W, deep: D } = PITCH,
+    across: ((v: number) => number)[] = [
+      (v) => v,
+      (v) => W - v,
+      (v) => v + W / 2,
+      (v) => (v * W) / 100,
+      (v) => W - (v * W) / 100,
+      (v) => (v * W) / 80,
+      (v) => v * W,
+    ],
+    out: ((v: number) => number)[] = [
+      (v) => v,
+      (v) => D - v,
+      (v) => D / 2 - v,
+      (v) => D - (v * D) / 100,
+      (v) => (v * D) / 100,
+      (v) => D - (v * D) / 120,
+      (v) => D - v * D,
+    ];
+  let best: { f: (p: { x: number; y: number }) => [number, number]; n: number } | null = null;
+  for (const turn of [false, true])
+    for (const a of across)
+      for (const o of out) {
+        const f = (p: { x: number; y: number }): [number, number] => (turn ? [a(p.x), o(p.y)] : [a(p.y), o(p.x)]),
+          Q = P.map((p) => ({ at: f(p), hit: p.hit }));
+        if (Q.some(({ at: [x, y] }) => x < -1 || x > W + 1 || y < -0.5 || y > D * 0.75)) continue;
+        const I = Q.filter((q) => inArea(...q.at)),
+          n1 = I.length,
+          h1 = I.filter((q) => q.hit).length,
+          n0 = Q.length - n1,
+          h0 = Q.filter((q) => q.hit).length - h1;
+        if (!n1 || !n0 || !gives(text, n1) || !(gives(text, n0) || gives(text, h1))) continue;
+        const n = [n1, n0, h1, h0].filter((v) => gives(text, v)).length;
+        if (n >= 3 && (!best || n > best.n)) best = { f, n };
+      }
+  return best?.f ?? null;
+}
+const pitch = (g: Graph) => set(g, "pitch", false),
+  hit = (g: Graph) => set(g, "hit", "yes"),
+  did = (g: Graph) => set(g, "did", low(hit(g))),
+  many = (g: Graph) => g.r.names.rows ?? "places",
+  one = (g: Graph) => g.r.names.row ?? "place",
+  u = (g: Graph) => g.col("x")?.unit ?? "";
+const ALL = new WeakMap<Graph, T[]>();
+function rowsOf(g: Graph): T[] {
+  const had = ALL.get(g);
+  if (had) return had;
+  const A = g.val("x"),
+    B = g.val("y"),
+    out = A.flatMap((x, i): T[] => {
+      const y = B[i];
+      return x === null || y === null || y === undefined ? [] : [{ i, x, y, hit: word(g, "end", i) === hit(g), in: pitch(g) && inArea(x, y) }];
+    });
+  ALL.set(g, out);
+  return out;
+}
+const tally = (g: Graph) => {
+  const R = rowsOf(g),
+    I = R.filter((r) => r.in),
+    O = R.filter((r) => !r.in),
+    h = (l: T[]) => l.filter((r) => r.hit).length;
+  return { R, n: R.length, hits: h(R), inN: I.length, inH: h(I), outN: O.length, outH: h(O) };
+};
+/** How far each was from the middle of the goal. */
+const far = (r: T): number => Math.hypot(r.x - PITCH.wide / 2, r.y);
+
+function build(f: Found, told: Told, t: Table, m: Material) {
+  const text = wrote(m),
+    H = hitOf(f, t, told.title, text),
+    rows = kept(t).filter((i) => has(f.x, i) && has(f.y, i)),
+    lost = kept(t).length - rows.length,
+    endOf = (i: number) => f.end.levels![f.end.lv![i]!] ?? null,
+    raw = rows.map((i) => ({ x: f.x.num![i]!, y: f.y.num![i]!, hit: endOf(i) === H })),
+    on = onPitch(raw, text),
+    at = on ? raw.map((p) => on(p)) : raw.map((p): [number, number] => [p.x, p.y]),
+    T0 = `${told.title} ${text}`.toLowerCase(),
+    row =
+      on || /\bshots?\b/.test(T0)
+        ? "shot"
+        : (["tree", "nest", "burrow", "plot", "find", "crater", "plant", "house", "building", "cell", "pothole", "seedling"]
+            .map((w) => ({ w, n: T0.split(new RegExp(`\\b${w}s?\\b`)).length - 1 }))
+            .sort((a, b) => b.n - a.n)
+            .find((q) => q.n > 1)?.w ?? (/^(?:row|id|match|no)$/i.test(t.rowName) ? "place" : low(t.rowName))),
+    verb = /^goals?$|^scored$/i.test(H)
+      ? "went in"
+      : /^(?:yes|y|true|1)$/i.test(H)
+        ? `were ${low(headOf(f.end))}`
+        : /(?:ed|ied)$/i.test(H)
+          ? low(H)
+          : `were ${low(H)}`,
+    dp = Math.max(f.x.dp, f.y.dp, on ? 1 : 0);
+  return finish(
+    spots,
+    {
+      t,
+      y: ["y"],
+      by: "end",
+      names: {
+        x: on ? "Across from the left touchline" : cap(headOf(f.x)),
+        y: on ? "Out from the goal line" : cap(headOf(f.y)),
+        end: cap(headOf(f.end)),
+        row,
+        rows: plural(row, 2),
+      },
+      data: {
+        rows: rows.length,
+        cols: [
+          made(
+            "x",
+            at.map((p) => p[0]),
+            Math.min(3, dp),
+            on ? "m" : f.x.unit,
+          ),
+          made(
+            "y",
+            at.map((p) => p[1]),
+            Math.min(3, dp),
+            on ? "m" : f.y.unit,
+          ),
+          groups(
+            "end",
+            rows.map(endOf),
+            f.end.levels!.filter((l) => rows.some((i) => endOf(i) === l)),
+          ),
+        ],
+      },
+      set: { hit: H, did: verb, ...(on ? { pitch: true } : {}) },
+      notes: [
+        ...(on
+          ? ["The pitch is drawn to scale, 68 m wide. The penalty area is the laws' own, 16.5 m deep and 40.3 m wide."]
+          : ["Drawn to scale: a step is as long up as it is across."]),
+        ...(lost
+          ? [
+              `${lost === 1 ? "One" : cap(number(lost, 0))} ${plural(row, lost)} ${lost === 1 ? "has" : "have"} no place in the file, so ${lost === 1 ? "it isn't" : "they aren't"} drawn.`,
+            ]
+          : []),
+      ],
+    },
+    { ...told, rowIs: row, rowsAre: plural(row, 2), strong: [] },
+    text,
+  );
+}
+
+/* ---------------- drawing ---------------- */
+
+type Lay = { x: (v: number) => number; y: (v: number) => number; k: number; box: Box };
+function lay(g: Graph, left: number, right: number, top: number, most: number): Lay {
+  const R = rowsOf(g);
+  if (pitch(g)) {
+    const deep = Math.max(...R.map((r) => r.y), PITCH.area[1] + 5) + 1.5,
+      k = Math.min((right - left) / PITCH.wide, most / deep),
+      x0 = (left + right - PITCH.wide * k) / 2;
+    return { k, x: (v) => x0 + v * k, y: (v) => top + v * k, box: { x: x0, y: top, w: PITCH.wide * k, h: deep * k } };
+  }
+  const xs = R.map((r) => r.x),
+    ys = R.map((r) => r.y),
+    [a, b, c, d] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)],
+    pad = Math.max(b - a, d - c) * 0.03 || 1,
+    W = b - a + 2 * pad,
+    H = d - c + 2 * pad,
+    k = Math.min((right - left) / W, most / H);
+  return { k, x: (v) => left + (v - a + pad) * k, y: (v) => top + (d + pad - v) * k, box: { x: left, y: top, w: W * k, h: H * k } };
+}
+function pitchLines(s: Scene, L: Lay): void {
+  const M = PITCH.wide / 2,
+    X1 = (v: number) => r1(L.x(M + v)),
+    Y1 = (v: number) => r1(L.y(v)),
+    { area, six, goal, spot, arc } = PITCH,
+    side = (w: number, d: number) => `M${X1(-w / 2)} ${Y1(0)}V${Y1(d)}H${X1(w / 2)}V${Y1(0)}`,
+    half = Math.sqrt(arc ** 2 - (area[1] - spot) ** 2),
+    foot = r1(L.box.y + L.box.h);
+  s.line(
+    "ground",
+    `M${X1(-M)} ${foot}V${Y1(0)}H${X1(M)}V${foot}${side(six[0], six[1])}M${X1(-half)} ${Y1(area[1])}A${r1(arc * L.k)} ${r1(arc * L.k)} 0 0 0 ${X1(half)} ${Y1(area[1])}M${X1(-0.35)} ${Y1(spot)}H${X1(0.35)}`,
+    "gx-tick",
+  );
+  s.line("ground", side(area[0], area[1]), "gx-axis");
+  s.line("ground", `M${X1(-goal / 2)} ${Y1(0)}V${Y1(-2)}H${X1(goal / 2)}V${Y1(0)}`, "gx-axis");
+  const [a, b] = [L.x(M - area[0] / 2), L.x(M + area[0] / 2)];
+  s.room.line([a, L.y(0)], [a, L.y(area[1])], 1, true);
+  s.room.line([b, L.y(0)], [b, L.y(area[1])], 1, true);
+  s.room.line([a, L.y(area[1])], [b, L.y(area[1])], 1, true);
+}
+function field(s: Scene, g: Graph, L: Lay, r: number): Mark[] {
+  const R = rowsOf(g),
+    at = (l: T[]) => l.map((q): [number, number] => [L.x(q.x), L.y(q.y)]);
+  s.marks("marks", "soft", at(R.filter((q) => !q.hit)), r, { halo: true });
+  s.marks("finding", "strong", at(R.filter((q) => q.hit)), r * 1.45, { halo: true });
+  for (const [x, y] of at(R)) s.room.dot(x, y, 1);
+  return R.map((q) => ({ x: L.x(q.x), y: L.y(q.y), k: q.i, shade: q.hit ? ("strong" as const) : ("soft" as const) }));
+}
+/** Writes words at the first clear place of a box, the nearest to a corner first. */
+function corner(s: Scene, lines: Line[], b: Box, layer: "finding" | "groups", from: "top" | "foot" = "top"): boolean {
+  const w = s.size(lines);
+  for (let dy = 0; dy + w.h <= b.h; dy += 5)
+    for (const x of [b.x, b.x + b.w - w.w]) {
+      const y = from === "top" ? b.y + dy : b.y + b.h - w.h - dy;
+      if (x >= b.x - 0.5 && s.room.free({ x, y, w: w.w, h: w.h }, 4) && !s.room.over({ x: x - 6, y: y - 4, w: w.w + 12, h: w.h + 8 }, Infinity)) {
+        s.write(layer, lines, x, y, "start", { halo: true });
+        return true;
+      }
+    }
+  return false;
+}
+function draw(s: Scene, g: Graph): void {
+  const q = tally(g);
+  if (q.n < 2) {
+    s.h = 60;
+    return;
+  }
+  const sz = tickSize(s),
+    big = s.phone ? 25 : 30,
+    rad = (q.n > 400 ? 2 : q.n > 160 ? 2.6 : 3.4) * (s.phone ? 0.9 : 1),
+    says1 = (n: string, text: string, w: number, lead1: boolean): Line[] => [
+      { text: n, size: big, weight: "f", ...(lead1 ? {} : { tone: "muted" as const }) },
+      ...fitRows(s, text, w, "r", 3).map((text) => ({ text })),
+    ];
+  let L: Lay, marks: Mark[];
+  if (pitch(g)) {
+    const top = 24;
+    L = lay(g, EDGE, s.w - EDGE, top, s.phone ? 300 : 400);
+    pitchLines(s, L);
+    marks = field(s, g, L, rad);
+    s.write("ground", [{ text: "goal", size: sz, tone: "muted" }], L.x(PITCH.wide / 2 + PITCH.goal / 2) + 8, L.y(0) - sz * LEAD - 2);
+    s.h = L.box.y + L.box.h + 6;
+    const inside = `${q.inN}`,
+      A = says1(`${q.inH} of ${inside}`, `from inside the area ${did(g)}`, 122, true),
+      B = says1(`${q.outH} of ${q.outN}`, g.brief ? "from outside it" : `from outside it ${did(g)}`, 150, false),
+      a = L.x(PITCH.wide / 2 - PITCH.area[0] / 2);
+    const side: Box = { x: L.box.x + 6, y: L.y(0) + 8, w: a - L.box.x - 14, h: L.y(PITCH.area[1]) - L.y(0) },
+      low1: Box = { x: L.box.x + 6, y: L.y(PITCH.area[1]) + 8, w: L.box.w - 12, h: L.box.y + L.box.h - L.y(PITCH.area[1]) - 8 };
+    const okA = !s.phone && s.size(A).w <= side.w && corner(s, A, side, "finding"),
+      okB = !s.phone && okA && corner(s, B, low1, "finding", "foot");
+    if (!okA || !okB) {
+      const half = s.w / 2 - 10,
+        P = okA ? null : says1(`${q.inH} of ${inside}`, "from inside the area", half, true),
+        Q = says1(`${q.outH} of ${q.outN}`, "from outside it", half, false);
+      if (P) s.write("finding", P, 0, s.h + 4);
+      s.write("finding", Q, P ? s.w / 2 + 4 : 0, s.h + 4);
+      s.h += 4 + Math.max(P ? s.size(P).h : 0, s.size(Q).h);
+    }
+  } else {
+    const xs = q.R.map((r) => r.x),
+      ys = q.R.map((r) => r.y),
+      T = ticks(Math.min(...ys), Math.max(...ys), s.phone ? 4 : 5),
+      left = Math.ceil(Math.max(...T.map((t) => s.m(`${t.text} ${u(g)}`, sz, "r")))) + 12,
+      top = 6;
+    L = lay(g, left, s.w - EDGE, top, s.phone ? 330 : 420);
+    const y = scale(Math.min(...ys), Math.max(...ys), L.y(Math.min(...ys)), L.y(Math.max(...ys))),
+      x = scale(Math.min(...xs), Math.max(...xs), L.x(Math.min(...xs)), L.x(Math.max(...xs)));
+    leftAxis(
+      s,
+      y,
+      T.map((t, i) => (i === T.length - 1 ? { ...t, text: `${t.text} ${u(g)}`.trim() } : t)),
+      left,
+      L.box.x + L.box.w,
+      "",
+      0,
+    );
+    const { box } = L;
+    s.line("ground", `M${r1(box.x)} ${r1(box.y)}H${r1(box.x + box.w)}V${r1(box.y + box.h)}H${r1(box.x)}Z`, "gx-tick");
+    marks = field(s, g, L, rad);
+    const TX = ticks(Math.min(...xs), Math.max(...xs), s.phone ? 4 : 6);
+    s.h = footAxis(
+      s,
+      x,
+      TX.map((t, i) => (i === TX.length - 1 ? { ...t, text: `${t.text} ${u(g)}`.trim() } : t)),
+      box.y + box.h,
+      left,
+      box.x + box.w,
+      "",
+    );
+    const A = says1(`${q.hits} of ${q.n}`, `${many(g)} ${did(g)}`, 200, true),
+      free = s.w - EDGE - (box.x + box.w);
+    if (free > s.size(A).w + 24) s.write("finding", A, box.x + box.w + 22, box.y + 4);
+    else {
+      s.write("finding", A, 0, s.h + 6);
+      s.h += 6 + s.size(A).h;
+    }
+  }
+  const other = (g.col("end")?.levels ?? []).filter((l) => l !== hit(g)),
+    n = (l: string) => q.R.filter((r) => word(g, "end", r.i) === l).length;
+  if (other.length > 1) under(s, `The light dots: ${list(other.map((l) => `${low(l)} ${n(l)}`))}.`, true);
+  answers(
+    s,
+    spots,
+    g,
+    marks,
+    q.R.filter((r) => r.hit).map((r) => r.i),
+  );
+}
+
+export const spots: Form = {
+  id: "spots",
+  offers(t, m) {
+    const f = find(t, m);
+    if (!f) return [];
+    const H = hitOf(f, t, "", wrote(m)),
+      row = /\bshots?\b/i.test(wrote(m)) ? "shot" : "one";
+    return [
+      {
+        form: "spots",
+        table: t.id,
+        parts: { x: f.x.name, y: f.y.name, end: f.end.name },
+        says: `where each ${row} was, to scale, the ones marked ${low(H).split(" ").slice(0, 3).join(" ")} dark`,
+      },
+    ];
+  },
+  fromFile(o, told, m) {
+    const t = m.tables.find((q) => q.id === o.table),
+      f = t && find(t, m);
+    return t && f
+      ? build(f, told, t, m)
+      : { miss: "no places with what happened at each", ask: "Which columns say where each one was, and what happened there?" };
+  },
+  facts(g) {
+    const q = tally(g),
+      s = did(g),
+      out: Vouched[] = [];
+    if (pitch(g))
+      out.push(
+        { key: "in", value: q.inH, dp: 0, of: q.inN, whole: "nin", says: `goals from inside the penalty area box ${s} scored` },
+        { key: "out", value: q.outH, dp: 0, of: q.outN, whole: "nout", says: `goals from outside the penalty area box long range ${s} scored` },
+        { key: "nin", value: q.inN, dp: 0, of: q.n, whole: "n", says: `${many(g)} taken from inside the penalty area box` },
+        { key: "nout", value: q.outN, dp: 0, of: q.n, whole: "n", says: `${many(g)} taken from outside the penalty area box` },
+        ...(q.inN
+          ? [{ key: "in%", value: (100 * q.inH) / q.inN, dp: 0, unit: "%", says: `of ${many(g)} from inside the area ${s} conversion scored` }]
+          : []),
+        ...(q.outN
+          ? [{ key: "out%", value: (100 * q.outH) / q.outN, dp: 0, unit: "%", says: `of ${many(g)} from outside the area ${s} conversion scored` }]
+          : []),
+        ...(q.outN ? [{ key: "nout%", value: (100 * q.outN) / q.n, dp: 0, unit: "%", says: `of ${many(g)} were taken from outside the area` }] : []),
+        ...(q.outH && q.inN
+          ? [{ key: "times", value: q.inH / q.inN / (q.outH / q.outN), dp: 0, says: "times as likely as often inside outside" }]
+          : []),
+      );
+    out.push(
+      { key: "hits", value: q.hits, dp: 0, of: q.n, whole: "n", says: `${many(g)} ${s} ${low(hit(g))} in all` },
+      { key: "n", value: q.n, dp: 0, says: `${many(g)} in all with a place` },
+    );
+    if (q.n) out.push({ key: "hits%", value: (100 * q.hits) / q.n, dp: 0, unit: "%", says: `of all ${many(g)} ${s}` });
+    if (pitch(g))
+      for (const [k, l, w] of [
+        ["near", q.R.filter((r) => r.hit), `typical median distance ${s} goal`],
+        ["nearno", q.R.filter((r) => !r.hit), "typical median distance missed not scored"],
+      ] as const)
+        if (l.length) out.push({ key: k, value: median(l.map(far)), dp: 0, unit: "m", says: w });
+    return out;
+  },
+  draw,
+  tile(s, g) {
+    s.h = s.tall ?? s.w * 0.75;
+    if (!rowsOf(g).length) return;
+    const L0 = lay(g, 8, s.w - 8, 0, s.h - 22),
+      dx = (s.w - L0.box.w) / 2 - L0.box.x,
+      dy = (s.h - L0.box.h) / 2 + (pitch(g) ? 4 : 0),
+      L: Lay = { ...L0, x: (v) => L0.x(v) + dx, y: (v) => L0.y(v) + dy, box: { ...L0.box, x: L0.box.x + dx, y: L0.box.y + dy } };
+    if (pitch(g)) pitchLines(s, L);
+    else s.line("ground", `M${r1(L.box.x)} ${r1(L.box.y)}H${r1(L.box.x + L.box.w)}V${r1(L.box.y + L.box.h)}H${r1(L.box.x)}Z`, "gx-tick");
+    answers(s, spots, g, field(s, g, L, rowsOf(g).length > 160 ? 2 : 2.8), []);
+  },
+  count(g, short) {
+    const q = tally(g),
+      end = /^went in$/.test(did(g)) ? "The dark ones went in." : `The dark ones ${did(g)}.`;
+    return short
+      ? `${q.n} ${many(g)}, a dot where each was. ${end}`
+      : `${q.n} ${many(g)}, one dot each, where ${pitch(g) ? "it was taken" : "it stood"}. ${end}`;
+  },
+  speak(g) {
+    const q = tally(g);
+    return pitch(g)
+      ? `${q.inH} of ${q.inN} ${many(g)} from inside the penalty area ${did(g)}, and ${q.outH} of ${q.outN} from outside it. ${q.n} in all.`
+      : `${q.hits} of ${q.n} ${many(g)} ${did(g)}, each at its place.`;
+  },
+  table(g) {
+    const q = tally(g),
+      R = [...q.R.filter((r) => r.hit), ...q.R.filter((r) => !r.hit)].slice(0, 120),
+      dp = g.col("x")?.dp ?? 0;
+    return {
+      heads: [cap(one(g)), g.name("x"), g.name("y"), g.name("end")],
+      rows: [
+        [`All ${many(g)}`, "", "", `${q.hits} of ${q.n} ${did(g)}`],
+        ...(pitch(g)
+          ? [
+              ["Inside the penalty area", "", "", `${q.inH} of ${q.inN} ${did(g)}`],
+              ["Outside it", "", "", `${q.outH} of ${q.outN} ${did(g)}`],
+            ]
+          : []),
+        ...R.map((r) => [`${cap(one(g))} ${r.i + 1}`, `${number(r.x, dp)} ${u(g)}`.trim(), `${number(r.y, dp)} ${u(g)}`.trim(), word(g, "end", r.i)]),
+      ],
+    };
+  },
+  press(g, k) {
+    const r = rowsOf(g).find((q) => q.i === k)!,
+      dp = g.col("x")?.dp ?? 0;
+    return {
+      title: cap(low(word(g, "end", k)) || one(g)),
+      rows: pitch(g)
+        ? [
+            { shade: r.hit ? ("strong" as const) : ("soft" as const), text: `${number(far(r), 0)} m from the middle of the goal` },
+            { text: r.in ? "Inside the penalty area" : "Outside the penalty area" },
+          ]
+        : [
+            { shade: r.hit ? ("strong" as const) : ("soft" as const), text: `${number(r.x, dp)} ${u(g)} across`.replace("  ", " ") },
+            { text: `${number(r.y, dp)} ${u(g)} up`.replace("  ", " ") },
+          ],
+    };
+  },
+  own(g) {
+    const q = tally(g);
+    return pitch(g)
+      ? `${q.inH} of ${q.inN} ${many(g)} inside the area ${did(g)}, ${q.outH} of ${q.outN} outside`
+      : `${q.hits} of ${q.n} ${many(g)} ${did(g)}`;
+  },
+  means(g, a): Fault[] {
+    const t = a.title ?? titleOf(g),
+      q = tally(g),
+      bad = (what: string): Fault[] => [{ rule: "M11", what }];
+    if (q.n < 10 || !q.hits)
+      return [
+        { rule: "M7", what: "too few places, or none that ended the way the finding speaks of", ask: "Where was each one, and what happened there?" },
+      ];
+    if (g.r.origin === "code" || !pitch(g)) return [];
+    const inside = t.search(/\binside\b|\bclose(?:r)?\b/i),
+      outside = t.search(/\boutside\b|\blong[- ]range\b|\bfrom (?:distance|range|far)\b/i),
+      more = /\b(?:more|most|better|higher|likelier|best)\b/i.test(t),
+      less = /\b(?:less|fewer|rarely|seldom|worse|lower|least|hardly ever)\b/i.test(t),
+      a1 = q.inN ? q.inH / q.inN : 0,
+      b1 = q.outN ? q.outH / q.outN : 0,
+      // "More shots were taken from outside" is about how many, and not about how many went in.
+      rate = /\b(?:went in|scor\w+|goals?|convert\w*|conversion|success\w*|in the net|likel\w+)\b/i.test(t);
+    if (rate && more !== less && inside >= 0 !== outside >= 0) {
+      const up = inside >= 0 ? a1 > b1 : b1 > a1;
+      if (up !== more) return bad(`the title says the opposite of the counts: ${q.inH} of ${q.inN} inside and ${q.outH} of ${q.outN} outside`);
+    }
+    return [];
+  },
+};
