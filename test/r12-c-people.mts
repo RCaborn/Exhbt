@@ -1,5 +1,6 @@
 /** Everybody who took part: a line for each person, or a dot, with the average over them. All of these projects are made up. */
 import type { Checked } from "../draw";
+import { figure } from "../draw/figure";
 import { Graph } from "../draw/scene";
 import { LIST } from "../forms/all";
 import { paperOf } from "../paper";
@@ -380,6 +381,24 @@ const four = Array.from({ length: 88 }, (_, i) => {
       "Rise of a tin loaf above the rim after forty minutes in the oven, cm, higher is lighter",
     );
   is("loaves: with room, the doubt is on the picture", !!short && /can\u2019t be told apart/.test(seen(short)), short ? seen(short) : "");
+  // Who was left out is counted; a mill or a date still goes by its name.
+  const left = (note: string): string => {
+    const g = short!;
+    return figure({ ...g, recipe: { ...g.recipe, notes: [note] } }, [720], { id: "n" })
+      .html.replace(/<div class="gx-sr">[\s\S]*$/, "")
+      .replace(/<[^>]+>/g, " ");
+  };
+  for (const [note, yes, no] of [
+    ["Ppt K4 and Ppt K19 are left out, as the file says.", /2 participants left out/, /K4|K19/],
+    ["Child 7 is left out.", /1 child left out/, /Child 7/],
+    ["Pupils 3, 8 and 11 are left out.", /3 pupils left out/, /Pupils 3/],
+    ["Volunteer V2 is left out.", /1 volunteer left out/, /V2/],
+    ["Mill 7 is left out.", /Mill 7|1 row left out/, /1 mill/],
+    ["3 pupils with a number missing left out.", /3 pupils/, /1 pupil /],
+    ["Subject lines are left out.", /Subject lines|row left out/, /participant/],
+    ["The \u201cChild total\u201d row is left out.", /Child total|row/, /1 child/],
+  ] as [string, RegExp, RegExp][])
+    is(`left out: ${note}`, yes.test(left(note)) && !no.test(left(note)), left(note).slice(-260));
   is(
     "loaves: a full page says what the shades are",
     !!long && /Strongest where both\s*groups match|both groups match/.test(seen(long)),
