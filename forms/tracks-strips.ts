@@ -362,13 +362,15 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
     if (stem && P.length && !lag) continue;
     if (!stem) s.marks("finding", "strong", [[px, py]], bigDot, { halo: true });
     if (!words) continue;
-    const text = `${saidOf(m.s, m.s.v[m.i]!)} ${atOf(g, m.i, true)}`,
+    // Beside the moment the title names, the highest reading says its number quietly.
+    const peak = marks.some((q) => q !== m && q.s === m.s && (q.why === "over" || q.why === "at")) && m.why !== "over" && m.why !== "at",
+      text = `${saidOf(m.s, m.s.v[m.i]!)} ${atOf(g, m.i, true)}`,
       within: Box = { x: p.x0, y: lag ? r.top - 4 : r.top - (r.head > 0 ? 2 : 0), w: p.x1 - p.x0, h: r.h + 4 };
     // Where a narrow strip has no room for when it was, how much it was still stands beside its dot.
     for (const w of g.brief && P.length ? [saidOf(m.s, m.s.v[m.i]!)] : [text, saidOf(m.s, m.s.v[m.i]!)])
       if (
         near(s, "finding", w, { x: px, y: py, r: bigDot + 1 }, within, {
-          bold: true,
+          bold: !peak,
           far: 70,
           max: s.phone ? 130 : 220,
           prefer: down(m.s.way) || m.why === "min" ? [1, 1] : [1, -1],
@@ -492,7 +494,10 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
       for (const [k, p] of panes.entries())
         end = Math.max(end, footAxis(s, p.at, T, foot, p.x0, p.x1, k === panes.length - 1 ? name : "", { gap: 4 }));
   }
-  for (const m of lag ? [] : marks.filter((q) => !P.length && rows.length > 1)) upright(s, "guides", xOf(m), top, foot, "gx-tick", true);
+  for (const m of lag
+    ? []
+    : marks.filter((q, i) => !P.length && rows.length > 1 && (!i || q.s !== marks[0]!.s || q.why === "over" || q.why === "at")))
+    upright(s, "guides", xOf(m), top, foot, "gx-tick", true);
   s.h = Math.ceil(tall ? tall : end + 4);
   answers(s, f, g, hits, first);
 }

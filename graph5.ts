@@ -46,6 +46,7 @@ import { doubtsDown } from "./lifted";
 import { gainsaid } from "./gainsaid";
 import { allEqual, atLevel } from "./gates";
 import { limitApart } from "./ceiling";
+import { faced } from "./facing";
 import { fewNumbers, holdsAll } from "./fuller";
 import { halvings, tooSoon } from "./halved";
 import { measureMissing } from "./subject-measure";
@@ -1194,7 +1195,7 @@ function drawnOnce(
     marked: string[] = [...(r.doubt?.ours ? [r.doubt.ours] : []), ...(r.doubt?.loose ?? [])];
   if (look) p = righted(p, paper, look, misses, marked, r.doubt?.names);
   if (look?.meant) seen0.meant = look.meant;
-  p = exceptNamed(limitApart(p), text);
+  p = exceptNamed(faced(limitApart(p)), text);
   {
     const w = worthy(p, text);
     p = w.p;

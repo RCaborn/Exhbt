@@ -776,8 +776,10 @@ export class Scene {
     anchor: "start" | "middle" | "end" = "start",
     o: { halo?: boolean; hold?: boolean } = {},
   ): Box {
-    const s = this.size(lines),
-      left = anchor === "start" ? x : anchor === "end" ? x - s.w : x - s.w / 2;
+    const s = this.size(lines);
+    // The last number of a scale, with its unit, stands under the end of the line and half of it reaches past. It is moved in, and never cut.
+    if (anchor === "middle" && lines.every((l) => l.tick) && s.w < this.w / 3) x = Math.max(s.w / 2, Math.min(x, this.w - 2 - s.w / 2));
+    const left = anchor === "start" ? x : anchor === "end" ? x - s.w : x - s.w / 2;
     if (!this.words) return { x: left, y, w: 0, h: 0 };
     let top = y;
     const by = !lines.some((l) => l.dot) ? 0 : anchor === "start" ? DOT : anchor === "middle" ? DOT / 2 : 0;
