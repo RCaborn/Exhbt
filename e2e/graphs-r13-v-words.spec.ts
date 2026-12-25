@@ -12,7 +12,7 @@ import { book, file } from "./fixtures/graphs/cases/book";
 import { is } from "./graphs";
 
 /** What a visitor reads that wasn't meant for them, or that doesn't read: a heading made plural, a way of doing it spoken of as people, a heading of the file's own given up for "Row", a line for the student on the page. */
-test("r13-v-words", async () => {
+test("what a visitor reads that wasn't meant for them, or that doesn't read", async () => {
   const sheet = (g: Checked | null) => (g ? formOf(g.recipe.form)!.table(new Graph(g.recipe, rowsOf(g))) : { heads: [], rows: [] }),
     report = (t: string) => `# Work\n\n${t}`;
 

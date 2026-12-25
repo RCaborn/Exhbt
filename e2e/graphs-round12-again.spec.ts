@@ -13,7 +13,7 @@ import { is } from "./graphs";
 import { OWN } from "./fixtures/graphs/cases/where";
 
 /** What an edit leaves behind: totals that were a sum, the lines under a graph, a title that no longer holds, and values that can't be. Nobody may be left with a number that isn't so. */
-test("round12-again", async () => {
+test("what an edit leaves behind", async () => {
   const own = JSON.parse(readFileSync(OWN, "utf8")) as (Checked & { id: string })[],
     T = Date.UTC(2026, 11, 25),
     get = (id: string) => own.find((g) => g.id === id)!,

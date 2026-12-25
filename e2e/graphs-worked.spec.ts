@@ -12,7 +12,7 @@ import { NOT_WORKED, WORKED, chance, mean, median, type Cells } from "./fixtures
 import { is } from "./graphs";
 
 /** A column worked out from others, which average a graph joins, serial numbers, a unit for a heading, and a sentence in two halves. */
-test("worked", async () => {
+test("a column worked out from others, which average a graph joins, serial numbers, a unit for a heading, and a sentence in two halves", async () => {
   const col = (t: Table, n: string): Col => t.cols.find((c) => c.name === n)!,
     works = (t: Table) => t.cols.filter((c) => c.work);
 

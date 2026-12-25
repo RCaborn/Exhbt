@@ -1,3 +1,4 @@
+import { isQuestion } from "./answers";
 import { finished } from "./finished";
 import {
   monthAt,
@@ -55,6 +56,7 @@ import {
   LEAD,
 } from "./kit";
 import { tickSize } from "@/components/graphs/draw/plane";
+import type { Layer } from "@/components/graphs/draw/scene";
 import { shapeOf } from "./steps";
 import type { Fault, Form, Graph, Made, Mark, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched } from "./types";
 import type { Col } from "../table";
@@ -622,8 +624,8 @@ function movesOf(t: Table): { name: string; across: string; v: string } | null {
   const rows = kept(t),
     cs = t.cols.filter((c) => !c.made && (c.type === "group" || c.type === "label") && !c.num && !ticked(c));
   let from = cs.find((c) => BEFORE.test(plainWord(c.name)) || /^first\b/i.test(plainWord(c.name))),
-    to = cs.find((c) => c !== from && (AFTER.test(plainWord(c.name)) || /^second\b/i.test(plainWord(c.name)))),
-    v = numbers(t).filter((c) => !SUMMED.test(c.name));
+    to = cs.find((c) => c !== from && (AFTER.test(plainWord(c.name)) || /^second\b/i.test(plainWord(c.name))));
+  const v = numbers(t).filter((c) => !SUMMED.test(c.name));
   // Asker and asked, passer and receiver: no heading says from or to, and the same names stand in both.
   if ((!from || !to) && cs.length === 2 && rows.length >= 8 && sameList(levelsOf(cs[0]!, rows), levelsOf(cs[1]!, rows))) [from, to] = cs;
   if (!from || !to || v.length !== 1 || cs.length > 2 || rows.length < 5) return null;
@@ -703,7 +705,15 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
   else if (S.shape === "long") {
     q = byLong(t, col(P.name)!, col(P.across)!, col(P.v)!);
     if (K === "count") q.cell = q.cell.map((r) => r.map((v) => v ?? 0));
-  } else q = byPair(t, col(P.name)!, col(P.across)!, noun || "rows");
+  } else {
+    // What the answer calls a row may be what the rows are sorted into, "towns". The word the write-up puts beside the count of them all is who they are.
+    const [a, b] = [col(P.name)!, col(P.across)!],
+      all = kept(t),
+      who = counted(text, all.length) ?? counted(text, all.filter((i) => has(a, i) && has(b, i)).length),
+      sorted =
+        [a, b].some((c) => c.levels && counted(text, c.levels.length) === noun) || [a, b].some((c) => plural(low(sayCol(t, c.name)), 2) === noun);
+    q = byPair(t, a, b, sorted ? (who ?? "rows") : noun || who || "rows");
+  }
   if (q.R.length < 2 || q.C.length < 2) return { miss: "fewer than two rows or columns", ask: "Which two lists does your table cross?" };
   let flipped = false;
   // One list on both sides keeps one order on both: the write-up's own where it gives one, or like by like, so that whatever was mixed up lies along the diagonal.
@@ -784,8 +794,10 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
           ? low(plural(stemOf(q.C)!, 2))
           : S.shape === "wide" || one || /(?:en|ed)$/i.test(P.across!)
             ? ""
-            : low(plural(sayCol(t, P.across!), 2)))),
-    rn = S.shape === "long" && K === "count" ? "row" : rowCol ? low(sayCol(t, rowCol)) : "thing";
+            : isQuestion(sayCol(t, P.across!))
+              ? "answers"
+              : low(plural(sayCol(t, P.across!), 2)))),
+    rn = S.shape === "long" && K === "count" ? "row" : rowCol ? (isQuestion(sayCol(t, rowCol)) ? "answer" : low(sayCol(t, rowCol))) : "thing";
   const data = { rows: vals.length, cols: [groups("name", names, q.R), groups("across", across, q.C), put] };
   const f = finish(
     grid,
@@ -1017,7 +1029,7 @@ function heads(
   };
 }
 /** Discs, whatever shape the look draws its dots in: a size can only be read off one shape. Below nothing they are open. */
-function discs(s: Scene, layer: "marks" | "finding", shade: Exclude<Shade, "ink">, pts: readonly [number, number][], r: number, open = false): void {
+function discs(s: Scene, layer: Layer, shade: Exclude<Shade, "ink">, pts: readonly [number, number][], r: number, open = false): void {
   if (!pts.length) return;
   const id = `${s.id}d${s.defs.length}`,
     stamp = (cls: string, w: number) => `<use href="#${id}" class="gx-m gx-dot ${cls}" style="--w:${r1(w)}px"/>`;
@@ -1149,7 +1161,7 @@ function counts(s: Scene, g: Graph): void {
   if (!tile) {
     if (said1)
       s.write(
-        one ? "groups" : "ground",
+        one ? "groups>marks" : "ground",
         [{ text: said1, size: tz, ...(one ? { tick: true } : { tone: "muted" as const }) }],
         tick || one ? left + (tick ? (cw - s.m(tops[0]!, tz, "r")) / 2 : 0) : left,
         0,
@@ -1159,7 +1171,7 @@ function counts(s: Scene, g: Graph): void {
       if (!h.lines.join("")) continue;
       const on = F.col.includes(j);
       s.write(
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         h.lines.map((text) => ({ text, size: tz, ...(on ? { weight: "b" as const } : { tick: true }) })),
         h.x,
         up + h.y,
@@ -1188,12 +1200,12 @@ function counts(s: Scene, g: Graph): void {
     if (!tile) {
       const lines = over ? [short(n)] : fitRows(s, short(n), left - (s.phone ? 6 : 12), on ? "b" : "r", 2),
         L = lines.map((text) => ({ text, ...(on ? { weight: "b" as const } : { tick: true }) }));
-      if (over) s.write(on ? "finding" : "groups", L, 0, y(i) - nameH + 3);
-      else beside(s, on ? "finding" : "groups", L, 0, mid);
+      if (over) s.write(on ? "finding>marks" : "groups>marks", L, 0, y(i) - nameH + 3);
+      else beside(s, on ? "finding>marks" : "groups>marks", L, 0, mid);
       if (ends)
         beside(
           s,
-          on ? "finding" : "groups",
+          on ? "finding>groups" : "groups",
           [on ? { text: bigEnd(i), size: big, weight: "f" } : { text: sum(i), tone: "muted", tick: true }],
           s.w - EDGE,
           mid,
@@ -1355,7 +1367,7 @@ function values(s: Scene, g: Graph): void {
     for (const [j, h] of hd.at.entries()) {
       const on = F.col.includes(j);
       s.write(
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         h.lines.map((text) => ({ text, size: tz, ...(on ? { weight: "b" as const } : { tick: true }) })),
         h.x,
         h.y,
@@ -1379,7 +1391,7 @@ function values(s: Scene, g: Graph): void {
     if (!tile)
       beside(
         s,
-        on ? "finding" : "groups",
+        on ? "finding>marks" : "groups>marks",
         (link ? [short(n)] : fitRows(s, short(n), left - (s.phone ? 6 : 12), on ? "b" : "r", 2)).map((text) => ({
           text,
           ...(on ? { weight: "b" as const } : { tick: true }),
@@ -1405,14 +1417,14 @@ function values(s: Scene, g: Graph): void {
       if (side)
         beside(
           s,
-          hot ? "finding" : "groups",
+          hot ? "finding>groups" : "groups",
           [{ text: t, size: z1, ...(hot ? { weight: f ? ("f" as const) : ("b" as const) } : { tone: "muted" as const, tick: true }) }],
           cx + rmax + 5,
           cy,
         );
       else if (below)
         s.write(
-          hot ? "finding" : "groups",
+          hot ? "finding>groups" : "groups",
           [{ text: t, size: tz, ...(hot ? { weight: "b" as const } : { tone: "muted" as const, tick: true }) }],
           cx,
           cy + rmax + 1,
@@ -1423,7 +1435,7 @@ function values(s: Scene, g: Graph): void {
   });
   for (const [key, pts] of [...P].sort()) {
     const [shade, open, k] = key.split(" ");
-    discs(s, shade === "strong" ? "finding" : "marks", shade as "soft" | "strong", pts, rad(Number(k)), open === "open");
+    discs(s, shade === "strong" ? "finding>marks" : "marks", shade as "soft" | "strong", pts, rad(Number(k)), open === "open");
   }
   let foot = y(nr);
   if (!tile && !side && !below) {

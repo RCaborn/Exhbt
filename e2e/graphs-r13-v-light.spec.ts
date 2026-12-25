@@ -8,7 +8,7 @@ import { DRAW, OWN } from "./fixtures/graphs/cases/where";
 import { is } from "./graphs";
 
 /** A visitor's page with one of the newer kinds doesn't fetch the drawing code of the kinds that came first. This holds it to that: what the page starts from never imports it, and every newer kind draws, small ones and all, with it taken away. */
-test("r13-v-light", async () => {
+test("a visitor's page with one of the newer kinds doesn't fetch the drawing code of the kinds that came first", async () => {
   const seen = new Set<string>(),
     walk = (f: string): void => {
       if (seen.has(f)) return;

@@ -519,7 +519,7 @@ function count(g: Graph, brief: boolean): string {
           ? brief
             ? `A dot for each start, shaded by where it ends.`
             : `Each small dot is a start, shaded by where it ends. ${number(n)} are followed from an open dot to a full one.`
-          : `${number(n)} runs, open dot to full. Dark ones end ${to}.`;
+          : `${number(n)} runs, open dot to full. Bold ones end ${to}.`;
   }
   if (L.kind === "loop") {
     const q = loopsOf(g).find((l) => darkRuns(g).has(l.run.k)),

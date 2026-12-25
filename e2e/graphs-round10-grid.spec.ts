@@ -7,7 +7,7 @@ import { drawn, material } from "./fixtures/graphs/cases/forms-kit";
 import { is } from "./graphs";
 
 /** Callouts by the hour on a phone: the hours that hold the finding, large enough to count, and what the others came to. */
-test("round10-grid", async () => {
+test("callouts by the hour on a phone", async () => {
   const [n, r, w] = Z.hours() as unknown as [string, (string | number)[][], string],
     m = await material(n, r, w),
     wide = (g: Checked, width: number, o = {}) =>

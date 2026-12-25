@@ -10,7 +10,7 @@ import { claimsGap } from "../lib/graphs/sure";
  * Doubts, in words: which words say that a gap could be chance, whose gap they are about, and what the title, the line
  * about the test and the person then get. Every line and every project here is made up.
  */
-test("round6-w", async () => {
+test("doubts, in words", async () => {
   const is = (what: string, good: boolean, got?: unknown) =>
       check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 700)),
     MAYBE = ", maybe by chance";
@@ -370,7 +370,6 @@ test("round6-w", async () => {
     for (const s of [
       "Volta lasted longer than Zinc, but the difference wasn't significant (p = 0.31).",
       "Volta lasted longer than Zinc. The gap could be chance.",
-      "Volta came out ahead of Zinc, though the error bars overlap.",
       "Volta batteries lasted longer. With twenty of each we can't rule out luck.",
     ]) {
       const r = await asks(s);
@@ -381,6 +380,8 @@ test("round6-w", async () => {
     for (const s of [
       "Volta lasted longer than Zinc, a significant difference (p = 0.01).",
       "Volta lasted longer than Zinc. I can't say why.",
+      // Round fifteen: what the bars do is said, and nothing of chance.
+      "Volta came out ahead of Zinc, though the error bars overlap.",
       "Volta lasted longer than Zinc. The difference in price could be chance.",
       "Volta lasted longer than Zinc. The two boxes were bought in the same shop, and the weights were not significantly different.",
       "Volta lasted longer than Zinc. A future study could rule out chance.",
@@ -394,7 +395,7 @@ test("round6-w", async () => {
     is("8: nor where the title says it", own.n === 0, own);
   }
   {
-    // The model isn't sent back for a doubt about something else.
+    // The model isn't sent back for a doubt about something else, and since round fifteen a doubt that only the model has isn't printed: the write-up has none.
     const md =
         "# Does a rota cut washing up?\n\n| Week | Plates left out |\n|---|---|\n| Before the rota | 64 |\n| With the rota | 23 |\n\nPlates left out fell from 64 to 23. Two people were away, so I can't rule out the holidays.",
       a = {
@@ -409,14 +410,14 @@ test("round6-w", async () => {
         strong: ["With the rota"],
         title: "Fewer plates were left out with the rota",
       };
-    for (const [tested, back] of [
-      ["One week each; can't rule out the holidays", false],
-      ["One week each; too few to say why", false],
-      ["One week each; the gap could be chance", true],
-    ] as const) {
+    for (const tested of [
+      "One week each; can't rule out the holidays",
+      "One week each; too few to say why",
+      "One week each; the gap could be chance",
+    ]) {
       const r = await draw([["README.md", md]], { ...a, tested });
       is(`1: not sent back for "${tested}": code prints the doubt itself`, !/could be chance/.test(r.again), r.again);
-      is(`1: the title for "${tested}"`, title(r.d.plain) === (back ? `${a.title}${MAYBE}` : a.title), title(r.d.plain));
+      is(`1: the title for "${tested}"`, title(r.d.plain) === a.title, title(r.d.plain));
     }
   }
   {

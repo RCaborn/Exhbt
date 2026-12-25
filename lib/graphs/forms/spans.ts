@@ -965,7 +965,7 @@ function draw(s: Scene, g: Graph): void {
     if (n) s.write("finding", [{ text: n }], x0 + vw, Z * LEAD + 9);
   }
   nm.forEach((_, k) => {
-    if (lines[k]!.length) beside(s, on(k) ? "finding" : "groups", lines[k]!, 0, mid(k));
+    if (lines[k]!.length) beside(s, on(k) ? "finding>marks" : "groups>marks", lines[k]!, 0, mid(k));
   });
   // The rows the title names say their number, with a dotted run over the days it counts.
   for (const r of R.filter((q) => hot.includes(q.i) && !q.none)) {
@@ -1049,8 +1049,8 @@ function draw(s: Scene, g: Graph): void {
         A = { x: X, y: y - Z * LEAD, w: s.size(a).w, h: Z * LEAD },
         B = { x: X, y, w: s.size(b).w, h: Z * LEAD };
       if (clear.fits(A, 1) && clear.fits(B, 1)) {
-        s.write("groups", a, A.x, A.y, "start", { halo: true });
-        s.write("groups", b, B.x, B.y, "start", { halo: true });
+        s.write("groups>marks", a, A.x, A.y, "start", { halo: true });
+        s.write("groups>marks", b, B.x, B.y, "start", { halo: true });
         break;
       }
     }
@@ -1059,7 +1059,7 @@ function draw(s: Scene, g: Graph): void {
     for (const r of R)
       if (r.open || r.none)
         clear.put(
-          "guides",
+          "guides>marks",
           [{ text: r.none ? "undated" : both ? "unfinished" : "still going", size: Z, tone: "muted" }],
           [
             { x: Math.max(x(main1(r)[1] + last1(g)), x(r.a[1])) + 8, y: mid(r.lane), ay: 0.5 },
@@ -1079,7 +1079,7 @@ function draw(s: Scene, g: Graph): void {
       ? [...new Set([lo, hi - 1].map((d) => day(d).getUTCFullYear()))].join(" to ")
       : "";
   if (yr) under(s, `The dates are in ${yr}.`, true);
-  if (base.faint) under(s, "Dashes are darker once past the planned finish.", true);
+  if (base.faint) under(s, "Dashes are bolder once past the planned finish.", true);
   answers(
     s,
     spans,
@@ -1325,7 +1325,7 @@ export const spans: Form = {
       return planned(g)
         ? brief
           ? "Thin lines were the plan, dashes what happened."
-          : "The thin line is the plan and the dashes what happened, darker once past the planned finish."
+          : "The thin line is the plan and the dashes what happened, bolder once past the planned finish."
         : `${brief ? "Thin" : "The thin"} line${brief ? "s are" : " is"} ${a}, the dashes ${b}.`;
     const K = kindOf(g),
       ends = K === "number" ? "from its lowest to its highest" : (!brief && whenSaid(g.name("a0"), g.name("a1"))) || "from its start to its end";

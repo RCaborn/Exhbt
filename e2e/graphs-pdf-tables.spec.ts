@@ -12,7 +12,7 @@ import { PDFS } from "./fixtures/graphs/cases/where";
  * put into them. Then small pages drawn here, four that want each rule and four near misses it must leave alone. Then a Word file's words
  * without its tables, and how long a crowded page takes.
  */
-test("pdf-tables", async () => {
+test("tables in a PDF, read by where their words stand (pdf-tables.ts)", async () => {
   const { OPS } = await getResolvedPDFJS(),
     ops = OPS as unknown as Record<string, number>,
     tidy = (s = "") => s.replace(/\s+/g, " ").trim(),

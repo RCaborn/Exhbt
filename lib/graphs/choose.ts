@@ -1040,7 +1040,7 @@ export function compose(
     notes = [
       ...t.notes.filter(
         (n) =>
-          /left out|shown in|worked out|average|only a year|missing|drawn there|has no (?:number|date) (?:where|for)/.test(n) &&
+          /left out|shown in|worked out|average|only a year|missing|drawn there|has no (?:number|date) where/.test(n) &&
           (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n)),
       ),
       ...cols
@@ -1052,7 +1052,7 @@ export function compose(
           ? [`${cap(rowSaid(t, farRow(m, v)!.row))} is left out of the line.`]
           : []),
     ];
-  notes.push(...missing(t, v, notes));
+  notes.push(...placeless(t, v));
   // "51 pupils in 3 groups": the drawn counts add up to it, the column it comes from goes with the rows undrawn, or the sentence that says so goes with the graph.
   const size = each?.holds?.col,
     sum = (c: Col) => rows.reduce((a, i) => a + (c.num?.[i] || 0), 0),
@@ -1157,123 +1157,32 @@ export function compose(
   };
   return { recipe, data };
 }
-/** A person who left before the last two rounds has no row for them, and those readings are as missing as a blank one: how many, where every other person has a row at every step. */
-function unwritten(t: Table, v: View, all: number[]): number {
-  const x = colOf(t, v.x);
-  if (v.form !== "time" || v.small || v.only.length || !x || x.type === "date" || !(x.num || (x.ordered && x.lv))) return 0;
-  const at = (i: number) => (x.num ? x.num[i]! : x.lv![i]!),
-    steps = new Set(all.map(at));
-  if (steps.size < 4 || steps.size > 60) return 0;
-  for (const who of t.cols) {
-    if (who === x || !["label", "group"].includes(who.type) || who.made) continue;
-    const at2 = new Map<string, Set<number>>();
-    let twice = false;
-    for (const i of all) {
-      const k = who.raw[i]!;
-      if (!k) {
-        twice = true;
-        break;
-      }
-      const q = at2.get(k) ?? at2.set(k, new Set()).get(k)!;
-      if (q.has(at(i))) {
-        twice = true;
-        break;
-      }
-      q.add(at(i));
-    }
-    if (twice || at2.size < 6) continue;
-    const gone = [...at2.values()].reduce((n, q) => n + steps.size - q.size, 0),
-      short = [...at2.values()].filter((q) => q.size < steps.size).length;
-    return gone && short <= Math.max(1, at2.size * 0.1) && gone <= at2.size * steps.size * 0.05 ? gone : 0;
-  }
-  return 0;
-}
-/** Rows nobody wrote: everybody was measured at every step, and one person's last two steps have no row at all. Nothing where the steps weren't the same for all. */
-function absent(t: Table, x?: Col): number {
-  if (!x || !(x.num || x.lv) || t.made || t.n > 20_000) return 0;
-  const rows = Array.from({ length: t.n }, (_, i) => i).filter((i) => t.keep[i] && has(x, i)),
-    key = (i: number) => (x.num ? x.num[i]! : x.lv![i]!),
-    S = new Set(rows.map(key));
-  if (S.size < 3 || S.size > 60) return 0;
-  for (const who of t.cols) {
-    if (who === x || who.made || (who.type !== "label" && !(who.type === "group" && (who.levels?.length ?? 0) > 5))) continue;
-    const per = new Map<string, Set<number>>();
-    let twice = false;
-    for (const i of rows) {
-      if (!has(who, i)) continue;
-      const q = who.raw[i]!,
-        p = per.get(q) ?? per.set(q, new Set()).get(q)!;
-      if (p.has(key(i))) {
-        twice = true;
-        break;
-      }
-      p.add(key(i));
-    }
-    if (twice || per.size < 6) continue;
-    const sizes = [...per.values()].map((p) => p.size),
-      gone = per.size * S.size - sizes.reduce((a, b) => a + b, 0);
-    return gone && sizes.filter((n) => n === S.size).length >= per.size * 0.9 ? gone : 0;
-  }
-  return 0;
-}
-/** Rows with a place on the graph and no value to put there, said in a line: "Hires is missing for March." */
-function missing(t: Table, v: View, told: string[]): string[] {
+/** Readings typed as "<2" were taken, and the graph can't place them: how many, and what they were. A blank gets no words. */
+function placeless(t: Table, v: View): string[] {
   if (t.turned || t.summary || v.form === "few" || t.n > 20_000) return [];
   const all = rowsIn(t, { ...v, y: [] }),
     by = colOf(t, v.small === "run" ? v.x : (v.by ?? v.x));
-  // Two columns with the same rows missing are said together.
-  const out2: string[] = [],
-    lost = new Map<string, { gone: number[]; what: string[] }>();
-  for (const n of v.y) {
+  return v.y.flatMap((n) => {
     const c = colOf(t, n);
-    if (!c || c.type !== "number" || (c.made && !t.few)) continue;
-    // A reading given as "<2" is told with its sign, since it was taken and the graph can't place it.
+    if (!c || c.type !== "number" || (c.made && !t.few)) return [];
     const under = all.filter((i) => !has(c, i) && bound(c.raw[i]!));
-    if (under.length) {
-      const qs = under.map((i) => bound(c.raw[i]!)!),
-        same2 = qs.every((q) => q.way === qs[0]!.way && q.than === qs[0]!.than),
-        what = same2
-          ? `${qs[0]!.way} than ${withUnit(qs[0]!.than, c.unit)}`
-          : `only as ${qs.every((q) => q.way === "less") ? "less" : "more or less"} than a number`,
-        row = t.rowName === "row" ? "reading" : t.rowName;
-      out2.push(
-        under.length <= 3 && v.small && by && same2
-          ? `${cap(
-              under
-                .map((i) => keySaid(t, by, i))
-                .join(", ")
-                .replace(/, ([^,]*)$/, " and $1"),
-            )} read ${what} and ${under.length > 1 ? "are" : "is"} left out.`
-          : `${cap(under.length < 100 ? inWords(under.length) : plainNumber(under.length, 0))} ${under.length === 1 ? row : many(row)} that read ${what} ${under.length > 1 ? "are" : "is"} left out.`,
-      );
+    if (!under.length) return [];
+    const qs = under.map((i) => bound(c.raw[i]!)!),
+      same = qs.every((q) => q.way === qs[0]!.way && q.than === qs[0]!.than),
+      what = same
+        ? `${qs[0]!.way} than ${withUnit(qs[0]!.than, c.unit)}`
+        : `only as ${qs.every((q) => q.way === "less") ? "less" : "more or less"} than a number`,
+      row = t.rowName === "row" ? "reading" : t.rowName;
+    if (under.length <= 3 && v.small && by && same) {
+      const who = under
+        .map((i) => keySaid(t, by, i))
+        .join(", ")
+        .replace(/, ([^,]*)$/, " and $1");
+      return [`${cap(who)} read ${what} and ${under.length > 1 ? "are" : "is"} left out.`];
     }
-    if (told.some((q) => q.includes(`"${n}"`))) continue;
-    const gone = all.filter((i) => !has(c, i) && !under.includes(i));
-    if (gone.length === all.length) continue;
-    const never = unwritten(t, v, all);
-    if (!gone.length && !never) continue;
-    if (never) {
-      const k = gone.length + never;
-      out2.push(`${cap(plainName(sayCol(t, n)))} is missing for ${k < 100 ? inWords(k) : plainNumber(k, 0)} ${k === 1 ? "reading" : "readings"}.`);
-      continue;
-    }
-    const k = gone.join(),
-      had = lost.get(k),
-      what = plainName(sayCol(t, n));
-    if (had) had.what.push(what);
-    else lost.set(k, { gone, what: [what] });
-  }
-  const never = v.only.length || v.small ? 0 : absent(t, colOf(t, v.x));
-  return [
-    ...out2,
-    ...[...lost.values()].map(({ gone, what }) => {
-      const w = `${cap(what.join(" and "))} ${what.length > 1 ? "are" : "is"} missing for`,
-        row = t.rowName === "row" ? "reading" : t.rowName;
-      return gone.length <= 2 && v.small && by
-        ? `${w} ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.`
-        : `${w} ${gone.length + never < 100 ? inWords(gone.length + never) : plainNumber(gone.length + never, 0)} ${gone.length + never === 1 ? row : many(row)}.`;
-    }),
-  ];
+    const many1 = under.length < 100 ? inWords(under.length) : plainNumber(under.length, 0);
+    return [`${cap(many1)} ${under.length === 1 ? row : many(row)} that read ${what} ${under.length > 1 ? "are" : "is"} left out.`];
+  });
 }
 /** The before-and-after column that stands for this across column: the one the finding is about, or the first. */
 export const stageOf = (t: Table, x: Col, vis: F[], mark?: F) =>

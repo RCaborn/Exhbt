@@ -26,6 +26,7 @@ import {
   short,
   titleOf,
   type Axis,
+  plural,
 } from "./kit";
 import type { Around, Fault, Form, Graph, Made, Material, Offer, Readout, Scene, Sheet, Table, Told, Vouched } from "./types";
 
@@ -137,7 +138,7 @@ export function fromFile(f: Form, o: Offer, told: Told, m: Material, t: Table): 
             }
           : {}),
         row: t.rowName === "row" ? "reading" : low(t.rowName),
-        rows: t.rowName === "row" ? "readings" : `${low(t.rowName)}s`,
+        rows: t.rowName === "row" ? "readings" : plural(low(t.rowName), 2),
         ...(s ? { set: "Set" } : {}),
       },
       data: {
@@ -300,7 +301,7 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         X = colX(k),
         y = wide && !k ? 0 : head - row - 10,
         x1 = wide ? s.w - EDGE : X;
-      s.marks("groups", k ? "strong" : "soft", [[x1 - w - 9, y + row / 2]], 4);
+      s.marks("groups", k ? "strong" : "soft", [[x1 - w - 9, y + row / 2]], 4, { sole: true });
       s.write("groups", q, x1, y, "end");
     });
   const marks: { x: number; y: number; k: number; shade: "strong" | "soft" }[] = [];
@@ -316,8 +317,8 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         weight: on ? ("b" as const) : ("r" as const),
         row: true,
       }));
-    if (s.phone) s.write(on ? "finding" : "groups", rows, 0, top + 6, "start");
-    else beside(s, on ? "finding" : "groups", rows, 0, mid);
+    if (s.phone) s.write(on ? "finding>marks" : "groups>marks", rows, 0, top + 6, "start");
+    else beside(s, on ? "finding>marks" : "groups>marks", rows, 0, mid);
     for (const q of L.filter((r) => r.name === i)) {
       const dark = two ? q.set === 1 : on || !hot.length,
         shade = dark ? ("strong" as const) : ("soft" as const),
@@ -332,14 +333,14 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         { halo: true },
       );
       s.line(
-        on ? "finding" : "groups",
+        on ? "finding>groups" : "groups",
         `M${r1(X)} ${r1(y - lane / 2 - (two ? 0.5 : Math.max(10, high + 2)))}V${r1(y + lane / 2 + (two ? 0.5 : Math.max(10, high + 2)))}`,
         `gx-run gx-s-${two && !q.set ? "quiet" : "ink"}`,
       );
       q.is.forEach((k, j) => marks.push({ x: x(q.v[j]!), y: y + piles.get(q)![j]!, k, shade }));
       beside(
         s,
-        on ? "finding" : "groups",
+        on ? "finding>groups" : "groups",
         [{ text: said(g, q.at), size: on ? big : z, weight: on && dark ? ("f" as const) : dark ? ("b" as const) : ("r" as const) }],
         colX(q.set),
         mid,

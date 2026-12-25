@@ -54,6 +54,7 @@ type Rank = {
   every: Row[];
   all: number;
   several: boolean;
+  /** More are drawn than there are cases, so some case is in more than one row. */ both: boolean;
   few: number;
   /** Whether the title is about those few. */ sum: boolean;
   lead: Set<number>;
@@ -103,7 +104,18 @@ function rank(g: Graph): Rank {
   // "Eleven categories had fewer than ten each" is about the short end of the list.
   const under = Number(/^under:(\d+)$/.exec(keys.find((k) => k.startsWith("under:")) ?? "")?.[1] ?? 0),
     low1 = under && !named.length && !sum ? rows.filter((q) => q.n < under).map((q) => q.k) : [];
-  return { rows, foot, every, all, several, few, sum, lead: low1.length ? new Set(low1) : lead, raw };
+  return {
+    rows,
+    foot,
+    every,
+    all,
+    several,
+    both: several && every.reduce((a, q) => a + q.n, 0) > all,
+    few,
+    sum,
+    lead: low1.length ? new Set(low1) : lead,
+    raw,
+  };
 }
 const top = (q: Rank, k: number): number => q.rows.slice(0, k).reduce((a, r) => a + r.n, 0),
   pct = (n: number, all: number): number => (all ? (100 * n) / all : 0),
@@ -349,8 +361,8 @@ function draw(s: Scene, g: Graph): void {
       count: Line = { text: lead ? `${number(r.n)} of ${number(q.all)}` : number(r.n), tone: "muted" };
     if (over) {
       const tall = Math.max(row * lines.length, s.size(right).h);
-      s.write("groups", lines, 0, y + tall - row * lines.length, "start");
-      const b = s.write(lead ? "finding" : "groups", right, end, y + tall - s.size(right).h + (lead && one ? 3 : 0), "end");
+      s.write("groups>marks", lines, 0, y + tall - row * lines.length, "start");
+      const b = s.write(lead ? "finding>groups" : "groups", right, end, y + tall - s.size(right).h + (lead && one ? 3 : 0), "end");
       if (!r.silent) s.write("groups", [{ text: count.text, tone: "muted" }], b.x - 8, y + tall - row, "end");
       y += tall + 3;
       put(r, x0, y);
@@ -362,9 +374,9 @@ function draw(s: Scene, g: Graph): void {
       c = y + tall / 2,
       x = put(r, x0, c - strip / 2);
     if (own) pale.push(...fillIn(marksOf(q.all, per), h, p, x0, c - strip / 2, n));
-    beside(s, lead ? "finding" : "groups", lines, 0, c);
+    beside(s, lead ? "finding>marks" : "groups>marks", lines, 0, c);
     const at = own ? x0 + Math.ceil(marksOf(q.all, per) / h) * p : x,
-      b = beside(s, lead ? "finding" : "groups", right, at + 9, c);
+      b = beside(s, lead ? "finding>groups" : "groups", right, at + 9, c);
     let e = b.x + b.w;
     if (q.several && !s.phone && !r.silent)
       e = Math.max(
@@ -409,7 +421,7 @@ function draw(s: Scene, g: Graph): void {
     y += hh * p + gap;
     beside(
       s,
-      tail ? "finding" : "groups",
+      tail ? "finding>marks" : "groups>marks",
       [{ text: `${rest.length} more`, ...(tail ? { weight: "b" as const } : { tone: "muted" as const }) }],
       0,
       (y1 + y - gap) / 2,
@@ -461,7 +473,7 @@ function draw(s: Scene, g: Graph): void {
     }
     if (q.few) s.line("finding", a, `gx-run gx-s-${q.sum ? "strong" : "soft"}`);
     if (q.few) {
-      s.line(q.sum ? "finding" : "guides", `M0 ${r1(ruled)}H${r1(x(top(q, q.few)))}`, q.sum ? "gx-axis" : "gx-axis gx-guide");
+      s.line(q.sum ? "finding" : "guides>finding", `M0 ${r1(ruled)}H${r1(x(top(q, q.few)))}`, q.sum ? "gx-axis" : "gx-axis gx-guide");
       s.marks("finding", q.sum ? "strong" : "soft", [[x(top(q, q.few)), ruled]], 4.4, { halo: true, sole: true });
     }
     s.room.hold({ x: pL - 8, y: 0, w: end - pL + 8, h: foot }, "mark");
@@ -478,7 +490,7 @@ function draw(s: Scene, g: Graph): void {
       end,
       "running total",
     );
-  } else if (ruled > 0) s.line(q.sum ? "finding" : "guides", `M0 ${r1(ruled)}H${r1(end)}`, q.sum ? "gx-axis" : "gx-axis gx-guide");
+  } else if (ruled > 0) s.line(q.sum ? "finding" : "guides>finding", `M0 ${r1(ruled)}H${r1(end)}`, q.sum ? "gx-axis" : "gx-axis gx-guide");
   if (ruled > 0) {
     const cases = `of all ${of(g)}`,
       says: Line[][] = q.sum
@@ -523,7 +535,7 @@ function draw(s: Scene, g: Graph): void {
   s.h = foot + 2;
   if (per > 1) under(s, `Each row is rounded to the nearest ${number(per)}, and one with fewer still has its dot.`, true);
   if (rest.length) under(s, `Each of the ${rest.length} more is a block of its own, the largest first.`, true);
-  if (q.several) under(s, `One ${of(g, 1)} can have several, so the rows add up to more than ${number(q.all)}.`, true);
+  if (q.both) under(s, `One ${of(g, 1)} can have several, so the rows add up to more than ${number(q.all)}.`, true);
   if (q.foot.length) under(s, `${cap(q.foot.map((r) => inside(r.name)).join(" and "))} ${q.foot.length > 1 ? "aren't" : "isn't"} ranked.`, true);
   answers(s, ranked, g, marks, hot);
 }
@@ -638,9 +650,9 @@ export const ranked: Form = {
     if (q.several)
       return wholeOf(q, per)
         ? brief
-          ? `Each row is all ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}. ${cap(article(of(g, 1)))} can have several.`
-          : `Every row is the same ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}. Coloured dots have it, and one can have several.`
-        : `${cap(dot.replace(/ each$/, ""))} for each of ${number(q.all)} ${many}. One can have several.`;
+          ? `Each row is all ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}.${q.both ? ` ${cap(article(of(g, 1)))} can have several.` : ""}`
+          : `Every row is the same ${number(q.all)} ${many}${per > 1 ? `, ${dot}` : ""}. Coloured dots have it${q.both ? ", and one can have several" : ""}.`
+        : `${cap(dot.replace(/ each$/, ""))} for each of ${number(q.all)} ${many}.${q.both ? " One can have several." : ""}`;
     return brief
       ? `${number(q.all)} ${many}, ${dot}.`
       : `${number(q.all)} ${many}, ${dot}${q.few ? ". The line on the right adds them up" : ", the most at the top"}.`;

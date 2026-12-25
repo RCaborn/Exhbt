@@ -21,13 +21,12 @@ const figures = (s: string) => [...s.matchAll(FIGURE)].map((m) => ({ n: Number(m
 const numbers = (s: string) => [...figures(s).map((f) => f.n), ...[...s.toLowerCase().matchAll(/[a-z]+/g)].flatMap((w) => { const k = SPELT.indexOf(w[0]); return k < 0 ? [] : [k]; })];
 
 /** The graph's own words, by the field each is in. */
-const wordsOf = (r: Recipe): [field: "title" | "note" | "chance" | "tested" | "only" | "gap" | "guide", text: string][] => [
+const wordsOf = (r: Recipe): [field: "title" | "note" | "chance" | "tested" | "only" | "guide", text: string][] => [
   ["title", r.title],
   ["note", r.note ?? ""],
   ["chance", r.chance ?? ""],
   ["tested", r.tested ?? ""],
   ["only", r.only ?? ""],
-  ["gap", r.gap ?? ""],
   ["guide", r.guide?.name ?? ""],
 ];
 
@@ -58,7 +57,7 @@ function borne(r: Recipe, rows: PlotData | undefined, strict: boolean): Set<numb
   return out;
 }
 
-export type LooseNumber = { field: "title" | "note" | "chance" | "tested" | "only" | "gap" | "guide" | "stated"; n: number; /** The number and the word after it, as the text has them. */ words: string };
+export type LooseNumber = { field: "title" | "note" | "chance" | "tested" | "only" | "guide" | "stated"; n: number; /** The number and the word after it, as the text has them. */ words: string };
 
 /** Each number typed into the graph's words, or taken from the write-up without its sentence, that neither the graph nor one of these sentences bears out. */
 export function looseNumbers(recipe: Recipe, rows?: PlotData, quotes: readonly string[] = []): LooseNumber[] {

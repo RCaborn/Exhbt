@@ -475,8 +475,8 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         : Math.max(nm.length * row, s.size(L1).h, 2 * half) + 14,
       mid = s.phone ? y + nm.length * row + 5 + half : y + tall / 2;
     Y.set(r.i, mid);
-    if (s.phone) put(s.write(st ? "finding" : "groups", nm, 0, y, "start", { halo: true }));
-    else beside(s, st ? "finding" : "groups", nm, 0, mid);
+    if (s.phone) put(s.write(st ? "finding>marks" : "groups>marks", nm, 0, y, "start", { halo: true }));
+    else beside(s, st ? "finding>marks" : "groups>marks", nm, 0, mid);
     for (const [to, way] of [
       [r.min, -1],
       [r.max, 1],
@@ -493,11 +493,11 @@ export function draw(s: Scene, f: Form, g: Graph): void {
         w2 = s.size(L2).w,
         a = Math.max(0, Math.min(s.w - EDGE - w1 - w2 - 14, X(r.min) - w1 / 2)),
         c = Math.min(s.w - EDGE - w2, Math.max(a + w1 + 14, X(r.max) - w2 / 2));
-      put(s.write(st ? "finding" : "groups", L1, a, mid + half + 3, "start", { halo: true }));
-      put(s.write(st ? "finding" : "groups", L2, c, mid + half + 3, "start", { halo: true }));
+      put(s.write(st ? "finding>groups" : "groups", L1, a, mid + half + 3, "start", { halo: true }));
+      put(s.write(st ? "finding>groups" : "groups", L2, c, mid + half + 3, "start", { halo: true }));
     } else {
-      beside(s, st ? "finding" : "groups", L1, lx, mid, "end");
-      beside(s, st ? "finding" : "groups", L2, rx, mid);
+      beside(s, st ? "finding>groups" : "groups", L1, lx, mid, "end");
+      beside(s, st ? "finding>groups" : "groups", L2, rx, mid);
       const p = s.size(L1),
         n = s.size(L2);
       put({ x: lx - p.w, y: mid - p.h / 2, w: p.w, h: p.h });

@@ -1,3 +1,4 @@
+import { luckAgain } from "./luck-again";
 import type { Checked } from "@/components/graphs/draw";
 import { conditions, match } from "@/components/graphs/draw/slice";
 import { Graph } from "@/components/graphs/draw/scene";
@@ -12,7 +13,7 @@ import { quoted, stillChance } from "./still-chance";
 import { newly, saidCant, type Cant } from "./cant";
 import { formOf, read } from "./forms";
 import type { Vouched } from "./forms/types";
-import { about, portionAgain, Ties, titleOf } from "./forms/kit";
+import { about, portionAgain, callings, Ties, titleOf } from "./forms/kit";
 
 /**
  * The same graph with its facts read off its rows again, so an edited cell changes the words that give it. A title
@@ -147,7 +148,7 @@ function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
   if (!gone && !wrong.length) return { g: next, told };
   const names = N.col(g.recipe.by)?.levels ?? [],
     title = f.own(N),
-    ties = new Ties(f.facts(N), "", g.recipe.table),
+    ties = new Ties(f.facts(N), "", g.recipe.table, callings(g.data)),
     t = ties.tie(title),
     strongs = about(names, title),
     { strongs: _s, note: _n, noteOn: _o, ...rest } = next.recipe,
@@ -168,6 +169,11 @@ function formAgain(g: Checked, was?: Checked): Omit<Edited, "cant"> {
  * `today` is there for a test.
  */
 export function editedAgain(was: Checked, now: Checked, today?: number): Edited {
+  const e = editedOnce(was, now, today),
+    l = e.g.recipe.luck ? luckAgain(was, e.g) : { g: e.g };
+  return { ...e, g: l.g, told: l.told ? [...e.told, l.told] : e.told };
+}
+function editedOnce(was: Checked, now: Checked, today?: number): Edited {
   if (!formOf(now.recipe.form)) {
     const c = stillChance(was, now);
     return { g: recounted(c.g), told: c.told, cant: [] };

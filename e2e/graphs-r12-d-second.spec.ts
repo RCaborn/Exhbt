@@ -12,7 +12,7 @@ import { figure } from "../components/graphs/draw/figure";
 import { is } from "./graphs";
 
 /** The second look at files that belong together: three sets, two units, mornings by name, rates above one, names written once at the head of a block. */
-test("r12-d-second", async () => {
+test("the second look at files that belong together", async () => {
   const wob = (n: number, by: number) => Math.sin(n * 12.9898) * by,
     one = (v: number, dp = 1) => Number(v.toFixed(dp)),
     avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length,

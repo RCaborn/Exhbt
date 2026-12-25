@@ -28,7 +28,7 @@ import {
 } from "./kit";
 import { cuts, hit, meet, type Box } from "@/components/graphs/draw/place";
 import { written } from "../written";
-import type { Line } from "@/components/graphs/draw/scene";
+import type { Layer, Line } from "@/components/graphs/draw/scene";
 import type { Fault, Form, Graph, Made, Mark, Material, Scene, Shade, Table, Told, Vouched } from "./types";
 
 /**
@@ -521,7 +521,7 @@ function draw(s: Scene, g: Graph): void {
       far = Math.hypot(b[0] - c[0], b[1] - c[1]) || 1,
       f = Math.min(1, (rad + (ring ? 2.6 : 0)) / far),
       a: [number, number] = [c[0] + (b[0] - c[0]) * f, c[1] + (b[1] - c[1]) * f];
-    fine(s, o.strong ? "finding" : "guides", o.strong ? "strong" : "soft", line(a, b), o.w);
+    fine(s, o.strong ? "finding>finding" : "guides", o.strong ? "strong" : "soft", line(a, b), o.w);
     s.room.line(a, b, 1.5, true);
   };
   for (const l of labs) spoke(l.s, l.k, { strong: l.strong, w: l.big ? 1.9 : l.strong ? 0.9 : 1.4 });
@@ -598,7 +598,7 @@ function draw(s: Scene, g: Graph): void {
       const strong = hotIn(q.d[0]!);
       placeBy(
         s,
-        strong ? "finding" : "groups",
+        strong ? "finding>marks" : "groups>marks",
         [{ text: q.name, weight: strong ? "b" : "r" }],
         xy(q.d),
         xy(D.filter((d) => d.by !== q.name)),
@@ -749,7 +749,7 @@ const crossed = (s: Scene, b: Box): boolean => s.room.held.some((q) => q.kind ==
 /** Words beside their own dots: nearer to them than to any other's, touching none, and as close as can be. Where the others stand all round, a line runs back to the nearest of its own. */
 function placeBy(
   s: Scene,
-  layer: "groups" | "finding",
+  layer: Layer,
   lines: Line[],
   own: [number, number][],
   others: [number, number][],

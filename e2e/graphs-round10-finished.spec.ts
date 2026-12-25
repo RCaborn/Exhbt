@@ -3,7 +3,7 @@ import { graphOf, planOf } from "../lib/graphs/graph5";
 import { is } from "./graphs";
 
 /** A finished table that is only in the write-up: a grid, a scale of answers and a column of ranges are drawn from it when the answer copied its numbers. */
-test("round10-finished", async () => {
+test("a finished table that is only in the write-up", async () => {
   const t = (r: string[][]) => [r[0]!, r[0]!.map(() => "---"), ...r.slice(1)].map((x) => `| ${x.join(" | ")} |`).join("\n"),
     list = (r: string[][], cols: number[], m: object) => ({
       finding: "",

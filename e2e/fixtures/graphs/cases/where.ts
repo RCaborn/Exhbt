@@ -10,3 +10,17 @@ export const ANSWERS = [join(FIXTURES, "haiku-answers.json"), join(FIXTURES, "ha
 export const DRAW = join(process.cwd(), "components/graphs/draw");
 export const PDFS = join(FIXTURES, "pdf");
 export const OWN = join(FIXTURES, "own.json");
+/** Small PDFs with a graph or two each, and the numbers they were drawn from. */
+export const DRAWN = join(FIXTURES, "drawn");
+/** The code that reads graphs drawn in a PDF. */
+export const READER = join(process.cwd(), "lib/graphs/drawn");
+/** Reports whose graphs are redrawn in their own shape. */
+export const SHAPED = join(FIXTURES, "shapes");
+/** Pictures of graphs, each with the numbers it was drawn from. */
+export const PICTURED = join(FIXTURES, "pictures");
+/** Finished graphs of many kinds, for the tests of "How it was done". */
+export const STAGED = join(FIXTURES, "stages-graphs.json.gz");
+/** The rules a plan is asked for by, as they were tried. */
+export const RULES = join(FIXTURES, "asked-rules.txt");
+/** The answers those rules were given stay with the engine. */
+export const TRIED = join(FIXTURES, "asked-rules-tried.txt");

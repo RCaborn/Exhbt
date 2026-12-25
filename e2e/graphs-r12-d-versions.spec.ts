@@ -6,7 +6,7 @@ import { is } from "./graphs";
 import { check, type Files } from "./fixtures/graphs/cases/r12-d-kit";
 
 /** Two files or sheets under the same headings with the same names down the side are one table measured twice. */
-test("r12-d-versions", async () => {
+test("two files or sheets under the same headings with the same names down the side are one table measured twice", async () => {
   const wob = (i: number, by = 1) => Math.sin(i * 12.9898) * by,
     r = (v: number, dp = 1) => Number(v.toFixed(dp)),
     avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;

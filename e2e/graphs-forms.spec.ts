@@ -7,7 +7,7 @@ import { drawn, edited, keeps, material } from "./fixtures/graphs/cases/forms-ki
 import { is } from "./graphs";
 
 /** The forms that are modules of their own: that each keeps the contract's shape, and `ranges`, the worked example, through all of it. */
-test("forms", async () => {
+test("the forms that are modules of their own", async () => {
   is("every form is listed once", new Set(LIST.map((f) => f.id)).size === LIST.length && LIST.every((f) => formOf(f.id) === f));
 
   /* numbers in words */

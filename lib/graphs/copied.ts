@@ -13,7 +13,7 @@ import type { Source } from "./recipe";
 import type { Spot } from "./stands";
 import { sentences } from "./text";
 import { didOf, didThere, sortsOf } from "./dates";
-import { between, sharesOf } from "./between";
+import { between } from "./between";
 import { spreadThere } from "./spread";
 import { meanings, Tracer, type Trace } from "./traced";
 import { measured, wholeUnit } from "./measure";
@@ -237,36 +237,12 @@ export function copied(raw: unknown, paper: Paper, twice?: Set<string>): Read {
             paper.m.tables,
           ),
         );
-  /** The cell an answer left empty, where its own row and its own column cross in the table the numbers beside it came from. */
-  function crossing(i: number, j: number): Spot | null {
-    const on = (k: number, q: number) => (tr[k]?.[q]?.is === "swap" || tr[k]?.[q]?.is === "nowhere" ? undefined : tr[k]?.[q]?.hit?.spot),
-      mine = across.flatMap((_, q) => (q !== j ? [on(i, q)] : [])).filter((x): x is Spot => !!x),
-      theirs = rows.flatMap((_, k) => (k !== i ? [on(k, j)] : [])).filter((x): x is Spot => !!x),
-      g = mine[0]?.g;
-    if (!mine.length || theirs.length < 2 || [...mine, ...theirs].some((p) => p.g !== g)) return null;
-    const one = (l: number[]) => (new Set(l).size === 1 ? l[0]! : -1),
-      down = [one(mine.map((p) => p.r)), one(theirs.map((p) => p.c))],
-      along = [one(theirs.map((p) => p.r)), one(mine.map((p) => p.c))];
-    const [r, c] = down.every((x) => x >= 0) ? down : along;
-    return r! < 0 || c! < 0 ? null : (T.sheets[g!]!.spots.find((p) => p.r === r && p.c === c && !p.sum && p.w.length === 1) ?? null);
-  }
-  const parts =
-    values.flat().some((v) => !v) && (measured(a.measure).unit === "%" || values.flat().some((v) => v && /%/.test(v.text)))
-      ? sharesOf(rows, across, values, paper.m.tables)
-      : null;
   const cells = rows.map((name, i) =>
     values[i]!.map((v, j): Cell | null => {
-      const sum = worked[j]?.[i] ?? parts?.[i]?.[j];
-      if (sum) {
-        if (!v) miss("number", `${called(name, across[j])}: the answer left out ${sum.text}, and the table gives it.`);
-        return sum;
-      }
-      if (!v) {
-        const p = crossing(i, j);
-        if (!p) return null;
-        miss("number", `${called(name, across[j])}: the answer left out ${p.w[0]!.text}, and the table has it.`);
-        return cellIn(p.w[0]!, p, placeOf(T, p));
-      }
+      // A blank stays a blank. The answer left it out, and nobody has said what belongs there.
+      if (!v) return null;
+      const sum = worked[j]?.[i];
+      if (sum) return sum;
       const t = tr[i]![j]!,
         at = across[j],
         its = t.own;

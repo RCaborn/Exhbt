@@ -603,7 +603,7 @@ export function whole(s: Scene, g: Graph) {
             untold = false;
           }
         }
-        if (untold && i === rows.length - 1) s.said.push(`Dark is ${name}`);
+        if (untold && i === rows.length - 1) s.said.push(`Bold is ${name}`);
       }
       bracket(segs, mid, h, quiet(w));
       strip(w, segs, mid, h);

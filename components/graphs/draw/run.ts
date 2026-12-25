@@ -1,3 +1,4 @@
+import { levelsIn } from "@/lib/graphs/stretches";
 import { r1, radius } from "./marks";
 import { footAxis, frame, heart, leftAxis, leftRoom, nameRoom, nameRows, order, seg, tickSize } from "./plane";
 import { keyed, noteLine, turned } from "./kit";
@@ -53,7 +54,9 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
   const yt = log ? logTicks(lo, hi, 5) : ticks(lo, hi, 5),
     left = leftRoom(s, yt),
     mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean" || f.kind === "diff") ? "mean" : "median")) === "mean" ? mean : median,
-    told = by && s.words ? by.levels!.slice(0, 2).map((_, k) => fromTo(rows, X, Y[0]!, by.v!, k, mid, yc.dp ?? 0, yc.unit)) : [],
+    /* What went and came back is told by its levels, each over its own steps (stretches.ts), while the rows are the ones they came from. */
+    turn = s.words && r.set?.levelsN === g.n ? levelsIn((r.set.levels ?? []) as number[]) : [],
+    told = by && s.words && !turn.length ? by.levels!.slice(0, 2).map((_, k) => fromTo(rows, X, Y[0]!, by.v!, k, mid, yc.dp ?? 0, yc.unit)) : [],
     own = !by && ys.length > 1 && facts.length > 1 && facts.every((f) => ys.includes(f.cols[0])) && s.words,
     ownW = own
       ? Math.max(
@@ -193,7 +196,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     by ? rad * 0.8 : rad,
   );
   s.marks(
-    many ? "groups" : "finding",
+    many ? "groups>marks" : "finding",
     "strong",
     hot.map((q) => q.p),
     by ? rad * 0.8 : rad * (windowed ? 1.7 : 1.2),
@@ -218,7 +221,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     // The gap is ruled at each step only where few readings stand there: among many, the rules bury both lines.
     if (few)
       s.line(
-        "groups",
+        "groups>groups",
         mids[0].pts.map(([a, b], j) => (mids[1].pts[j] ? `M${r1(a)} ${r1(b)}V${r1(mids[1].pts[j][1])}` : "")).join(""),
         "gx-hair gx-s-ink",
       );
@@ -228,7 +231,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
         if (mids[1].pts[j]) s.room.line(p, [p[0], mids[1].pts[j]![1]], 1, true);
       });
     for (const m of mids) {
-      s.line("groups", path(m.pts), `gx-run ${m.strong ? "gx-s-strong" : "gx-s-deep"}`);
+      s.line("groups>groups", path(m.pts), `gx-run ${m.strong ? "gx-s-strong" : "gx-s-deep"}`);
       m.pts.forEach((q, j) => {
         if (j) s.room.line(m.pts[j - 1]!, q, 2);
       });
@@ -250,6 +253,43 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
         nameLine = (first) => s.lineName(r.guide!.name ?? f.text, d, box, 5, first);
       }
     }
+  }
+
+  // Before, soon after and at the end: a short dark line at each level, with its number over or under it.
+  if (turn.length && !log) {
+    s.said.push(`The short black lines are ${r.set!.levelsOf ? `${g.called(String(r.set!.levelsOf))}\u2019s` : "the"} averages`);
+    const dp = Number(r.set!.levelsDp ?? 0),
+      one1 = (by ? mids.find((q) => q.strong) : null)?.pts ?? [];
+    turn.forEach((l, j) => {
+      const half = Math.min(9, Math.abs(x(xs[0]! + gap) - x(xs[0]!)) * 0.3),
+        [a, b] = [x(l.from) - half, x(l.to) + half],
+        at = y(l.v);
+      s.line("finding", `M${r1(a)} ${r1(at)}H${r1(b)}`, "gx-run gx-s-ink");
+      s.room.line([a, at], [b, at], 2);
+      const t = unit(number(l.v, dp), yc.unit),
+        size = s.phone ? 17 : 21,
+        line = { text: t, size, weight: "f" as const },
+        w = s.m(t, size, "f"),
+        /* Off the side the line it belongs to comes from least. */
+        ups = one1.filter((q) => q[0] >= a - 2 && q[0] <= b + 2 && q[1] < at).length,
+        downs = one1.filter((q) => q[0] >= a - 2 && q[0] <= b + 2 && q[1] > at).length,
+        lower = j > 0 && turn[0]!.v > l.v ? ups >= downs : ups > downs,
+        spots = [0, 14, 28, 42, 56].flatMap((d) =>
+          [lower, !lower].flatMap((u) =>
+            [0.5, 0.15, 0.85].map((f) => ({
+              x: Math.max(left + 2, Math.min(right - w, a + (b - a) * f - w / 2)),
+              y: u ? at + 5 + d : at - size * LEAD - 3 - d,
+              w,
+              h: size * LEAD,
+            })),
+          ),
+        ),
+        spot =
+          spots.find((q) => q.y > top && q.y + q.h < foot && s.room.free(q, 2) && !s.room.under(q)) ??
+          spots.find((q) => q.y > top && q.y + q.h < foot && s.room.free(q, 1));
+      if (spot) s.write("finding", [line], spot.x, spot.y, "start", { halo: true });
+      else s.below.push(`${t} at ${number(l.from, xc.dp ?? 0)}${l.to > l.from ? ` to ${number(l.to, xc.dp ?? 0)}` : ""}.`);
+    });
   }
 
   // Where the finding is one of the level lines, its own number is the large one and the note stands with it.
@@ -326,14 +366,14 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
       }
       // A name has a piece of its own line before it. A dot there would be read as one more reading.
       for (const q of e) {
-        s.write("groups", q.l, right + 8 + DOT, q.y);
-        s.line("groups", `M${r1(right + 8)} ${r1(q.y + s.tag * 0.64)}h9`, `gx-run ${q.m.strong ? "gx-s-strong" : "gx-s-deep"}`);
+        s.write("groups>groups", q.l, right + 8 + DOT, q.y);
+        s.line("groups>groups", `M${r1(right + 8)} ${r1(q.y + s.tag * 0.64)}h9`, `gx-run ${q.m.strong ? "gx-s-strong" : "gx-s-deep"}`);
       }
     } else if (!by && ys.length > 1 && !(facts.length > 1 && facts.every((f) => ys.includes(f.cols[0]))))
       ys.forEach((n, k) => {
         const p = pts.filter((q) => q.k === k),
           best = p.reduce((a, b) => ((k ? b.p[1] > a.p[1] : b.p[1] < a.p[1]) ? b : a));
-        s.callout("groups", s.named(short(g.name(n))), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 });
+        s.callout("groups>marks", s.named(short(g.name(n))), { x: best.p[0], y: best.p[1], r: rad }, box, { near: 10, far: 200 });
       });
   }
   s.h = Math.max(s.h, end + 2);

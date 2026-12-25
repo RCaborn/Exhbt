@@ -65,10 +65,13 @@ const decoded = (s: string) =>
   });
 /** No answer has a sentence longer than this. What is over it is noise, and slow to look for. */
 const LONGEST = 600;
+/** Plain words and numbers with one space between them: nothing in them to put straight. Nearly every name and every number of an answer is one. */
+const CLEAN = /^[A-Za-z\d.,%]+(?: [A-Za-z\d.,%]+)*$/;
 /** Any value as the words it holds, without the characters a database refuses: half of a pair, and the ones nobody can see. */
 export function said(v: unknown): string {
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
   if (typeof v !== "string") return "";
+  if (v.length <= LONGEST && CLEAN.test(v)) return v;
   let s = decoded(decoded(v.slice(0, LONGEST)))
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u2060\ufeff]/g, "")
     .replace(/[\ud800-\udfff]/gu, "");

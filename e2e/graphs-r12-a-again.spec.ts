@@ -11,7 +11,7 @@ import { is } from "./graphs";
 import { go } from "./fixtures/graphs/cases/r12-a-kit";
 
 /** The second pair of eyes on part a: other names for the same rows, and titles that say the plain opposite of the finished picture. */
-test("r12-a-again", async () => {
+test("the second pair of eyes on part a", async () => {
   type Row = (string | number)[];
   const off = (i: number) => [0.4, -0.7, 0.2, 0.9, -0.5, -0.3, 0.6, -0.6][i % 8]!;
 
@@ -170,7 +170,7 @@ test("r12-a-again", async () => {
   const plain =
     loud.d.plain?.data?.cols.flatMap((c) => (c.type === "number" ? c.v!.map((v) => (v === null ? "" : (v / 10 ** (c.dp ?? 0)).toFixed(1))) : [])) ??
     [];
-  is("the filled step has its decimal", plain.includes(of(25)), `${of(25)}: ${plain.join(" ")}`);
+  is("the step left blank is not filled", plain.length > 0 && !plain.includes(of(25)), `${of(25)}: ${plain.join(" ")}`);
 
   const quiet = await go([noise], "# Road noise\n\nWe stood at five distances from the road and made 14 visits to each.", {
     title: "Noise fell with every step back from the road",

@@ -3,7 +3,7 @@ import { namesIn } from "../lib/graphs/forms/kit";
 import { is } from "./graphs";
 
 /** Only what a title names is dark: which names a title is about (forms/kit.ts `namesIn`). */
-test("names-in", async () => {
+test("only what a title names is dark", async () => {
   const SAID: [names: string[], title: string, about: string[]][] = [
     // Two rows share a word with a third, and are said in full.
     [

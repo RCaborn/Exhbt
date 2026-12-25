@@ -9,7 +9,7 @@ import { drawn, got, keeps, material, seen } from "./fixtures/graphs/cases/forms
 import { is } from "./graphs";
 
 /** Everybody who took part: a line for each person, or a dot, with the average over them. All of these projects are made up. */
-test("r12-c-people", async () => {
+test("everybody who took part", async () => {
   let seed = 5;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
     bell = () => rnd() + rnd() + rnd() - 1.5,

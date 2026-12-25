@@ -7,7 +7,7 @@ import { layout, type Checked } from "../components/graphs/draw";
 import { figure } from "../components/graphs/draw/figure";
 
 /** Round eleven, pg: what a reader sees on the drawing itself. Every project here is made up for this file. Each rule has files that need it and near misses that must not set it off. */
-test("round11-g", async () => {
+test("round eleven, pg", async () => {
   const is = (what: string, good: boolean, got?: unknown) =>
     check(what, good, got === undefined ? "" : typeof got === "string" ? got.slice(0, 900) : (JSON.stringify(got) ?? String(got)).slice(0, 900));
   const file = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) }) as any;

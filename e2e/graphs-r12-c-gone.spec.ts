@@ -6,7 +6,7 @@ import { material } from "./fixtures/graphs/cases/forms-kit";
 import { is } from "./graphs";
 
 /** Rows left out by a rule the write-up gives, and the words a codebook has for a column's codes. All of these projects are made up. */
-test("r12-c-gone", async () => {
+test("rows left out by a rule the write-up gives, and the words a codebook has for a column's codes", async () => {
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const left = (m: Awaited<ReturnType<typeof material>>) => m.tables[0]!.keep.reduce((a, b) => a + b, 0),

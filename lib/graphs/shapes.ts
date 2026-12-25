@@ -1209,7 +1209,7 @@ export function shapes(m: Material, c: Copied, h: Ask): Shape[] {
     v = c.rows.flatMap((r) => r.cells.flatMap((q) => (q && Number.isFinite(q.v) ? [q.v] : [])));
   if (!v.length || !m.grids?.length) return out;
   const blocks = m.grids
-      .filter((g) => g.from.kind !== "notebook" && g.from.kind !== "pdf-figure")
+      .filter((g) => g.from.kind !== "notebook" && g.from.kind !== "pdf-figure" && g.from.kind !== "picture")
       .slice(0, 40)
       .flatMap(blocksOf)
       .slice(0, 80),
@@ -1287,7 +1287,9 @@ export function several(m: Material): Laid {
     all: { t: Table; title: string; part: string; file: string; own: boolean }[] = [];
   LAIDOUT.set(m, out);
   let k = 0;
-  for (const g of (m.grids ?? []).filter((q) => !q.inText && q.from.kind !== "notebook" && q.from.kind !== "pdf-figure").slice(0, 40)) {
+  for (const g of (m.grids ?? [])
+    .filter((q) => !q.inText && q.from.kind !== "notebook" && q.from.kind !== "pdf-figure" && q.from.kind !== "picture")
+    .slice(0, 40)) {
     const blocks = blocksOf(g),
       of = m.tables.filter((t) => !t.made && t.from.file === g.from.file && t.from.part === g.from.part),
       alone = blocks.length < 2 && !(blocks[0] && new Set(blocks[0].rows.map((q) => q.under)).size > 1),

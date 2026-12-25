@@ -4,6 +4,7 @@ import { Graph } from "@/components/graphs/draw/scene";
 import { formOf } from "./forms";
 import { namesIn } from "./forms/kit";
 import { lean, ranked } from "./forms/curve/tilt";
+import { tracksAgainst } from "./forms/tracks";
 import { DOWN, UP } from "./race";
 
 /**
@@ -323,8 +324,27 @@ function steady(g: Checked, title: string): string | null {
     ? "every line turned back before the end"
     : null;
 }
+/** Forms that know every way a title can say their opposite. They are asked here too, so that a title put in later is held to the same. */
+const KNOW = ["skyline", "funnel", "spots", "round", "stars", "vowels"];
+function theirs(g: Checked, title: string): string | null {
+  if (!KNOW.includes(g.recipe.form) || !g.data) return null;
+  return (
+    formOf(g.recipe.form)!
+      .means(new Graph({ ...g.recipe, origin: "ai" }, g.data), { title })
+      .find((q) => q.rule === "M11")?.what ?? null
+  );
+}
+/** Strips along one line: which peaked first, which place had more, whether the level was reached, and which way each went. */
+const tracked = (g: Checked, title: string): string | null =>
+  g.recipe.form === "tracks" && g.data ? tracksAgainst(new Graph(g.recipe, g.data), title) : null;
+/** The pictures of `family` hold their own runs, places and fits, so each says itself what of a title it can't bear out. */
+function kin(g: Checked, title: string): string | null {
+  if (g.recipe.form !== "family" || !g.data) return null;
+  const f = formOf("family")?.means(new Graph(g.recipe, g.data), { title } as Parameters<NonNullable<ReturnType<typeof formOf>>["means"]>[1]) ?? [];
+  return f.find((q) => q.rule === "M11")?.what ?? null;
+}
 export function gainsaid(g: Checked, title: string): string | null {
-  for (const f of [moved, steady, apart, few, through, mistaken, carried]) {
+  for (const f of [theirs, moved, steady, apart, few, through, mistaken, carried, tracked, kin]) {
     const why = f(g, title);
     if (why) return why;
   }

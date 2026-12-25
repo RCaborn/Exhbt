@@ -1,3 +1,5 @@
+import { LARGER, piled } from "./roomy";
+import { codedPeople } from "@/lib/graphs/person";
 import { captioned } from "./caption";
 import { first } from "./first";
 import type { Fact, PlotData, Recipe } from "@/lib/graphs/recipe";
@@ -6,7 +8,7 @@ import { fronted, noteWhole, saidTwice } from "./kit";
 import { stepsOf } from "./order";
 import { asDrawn, marksOf, ownWords, readLook, type Look, type Marks } from "./look";
 import { whiskerSaid, withSpread } from "./whisker";
-import { Graph, Scene, type Hits, type Layer, type Zoom } from "./scene";
+import { Graph, Scene, type Hits, type Step, type Zoom } from "./scene";
 import {
   cell,
   asYears,
@@ -25,13 +27,15 @@ import {
   saysNumber,
   unit,
   type Measure,
+  maySay,
+  saidOnly,
 } from "./text";
 import { conditions, match } from "./slice";
 import { mean, median } from "./scale";
 import { formOf } from "@/lib/graphs/forms";
 import { lean } from "./lean";
 
-export { LAYERS, type Layer, type Hits, type Readout, type Zoom } from "./scene";
+export { LAYERS, type Layer, type Step, type Hits, type Readout, type Zoom } from "./scene";
 export { readLook, type Look } from "./look";
 export { plural } from "./text";
 
@@ -39,9 +43,10 @@ export { plural } from "./text";
 export type Checked = { recipe: Recipe; data?: PlotData };
 export type Options = {
   /** Where to stop: the ground, the marks, the groups, the guides, or the finding (all of it). */
-  upTo?: Layer;
+  upTo?: Step;
   /** False draws no words at all, for a tile or a step in a story. */
   words?: boolean;
+  /** Set by the drawing itself while it tries a tile larger. */ roomy?: boolean;
   /** A fixed height, for a tile. Left out, the graph takes the height it needs. */
   height?: number;
   look?: Look;
@@ -189,6 +194,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     s.hopes = G.hopes;
     s.keys = keys;
     s.mute = !G.loud();
+    s.hot = [r.strongs ?? r.strong ?? []].flat().flatMap((n) => (n ? [n, G.called(n)].map((q) => q.toLowerCase()) : []));
     if (own) {
       // A person can empty every cell of a column. Nothing stands then, and what was begun is dropped.
       const bare = data.cols.some((c) => c.v?.every((v) => v === null));
@@ -356,26 +362,27 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     if (!said.some((t) => t.includes(chance))) said.push(chance);
     s.keep.push(...said.filter((t) => t.includes(chance)));
   }
-  // On a page with too many words the list of what is missing waits behind the press.
-  if (o.thrift)
-    said.forEach((t, i) => {
-      const gap = /^No (figure|reading)s? for .+ at .+/.exec(t);
-      if (gap) {
-        more.push(t);
-        said[i] = `Some ${gap[1]}s are missing`;
-      }
-    });
   // Nobody hears the words on a picture, only its label. So where the doubt is written on it, the label says it too. As a line under the graph it is heard there.
-  return {
-    svg: s.svg(o.upTo ?? "finding", `${speak(cut, s.marked())}${onIt ? ` ${chance}.` : ""}`),
+  const laid: Laid = {
+    svg: s.svg(o.upTo ?? "finding", saidOnly(`${speak(cut, s.marked())}${onIt ? ` ${chance}.` : ""}`, r.hushed)),
     width,
     height: s.h,
     hits: s.hits,
     zoom: s.zoom,
-    said,
-    more: [...more, ...s.asides],
+    said: said.filter((t) => maySay(t, r.hushed)),
+    more: [...more, ...s.asides].filter((t) => maySay(t, r.hushed)),
     scene: s,
   };
+  // A tile whose words have no room is drawn larger and brought down to its box. Where that isn't enough its marks stand alone.
+  if (o.height && o.words !== false && !o.roomy && piled(laid.svg, width, o.height, m)) {
+    for (const k of LARGER) {
+      const more = layout(g0, width * k, { ...o, height: o.height * k, roomy: true });
+      if (!piled(more.svg, width * k, o.height * k, m))
+        return { ...more, width, height: o.height, svg: more.svg.replace(/ width="[^"]*" height="[^"]*"/, ` width="${width}" height="${o.height}"`) };
+    }
+    return layout(g0, width, { ...o, words: false });
+  }
+  return laid;
 }
 
 /** True when at least one row has a value in every column the drawing needs. */
@@ -430,8 +437,15 @@ export function speak(g: Checked, marks?: Marks): string {
         ? `${number(cells.length)} shares${r.x && !xc?.levels ? `, by ${G.name(r.x).toLowerCase().replace(/,.*$/, "")}` : ` in ${number(groups)} groups`}`
         : r.form === "few"
           ? r.y.map((id) => `${own(r.names, id) ?? ""} ${G.value(id)?.text ?? ""}`.trim()).join(", ")
-          : `${number(n)} ${r.names.row ? (n > 1 && r.names.rows) || plural(r.names.row, n) : "rows"}`;
+          : r.names.row
+            ? `${number(n)} ${(n > 1 && r.names.rows) || plural(r.names.row, n)}`
+            : unnamed(r, n, G.col(r.by)?.levels?.length ?? 0);
   return `${G.words(r.title)}.${r.chance ? ` ${r.chance}.` : ""} ${said || `${what}.`}`;
+}
+/** How many marks there are, by what can be seen, where nothing says what each one is of: "3 lines", "8 rows". */
+function unnamed(r: Checked["recipe"], n: number, levels: number): string {
+  const [k, w] = r.small === "pair" ? [n, "line"] : r.small === "run" ? (levels > 1 ? [levels, "line"] : [n, "point"]) : [n, "row"];
+  return `${number(k)} ${plural(w, k)}${r.each && w === "row" ? `, each ${r.each === "median" ? "a median" : "an average"}` : ""}`;
 }
 /** Rows with a value on every scale the graph has. */
 export function drawn(g: Checked): number {
@@ -467,9 +481,10 @@ export function markSaid(g: Checked, marks: Marks = marksOf([]), heard = false):
 }
 /** What is counted and what each is drawn as: "54 swimmers in 3 age bands, one dot for each age band." The page prints it and a screen reader hears the same. "One dot each" is said only of dots that are each one reading: over averages the line says that they are, or no more than how many there are. */
 export function counts(g: Checked, n: number, short: boolean | "least" = false, always = false, marks: Marks = marksOf([])): string {
-  const t = counted0(g, n, short, always, marks),
+  // "11 lines, a line each" says it twice.
+  const t = saidOnly(counted0(g, n, short, always, marks).replace(/( lines?), (?:a|one) line each\b/, "$1"), g.recipe.hushed),
     o = marks.whisk ? rowsOf(g).cols.find((c) => c.name === g.recipe.y[0])?.out : undefined;
-  return o ? whiskerSaid(o, t, short, g.recipe.small === "run", g.recipe.each === "median" ? "median" : "average") : t;
+  return o ? saidOnly(whiskerSaid(o, t, short, g.recipe.small === "run", g.recipe.each === "median" ? "median" : "average"), g.recipe.hushed) : t;
 }
 function counted0(g: Checked, n: number, short: boolean | "least", always: boolean, marks: Marks): string {
   const means = always ? undefined : g.recipe.names.means;
@@ -501,7 +516,10 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
     // The line is left out where it adds nothing. Where rows were left out it says how many are drawn. Otherwise it goes for a few rows, or up to a dozen when the page already says what they are, and the points of one line, whose steps are named under it.
     // It goes too when the title gives the number itself, "13 of 16 dogs", and when the rows are steps of one scale: nobody counts percentiles.
     const things = lines || n,
-      steps = ["names", "pair", "sides"].includes(r.small) && !!stepsOf(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? []);
+      levels1 = rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? [],
+      /* Rows of people by code stand without a name, so what a line is has to be said. */ nameless =
+        r.small === "pair" && codedPeople(levels1, r.names.row),
+      steps = !nameless && ["names", "pair", "sides"].includes(r.small) && !!stepsOf(levels1);
     if (
       !always &&
       spare(g) &&
@@ -509,7 +527,7 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
         steps ||
         (r.small !== "points" && saysNumber(new Graph(r, rowsOf(g)).words(r.title), things) && named(g)) ||
         (r.small === "run" && !r.by && n <= 12) ||
-        (r.small !== "points" && things <= 12 && (named(g) || labelled(g))))
+        (r.small !== "points" && things <= 12 && (named(g) || labelled(g)) && !nameless))
     )
       return short ? "" : is;
     const one1 = r.holds ? ` for each ${r.names.row}` : " each",

@@ -250,7 +250,10 @@ export function others(T: Tracer, t: Table): Other {
           ? [{ n, far: far(l), as: squash(whole(l[0]!)) || n, spots: l }]
           : [];
       }),
-      uniq = found.filter((x, k) => found.findIndex((y) => y.n === x.n) === k);
+      /* "Badly" down twenty rows of a diary says what kind each row is. It names none of them, and the first of them is nobody's number. */ kinds = (
+        n: string,
+      ) => which === "r" && found.filter((y) => y.n === n).length >= 3,
+      uniq = found.filter((x, k) => found.findIndex((y) => y.n === x.n) === k && !kinds(x.n));
     const things = t.things === way,
       points = t.points === way,
       had = copiedNames.size,

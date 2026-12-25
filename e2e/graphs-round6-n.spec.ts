@@ -13,7 +13,7 @@ import { press, rowsOf, run, scaleOf, table, table1, type Out, words } from "./f
  * arrows, units over steps, powers, and what is said to be left out. Every project here is made up for this file.
  * Each rule has cases that must change and cases that must not ("stays").
  */
-test("round6-n", async () => {
+test("numbers as people type them, held to what a reader sees", async () => {
   const show = (x: unknown) => (typeof x === "string" ? x : (JSON.stringify(x) ?? String(x))).slice(0, 900);
   const is = (what: string, good: boolean, got?: unknown) => check(what, good, got === undefined ? "" : show(got));
   type Made = { head: string; rows: string[]; a: Record<string, unknown>; text?: string; title?: string; again?: boolean };

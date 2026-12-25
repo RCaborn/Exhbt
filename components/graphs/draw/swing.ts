@@ -112,7 +112,7 @@ export function swing(s: Scene, g: Graph): void {
     const y0 = (w: number, lane: number) => (w === 0 ? top - (lane + 1) * (line + 5) : foot + 5 + lane * (line + 5));
     names.forEach((n, w) =>
       s.write(
-        "groups",
+        "groups>marks",
         [{ text: n, weight: dark.length && !dark.some((i) => sort[i] === w) ? "r" : "b" }],
         0,
         share[w] ? y0(w, 0) : y0(w, Math.max(1, lanes[w]!)),

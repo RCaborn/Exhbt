@@ -179,6 +179,8 @@ export function unitThere(
       const p = t.hit.spot,
         up = p
           ? ([...p.heads, ...p.titles.slice(0, 1), ...(p.block ? [p.block] : [])]
+              // "Decay extrapolated to 60 dB" is an amount in a line over the table, and no unit of the numbers under it.
+              .filter((h) => !/\d\s?[^\s\d()]{1,6}$/.test(h.trim()))
               .map((h) => headingUnit(h).unit ?? measured(h).unit ?? opens(h))
               .find(Boolean) ?? (p.heads[0] && isStep(p.heads[0]) ? corner : undefined))
           : undefined,

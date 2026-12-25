@@ -5,7 +5,7 @@ import { material } from "./fixtures/graphs/cases/forms-kit";
 import { is } from "./graphs";
 
 /** Several answers made into one score, with a skipped one and with two things changed at once. All of these projects are made up. */
-test("r12-c-scores", async () => {
+test("several answers made into one score, with a skipped one and with two things changed at once", async () => {
   let seed = 23;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
     pick = (lo: number, hi: number) => lo + Math.floor(rnd() * (hi - lo + 1)),

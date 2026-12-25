@@ -17,7 +17,7 @@ import { LOOKS } from "./fixtures/graphs/cases/looks";
 import { is } from "./graphs";
 
 /** What the pictures of the newer kinds showed on a visitor's page: a share picked out by a mark of another size, an axis with no name, a line that spoke of "its" with nothing before it. */
-test("r13-v-seen", async () => {
+test("what the pictures of the newer kinds showed on a visitor's page", async () => {
   const make = async (form: string, C: readonly { name: string; file: string }[], name: string, title?: string): Promise<Checked | null> => {
       const c = C.find((q) => q.name === name) as unknown as (typeof EVENS)[number];
       return drawn(form, await material(c.file, c.rows, c.report), title ? { ...c.told, title } : c.told);

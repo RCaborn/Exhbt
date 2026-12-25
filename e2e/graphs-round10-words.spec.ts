@@ -5,7 +5,7 @@ import { layout, type Checked } from "../components/graphs/draw";
 import { is } from "./graphs";
 
 /** Forty words in view: a page over them gives up the ones that say least, in turn, and what it gives up is behind the press. */
-test("round10-words", async () => {
+test("forty words in view", async () => {
   is(
     "a length of time is one thing",
     countWords("<text>7 min 38 s</text><text>1 h 5 min 2 s</text>") === 0 && countWords("<text>7 min walk</text>") === 2,

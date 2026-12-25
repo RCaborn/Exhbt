@@ -11,7 +11,7 @@ import { is } from "./graphs";
  * The whole table (entire.ts, melt.ts): the rows an answer left out are read or worked out the way the copied ones came back, two things that swap
  * places cross, and a title answers for every row. Four files that need each rule and four that must be left alone. None is one of the sixty.
  */
-test("whole-table", async () => {
+test("the whole table (entire.ts, melt.ts)", async () => {
   type Row = [string, ...string[]];
   const answer = (o: {
     kind: string;

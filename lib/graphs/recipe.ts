@@ -41,7 +41,7 @@ export { MORE_FORMS, PLOT_LIMITS, READ_LIMITS, SHAPES, THEME_VARS, type MoreForm
  *  few       two to twelve stated or typed numbers on one scale (the simple version)
  *
  * A graph read back out of a PDF is not a form: it is a table like any other, with
- * `from.kind = "pdf-figure"`, and it takes whichever form suits it.
+ * `from.kind = "pdf-figure"` (or `"picture"`, when it was measured on a picture), and it takes whichever form suits it.
  */
 export const FORMS = ["marks", "time", "cloud", "calendar", "shares", "whole", "spreads", "nothing", "tail", "dated", "few"] as const;
 export type Form = (typeof FORMS)[number];
@@ -141,7 +141,7 @@ export const FORM_RULES: Record<Form, FormRule> = {
 /* ------------------------------------------------------------------------------------------ */
 
 /** Where a table came from, printed under the graph ("Read from sessions.csv, 208 rows"). */
-export const SOURCE_KINDS = ["csv", "sheet", "notebook", "doc-table", "pdf-table", "pdf-figure", "references", "typed"] as const;
+export const SOURCE_KINDS = ["csv", "sheet", "notebook", "doc-table", "pdf-table", "pdf-figure", "picture", "references", "typed"] as const;
 export const SourceSchema = z.object({
   kind: z.enum(SOURCE_KINDS),
   /** The file's name as uploaded; empty for values typed into the editor. */
@@ -534,14 +534,30 @@ export const RecipeSchema = z.object({
   unclear: z.boolean().optional(),
   /** The line under the title that says so, with its number where the write-up has one: "p = 0.31: a gap this size could be chance". Where it stands, neither the title nor the picture says it again. */
   chance: z.string().max(160).optional(),
+  /** "Could it be luck?": what is dealt out again (luck.ts), and whether readers see it, which takes the student's own yes (`apart`). Only the question: the deals are worked out from the rows. */
+  luck: z
+    .object({
+      way: z.enum(["labels", "signs", "partners", "shares"]),
+      as: z.enum(["median", "mean", "slope", "r", "rank"]).optional(),
+      a: z.string(),
+      b: z.string(),
+      by: z.string().optional(),
+      who: z.string().optional(),
+      y: z.array(z.string()).max(2).optional(),
+      yes: z.string().optional(),
+      practice: z.boolean().optional(),
+      shown: z.boolean(),
+      apart: z.boolean().optional(),
+    })
+    .optional(),
   /** What each mark is where it isn't one reading: the average or the median of several, by our own sums or by the source's own word for it, or "unsure" for a number typed with a ± that nothing says more of. The page never calls it one reading. */
   each: z.enum(["average", "median", "unsure"]).optional(),
   /** Whether each group's tick is its median or its mean: the mean only when the write-up's own figures are means and they stand for the rows. Median when unset. */
   centre: z.enum(["median", "mean"]).optional(),
   /** Lines printed under the graph about the rows drawn: the slice they are ("Age at test = 28 d only"), rows left out and why, a unit put right. */
   notes: z.array(z.string()).optional(),
-  /** Why a reading is missing, in the write-up's words: "page torn, figures unreadable". It ends the line that says which one is. */
-  gap: z.string().max(80).optional(),
+  /** Lines of code's own that Haiku found untrue when it looked at the picture (eye.ts), as they were printed. Nothing prints or reads them out again. */
+  hushed: z.array(z.string()).optional(),
   /** Which part of the rows is drawn, when it isn't all of them, as the quiet line under the title says it: "at 14 days" in "18 plants at 14 days". */
   only: z.string().optional(),
   /** What a table of groups is made of, where the write-up says: "51 pupils". It goes before the count of rows. */

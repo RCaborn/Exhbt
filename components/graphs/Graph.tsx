@@ -2,7 +2,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { graphPairs, graphVars, plated } from "@/lib/graph-vars";
 import { DEFAULT_THEME, type PortfolioTheme } from "@/lib/portfolio-themes";
 import { CSS } from "./css";
-import type { Checked, Layer } from "./draw";
+import type { Checked } from "./draw";
+import type { Step } from "./draw/core";
 import { drawGraph, drawLine, drawStep } from "./drawn";
 import { GraphFeel } from "./GraphFeel";
 import { Meet } from "./Meet";
@@ -74,7 +75,7 @@ export function LineGraph({ recipe, rows, theme = DEFAULT_THEME, after, rowsUrl 
  * and has no words. The words beside the step carry the meaning, so it is hidden from a screen reader unless
  * `spoken`.
  */
-export function GraphStep({ recipe, rows, theme = DEFAULT_THEME, upTo, small, spoken }: Source & { upTo: Layer; small?: boolean; spoken?: boolean }) {
+export function GraphStep({ recipe, rows, theme = DEFAULT_THEME, upTo, small, spoken }: Source & { upTo: Step; small?: boolean; spoken?: boolean }) {
   const html = drawStep(recipe, rows, theme, upTo, small);
   if (!html) return null;
   return (

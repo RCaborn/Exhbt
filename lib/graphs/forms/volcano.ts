@@ -308,11 +308,7 @@ function build(f: Found, told: Told, t: Table, m: Material) {
       ...(gone
         ? [`${number(gone)} of the ${number(quiet.length)} that didn't pass aren't drawn, so that the page stays quick. They are counted.`]
         : []),
-      ...(f.adj
-        ? ["The odds allow for how many tests were run at once."]
-        : f.logged
-          ? []
-          : ["The odds are for each test by itself, and don't allow for how many were run."]),
+      ...(f.adj ? ["The odds allow for how many tests were run at once."] : []),
       ...(zero ? [`${zero} too unlikely for the file to give a number ${zero > 1 ? "stand" : "stands"} at the top.`] : []),
     ],
   };
@@ -381,8 +377,8 @@ function draw(s: Scene, g: Graph): void {
   const line1 = H.length ? "gx-axis gx-gap" : "gx-s-ink gx-gap",
     F = far(g),
     hy = y(high(g));
-  s.line("ground", `M${r1(left)} ${r1(hy)}H${r1(right)}`, line1);
-  if (F > 0) s.line("ground", `M${r1(x(-F))} ${r1(top + 4)}V${r1(foot)}M${r1(x(F))} ${r1(top + 4)}V${r1(foot)}`, line1);
+  s.line("ground>guides", `M${r1(left)} ${r1(hy)}H${r1(right)}`, line1);
+  if (F > 0) s.line("ground>guides", `M${r1(x(-F))} ${r1(top + 4)}V${r1(foot)}M${r1(x(F))} ${r1(top + 4)}V${r1(foot)}`, line1);
   s.room.line([left, hy], [right, hy], 1, true);
   if (F > 0) for (const v of [x(-F), x(F)]) s.room.line([v, top + 4], [v, foot], 1, true);
   const at = (l: T[]) => l.map((r): [number, number, number] => [x(r.x), y(r.y), r.i]),
@@ -433,7 +429,7 @@ function draw(s: Scene, g: Graph): void {
   );
   under(
     s,
-    `The dashed lines: ${F > 0 ? `${fold(g) ? `${number(2 ** F, 2 ** F % 1 ? 1 : 0)} times as much or as little` : `${number(F, g.col("x")?.dp ?? 1)} either way`}, and ` : ""}a chance of 1 in ${number(Math.round(1 / set(g, "sure", 0.05)))}. The dark ones are past ${F > 0 ? "both" : "it"}.`,
+    `The dashed lines: ${F > 0 ? `${fold(g) ? `${number(2 ** F, 2 ** F % 1 ? 1 : 0)} times as much or as little` : `${number(F, g.col("x")?.dp ?? 1)} either way`}, and ` : ""}a chance of 1 in ${number(Math.round(1 / set(g, "sure", 0.05)))}. The bold ones are past ${F > 0 ? "both" : "it"}.`,
     true,
   );
   const marks = [...strong, ...quiet.slice(0, 1500)],
@@ -559,7 +555,7 @@ export const volcano: Form = {
       lim = set(g, "far", 1) > 0 ? "both dashed limits" : "the dashed limit";
     return short
       ? `One dot a ${one(g)}. ${H ? number(H) : "None"} of ${number(n)} passed ${lim}.`
-      : `One dot a ${one(g)}. ${H ? `The dark ones, ${number(H)} of ${number(n)}, passed` : `None of the ${number(n)} passed`} ${lim}.`;
+      : `One dot a ${one(g)}. ${H ? `The bold ones, ${number(H)} of ${number(n)}, passed` : `None of the ${number(n)} passed`} ${lim}.`;
   },
   speak(g) {
     const R = rowsOf(g),

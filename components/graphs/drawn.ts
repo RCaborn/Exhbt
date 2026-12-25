@@ -1,7 +1,8 @@
 import { graphVars, plated } from "@/lib/graph-vars";
 import { recheck } from "@/lib/graphs/recheck";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
-import { layout, readLook, type Checked, type Laid, type Layer } from "./draw";
+import { layout, readLook, type Checked, type Laid } from "./draw";
+import type { Step } from "./draw/core";
 import { figure } from "./draw/figure";
 import { sketch, type Sketch } from "./draw/sketch";
 import { esc, fewer } from "./draw/text";
@@ -82,7 +83,7 @@ export const drawGraph = (recipe: unknown, rows: unknown, theme: PortfolioTheme)
   });
 
 /** The drawing alone, up to one layer. Each step holds the same place for all it shares with the full graph. */
-export const drawStep = (recipe: unknown, rows: unknown, theme: PortfolioTheme, upTo: Layer, small = false): string | null =>
+export const drawStep = (recipe: unknown, rows: unknown, theme: PortfolioTheme, upTo: Step, small = false): string | null =>
   keep(`${upTo}${small ? " small" : ""} ${theme.id}`, recipe, rows, () => {
     const graph = checked(recipe, rows);
     if (!graph) return null;

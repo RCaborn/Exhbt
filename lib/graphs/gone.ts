@@ -134,7 +134,12 @@ function rules(t: Table, all: Sentence[]): Rule[] {
         const n = Array.from(c.num).filter((v) => v < a || v > b).length;
         if (!n || n > t.n * 0.35) continue;
         const word = `${ends[0] !== null && ends[1] !== null ? `outside ${ends[0].toLocaleString("en-GB")} to ${ends[1].toLocaleString("en-GB")}` : ends[0] !== null ? `under ${ends[0].toLocaleString("en-GB")}` : `over ${ends[1]!.toLocaleString("en-GB")}`}${ends[3] ? ` ${ends[3]}` : ""}`;
-        out.push({ col: c, out: (i) => has(c, i) && (c.num![i]! < a || c.num![i]! > b), says: () => word, at: s });
+        out.push({
+          col: c,
+          out: (i) => has(c, i) && (c.num![i]! < a || c.num![i]! > b),
+          says: () => ((ends[2] ?? ends[3]) ? word : `with ${heading(c).replace(/^[A-Z](?=[a-z])/, (l) => l.toLowerCase())} ${word}`),
+          at: s,
+        });
       }
     // Practice trials and the like go by a word the file has for them.
     for (const m of T.matchAll(/\b(practice|warm-?up|training|filler|catch|baseline|pilot|test|dummy|duplicate)\b/gi)) {

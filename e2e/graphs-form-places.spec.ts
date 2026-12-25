@@ -125,16 +125,16 @@ test("the places form: what it is offered for, what it draws and says, and what 
     is("an edited count changes the title's number", title(after).includes("3.0"), title(after));
     is("a title an edit makes untrue gives way", !/^Northern Ireland/.test(title(under)), title(under));
   }
-  /* a place the file hasn't got has an empty square, and is said to have none */
+  /* a place the file hasn't got has an empty square and no words (ASKED.md, rule 2) */
   const states = got.get("states");
   is(
-    "a state that is missing is named, and has no number",
+    "a state that is missing has no number, and nothing is said of it on the page",
     !!states &&
-      /No figure for the District of Columbia/.test(seen(states)) &&
+      !/No figure/.test(seen(states)) &&
       places.table(read(states)).rows.some((r) => r[0] === "District of Columbia" && r.at(-1) === "No figure"),
   );
   const lon = got.get("codes");
-  is("the count of the empty squares is right", !!lon && /2 empty boroughs have no figure/.test(seen(lon)));
+  is("nothing is said of the empty squares", !!lon && !/no figure/i.test(seen(lon)), lon && seen(lon));
 
   /* most of a table's places copied out: the map of all of them is drawn, and a number that is on no square is refused */
   const wal = await cases.find((c) => c.id === "wales")!.m(),

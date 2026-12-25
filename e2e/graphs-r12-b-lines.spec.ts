@@ -12,7 +12,7 @@ import { drawn } from "./fixtures/graphs/cases/forms-kit";
  * Curves a title holds against each other: the first is dark, the other the lighter green, the rest grey, and each is named where the two stand apart. And the step
  * along the bottom that a best, or two numbers of the title, are about. Every project here is made up for this file.
  */
-test("r12-b-lines", async () => {
+test("curves a title holds against each other", async () => {
   const is = (what: string, good: boolean, got?: unknown) =>
     check(what, good, got === undefined ? "" : (JSON.stringify(got) ?? String(got)).slice(0, 700));
   const none = { table: "", form: "", x: "", y: [], by: "", groups: [], mark: "" };

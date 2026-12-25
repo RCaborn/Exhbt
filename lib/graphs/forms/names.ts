@@ -3,6 +3,7 @@ import { heads } from "./build-way";
 import { formOf } from "./index";
 import { cap, low, set } from "./kit";
 import type { Vouched } from "./types";
+import { NAMES_STEPS } from "./names-steps";
 
 /**
  * What each number a form vouches for is called when a person reads it: "Food sales, what it took away". `says` beside it is a bag of words for a search, and
@@ -15,6 +16,16 @@ import type { Vouched } from "./types";
  */
 type Line = string | ((g: Graph, v: Vouched) => string);
 const at = (g: Graph, k: string, or: string) => String(set<string | number>(g, k, "") || or);
+/** What a strip of `tracks` is called: the place before the thing, where there are several places. */
+const strip = (g: Graph, v: Vouched): string => {
+  const k = v.key.split(":")[1]!;
+  return k === "sum" ? at(g, "sumName", "Together") : g.name(k);
+};
+/** "250 Hz, " before what the number is, where a picture has several lines. */
+const line1 = (v: Vouched): string => {
+  const n = v.key.split(":")[1];
+  return n && n !== "it" ? `${n}, ` : "";
+};
 const less = (v: Vouched, a: string, b: string) => (v.value < 0 ? a : b);
 const wide = (v: Vouched) => (v.unit === "%" ? "share of " : "");
 /** The curve of a set: lines are numbered from nought, and one alone has no name worth giving. */
@@ -82,6 +93,7 @@ const CURVE: Record<string, Line> = {
   tip: (g, v) => `${/max$/.test(v.key) ? "Highest" : "Lowest"} ${low(g.name(v.key.split(":")[1]!))}`,
   tipAt: (g, v) => `Where ${low(g.name(v.key.split(":")[1]!))} was ${/max$/.test(v.key) ? "highest" : "lowest"}`,
   mean: (g, v) => `${cap(low(g.name(v.key.split(":")[1]!)))}, average in ${v.key.endsWith(":0") ? "the first" : "a later"} band`,
+  held: (g) => `The ${set(g, "heldWord", "limit")}`,
   from: "Where the band starts",
   to: "Where the band ends",
   long: "Length of the band",
@@ -89,6 +101,66 @@ const CURVE: Record<string, Line> = {
 };
 /** Where one kind of curve means something else by a word that others use too. */
 const KINDS: Record<string, Record<string, Line>> = {
+  standings: {
+    first: "{0}, place at the start",
+    last: "{0}, place at the end",
+    early: "{0}, average place in the first half",
+    late: "{0}, average place in the last half",
+    top: "{0}, times it came first",
+    up: "{0}, places moved from start to end",
+    winners: "How many different ones came first",
+    at: "{1}, place in {2}",
+  },
+  powers: {
+    slope: "{0}, slope of the line",
+    tens: "{0}, times as much for ten times {col.x}",
+    theory: "{0}, slope that theory gives",
+    used: "{0}, dots the slope is fitted to",
+    least: "{0}, smallest {col.y}",
+  },
+  pattern: {
+    apart: "How far apart the fit puts the slits",
+    wide: "How wide the fit makes each slit",
+    mid: "Middle of the pattern",
+    peak: "Height of the tallest peak",
+    rms: "What the curve missed, root mean square",
+    fringe: "Distance from one bright band to the next",
+    zero: "How far from the middle the pattern first dies out",
+    half: "Width at half the height",
+    sd: "Width of the fitted curve, its own measure",
+    sharp: "Quality factor of the peak",
+  },
+  between: {
+    drop: (g) => (set<boolean>(g, "apart", false) ? "The most the one line is under the other" : "The largest drop in {col.y}"),
+    dropAt: (g) => (set<boolean>(g, "apart", false) ? "Where it is furthest under" : "Where the largest drop is"),
+    rise: (g) => (set<boolean>(g, "apart", false) ? "The most the one line is over the other" : "The largest gain in {col.y}"),
+    riseAt: (g) => (set<boolean>(g, "apart", false) ? "Where it is furthest over" : "Where the largest gain is"),
+    lost: "Area lost between the two lines",
+    gained: "Area gained between the two lines",
+    net: "Gained less lost",
+    turn: (g) => (set<boolean>(g, "apart", false) ? "Where the two lines cross" : "Where the loss turns to gain"),
+  },
+  halving: {
+    mean: (g) => `Average ${Number(set(g, "way", -1)) < 0 ? "half-life" : "doubling time"}`,
+    shortest: "The shortest of them",
+    longest: "The longest of them",
+    middle: "The middle one of them",
+    time: (g) => `{0}, ${Number(set(g, "way", -1)) < 0 ? "half-life" : "doubling time"}`,
+    peak: "{0}, highest {col.y}",
+    peakAt: "{0}, when it was highest",
+  },
+  starts: {
+    start: (g) => `{0}, ${low(g.name("y"))} ${set<string>(g, "read", "first") === "first" ? "where the curve starts" : "at its highest"}`,
+    each: "{col.y} for each step of the setting",
+    r2: "R squared, how straight the line is",
+    times: "How many times the lowest the highest is",
+    timesZ: "How many times the lowest setting the highest is",
+  },
+  parts: {
+    sum: (g, v) => `${at(g, "sumName", "The ones in the title together")}, share ${rest(v) ? `at ${rest(v)}` : ""}`.trim(),
+    fell: (g) => `${at(g, "sumName", "The ones in the title together")}, change in share`,
+    share: "{1}, share at {2}",
+  },
   line: Object.fromEntries(
     Object.entries({
       max: "the highest point",
@@ -163,6 +235,25 @@ const KINDS: Record<string, Record<string, Line>> = {
   },
 };
 const NAMES: Record<string, Record<string, Line>> = {
+  ...NAMES_STEPS,
+  asked: {
+    v: (g, v) => `${rest(v).split("|").filter(Boolean).join(", ") || "The one row"}, ${low(g.name("v")) || "its number"}`,
+    at: (g, v) => `${rest(v).split("|")[0] || "One dot"}, ${low(g.name("at")) || "its place"}`,
+    share: (_, v) => `${rest(v).split("|").filter(Boolean).join(", ") || "The one row"}, as a share`,
+    sum: "{0}, what the dark parts make together",
+    dark: "{0}, the dark parts together",
+    all: "{0}, all its parts together",
+    gap: "{0}, how far apart its two ends are",
+    pct: "{0}, change from first to last in percent",
+    times: "{0}, how many times the smaller end the larger is",
+    rows: "How many there are in all",
+    chosen: "How many the finding is about",
+    steps: "How many places along the bottom",
+    up: "How many went up from the first number to the second",
+    down: "How many went down from the first number to the second",
+    past: "How many are past the limit",
+    short: "How many are short of the limit",
+  },
   ranges: {
     est: (g, v) => `${rest(v)}, ${low(g.name("est")).replace(/, with range$/, "")}`,
     low: "{0}, low end of the range",
@@ -585,6 +676,34 @@ const NAMES: Record<string, Record<string, Line>> = {
     before: "{rows} before {0}",
     mark: "The year {0}",
   },
+  tracks: {
+    lag: (g, v) => `How far apart ${low(g.name(v.key.split(":")[1]!))} and ${low(g.name(v.key.split(":")[2]!))} were highest`,
+    sum: (g, v) => `${strip(g, v)}, in all`,
+    level: "The level to pass",
+    first: "The first reading past the level",
+    past: "Readings past the level",
+    max: (g, v) => `${strip(g, v)}, highest`,
+    maxAt: (g, v) => `Where ${low(strip(g, v))} was highest`,
+    min: (g, v) => `${strip(g, v)}, lowest`,
+    minAt: (g, v) => `Where ${low(strip(g, v))} was lowest`,
+    from: (g, v) => `${strip(g, v)}, at the start`,
+    to: (g, v) => `${strip(g, v)}, at the end`,
+    at: (g, v) => `${strip(g, v)} at level ${Number(v.key.split(":")[2]) + 1}`,
+    times: "How many times as much one had as the other",
+    n: (g) => `${cap(at(g, "steps", "readings"))} in all`,
+    strips: "Things measured",
+    cut: "The measured cut-off",
+    design: "The calculated cut-off",
+    off: "How far apart the two cut-offs are",
+    up: "Times the grains get coarser upwards",
+    down: "Times the grains get finer upwards",
+    total: "Thickness of the whole section",
+    rock: "{0}, thickness in all",
+    share: "{0}, share of the section",
+    count: "Beds of {0}",
+    bed: (g, v) => `Bed ${Number(v.key.split(":")[1]) + 1}, thickness`,
+    starts: (g, v) => `Where bed ${Number(v.key.split(":")[1]) + 1} starts, going down`,
+  },
   control: {
     out: "{rows} outside the limits",
     in: "{rows} inside the limits",
@@ -623,6 +742,73 @@ const NAMES: Record<string, Record<string, Line>> = {
     all: (g, v) => (nth(v, 1) ? "Average of the whole set" : "Average of them all"),
     a: (g, v) => `${g.col("name")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average of them all`,
     b: (g, v) => `${g.col("across")?.levels?.[Number(nth(v, 1))] ?? "One group"}, average of them all`,
+  },
+  skyline: {
+    hits: "{rows} that passed the line",
+    on: (g, v) => `{rows} that passed${set<string>(g, "along", "") ? ` on ${low(set<string>(g, "along", ""))} ${rest(v)}` : ""}`,
+    all: "{rows} tested",
+    places: (g) => `How many ${set<string>(g, "along", "") || "place"}s have one that passed`,
+    at: (g, v) => `Where the strongest stands${set<string>(g, "along", "") ? ` on ${low(set<string>(g, "along", ""))} ${rest(v)}` : ""}`,
+    e: (g, v) => `${g.name("e")} of the strongest${set<string>(g, "along", "") ? ` on ${low(set<string>(g, "along", ""))} ${rest(v)}` : ""}`,
+    top: "The highest LOD score",
+  },
+  funnel: {
+    small: "Average of the smaller {rows}",
+    large: "Average of the larger {rows}",
+    all: "Average of all the {rows}",
+    n: "{rows} in all",
+    nsmall: "How many count as the smaller",
+    nlarge: "How many count as the larger",
+    gap: "Difference between the two averages",
+    out: "{rows} outside the funnel",
+    i2: "I squared, how far they differ beyond chance",
+    lo: "Average of them all, low end of the range",
+    hi: "Average of them all, high end of the range",
+    times: "How many times one average the other is",
+  },
+  spots: {
+    in: (g) => `${set(g, "pitch", false) ? "From inside the area" : "At the edge the title names"}, ${set<string>(g, "did", "yes")}`,
+    out: (g) => `${set(g, "pitch", false) ? "From outside the area" : "Everywhere else"}, ${set<string>(g, "did", "yes")}`,
+    nin: (g) => (set(g, "pitch", false) ? "{rows} from inside the area" : "{rows} at the edge the title names"),
+    nout: (g) => (set(g, "pitch", false) ? "{rows} from outside the area" : "{rows} everywhere else"),
+    "in%": "Share from inside the area",
+    "out%": "Share from outside the area",
+    "nout%": "Share taken from outside the area",
+    times: "How many times as often from inside",
+    hits: (g) => `{rows} that ${set<string>(g, "did", "yes")}`,
+    "hits%": (g) => `Share that ${set<string>(g, "did", "yes")}`,
+    n: "{rows} in all",
+    near: "How far out, half way along those that went in",
+    nearno: "How far out, half way along those that didn't",
+  },
+  round: {
+    at: (g, v) => `${line1(v)}${v.key.split(":").at(-1)}\u00b0, ${low(g.name("v"))}`,
+    sides: (_, v) => `${line1(v)}average of the two sides`,
+    least: (_, v) => `${line1(v)}the lowest reading`,
+    leastAt: (_, v) => `${line1(v)}angle of the lowest reading`,
+    n: "Readings in all",
+    lines: "How many lines there are",
+  },
+  stars: {
+    turnV: "Turn-off, brightness",
+    turnC: "Turn-off, colour",
+    turnN: "Stars at the turn-off",
+    own: "Stars that belong to the cluster",
+    field: "Stars that don't belong to it",
+    n: "Stars in all",
+    bright: "The brightest star",
+  },
+  vowels: {
+    gap: (g, v) => `How far apart the two vowels are, ${g.name("set")} ${rest(v)}`,
+    f2: (g, v) => `${nth(v, 2)}, ${g.name("set")} ${nth(v, 1)}, average F2`,
+    f1: (g, v) => `${nth(v, 2)}, ${g.name("set")} ${nth(v, 1)}, average F1`,
+    n: "{rows} in all",
+    vowels: "Vowels in all",
+    who: (g, v) => `Speakers, ${g.name("set")} ${rest(v)}`,
+  },
+  family: {
+    n: "{rows} in all",
+    steps: "Steps in all",
   },
   volcano: {
     hits: "{rows} that changed",
@@ -677,6 +863,11 @@ const NAMES: Record<string, Record<string, Line>> = {
     gap: "Difference between them at the end",
     top: "The highest of all",
     foot: "The lowest of all",
+    start: "The first step after the event",
+    startBy: "Size of the change at the first step after the event",
+    startLo: "Low end at the first step after the event",
+    startHi: "High end at the first step after the event",
+    lastBy: "Size of the change at the last step",
     xat: "Where it was picked out",
     x1: "Where it ends",
     x0: "Where it starts",

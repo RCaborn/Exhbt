@@ -178,7 +178,7 @@ function put(
   held.push(b);
   if (d > to.r + (o.off ?? 34) && o.lead !== false)
     (s.line(
-      "guides",
+      o.layer ? "guides" : "guides>finding",
       `M${r1(cx + ((to.x - cx) * 4) / d)} ${r1(cy + ((to.y - cy) * 4) / d)}L${r1(to.x + ((cx - to.x) * (to.r + 2)) / d)} ${r1(to.y + ((cy - to.y) * (to.r + 2)) / d)}`,
       "gx-lead",
     ),
@@ -601,7 +601,7 @@ function drawRuns(s: Scene, g: Graph, L: Lie, F: Frame): void {
   for (const r of order) {
     const on = dark.has(r.k),
       shade: Tone = on ? "strong" : r.end < 0 && L.ends.length ? "quiet" : "soft",
-      layer: Layer = on ? "finding" : "groups",
+      layer: Layer = on ? "finding" : "groups>marks",
       way = ways.get(r.k)!,
       p = pts(F, r);
     if (!L.starts.length && L.ends.length > 1) bed(s, layer, way, W + (field ? 3 : 2.4));
@@ -614,7 +614,7 @@ function drawRuns(s: Scene, g: Graph, L: Lie, F: Frame): void {
       on = dark.has(r.k);
     heads(
       s,
-      on ? "finding" : "groups",
+      on ? "finding>marks" : "groups>marks",
       on ? "strong" : r.end < 0 && L.ends.length ? "quiet" : "soft",
       way,
       length(way) > 220 ? [0.3, 0.62] : [0.45],
@@ -625,7 +625,7 @@ function drawRuns(s: Scene, g: Graph, L: Lie, F: Frame): void {
   }
   for (const r of order) {
     const p = pts(F, r)[0]!;
-    open(s, dark.has(r.k) ? "finding" : "groups", p[0], p[1], s.phone ? 2.9 : 3.3);
+    open(s, dark.has(r.k) ? "finding>marks" : "groups>marks", p[0], p[1], s.phone ? 2.9 : 3.3);
   }
   L.ends.forEach((e, k) => {
     if (e.runs) full(s, "finding", k === first ? "strong" : "soft", F.x(e.x), F.y(e.y), s.phone ? 6 : 7);
@@ -712,7 +712,7 @@ function drawLoop(s: Scene, g: Graph, L: Lie, F: Frame): void {
       }
       fine(
         s,
-        "marks",
+        "marks>finding",
         "soft",
         gaps
           .flatMap(([x, a, b]) => {
@@ -730,13 +730,13 @@ function drawLoop(s: Scene, g: Graph, L: Lie, F: Frame): void {
         0.9,
       );
     }
-    const layer = (t: Tone): Layer => (t === "strong" ? "finding" : "groups");
+    const layer = (t: Tone): Layer => (t === "strong" ? "finding" : "groups>marks");
     for (const l of [...q.legs].sort((a, b) => Number(tone(a) === "strong") - Number(tone(b) === "strong"))) {
       const t = tone(l),
         way = cut(l);
       fine(s, layer(t), t, joined(way), t === "strong" ? W * 1.12 : W);
       beads(s, layer(t), t, p.slice(l.a, l.b + 1), W * 1.05);
-      heads(s, layer(t), t, way, [0.5], F.taken, z);
+      heads(s, t === "strong" ? "finding>marks" : "groups>marks", t, way, [0.5], F.taken, z);
     }
     q.run.rows.forEach((i, k) => {
       const st = Math.ceil(p.length / 700);
@@ -757,6 +757,7 @@ function drawLoop(s: Scene, g: Graph, L: Lie, F: Frame): void {
           put(s, F, [[{ text: l.name, weight: tone(l) === "strong" ? "b" : "r" }]], { x: m.x, y: m.y, r: 4 }, F.plot, {
             way: a !== null && b !== null ? [a > b ? -0.5 : 0.5, a > b ? -0.86 : 0.86] : [Math.sign(m.x - c[0]), Math.sign(m.y - c[1])],
             far: 120,
+            layer: "finding>marks",
             lead: false,
           });
         }
@@ -950,8 +951,8 @@ function drawPath(s: Scene, g: Graph, L: Lie, F: Frame): void {
         a = q[0]!,
         b = q.at(-1)!;
       if (o !== r) {
-        open(s, "groups", a[0], a[1], dot * 0.9);
-        full(s, "groups", hold.has(o.k) ? "strong" : "soft", b[0], b[1], dot * 1.2);
+        open(s, "groups>marks", a[0], a[1], dot * 0.9);
+        full(s, "groups>marks", hold.has(o.k) ? "strong" : "soft", b[0], b[1], dot * 1.2);
       }
       F.ink.dot(b[0], b[1], 6);
     }
@@ -1054,8 +1055,8 @@ function drawTrack(s: Scene, g: Graph, L: Lie, F: Frame): void {
       a = p[0]!,
       b = p.at(-1)!,
       on1 = dark.has(r.k);
-    open(s, on1 ? "finding" : "groups", a[0], a[1], s.phone ? 3.6 : 4.2);
-    full(s, on1 ? "finding" : "groups", on1 ? "strong" : "soft", b[0], b[1], s.phone ? 4.2 : 5);
+    open(s, on1 ? "finding>marks" : "groups>marks", a[0], a[1], s.phone ? 3.6 : 4.2);
+    full(s, on1 ? "finding" : "groups>marks", on1 ? "strong" : "soft", b[0], b[1], s.phone ? 4.2 : 5);
     F.ink.dot(a[0], a[1], 6);
     F.ink.dot(b[0], b[1], 6);
   }

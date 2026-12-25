@@ -423,18 +423,18 @@ function draw(s: Scene, g: Graph): void {
       y = k ? foot + 4 : top - 4 - big * LEAD,
       yn = nm.over ? (k ? y + big * LEAD : 0) : y + big * 0.62 - (z * LEAD) / 2 + 1;
     s.write(
-      "groups",
+      "groups>marks",
       nm.lines.map((text) => ({ text, weight: "b" as const, row: true })),
       x0,
       yn,
       "start",
       { halo: true },
     );
-    s.write("groups", midSaid(q), cx, y, "middle", { halo: true });
+    s.write("groups>guides", midSaid(q), cx, y, "middle", { halo: true });
     if (!k && !g.brief && x1 - cx - nm.w / 2 > s.m("average", z, "r") + 10)
       beside(
         s,
-        "groups",
+        "groups>guides",
         [{ text: set<string>(g, "mid", "mean") === "median" ? "median" : "average", tone: "muted" }],
         cx + nm.w / 2 + 7,
         y + big * 0.66,

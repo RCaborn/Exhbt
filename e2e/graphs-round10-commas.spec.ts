@@ -6,7 +6,7 @@ import { commas, fill } from "../components/graphs/draw/text";
 import { is } from "./graphs";
 
 /** Large amounts have their comma wherever they are said, and the numbers things go by don't. */
-test("round10-commas", async () => {
+test("large amounts have their comma wherever they are said, and the numbers things go by don't", async () => {
   const base = {
     finding: "",
     acrossName: "",

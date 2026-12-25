@@ -32,7 +32,9 @@ import {
   word,
   EDGE,
   LEAD,
+  plural,
 } from "../kit";
+import { thingsIn } from "../things";
 import { decadeTicks, logTicks } from "@/components/graphs/draw/scale";
 import { nameRoom, leftRoom } from "@/components/graphs/draw/plane";
 import { normaliseUnit, plainName } from "../../num";
@@ -821,7 +823,16 @@ function way(t: Table, m: Material): Way | null {
     sets.every((q) => runs(x, q) !== 0) || cs.some((c) => /\b(?:time|elapsed|seconds?|minutes?|hours?)\b/i.test(plainName(c.name)));
   for (const x of cs)
     for (const y of cs)
-      if (x !== y && !goes(x, y) && x !== split?.col && y !== split?.col && against(y.name, x.name, m) && ran(x) && smooth(x, y, sets))
+      if (
+        x !== y &&
+        !goes(x, y) &&
+        x !== split?.col &&
+        y !== split?.col &&
+        against(y.name, x.name, m) &&
+        !thingsIn(t, x, m) &&
+        ran(x) &&
+        smooth(x, y, sets)
+      )
         return { x, ys: [y], ...(split ? { by: split.col } : {}) };
   const xs = cs.filter((c) => {
       const n = plainName(c.name);
@@ -835,7 +846,8 @@ function way(t: Table, m: Material): Way | null {
       );
     }),
     x = xs[0];
-  if (!x) return null;
+  // Runners down a list of finishers are thirty people. The line would join each to somebody they never met.
+  if (!x || thingsIn(t, x, m)) return null;
   // Every x read at every y, as over a plate: a field, and drawn along one side it would be a thicket.
   const X = kept(t).map((i) => x.num![i]!),
     wideX = new Set(X).size;
@@ -1101,7 +1113,7 @@ export const line: Kind = {
     const runs = colOf(t, o.parts.y)?.work?.runs;
     if (o.set?.runs && runs) {
       names.row = runs.row;
-      names.rows = `${runs.row}s`;
+      names.rows = plural(runs.row, 2);
       notes.push(`${cap(plainName(colOf(t, o.parts.y)!.name))}: ${colOf(t, o.parts.y)!.made}`);
       const out1 = t.keep.filter(Boolean).length - rows.length;
       if (out1)
@@ -1337,9 +1349,9 @@ export const line: Kind = {
       for (const q of crest.at) {
         const H1 = q.rows.length * z * LEAD,
           foot1 = q.up ? high1 - step - 3 : crest.at.some((r) => r.up) ? high1 : Y(q) - 6;
-        if (foot1 < Y(q) - 14) s.line("groups", `M${r1(q.px)} ${r1(foot1 + 2)}V${r1(Y(q) - 6)}`, "gx-lead");
+        if (foot1 < Y(q) - 14) s.line("groups>marks", `M${r1(q.px)} ${r1(foot1 + 2)}V${r1(Y(q) - 6)}`, "gx-lead");
         s.write(
-          "groups",
+          "groups>marks",
           q.rows.map((text) => ({ text, weight: hot.includes(q.c.k) ? ("b" as const) : ("r" as const) })),
           q.cx,
           foot1 - H1,
@@ -1352,9 +1364,9 @@ export const line: Kind = {
     if (onLine) {
       for (const [k, c] of named.entries()) {
         const at = onLine[k]!;
-        if (at.to) s.line("groups", `M${r1(at.to[0][0])} ${r1(at.to[0][1])}L${r1(at.to[1][0])} ${r1(at.to[1][1])}`, "gx-lead");
+        if (at.to) s.line("groups>marks", `M${r1(at.to[0][0])} ${r1(at.to[0][1])}L${r1(at.to[1][0])} ${r1(at.to[1][1])}`, "gx-lead");
         s.write(
-          "groups",
+          "groups>marks",
           nameRow(c).map((text) => ({ text, weight: hot.includes(c.k) ? ("b" as const) : ("r" as const) })),
           at.box.x,
           at.box.y,
@@ -1387,10 +1399,10 @@ export const line: Kind = {
       named.forEach((c, k) => {
         const X0 = right + 12;
         if (Math.abs(at[k]! - ends[k]![1]) > 7 || ends[k]![0] < right - 12)
-          s.line("groups", `M${r1(ends[k]![0] + 4)} ${r1(ends[k]![1])}L${r1(X0 - 4)} ${r1(at[k]!)}`, "gx-lead");
+          s.line("groups>marks", `M${r1(ends[k]![0] + 4)} ${r1(ends[k]![1])}L${r1(X0 - 4)} ${r1(at[k]!)}`, "gx-lead");
         beside(
           s,
-          "groups",
+          "groups>marks",
           rows[k]!.map((text) => ({ text, weight: hot.includes(c.k) ? ("b" as const) : ("r" as const) })),
           X0,
           at[k]!,
@@ -1573,10 +1585,10 @@ export const line: Kind = {
     const one1 = set<string>(g, "dots", ""),
       lit = set<number[]>(g, "lit", []);
     if (one1)
-      return `${lit.length ? `The ${number(lit.length, 0)} dark dots (${set<string>(g, "litSaid", "")}) hold ${say(litShare(g), 0, "%")} of the ${set<string>(g, "of", "")}` : `Each dot is ${one1}`}.`;
+      return `${lit.length ? `The ${number(lit.length, 0)} bold dots (${set<string>(g, "litSaid", "")}) hold ${say(litShare(g), 0, "%")} of the ${set<string>(g, "of", "")}` : `Each dot is ${one1}`}.`;
     if (brief) return `${dots}.${joins || many}`;
     return C.length > 1
-      ? `${dots}.${joins || (g.r.names.name ? ` Each curve is one ${low(g.name("name"))}.` : "")}${C.length > 6 ? ` ${C.length} in all.` : ""}`
+      ? `${dots}${C.length > 6 ? `, on ${C.length} curves` : ""}.${joins || (g.r.names.name ? ` Each curve is one ${low(g.name("name"))}.` : "")}`
       : `${dots}${bar ? ", from the first pull to the break" : ""}.${joins}`;
   },
   speak(g) {
@@ -1774,11 +1786,16 @@ function plateOf(
         const y1 = y + j * (one1 + 6);
         for (const q of r) {
           if (q.num)
-            s.write("groups", [{ text: q.num, size: q.on ? big : z, weight: q.on ? "f" : "r" }], x1 + wide, q.on ? y1 : y1 + big * 1.12 - z * LEAD);
+            s.write(
+              "groups>guides",
+              [{ text: q.num, size: q.on ? big : z, weight: q.on ? "f" : "r" }],
+              x1 + wide,
+              q.on ? y1 : y1 + big * 1.12 - z * LEAD,
+            );
           const y2 = y1 + (level ? big * 1.12 : 0);
-          s.write("groups", [{ text: q.name, weight: q.w0 }], x1 + wide, y2);
+          s.write("groups>marks", [{ text: q.name, weight: q.w0 }], x1 + wide, y2);
           s.line(
-            "groups",
+            "groups>marks",
             `M${r1(x1)} ${r1(y2 + z * 0.64)}h11`,
             `gx-run gx-s-${strongOf(g).includes(q.c.k) ? "strong" : grey.has(q.c.k) ? "quiet" : "soft"}`,
           );
@@ -1787,7 +1804,7 @@ function plateOf(
       }
       if (said)
         s.write(
-          "groups",
+          "groups>guides",
           [{ text: said, tone: "muted" }],
           below ? 0 : lastW,
           below ? y + rows.length * (one1 + 6) - 2 : y + (rows.length - 1) * (one1 + 6) + one1 - z * LEAD,

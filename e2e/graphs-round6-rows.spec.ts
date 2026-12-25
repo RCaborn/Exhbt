@@ -11,7 +11,7 @@ import { fill } from "../components/graphs/draw/text";
  * Rows and every reading, held to what a reader sees: who is dark, which numbers are printed, what stands beside what.
  * Every project here is made up for this file. Each rule has cases that must change and cases that must not.
  */
-test("round6-rows", async () => {
+test("rows and every reading, held to what a reader sees", async () => {
   const is = (what: string, good: boolean, got?: unknown) =>
     check(what, good, got === undefined ? "" : typeof got === "string" ? got : (JSON.stringify(got) ?? String(got)).slice(0, 700));
   const file = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) }) as any;

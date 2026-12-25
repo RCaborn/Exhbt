@@ -10,7 +10,7 @@ import { is } from "./graphs";
 import { check, type Files } from "./fixtures/graphs/cases/r12-d-kit";
 
 /** A count and a size in every row: a group's rate is all its counts over all its sizes, and every row stands at its own rate. */
-test("r12-d-rates", async () => {
+test("a count and a size in every row", async () => {
   type Rows = (string | number)[][];
   /** Rows of uneven size, so that the rate of the sums and the average of the rates part company. */
   const make = (heads: string[], who: [string, number][], each: number, size: (i: number) => number, seed: number): Rows => {

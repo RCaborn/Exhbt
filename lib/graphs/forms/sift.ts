@@ -626,7 +626,7 @@ function page(s: Scene, g: Graph): void {
         y = clear(x + 12, Math.max(y0 + high * 0.5 - size.h / 2, free, y0 + 4), size.w, size.h);
       beside(
         s,
-        on ? "finding" : "groups",
+        on ? "finding>groups" : "groups",
         rows.map((text) => ({ text, ...(on ? { weight: "b" as const } : {}) })),
         x + 12,
         y + size.h / 2,
@@ -664,8 +664,8 @@ function page(s: Scene, g: Graph): void {
       line(on, d, wideOf(q.b));
       const words1 = q.lines.map((text) => ({ text, ...(on ? { weight: "b" as const } : {}) })),
         tH = Math.max(1, q.lines.length) * z * LEAD;
-      s.write(on ? "finding" : "groups", [{ text: number(q.b.w.n), weight: "b" }], xr + numW, my - tH / 2, "end", { halo: true });
-      if (words1.length) beside(s, on ? "finding" : "groups", words1, xr + 6 + numW, my);
+      s.write(on ? "finding>groups" : "groups", [{ text: number(q.b.w.n), weight: "b" }], xr + numW, my - tH / 2, "end", { halo: true });
+      if (words1.length) beside(s, on ? "finding>groups" : "groups", words1, xr + 6 + numW, my);
       y += q.h;
     }
     foot = Math.max(foot, y);

@@ -510,8 +510,7 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
           .replace(/^millimetres?$/i, "mm"),
       ) === f.y.unit,
     far = /^(?:back|last|bottom|lower|furthest|farthest)$/i.test(band?.[1] ?? "");
-  const gone = cells.filter((c) => c[2] === null).length,
-    on = arrow ? "" : wholeOf(f, m),
+  const on = arrow ? "" : wholeOf(f, m),
     rows = low(squash(told.rowsAre ?? "")),
     one = f.wells
       ? "wells"
@@ -529,9 +528,6 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
         : by > 1
           ? [`Each dot is the highest of the ${by} readings that stand side by side there, ${number(f.cells.length, 0)} in all.`]
           : []),
-      ...(gone
-        ? [`${number(gone, 0)} ${gone > 1 ? "places have" : "place has"} no reading in the file and ${gone > 1 ? "are" : "is"} left empty.`]
-        : []),
     ];
   const side = (s: Side, e: End) => ({
       [`${e}Kind`]: s.kind,
@@ -1326,7 +1322,11 @@ function draw(s: Scene, g: Graph): void {
     list.forEach((q, i) => {
       s.write("finding", q.lines, x, at[i]!, "start");
       if (q.lead && !(tabY !== null && Math.abs(tabY - q.lead) < T * 1.3))
-        s.line("guides", `M${r1(p.r + 3)} ${r1(q.lead)}H${r1(p.r + tab)}L${r1(x - 4)} ${r1(at[i]! + (q.lines[0]!.size ?? T) * 0.62)}`, "gx-lead");
+        s.line(
+          "guides>finding",
+          `M${r1(p.r + 3)} ${r1(q.lead)}H${r1(p.r + tab)}L${r1(x - 4)} ${r1(at[i]! + (q.lines[0]!.size ?? T) * 0.62)}`,
+          "gx-lead",
+        );
     });
   }
   let y = footAxis(s, p.x, axisTicks(g, "x", p.r - p.l), p.b, p.l, p.r, xName);
@@ -1335,7 +1335,7 @@ function draw(s: Scene, g: Graph): void {
   const marks: Mark[] = l.on.map((i) => ({ x: p.x(X[i]!), y: told ? up(p.y, 8)(Y[i]!) : p.y(Y[i]!), k: i, shade: hot.has(i) ? "strong" : "soft" })),
     start = k !== null ? [k] : l.on.filter((i) => hot.has(i)).slice(0, 1);
   answers(s, field, g, marks, start);
-  if (led) under(s, "The dark line is one path, followed from the open ring a short step at a time the way the arrows round it point.", true);
+  if (led) under(s, "The bold line is one path, followed from the open ring a short step at a time the way the arrows round it point.", true);
   if (C.length && !told) under(s, `The line runs between ${ones(g)} on either side of ${edgeSaid(g)}, nearer the one that is closer to it.`, true);
   if (l.grid && place(g) && !wells(g)) under(s, "The picture is to scale.", true);
 }

@@ -107,7 +107,7 @@ test("the grid form: what it is offered for, what it draws and says, and what it
   const themes = await make(Z.themes(), { title: "The cost of the bus came up with 9 of 10 people", strong: ["Cost of the bus"] });
   keeps("themes", themes, { edit: { part: "n", row: 4, to: 2 } });
   if (themes) {
-    is("themes: a gap is none", cell(themes, "Safety after dark", "Ana") === 0);
+    is("themes: an empty cell is a gap, and no nought", cell(themes, "Safety after dark", "Ana") === null);
     is("themes: the total row and column are no theme and no person", !/total/i.test(JSON.stringify(themes.data!.cols.slice(0, 2))));
     const all = recounted(edited(themes, { part: "n", row: themes.data!.cols[1]!.levels!.indexOf("Eli"), to: 1 }));
     is("themes: a cell filled in counts one person more", title(all).includes("10 of 10"), title(all));

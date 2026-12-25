@@ -12,7 +12,7 @@ import { seen } from "./fixtures/graphs/cases/forms-kit";
 import { is } from "./graphs";
 
 /** What a graph of a worked column says in the end: its marks, its line, the middle it joins, the way a score runs and the sum behind a pressed mark. */
-test("middles", async () => {
+test("what a graph of a worked column says in the end", async () => {
   const all = (text: string) => text.split(/(?<=\.)\s+/).map((q) => ({ text: q, low: q.toLowerCase(), numbers: [], under: "" })) as never;
   /** The road a real answer takes: the write-up and the file read, the offer named, the graph drawn. */
   async function road(

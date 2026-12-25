@@ -20,7 +20,7 @@ import { keeps, seen } from "./fixtures/graphs/cases/forms-kit";
 import { is } from "./graphs";
 
 /** Files read the other way round (recast/): four made-up projects for each reading that need it, drawn and held to everything a form keeps, and four near misses that leave it alone. ONLY=arms,gain runs some. */
-test("recast", async () => {
+test("files read the other way round (recast/)", async () => {
   const ALL = { across, arms, twice, gain, levels, joined, sides, running, blocks, lengths } as const,
     only = process.env.ONLY?.split(",");
   for (const [k, f] of Object.entries(ALL)) {

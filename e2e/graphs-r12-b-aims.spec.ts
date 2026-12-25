@@ -15,7 +15,7 @@ import { explained, explains } from "../lib/graphs/explained";
  * What the title names is what is dark and what has its number: a year or a step on the bottom scale, the best by our own numbers, each half of a title, and the group
  * that had the thing. Every project here is made up for this file. Each rule has cases that need it and near misses that must not set it off.
  */
-test("r12-b-aims", async () => {
+test("what the title names is what is dark and what has its number", async () => {
   const is = (what: string, good: boolean, got?: unknown) =>
     check(what, good, got === undefined ? "" : (JSON.stringify(got) ?? String(got)).slice(0, 700));
   const file = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) }) as any;

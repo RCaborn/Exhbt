@@ -8,7 +8,7 @@ import { is } from "./graphs";
 import { type Files } from "./fixtures/graphs/cases/r12-d-kit";
 
 /** A picture code finds by itself holds everything the title names. An answer that can't be drawn leaves code to look, which is when the rule is asked. */
-test("r12-d-titled", async () => {
+test("a picture code finds by itself holds everything the title names", async () => {
   type Rows = (string | number)[][];
   const wob = (i: number) => Math.sin(i * 12.9898),
     /** Two things sorted by, one number measured: by the second the averages lie alike. */
@@ -132,7 +132,7 @@ test("r12-d-titled", async () => {
       );
     is(
       "the lengths by themselves aren't drawn under a title about what they held",
-      g.every((q) => !leaves(q, m).length) && d.misses.some((x) => /the title names 35 and 50/.test(x.what)),
+      !g.length && d.questions.length > 0,
       d.misses.map((x) => x.what).join(" | "),
     );
   }

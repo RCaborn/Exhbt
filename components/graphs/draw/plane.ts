@@ -336,7 +336,7 @@ export function plane(s: Scene, g: Graph) {
     if (few && strong(i)) s.room.hold({ x: a - bold, y: b - bold, w: 2 * bold, h: 2 * bold }, "mark");
   }
   for (const sh of ["quiet", "soft"] as const) s.marks("marks", sh, rest.filter((i) => shade(i) === sh).map(at), rad);
-  s.marks(by && !slice ? "groups" : "finding", "strong", hot.map(at), bold, { halo: (!!by && !slice) || (few && !across) });
+  s.marks(by && !slice ? "groups>marks" : "finding", "strong", hot.map(at), bold, { halo: (!!by && !slice) || (few && !across) });
 
   const named = Math.max(key, Math.max(1, nameRows(s, title).length) * z * LEAD) + 4,
     all: Box = { x: left + 2, y: s.words ? named : 0, w: right - left - 2, h: foot - named - 4 };
@@ -368,10 +368,10 @@ export function plane(s: Scene, g: Graph) {
       });
       // Two groups take their own shades and a plain line; one group gets ink, with a bar at each average.
       if (fit === null || q.name !== by!.levels![fit])
-        s.line("guides", d, `gx-run ${q.shade === "ink" ? "gx-ink" : q.shade === "strong" ? "gx-s-strong" : "gx-s-deep"}`);
+        s.line("guides>groups", d, `gx-run ${q.shade === "ink" ? "gx-ink" : q.shade === "strong" ? "gx-s-strong" : "gx-s-deep"}`);
       if (q.shade === "ink") {
         const bar = Math.min(gap, 10);
-        s.behind("guides", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), "gx-mid");
+        s.behind("guides>groups", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), "gx-mid");
         for (const [a, b] of pts) s.room.line([a - bar, b], [a + bar, b], 2, false, true);
       }
       pts.forEach((p, k) => {

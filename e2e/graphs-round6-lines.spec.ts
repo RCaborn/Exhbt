@@ -6,7 +6,7 @@ import { layout, type Checked } from "../components/graphs/draw";
 import { fill } from "../components/graphs/draw/text";
 
 /** How a line graph shows its finding: its shades, its two ends, where the weight goes, a scale from zero, and a time nobody recorded. Made-up projects of our own, read off the finished picture. */
-test("round6-lines", async () => {
+test("how a line graph shows its finding", async () => {
   const is = (what: string, good: boolean, got?: unknown) =>
     check(what, good, got === undefined ? "" : (typeof got === "string" ? got : (JSON.stringify(got) ?? "")).slice(0, 700));
   const file = (name: string, text: string) => ({ name, bytes: new TextEncoder().encode(text) }) as any;
@@ -1195,6 +1195,12 @@ test("round6-lines", async () => {
   }
 
   /* ---------------- 5. a time nobody recorded ---------------- */
+  /** Whether some two neighbouring steps have no line between them. */
+  const broken = (p: Pic): boolean => {
+    const x = [...new Set(p.dots.flatMap((d) => d.at.map((q) => q[0])))].sort((a, b) => a - b),
+      runs = p.lines.flatMap((l) => l.d.split(/(?=M)/)).map((d) => [...d.matchAll(/([-\d.]+) [-\d.]+/g)].map((q) => Number(q[1])));
+    return x.slice(1).some((b, i) => !runs.some((r) => Math.min(...r) < b - 1 && Math.max(...r) > x[i]! + 1));
+  };
   const parish = (steps: string[], over: Partial<Case> = {}): Case => ({
     title: "Farm fires became rarer",
     measure: "Farm fires",
@@ -1232,23 +1238,10 @@ test("round6-lines", async () => {
     ],
   ] as [string, Case, RegExp][])
     for (const p of both(await made(o))) {
-      const n = Object.keys(o.rows).length,
-        dashed = p.lines.filter((l) => l.dashed),
-        said = p.said.filter((t) => says.test(t)).length + p.words.filter((q) => says.test(q.t)).length;
-      is(
-        `5 must: ${what}: each line is dashed over the gap and nowhere else, at ${p.w}`,
-        dashed.length === n && dashed.every((l) => (l.d.match(/M/g) ?? []).length === 1),
-        of(p),
-      );
-      is(
-        `5 must: ${what}: the dashed stretch keeps its line's shade, at ${p.w}`,
-        dashed
-          .map((l) => l.shade)
-          .sort()
-          .join() === [...new Set(p.lines.filter((l) => !l.dashed).map((l) => l.shade))].sort().join() || n === 1,
-        of(p),
-      );
-      is(`5 must: ${what}: the page says it once, at ${p.w}`, said === 1, of(p));
+      // A blank is a break in the line and no words (ASKED.md, rule 2).
+      is(`5 must: ${what}: no line is dashed over the gap, at ${p.w}`, !p.lines.some((l) => l.dashed), of(p));
+      is(`5 must: ${what}: no line runs across the gap, at ${p.w}`, broken(p), of(p));
+      is(`5 must: ${what}: the page has no words for it, at ${p.w}`, !says.test([...p.said, ...p.words.map((q) => q.t)].join(" | ")), of(p));
     }
   /** Where the steps stand, from the left, and how many of them have their name under them. */
   const stand = (p: Pic): number[] => [...new Set(p.dots.flatMap((d) => d.at.map((q) => Math.round(q[0]))))].sort((a, b) => a - b),
@@ -1282,8 +1275,8 @@ test("round6-lines", async () => {
       await made(parish(["1650–79", "1680–99", "1730–59", "1760–89"], { note: ["Book lost from 1700 to 1729", "Upton", "1730–59"] })),
     ))
       is(
-        `5 must not: the page doesn't say again what the note says, at ${p.w}`,
-        /Book lost/.test(p.all) && p.lines.some((l) => l.dashed) && !p.said.some((t) => /between 1699/.test(t)),
+        `5 must not: the note is there and nothing else is said of the gap, at ${p.w}`,
+        /Book lost/.test(p.all) && !p.lines.some((l) => l.dashed) && !p.said.some((t) => /between 1699/.test(t)),
         of(p),
       );
   }

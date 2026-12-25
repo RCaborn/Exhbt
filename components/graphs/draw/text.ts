@@ -149,13 +149,15 @@ const says = (t: string) =>
 export function wrap(typed: string, max: number, size: number, weight: Weight, m: Measure): string[] {
   // Before the lines are cut: an "m2" that opens one has lost the "per" that made it a unit.
   const text = raised(typed);
-  // "40 h" and "46 MPa" are one word: no line ends between a number and its unit.
+  // "40 h" and "46 MPa" are one word: no line ends between a number and its unit. So are "1 in 120,000" and "3 million".
   const words = text
     .trim()
     .split(/\s+/)
     .reduce<string[]>((out, w) => {
       const p = out.at(-1);
-      if (p !== undefined && /\d[\d,.]*$/.test(p) && UNIT.test(w)) out[out.length - 1] = `${p} ${w}`;
+      if (p !== undefined && /\d[\d,.]*$/.test(p) && (UNIT.test(w) || /^(?:thousand|million|billion|trillion)[,;:.)]*$/i.test(w)))
+        out[out.length - 1] = `${p} ${w}`;
+      else if (/^in$/i.test(p ?? "") && /^\d/.test(w) && /^1$/.test(out.at(-2) ?? "")) out.splice(-2, 2, `1 in ${w}`);
       else out.push(w);
       return out;
     }, []);
@@ -351,6 +353,22 @@ export function forEach(step = 1, u?: string, spoken = false, name = ""): string
           : "for each 1 more"
     : `for each ${unit(number(step, step % 1 ? places(step) : 0), u)}${!u && TOLD.test(name) ? ` ${TOLD.exec(name)![1]!.toLowerCase()}` : ""}`;
 }
+
+const heard = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}%]+/gu, " ")
+    .trim();
+/** Whether a line may still be printed: no line that was found untrue is (`hushed` in the recipe). */
+export const maySay = (line: string, hushed: readonly string[] = []): boolean => !hushed.some((h) => heard(h) === heard(line));
+/** A few sentences without those that may not be said. */
+export const saidOnly = (text: string, hushed: readonly string[] = []): string =>
+  hushed.length
+    ? text
+        .split(/(?<=[.!?])\s+/)
+        .filter((s) => maySay(s, hushed))
+        .join(" ")
+    : text;
 
 /** One word or a few for several things: "part of the house" is "parts of the house". */
 export function plural(w: string, n: number): string {

@@ -208,7 +208,7 @@ function loud(g: Graph, l: Lot): { big: string; words: string; more?: string } |
       clock = /^(?:hour|minute|day|week)s?$/i.test(as);
     return {
       big: say(Math.abs(w), dpOf(g, l, "per", w), v),
-      words: `${w < 0 ? "lower" : "higher"} for every ${clock ? `extra ${as.toLowerCase()}` : `${n === 1 ? "" : `${number(n, 0)} `}${n === 1 && !u ? "one" : u === "%" ? "points" : (u ?? "")}${n === 1 && u && u !== "%" ? "" : " more"}`.trim()}${u === "%" ? ` ${xWord(g)}` : ""}`,
+      words: `${w < 0 ? "lower" : "higher"} for every ${clock ? `extra ${as.toLowerCase()}` : `${n === 1 ? "" : `${number(n, 0)} `}${n === 1 && !u ? "one" : u === "%" ? "points" : (u ?? "")}${n === 1 && u && u !== "%" ? "" : " more"}`.trim()}${u === "%" ? ` ${xWord(g)}` : /* No unit is known, so it says one more of what. */ u || clock ? "" : ` of ${xWord(g)}`}`,
       ...(more ? { more } : {}),
     };
   }
@@ -745,7 +745,7 @@ export const fitted: Kind = {
     }
     for (const { l, pts } of paths) {
       const on = H.includes(l.k);
-      if (many) s.line("groups", joined(pts), `gx-run gx-s-${on ? "strong" : "soft"}`);
+      if (many) s.line("groups>groups", joined(pts), `gx-run gx-s-${on ? "strong" : "soft"}`);
       else fine(s, "groups", "ink", joined(pts), 1.5);
       pts.forEach((p, k) => {
         if (k % 4 === 0 && k) s.room.line(pts[k - 4]!, p, 1);
@@ -788,20 +788,20 @@ export const fitted: Kind = {
           k = order.findIndex((q) => q.l === l),
           Y = y0 + k * rowH;
         if (inside({ p })) {
-          s.line("guides", `M${r1(left)} ${r1(py)}H${r1(px)}V${r1(Y - 6)}`, on ? "gx-guide" : "gx-grid");
+          s.line("guides>finding", `M${r1(left)} ${r1(py)}H${r1(px)}V${r1(Y - 6)}`, on ? "gx-guide" : "gx-grid");
           pin(s, "finding", px, py);
-          s.marks("finding", shade, [[px, Y]], on ? 5.4 : 4.4, { halo: true });
+          s.marks("finding", shade, [[px, Y]], on ? 5.4 : 4.4, { halo: true, sole: true });
           marks.push({ x: px, y: Y, k: l.on[0]!.i, shade });
         }
         const v = print(g, l, SPOT[fam]!, ux(g)),
           lines = on ? { text: v, size: big, weight: "f" as const, row: true } : { text: v, weight: "b" as const, row: true },
-          b = s.write("finding", [lines], wide, Y - ((on ? big : z) * LEAD) / 2, "start", { halo: true });
+          b = s.write("finding>finding", [lines], wide, Y - ((on ? big : z) * LEAD) / 2, "start", { halo: true });
         const room1 = s.w - b.x - b.w - 14,
           late = `${low1(l.name)}, past the last reading`,
           long = !inside({ p }) && s.size([{ text: late, weight: "b" }]).w <= room1;
         if (!inside({ p }) && !long) under(s, `${v} is past the last reading.`);
         s.write(
-          "groups",
+          "groups>finding",
           [{ text: fitRows(s, long ? late : low1(l.name), room1, on ? "b" : "r", 1)[0]!, weight: on ? ("b" as const) : ("r" as const), row: true }],
           b.x + b.w + 9,
           Y - (z * LEAD) / 2,
@@ -810,7 +810,7 @@ export const fitted: Kind = {
         );
       }
       s.write(
-        "groups",
+        "groups>finding",
         [
           {
             text: SPOT[fam] === "half" ? "To halve it" : fam === "rise" ? "To get 63% of the way" : `For half the top ${yWord(g)}`,
@@ -823,7 +823,7 @@ export const fitted: Kind = {
         "start",
         { halo: true },
       );
-      if (off.length === 1) near(s, "groups", "left out", { x: x(off[0]!.x), y: y(off[0]!.y), r: 5 }, box, { far: 60 });
+      if (off.length === 1) near(s, "groups>marks", "left out", { x: x(off[0]!.x), y: y(off[0]!.y), r: 5 }, box, { far: 60 });
       s.h = footAxis(s, x, xt, end, left, right, g.title("x"));
       answers(
         s,
@@ -881,7 +881,7 @@ export const fitted: Kind = {
         if (v === null || v < xlo || v > xhi) return;
         const px = x(v),
           py = y(only.c!.fn(v));
-        s.line("guides", `M${r1(px)} ${r1(py)}V${r1(foot)}`, n ? "gx-grid" : "gx-guide");
+        s.line("guides>finding", `M${r1(px)} ${r1(py)}V${r1(foot)}`, n ? "gx-grid" : "gx-guide");
         pin(s, "finding", px, py);
         s.room.line([px, py], [px, foot], 1);
       });
@@ -898,7 +898,7 @@ export const fitted: Kind = {
         const tight = foot - y(only.c.fn(v0)) < h + 40,
           y0 = tight ? top + 4 : foot - h - 14;
         if (tight) {
-          s.line("guides", `M${r1(px)} ${r1(y0 + h + 4)}V${r1(y(only.c.fn(v0)) - 8)}`, "gx-guide");
+          s.line("guides>finding", `M${r1(px)} ${r1(y0 + h + 4)}V${r1(y(only.c.fn(v0)) - 8)}`, "gx-guide");
           s.write("finding", lines, px, y0, "middle", { halo: true });
         } else s.write("finding", lines, px - 10, y0, "end", { halo: true });
       }
@@ -908,7 +908,7 @@ export const fitted: Kind = {
         flat = set(g, "flat", 0) - 3;
       const hi = set(g, "high", false),
         px = cut === null ? right : x(cut);
-      s.line("guides", `M${r1(hi ? right : left)} ${r1(y(flat))}H${r1(px)}V${r1(foot)}`, "gx-guide");
+      s.line("guides>finding", `M${r1(hi ? right : left)} ${r1(y(flat))}H${r1(px)}V${r1(foot)}`, "gx-guide");
       s.room.line([hi ? right : left, y(flat)], [px, y(flat)], 1);
       s.room.line([px, y(flat)], [px, foot], 1);
       if (cut !== null) {
@@ -939,7 +939,7 @@ export const fitted: Kind = {
         s.write("guides", [{ text: `Top ${yWord(g)}, ${print(g, only, "top", uy(g))}` }], right, y(tops[0]!) - z * LEAD - 4, "end", { halo: true });
       }
       if (p && p[0] <= xhi) {
-        s.line("guides", `M${r1(left)} ${r1(y(p[1]))}H${r1(x(p[0]))}V${r1(foot)}`, "gx-guide");
+        s.line("guides>finding", `M${r1(left)} ${r1(y(p[1]))}H${r1(x(p[0]))}V${r1(foot)}`, "gx-guide");
         s.room.line([x(p[0]), y(p[1])], [x(p[0]), foot], 1);
         pin(s, "finding", x(p[0]), y(p[1]));
         words(lead.words, { x: x(p[0]), y: y(p[1]) }, { big: lead.big, bold: true, prefer: [1, 0.6] });
@@ -978,7 +978,7 @@ export const fitted: Kind = {
       for (const d of [e[0]!, e.at(-1)!])
         near(s, "groups", short(d.y), { x: x(d.x), y: y(d.y), r: 5 }, { x: left, y: top, w: s.w - left, h: H1 }, { far: 40 });
     }
-    if (off.length === 1) near(s, "groups", "left out", { x: x(off[0]!.x), y: y(off[0]!.y), r: 5 }, box, { far: 60 });
+    if (off.length === 1) near(s, "groups>marks", "left out", { x: x(off[0]!.x), y: y(off[0]!.y), r: 5 }, box, { far: 60 });
     answers(s, f, g, marks, []);
   },
   tile(f, s, g) {
@@ -1011,7 +1011,7 @@ export const fitted: Kind = {
           const v = logX ? a * (b / a) ** (k / 24) : a + ((b - a) * k) / 24;
           return [x(t(v)), y(Math.max(l.c!.fn(v), logY ? y0 * 0.8 : -1e12))];
         }).filter((p) => p[1] >= 3 && p[1] <= H - 3);
-      s.line("groups", joined(pts), `gx-run gx-s-${shade}`);
+      s.line("groups>groups", joined(pts), `gx-run gx-s-${shade}`);
       const every = Math.max(1, Math.ceil(l.on.length / 45)),
         few = l.on.filter((_, k) => k % every === 0);
       s.marks(
@@ -1036,7 +1036,6 @@ export const fitted: Kind = {
       far = set(g, "far", 0),
       head = `${number(n, 0)}${far ? ` of ${number(n + far + L.reduce((k, l) => k + l.off.length, 0), 0)}` : ""} ${low(rows)}, one dot each`;
     if (fam === "filt") return brief ? "Dots are measured, the line is calculated." : `${head}. The line is what the design should do.`;
-    const line = many ? "The lines are the project\u2019s own fits" : "The line is the project\u2019s own fit";
     if (fam === "arr" && brief && L[0]) {
       const v = tenMore(g, L[0]);
       if (v)
@@ -1048,31 +1047,25 @@ export const fitted: Kind = {
             .join(" ") || "amount"
         } for every 10 \u00b0C.`;
     }
-    if (brief)
-      return far
-        ? `${head.replace(/, one dot each$/, "")} and the fitted line.`
-        : many
-          ? `${head.replace(/, one dot each$/, "")} and the fitted lines.`
-          : `${head}, and the fitted line.`;
-    if (fam === "arr" && L[0]) {
-      const v = tenMore(g, L[0]);
-      if (v)
-        return `${head}. ${line}: each 10 \u00b0C warmer gives ${number(v, 1)} times the ${
-          yWord(g)
-            .split(" ")
-            .slice(0, 3)
-            .filter((q) => /^\p{L}{3}/u.test(q))
-            .join(" ") || "amount"
-        }.`;
-    }
-    return `${head}. ${line}.`;
+    // The line is worked out here, from these very dots, so that is all that is said of it.
+    const all = `${far ? head.replace(/, one dot each$/, "") : head}${far ? " and" : ", and"} ${many ? "fitted lines" : "a fitted line"}.`;
+    const ten = !brief && fam === "arr" && L[0] ? tenMore(g, L[0]) : null;
+    if (ten)
+      return `${all} Each 10 \u00b0C warmer gives ${number(ten, 1)} times the ${
+        yWord(g)
+          .split(" ")
+          .slice(0, 3)
+          .filter((q) => /^\p{L}{3}/u.test(q))
+          .join(" ") || "amount"
+      }.`;
+    return all;
   },
   speak(g) {
     const L = lotsOf(g).filter((l) => l.c);
     return `${cap(g.name("y"))} along ${low(g.name("x"))}, ${number(
       L.reduce((n, l) => n + l.on.length, 0),
       0,
-    )} ${low(g.name("rows"))}${famOf(g) === "filt" ? " beside the calculated curve" : " with the curve the project fitted"}. ${L.map((l) => {
+    )} ${low(g.name("rows"))}${famOf(g) === "filt" ? " beside the calculated curve" : " with a fitted curve"}. ${L.map((l) => {
       const q = loud(g, l);
       return q
         ? `${several(g) ? `${l.name}: ` : ""}${q.big} ${q.words}${q.more ? `, ${q.more}` : ""}${valueOf(g, l, "top") !== null && famOf(g) === "sat" ? `, top ${yWord(g)} ${print(g, l, "top", uy(g))}` : ""}.`

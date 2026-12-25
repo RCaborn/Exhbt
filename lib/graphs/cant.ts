@@ -315,6 +315,34 @@ const RULES: Record<string, Rule[]> = {
   classes: [floor("n"), needs("n")],
   evens: [whole("x", "y"), floor("n")],
   volcano: [needs("x", "y")],
+  skyline: [floor("x", "y"), needs("x", "y")],
+  funnel: [
+    (g) =>
+      each(
+        g,
+        (i) =>
+          (g.val("se")[i] ?? 1) <= 0 && { part: "se", why: "A standard error has to be more than 0, so this row isn't drawn.", gone: true as const },
+      ),
+    (g) =>
+      setting(g, "ratio", false)
+        ? each(
+            g,
+            (i) =>
+              (g.val("est")[i] ?? 1) <= 0 && { part: "est", why: "A ratio has to be more than 0, so this row isn't drawn.", gone: true as const },
+          )
+        : [],
+    floor("n"),
+    needs("est", "se"),
+  ],
+  spots: [needs("x", "y")],
+  round: [between("a", -180, 360, "An angle has to be from \u2212180\u00b0 to 360\u00b0."), needs("a")],
+  stars: [
+    (g, t) => (g.col("p") ? between("p", 0, 100, "A chance has to be from 0 to 1, or to 100%.")(g, t) : []),
+    (g, t) => (setting(g, "heat", false) ? floor("c")(g, t) : []),
+    needs("c", "v"),
+  ],
+  // Put on each speaker's own scale, a resonance has no unit and half of them are below nought.
+  vowels: [(g, t) => (setting(g, "u", "Hz") ? floor("f1", "f2")(g, t) : []), needs("f1", "f2")],
   quarters: [
     (g, t) =>
       setting(g, "rated", false)
@@ -430,6 +458,34 @@ const RULES: Record<string, Rule[]> = {
   piles: [needs("v")],
   orbit: [needs("x", "y")],
   agree: [needs("was", "now")],
+  asked: [
+    (g) => {
+      if (setting<string>(g, "shape", "") !== "shares") return [];
+      const pct = setting(g, "pct", false);
+      return each(g, (i) => {
+        const v = g.val("v")[i],
+          of = g.val("of")[i];
+        if (!pct && has(of) && of <= 0)
+          return { part: "of", why: "There has to be at least one to take a share of, so this row isn't drawn.", gone: true as const };
+        if (!has(v)) return null;
+        if (v < 0) return { part: "v", why: "A share can't be below nought." };
+        if (pct) return v > 100 && { part: "v", why: "A share can't be over 100%." };
+        return has(of) && v > of && { part: "v", why: `This is more than the ${number(of)} it is a share of.` };
+      });
+    },
+    (g) =>
+      setting<string>(g, "shape", "") === "whole"
+        ? each(g, (i) => has(g.val("v")[i]) && g.val("v")[i]! < 0 && { part: "v", why: "A part of a whole can't be below nought." })
+        : [],
+    (g) =>
+      /^log/.test(setting(g, "log", ""))
+        ? each(
+            g,
+            (i) =>
+              has(g.val("v")[i]) && g.val("v")[i]! <= 0 && { part: "v", why: "This scale goes up in tens, and nought or less has no place on it." },
+          )
+        : [],
+  ],
   build: [
     (g, t) => (g.col("a") && g.col("x") ? floor("x")(g, t) : []),
     // Which way a line goes is a sign and nothing else: a 2 there would count the line twice.
@@ -479,7 +535,7 @@ export function newly(was: Graph, now: Graph, today = Date.now()): Cant[] {
                 {
                   row,
                   part: c.name,
-                  name: (names?.levels && names.v!.filter((x) => x === names.v![row]).length === 1 ? names.levels[names.v![row] ?? -1] : "") ?? "",
+                  name: (names?.levels && names.v?.filter((x) => x === names.v?.[row]).length === 1 ? names.levels[names.v?.[row] ?? -1] : "") ?? "",
                   why: `There is no number under ${called(now, c.name)}, so what it gave isn't drawn.`,
                 },
               ],
