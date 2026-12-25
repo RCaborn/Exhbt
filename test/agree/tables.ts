@@ -39,4 +39,12 @@ export const NOT: Record<string, { rows: Row[]; report: string }> = {
   few: { rows: [["Sample", "Lab", "Strip"], ["A", 1, 2], ["B", 3, 3], ["C", 5, 6], ["D", 7, 9]], report: "# Strips\n\nThe lab and the strip agree." },
   years: { rows: [["Council", "2019", "2023"], ...markers().slice(1)], report: "# Two years\n\nThe two methods agree for 2019 and 2023." },
   spread: { rows: [["Drink", "Mean score", "SD score"], ...watch().slice(1)], report: "# Taste\n\nThe two raters agreed." },
+  /* loose words in a long write-up: agreeing, swapping and replacing that are about something else */
+  shops: { rows: [["Item", "Price at corner shop (£)", "Price at supermarket (£)"], ...watch().slice(1).map((r) => [r[0]!, Number(r[1]) / 40, Number(r[2] || 90) / 40])], report: "# Two shops\n\nThe corner shop was higher than the supermarket for most items. Not every study agrees with this. I replaced two items that were out of stock." },
+  conditions: { rows: [["Person", "Words in silence", "Words with music"], ...watch().slice(1)], report: "# Does music help you learn a list?\n\nEveryone did both conditions, with the order swapped for half of them (18 had silence first, 17 had music first). Not every study agrees that music helps. People read lower in the list with music than in silence." },
+  contest: { rows: [["Record", "P tree", "P forest", "P boosted"], ...watch().slice(1).map((r) => [r[0]!, Number(r[1]) / 200, Number(r[2] || 90) / 200, Number(r[1]) / 210])], report: "# Which model?\n\nI used five-fold cross-validation. The forest was more accurate than the tree, and the boosted model was as accurate as the forest." },
+  blocks: { rows: [["Swatch", "Hours under lamp", "Hours under lamp 2"], ...watch().slice(1)], report: "# Dyes\n\nThe swatches agreed well under the lamp after the same hours. One swatch was replaced." },
+  merged: { rows: [["Swatch", "Hours under lamp", "Hours under lamp", "Hours under lamp"], ...watch().slice(1).map((r) => [r[0]!, r[1]!, r[2]!, r[1]!])], report: "# Dyes\n\nThe swatches agreed well under the lamp after the same hours." },
+  sums: { rows: [["Room", "Diff", "Diff 2"], ...watch().slice(1)], report: "# Panels\n\nThe brief agreed with the school set a limit for the diff. Both readings of the diff were taken in the empty room." },
+  parts: { rows: [["Part", "Each £", "Line cost £"], ...watch().slice(1).map((r) => [r[0]!, Number(r[1]) / 40, Number(r[2] || 90) / 40])], report: "# A light\n\nIt has a replaceable cell. Each part and its line cost are in the file, and I replaced the strap." },
 };
