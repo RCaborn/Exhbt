@@ -67,7 +67,7 @@ export const along = (g: Graph, all: readonly One[], row: number): One[] =>
 
 /** A number as the picture prints it, with the figures the write-up uses: "160 J", "0.72", "1.2e−3". */
 export function show(g: Graph, v: number, bare = false): string {
-  return withUnit(plain(v, setting(g, "dp", 0), isLog(g)), bare ? undefined : unitOf(g));
+  return withUnit(plain(v, setting(g, "dp", 0), isLog(g) || setting<string>(g, "upIs", "") === "tens"), bare ? undefined : unitOf(g));
 }
 /** One mark's number: as the source wrote it where it was copied ("57" beside "57.3"), and by `show` where code worked it out. */
 export function said(g: Graph, m: One, bare = false): string {
