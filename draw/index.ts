@@ -1,3 +1,4 @@
+import { codedPeople } from "../person";
 import { captioned } from "./caption";
 import { apart, twoUnits } from "./apart";
 import { swing } from "./swing";
@@ -519,7 +520,10 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
         steps ||
         (r.small !== "points" && saysNumber(new Graph(r, rowsOf(g)).words(r.title), things) && named(g)) ||
         (r.small === "run" && !r.by && n <= 12) ||
-        (r.small !== "points" && things <= 12 && (named(g) || labelled(g))))
+        (r.small !== "points" &&
+          things <= 12 &&
+          (named(g) || labelled(g)) &&
+          !(r.small === "pair" && codedPeople(rowsOf(g).cols.find((c) => c.name === r.by)?.levels ?? [], r.names.row))))
     )
       return short ? "" : is;
     const one1 = r.holds ? ` for each ${r.names.row}` : " each",

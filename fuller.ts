@@ -4,7 +4,7 @@ import { normaliseUnit } from "./num";
 
 /**
  * Two or three dots say less than the file they came from. Where every number of a small plain picture stands on a picture of the file as well, under the same title, the
- * file's own picture is the one to show: a beam's whole bend with its limit across it, and not the two numbers at the end of the sum.
+ * file's own picture is the one to show: a kiln's whole firing with its limit across it, and not the two numbers at the end of the page.
  */
 type Num = { v: number; dp: number; unit?: string };
 /** The numbers of a plain picture, its limit's among them, where it has two or three of them. */

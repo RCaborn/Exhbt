@@ -34,7 +34,7 @@ function facedAt(title: string, names: readonly string[]): { by: "names" | "fact
     first = Math.min(...all.map((w) => at(title, w)).map((i) => (i < 0 ? Infinity : i)));
   return all.length && Number.isFinite(first) ? { by: "factor", at: first } : null;
 }
-/** A turned picture's rows, and the same numbers as they were copied: a title is read against those, or "unemployment made no difference" would be taken for a row called Unemployed. */
+/** A turned picture's rows, and the same numbers as they were copied: a title is read against those, or "watering made no difference" would be taken for a row called Watered. */
 const BEFORE = new WeakMap<object, Copied>();
 export const asCopied = (p: Copied): Copied => {
   const o = BEFORE.get(p.rows);

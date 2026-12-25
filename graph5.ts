@@ -45,6 +45,7 @@ import { noRange, shareScale, worthy } from "./worthy";
 import { doubtsDown } from "./lifted";
 import { gainsaid } from "./gainsaid";
 import { allEqual, atLevel } from "./gates";
+import { onlyNamesSized, rightlyCounted } from "./mark-noun";
 import { limitApart } from "./ceiling";
 import { faced } from "./facing";
 import { fewNumbers, holdsAll } from "./fuller";
@@ -256,12 +257,13 @@ const sided = (g: Checked, p?: Copied | null): Checked => {
 };
 /** The graph as it will be stored and drawn, or null when it can't be. */
 function stands(
-  g: Checked | null | undefined,
+  g0: Checked | null | undefined,
   misses: Misses,
   what: string,
   /** What the picture is drawn from, and the last door: it has to mean something too. */ door?: Door,
 ): Checked | undefined {
-  if (!g) return undefined;
+  if (!g0) return undefined;
+  const g = door?.m ? safe([], "what a mark is", () => rightlyCounted(g0, door.m!, door.text ?? ""), g0) : g0;
   if (door?.skip && door.skip === keyOf(g)) {
     misses.push({ id: "means", what: `${what}: the second look says these marks don't show it` });
     door.kept.failed = true;
@@ -282,8 +284,9 @@ function stands(
           return undefined;
         }
       const equal = door ? allEqual(g) : null,
+        sized = door?.m ? onlyNamesSized(g, door.m) : null,
         undrawn = door?.m && g.recipe.origin !== "code" ? measureMissing(g, fill(g.recipe.title, g.recipe), door.m) : null,
-        faults = door ? [...means(g, door), ...[equal, undrawn].flatMap((f) => (f ? [f] : []))] : [];
+        faults = door ? [...means(g, door), ...[equal, undrawn, sized].flatMap((f) => (f ? [f] : []))] : [];
       if (faults.length) {
         misses.push(...faults.map((f) => ({ id: "means", what: `${what}: ${f.rule}: ${f.what}` })));
         door!.kept.failed = true;

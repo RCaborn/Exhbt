@@ -1,3 +1,4 @@
+import { codedPeople } from "../person";
 import type { Fact } from "../recipe";
 import { PLOT_LIMITS } from "../limits";
 import {
@@ -1004,7 +1005,11 @@ export function pair(s: Scene, g: Graph) {
     as = (q: Fact) => (ca.unit && !q.text.includes(ca.unit) ? unit(q.text, ca.unit) : q.text);
   const av = (i: number) => (i < 0 ? avg![0].value * sign : A[i]!),
     bv = (i: number) => (i < 0 ? avg![1].value * sign : B[i]!),
-    called = (i: number) => (i < 0 ? "Average" : g.called(by.levels![by.v![i]!]!, by.name));
+    /* A person's code is nobody's name: the row stands without one, and a press says that it is one person. */ codes = codedPeople(
+      rows.map((i) => by.levels![by.v![i]!]!),
+      r.names.row,
+    ),
+    called = (i: number) => (i < 0 ? "Average" : codes ? `One ${r.names.row}` : g.called(by.levels![by.v![i]!]!, by.name));
 
   // The scale's name carries the unit. With none, a unit in letters is said once beside the names of the two dots, where there are rows enough to print it a dozen times.
   const u = ca.unit ?? "",
@@ -1025,23 +1030,25 @@ export function pair(s: Scene, g: Graph) {
     noteAt = on === undefined ? null : spot?.col === an && A[on] !== null ? A[on]! : (B[on] ?? A[on]!);
   const own = sign > 0 ? ownEnds(axis, [...list.flatMap((i) => [av(i), bv(i)]).filter((v): v is number => v !== null), ...limits]) : null,
     against = rows.filter((i) => A[i] !== null && B[i] !== null && (down ? B[i]! > A[i]! : B[i]! < A[i]!)),
-    T = thinned(
-      s,
-      g,
-      [
-        ...titled(
+    T = codes
+      ? { names: [...rows.map(() => ""), ...(avg ? ["Average"] : [])], tight: new Map<number, number>(), first: undefined }
+      : thinned(
+          s,
           g,
-          rows.map((i) => by.levels![by.v![i]!]!),
-          by.name,
+          [
+            ...titled(
+              g,
+              rows.map((i) => by.levels![by.v![i]!]!),
+              by.name,
+            ),
+            ...(avg ? ["Average"] : []),
+          ],
+          [
+            ...(avg ? [rows.length] : []),
+            ...rows.flatMap((i, k) => (hot.has(i) || i === on ? [k] : [])),
+            ...(against.length < 4 ? against.map((i) => rows.indexOf(i)) : []),
+          ],
         ),
-        ...(avg ? ["Average"] : []),
-      ],
-      [
-        ...(avg ? [rows.length] : []),
-        ...rows.flatMap((i, k) => (hot.has(i) || i === on ? [k] : [])),
-        ...(against.length < 4 ? against.map((i) => rows.indexOf(i)) : []),
-      ],
-    ),
     shown = T.names;
   const label = (i: number, col: string, big: boolean): Label => ({
       text:

@@ -1,7 +1,7 @@
 import { normaliseUnit } from "./num";
 
 /**
- * The moment a title names. "Reached the review level at 18:12" is about the reading at 18:12, wherever the highest one is. A title gives such a place by the clock, by the
+ * The moment a title names. "The silo passed its alarm at 14:20" is about the reading at 14:20, wherever the highest one is. A title gives such a place by the clock, by the
  * date, by a number in the unit of the line ("at 2.5 m", "after 40 minutes") or by what the line counts ("in week 6").
  */
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"],

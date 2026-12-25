@@ -9,8 +9,7 @@ import { namesRow, placesRow } from "./serial";
 import type { Col } from "./table";
 
 /**
- * The measure the title is about is in the picture. "Smaller studies found larger effects" over a ranking of how many took part is true twice and shows nothing: the effects are
- * a column nobody drew. This looks for a clear mismatch only: the title uses the words of a measure the files have and the picture hasn't, and not one word that is on the picture.
+ * The measure the title is about is in the picture. "Shorter films took more at the door" over a ranking of running times is true and shows nothing: the takings are a column nobody drew. This looks for a clear mismatch only: the title uses the words of a measure the files have and the picture hasn't, and not one word that is on the picture.
  */
 /** Words that a heading has and that say nothing of what was measured. */
 const VAGUE =

@@ -18,3 +18,12 @@ export const personLike = (w: string): boolean => {
       !THINGS.test(q))
   );
 };
+const CODE = /^(?:(?:[a-z]{1,3}|[a-z]+[ _-])[-_ .]?\d{1,4}[a-z]?|#?\d{1,4})$/i;
+/** People who stand in a file as codes, "P14" or "Player 7": the code is the student's own bookkeeping and tells a reader nothing. Places, plots and samples keep theirs, since a write-up speaks of them. */
+export const codedPeople = (names: readonly string[], row?: string): boolean =>
+  names.length > 1 &&
+  personLike(row ?? "") &&
+  names.every((n) => {
+    const q = n.trim().split(/\s+/);
+    return CODE.test(n.trim()) && (q.length === 1 || personLike(q[0]!) || /^(?:p|id)$/i.test(q[0]!));
+  });

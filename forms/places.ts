@@ -1,3 +1,4 @@
+import { onlyNames } from "./one-mark";
 import {
   cap,
   colOf,
@@ -219,6 +220,7 @@ function onGround(t: Table, m: Material, s: Spots): Offer[] {
       (c) =>
         !s.from.includes(c) &&
         !NOT.test(c.name) &&
+        !onlyNames(t, c) &&
         !/^(?:no|nos|number|num|#|index|row|objectid|fid)\.?$/i.test(c.name.trim()) &&
         c !== name &&
         new Set(c.num!).size > 2 &&

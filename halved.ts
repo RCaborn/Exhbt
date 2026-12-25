@@ -66,6 +66,7 @@ const SAYS: [Kind, RegExp][] = [
     ["double", /\bdoubling[- ]times?\b|\bdoubl(?:e|es|ed|ing)\b|\btwice as (?:many|much)\b/i],
     ["constant", /\btime[- ]constants?\b|\btau\b|\u03c4|\b63(?:\.2)? ?%|\b3[67](?:\.8)? ?%/i],
   ],
+  NAMED = /\bhalf[- ]?li(?:fe|ves)\b|\bhalf[- ]times?\b|\bdoubling[- ]times?\b|\btime[- ]constants?\b|\btau\b|\u03c4|\bt\s?(?:1\/2|\u00bd)/i,
   /** All of it went. */ GONE =
     /\b(?:left|leaves|leave|clear(?:s|ed)?|gone|disappear(?:s|ed)?|vanish(?:es|ed)?|finish(?:es|ed)?|wore off|worn off|wears off|r[au]n out|used up|empt(?:y|ies|ied)|eliminated|died (?:out|away|off)|drain(?:s|ed)?|discharged|decayed away|washed out|out of|run down|spent)\b/i,
   /** All of it came. */ FULL =
@@ -87,7 +88,12 @@ export function tooSoon(title: string, text: string, also: readonly { kind: Kind
   const lines = text.split(/(?<=[.!?])\s+|\n+/),
     said = lines.flatMap((q) => {
       const k = SAYS.filter(([, re]) => re.test(q)).map(([k]) => k);
-      return k.length ? timesIn(q).map((t) => ({ kind: k[0]!, s: t.s })) : [];
+      // "Halved, from two minutes to one" is a time that was halved. "Halved in two minutes" is the time it took.
+      return k.length
+        ? timesIn(q)
+            .filter((t) => NAMED.test(q) || /\b(?:in|within|after|every|each|took|takes|about|only)\b[^,.;]{0,12}$/i.test(q.slice(0, t.at)))
+            .map((t) => ({ kind: k[0]!, s: t.s }))
+        : [];
     }),
     held = [...also, ...said].filter((q) => (q.kind === "double" ? full : q.kind === "halve" ? gone : true)),
     hit = held.find((q) => T.some((t) => Math.abs(t.s - q.s) <= t.near));
