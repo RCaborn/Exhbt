@@ -536,13 +536,18 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
 
   tree(w) {
     const m = /^(\d+ \S+) meet the other (\d+) at (.+)$/.exec(w.own),
+      met = /^(\S+) where (.+) meets (.+)$/.exec(w.texts("finding").slice(0, 2).join(" ")),
       far = /differ/.test(w.count[1] ?? "") && !/^A line runs/.test(w.count[0] ?? "");
     return {
       marks: [far && "Each fork joins two groups. The further right, the less alike they are.", w.count[0], ...marksOf(w)],
-      groups: [!/^A line runs/.test(w.count[0] ?? "") && "Each number is how far apart the two groups it joins are."],
+      groups: [
+        !/^A line runs/.test(w.count[0] ?? "") &&
+          `${w.numbers("groups").length === 1 ? "The" : "Each"} number is how far apart the two groups it joins are.`,
+      ],
       finding: [
         m && far && `Bold: ${m[1]}, ${m[3]} apart from the other ${m[2]}.`,
         m && `Bold: ${m[1]}, which meet the other ${m[2]} at ${m[3]}.`,
+        met && `Bold: ${met[2]} and ${met[3]}, ${met[1]} apart.`,
         few(strongs(w)) && `Bold: ${few(strongs(w))}.`,
       ],
     };
@@ -928,8 +933,8 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       pct1 = w.raw("finding").find((t) => /^[\d.]+% of them$/.test(t));
     void m;
     return {
+      /* On a phone the rows say their sets in words, so no line speaks of the circles. */
       marks: [
-        w.count.join(" "),
         `${w.count[0]
           ?.split(",")
           .slice(0, w.count[0]!.startsWith("1,") || /^\d,/.test(w.count[0]!) ? 2 : 1)

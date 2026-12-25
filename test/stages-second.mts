@@ -111,6 +111,16 @@ if (!only) {
     "212-every*: neither share stands before the finding",
     !drawn("212-every*", 340).some((p) => early(p) && /^\d+%$/.test(p.text ?? "") && loud(p)),
   );
+  // On a phone a mix of sets is said in words: no line speaks of circles that aren't there.
+  line("505-every*", "marks", "1,124 genes, a dot each. Each row is one mix of stresses.");
+  line("tree-3", "finding", "Bold: Alder and Briar, 11 apart.");
+  // The second column is bold in every row: the finding's own is as heavy as its neighbours, at their size.
+  is(
+    "349-every*: the final cut's five averages are bold from the start",
+    [340, 720].every(
+      (w) => drawn("349-every*", w).filter((p) => p.step === "groups" && / s$/.test(p.text ?? "") && /\bgx-(?:b|heavy)\b/.test(p.cls)).length === 5,
+    ),
+  );
   // A wide picture names three groups of stars and a narrow one two.
   line("520-every*", "groups", "181 belong to the cluster. The paler ones are other stars.");
   // Both books have a bracket and a name.

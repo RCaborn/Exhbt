@@ -1213,7 +1213,8 @@ function level(runs: string[], hot: readonly string[]): string {
         (q) => !/ gx-[bf]\b/.test(q.cls) && (/gx-nm\b/.test(q.cls) ? /^[^\p{L}]*\d/u : /^\d+(?:\.\d+)? ?\p{L}|^\d+ °/u).test(q.text),
       ),
       few = step === "marks" ? 0 : others.filter((q) => / gx-[bf]\b/.test(q.cls)).length,
-      heavy = others.filter((q) => / gx-[bf]\b/.test(q.cls)).length * 2 > others.length;
+      /* Half of them count: the second of two columns is bold in every row. */ heavy =
+        others.length > 0 && others.filter((q) => / gx-[bf]\b/.test(q.cls)).length * 2 >= others.length;
     if (!bold.length && !few && !all.some((q) => / gx-late\b/.test(q.cls))) continue;
     runs = runs.map((r) =>
       !on(r)
@@ -1229,7 +1230,7 @@ function level(runs: string[], hot: readonly string[]): string {
                       ? coded
                       : dim || (was && inks > 0) || (plain > 0 && (was || bold.length < plain || bold.length === 1 || about(text))))
                   : was || (is === "number" && / gx-[bf]\b/.test(cls) && few < 3 && few < others.length);
-            return `<text class="${cls}${late ? ` gx-hush${is === "number" && heavy ? " gx-heavy" : dim ? " gx-dim" : ""}` : ""}"${rest}>${text}<`;
+            return `<text class="${cls}${late ? ` gx-hush${is === "number" && heavy && / gx-[bf]\b/.test(cls) ? " gx-heavy" : dim ? " gx-dim" : ""}` : ""}"${rest}>${text}<`;
           }),
     );
   }
