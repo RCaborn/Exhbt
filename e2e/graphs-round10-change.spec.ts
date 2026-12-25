@@ -2,6 +2,7 @@ import { test } from "@playwright/test";
 import { graphOf, planOf } from "../lib/graphs/graph5";
 import { layout } from "../components/graphs/draw";
 import { is } from "./graphs";
+import "../lib/graphs/forms/all";
 
 /** A limit on a change is no line on a scale of the readings. */
 test("a limit on a change is no line on a scale of the readings", async () => {

@@ -9,6 +9,7 @@ import { saysOf } from "../lib/graphs/luck-says";
 import { testsIn } from "../lib/graphs/luck-tests";
 import { editedAgain } from "../lib/graphs/recount";
 import { is } from "./graphs";
+import "../lib/graphs/forms/all";
 
 /**
  * When "Could it be luck?" may be asked. Four made-up files for each way of dealing are offered it, and then the same files with one thing wrong at a time are not. The words

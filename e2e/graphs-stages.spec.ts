@@ -14,6 +14,7 @@ import { LOOKS } from "./fixtures/graphs/cases/looks";
 import { made } from "./fixtures/graphs/cases/made";
 import { is } from "./graphs";
 import { OWN, STAGED } from "./fixtures/graphs/cases/where";
+import "../lib/graphs/forms/all";
 
 /**
  * "How it was done": the stages of a graph and the line of words under each (stages.ts), on every kept graph: the known projects' stored answers and the

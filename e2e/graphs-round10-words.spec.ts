@@ -3,6 +3,7 @@ import { besideNames, countWords, figure } from "../components/graphs/draw/figur
 import { lean, leaner } from "../components/graphs/draw/lean";
 import { layout, type Checked } from "../components/graphs/draw";
 import { is } from "./graphs";
+import "../lib/graphs/forms/all";
 
 /** Forty words in view: a page over them gives up the ones that say least, in turn, and what it gives up is behind the press. */
 test("forty words in view", async () => {

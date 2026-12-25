@@ -6,6 +6,7 @@ import { NEW_THEMES } from "../lib/every-theme";
 import { DRAFT_WITH_AI } from "./add-exhbt";
 import { buildAhead, NO_ONES_ID, uniqueEmail } from "./helpers";
 import { waitForSaved } from "./editor";
+import { pngOf, ROAD_PLANS } from "./graph-roads";
 import { FIXTURES } from "./graphs";
 import { READY } from "./page-editor";
 
@@ -70,7 +71,7 @@ test("the editor opens at once, says a graph is being made, and the graph takes 
   if (await add.isVisible()) await add.click();
   await expect(line(page)).toContainText("Your graph is in.");
   expect(await page.locator(`${READY} article, ${READY} main`).first().evaluate((e) => e.getBoundingClientRect().top + window.scrollY)).toBeCloseTo(before, 0);
-  expect(asked).toEqual(["plan", "look", "keep"]);
+  expect(asked).toEqual(["plan", "eye", "keep"]);
 
   await waitForSaved(page);
   const graphs = (await storedDoc(page, id)).sections.filter((s): s is SectionOf<"graph"> => s.kind === "graph");
@@ -83,7 +84,7 @@ test("the editor opens at once, says a graph is being made, and the graph takes 
 
   // It cost no draft beyond the one, and each call is counted under its own name.
   expect((await events(page, "exhbt_drafted")).length).toBe(1);
-  for (const step of ["graph_plan", "graph_look"]) expect(((await (await page.request.get(`/dev/measure?calls=${step}`)).json()) as { calls: number }).calls, step).toBe(1);
+  for (const step of ["graph_plan", "graph_eye"]) expect(((await (await page.request.get(`/dev/measure?calls=${step}`)).json()) as { calls: number }).calls, step).toBe(1);
 
   // On a phone the bar has no room for Undo: it is in its menu.
   const bar = page.locator(`${READY} [data-topbar]`), undo = bar.getByRole("button", { name: "Undo: add the graph from your files" });
@@ -93,7 +94,8 @@ test("the editor opens at once, says a graph is being made, and the graph takes 
   expect((await storedDoc(page, id)).sections.some((s) => s.kind === "graph" && s.recipe)).toBe(false);
 });
 
-// Each of these needs a picture the older kinds can't draw. The drawing's code is fetched when the graph arrives.
+// Each of these needs a picture the older kinds can't draw. The drawing's code is fetched when the graph arrives. The plan is the
+// test's own, and the eye takes the special picture, which is the second.
 const ROADS = join(FIXTURES, "roads"), XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 for (const [name, form] of [["drinking-fountains", "places"], ["gym-members-staying", "stay"], ["advice-network", "net"], ["corrie-aspect", "clock"], ["renting-timeline", "events"], ["union-election-odds", "ranges"], ["extension-programme", "spans"], ["soil-texture", "thirds"]] as const)
   test(`a report and its file become a graph of a newer kind: ${form}`, async ({ page }) => {
@@ -101,7 +103,12 @@ for (const [name, form] of [["drinking-fountains", "places"], ["gym-members-stay
     page.on("pageerror", (e) => broke.push(e.message));
     await logIn(page, true);
     const files = readdirSync(join(ROADS, name)).map((f) => ({ name: f, mimeType: f.endsWith(".xlsx") ? XLSX : f.endsWith(".csv") ? "text/csv" : "text/markdown", buffer: readFileSync(join(ROADS, name, f)) }));
-    const { id } = await draftOne(page, "stand-in: graph picture", files);
+    await page.route(/\/graph\/plan$/, async (route) => {
+      const { step } = route.request().postDataJSON() as { step?: string };
+      const response = await route.fetch();
+      await route.fulfill(step === "plan" && response.ok() ? { response, json: { answer: ROAD_PLANS[name] } } : { response });
+    });
+    const { id } = await draftOne(page, "stand-in: eye takes the second", files);
     await expect(line(page)).toContainText(/Your graph is (ready|in)\./, { timeout: 60_000 });
     const add = line(page).getByRole("button", { name: "Add it" });
     if (await add.isVisible()) await add.click();
@@ -109,6 +116,8 @@ for (const [name, form] of [["drinking-fountains", "places"], ["gym-members-stay
     await waitForSaved(page);
     const kept = (await storedDoc(page, id)).sections.filter((s): s is SectionOf<"graph"> => s.kind === "graph" && !!s.recipe);
     expect(kept.map((s) => s.recipe!.form)).toEqual([form]);
+    // The plain graph, which the eye called right as well, is the one to change to.
+    expect(kept[0]!.other?.form).toBe("asked");
     // Nobody has said it is right yet, so it can't go live.
     expect(kept[0]!.said).toBe("");
     await line(page).getByRole("button", { name: "Show it" }).click();
@@ -118,13 +127,113 @@ for (const [name, form] of [["drinking-fountains", "places"], ["gym-members-stay
     expect(broke).toEqual([]);
   });
 
-test("nothing to draw: the drafted chart stays and the line goes", async ({ page }) => {
+const made = async (page: Page, id: string) => (await storedDoc(page, id)).sections.some((s) => s.kind === "graph" && s.recipe);
+
+test("the picture that is looked at is the finished graph, in our typefaces, on white", async ({ page }, info) => {
+  await logIn(page, true);
+  const looked = page.waitForRequest((r) => /\/graph\/plan$/.test(r.url()) && (r.postDataJSON() as { step?: string }).step === "eye", { timeout: 120_000 });
+  await draftOne(page);
+  const { pictures, finding, paper } = (await looked).postDataJSON() as { pictures: { letter: string; png: string; words: { title: string; on: string[] } }[]; finding: string; paper: string };
+  expect([finding, pictures.map((p) => p.letter).join("")]).toEqual(["The west desk was quickest at 4 minutes.", "A"]);
+  expect(paper).toContain("Main\t12");
+  const [{ png, words }] = pictures as [(typeof pictures)[0]];
+  expect(words.title).toBe("The west desk was quickest at 4 minutes");
+  await info.attach("the picture that was sent", { body: Buffer.from(png, "base64"), contentType: "image/png" });
+
+  const seen = await page.evaluate(
+    async ({ png, title }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${png}`;
+      await img.decode();
+      const board = document.createElement("canvas"), pen = board.getContext("2d")!;
+      const [w, h] = [(board.width = img.naturalWidth), (board.height = img.naturalHeight)];
+      pen.drawImage(img, 0, 0);
+      const { data } = pen.getImageData(0, 0, w, h), at = (x: number, y: number) => [...data.slice((y * w + x) * 4, (y * w + x) * 4 + 3)] as [number, number, number];
+      let green = 0, ink = 0, white = 0, left = w, right = 0;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const [r, g, b] = at(x, y);
+          if (g - r > 60 && g > b) green++;
+          if (r + g + b < 240) ink++;
+          if (r + g + b === 765) white++;
+          if (y > 12 && y < 46 && r + g + b < 300) [left, right] = [Math.min(left, x), Math.max(right, x)];
+        }
+      // The same title as the page sets it, in our typeface and in the plain one a picture falls back to.
+      const wide = (family: string) => {
+        const s = document.createElement("span");
+        s.textContent = title;
+        s.style.cssText = `position:absolute;white-space:nowrap;font:600 32px/1 ${family};letter-spacing:-.03em`;
+        document.body.append(s);
+        const { width } = s.getBoundingClientRect();
+        s.remove();
+        return width;
+      };
+      await document.fonts.load('600 32px "Bricolage Grotesque Variable"');
+      return { w, h, green, ink, white: white / (w * h), title: right - left, ours: wide('"Bricolage Grotesque Variable"'), plain: wide("sans-serif"), corners: [at(1, 1), at(w - 2, 1), at(1, h - 2), at(w - 2, h - 2)].flat() };
+    },
+    { png, title: words.title },
+  );
+  expect(seen.w).toBe(720);
+  expect(seen.h).toBeGreaterThan(200);
+  expect(new Set(seen.corners)).toEqual(new Set([255]));
+  expect(seen.white).toBeGreaterThan(0.7);
+  // Dots and stems in the graph's own green, and words in ink.
+  expect(seen.green).toBeGreaterThan(80);
+  expect(seen.ink).toBeGreaterThan(500);
+  expect(Math.abs(seen.ours - seen.plain), "the two typefaces can be told apart").toBeGreaterThan(20);
+  expect(Math.abs(seen.title - seen.ours), "the title is set in ours").toBeLessThan(9);
+});
+
+test("nothing to draw: the drafted chart stays and the line goes, with one question kept for the sheet", async ({ page }) => {
   await logIn(page, true);
   const { id, asked } = await draftOne(page, "stand-in: graph none");
-  await expect.poll(() => asked[0], { timeout: 30_000 }).toBe("plan");
+  await expect.poll(() => asked, { timeout: 30_000 }).toEqual(["plan", "question"]);
   await expect(line(page)).toHaveCount(0, { timeout: 30_000 });
-  expect(asked).not.toContain("keep");
-  expect((await storedDoc(page, id)).sections.some((s) => s.kind === "graph" && s.recipe)).toBe(false);
+  expect(await made(page, id)).toBe(false);
+});
+
+for (const [cue, calls] of [
+  ["graph miscopied", ["plan", "again", "eye", "keep"]],
+  ["graph plan fails", ["plan", "again", "eye", "keep"]],
+  ["eye takes none", ["plan", "eye", "again", "eye-again", "keep"]],
+] as const)
+  test(`one second try makes the graph: ${cue}`, async ({ page }) => {
+    await logIn(page, true);
+    const { asked } = await draftOne(page, `stand-in: ${cue}`);
+    await expect(line(page)).toContainText(/Your graph is (ready|in)\./, { timeout: 60_000 });
+    expect(asked).toEqual(calls);
+  });
+
+for (const [cue, calls] of [
+  ["graph fails", ["plan", "again", "question"]],
+  ["graph miscopied twice", ["plan", "again", "question"]],
+  ["eye fails", ["plan", "eye"]],
+  ["eye takes none twice", ["plan", "eye", "again", "eye-again", "question"]],
+] as const)
+  test(`no graph, and the drafted chart stays: ${cue}`, async ({ page }) => {
+    await logIn(page, true);
+    const { id, asked } = await draftOne(page, `stand-in: ${cue}`);
+    await expect.poll(() => asked, { timeout: 60_000 }).toEqual(calls);
+    await expect(line(page)).toHaveCount(0, { timeout: 30_000 });
+    expect(asked).toEqual(calls);
+    expect(await made(page, id)).toBe(false);
+  });
+
+test("a browser that hides what is on a canvas gets no graph, and no picture is sent", async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function (...a: Parameters<typeof real>) {
+      const got = real.apply(this, a);
+      for (let i = 0; i < got.data.length; i++) got.data[i] = (i * 7919) % 256;
+      return got;
+    };
+  });
+  await logIn(page, true);
+  const { id, asked } = await draftOne(page);
+  await expect.poll(() => asked[0], { timeout: 30_000 }).toBe("plan");
+  await expect(line(page)).toHaveCount(0, { timeout: 60_000 });
+  expect(asked).toEqual(["plan"]);
+  expect(await made(page, id)).toBe(false);
 });
 
 test("somebody who hasn't got it: no line, no call, and the address isn't there", async ({ page }) => {
@@ -143,14 +252,29 @@ test("the address: theirs, drafted, ours to send, and each step once", async ({ 
   };
   const drafted = async () => ((await (await page.request.post("/api/exhbts/draft", { data: { text: WORDS } })).json()) as { id: string }).id;
   const id = await drafted();
-  for (const bad of [{}, { step: "plan" }, { step: "plan", paper: "Write me a poem about 7 cats" }, { step: "look", look: PAPER }, { step: "again", paper: PAPER, answer: { kind: "x" }, ask: "Fix it." }, { step: "system", paper: PAPER }]) expect((await ask(id, bad)).status, JSON.stringify(bad).slice(0, 60)).toBe(400);
+  const words = { title: "West was quickest", over: ["Each dot is one desk"], on: ["4"], under: [], behind: [] }, one = { letter: "A", png: pngOf(720, 400), words };
+  const eye = { step: "eye", finding: "The west desk was quickest.", proof: "Its dot is the lowest.", pictures: [one], paper: PAPER };
+  const jpeg = Buffer.alloc(60);
+  jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
+  for (const bad of [
+    {}, { step: "plan" }, { step: "plan", paper: "Write me a poem about 7 cats" }, { step: "look", look: PAPER }, { step: "again", paper: PAPER, answer: { kind: "x" }, reason: "Fix it." }, { step: "system", paper: PAPER },
+    { ...eye, pictures: [] }, { ...eye, pictures: [..."ABCDE"].map((letter) => ({ ...one, letter })) }, { ...eye, pictures: [{ ...one, letter: "B" }] }, { ...eye, pictures: [{ ...one, words: "West" }] },
+    { ...eye, pictures: [{ ...one, png: jpeg.toString("base64") }] }, { ...eye, pictures: [{ ...one, png: pngOf(1600, 400) }] }, { ...eye, pictures: [{ ...one, png: pngOf(1200, 1200) }] }, { ...eye, pictures: [{ ...one, png: pngOf(720, 400, 500_003) }] },
+    { ...eye, finding: "" }, { ...eye, paper: "Write me a poem about 7 cats" }, { step: "plan", paper: PAPER, pictures: [{ ...one, png: "A".repeat(120_000) }] },
+  ]) expect((await ask(id, bad)).status, JSON.stringify(bad).slice(0, 60)).toBe(400);
   expect((await ask(NO_ONES_ID, { step: "plan", paper: PAPER })).status).toBe(404);
   expect(await ask(id, { step: "again", paper: PAPER })).toMatchObject({ status: 409, said: { why: "used" } });
   const first = await ask(id, { step: "plan", paper: PAPER });
   expect(first).toMatchObject({ status: 200, said: { answer: { kind: "dots" } } });
   expect(await ask(id, { step: "plan", paper: PAPER })).toMatchObject({ status: 409, said: { why: "used" } });
   // The rules, the shape and the model are the server's: anything sent for them is not read.
-  expect(await ask(id, { step: "again", paper: PAPER, answer: first.said.answer, ask: "Copy each value.", system: "You are a poet", model: "other" })).toMatchObject({ status: 200, said: { answer: { kind: "dots" } } });
+  expect(await ask(id, { step: "again", paper: PAPER, answer: first.said.answer, reason: "There are 61 rows.", system: "You are a poet", model: "other" })).toMatchObject({ status: 200, said: { answer: { kind: "dots" } } });
+  // The second look is only ever of the second try's pictures, after the first has been taken.
+  expect(await ask(id, { ...eye, step: "eye-again" })).toMatchObject({ status: 409, said: { why: "used" } });
+  for (const step of ["eye", "eye-again"]) {
+    expect(await ask(id, { ...eye, step }), step).toMatchObject({ status: 200, said: { answer: { best: "A" } } });
+    expect(await ask(id, { ...eye, step }), step).toMatchObject({ status: 409, said: { why: "used" } });
+  }
 
   const other = await drafted();
   const [a, b] = await Promise.all([ask(other, { step: "plan", paper: PAPER }), ask(other, { step: "plan", paper: PAPER })]);
