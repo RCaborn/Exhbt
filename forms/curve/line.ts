@@ -46,7 +46,9 @@ function straight(X: readonly number[], Y: readonly number[]): { b: number; a: n
 }
 export function fit(q: readonly P[]): { b: number; a: number; r2: number } | null { const mx = mean(q.map((p) => p[0])), my = mean(q.map((p) => p[1])), sxx = q.reduce((n, p) => n + (p[0] - mx) ** 2, 0), sxy = q.reduce((n, p) => n + (p[0] - mx) * (p[1] - my), 0), syy = q.reduce((n, p) => n + (p[1] - my) ** 2, 0); if (!sxx) return null; const b = sxy / sxx; return { b, a: my - b * mx, r2: syy ? (sxy * sxy) / (sxx * syy) : 0 }; }
 /** Readings taken twice at one place count as their average there, so that a curve is one line. */
-function through(c: Curve): { x: number; y: number; i: number }[] { const by = new Map<number, number[]>(); c.X.forEach((x, k) => (by.get(x) ?? by.set(x, []).get(x)!).push(k)); if (by.size === c.X.length) return c.X.map((x, k) => ({ x, y: c.Y[k]!, i: c.rows[k]! })); return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([x, ks]) => ({ x, y: mean(ks.map((k) => c.Y[k]!)), i: c.rows[ks[0]!]! })); }
+type At = { x: number; y: number; i: number };
+const THROUGH = new WeakMap<Curve, At[]>();
+function through(c: Curve): At[] { const had = THROUGH.get(c); if (had) return had; const by = new Map<number, number[]>(); c.X.forEach((x, k) => (by.get(x) ?? by.set(x, []).get(x)!).push(k)); const res = by.size === c.X.length ? c.X.map((x, k) => ({ x, y: c.Y[k]!, i: c.rows[k]! })) : [...by.entries()].sort((a, b) => a[0] - b[0]).map(([x, ks]) => ({ x, y: mean(ks.map((k) => c.Y[k]!)), i: c.rows[ks[0]!]! })); THROUGH.set(c, res); return res; }
 
 /** Where one kind of point stands on a curve. Null where the curve has none. */
 function place(c: Curve, kind: string, at?: number): { i: number; x: number; y: number } | null {
@@ -64,13 +66,14 @@ function place(c: Curve, kind: string, at?: number): { i: number; x: number; y: 
   const past = [T[Math.max(0, from - (to - from + 1))]!, T[Math.min(n - 1, to + (to - from + 1))]!]; return p && past.every((q) => sign * (p.y - q.y) >= 0) && j > 0 && j < n - 1 ? p : null;
 }
 type Bent = { lo: number; hi: number; k: number; n: number };
-const BENT = new WeakMap<Curve, Bent | null>(), sigmoid = (q: Bent, x: number): number => q.lo + (q.hi - q.lo) / (1 + (x / q.k) ** q.n);
+/** The fit is the slow part and comes out the same for the same readings, so the last few are kept: a page draws one graph at several widths, and again under a finger. */
+const BENT = new Map<string, Bent | null>(), sigmoid = (q: Bent, x: number): number => q.lo + (q.hi - q.lo) / (1 + (x / q.k) ** q.n);
 /** The S curve that a dose and its response make, by least squares: for each place and steepness the two levels follow from the readings, and the best pair is closed in on. */
 export function bent(c: Curve): Bent | null {
-  if (BENT.has(c)) return BENT.get(c)!; const pts = c.X.map((x, k): P => [x, c.Y[k]!]), pos = c.X.filter((v) => v > 0); if (new Set(pos).size < 5) { BENT.set(c, null); return null; } let best: Bent | null = null, least = Infinity; const a = Math.log(Math.min(...pos)), b = Math.log(Math.max(...pos));
+  const key = `${c.X.join()}|${c.Y.join()}`; if (BENT.has(key)) return BENT.get(key)!; if (BENT.size >= 40) BENT.clear(); const pts = c.X.map((x, k): P => [x, c.Y[k]!]), pos = c.X.filter((v) => v > 0); if (new Set(pos).size < 5) { BENT.set(key, null); return null; } let best: Bent | null = null, least = Infinity; const a = Math.log(Math.min(...pos)), b = Math.log(Math.max(...pos));
   const go = (lk: number, n: number) => { const k = Math.exp(lk), q = fit(pts.map(([x, y]): P => [1 / (1 + (x / k) ** n), y])); if (!q) return; const s = { lo: q.a, hi: q.a + q.b, k, n }, e = pts.reduce((t, [x, y]) => t + (y - sigmoid(s, x)) ** 2, 0); if (e < least) { least = e; best = s; } };
   for (let i = 0; i <= 24; i++) for (const n of [0.4, 0.6, 0.8, 1, 1.3, 1.7, 2.3, 3.2, 5]) go(a + ((b - a) * i) / 24, n); let w = (b - a) / 24, v = 1.3; for (let turn = 0; turn < 26 && best; turn++) { const l = Math.log((best as Bent).k), n = (best as Bent).n; for (const i of [-1, -0.5, 0, 0.5, 1]) for (const j of [-1, -0.5, 0, 0.5, 1]) go(l + i * w, n * v ** j); w *= 0.7; v = 1 + (v - 1) * 0.7; }
-  const y = c.Y, my = mean(y), all = y.reduce((t, q) => t + (q - my) ** 2, 0), out = best && all && least < all * 0.2 ? best : null; BENT.set(c, out); return out;
+  const y = c.Y, my = mean(y), all = y.reduce((t, q) => t + (q - my) ** 2, 0), out = best && all && least < all * 0.2 ? best : null; BENT.set(key, out); return out;
 }
 /** The S curve's own path from no dose to the most, where one was fitted and the half-way point is read from it. */
 function swept(g: Graph, F: readonly Found[], c: Curve): P[] | null { const S = set(g, "dose", false) && !F.some((q) => q.kind === "half" && q.of === c.k && q.at === undefined) ? bent(c) : null; if (!S) return null; const l = Math.log(Math.min(...c.X.filter((v) => v > 0))), h = Math.log(Math.max(...c.X)); return [...(c.X.some((v) => v <= 0) ? [[0, sigmoid(S, 0)] as P] : []), ...Array.from({ length: 61 }, (_, k): P => { const v = Math.exp(l + ((h - l) * k) / 60); return [v, sigmoid(S, v)]; })]; }

@@ -11,9 +11,10 @@ import { is, end } from "./ok";
 const f = formOf("curve")!, G = new Map<string, NonNullable<ReturnType<typeof drawn>>>(), title = (g: NonNullable<ReturnType<typeof drawn>>) => fill(g.recipe.title, g.recipe);
 // These titles say what kind of curve it is and give no reading, so no single cell of thousands makes one untrue. What does is tried further down, a run of cells at a time.
 const UNMOVED = ["spectrum", "doses", "sweep", "rates", "counts", "lake", "iron", "swing", "yeast"];
+const cell = (g: ReturnType<typeof drawn>) => { const c = g!.data!.cols.find((q) => q.type === "number" && q.v?.some((v) => v !== null))!, row = c.v!.findIndex((v) => v !== null); return { part: c.name, row, to: c.v![row]! / 10 ** (c.dp ?? 0) }; };
 for (const o of OWN) {
   const m = await o.m(), first = m.tables.flatMap((t) => f.offers(t, m))[0]; is(`${o.id}: read as ${o.kind}`, first?.set?.kind === o.kind, JSON.stringify(first));
-  const t0 = performance.now(), g = drawn("curve", m, o.told, o.which); if (g) { G.set(o.id, g); is(`${o.id}: keeps its title`, title(g) === o.told.title, title(g)); if (o.id === "sweep") console.log(`     sweep: ${Math.round(performance.now() - t0)} ms to work out, ${JSON.stringify(sketch(g)).length} bytes as a sketch`); } keeps(o.id, g, UNMOVED.includes(o.id) ? { spare: ["edit"] } : {});
+  const t0 = performance.now(), g = drawn("curve", m, o.told, o.which); if (g) { G.set(o.id, g); is(`${o.id}: keeps its title`, title(g) === o.told.title, title(g)); if (o.id === "sweep") console.log(`     sweep: ${Math.round(performance.now() - t0)} ms to work out, ${JSON.stringify(sketch(g)).length} bytes as a sketch`); } keeps(o.id, g, UNMOVED.includes(o.id) ? { spare: ["edit"], /* or the kit tries four thousand cells in turn */ edit: cell(g) } : {});
 }
 for (const [n, m] of Object.entries(NOT)) { const q = await m(), all = q.tables.flatMap((t) => f.offers(t, q)); is(`${n}: no curve is offered`, !all.length, JSON.stringify(all)); }
 
