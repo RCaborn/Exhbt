@@ -1,6 +1,6 @@
 import { cellsOf, inFull, num, unitSaid, type Cells } from "./build-read";
 import type { Box } from "../draw/place";
-import { answers, cap, fine, finish, footAxis, leftAxis, low, made, plainScale, r1, say, scale, set, short, squash, titleOf, EDGE } from "./kit";
+import { about, answers, cap, fine, finish, footAxis, leftAxis, low, made, plainScale, r1, say, scale, set, short, squash, titleOf, EDGE } from "./kit";
 import type { Around, Copied, Fault, Form, Graph, Line, Made, Material, Offer, Readout, Scene, Shade, Sheet, Table, Told, Vouched } from "./build-types";
 
 /**
@@ -101,8 +101,18 @@ export const table = (g: Graph): Sheet => { const c = at(g), R = rowsOf(g), xs =
 export const press = (g: Graph, k: number): Readout => { const r = rowsOf(g).find((q) => q.i === k); if (!r) return { title: "Nothing here", rows: [{ text: "No number" }] }; const d = r.b - r.a, G = kind(g) === "gain"; return { title: `${say(r.x, g.col("x")?.dp ?? 0)} ${r.x === 1 ? g.r.names.row ?? one(g) : one(g)}`, rows: [{ shade: "ink", text: `${labels(g)[1]} ${money(g, r.b)}` }, { shade: "quiet", text: `${labels(g)[0]} ${money(g, r.a)}` }, { shade: shadeAt(g, r), text: d === 0 ? "Level" : `${G ? (d < 0 ? "Loses" : "Makes") : "Apart by"} ${money(g, Math.abs(d))}` }] }; };
 export const own = (g: Graph): string => { const c = at(g); return c === null ? "Neither total passes the other" : kind(g) === "gain" ? `It takes ${printed0(g, c)} ${one(g)} to break even` : kind(g) === "less" ? `Both cost the same after ${printed0(g, c)} ${one(g)}` : `One passes the other after ${printed0(g, c)} ${one(g)}`; };
 const printed0 = (g: Graph, v: number): string => { const n = needs(g, v); return say(n, Number.isInteger(n) ? 0 : 1); };
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+/** "Cheaper after 14,000 miles", "pays back within four years": which side of the crossing a title puts something on, against where it is. */
+function wrongSide(g: Graph, t: string, c: number): string | null {
+  const w = one(g).replace(/[^a-z ]/g, "").replace(/s$/, ""), m = new RegExp(`\\b(within|before|by|under|below|up to|until|after|over|past|beyond|above|from) (?:about |around |roughly |nearly |almost )?(\\d[\\d,]*(?:\\.\\d+)?|${WORDS.slice(1).join("|")}) ${w}s?\\b`, "i").exec(t); if (!m) return null;
+  const n = /^\d/.test(m[2]!) ? Number(m[2]!.replace(/,/g, "")) : WORDS.indexOf(m[2]!.toLowerCase()), early = /^(?:within|before|by|under|below|up to|until)$/i.test(m[1]!), miss = `the title says ${m[1]} ${m[2]} and the two cross at ${printed0(g, c)}`, R = rowsOf(g), first = labels(g)[R[0]!.a <= R[0]!.b ? 0 : 1], last = labels(g)[R.at(-1)!.a <= R.at(-1)!.b ? 0 : 1];
+  if (kind(g) === "gain") { if (/\b(?:los(?:e|es|t|ing)|loss(?:es)?|short)\b/i.test(t)) return early ? (n > c * 1.03 ? miss : null) : n >= c ? miss : null; return early ? (n < c ? miss : null) : n < c * 0.97 ? miss : null; }
+  const won = /\b(?:cheaper|costs? less|saves?|better value|best value|pays?|paid|wins?|ahead)\b/i.exec(t); if (!won || won.index > m.index) return null; const who = about([first, last], t.slice(0, m.index)); if (who.length !== 1 || first === last) return early && /\b(?:pays?|paid)\b/i.test(won[0]) && n < c ? miss : null;
+  return who[0] === last ? (early ? (n < c ? miss : null) : n < c * 0.97 ? miss : null) : early ? (n > c * 1.03 ? miss : null) : miss;
+}
 export function means(g: Graph, a: Around): Fault[] {
   const c = at(g), t = a.title ?? titleOf(g); if (rowsOf(g).length < 3) return [{ rule: "M7", what: "fewer than three points", ask: "What do the two totals come to at each point?" }]; if (c === null) return [{ rule: "M11", what: "the two totals don't cross once", ask: "Do the two totals cross, and where?" }];
+  const side = wrongSide(g, t, c); if (side) return [{ rule: "M11", what: side }];
   // "Needs 250 to break even" is a number of the file's own and still the wrong one.
   const typed = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?) (?:${one(g).replace(/[^a-z ]/g, "")}|sales)\\b`, "i").exec(t)?.[1], n = typed ? Number(typed.replace(/,/g, "")) : c; if (/\bbreak(?:s|ing)?[- ]?even\b|\bbroke even\b|\bpa(?:ys?|id) (?:back|for (?:itself|themselves))\b/i.test(t) && !/\b(?:lose|loses|loss|short|below|under|before|makes?|beyond|past|gain|profit|within|cheaper|not|never|more|fewer|less)\b/i.test(t) && Math.abs(n - c) > Math.max(1, c * 0.03)) return [{ rule: "M11", what: `the title has them cross at ${typed} and they do at ${printed0(g, c)}` }];
   return /\b(?:never|not|doesn't|didn't|can't|won't)\b[^.]{0,20}\b(?:break[- ]even|pays? (?:back|for itself)|cross)/i.test(t) ? [{ rule: "M11", what: "the title says they never meet and they do" }] : [];

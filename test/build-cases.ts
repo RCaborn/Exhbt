@@ -58,7 +58,7 @@ export const CASES: Record<string, Case> = {
   // Many rows, one for each unit.
   prints: { file: "prints.csv", rows: [["prints", "total_cost", "income"], ...Array.from({ length: 121 }, (_, k) => [k, (260 + k * 2.15).toFixed(2), (k * 7).toFixed(2)])], report: "# Selling prints at the degree show\n\nWe needed to sell 54 prints to break even and sold 96.", title: "Selling 54 prints covered the cost of the show", measure: "Money, \u00a3" },
   // Miles, with gaps in the steps.
-  tyres: { file: "tyres.csv", rows: [["Miles driven", "Cumulative cost, budget tyres (\u00a3)", "Cumulative cost, premium tyres (\u00a3)"], [0, 210, 380], [5000, 260, 395], [12000, 330, 416], [18000, 600, 434], [30000, 720, 470], [36000, 990, 868]], report: "# Budget or premium tyres?\n\nThe two cost the same after about 14,000 miles, when the budget set has to be replaced.", title: "Premium tyres work out cheaper before 14,000 miles", measure: "Cost, \u00a3" },
+  tyres: { file: "tyres.csv", rows: [["Miles driven", "Cumulative cost, budget tyres (\u00a3)", "Cumulative cost, premium tyres (\u00a3)"], [0, 210, 380], [5000, 260, 395], [12000, 330, 416], [18000, 600, 434], [30000, 720, 470], [36000, 990, 868]], report: "# Budget or premium tyres?\n\nThe two cost the same after about 14,000 miles, when the budget set has to be replaced.", title: "Premium tyres work out cheaper after 14,000 miles", measure: "Cost, \u00a3" },
 };
 /** Tables that look like one of the three and are none of them. */
 export const NOT: Record<string, { file: string; rows: (string | number)[][]; report: string }> = {
