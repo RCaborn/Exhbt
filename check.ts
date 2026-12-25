@@ -520,6 +520,8 @@ const goes = (m: Settled, v: View, s: string): boolean => { const p = s.split(/\
 /** The title an answer gave its own picture, where it is just as true of code's: the answer's numbers are averages of what is drawn, it types no number itself, and no check turns it down. */
 type Title = { title: string; values: readonly string[] };
 const named = (m: Settled, v: View, titles: readonly Title[]): string | undefined => { const t = tableOf(m, v.table)!, drawn = new Set(visible(m, v).map((f) => f.text.replace(/[^\d.]/g, ""))); return titles.find(({ title: s, values }) => s && v.mark && values.length > 1 && values.every((q) => drawn.has(q.replace(/[^\d.]/g, ""))) && !/[\d{}]/.test(s) && wordCount(s) <= PLOT_LIMITS.titleMost && moves(s, colOf(t, v.y[0])?.unit).length > 0 && !UNSAID.test(s) && (goes(m, v, s) || !claim(m, s, { v, f: v.mark }, [], [])))?.title; };
+/** The write-up's own sentence, unless it gives a number the picture hasn't got: "from 19 before" over the afters alone. It is then only offered, as a start. */
+const seenIn = (s?: string): string | undefined => (s && !/\{S\d+\}/.test(s) && !/\d/.test(s.replace(/\{F\d+\}/g, "").replace(/\b(?:1[5-9]|20)\d\d\b/g, "")) ? s : undefined);
 export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick, titles: readonly Title[] = []): Outcome {
   const gives = (v: View) => v.form === "nothing" && !!v.mark?.unclear || tableOf(m, v.table)!.made && v.form === "dated" || onlyTable(m, v) || visible(m, v).some((f) => f.meets.some((h) => h.q >= 0.3 && h.s.figs + (h.s.of ? 2 : 0) > 0 && found(m, h.s) && creditOf(f) > 0.25));
   const v = m.views.slice(0, 6).find((q) => q.mark && gives(q)), q: string[] = [];
@@ -528,7 +530,7 @@ export function byCode(m: Settled, misses: Miss[] = [], pick?: Pick, titles: rea
   if (pick) { const f = m.facts.find((x) => x.id === pick.mark.toUpperCase()), mark = f && visible(m, v).includes(f) ? f : v.mark, t = tableOf(m, v.table)!, cols = [pick.x, ...pick.y, pick.by].filter((n) => n && !/^none$/i.test(n)).map((n) => findCol(t, n)?.name ?? null);
     // A note about something that isn't in the picture has nothing to stand beside.
     const other = !!pick.y.length && !!v.y.length && !pick.y.some((n) => findCol(t, n)); return finish(m, other ? { ...pick, note: "" } : pick, v, mark, undefined, [], misses, cols, "code", q); }
-  const says = named(m, v, titles) ?? own(m, v, v.mark)?.title ?? finding(m, v, v.mark, compose(m, v, { origin: "code", ids: m.ids }).recipe.centre)?.title;
+  const says = named(m, v, titles) ?? seenIn(own(m, v, v.mark)?.title) ?? finding(m, v, v.mark, compose(m, v, { origin: "code", ids: m.ids }).recipe.centre)?.title;
   return withOwn(m, v, v.mark, done(m, compose(m, v, { origin: "code", ids: m.ids, ...(says ? { words: { title: says, names: {} } } : {}) }), misses, [...(says ? [] : [TITLE_ASK]), ...q]));
 }
 export function bySimple(m: Settled, misses: Miss[] = [], pick?: Pick): Outcome {
