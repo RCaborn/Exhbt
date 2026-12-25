@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { cellIn, cellText, rowMore, rowOut, rowsOf, rowsSaid, standsOn, type GraphSection } from "../components/exhbt-editor/figures/graph/edit";
+import { cellIn, cellText, copiedRow, rowMore, rowOut, rowsOf, rowsSaid, standsOn, type GraphSection } from "../components/exhbt-editor/figures/graph/edit";
 import { graphsFrom } from "../components/exhbt-editor/figures/graph/from-files";
 import { wordsOf } from "../components/exhbt-editor/figures/graph/words";
 import type { Checked } from "../components/graphs/draw";
@@ -9,6 +9,7 @@ import { numbers } from "../components/graphs/numbers";
 import { chartIssues } from "../lib/exhbt/charts";
 import { checkGraph, newGraphSection } from "../lib/graph-check";
 import { twinOf } from "../lib/graph-twin";
+import { unsettled } from "../lib/graph-values";
 import "../lib/graphs/forms/all";
 
 /*
@@ -46,6 +47,32 @@ test("a row the graph has to leave out says so beside it", () => {
   const more = rowMore(sectionOf("219"));
   if (!more.ok) throw new Error(more.why);
   expect(rowsSaid(more.section.recipe!, rowsOf(more.section.recipe)!).at(-1)).toBe("This row is empty, so it isn't on the graph yet.");
+});
+
+test("a row that starts as a copy says so until it has its own numbers, and is never passed off as measured", () => {
+  const s = sectionOf("209"), n = rowsOf(s.recipe)!.rows, m = rowMore(s);
+  if (!m.ok) throw new Error(m.why);
+  const rows = rowsOf(m.section.recipe)!;
+  expect(copiedRow(rowsOf(s.recipe)!)).toBe(-1);
+  expect(m.told).toContain("The new row is on the graph as a copy of the last one. Type its own numbers, or remove it.");
+  expect(copiedRow(rows)).toBe(n);
+  expect(rowsSaid(m.section.recipe!, rows).at(-1)).toBe("This row is still a copy of the one above. Type its own numbers, or remove it.");
+  const typed = cellIn(m.section, "s1", n, "1");
+  if (!typed.ok) throw new Error(typed.why);
+  expect(copiedRow(rowsOf(typed.section.recipe)!)).toBe(-1);
+  const out = rowOut(m.section, n);
+  expect(out.ok && out.section).toEqual(s);
+  for (const g of own) if (g.data) expect(copiedRow(g.data), g.id).toBe(-1);
+});
+
+test("steps that no longer come to the last total are put to the person, and settled when the rows agree again", () => {
+  for (const g of own) if (g.data) expect(unsettled(g.recipe, g.data), g.id).toBe("");
+  const s = sectionOf("226"), m = cellIn(s, "before", 1, "204601");
+  if (!m.ok) throw new Error(m.why);
+  expect(unsettled(m.section.recipe!, rowsOf(m.section.recipe)!)).toMatch(/^The steps from .+ come to .+, but the last total is .+\. Which line needs putting right\?$/);
+  const back = cellIn(m.section, "before", 1, was(s, "before", 1));
+  if (!back.ok) throw new Error(back.why);
+  expect(unsettled(back.section.recipe!, rowsOf(back.section.recipe)!)).toBe("");
 });
 
 test("a number changed in a network leaves the people and their links alone, and a person taken out takes theirs", () => {

@@ -11,12 +11,13 @@ import { Button } from "@/components/ui/Button";
 import { chartIssues, protectModes, type Protect } from "@/lib/exhbt/charts";
 import { protectGraphs } from "@/lib/graph-check";
 import { isSaid, rowsFileOf, sayRight, swapPair } from "@/lib/graph-recipe";
+import { unsettled } from "@/lib/graph-values";
 import { isForm, type PlotData, type Recipe } from "@/lib/graphs/recipe";
 import { useEnv, useRuntime } from "../../context";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
 import { Doubts } from "./Doubts";
-import { axesOf, canEditRows, cellIn, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowMore, rowOut, rowsOf, standsOn, type GraphSection, type Made, type Stand } from "./edit";
+import { axesOf, canEditRows, cellIn, copiedRow, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, rowMore, rowOut, rowsOf, standsOn, type GraphSection, type Made, type Stand } from "./edit";
 import { NewGraph } from "./NewGraph";
 import { RowsGrid } from "./RowsGrid";
 import { TiedField } from "./TiedField";
@@ -87,6 +88,8 @@ function Body({ id }: { id: string }): ReactNode {
   const words = (put: (r: Recipe) => Recipe, name?: string) => change((now) => remade(now, put(now.recipe!), rows), name);
   const press = (make: (now: GraphSection) => Made, name: string) => setWhy(change(make, name));
 
+  // The sums on the picture that its own rows don't bear out, for as long as they don't.
+  const open = rows && !rowsFileOf(recipe) ? unsettled(recipe, rows) : "";
   if (state !== "ready") return <p role="status">{state === "coming" ? "Fetching the graph's rows." : "The graph's rows couldn't be fetched. Close this and try again."}</p>;
   return (
     <div className="xe-graph" data-graph-of={id}>
@@ -105,6 +108,7 @@ function Body({ id }: { id: string }): ReactNode {
       <div aria-live="polite">
         {why && <p className="text-error">{why}</p>}
         {told && <p data-told>{told}</p>}
+        {open && <p data-unsettled>{open}</p>}
       </div>
       <div className="xe-graph-parts">
         <Part name="Words">
@@ -156,6 +160,10 @@ function Body({ id }: { id: string }): ReactNode {
             variant="primary"
             size="sm"
             onClick={() => {
+              const copy = rows ? copiedRow(rows) : -1;
+              if (copy >= 0) return setWhy(`Row ${copy + 1} is still a copy of the row above it. Under Numbers, type its own numbers or remove it. Then you can say the graph is right.`);
+              if (open) return setWhy("The numbers in this graph don't agree with each other yet. Put them right under Numbers. Then you can say the graph is right.");
+              setWhy("");
               toDone.current = true;
               store.patch(id, (x) => (x.kind === "graph" ? sayRight(x) : x), `say ${label} is right`);
               uiApi.say("You've said this graph is right.");

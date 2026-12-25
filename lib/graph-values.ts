@@ -118,3 +118,17 @@ export function counts(r: Recipe, rows: PlotData, i: number): boolean {
     return true;
   }
 }
+
+/**
+ * Where the rows contradict each other, the form's own question about it ("The steps from £8,000 come to £6,300, but the last total is £4,300.
+ * Which line needs putting right?"), or "". A graph like that shows a sum that isn't so, so nobody can say it is right until it is answered.
+ */
+export function unsettled(r: Recipe, rows: PlotData): string {
+  const f = isForm(r.form) ? undefined : formOf(r.form);
+  if (!f) return "";
+  try {
+    return f.means(new Graph(r, rows), {}).find((q) => q.rule === "M2")?.ask ?? "";
+  } catch {
+    return "";
+  }
+}

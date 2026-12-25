@@ -341,11 +341,12 @@ function pointed(r: Recipe, col: string, was: string, now: string): Recipe {
 const LOOKED = 12;
 /** What the grid says beside each row, "" for most: a value that can't be, or that the graph leaves the row out. */
 export function rowsSaid(r: Recipe, rows: PlotData): string[] {
-  if (!isOwn(r)) return Array.from({ length: rows.rows }, () => "");
+  const copy = (i: number) => (isCopy(rows, i) ? "This row is still a copy of the one above. Type its own numbers, or remove it." : "");
+  if (!isOwn(r)) return Array.from({ length: rows.rows }, (_, i) => copy(i));
   const seen = gridCols(r, rows).filter(({ col }) => col.v);
   let left = r.form === "net" ? 0 : LOOKED;
   return Array.from({ length: rows.rows }, (_, i) => {
-    const said = rowFault(r, rows, i) || rowNote(r, rows, i);
+    const said = rowFault(r, rows, i) || copy(i) || rowNote(r, rows, i);
     if (said || !seen.some(({ col }) => col.v![i] === null) || left-- <= 0 || counts(r, rows, i)) return said;
     return "This row isn't on the graph. Fill in its empty cells, or remove it.";
   });
@@ -524,7 +525,23 @@ function drawsAlike(r: Recipe, was: PlotData, now: PlotData): boolean {
 /** The section with a row more at the end. */
 export function rowMore(s: GraphSection): Made {
   const r = s.recipe!, rows = rowsOf(r), why = rows ? unseen(r, rows) : "These rows are kept in a file. Change the file and use it again.";
-  return why ? { ok: false, why } : withRows(s, r, withRow(r, rows!));
+  if (why) return { ok: false, why };
+  const more = withRow(r, rows!), m = withRows(s, r, more);
+  // A row that starts as a copy is on the graph with numbers nobody measured, so it is said at once.
+  return m.ok && more.cols.some((c) => c.v && c.v[rows!.rows] !== null) ? { ...m, told: [STARTS_AS, m.told].filter(Boolean).join(" ") } : m;
+}
+const STARTS_AS = "The new row is on the graph as a copy of the last one. Type its own numbers, or remove it.";
+/** The first row that was added as a copy of the one above it ("Row 5") and has none of its own numbers yet, or -1. */
+export const copiedRow = (rows: PlotData): number => {
+  for (let i = 1; i < rows.rows; i++) if (isCopy(rows, i)) return i;
+  return -1;
+};
+function isCopy(rows: PlotData, i: number): boolean {
+  const mine = rows.cols.filter((c) => c.levels && c.v && /^Row \d+$/.test(c.levels[c.v[i]!] ?? ""));
+  // In a table whose rows are all called that, a row like the one above it can be what was measured.
+  if (i < 1 || !mine.length || mine.some((c) => /^Row \d+$/.test(c.levels![c.v![i - 1]!] ?? ""))) return false;
+  const rest = rows.cols.filter((c) => c.v && !mine.includes(c));
+  return rest.some((c) => !c.levels && c.v![i] !== null) && rest.every((c) => c.v![i] === c.v![i - 1]);
 }
 
 const PLACES = (t: string) => /\.(\d+)/.exec(t)?.[1]!.length ?? 0;

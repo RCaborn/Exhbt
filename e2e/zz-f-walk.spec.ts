@@ -11,8 +11,7 @@ const graphIn = (d: any) => d.sections.find((s: any) => s.kind === "graph") as S
 for (const m of MINE) test(`walk ${m.id}`, async ({ page, browser }) => {
   test.setTimeout(300_000);
   const errors: string[] = [], log = (...a: unknown[]) => console.log(`[${m.id}]`, ...a); page.on("pageerror", (e) => errors.push(e.message));
-  await page.request.get(`/auth/dev?email=${freshName("walk")}@example.com&next=/account`, { maxRedirects: 0 });
-  await page.request.get("/dev/plan?plan=max&next=/account", { maxRedirects: 0 });
+  const who = freshName("walk"); await page.goto(`/dev/portfolio?username=${who}&plan=max&count=0`); await page.goto(`/auth/dev?email=${who}@example.com&next=/exhbts`);
   log("ADMIN", (await page.request.get("/dev/admin?role=admin")).status(), (await page.request.post("/api/admin/try", { form: { part: "graphs", on: "1" }, maxRedirects: 0 })).status());
   page.on("response", (r) => { if (/\/graph(\/plan)?$/.test(new URL(r.url()).pathname)) log("CALL", r.request().method(), new URL(r.url()).pathname.slice(-11), r.status()); });
   await page.goto(DRAFT_WITH_AI);
@@ -49,7 +48,7 @@ for (const m of MINE) test(`walk ${m.id}`, async ({ page, browser }) => {
     const box = (n: string) => s.locator(".xe-graph-grid").getByRole("textbox", { name: new RegExp(`^${n.replace(/[()%]/g, ".")}`) });
     log("BOXES", JSON.stringify(await s.locator(".xe-graph-grid").getByRole("textbox").evaluateAll((b) => b.slice(0, 9).map((e) => `${e.getAttribute("aria-label")}=${(e as HTMLInputElement).value}`))));
     if (m.wrong) { const b = box(m.wrong[0]).last(); const was = await b.inputValue(); await b.fill(m.wrong[1]); await b.blur(); await page.waitForTimeout(500); log("WRONG", m.wrong.join("="), "->", JSON.stringify(await s.getByRole("alert").allInnerTexts())); await s.screenshot({ path: `${O}${m.id}-2-wrong.png` }); await b.fill(was); await b.blur(); await page.waitForTimeout(400); }
-    const boxes = box(m.cell), values = await boxes.evaluateAll((e) => e.map((x) => (x as HTMLInputElement).value)), k = Math.max(0, values.findIndex((v) => /^-?\d/.test(v)));
+    const boxes = m.id === "robotics" ? s.locator(".xe-graph-grid").getByRole("textbox", { name: /, Times$/ }) : box(m.cell), values = await boxes.evaluateAll((e) => e.map((x) => (x as HTMLInputElement).value)), k = Math.max(0, values.findIndex((v) => /^-?\d/.test(v) && v !== m.to));
     const before = await look.innerText(); await boxes.nth(k).fill(m.to); await boxes.nth(k).blur(); await page.waitForTimeout(900);
     log("EDIT", m.cell, values[k], "->", m.to, "alert", JSON.stringify(await s.getByRole("alert").allInnerTexts()), "told", JSON.stringify(await told.allInnerTexts()), "changed", before !== (await look.innerText()));
     await s.getByRole("button", { name: "Add a row" }).click(); await page.waitForTimeout(500);
