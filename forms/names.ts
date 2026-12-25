@@ -236,6 +236,15 @@ const KINDS: Record<string, Record<string, Line>> = {
 };
 const NAMES: Record<string, Record<string, Line>> = {
   ...NAMES_STEPS,
+  asked: {
+    v: (g, v) => `${rest(v).split("|").filter(Boolean).join(", ") || "The one row"}, ${low(g.name("v")) || "its number"}`,
+    at: (g, v) => `${rest(v).split("|")[0] || "One dot"}, ${low(g.name("at")) || "its place"}`,
+    share: (_, v) => `${rest(v).split("|").filter(Boolean).join(", ") || "The one row"}, as a share`,
+    sum: "{0}, what the dark parts make together",
+    gap: "{0}, how far apart its two ends are",
+    pct: "{0}, change from first to last in percent",
+    times: "{0}, how many times the smaller end the larger is",
+  },
   ranges: {
     est: (g, v) => `${rest(v)}, ${low(g.name("est")).replace(/, with range$/, "")}`,
     low: "{0}, low end of the range",

@@ -1,0 +1,214 @@
+import { cloud, dates } from "../draw/asked/cloud";
+import { lines } from "../draw/asked/lines";
+import { along, darkSteps, how, marksOf, names, place, pooled, said, shapeOf, share, show, stepValues, unitOf, type One } from "../draw/asked/marks";
+import { dots, pairs, shares, wholes } from "../draw/asked/rows";
+import { date, dateShow } from "../draw/text";
+import { answers, low, number, plural, set } from "./kit";
+import type { Form, Graph, Mark, Scene, Vouched } from "./types";
+
+/**
+ * A graph drawn as Haiku asked for it (asked.ts). It never offers itself to a file: the plan names the kind, the rows and the measure, and this draws those or
+ * nothing. Its numbers are worked out from its rows each time, in draw/asked/marks.ts.
+ */
+const one = (g: Graph): string => g.name("row") || (shapeOf(g) === "lines" ? "line" : "row");
+const whole1 = (g: Graph): boolean => shapeOf(g) === "whole" && names(g).length === 1;
+/** What a mark is called: its row and its place, "Steel A, −20". */
+const calledBy = (g: Graph, m: One): string => {
+  const row = names(g)[m.row] ?? "",
+    at = shapeOf(g) === "cloud" ? "" : place(g, m.at);
+  return whole1(g) ? at || row : [row, at].filter(Boolean).join(", ");
+};
+const paint = (s: Scene, g: Graph): Mark[] => {
+  const shape = shapeOf(g);
+  if (shape === "lines") return lines(s, g);
+  if (shape === "cloud") return cloud(s, g);
+  if (shape === "dates") return dates(s, g);
+  if (shape === "pairs" || shape === "sides") return pairs(s, g);
+  if (shape === "shares") return shares(s, g);
+  return shape === "whole" && !whole1(g) ? wholes(s, g) : dots(s, g);
+};
+const draw = (s: Scene, g: Graph): void => {
+  const marks = paint(s, g);
+  answers(
+    s,
+    asked,
+    g,
+    marks,
+    marks.filter((m) => m.shade === "strong").map((m) => m.k),
+  );
+};
+/** A value's name in the way it will be read: "Company B, FY2025". */
+const keyOf = (g: Graph, m: One): string => `${names(g)[m.row] ?? ""}|${place(g, m.at)}`;
+
+export const asked: Form = {
+  id: "asked",
+  offers: () => [],
+  fromFile: () => ({ miss: "it is drawn from a plan and never from an offer" }),
+  facts(g) {
+    const all = marksOf(g),
+      shape = shapeOf(g),
+      dp = set(g, "dp", 0),
+      unit = unitOf(g),
+      real = all.filter((m) => m.v !== null),
+      out: Vouched[] = [];
+    if (shape === "dates") return [];
+    for (const m of real) {
+      const says = `${calledBy(g, m)} ${low(g.name("v"))}`;
+      if (shape === "shares") {
+        out.push({ key: `share:${keyOf(g, m)}`, value: share(g, m)!, dp: 1, unit: "%", says });
+        if (!set(g, "pct", false)) out.push({ key: `v:${keyOf(g, m)}`, value: m.v!, dp: 0, says, ...(m.of ? { of: m.of } : {}) });
+      } else out.push({ key: `v:${keyOf(g, m)}`, value: m.v!, dp: Math.max(dp, g.col("v")?.dp ?? 0), ...(unit ? { unit } : {}), says });
+      if (shape === "cloud" && m.at !== null)
+        out.push({ key: `at:${keyOf(g, m)}`, value: m.at, dp: g.col("at")?.dp ?? 0, says: `${names(g)[m.row] ?? ""} ${low(g.name("at"))}` });
+    }
+    if (shape === "whole")
+      for (const [row, name] of names(g).entries()) {
+        const is = real.filter((m) => m.row === row),
+          total = is.reduce((a, m) => a + m.v!, 0),
+          dark = is.filter((m) => darkSteps(g).includes(m.at!));
+        if (unit !== "%")
+          for (const m of is) out.push({ key: `share:${keyOf(g, m)}`, value: (100 * m.v!) / total, dp: 1, unit: "%", says: calledBy(g, m) });
+        if (dark.length > 1)
+          out.push({
+            key: `sum:${name}`,
+            value: (100 * dark.reduce((a, m) => a + m.v!, 0)) / total,
+            dp: 1,
+            unit: "%",
+            says: `${dark.map((m) => place(g, m.at)).join(" ")} together ${name}`,
+          });
+      }
+    // How far each went from its first number to its last, or from one side to the other.
+    if (shape === "lines" || shape === "pairs" || shape === "sides")
+      for (const [row, name] of names(g).entries()) {
+        const l = along(g, real, row),
+          [a, b] = [l[0]?.v, l.at(-1)?.v];
+        if (l.length < 2 || a === undefined || b === undefined || a === null || b === null) continue;
+        out.push({
+          key: `gap:${name}`,
+          value: Math.abs(b - a),
+          dp: Math.max(dp, g.col("v")?.dp ?? 0),
+          ...(unit ? { unit } : {}),
+          says: `${name} difference change`,
+        });
+        if (a > 0 && b > 0) {
+          out.push({ key: `pct:${name}`, value: (100 * Math.abs(b - a)) / a, dp: 1, unit: "%", says: `${name} change` });
+          out.push({ key: `times:${name}`, value: Math.max(a, b) / Math.min(a, b), dp: 1, says: `${name} times` });
+        }
+      }
+    return out;
+  },
+  draw,
+  tile: draw,
+  count(g, short) {
+    const shape = shapeOf(g),
+      n = one(g);
+    if (pooled(g) && short) return shape === "lines" ? `Lines are ${how(g)}s` : `Large marks are ${how(g)}s`;
+    if (pooled(g))
+      return shape === "lines"
+        ? `Lines are ${how(g)}s, faint dots the single readings`
+        : `Large marks are ${how(g)}s, faint dots the single readings`;
+    if (shape === "lines") return names(g).length > 1 ? `Each line is one ${n}` : "One dot for each step along the bottom";
+    if (shape === "pairs") return `Each line is one ${n}`;
+    if (shape === "sides") return `Each row is one ${n}`;
+    if (shape === "shares")
+      return marksOf(g).every((m) => !set(g, "pct", false) && !!m.of && m.of <= 100) ? `Each thin line is one ${n}` : "Each thin line is 1%";
+    if (shape === "whole") return whole1(g) ? "Each row is one part of the whole" : "Each thin line is 1%";
+    return `Each dot is one ${n}`;
+  },
+  speak(g) {
+    const all = marksOf(g).filter((m) => (shapeOf(g) === "dates" ? m.at !== null : m.v !== null)),
+      few =
+        all.length <= 12
+          ? all
+          : all.filter((m) => names(g).indexOf(names(g)[m.row]!) < 8 && (m.at === stepValues(g)[0] || m.at === stepValues(g).at(-1)));
+    if (shapeOf(g) === "dates") return `${all.map((m) => `${names(g)[m.row]}: ${date(m.at!, dateShow(g.col("at")?.v ?? []))}`).join(". ")}.`;
+    if (shapeOf(g) === "cloud") return `${number(all.length)} ${plural(one(g), 2)}, by ${low(g.name("at"))} and ${low(g.name("v"))}.`;
+    if (!few.length) return "";
+    return `${g.name("v")}. ${few
+      .slice(0, 16)
+      .map((m) => `${calledBy(g, m)}: ${sayAll(g, m)}`)
+      .join(". ")}.`;
+  },
+  table(g) {
+    const all = marksOf(g),
+      shape = shapeOf(g),
+      name = g.name("row") ? g.name("row").replace(/^./, (c) => c.toUpperCase()) : "Name";
+    if (shape === "cloud" || shape === "dates") {
+      const some = all.filter((m) => m.at !== null).slice(0, 60);
+      return {
+        heads: [name, g.name("at") || "Date", ...(shape === "cloud" ? [g.name("v")] : [])],
+        rows: some.map((m, i) => [names(g)[m.row] || String(i + 1), place(g, m.at), ...(shape === "cloud" ? [m.v === null ? "" : said(g, m)] : [])]),
+        ...(all.length > some.length ? { more: all.length - some.length } : {}),
+      };
+    }
+    const at =
+        shape === "dots" || shape === "shares" || !g.col("at")
+          ? [null]
+          : g.col("at")!.levels
+            ? g
+                .col("at")!
+                .levels!.map((_, k) => k)
+                .filter((k) => all.some((m) => m.at === k))
+            : stepValues(g),
+      cell = (row: number, k: number | null) => {
+        const m = all.find((q) => q.row === row && (k === null || q.at === k));
+        return m && m.v !== null ? sayAll(g, m) : "";
+      };
+    // The longer way runs down the page, so that no table is wider than a phone can hold.
+    if (at.length > names(g).length)
+      return {
+        heads: [g.name("at") || "Part", ...names(g).map((n) => n || g.name("v"))],
+        rows: at.slice(0, 60).map((k) => [place(g, k), ...names(g).map((_, r) => cell(r, k))]),
+        ...(at.length > 60 ? { more: at.length - 60 } : {}),
+      };
+    return {
+      heads: [name, ...(at[0] === null ? [g.name("v")] : at.map((k) => place(g, k)))],
+      rows: names(g)
+        .slice(0, 60)
+        .map((n, r) => [n, ...at.map((k) => cell(r, k))]),
+      ...(names(g).length > 60 ? { more: names(g).length - 60 } : {}),
+    };
+  },
+  press(g, k) {
+    const m = marksOf(g)[k];
+    if (!m) return { title: "", rows: [] };
+    const shape = shapeOf(g);
+    if (shape === "dates") return { title: names(g)[m.row] ?? "", rows: [{ text: place(g, m.at) }] };
+    if (shape === "cloud")
+      return {
+        title: names(g)[m.row] || `One ${one(g)}`,
+        rows: [{ text: `${g.name("at")}: ${place(g, m.at)}` }, { text: `${g.name("v")}: ${said(g, m)}` }],
+      };
+    const own = pooled(g) ? m.from.flatMap((i) => (g.val("v")[i] === null ? [] : [g.val("v")[i]!])) : [];
+    return {
+      title: calledBy(g, m) || g.name("v"),
+      rows: [
+        { text: sayAll(g, m) },
+        ...(own.length > 1
+          ? [
+              {
+                text: `${how(g) === "median" ? "Median" : "Average"} of ${own.length}, from ${show(g, Math.min(...own))} to ${show(g, Math.max(...own))}`,
+              },
+            ]
+          : []),
+      ],
+    };
+  },
+  own(g) {
+    const all = marksOf(g).filter((m) => m.v !== null);
+    if (shapeOf(g) === "dates" || !all.length) return "What happened, and when";
+    if (shapeOf(g) === "cloud") return `${number(all.length)} ${plural(one(g), 2)}, two numbers for each`;
+    const top = all.reduce((a, m) => (m.v! > a.v! ? m : a)),
+      n = calledBy(g, top) || "The highest";
+    return n.split(/\s+/).length < 9 ? `${n} was the highest` : `The highest was ${said(g, top)}`;
+  },
+  means: () => [],
+};
+/** A number with all there is to say of it: "46 of 52, 88%". */
+function sayAll(g: Graph, m: One): string {
+  if (shapeOf(g) === "shares") {
+    const pct = `${number(share(g, m)!, set(g, "pct", false) ? set(g, "dp", 0) : 0)}%`;
+    return m.of ? (set(g, "pct", false) ? `${pct} of ${number(m.of)}` : `${number(m.v!)} of ${number(m.of)}, ${pct}`) : pct;
+  }
+  return said(g, m);
+}

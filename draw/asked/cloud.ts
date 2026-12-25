@@ -1,0 +1,139 @@
+import { fine, fitRows, near } from "../../forms/kit";
+import type { Mark } from "../../forms/types";
+import { fitLine } from "../../num";
+import { r1 } from "../marks";
+import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
+import { decades, decadeTicks, scale, type Tick } from "../scale";
+import type { Graph, Line, Scene } from "../scene";
+import { date, dateShow } from "../text";
+import { darkRows, isLog, limitOf, marksOf, names, noted, shade } from "./marks";
+import { limitSaid, roomy, spread } from "./lines";
+
+/** Two measures for each thing, every one a dot, both scales named. The straight line is there only where the write-up fits one, and is fitted to the dots on show. */
+export function cloud(s: Scene, g: Graph): Mark[] {
+  const all = marksOf(g).filter((m) => m.v !== null && m.at !== null),
+    lim = limitOf(g),
+    X = all.map((m) => m.at!),
+    Y = all.map((m) => m.v!),
+    ends = (V: number[], extra: number[], n: number, log: boolean): { lo: number; hi: number; ticks: Tick[] } => {
+      const has = [...V, ...extra],
+        lo = Math.min(...has),
+        hi = Math.max(...has);
+      if (log && lo > 0) {
+        const [a, b] = decades(lo, hi);
+        return { lo: a, hi: b, ticks: decadeTicks(a, b) };
+      }
+      return roomy(lo > 0 && lo < hi * 0.3 ? 0 : lo, hi === lo ? lo + 1 : hi, n);
+    },
+    ey = ends(Y, lim?.on === "values" ? [lim.low, lim.high] : [], s.phone ? 4 : 5, isLog(g)),
+    ex = ends(X, lim?.on === "across" ? [lim.low, lim.high] : [], s.phone ? 4 : 7, isLog(g, true)),
+    left = leftRoom(s, ey.ticks),
+    right = s.w - 14,
+    title = g.name("v"),
+    top = nameRoom(s, title) + s.head,
+    foot = top + (s.tall ? s.tall - top - (s.words ? 40 : 8) : s.phone ? 270 : 360),
+    x = scale(ex.lo, ex.hi, left + 10, right - 8, isLog(g, true) && ex.lo > 0),
+    y = scale(ey.lo, ey.hi, foot - 6, top, isLog(g) && ey.lo > 0),
+    box = { x: left + 2, y: top - 4, w: right - left, h: foot - top + 2 },
+    list = names(g),
+    dark = darkRows(g);
+  leftAxis(s, y, ey.ticks, left, right, title, 0, { grid: true });
+  s.h = s.words ? footAxis(s, x, ex.ticks, foot, left, right, g.name("at"), {}) : (s.tall ?? foot + 8);
+  if (ey.lo < 0 && ey.hi > 0) s.line("ground", `M${r1(left)} ${r1(y(0))}H${r1(right)}`, "gx-axis");
+  if (ex.lo < 0 && ex.hi > 0) s.line("ground", `M${r1(x(0))} ${r1(top)}V${r1(foot)}`, "gx-axis");
+  if (lim) {
+    for (const v of new Set([lim.low, lim.high]))
+      s.line("guides", lim.on === "values" ? `M${r1(left)} ${r1(y(v))}H${r1(right)}` : `M${r1(x(v))} ${r1(top)}V${r1(foot)}`, "gx-guide");
+  }
+  const rad = all.length > 300 ? 1.9 : all.length > 80 ? 2.6 : s.phone ? 3.6 : 4.4,
+    pts = all.map((m) => ({ m, x: x(m.at!), y: y(m.v!) })),
+    // With every thing dark there is nobody to tell apart from.
+    tone = (row: number) => (list.length > 1 ? shade(g, row) : "strong");
+  for (const t of ["soft", "strong"] as const) {
+    const own = pts.filter((p) => tone(p.m.row) === t);
+    s.marks(
+      t === "strong" ? "finding" : "marks",
+      t,
+      own.map((p): [number, number] => [p.x, p.y]),
+      rad,
+      { halo: all.length <= 80 },
+    );
+  }
+  for (const p of pts) s.room.dot(p.x, p.y);
+  if (g.r.set?.fit) {
+    const L = fitLine(X, Y);
+    if (L) {
+      const a = Math.min(...X),
+        b = Math.max(...X),
+        d = [a, b].map((v) => [x(v), y(L.start + L.slope * v)] as const);
+      fine(s, "finding", "ink", `M${r1(d[0]![0])} ${r1(d[0]![1])}L${r1(d[1]![0])} ${r1(d[1]![1])}`, 1.7);
+      s.room.line(d[0]!, d[1]!, 2, true);
+    }
+  }
+  if (lim && s.words)
+    near(s, "guides", limitSaid(g), lim.on === "values" ? { x: right - 40, y: y(lim.high), r: 2 } : { x: x(lim.high), y: top + 10, r: 2 }, box, {
+      far: 60,
+    });
+  const each = list.length === all.length,
+    n = noted(
+      g,
+      pts.map((p) => p.m),
+    ),
+    at = n && pts.find((p) => p.m === n.m);
+  if (s.words) {
+    // Names: every one where each dot is a thing by itself and they are few, and otherwise those the finding is about.
+    const show = pts.filter((p) => each && list[p.m.row] && (dark.includes(p.m.row) || list.length <= (s.phone ? 9 : 14)));
+    for (const p of show.sort((a, b) => Number(dark.includes(b.m.row)) - Number(dark.includes(a.m.row))))
+      near(s, dark.includes(p.m.row) ? "finding" : "groups", list[p.m.row]!, { x: p.x, y: p.y, r: rad + 1 }, box, {
+        bold: dark.includes(p.m.row),
+        far: 34,
+        max: s.phone ? 110 : 160,
+      });
+    if (at) near(s, "finding", g.words(g.r.note), { x: at.x, y: at.y, r: rad + 1 }, box, { far: 100, max: s.phone ? 120 : 180 });
+  }
+  return pts.map((p) => ({ x: p.x, y: p.y, k: p.m.k, shade: tone(p.m.row) }));
+}
+
+/** Dated events, each at its own height down one line of time, the earliest at the top, with the day and what happened beside it. */
+export function dates(s: Scene, g: Graph): Mark[] {
+  const all = marksOf(g)
+      .filter((m) => m.at !== null)
+      .sort((a, b) => a.at! - b.at!),
+    list = names(g),
+    dark = darkRows(g),
+    show = dateShow(g.col("at")?.v ?? []),
+    when = all.map((m) => date(m.at!, show)),
+    axis = (s.words ? Math.max(...when.map((t) => s.m(t, s.tag, "b"))) : 0) + 22,
+    text = all.map((m) =>
+      fitRows(s, list[m.row]!, s.w - axis - 26, dark.includes(m.row) ? "b" : "r", 3).map(
+        (t): Line => ({ text: t, weight: dark.includes(m.row) ? "b" : "r", row: true }),
+      ),
+    ),
+    size = text.map((t) => s.size(t)),
+    need = size.reduce((a, q) => a + q.h + 12, 0),
+    top = 8 + s.head,
+    tall = s.tall ? s.tall - 16 : Math.max(need, all.length * (s.phone ? 40 : 38)),
+    a = all[0]!.at!,
+    b = all.at(-1)!.at!,
+    y = scale(a, b === a ? a + 1 : b, top + 10, top + tall - 10),
+    spots = all.map((m, i) => ({ m, i, y: y(m.at!), size: size[i]! }));
+  if (s.words) spread(spots, top - 4, top + tall + 6, 10);
+  s.line("ground", `M${r1(axis)} ${r1(y(a))}V${r1(y(b))}`, "gx-axis");
+  for (const q of spots) {
+    const on = dark.includes(q.m.row),
+      at = y(q.m.at!),
+      layer = on ? "finding" : "groups";
+    s.marks(layer, on ? "strong" : "soft", [[axis, at]], s.phone ? 4.6 : 5.2, { halo: true });
+    if (!s.words) continue;
+    if (Math.abs(q.y - at) > 3)
+      s.line(
+        layer,
+        `M${r1(axis + 8)} ${r1(at)}L${r1(axis + 18)} ${r1(q.y)}M${r1(axis - 8)} ${r1(at)}L${r1(axis - 14)} ${r1(q.y)}`,
+        "gx-lead gx-faded",
+      );
+    s.write(layer, [{ text: when[q.i]!, weight: on ? "b" : "r", tone: on ? "ink" : "muted" }], axis - 17, q.y - s.tag * 0.62, "end");
+    s.write(layer, text[q.i]!, axis + 22, q.y - q.size.h / 2, "start");
+  }
+  s.h = s.tall ?? top + tall + 8;
+  return spots.map((q) => ({ x: axis, y: y(q.m.at!), k: q.m.k, shade: dark.includes(q.m.row) ? "strong" : "soft" }));
+}
