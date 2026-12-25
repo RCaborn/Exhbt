@@ -221,8 +221,19 @@ function levelsOf(c: Col, rows: readonly number[], said: readonly string[]): { n
       const full = said.slice(0, -2).filter((s) => bare(s).length > bare(n).length && meant(best, s) === best.indexOf(n));
       return full.length === 1 ? squash(full[0]!) : n;
     }),
+    // "Class A lines" beside "B" and "C" are "Class B lines" and "Class C lines" too: a letter or a number by itself says nothing.
+    codes = best.every((n) => n.length < 3),
+    full = codes ? names.findIndex((n, k) => n !== best[k] && !/[(),:;]/.test(n) && n.split(" ").length < 4 && n.split(" ").includes(best[k]!)) : -1,
+    whole =
+      full < 0
+        ? names
+        : best.map((n) =>
+            names[full]!.split(" ")
+              .map((w) => (w === best[full] ? n : w))
+              .join(" "),
+          ),
     at = new Map(raw.map((r, k) => [r, k]));
-  return { names, of: (i) => at.get(squash(c.raw[i] ?? "")) ?? -1, inOrder };
+  return { names: whole, of: (i) => at.get(squash(c.raw[i] ?? "")) ?? -1, inOrder };
 }
 type Places = { of: (i: number) => number | null; dp: number; date?: boolean; steps?: string[] };
 const stepsIn = (c: Col, rows: readonly number[], said: readonly string[]): Places | Cant => {

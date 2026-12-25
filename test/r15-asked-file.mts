@@ -101,4 +101,35 @@ is(
     file: { table: "queue.csv", y: "queue_min", x: "served", how: "each" },
   }).g?.recipe.set?.fit,
 );
+
+/* A note about one reading stands at that reading, where one stands alone. */
+const odd = rows.map((r, i) => (i === 21 ? [r[0]!, r[1]!, 40, r[3]!, r[4]!, r[5]!] : r)),
+  m2 = await withFile("queue.csv", odd, "# Queues\n\nOne reading of 40 was very high."),
+  high = (text: string) =>
+    ask(m2, {
+      kind: "dots",
+      title: "One site had a much longer wait",
+      measure: "Waiting time, minutes",
+      oneIs: "site",
+      file: { table: "queue.csv", y: "queue_min", x: "site", how: "average" },
+      note: { text, on: String(odd[21]![1]) },
+    }).g?.recipe.set?.noteReading;
+is("a note about one very high reading is on that reading", high("Very high reading, maybe a slip") !== undefined);
+is("a note about a missing reading is not on another one", high("One reading missing") === undefined);
+
+/* Codes in a file take the words the plan has for one of them. */
+const c = await withFile(
+    "stock.csv",
+    [["kind", "picks"], ...Array.from({ length: 45 }, (_, i) => ["ABC"[i % 3]!, 5 + (i % 7)])],
+    "# Stock\n\nClass A lines are picked most.",
+  ),
+  classes = ask(c, {
+    kind: "dots",
+    title: "Class A lines are picked most",
+    measure: "Picks",
+    oneIs: "class",
+    strong: ["Class A lines"],
+    file: { table: "stock.csv", y: "picks", x: "kind", how: "sum" },
+  });
+is("codes are named alike", /Class B lines/.test(classes.words) && /Class C lines/.test(classes.words), classes.cant || classes.words.slice(0, 200));
 end();

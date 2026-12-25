@@ -84,7 +84,10 @@ export function lines(s: Scene, g: Graph): Mark[] {
         ];
       return [{ r, m, text, size: s.size(text) }];
     }),
-    margin = s.words ? Math.max(0, ...tags.map((t) => t.size.w)) + 14 : 6,
+    ends = tags.map((t) => t.m.v!),
+    // Three lines or more that all end at one height can't be told apart there: each has its name where it stands highest.
+    level = tags.length > 2 && Math.max(...ends) - Math.min(...ends) < (side.hi - side.lo) * 0.01,
+    margin = s.words && !level ? Math.max(0, ...tags.map((t) => t.size.w)) + 14 : 6,
     right = s.w - margin;
 
   const title = g.name("v"),
@@ -154,7 +157,7 @@ export function lines(s: Scene, g: Graph): Mark[] {
   /* Each name stands at the height its line ends, moved only as far as the next name needs. */
   const spots = tags.map((t) => ({ ...t, y: y(t.m.v!) })).sort((a, b) => a.y - b.y);
   spread(spots, top - 6, foot + 8);
-  if (s.words)
+  if (s.words && !level)
     for (const t of spots) {
       const end: [number, number] = [x(t.m.at!), y(t.m.v!)],
         layer = dark.includes(t.r) ? "finding" : "groups";
@@ -165,16 +168,24 @@ export function lines(s: Scene, g: Graph): Mark[] {
 
   /* What the line starts at, for the dark ones, where there is a clear place for it. */
   const box = { x: left + 2, y: top - 4, w: right - left - 4, h: foot - top + 2 };
+  if (level)
+    for (const t of tags) {
+      const p = pts.filter((q) => q.m.row === t.r).sort((a, b) => a.y - b.y)[0]!,
+        b = dark.includes(t.r),
+        put = (text: string, max: number) => near(s, b ? "finding" : "groups", text, { ...p, r: 4 }, box, { bold: b, far: 90, max, prefer: [0, -1] });
+      // Where there is no room for both, the number goes and the name stays.
+      if (s.words && !put(`${list[t.r]}, ${said(g, p.m)}`, 110) && !put(list[t.r]!, 70)) s.asides.push(`${list[t.r]}: ${said(g, p.m)} at most.`);
+    }
   /* And the places along the bottom that the finding is about: October's peak and December's low. */
   const told = (g.r.set?.darkAt as string[] | undefined) ?? [],
     // A title about a peak has its number at the top of each dark line.
     tops = /\bpeak(?:s|ed|ing)?\b/i.test(titleOf(g)) ? dark.map((k) => pts.filter((p) => p.m.row === k).sort((a, b) => a.y - b.y)[0]) : [];
-  for (const p of pts)
+  for (const p of level ? [] : pts)
     if (dark.includes(p.m.row) && (told.includes(place(g, p.m.at)) || tops.includes(p)) && last[p.m.row]?.at !== p.m.at) {
       const by = pts.filter((q) => q.m.row === p.m.row && Math.abs(q.x - p.x) > 0.1).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
       near(s, "finding", said(g, p.m), { ...p, r: 4 }, box, { bold: true, far: 14, prefer: [0, by && by.y < p.y ? 1 : -1] });
     }
-  for (const k of told.length || tops.length || !CHANGED.test(titleOf(g)) ? [] : dark.length ? dark : list.length === 1 ? [0] : []) {
+  for (const k of level || told.length || tops.length || !CHANGED.test(titleOf(g)) ? [] : dark.length ? dark : list.length === 1 ? [0] : []) {
     const own = pts.filter((p) => p.m.row === k);
     if (own.length < 2) continue;
     const up = own[1]!.y < own[0]!.y;

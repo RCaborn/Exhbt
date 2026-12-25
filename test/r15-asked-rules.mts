@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { ASKED_RULES, askedPaper, AskedSchema } from "../asked";
+import { ASKED_RULES, AskedSchema } from "../asked";
+import { askedPaper } from "../asked-paper";
 import { ASKED_KINDS } from "../asked-plan";
 import { withFile } from "./r15-asked-kit";
 import { end, is } from "./ok";

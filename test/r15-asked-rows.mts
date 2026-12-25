@@ -222,4 +222,49 @@ const cloud = (x: object) =>
   });
 is("a cloud's two numbers are its two scales", cloud({}).v.join() === "0.6,0.35,0.1,0.12", cloud({}).cant || cloud({}).v.join());
 is("no straight line where the write-up fits none", !cloud({}).g?.recipe.set?.fit);
+
+/* One scale holds one unit, and names stand where lines are apart. */
+const u = await wrote(
+  "# Ride\n\n| What | First | Last |\n|---|---|---|\n| Heart rate, bpm | 144 | 161 |\n| Power, W | 200 | 184 |\n\n| m | Kelp | Wrack | Barnacle |\n|---|---|---|---|\n| 0 | 60 | 5 | 0 |\n| 3 | 20 | 50 | 10 |\n| 6 | 5 | 10 | 65 |\n| 9 | 0 | 0 | 0 |",
+);
+is(
+  "two units don't share a scale",
+  /different units \(bpm and W\)/.test(
+    ask(u, {
+      kind: "pairs",
+      across: ["First", "Last"],
+      rows: [
+        ["Heart rate, bpm", "144", "161"],
+        ["Power, W", "200", "184"],
+      ],
+    }).cant,
+  ),
+);
+const shore = ask(u, {
+  kind: "lines",
+  title: "Each lives at its own height",
+  measure: "Cover, %",
+  across: ["0", "3", "6", "9"],
+  acrossName: "Distance, m",
+  rows: [
+    ["Kelp", "60", "20", "5", "0"],
+    ["Wrack", "5", "50", "10", "0"],
+    ["Barnacle", "0", "10", "65", "0"],
+  ],
+  oneIs: "kind",
+});
+is(
+  "lines that all end at one height are named at their highest",
+  ["Kelp, 60%", "Wrack, 50%", "Barnacle, 65%"].every((t) => shore.words.includes(t)),
+  shore.cant || shore.words.slice(0, 300),
+);
+is(
+  "a full stop after a number leaves the title",
+  ask(u, {
+    kind: "pairs",
+    title: "Heart rate rose from 144 to 161.",
+    across: ["First", "Last"],
+    rows: [["Heart rate, bpm", "144", "161"]],
+  }).g?.recipe.title.endsWith("}") ?? false,
+);
 end();

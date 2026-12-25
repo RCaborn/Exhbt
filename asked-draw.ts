@@ -5,6 +5,7 @@ import { fromRows } from "./asked-rows";
 import type { Checked } from "./draw";
 import { marksOf, share, type Shape } from "./draw/asked/marks";
 import { stepsOf } from "./draw/order";
+import { median } from "./draw/scale";
 import { number } from "./draw/text";
 import { akin, asked as form } from "./forms/asked";
 import { read } from "./forms";
@@ -13,18 +14,11 @@ import type { Vouched } from "./forms/types";
 import { PLOT_LIMITS } from "./limits";
 import { afterNumber, measured } from "./measure";
 import { esc, fitLine, isUnit, parseDay, squash } from "./num";
-import { type Paper, paperOf } from "./paper";
+import type { Paper } from "./paper";
 import type { Material } from "./read-all";
 import type { Settled } from "./card";
 import { type PlotData, type Recipe, RecipeSchema } from "./recipe";
 import { cellNumbers, type Written, written } from "./written";
-
-/** What Haiku is sent to plan a graph from: the write-up, the small tables and a card for each long file. No pictures to choose from and no numbers code worked out. */
-export function askedPaper(m: Material | Settled): string {
-  return paperOf(m)
-    .user.replace(/\n*<pictures>[\s\S]*?<\/pictures>/, "")
-    .replace(/\nFacts, worked out by code[\s\S]*?(?=\n<\/long_files>)/, "");
-}
 
 /** The graph a plan asks for, or one plain line on why it can't be drawn. `differs` lists the numbers of the finding that the picture's own don't bear out. */
 export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g: Checked; differs: string[] } | Cant {
@@ -32,7 +26,7 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
   const p = {
     ...p0,
     across: p0.across.map((a) => a.replace(/\s*\((?:%|[^\d\s()]{1,3})\)$/, "")),
-    title: squash(p0.title).replace(/(?<![.\d])\.$/, ""),
+    title: squash(p0.title).replace(/(?<!\.)\.$/, ""),
   };
   if (p.kind === "none") return { cant: "The plan says that no number proves the finding." };
   const text = ("wrote" in m ? m.wrote : undefined) ?? m.text,
@@ -43,6 +37,11 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
   if (n.at?.steps) n.at.steps = n.at.steps.map(capital);
   const few = tooFew(p.kind, n);
   if (few) return { cant: few };
+  // "Heart rate, bpm" and "Power, W" can't stand on one scale.
+  const units = (l: readonly string[]) => (l.length > 1 && l.every((q) => measured(q).unit) ? [...new Set(l.map((q) => measured(q).unit!))] : []),
+    mixed = p.kind === "cloud" || p.kind === "dates" ? [] : [units(n.names), units(n.at?.steps ?? [])].find((u) => u.length > 1);
+  if (mixed?.length)
+    return { cant: `The numbers are in different units (${listed(mixed)}), and one scale can't hold them. Draw the one that proves the finding.` };
   const less = p.kind === "whole" ? n.v.findIndex((v) => v !== null && v < 0) : -1;
   if (less >= 0) return { cant: `A part of a whole can't be less than nought, and ${n.at?.steps?.[n.at.v[less]!] ?? "one"} is. Ask for "dots".` };
   const lim = limitIn(p, n, text, paper);
@@ -72,7 +71,9 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
           ? []
           : p.kind === "pairs" && darkAt.length === sides.length
             ? [sides.length - 1]
-            : first(sides, darkAt, p.title);
+            : p.kind === "sides" && !darkAt.length
+              ? titled(sides, p.title)
+              : first(sides, darkAt, p.title);
   const set: NonNullable<Recipe["set"]> = {
     shape: p.kind as Shape,
     dp,
@@ -261,6 +262,13 @@ function first(names: readonly string[], strong: readonly number[], title: strin
   return [strong.reduce((a, k) => (at[k]! < at[a]! ? k : a))];
 }
 
+/** The one side that the title speaks of, by its own words: "clay" of clay and sand. */
+function titled(sides: readonly string[], title: string): number[] {
+  const T = ` ${bare(title)} `,
+    said = sides.flatMap((q, k) => (T.includes(` ${bare(measured(q).name).replace(/ %$/, "")} `) ? [k] : []));
+  return said.length === 1 ? said : [];
+}
+
 /** How many decimals the picture prints: as many as the write-up gives these very numbers, and otherwise no more than about three figures. */
 function figuresOf(n: Numbers, text: string, unit?: string): number {
   const V = middles(n),
@@ -345,6 +353,15 @@ function limitIn(p: AskedPlan, n: Numbers, text: string, paper: Paper): { low: n
   return { low: Math.min(a, b), high: Math.max(a, b), on: across ? "across" : "values" };
 }
 
+/** The one reading that "very low reading, maybe a sensor fault" is about: the one that stands twice as far from the middle as any other. */
+function alone(text: string, mine: readonly number[], v: Numbers["v"]): number | undefined {
+  if (mine.length < 3 || !/\breading\b/i.test(text) || /\b(?:missing|lost|left out|blank|no)\b/i.test(text)) return undefined;
+  const mid = median(mine.map((i) => v[i]!)),
+    far = (i: number) => Math.abs(v[i]! - mid),
+    [a, b] = [...mine].sort((p, q) => far(q) - far(p));
+  return far(a!) > 2 * far(b!) ? a : undefined;
+}
+
 /** Which mark the note is on: its row, its place along the bottom, and, where the note is about one reading behind an average, that reading. With no such mark there is no note. */
 function noteAt(p: AskedPlan, n: Numbers): NonNullable<Recipe["set"]> {
   const { text, on, at } = p.note;
@@ -374,7 +391,7 @@ function noteAt(p: AskedPlan, n: Numbers): NonNullable<Recipe["set"]> {
   const mine = n.v.flatMap((v, i) => (v !== null && n.row[i] === row && (place === undefined || !n.at || n.at.v[i] === place) ? [i] : [])),
     // "97 J kept in the mean", or "600": a number of the note's own that is one of the readings behind this mark.
     told = [...written(text).map((w) => w.v), ...(said === undefined || said === place ? [] : [said])],
-    reading = n.how ? mine.find((i) => told.some((v) => Math.abs(v - n.v[i]!) < 1e-9)) : undefined,
+    reading = n.how ? (mine.find((i) => told.some((v) => Math.abs(v - n.v[i]!) < 1e-9)) ?? alone(text, mine, n.v)) : undefined,
     mark = reading ?? (place === undefined && said !== undefined ? mine.find((i) => Math.abs(n.v[i]! - said) < 1e-9) : undefined);
   // A line and a cloud have many marks for one name, and the note is about one of them.
   if (reading === undefined && mark === undefined && place === undefined && mine.length > 1 && ["lines", "cloud"].includes(p.kind)) return {};
