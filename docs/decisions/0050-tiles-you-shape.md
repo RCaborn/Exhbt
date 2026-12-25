@@ -31,13 +31,15 @@ What was found heads a tile: the result the person typed, else what their story 
 
 A project with no graph from the engine shows today's chart. On a Full tile that chart is drawn larger, by how many rows it has. With one row or two it is no taller than the heading, so the steps run under both.
 
+On a Medium tile today's chart is its shape too (`components/charts/themed/SmallChart.tsx`, 25 December 2026). It keeps the names of its series, the two ends of a line, and the name and value of every row where there are three or fewer, or else of the row its finding names. The whole chart stood there before. It had 200 pixels beside the tile's words, so its values stood against the wrong points, and the tile grew to twice the height of its row and left a gap under its neighbour. A table and a set of numbers have no shape, so they are shown whole. A line graph keeps to 190 pixels however tall its tile is, because a stretched one makes a small fall look steep. In Gallery today's chart hangs on a white mount, as every other graph does there: on the red wall its lighter lines could hardly be seen.
+
 Words alone are set no larger than the person's name above them. On 25 Dec eight of nine made-up students named the empty strip under a Full tile, and one called a finding set across the whole card "a boast".
 
 ## The top of the page
 
 Over a wall, the page's first tile is what a visitor came for. So the count of projects and the button to the work are gone, and "Get in touch" is the page's one button. On a laptop a short bio stands beside the name in the five themes that leave that side free (`SIDE` in `components/portfolio/tiles/wall-css.ts`). In Exhbt the first tile starts 292 px down the page. It was 527.
 
-The line under the name starts with what they study, from the first line under About me: "Computer science, finishing 2029" (`lib/study-said.ts`). A year gone by is printed as typed. When that line is all About me holds, a visitor gets neither the section nor its link. In the editor the section stays, because that is where the line is typed. All eight new themes do this, hung or not, and so does a page for a job.
+The line under the name starts with what they study, from the line under About me with the latest year: "Computer science, finishing 2029" (`lib/study-said.ts`). A year gone by is printed as typed, and so is this one from July. When that line is all About me holds, a visitor gets neither the section nor its link. In the editor the section stays, because that is where the line is typed. All eight new themes do this, hung or not, and so does a page for a job.
 
 ## Where it is kept
 

@@ -201,7 +201,7 @@ export function Hero({ person, theme, edit, projects, sections, tiles, work, hun
           {edit?.tools("intro")}
         </div>
       )}
-      <Status person={person} study={studyOf(tiles, sections, new Date().getFullYear())} count={hung ? 0 : projects.length} edit={edit} />
+      <Status person={person} study={studyOf(tiles, sections, new Date())} count={hung ? 0 : projects.length} edit={edit} />
       {work && (
         <a className="nh-btn" href={work} inert={edit ? true : undefined}>
           See the work

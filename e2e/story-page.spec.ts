@@ -294,6 +294,23 @@ test("the new looks say what was confirmed and link to what we check, and an ear
     const guide = look === "classic" ? ticks.last().getByRole("link") : page.locator("[data-checks-guide]").getByRole("link", { name: "What Exhbt checks", exact: true });
     await expect(guide).toHaveAttribute("href", /how-to-read-an-exhbt#checks$/);
   }
+  // An essay or a costume may hold no number, and then it is the work that was confirmed.
+  const quiet: ExhbtDoc = {
+    ...(await all).card!,
+    title: "What does a uniform say?",
+    context: "",
+    whereWhen: "",
+    summary: undefined,
+    headline: undefined,
+    gap: [{ t: "Nobody had asked the people who wear it." }],
+    flow: ["Asked the porters", "Read their letters", "The badge matters most"].map((step) => ({ step })),
+    sections: [{ id: "f", kind: "findings", items: [[{ t: "Older porters remember the caps." }]] }],
+    skills: ["Interviewing"],
+    evidence: undefined,
+  };
+  await seed(request, "exhbt2", { quiet });
+  await page.goto(at("exhbt2", "quiet"));
+  await expect(ticks).toHaveText([/^Confirmed by Alex, \d{1,2} \w{3} \d{4}$/]);
   await page.context().close();
 });
 

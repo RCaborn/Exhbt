@@ -7,6 +7,7 @@ import { emphasisRuns, unmarked } from "@/lib/exhbt/emphasis";
 import { pullquoteFrom, referencesFrom, roleFrom, saidIn, sourcesFrom } from "@/lib/exhbt/references";
 import { sentenceSaid, turnSaid } from "@/lib/exhbt/said";
 import { draftTurn } from "@/lib/exhbt/story";
+import { stem } from "@/lib/jobs/phrase";
 import { fitted } from "./draft-fit";
 import { DRAFT_TARGETS, draftTargets } from "./draft-targets";
 
@@ -408,21 +409,25 @@ const inTime = (labels: readonly string[]): boolean => {
  */
 const COUNTED = "one two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty half third quarter".split(" ");
 /** A finding with one of these that the last step hasn't got says something of its own: that it could be chance, or what didn't happen. */
-const REMARK = /^(?:not|no|never|none|nobody|nothing|only|still|but|however|although|though|chance|luck|likely|unlikely|may|might|could|\p{L}*signific\p{L}*|\p{L}+n.t)$/u;
+const REMARK =
+  /^(?:not|no|never|none|nobody|nothing|only|still|but|however|although|though|if|also|before|already|chance|luck|likely|unlikely|may|might|could|about|around|roughly|nearly|almost|self|estimat\p{L}*|approx\p{L}*|report\p{L}*|\p{L}*signific\p{L}*|\p{L}+n.t)$/u;
+/** Words that hold a sentence together and say nothing. */
+const SMALL = new Set("were been have having with from that this than then they them their there these those which when what into over each both very".split(" "));
 
 /**
  * A finding that only says a story's last step again, or a part of it, just under it: it has no figure but the step's own and
- * those that are part of a name, and hardly a word is new.
+ * those that are part of a name, and at most one word is new. Three were let through at first, and "The fall from 41 to 23
+ * was self-reported" went, which is the limit a reader needs.
  */
 function saysAgain(finding: string, last: string, names: string): boolean {
   const parts = (s: string) => s.toLowerCase().match(/\d+(?:[.,]\d+)*|\p{L}+(?:['’]\p{L}+)?/gu) ?? [];
   const figure = (w: string) => /^\d/.test(w) || COUNTED.includes(w);
-  const told = new Set(parts(last));
-  const known = new Set([...told, ...parts(names)]);
+  const told = new Set(parts(last).map(stem));
+  const known = new Set([...told, ...parts(names).map(stem)]);
   const here = parts(finding);
   const figures = here.filter(figure);
-  if (!figures.some((n) => told.has(n)) || !figures.every((n) => known.has(n)) || here.some((w) => REMARK.test(w) && !told.has(w))) return false;
-  return new Set(here.filter((w) => w.length > 3 && !figure(w) && !known.has(w))).size <= 3;
+  if (!figures.some((n) => told.has(stem(n))) || !figures.every((n) => known.has(stem(n))) || here.some((w) => REMARK.test(w) && !told.has(stem(w)))) return false;
+  return new Set(here.filter((w) => w.length > 3 && !SMALL.has(w) && !figure(w) && !known.has(stem(w))).map(stem)).size <= 1;
 }
 
 export function toDoc(answer: Draft, source: string): ExhbtDoc {

@@ -71,6 +71,10 @@ test("a detail that only says words of its own step again is left out, and one t
   expect(first("Refitted the costume over three fittings", "three fittings")).toEqual({ lead: "Refitted the costume over three fittings", beside: "", more: [] });
   expect(first("Refitted the costume over three fittings", "Three fittings, in June").beside).toBe("Three fittings, in June");
   expect(first("Timed 22 walks", "22 walks, one a day").beside).toBe("22 walks, one a day");
+  // The same words, letter for letter, and nothing that only looks like them once its signs are gone.
+  for (const [step, detail] of [["Ported the parser from C", "C++"], ["Tuned it from 5 to 3", "3 to 5"], ["Change of 5 \u00b0C", "\u22125 \u00b0C"], ["Tried 12 shapes", "2 shapes"], ["Sampled at 3.5 Hz", "3"], ["Measured the wind", "win"]] as const)
+    expect(first(step, detail).beside, `${step} / ${detail}`).toBe(detail);
+  for (const [step, detail] of [["Kept it at 5 \u00b0C, day and night", "5 \u00b0C"], ["Three fittings, then a dress rehearsal", "three fittings."], ["Wrote it in Python (NumPy)", "NumPy"]] as const) expect(first(step, detail).beside, `${step} / ${detail}`).toBe("");
   expect(storyOf([{ step: "a" }, { step: "Two in three came back", detail: "two in three" }]).finding).toEqual({ at: 1, lead: "Two in three came back", more: [] });
 });
 
@@ -158,6 +162,14 @@ test("a page filled with marks, letters or spaces is read at once, and one endle
     const refused = validateForPublish(doc).map((i) => i.path);
     expect(refused, name).toEqual(expect.arrayContaining(["gap", "result", "line", "flow.0.step", "flow.0.detail", "flow.0.said", "sections.0.text"]));
   }
+});
+
+test("a tile is headed by what was found only once the last box says it, and knows each step by its detail too", () => {
+  const work = (...flow: FlowStep[]) => tileOf({ title: "Bees", figure: { kind: "none" } } as never, { ...emptyDoc(), title: "Bees", story: true as const, flow }).work;
+  const steps = [{ step: "Drilled the hotels", detail: "22 Sundays" }, { step: "Counted over three weeks", detail: "three weeks" }];
+  expect(work(...steps, { step: "8 mm was the favourite" })).toMatchObject({ found: "8 mm was the favourite", steps: ["Drilled the hotels", "Counted over three weeks"], details: ["22 Sundays", "three weeks"] });
+  // While that box is empty the last step isn't the result.
+  expect(work(...steps, { step: " " }).found).toBe("");
 });
 
 test("no word of any sample project is lost: each is shown, or is the sentence behind its step, or is on the axis it was given", () => {

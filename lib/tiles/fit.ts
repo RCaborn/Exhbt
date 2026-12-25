@@ -29,11 +29,14 @@ export type TileWork = {
   title: string;
   /** Ten words at most, typed by the person. The title stands there where they typed none. */
   line: string;
-  /** Its steps, as the project shows them. */
+  /** Its steps, as the project shows them, and what stands beside each, or "". */
   steps: readonly string[];
+  details?: readonly string[];
   quote?: { words: string; who: string } | null;
   /** How many rows today's simple chart has, while the engine has not drawn the graph. */
   bars?: number;
+  /** It has a shape, which is what a Medium tile shows of it (components/charts/themed/SmallChart.tsx), in the room of any other graph's. */
+  shape?: boolean;
 };
 /** The advert's phrase on a tile, and the student's own step that shows it (lib/jobs/phrase.ts). */
 export type TilePair = { asks: string; by?: string | null };
@@ -299,8 +302,8 @@ export type TileParts = {
   lead: string;
   /** The steps it prints, or none. */
   how: readonly string[];
-  /** The step that answers the advert is marked among them. */
-  own: boolean;
+  /** The step among them that answers the advert, which is marked, or "". */
+  own: string;
   /** The step printed under the phrase, or "". */
   by: string;
   num: boolean;
@@ -323,7 +326,8 @@ export function partsOf(work: TileWork, z: TileSize, see: TileShows, pair?: Tile
   const short = z === 4 && see === "graph" && work.bars !== undefined && work.bars <= SHORT;
   const across = z > 2 && (!drawn || short) && work.steps.length > 0;
   const steps = across || (z === 4 && work.steps.length > 0);
-  const own = answers !== "" && work.steps.includes(answers);
+  // A match stored before 25 Dec 2026 may quote the step's detail, which led the step then: "22 Sundays" is the step "Checked every hole".
+  const own = answers && (work.steps.includes(answers) ? answers : (work.steps[work.details?.indexOf(answers) ?? -1] ?? ""));
   const num = work.number !== "" && see !== "words" && see !== "quote";
   const head = work.result || (z > 1 && see !== "quote" && !pair && work.found) || work.title;
   const about = work.line || (num || head !== work.title ? work.title : "");
@@ -334,8 +338,8 @@ export function partsOf(work: TileWork, z: TileSize, see: TileShows, pair?: Tile
     across,
     steps,
     lead: pair && z > 2 && count(LEAD) + count(pair.asks) + count(by) <= PAIR_WORDS ? LEAD : "",
-    how: steps ? stepsOf(work.steps, by || (own ? answers : null)) : [],
-    own: steps && own,
+    how: steps ? stepsOf(work.steps, own || by) : [],
+    own: steps ? own : "",
     by,
     num,
     head,
@@ -443,7 +447,7 @@ function onLaptop(work: TileWork, { size: z, wide: t, shows: see, pair }: Settin
     const size = z === 4 ? 19 : 16.5;
     used += 44 + Math.max(...P.how.map((x) => rows(x, size, (inW - 54) / 4))) * size * 1.3;
   } else if (P.steps) used += 98 + P.how.reduce((n, x) => n + rows(x, 18.5, col - 27) * 18.5 * 1.3, 0);
-  const simple = P.drawn && see === "graph" ? (work.bars ?? 0) : 0;
+  const simple = P.drawn && see === "graph" && !(z === 2 && work.shape) ? (work.bars ?? 0) : 0;
   if (P.drawn && !side) used += simple ? 40 + 52 * simple : lay === "stack" ? 235 : 150;
   const left = inH - used - (alone ? 10 : 0);
 

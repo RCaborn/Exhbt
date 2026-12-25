@@ -102,7 +102,9 @@ test.describe("review and publish", () => {
     await openPublish(page);
     await s.getByLabel("This is my work, and the numbers are true").check();
     await page.keyboard.press("Escape");
-    await expect(page.getByText(/^\S+ confirmed every number$/)).toBeVisible();
+    // A page that holds no number yet is confirmed as the work it is, and never as "every number".
+    await expect(page.getByText(/^Confirmed by \S+$/)).toBeVisible();
+    await expect(page.getByText(/confirmed every number/)).toHaveCount(0);
   });
 
   test("one flagged number: it is listed, That's right, the tick, Publish gives It's live on your portfolio.", async ({ page }) => {

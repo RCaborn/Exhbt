@@ -42,8 +42,28 @@ function halves(s: FlowStep): { lead: string; other: string } {
   const detail = (s.detail ?? "").trim();
   if (!name) return { lead: detail, other: "" };
   // "Refitted the costume over three fittings", and beside it "three fittings": the step has said it.
-  const said = new Set(wordsOf(name));
-  return { lead: name, other: wordsOf(detail).every((w) => said.has(w)) ? "" : detail };
+  return { lead: name, other: holds(name, detail) ? "" : detail };
+}
+
+/** What makes the words beside it part of something longer: a letter, a figure, a decimal point or a sign. Asked of two characters, so an endless line costs nothing. */
+const JOINED_BEFORE = /(?:[\p{L}\p{N}]|\p{N}[.,]|[^\p{L}\p{N}\s"'‘“([,;:])$/u;
+const JOINED_AFTER = /^(?:[\p{L}\p{N}]|[.,]\p{N}|[^\p{L}\p{N}\s"'’”)\].,;:!?])/u;
+/** Small letters, single spaces and no stop at the end, counted back from the end: a pattern that looks for the last stop reads a line of stops once for each of them. */
+function evened(s: string): string {
+  const t = s.toLowerCase().replace(/\s+/g, " ").trim();
+  let n = t.length;
+  while (n > 0 && ".,;:".includes(t[n - 1]!)) n--;
+  return t.slice(0, n).trimEnd();
+}
+/** Whether a line has these words in it, letter for letter, with nothing joined on at either end: "C" isn't "C++", nor "from 5 to 3" the same as "3 to 5", nor "5 °C" the same as "−5 °C". */
+function holds(line: string, words: string): boolean {
+  const all = evened(line), want = evened(words);
+  if (!want) return true;
+  for (let i = all.indexOf(want); i >= 0; i = all.indexOf(want, i + want.length)) {
+    const end = i + want.length;
+    if (!JOINED_BEFORE.test(all.slice(Math.max(0, i - 2), i)) && !JOINED_AFTER.test(all.slice(end, end + 2))) return true;
+  }
+  return false;
 }
 
 /**
