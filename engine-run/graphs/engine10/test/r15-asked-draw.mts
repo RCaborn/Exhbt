@@ -1,6 +1,7 @@
 import { formOf } from "../forms/all";
 import { read } from "../forms/all";
 import { layout } from "../draw";
+import { figure } from "../draw/figure";
 import { ask, withFile, wrote } from "./r15-asked-kit";
 import { keeps } from "./forms-kit";
 import { end, is } from "./ok";
@@ -159,5 +160,16 @@ if (avg.g) {
     svg.lastIndexOf("gx-s-strong"),
   );
   keeps("averages", avg.g, { spare: ["edit"] /* the title gives no number */ });
+}
+
+/* A page over its words may be cut elsewhere, but its measure keeps its thousands, and nothing is told twice behind the press. */
+for (const [k, o] of Object.entries(G)) {
+  if (!o.g) continue;
+  const full = { ...o.g, recipe: { ...o.g.recipe, names: { ...o.g.recipe.names, v: "Average monthly footfall, thousands of visits" } } };
+  full.recipe.set = { ...full.recipe.set, measure: full.recipe.names.v! };
+  if (k === "lines")
+    is("the measure is whole however many words are cut", /thousands of|of visits/.test(layout(full, 720, { id: "t", thrift: 3 }).svg));
+  const told = [...figure(o.g, [720, 340], { id: "p" }).html.matchAll(/<li>(.*?)<\/li>/g)].map((q) => q[1]);
+  is(`${k}: nothing is told twice`, new Set(told).size === told.length, told);
 }
 end();

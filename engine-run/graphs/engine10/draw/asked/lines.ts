@@ -191,7 +191,11 @@ export function lines(s: Scene, g: Graph): Mark[] {
     const up = own[1]!.y < own[0]!.y;
     near(s, "finding", said(g, own[0]!.m), { ...own[0]!, r: 4 }, box, { bold: true, far: 14, prefer: [0, up ? 1 : -1] });
   }
-  if (lim) limitName(s, g, { x, y, left, right, top, foot });
+  if (lim) {
+    limitName(s, g, { x, y, left, right, top, foot });
+    // Two limits have a band between them, and their name under the picture says so.
+    if (lim.low !== lim.high) s.below.forEach((t, k) => (s.below[k] = t.replace(/\(the line across\)$/, "(the band with slanting lines)")));
+  }
   const n = noted(g, all);
   if (n && s.words) {
     const at = n.reading !== undefined ? { x: x(X[n.reading]!), y: y(g.val("v")[n.reading]!) } : { x: x(n.m.at!), y: y(n.m.v!) };
