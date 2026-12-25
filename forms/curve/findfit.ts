@@ -33,20 +33,21 @@ export function readsOf(f: Family, c: Curve): Read[] {
 /** The numbers that are the fit's own. The rest (R squared) say how well it went and could stand beside many. */
 export const MAIN = new Set(["per", "half", "k", "tau", "n", "ea", "at", "top", "km", "mid", "tau", "cut", "design", "r"]);
 
-const DONE = new WeakMap<object, Found[]>(), MOST = 1500;
+/** How much work a search may take, counted in readings gone through and never in seconds, so that a busy machine finds what an idle one does. */
+const DONE = new WeakMap<object, Found[]>(), MOST = 60_000, WORK: Partial<Record<Family, number>> = { sat: 60, sig: 200, rise: 60, exp: 25, power: 25 };
 export function fittedIn(m: Material): Found[] {
-  const key = m.sentences; if (DONE.has(key)) return DONE.get(key)!; const text = m.wrote ?? m.text, fams = spokenOf(text), out: Found[] = []; DONE.set(key, out); if (!fams.length) return out; const says = saysOf(m), stop = Date.now() + MOST;
+  const key = m.sentences; if (DONE.has(key)) return DONE.get(key)!; const text = m.wrote ?? m.text, fams = spokenOf(text), out: Found[] = []; DONE.set(key, out); if (!fams.length) return out; const says = saysOf(m); let work = 0;
   for (const t of m.tables) {
-    if (t.made || t.n < 4 || t.n > 6000 || Date.now() > stop) continue; const Y0 = yards(t, m), items = new Set(Y0.filter((y) => y.ends).flatMap((y) => y.of)), Y = Y0.filter((y) => y.of.length > 1 || !items.has(y.of[0]!)), few = t.cols.length <= 6, told1 = (c: Col) => few || mentioned(c, m), xs = t.cols.filter((c) => !c.made && !!c.num && c.type !== "date" && !items.has(c) && told1(c) && new Set([...c.num].filter((v) => !Number.isNaN(v))).size >= 4), gone = leftOut(t, m, says), all = Array.from({ length: t.n }, (_, i) => i), by = t.cols.filter((c) => !c.made && !items.has(c) && told1(c) && !!c.levels && c.levels.length >= 2 && c.levels.length <= 6 && c.type === "group"); let tries = 0; const got: Found[] = [];
+    if (t.made || t.n < 4 || t.n > 6000 || work > MOST) continue; const Y0 = yards(t, m), items = new Set(Y0.filter((y) => y.ends).flatMap((y) => y.of)), Y = Y0.filter((y) => y.of.length > 1 || !items.has(y.of[0]!)), few = t.cols.length <= 6, told1 = (c: Col) => few || mentioned(c, m), xs = t.cols.filter((c) => !c.made && !!c.num && c.type !== "date" && !items.has(c) && told1(c) && new Set([...c.num].filter((v) => !Number.isNaN(v))).size >= 4), gone = leftOut(t, m, says), all = Array.from({ length: t.n }, (_, i) => i), by = t.cols.filter((c) => !c.made && !items.has(c) && told1(c) && !!c.levels && c.levels.length >= 2 && c.levels.length <= 6 && c.type === "group"); let tries = 0; const got: Found[] = [];
     const outs = [new Map(gone.map((q) => [q.row, q.why])), ...(gone.length ? [new Map<number, string>()] : [])];
     /** A set of readings fitted every way, and what of it the write-up says. */
     const attempt = (fam: Family, x: Col, y: Yard, dots: Dot[], names: string[], byCol?: string): void => {
       const live = dots.filter((d) => !d.out), sets = names.length ? names.map((_, g) => live.filter((d) => d.g === g)) : [live], kelvins = x.unit === "K" || live.every((d) => d.x > 200); if (sets.some((s) => s.length < 4) || live.length > 2500 && !["straight", "exp", "quad", "power", "log", "arr"].includes(fam)) return;
-      const ways = sets.map((s) => fits(fam, s.map((d): P => [d.x, d.y]), kelvins)); for (const how of new Set(ways.flatMap((w) => w.map((c) => c.how)))) {
+      work += live.length * (WORK[fam] ?? 1) + 60; const ways = sets.map((s) => fits(fam, s.map((d): P => [d.x, d.y]), kelvins)); for (const how of new Set(ways.flatMap((w) => w.map((c) => c.how)))) {
         tries++; const cs = ways.map((w) => w.find((c) => c.how === how)); if (cs.some((c) => !c)) continue; const told: Told1[] = [], used = new Set<Say>(); let econ: number | undefined;
         cs.forEach((c, g) => {
-          const rounded = slackOf(fam, how, sets[g]!, kelvins, y);
-          for (const r of readsOf(fam, c!)) { const w = heard(says, r.v, r.re, { least: r.least ?? 2, dp: r.dp, not: r.not }) ?? (rounded.has(r.key) ? heard(says, r.v, r.re, { least: 3, dp: r.dp, not: r.not, slack: rounded.get(r.key) }) : undefined); if (w && !used.has(w) && !told.some((q) => q.key === r.key && q.g === g)) { used.add(w); told.push({ key: r.key, g, dp: w.dp + (w.bare !== undefined ? 6 : 0), w }); } }
+          if (fam === "arr" && c!.par.ea! < 0) return; const close1 = readsOf(fam, c!).some((r) => MAIN.has(r.key) && says.some((w) => figures(w.text) >= 3 && Math.abs(Math.abs(r.v) - Math.abs(w.bare ?? w.v)) <= 0.01 * Math.abs(r.v))), rounded = close1 ? slackOf(fam, how, sets[g]!, kelvins, y) : new Map<string, number>();
+          for (const r of readsOf(fam, c!)) { const w = heard(says, r.v, r.re, { least: r.least ?? 2, dp: r.dp, not: r.not }) ?? (rounded.has(r.key) ? heard(says, r.v, r.re, { least: 3, dp: r.dp, not: r.not, slack: Math.min(rounded.get(r.key)!, 0.01 * Math.abs(r.v)) }) : undefined); if (w && !used.has(w) && !told.some((q) => q.key === r.key && q.g === g)) { used.add(w); told.push({ key: r.key, g, dp: w.dp + (w.bare !== undefined ? 6 : 0), w }); } }
           if (fam === "straight") for (const q of perSo(says, c!.par.b!, clockOf1(heading(x, m))).filter((q) => !used.has(q.w)).slice(0, 2)) { used.add(q.w); told.push({ key: "per", g, dp: q.w.dp, w: q.w, n: q.n, word: q.word }); }
           // The rate past which more isn't worth what it costs: where the curve climbs by no more than the break-even the write-up gives.
           if (fam === "quad" && c!.par.c! < 0) for (const w of says) { if (!/\boptim\w+|\bbreak-?even\b|\bworth\b|\bprofit\w*/i.test(w.s) || told.some((q) => q.w === w || q.key === "econ")) continue; const ratio = says.filter((r) => r !== w && Math.abs(r.k - w.k) <= 1 && /\bratio\b|\bbreak-?even\b|\bfor each\b|\bprice\b/i.test(r.s) && r.v > 0).flatMap((r) => [1, 0.001, 1000, 0.01, 0.1].map((k) => r.v * k)).find((v) => figures(w.text) >= 2 && Math.abs((v - c!.par.b!) / (2 * c!.par.c!) - w.v) <= 0.5 * 10 ** -w.dp + 0.02 * Math.abs(w.v) * (w.dp ? 0 : 0.2)); if (ratio) { econ = ratio; used.add(w); told.push({ key: "econ", g, dp: w.dp, w }); } }
@@ -61,7 +62,7 @@ export function fittedIn(m: Material): Found[] {
     for (const fam of fams) for (const x of xs) {
       if (fam === "arr" && !(x.unit && /^(?:\u00b0?C|K)$/.test(x.unit) || /\btemp|^T\b/i.test(x.name))) continue; if (fam === "filt") { const f = filterOf(t, x, Y, says, text); if (f) got.push(f); continue; }
       for (const y of Y) {
-        if (y.of.includes(x) || Date.now() > stop) continue; for (const gone1 of outs) {
+        if (y.of.includes(x) || work > MOST) continue; for (const gone1 of outs) {
           const plain = dotsOf(x, y, gone1, () => 0); if (plain.length < 4) continue; attempt(fam, x, y, plain, []); for (const c of by) { if (c === x || y.of.includes(c)) continue; attempt(fam, x, y, dotsOf(x, y, gone1, (i) => c.lv![i]!), setNames(c, m), c.name); }
         }
       }

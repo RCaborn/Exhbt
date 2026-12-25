@@ -18,7 +18,9 @@ export function sayUnit(u: string | undefined): string | undefined {
   if (/^(?:\u00d7\s?)?10\s?\^\s?[-\u2212]3\s*s\s?\^\s?[-\u2212]1$/.test(u.trim())) return "per 1,000 seconds"; return squash(u.replace(/10\s?\^\s?([-\u2212]?\d+)/, (_, d: string) => `\u00d710${up(d)}`).replace(/(?:^|\s|\/|\.)?([A-Za-z]{1,3})\s?\^\s?[-\u2212]1\b/g, (_, w: string) => ` per ${LONG[w] ?? w}`).replace(/\b([A-Za-z]+)_per_([A-Za-z]+)\b/, "$1 per $2"));
 }
 /** A column's heading as a reader knows it, with its unit apart: "pct_private_rent" is Private rent in %. */
-export function heading(c: Col, m: Material): { name: string; unit?: string } {
+const HEAD = new WeakMap<object, { name: string; unit?: string }>();
+export function heading(c: Col, m: Material): { name: string; unit?: string } { const had = HEAD.get(c); if (had) return had; const h = headingOf(c, m); HEAD.set(c, h); return h; }
+function headingOf(c: Col, m: Material): { name: string; unit?: string } {
   const raw = c.name.trim(), split = /^(.*?)\s*[/(\[]\s*([^()\[\]]+?)\s*[)\]]?\s*$/.exec(raw), unitish = (u: string) => /^(?:\u00b0?[CFK]|%|10\s?\^|[\u00b5mknM]?[A-Za-z]{1,3}(?:[\s/.^\u207b\u00b9-]|$)|counts?)/.test(u) && u.length < 16; let name = raw, unit = c.unit ?? undefined;
   if (split && split[1] && unitish(split[2]!)) { name = split[1]; unit = unit ?? split[2]; } else name = plainName(raw);
   name = name.replace(/_/g, " ").replace(/^Q\d+\s+/i, "").trim(); const pct = /^(?:pct|percent(?:age)?|perc)\s+(?:of\s+)?(.+)$|^(.+?)\s+(?:pct|percent)$/i.exec(name); if (pct) { name = (pct[1] ?? pct[2])!; unit = "%"; }
