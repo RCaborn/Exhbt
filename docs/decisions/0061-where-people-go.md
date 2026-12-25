@@ -1,6 +1,6 @@
 Status: accepted
 Date: 26 Dec 2026
-Amends: 0021 (what a page view keeps) and 0045 (its steps are counted now, by name, before the account)
+Amends: 0021 (what a page view keeps, and what `/admin` opens on) and 0045 (its steps are counted now, by name, before the account)
 
 # Where people go, and where they leave
 
@@ -46,7 +46,29 @@ Do Not Track, Global Privacy Control, robots and 60 a minute for each connection
 - **What came before 26 December 2026.** Those rows have no `from`. The sums leave them out, or everybody in them would look like a person who left (`countingBegan`).
 - **A forged count.** Anybody can post one from a page that claims to be ours, as before. It can only ever name our own pages.
 
+## The board
+
+`/admin` opens on a board, for admins only. Its first sentence says where the largest share of those who start stop ("Of 121 who started, 35 stopped at “Add your work”"). With fewer than 20 starts it says that is too few. Under it are the way from the first page to paying, the pages with what came before and after each, what needs a look, which page gets people started, the rest (sources, money, what people make) and the twelve newest people. The overview that was there is at `/admin/numbers`, unchanged but for its title.
+
+**How the way through is counted.** Views can't be joined, but every move inside the start says where it came from. The views of a step, less the moves from it to another part of the start, are the visits that ended there, and those who reached a step are the ones who stopped there or later. A visit that comes back from the email or from Google is taken off, since it began before. After the email a dot is a person, read from `build_done` and the accounts.
+
+**What each number leaves out.**
+
+- "Came" is a visit's first page, on a public page or the start. Somebody who opens the app because they have an account isn't one.
+- Free can't publish, so paying comes before publishing. Somebody on a plan we gave is said apart, and is never in the income.
+- Income is the plans at today's prices in `lib/entitlements.ts`, before Stripe's fee.
+- A page is named as the one people leave most from only with 30 views or more, and never when people are meant to leave from it (`LEAVING_IS_FINE` in `lib/board/leaving.ts`).
+- A page is named as the one that gets the most people started only when its 95% range lies clear of every other's. The slider under it assumes 80% power at 5%.
+- Whether a graph was kept, or a new look undone, isn't recorded, so neither is on the board.
+
+**It asks Stripe and Storage** what `/api/health` asks, for four seconds at most, and says so when they don't answer. It shows no key and emails nobody.
+
+**A split test** will be read here: a new first page goes in `lib/our-pages.ts`, `lib/board/names.ts` and `WAYS_IN` in `lib/board/starts.ts`, and is then a line in "Which page gets people started?". Nothing sends visitors to one page or another yet.
+
 ## Where it lives
+
+The board's sums and sentences are `lib/board/`, with no page and no reads in them but `load.ts`. Its page is `app/(app)/admin/page.tsx` and its parts `components/admin/board/`. Its tests are `e2e/board-rules.spec.ts` and `e2e/board-stores.spec.ts` with no page, and `e2e/board.spec.ts` in a browser. In development `POST /dev/board?visits=900&people=46` makes up a week.
+
 
 `components/site/count.ts` is all a browser sends. `lib/page-counts.ts` cleans it and says what a row is. `app/api/pv/route.ts` keeps it. `lib/page-flow.ts` reads the rows: what came before a page, where it led, what is unknown, who left, the start's steps, sites, link names and missing pages. There is no migration. Tests: `e2e/page-counts-rules.spec.ts` with no page, `e2e/page-counts.spec.ts` in a browser.
 

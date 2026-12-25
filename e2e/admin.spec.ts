@@ -14,7 +14,7 @@ const HUMAN = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like G
 /** Signs in as a new person, then (optionally) makes them an admin, landing on `next`. */
 async function signIn(page: Page, opts: { admin: boolean; next?: string }): Promise<string> {
   const email = uniqueEmail("admin");
-  const dest = opts.next ?? "/admin?range=all";
+  const dest = opts.next ?? "/admin/numbers?range=all";
   const next = opts.admin ? `/dev/admin?role=admin&next=${enc(dest)}` : dest;
   await page.goto(`/auth/dev?email=${enc(email)}&next=${enc(next)}`);
   return email;
@@ -35,13 +35,13 @@ async function read(page: Page): Promise<Record<(typeof ALL)[number], number>> {
 
 test.describe("Admin panel", () => {
   test("anyone who is not an admin gets a plain 404, signed out or in", async ({ page }) => {
-    for (const path of ["/admin", "/admin/accounts", "/admin/accounts/anything"]) {
+    for (const path of ["/admin", "/admin/numbers", "/admin/accounts", "/admin/accounts/anything"]) {
       const res = await page.goto(path);
       expect(res?.status(), `signed out ${path}`).toBe(404);
-      await expect(page.getByText("Overview", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("All numbers", { exact: true })).toHaveCount(0);
     }
     await signIn(page, { admin: false, next: "/account" });
-    for (const path of ["/admin", "/admin/accounts", "/admin/accounts/anything"]) {
+    for (const path of ["/admin", "/admin/numbers", "/admin/accounts", "/admin/accounts/anything"]) {
       const res = await page.goto(path);
       expect(res?.status(), `signed in ${path}`).toBe(404);
       await expect(page.getByRole("link", { name: "Accounts" })).toHaveCount(0);
@@ -50,7 +50,7 @@ test.describe("Admin panel", () => {
 
   test("an admin sees the overview, and its numbers move by what was added", async ({ page }) => {
     await signIn(page, { admin: true });
-    await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "All numbers" })).toBeVisible();
     await expect(page.getByRole("link", { name: "All time" })).toHaveAttribute("aria-current", "page");
     const before = await read(page);
 
@@ -89,7 +89,7 @@ test.describe("Admin panel", () => {
     await expect(page.getByRole("link", { name: "7 days" })).toHaveAttribute("aria-current", "page");
     expect(await stat(page, "roadmaps-total")).toBeGreaterThanOrEqual(6);
     await page.getByRole("link", { name: "30 days" }).click();
-    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page).toHaveURL(/\/admin\/numbers$/);
   });
 
   test("accounts: search, pages and a read-only account page", async ({ page }) => {
@@ -149,7 +149,7 @@ test.describe("Admin panel", () => {
 
     await expect
       .poll(async () => {
-        await page.goto("/admin?range=all");
+        await page.goto("/admin/numbers?range=all");
         return (await stat(page, "views-total")) - before;
       })
       .toBe(1);
@@ -172,7 +172,7 @@ test.describe("Admin panel", () => {
     expect((await send("/an-exhbt-slug-1")).status()).toBe(204);
     await expect
       .poll(async () => {
-        await page.goto("/admin?range=all");
+        await page.goto("/admin/numbers?range=all");
         return [(await stat(page, "views-portfolio")) - before.portfolio, (await stat(page, "views-total")) - before.total];
       })
       .toEqual([2, 2]);
@@ -296,9 +296,9 @@ test.describe("Admin panel", () => {
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
     };
-    await page.goto("/admin?range=all");
+    await page.goto("/admin/numbers?range=all");
     await scan("overview");
-    await page.goto("/admin?range=7d");
+    await page.goto("/admin/numbers?range=7d");
     await scan("overview 7d");
     await page.goto("/admin/accounts");
     await scan("accounts");

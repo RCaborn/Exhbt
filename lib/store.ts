@@ -18,7 +18,8 @@ import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
 import { withRefresh, type RefreshNote } from "./refresh-note";
 import type { Answered } from "./updates";
-import { accountPlan, cleanQuery, VISITORS_EVENTS, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
+import { accountPlan, cleanQuery, VISITORS_EVENTS, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsAsk, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
+import { saysSomething } from "./board/people";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
 import { claimOnce } from "./claim-once";
 import { storableFetch } from "./storable";
@@ -747,7 +748,7 @@ export interface Store {
   /** Lean rows of one table for the overview. `since` (ISO) narrows the tables that have a date, except the all-time ones (ALL_TIME_TABLES). */
   adminRows<T extends AdminTable>(actorId: string, table: T, since: string | null): Promise<AdminRows<T>>;
   /** The accounts table: newest first, searched by email or username, one page. */
-  adminAccounts(actorId: string, opts: { q: string; page: number; pageSize: number }): Promise<AdminAccountsPage>;
+  adminAccounts(actorId: string, opts: AdminAccountsAsk): Promise<AdminAccountsPage>;
   /** One account, read-only; null if there is none. */
   adminAccount(actorId: string, userId: string): Promise<AdminAccountDetail | null>;
   /**
@@ -3509,10 +3510,10 @@ function memAdminRows(m: Mem, table: AdminTable, since: string | null): AdminRow
           .filter((r) => after(r.createdAt))
           .map((r) => ({ id: r.id, userId: r.userId, createdAt: r.createdAt, ideasFailedAt: r.ideasFailedAt, swaps: r.projectSwapsUsed }));
       case "exhbts":
-        // The in-memory exhbt keeps no created time, so its last save stands in for it.
+        // Its last save stands in for the day it was made, as it has since the store kept no such day.
         return [...m.exhbts.values()]
           .filter((e) => after(e.updatedAt) || after(e.publishedAt))
-          .map((e) => ({ id: e.id, userId: e.userId, status: e.status, createdAt: e.updatedAt, publishedAt: e.publishedAt }));
+          .map((e) => ({ id: e.id, userId: e.userId, status: e.status, createdAt: e.updatedAt, publishedAt: e.publishedAt, format: e.doc.format ?? null }));
       case "events":
         return m.events
           .filter((e) => !VISITORS_EVENTS.includes(e.name) && after(e.at))
@@ -3521,6 +3522,7 @@ function memAdminRows(m: Mem, table: AdminTable, since: string | null): AdminRow
             userId: e.userId,
             at: e.at,
             cached: typeof e.props.cached === "boolean" ? e.props.cached : null,
+            project: typeof e.props.project === "boolean" ? e.props.project : null,
             reason: typeof e.props.reason === "string" ? e.props.reason : null,
             inputTokens: typeof e.props.inputTokens === "number" ? e.props.inputTokens : null,
             outputTokens: typeof e.props.outputTokens === "number" ? e.props.outputTokens : null,
@@ -3561,6 +3563,8 @@ function memAdminRows(m: Mem, table: AdminTable, since: string | null): AdminRow
         return [...m.files.values()].map((f) => ({ bucket: f.bucket, bytes: f.bytes }));
       case "matches":
         return [...m.matches.values()].filter((x) => after(x.createdAt)).map((x) => ({ id: x.id, outcome: x.outcome, createdAt: x.createdAt }));
+      case "looks":
+        return [...m.profiles.values()].map((p) => ({ themeId: p.themeId ?? null, refresh: p.layout?.refresh?.said ?? null }));
     }
   })();
   return { rows: rows as never, truncated: false };
@@ -3581,13 +3585,16 @@ function memAccountRow(m: Mem, a: MemAccount): AdminAccountRow {
     username: m.profiles.get(a.id)?.username ?? null,
     roadmaps: roadmaps.length,
     exhbts: exhbts.length,
+    published: exhbts.filter((e) => e.status === "published").length,
+    lastEvent: m.events.filter((e) => e.userId === a.id && saysSomething(e.name)).sort((x, y) => x.at.localeCompare(y.at)).at(-1)?.name ?? null,
     lastActive: times.sort().at(-1) ?? null,
   };
 }
 
-function memAdminAccounts(m: Mem, opts: { q: string; page: number; pageSize: number }): AdminAccountsPage {
+function memAdminAccounts(m: Mem, opts: AdminAccountsAsk): AdminAccountsPage {
   const q = cleanQuery(opts.q);
   const all = memAccounts(m)
+    .filter((a) => !opts.ids || opts.ids.includes(a.id))
     .filter((a) => !q || a.email.toLowerCase().includes(q) || (m.profiles.get(a.id)?.username ?? "").includes(q))
     .sort((x, y) => y.createdAt.localeCompare(x.createdAt) || x.id.localeCompare(y.id));
   const page = Math.max(1, opts.page);

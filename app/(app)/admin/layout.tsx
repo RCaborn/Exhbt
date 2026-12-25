@@ -15,7 +15,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <nav aria-label="Admin" className="max-w-[64rem] flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.95rem] font-semibold">
           <span className="text-graphite">Admin</span>
           <Link href="/admin" className="link">
-            Overview
+            Board
+          </Link>
+          <Link href="/admin/numbers" className="link">
+            All numbers
           </Link>
           <Link href="/admin/accounts" className="link">
             Accounts
