@@ -98,6 +98,7 @@ export function askedOf(m: Material | Settled, paper: Paper, p0: AskedPlan): { g
       at: capital(p.acrossName || (cloud ? p.across[0] || along2?.replace(/,\s*(?:one|each)\b.*$/i, "") || n.called?.at : n.called?.at) || ""),
       row: squash(p.oneIs).replace(/^(?:one|an?|each|every)\s+(?=\S)/i, ""),
     };
+  set.measure = names.v;
   if (p.kind === "lines") Object.assign(set, eachIs(p, n, names, paper));
   const base: Recipe = {
     v: 1,

@@ -46,7 +46,14 @@ const paint = (s: Scene, g: Graph): Mark[] => {
   if (shape === "shares") return shares(s, g);
   return shape === "whole" && !whole1(g) ? wholes(s, g) : dots(s, g);
 };
-const draw = (s: Scene, g0: Graph): void => {
+/** A page over its words cuts the measure at its last comma (draw/lean.ts), and "footfall, thousands of visits" would lose its thousands. The measure asked for stands whole. */
+const wholeMeasure = (g: Graph): Graph => {
+  const full = set(g, "measure", ""),
+    now = g.name("v");
+  return full !== now && full.startsWith(now) ? new Graph({ ...g.r, names: { ...g.r.names, v: full } }, g.data, g.whole) : g;
+};
+const draw = (s: Scene, g00: Graph): void => {
+  const g0 = wholeMeasure(g00);
   // In a drawing without words, where the finding picks nothing out, everything is dark.
   const plain = !s.words && !darkRows(g0).length && !darkSteps(g0).length,
     g = plain

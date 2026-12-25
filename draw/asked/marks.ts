@@ -135,7 +135,7 @@ export function noteAt(s: Scene, g: Graph, to: { x: number; y: number; r: number
   const text = g.words(g.r.note),
     // The narrowest try is seven tenths of the widest, and its longest word has to fit that.
     word = Math.max(...text.split(/\s+/).map((w) => s.m(w, s.tag, "r"))) + 4;
-  if (!near(s, "finding", text, to, box, { far, max: Math.max(max, word / 0.7) })) s.asides.push(`${text}.`);
+  if (!near(s, "finding", text, to, box, { far, max: Math.max(max, word / 0.7) })) s.asides.push(text);
 }
 /** An upright line, open wherever words stand on it. */
 export function downLine(s: Scene, layer: Layer, at: number, top: number, foot: number, cls: string): void {
