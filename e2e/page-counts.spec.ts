@@ -27,7 +27,7 @@ const view = (path: string, from = "", more: Record<string, unknown> = {}) => ({
 test.beforeAll(async ({ request }) => {
   test.setTimeout(300_000);
   await ready(request);
-  await warm(request, ["/", "/pricing", "/demo", "/universities", "/nothing-here", "/api/pv", "/dev/events?pages=2999"]);
+  await warm(request, ["/roadmap/new", "/login", "/start", "/", "/pricing", "/demo", "/universities", "/nothing-here", "/api/pv", "/dev/events?pages=2999"]);
 });
 
 test("Home, Pricing, the example and the start: a row for each, with the one before it, and nothing else", async ({ page, request, isMobile }, info) => {
@@ -232,17 +232,19 @@ test.describe("on two hosts", () => {
     await expect(page).toHaveURL(/\/build/, { timeout: 60_000 });
 
     // Somebody sent here by the foot of a person's page is asked for the job.
-    sent.length = 0;
-    await page.goto(`${WWW}/start`, { referer: "https://amara.exhbt.co.uk/" });
-    await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(1);
-    expect(viewFrom(sent[0]!.body, "www.exhbt.co.uk")).toEqual(view("/start", "portfolio"));
-    await page.locator('input[name="role"]').first().fill("Marmalade historian");
-    await page.locator('form[action="/roadmap/new"] button[type="submit"]').first().click();
+    // A page of its own, because the start may still be sending its own counts.
+    const other = await page.context().newPage();
+    const theirs = await real(other, baseURL!);
+    await other.goto(`${WWW}/start`, { referer: "https://amara.exhbt.co.uk/" });
+    await expect.poll(() => theirs.length, { timeout: 30_000 }).toBe(1);
+    expect(viewFrom(theirs[0]!.body, "www.exhbt.co.uk")).toEqual(view("/start", "portfolio"));
+    await other.locator('input[name="role"]').first().fill("Marmalade historian");
+    await other.locator('form[action="/roadmap/new"] button[type="submit"]').first().click();
     // The browser sends that form by itself, so it isn't a press: the page it opens is counted, without the job.
-    await expect(page).toHaveURL(/\/roadmap\/new\?role=/, { timeout: 60_000 });
-    await expect.poll(() => sent.length, { timeout: 60_000 }).toBe(2);
-    expect(sent[1]!.body).toMatchObject({ p: "/roadmap/new" });
-    expect(JSON.stringify(sent)).not.toMatch(/zebedee|quillfeather|marmalade/i);
+    await expect(other).toHaveURL(/\/roadmap\/new\?role=/, { timeout: 60_000 });
+    await expect.poll(() => theirs.length, { timeout: 60_000 }).toBe(2);
+    expect(theirs[1]!.body).toMatchObject({ p: "/roadmap/new" });
+    expect(JSON.stringify([sent, theirs])).not.toMatch(/zebedee|quillfeather|marmalade/i);
   });
 });
 
