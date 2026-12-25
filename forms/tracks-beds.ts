@@ -1,4 +1,4 @@
-import { answers, cap, EDGE, fine, LEAD, low, nice, number, r1, scale, set, tickSize, ticks, titleOf, word } from "./kit";
+import { answers, cap, EDGE, fine, LEAD, low, nice, number, r1, say, scale, set, tickSize, ticks, titleOf, word } from "./kit";
 import { GRAINS, grainOf } from "./tracks-read";
 import type { Form, Graph, Mark as Hit, Scene, Vouched } from "./types";
 
@@ -17,8 +17,38 @@ export function bedsIn(g: Graph): Bed[] {
     const from = at;
     at += T[i]! / per;
     const n = g.col("name");
-    return { i, name: n ? (n.type === "group" ? word(g, "name", i) : number(g.val("name")[i] ?? i + 1, 0)) : String(i + 1), from, to: at, grain: grainOf(word(g, "grain", i)), rock: word(g, "rock", i) };
+    return {
+      i,
+      name: n ? (n.type === "group" ? word(g, "name", i) : number(g.val("name")[i] ?? i + 1, 0)) : String(i + 1),
+      from,
+      to: at,
+      grain: grainOf(word(g, "grain", i)),
+      rock: word(g, "rock", i),
+    };
   });
+}
+/** Whether the beds are told by how far down they are, as a borehole's are, and not by their height over the foot. */
+export const deepIn = (g: Graph): boolean => set(g, "deep", false);
+/** Where a bed starts and ends as its own log says it: heights over the foot, or depths from the top. */
+export function spanOf(g: Graph, b: Bed, B: readonly Bed[] = bedsIn(g)): [number, number] {
+  const under = set(g, "from", 0) + (B.at(-1)?.to ?? 0);
+  return deepIn(g) ? [under - b.to, under - b.from] : [b.from, b.to];
+}
+/** The beds a title names by their rock or their grain, where it says nothing of coarsening. */
+export function namedBeds(B: readonly Bed[], title: string): Bed[] {
+  if (/\bcoars|\bfin(?:er|es|ed|ing)\b|\bfine up/i.test(title)) return [];
+  const T = title.toLowerCase().match(/[a-z]{4,}/g) ?? [],
+    said = (w: string) => T.some((t) => t.replace(/s$/, "") === w.replace(/s$/, "")),
+    by = (f: (b: Bed) => string) =>
+      B.filter((b) =>
+        (
+          f(b)
+            .toLowerCase()
+            .match(/[a-z]{4,}/g) ?? []
+        ).some((w) => !/^(?:very|fine|made|with|ground|layers?|beds?|deposits?|soft|firm|river|upper|lower)$/.test(w) && said(w)),
+      );
+  const rock = by((b) => b.rock);
+  return rock.length ? rock : by((b) => (b.grain === null ? "" : GRAINS[b.grain]!));
 }
 /** The runs of three beds or more whose grains get coarser upwards, or finer, by two sizes or more. */
 export function runsIn(B: readonly Bed[], way: 1 | -1 = 1): Bed[][] {
@@ -50,12 +80,32 @@ function texture(rock: string, x0: number, x1: number, y0: number, y1: number): 
       const n = Math.max(1, Math.floor(h / gap));
       for (let k = 0; k < n; k++) f(y0 + (h * (k + 0.5)) / n, k);
     };
-  if (/sand|grit|arkose/i.test(rock)) rows(9, (y, k) => { for (let x = x0 + 5 + (k % 2) * 6; x < x1; x += 12) put(x, y, 1.6); });
+  if (/sand|grit|arkose/i.test(rock))
+    rows(9, (y, k) => {
+      for (let x = x0 + 5 + (k % 2) * 6; x < x1; x += 12) put(x, y, 1.6);
+    });
   else if (/coal|peat|lignite/i.test(rock)) rows(2.6, (y) => put(x0 + 1, y, x1 - x0 - 3));
-  else if (/lime|chalk|dolomite/i.test(rock)) rows(8, (y, k) => { put(x0 + 1, y + 3.4, x1 - x0 - 3); for (let x = x0 + 8 + (k % 2) * 9; x < x1 - 2; x += 18) if (y - 3.4 > y0) out.push(`M${r1(x)} ${r1(y - 3.6)}v6.6`); });
-  else if (/silt|loam|till/i.test(rock)) rows(8, (y, k) => { for (let x = x0 + 4 + (k % 2) * 7; x < x1; x += 15) { put(x, y, 5); put(x + 8, y, 1.4); } });
-  else if (/mud|clay|shale|earth/i.test(rock)) rows(6.5, (y, k) => { for (let x = x0 + 3 + (k % 2) * 6; x < x1; x += 12) put(x, y, 7); });
-  else if (/conglom|gravel|pebble|breccia/i.test(rock)) rows(10, (y, k) => { for (let x = x0 + 6 + (k % 2) * 7; x < x1 - 6; x += 14) if (y - 2.5 > y0 && y + 2.5 < y1) out.push(`M${r1(x)} ${r1(y)}a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0`); });
+  else if (/lime|chalk|dolomite/i.test(rock))
+    rows(8, (y, k) => {
+      put(x0 + 1, y + 3.4, x1 - x0 - 3);
+      for (let x = x0 + 8 + (k % 2) * 9; x < x1 - 2; x += 18) if (y - 3.4 > y0) out.push(`M${r1(x)} ${r1(y - 3.6)}v6.6`);
+    });
+  else if (/silt|loam|till/i.test(rock))
+    rows(8, (y, k) => {
+      for (let x = x0 + 4 + (k % 2) * 7; x < x1; x += 15) {
+        put(x, y, 5);
+        put(x + 8, y, 1.4);
+      }
+    });
+  else if (/mud|clay|shale|earth/i.test(rock))
+    rows(6.5, (y, k) => {
+      for (let x = x0 + 3 + (k % 2) * 6; x < x1; x += 12) put(x, y, 7);
+    });
+  else if (/conglom|gravel|pebble|breccia/i.test(rock))
+    rows(10, (y, k) => {
+      for (let x = x0 + 6 + (k % 2) * 7; x < x1 - 6; x += 14)
+        if (y - 2.5 > y0 && y + 2.5 < y1) out.push(`M${r1(x)} ${r1(y)}a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0`);
+    });
   return out.join("");
 }
 export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
@@ -66,9 +116,15 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
   }
   const t = titleOf(g),
     way = finer(t) ? -1 : 1,
-    R = runsIn(B, way),
-    // Where no run of beds is the finding, the whole edge is: how the grains go from the foot to the top.
-    dark = new Set((R.length ? R.flat() : B).map((b) => b.i)),
+    // Of two gravels, "gravel starts 11.4 m down" names the one that starts or ends there.
+    all1 = namedBeds(B, t),
+    nums = (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number),
+    met = all1.filter((b) => spanOf(g, b, B).some((v) => nums.some((n) => Math.abs(n - v) < 0.005))),
+    said = met.length ? met : all1,
+    R = said.length && said.length < B.length ? [] : runsIn(B, way),
+    deep = deepIn(g),
+    // Where no run of beds is the finding, the ones a title names are. Failing those the whole edge is: how the grains go from the foot to the top.
+    dark = new Set((R.length ? R.flat() : said.length ? said : B).map((b) => b.i)),
     z = tickSize(s),
     words = s.words && !tile,
     tall = tile ? (s.tall ?? s.w * 0.75) : 0,
@@ -77,23 +133,49 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
     seen = B.flatMap((b) => (b.grain === null ? [] : [b.grain])),
     fine0 = Math.min(...seen, 0),
     most = Math.max(...seen, 1),
-    [, hi] = nice(0, all, 6),
-    T = ticks(0, hi, 6).filter((q) => q.v <= all + 1e-9),
+    start = set(g, "from", 0),
+    [, hi] = nice(0, start + all, 6),
+    T = ticks(0, hi, 6).filter((q) => q.v <= start + all + 1e-9 && q.v >= start - 1e-9),
     left = words ? Math.ceil(Math.max(...T.map((q) => s.m(q.text, z, "r")))) + 11 : 3,
     top = words ? z * LEAD + 9 : 6,
     H = tall ? tall - 12 : s.phone ? 430 : 500,
     foot = top + H,
     y = scale(0, all, foot, top),
+    yAt = (v: number) => y(deep ? start + all - v : v),
     runName = (r: Bed[]) => `beds ${r[0]!.name} to ${r.at(-1)!.name}`,
-    side = !words ? Math.min(46, s.w * 0.2) : s.phone ? 14 + 13 + 8 + Math.max(0, ...R.map((r) => s.m(runName(r), s.tag, "r")), s.m("Coarser", s.tag, "b")) + 2 : 210,
+    side = !words
+      ? Math.min(46, s.w * 0.2)
+      : s.phone
+        ? 14 +
+          13 +
+          8 +
+          Math.max(
+            0,
+            ...R.map((r) => s.m(runName(r), s.tag, "r")),
+            s.m("Coarser", s.tag, "b"),
+            ...(R.length || said.length > 2
+              ? []
+              : said.flatMap((b) => [
+                  s.m(cap(low(b.rock || GRAINS[b.grain ?? 0]!)), s.tag, "b") - 18,
+                  s.m(
+                    `${spanOf(g, b, B)
+                      .map((v) => number(v, v % 1 ? 1 : 0))
+                      .join(" to ")} ${unit}`,
+                    s.tag,
+                    "r",
+                  ) - 18,
+                ])),
+          ) +
+          2
+        : 210,
     wide = s.w - EDGE - left - side,
     step = wide / (most - fine0 + 1),
     x = (b: Bed) => left + step * ((b.grain ?? fine0) - fine0 + (b.grain === null ? 0.72 : 1));
   if (words) {
-    s.write("ground", [{ text: `Height, ${unit}`, size: z, tone: "muted" }], 0, 0);
+    s.write("ground", [{ text: `${deep ? "Depth" : "Height"}, ${unit}`, size: z, tone: "muted" }], 0, 0);
     for (const q of T) {
-      s.line("ground", `M${r1(left - 5)} ${r1(y(q.v))}H${r1(left)}`, "gx-tick");
-      s.write("ground", [{ text: q.text, size: z, tone: "muted", tick: true }], left - 9, y(q.v) - z * 0.62, "end");
+      s.line("ground", `M${r1(left - 5)} ${r1(yAt(q.v))}H${r1(left)}`, "gx-tick");
+      s.write("ground", [{ text: q.text, size: z, tone: "muted", tick: true }], left - 9, yAt(q.v) - z * 0.62, "end");
     }
     for (let k = fine0; k <= most; k++) s.line("ground", `M${r1(left + step * (k - fine0 + 1))} ${r1(top)}V${r1(foot)}`, "gx-grid");
     const last = { x: -9, y: -9 };
@@ -122,7 +204,7 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
     const a = x(b),
       [y1, y0] = [y(b.from), y(b.to)];
     thin += `M${r1(left)} ${r1(y1)}H${r1(Math.max(a, k ? x(B[k - 1]!) : a))}`;
-    ink += texture(b.rock || GRAINS[b.grain ?? 0]!, left, a, y0, y1);
+    ink += texture(b.rock, left, a, y0, y1) || texture((b.grain ?? 0) > 1 && b.grain! < 7 ? "sand" : GRAINS[b.grain ?? 0]!, left, a, y0, y1);
     if (dark.has(b.i)) strong += `M${r1(a)} ${r1(y1)}V${r1(y0)}`;
     else edge += `M${r1(a)} ${r1(y1)}V${r1(y0)}`;
     hits.push({ x: (left + a) / 2, y: (y0 + y1) / 2, k: b.i, shade: dark.has(b.i) ? "strong" : "soft" });
@@ -152,6 +234,16 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
       s.write("finding", l, mx + mw + 8, (a + b) / 2 - s.tag * LEAD, "start", { halo: true });
     }
   });
+  /* where a bed the title names starts, and how thick it is */
+  if (words && !R.length && said.length && said.length <= 2)
+    for (const b of said) {
+      const [from, to] = spanOf(g, b, B);
+      const l = [
+        { text: cap(low(b.rock || GRAINS[b.grain ?? 0]!)), weight: "b" as const },
+        { text: `${number(from, from % 1 ? 1 : 0)} to ${say(to, to % 1 ? 1 : 0, unit)}` },
+      ];
+      s.write("finding", l, Math.min(x(b) + 8, s.w - EDGE - s.size(l).w), (y(b.from) + y(b.to)) / 2 - s.tag * LEAD, "start", { halo: true });
+    }
   /* each rock is named once, beside the thickest of its beds that has room */
   if (words)
     for (const rock of [...new Set(B.map((b) => b.rock).filter(Boolean))]) {
@@ -162,7 +254,11 @@ export function drawBeds(s: Scene, f: Form, g: Graph, tile = false): void {
           // A thin bed's name stands clear of the wider beds over and under it, with a line back to its own.
           clear = Math.max(...B.filter((q) => y(q.to) < mid + h / 2 - 3 && y(q.from) > mid - h / 2 + 3).map(x)),
           at = { x: clear + (clear > x(b) + 2 ? 15 : 7), y: mid - h / 2, w, h };
-        if (at.x + w > left + wide + (s.phone ? 4 : 8) || s.room.held.some((q) => q.x < at.x + w + 2 && q.x + q.w > at.x - 2 && q.y < at.y + h - 3 && q.y + q.h > at.y + 3)) continue;
+        if (
+          at.x + w > left + wide + (s.phone ? 4 : 8) ||
+          s.room.held.some((q) => q.x < at.x + w + 2 && q.x + q.w > at.x - 2 && q.y < at.y + h - 3 && q.y + q.h > at.y + 3)
+        )
+          continue;
         s.write("groups", [{ text: cap(low(rock)), size: z }], at.x, at.y, "start", { halo: true });
         if (clear > x(b) + 2) s.line("groups", `M${r1(x(b) + 1)} ${r1(mid)}H${r1(at.x - 4)}`, "gx-lead");
         break;
@@ -189,5 +285,15 @@ export function bedFacts(g: Graph): Vouched[] {
     out.push({ key: `count:${r}`, value: B.filter((b) => b.rock === r).length, dp: 0, says: `${low(r)} beds` });
   }
   for (const b of B) out.push({ key: `bed:${b.i}`, value: b.to - b.from, dp: 2, unit, says: `bed ${b.name} ${low(b.rock)} thickness` });
+  // A title gives how far down a layer starts, which no thickness says.
+  if (deepIn(g))
+    for (const b of B)
+      out.push({
+        key: `down:${b.i}`,
+        value: spanOf(g, b, B)[0],
+        dp: 2,
+        unit,
+        says: `depth down where ${low(b.rock)} ${b.grain === null ? "" : GRAINS[b.grain]!} starts below under`,
+      });
   return out;
 }

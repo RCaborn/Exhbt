@@ -1,5 +1,5 @@
 import { answers, EDGE, fine, fitRows, LEAD, near, nice, number, r1, say, scale, set, tickSize, ticks, titleOf, under } from "./kit";
-import { aboutOf, alongOf, dpOf, rowOf, stripsOf, atOf, whereOf, type Strip } from "./tracks-say";
+import { aboutOf, alongOf, dpOf, rowOf, stretchIn, stripsOf, atOf, whereOf, type Strip } from "./tracks-say";
 import type { Form, Graph, Mark as Hit, Scene, Shade, Vouched } from "./types";
 
 /**
@@ -69,7 +69,8 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     s.h = 1;
     return;
   }
-  const z = tickSize(s),
+  const title = titleOf(g),
+    z = tickSize(s),
     share = shares(g),
     up = set(g, "up", false),
     words = s.words && !tile,
@@ -122,7 +123,12 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
       w = wides[j]!,
       on = dark.has(q.key),
       shade: Shade = on ? "strong" : "soft",
-      own = share ? null : nice(q.lo < q.hi * 0.35 ? Math.min(0, q.lo) : q.lo, q.hi === q.lo ? q.lo + 1 : q.hi, 2),
+      // The tightest of a few round scales: from -47 to 6 is not a strip from -50 to 50 with half of it empty.
+      own = share
+        ? null
+        : [2, 3, 4]
+            .map((n) => nice(q.lo < q.hi * 0.35 ? Math.min(0, q.lo) : q.lo, q.hi === q.lo ? q.lo + 1 : q.hi, n))
+            .reduce((a, b) => (b[1] - b[0] < (a[1] - a[0]) * 0.85 ? b : a)),
       at = own ? scale(own[0], own[1], x0, x0 + w) : (v: number) => x0 + v * per;
     if (words) {
       const l = names[j]!;
@@ -138,12 +144,31 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
       P = ok.map((i): [number, number] => [at(q.v[i]!), y(X[i]!)]);
     if (share)
       fine(s, "marks", shade, P.map(([a, b]) => `M${r1(x0)} ${r1(b)}H${r1(Math.max(a, x0 + (a > x0 ? 1 : 0)))}`).join(""), s.phone ? 2.2 : 2.8);
-    s.line("marks", P.map(([a, b], i) => `${i ? "L" : "M"}${r1(a)} ${r1(b)}`).join(""), share ? `gx-fine gx-s-${shade}` : `gx-run gx-s-${shade}`);
-    if (!share) s.marks("marks", shade as Exclude<Shade, "ink">, P, s.phone ? 2.4 : 3);
+    // Where a title names a stretch of the line, only that much of its strip is dark.
+    const part1 = on && !share ? new Set(stretchIn(g, q, title)) : new Set<number>(),
+      tone: Shade = part1.size ? "soft" : shade,
+      path = (I: readonly [number, number][]) => I.map(([a, b], i) => `${i ? "L" : "M"}${r1(a)} ${r1(b)}`).join(""),
+      // Hundreds of levels are a dot each still, as small as they stand close.
+      r0 = Math.max(0.9, Math.min(s.phone ? 2.4 : 3, (H / Math.max(1, P.length)) * 0.7)),
+      crowd = r0 < 1.8;
+    s.line("marks", path(P), share || crowd ? `gx-fine gx-s-${tone}` : `gx-run gx-s-${tone}`);
+    if (!share)
+      s.marks(
+        "marks",
+        tone as Exclude<Shade, "ink">,
+        P.filter((_, i) => !part1.has(ok[i]!)),
+        r0,
+      );
+    if (part1.size) {
+      const D = P.filter((_, i) => part1.has(ok[i]!));
+      s.line("finding", path(D), "gx-run gx-s-strong");
+      s.marks("finding", "strong", D, r0 * 1.25);
+    }
     P.forEach(([a, b], i) => {
       if (i) s.room.line(P[i - 1]!, [a, b], 1);
-      s.room.hold({ x: x0, y: b - 1.6, w: Math.max(2, a - x0), h: 3.2 }, "mark");
-      hits.push({ x: a, y: b, k: q.k * 100000 + ok[i]!, shade });
+      // Only a share's stroke fills its strip from the side. Beside a line there is room for words.
+      s.room.hold({ x: share ? x0 : a - 1.6, y: b - 1.6, w: share ? Math.max(2, a - x0) : 3.2, h: 3.2 }, "mark");
+      hits.push({ x: a, y: b, k: q.k * 100000 + ok[i]!, shade: part1.has(ok[i]!) ? "strong" : tone });
     });
     // The scale of each strip, at its foot: nothing and its last whole step.
     if (words) {
@@ -172,7 +197,12 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
       const [last, start] = up ? [ok.at(-1)!, ok[0]!] : [ok[0]!, ok.at(-1)!],
         m = rowOf(q, q.hi),
         reach = q.hi - Math.min(...ok.map((i) => q.v[i]!));
-      for (const i of Math.abs(q.v[last]! - q.v[start]!) > reach * 0.4 ? [last, start] : [m, ...(m === last ? [start] : [last])])
+      const [p0, p1] = [[...part1][0], [...part1].at(-1)];
+      for (const i of p0 !== undefined && p1 !== undefined
+        ? [p0, p1]
+        : Math.abs(q.v[last]! - q.v[start]!) > reach * 0.4
+          ? [last, start]
+          : [m, ...(m === last ? [start] : [last])])
         ends.push({ q, i, at, x0, w });
     }
     edge += w + gap;
@@ -183,15 +213,23 @@ export function drawCore(s: Scene, f: Form, g: Graph, tile = false): void {
     fine(s, "finding", "strong", share ? `M${r1(e.x0)} ${r1(py)}H${r1(Math.max(px, e.x0 + 1))}` : "", s.phone ? 3.4 : 4.2);
     if (!share) s.marks("finding", "strong", [[px, py]], s.phone ? 4.4 : 5, { halo: true });
     first.push(e.q.k * 100000 + e.i);
-    if (words)
-      near(
-        s,
-        "finding",
-        say(e.q.v[e.i]!, share ? 0 : dpOf(e.q), e.q.unit),
-        { x: px, y: py, r: 3 },
-        { x: e.x0 + 2, y: top - 2, w: s.w - EDGE - e.x0 - 2, h: H + 4 },
-        { bold: true, far: 60, prefer: [1, 0] },
-      );
+    if (words) {
+      const much = say(e.q.v[e.i]!, share ? 0 : dpOf(e.q), e.q.unit),
+        full = !share && stretchIn(g, e.q, title).length ? [`${much} ${atOf(g, e.i)}`] : [];
+      // The whole of it, and where that has no room, how much alone.
+      for (const text of [...full, much])
+        if (
+          near(
+            s,
+            "finding",
+            text,
+            { x: px, y: py, r: 3 },
+            { x: e.x0 + 2, y: top - 2, w: s.w - EDGE - e.x0 - 2, h: H + 4 },
+            { bold: true, far: 60, prefer: [1, 0] },
+          )
+        )
+          break;
+    }
   }
   if (words && more > 0) under(s, `${more === 1 ? "One more kind was" : `${number(more)} more kinds were`} ${share ? "counted" : "measured"}.`, true);
   s.h = Math.ceil(tall ? tall : words ? foot + 8 + z * 1.4 : foot + 6);

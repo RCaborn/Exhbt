@@ -52,7 +52,9 @@ export function whereOf(g: Graph, i: number, bare = false): string {
 /** "Day", "Week 1 to 18": a line that counts its steps is read by its own word, "day 9". A year is said by itself. */
 const counted = (g: Graph): string => {
   const c = g.col("x");
-  return c?.type === "number" && !c.unit ? (/^(day|week|month|hour|minute|night|season|session|visit)s?\b/i.exec(g.name("x"))?.[1]?.toLowerCase() ?? "") : "";
+  return c?.type === "number" && !c.unit
+    ? (/^(day|week|month|hour|minute|night|season|session|visit)s?\b/i.exec(g.name("x"))?.[1]?.toLowerCase() ?? "")
+    : "";
 };
 
 /** The same after the word for it: at 14:00, on 16 July, in 2024, in March. */
@@ -61,7 +63,8 @@ export function atOf(g: Graph, i: number, bare = false): string {
     w = whereOf(g, i, bare),
     how = c?.type === "date" ? show(g) : "";
   const n = counted(g);
-  if (n || (c?.type === "number" && !c.unit && /^years?\b/i.test(g.name("x")))) return `${/^(?:day|night|visit)/.test(n) ? "on" : n === "hour" || n === "minute" ? "at" : "in"} ${w}`;
+  if (n || (c?.type === "number" && !c.unit && /^years?\b/i.test(g.name("x"))))
+    return `${/^(?:day|night|visit)/.test(n) ? "on" : n === "hour" || n === "minute" ? "at" : "in"} ${w}`;
   return `${how === "moment" ? "at" : how === "day" ? "on" : how ? "in" : c?.type === "group" && /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*$/i.test(w) ? "in" : "at"} ${w}`;
 }
 
@@ -97,7 +100,9 @@ export function stripsOf(g: Graph): Strip[] {
         place: P > 1 ? Math.floor(k / per) : 0,
         thing: P > 1 ? k % per : k,
         out: gone,
-        levels: lv.flatMap((q, j) => (on[j] === k ? [{ v: q, name: said[j] ?? "Limit", side: (side[j] ?? 1) as 1 | -1, j }] : [])),
+        levels: lv.flatMap((q, j) =>
+          on[j] === k ? [{ v: q, name: said[j] ?? "Limit", side: turned(titleOf(g), (side[j] ?? 1) as 1 | -1), j }] : [],
+        ),
         hi: Math.max(...real),
         lo: Math.min(...real, ...ends),
       },
@@ -108,6 +113,8 @@ export function stripsOf(g: Graph): Strip[] {
 export const rowOf = (s: Strip, v: number): number => s.v.findIndex((q, i) => q === v && !s.out.has(i));
 export const dpOf = (s: Strip): number => Math.min(s.dp, plainDp([s.hi], s.dp) + (Math.abs(s.hi) < 100 && s.dp > 1 && Math.abs(s.hi) < 10 ? 1 : 0));
 export const saidOf = (s: Strip, v: number): string => say(v, dpOf(s), s.unit);
+/** A level as it was set: 55 °C, though the readings go to a tenth. */
+export const levelSaid = (s: Strip, v: number): string => say(v, v % 1 ? s.dp : 0, s.unit);
 /** The days a graph of dates runs over: "3 Feb 2024", or "8 Nov 2024 to 10 Nov 2024". */
 export function daysOf(g: Graph): string {
   const V = dated(g) ? (g.col("x")?.v ?? []).filter((v): v is number => v !== null) : [];
@@ -117,6 +124,12 @@ export function daysOf(g: Graph): string {
 }
 /** What all of it comes to, for what falls in an amount a step. */
 export const sumOf = (s: Strip): number => s.v.reduce((n: number, q, i) => n + (q === null || s.out.has(i) ? 0 : q), 0);
+/** Which side of a level a title speaks of: "fell below the 5 mg/L they need" is about the readings under it, whichever side the level was set for. */
+const turned = (title: string, side: 1 | -1): 1 | -1 =>
+  /\b(?:below|under|beneath|short of|less than|lower than)\b/i.test(title) &&
+  !/\b(?:stay\w*|kept|keep|remain\w*|held|never|not|always)\b/i.test(title)
+    ? -1
+    : side;
 const full = (g: Graph, s: Strip): string => (placesIn(g).length ? `${placesIn(g)[s.place]} ${low(s.name)}` : s.name);
 export { full as fullName };
 
@@ -187,6 +200,23 @@ const WHEN = /\b(?:first|by|day|at \d|within|after|hour|night|morning|evening|we
   PASSED = /\b(?:reach\w*|cross\w*|pass\w*|past|over|above|exceed\w*|broke|breach\w*|beyond|hit|fail\w*|below|under)\b/i,
   LOWEST = /\b(?:lowest|least|minimum|dropp?ed to|fell to|dip\w*|trough)\b/i,
   LATER = /\b(?:after|later than|behind|lagg\w*|before|ahead of|followed)\b/i;
+/** "Between 900 m and 1,300 m" in a title, where that is along the line itself: the readings of a strip from the one place to the other. */
+export function stretchIn(g: Graph, s: Strip, title: string): number[] {
+  const c = g.col("x");
+  if (c?.type !== "number") return [];
+  const N = "(-?\\d[\\d,]*(?:\\.\\d+)?)",
+    u = (c.unit ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    q = new RegExp(`\\b(?:between|from) ${N} ?(${u || "(?!)"})? (?:and|to) ${N} ?(${u || "(?!)"})(?![A-Za-z/])`).exec(title);
+  if (!q) return [];
+  const [a, b] = [q[1]!, q[3]!].map((w) => Number(w.replace(/,/g, ""))).sort((x, y) => x - y) as [number, number],
+    X = alongOf(g),
+    half = X.length > 1 ? Math.abs(X.at(-1)! - X[0]!) / (X.length - 1) / 2 : 0,
+    I = s.v
+      .flatMap((v, i) => (v !== null && !s.out.has(i) && X[i] !== null && X[i]! >= a - half && X[i]! <= b + half ? [i] : []))
+      .sort((i, j) => X[i]! - X[j]!);
+  return I.length > 1 && I.length < s.v.length ? I : [];
+}
+const COUNT = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 /** The readings past a level, in order along the line. */
 export const pastOf = (s: Strip, l: Strip["levels"][number]): number[] =>
   s.v.flatMap((v, i) => (v !== null && !s.out.has(i) && (l.side > 0 ? v >= l.v : v <= l.v) ? [i] : []));
@@ -195,6 +225,26 @@ export function marksIn(g: Graph, S: readonly Strip[], A: About, title: string):
   const top = (s: Strip): Mark => ({ s, i: rowOf(s, s.hi), why: "max" }),
     X = alongOf(g),
     two = A.named.length === 2 ? A.named : S.length === 2 && A.named.length ? [A.named[0]!, S.find((s) => s !== A.named[0])!] : null;
+  // "Milk came 15 minutes after the feed": where the other thing goes by a name no heading has, it is the one strip that peaked just so long before or after.
+  if (!two && A.named.length === 1 && !placesIn(g).length && LATER.test(title)) {
+    const said =
+        /\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (minutes?|hours?|days?|weeks?|months?|years?|seconds?|m|km|cm|mm)\b/i.exec(
+          title,
+        ),
+      by = said ? COUNT.indexOf(said[1]!.toLowerCase()) + 1 || Number(said[1]) : NaN,
+      mine = top(A.named[0]!),
+      way = /\b(?:before|ahead of)\b/i.test(title) ? -1 : 1,
+      fit = S.filter((s) => {
+        const d = s === A.named[0] ? 0 : (X[mine.i]! - X[rowOf(s, s.hi)]!) * way,
+          q = d > 0 ? gapOf(g, d) : null;
+        return !!q && q.by === by && one(1, q.unit) === one(1, said![2]!.toLowerCase());
+      });
+    if (fit.length === 1) {
+      const b = mine,
+        a = top(fit[0]!);
+      return { marks: [a, b], lag: { a, b, ...gapOf(g, Math.abs(X[b.i]! - X[a.i]!)) } };
+    }
+  }
   if (two && !placesIn(g).length && LATER.test(title)) {
     // Of two readings as high as each other, the one nearest before what followed it is the one it followed.
     const b = top(two[0]!),
@@ -242,7 +292,16 @@ export function gapOf(g: Graph, d: number): { by: number; unit: string } {
   if (w) return { by: Number(d.toFixed(c?.dp ?? 0)), unit: `${w}s` };
   return { by: Number(d.toFixed(c?.dp ?? 0)), unit: LONGER[c?.unit ?? ""] ?? c?.unit ?? "" };
 }
-const LONGER: Record<string, string> = { h: "hours", hours: "hours", min: "minutes", s: "seconds", days: "days", d: "days" };
+const LONGER: Record<string, string> = {
+  h: "hours",
+  hour: "hours",
+  mins: "minutes",
+  hours: "hours",
+  min: "minutes",
+  s: "seconds",
+  days: "days",
+  d: "days",
+};
 export const one = (n: number, u: string): string => (n === 1 ? u.replace(/s$/, "") : u);
 /** "5 hours", "3 m". */
 export const lagSaid = (l: Pick<Lag, "by" | "unit">): string => `${number(l.by, l.by % 1 ? 1 : 0)} ${one(l.by, l.unit)}`.trim();
@@ -347,6 +406,7 @@ const third = (v: readonly (number | null)[], out: Set<number>, back: boolean): 
     m = (q: number[]) => q.reduce((a, b) => a + b, 0) / q.length;
   return [m(l.slice(0, n)), m(l.slice(-n))];
 };
+const q0 = (s: Pick<Strip, "v" | "out">): number[] => s.v.flatMap((v, i) => (v === null || s.out.has(i) ? [] : [v]));
 /** What the strips show that a title says the other way round, or null. Only the few forms of words that can be read one way. */
 export function against(
   g: Graph,
@@ -368,6 +428,9 @@ export function against(
         const past = pastOf(s, l).length;
         if (past && /\b(?:stayed|kept|remained|held)\b.{0,20}\b(?:under|below|within|inside)\b/i.test(title) && l.side > 0)
           return `${past} of its readings passed ${l.v}`;
+        const under = q0(s).some((v) => v < l.v);
+        if (!under && /\b(?:fell|fall\w*|dropp\w*|drops?|went|dipp\w*|sank)\b.{0,20}\b(?:below|under)\b/i.test(title))
+          return `none of its readings were under ${l.v}`;
         if (!past && /\b(?:reached|crossed|passed|exceeded|broke|breached|went past|went over|past its|over its)\b/i.test(title))
           return `none of its readings reached ${l.v}`;
       }

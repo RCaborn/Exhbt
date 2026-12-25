@@ -21,7 +21,7 @@ import {
 } from "./kit";
 import { logTicks, type Scale } from "../draw/scale";
 import { spokenAt } from "./tracks-read";
-import { aboutOf, alongOf, lagSaid, marksIn, pastOf, placesIn, saidOf, stripsOf, sumOf, atOf, type Mark, type Strip } from "./tracks-say";
+import { aboutOf, alongOf, lagSaid, levelSaid, marksIn, pastOf, placesIn, saidOf, stripsOf, sumOf, atOf, type Mark, type Strip } from "./tracks-say";
 import { cuts, hit, type Box } from "../draw/place";
 import type { Form, Graph, Mark as Hit, Scene, Shade } from "./types";
 
@@ -282,25 +282,35 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
         const p = panes[q.place]!,
           yy = r.y(l.v),
           main = said.length !== 1 || said[0] === l,
-          text = `${l.name}, ${saidOf(q, l.v)}`,
+          text = `${l.name}, ${levelSaid(q, l.v)}`,
           // Of two levels, the lower one's name goes under its line and the higher one's over it.
           below = down(q.way) !== (q.levels.length > 1 ? j === 0 : l.side < 0),
           w = s.m(text, s.tag, "r"),
           h = s.tag * LEAD,
-          // From the right end leftwards, the first stretch of its own line with nothing where the words go, and then the line's other side.
-          tries = [below, !below].flatMap((under1) =>
-            Array.from({ length: Math.max(1, Math.floor((p.x1 - p.x0 - w) / 6) + 1) }, (_, k) => ({
-              x: p.x1 - w - 6 * k,
-              y: under1 ? yy + 3 : yy - h - 1,
-            })),
+          // From the right end leftwards, the first stretch of its own line with nothing where the words go, and then the line's other side. Of places side by side, the
+          // one the title is about has the name, or the next one where that has no room.
+          tries = [p, ...(P.length ? panes.filter((o) => o !== p) : [])].flatMap((o) =>
+            [below, !below].flatMap((under1) =>
+              Array.from({ length: Math.max(1, Math.floor((o.x1 - o.x0 - w) / 6) + 1) }, (_, k) => ({
+                x: o.x1 - w - 6 * k,
+                y: under1 ? yy + 3 : yy - h - 1,
+                in: o,
+              })),
+            ),
           ),
-          free = (o: { x: number; y: number }) => {
+          free = (o: { x: number; y: number; in: Pane }) => {
             const box = { x: o.x - 3, y: o.y + 1, w: w + 6, h: h - 4.5 };
-            return !s.room.held.some((b) => (b.ends ? cuts(...b.ends, box) : hit(b, box)));
+            return o.x >= o.in.x0 - 1 && !s.room.held.some((b) => (b.ends ? cuts(...b.ends, box) : hit(b, box)));
           },
           spot1 = tries.find(free);
-        if (words && spot1) s.write("guides", [{ text, ...(main ? {} : { tone: "muted" as const }) }], spot1.x, spot1.y, "start", { halo: true });
-        else if (words) s.below.push(`The line across ${q.name} is the ${l.name.toLowerCase()}, ${saidOf(q, l.v)}.`);
+        const mute = P.length > 0 && !(A.dark.some((d) => d.thing === q.thing) ? lit(q) : q.place === 0);
+        if (mute) void 0;
+        else if (words && spot1)
+          s.write("guides", [{ text, ...(main ? {} : { tone: "muted" as const }) }], spot1.x, spot1.y, "start", { halo: true });
+        else if (words)
+          s.below.push(
+            `The line across ${q.name} is ${/^needed$/i.test(l.name) ? "what is needed" : `the ${l.name.toLowerCase()}`}, ${levelSaid(q, l.v)}.`,
+          );
         fine(s, "guides", main ? "ink" : "quiet", `M${r1(p.x0)} ${r1(yy)}H${r1(p.x1)}`, main ? 1.2 : 1);
         s.room.line([p.x0, yy], [p.x1, yy], 1, true);
       });
@@ -348,12 +358,17 @@ export function drawStrips(s: Scene, f: Form, g: Graph, tile = false): void {
     if (!words) continue;
     const text = `${saidOf(m.s, m.s.v[m.i]!)} ${atOf(g, m.i, true)}`,
       within: Box = { x: p.x0, y: lag ? r.top - 4 : r.top - (r.head > 0 ? 2 : 0), w: p.x1 - p.x0, h: r.h + 4 };
-    near(s, "finding", text, { x: px, y: py, r: bigDot + 1 }, within, {
-      bold: true,
-      far: 70,
-      max: s.phone ? 130 : 220,
-      prefer: down(m.s.way) ? [1, 1] : [1, -1],
-    });
+    // Where a narrow strip has no room for when it was, how much it was still stands beside its dot.
+    for (const w of g.brief && P.length ? [saidOf(m.s, m.s.v[m.i]!)] : [text, saidOf(m.s, m.s.v[m.i]!)])
+      if (
+        near(s, "finding", w, { x: px, y: py, r: bigDot + 1 }, within, {
+          bold: true,
+          far: 70,
+          max: s.phone ? 130 : 220,
+          prefer: down(m.s.way) || m.why === "min" ? [1, 1] : [1, -1],
+        })
+      )
+        break;
   }
   /* the two cut-offs of a filter */
   const cut = cutsOf(g);

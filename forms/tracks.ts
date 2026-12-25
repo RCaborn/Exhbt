@@ -1,9 +1,10 @@
 import { bodeIn, CUT, cutsOf, saidHz } from "./tracks-bode";
 import { cap, colOf, finish, has, kept, made, number, plural, say, set, take, titleOf, word, type Raw } from "./kit";
-import { bedFacts, bedsIn, drawBeds, finer, runsIn } from "./tracks-beds";
+import { bedFacts, bedsIn, deepIn, drawBeds, spanOf, finer, runsIn } from "./tracks-beds";
 import {
   called,
   coreCols,
+  covers,
   endsOf,
   english,
   falseOnes,
@@ -18,6 +19,7 @@ import {
   pairName,
   togetherIn,
   wayOf,
+  wideOf,
   type Way,
 } from "./tracks-read";
 import {
@@ -30,6 +32,7 @@ import {
   dpOf,
   fullName,
   lagSaid,
+  levelSaid,
   marksIn,
   pastOf,
   placesIn,
@@ -75,7 +78,7 @@ function stepsOf(X: readonly number[], c: Col): string {
   const w = /\b(year|week|day|hour)s?\b/i.exec(c.name.replace(/_/g, " "))?.[1]?.toLowerCase();
   return w && all(0.99, 1.01)
     ? STEP[w]!
-    : /\b(?:depth|height|altitude)\b/i.test(c.name)
+    : /\b(?:depth|height|altitude|alt|elevation)\b/i.test(c.name)
       ? "levels"
       : /\bfreq/i.test(c.name)
         ? "frequencies"
@@ -93,7 +96,8 @@ function lineName(c: Col, m: Material): string {
   return `Distance${q ? ` along the ${q}` : ""}`;
 }
 function rawOf(o: Offer, told: Told, m: Material): Raw | null {
-  const t = m.tables.find((q) => q.id === o.table);
+  const whole = m.tables.find((q) => q.id === o.table),
+    t = whole && o.set?.long ? wideOf(whole, m)?.t : whole;
   if (!t) return null;
   const kind = String(o.set?.as ?? "strips"),
     want = told.strong.slice(0, 6);
@@ -107,6 +111,7 @@ function rawOf(o: Offer, told: Told, m: Material): Raw | null {
     data = take(t, Object.fromEntries(Object.entries(o.parts).filter(([p]) => p !== "clock")), rows),
     H = M.map(([, n]) => called(colOf(t, n)!, m)),
     places = (o.set?.places as string[] | undefined) ?? [],
+    pct = kind === "kite" && covers(kiteCols(t, L, m), m),
     names: Record<string, string> = { x: lineName(L.col, m), rows: "readings", row: "reading" },
     out: number[] = [],
     lv: { on: number; v: number; name: string; side: number }[] = [];
@@ -129,22 +134,26 @@ function rawOf(o: Offer, told: Told, m: Material): Raw | null {
         ),
         { levels: undefined },
       );
-    if (h.unit) col.unit = h.unit;
+    if (h.unit || pct) col.unit = h.unit ?? "%";
     if (kind === "strips") {
       for (const r of new Set([
         ...falseOnes(c, t, m, h.name, others),
         ...left.filter((r) => t.left.some((l) => l.row === r && (!l.col || l.col === n))),
       ]))
         if (has(c, r)) out.push(k, rows.indexOf(r));
-      if (!places.length)
-        for (const l of levelsOf(
-          h.name,
-          h.unit,
-          [...c.num!].filter((v) => !Number.isNaN(v)),
-          others,
-          m,
-        ))
-          lv.push({ on: k, v: l.v, name: l.name, side: l.side });
+      // Places side by side are held to one level, whichever of them the write-up has in mind.
+      const things = (o.set?.things as string[] | undefined) ?? [],
+        per = things.length || 1,
+        same = places.length ? M.filter((_, j) => j % per === k % per) : [[p, n] as const];
+      for (const l of levelsOf(
+        places.length ? things[k % per]! : h.name,
+        h.unit,
+        same.flatMap(([, q]) => [...colOf(t, q)!.num!].filter((v) => !Number.isNaN(v))),
+        places.length ? things.filter((_, j) => j !== k % per) : others,
+        m,
+        H.every((q, j) => q.unit !== h.unit || (places.length ? j % per === k % per : j === k)),
+      ))
+        lv.push({ on: k, v: l.v, name: l.name, side: l.side });
     }
     if (o.parts[`e${k}`]) names[`e${k}`] = `${names[p]}, lower`;
   });
@@ -235,18 +244,30 @@ function rawOf(o: Offer, told: Told, m: Material): Raw | null {
   };
 }
 function rawBeds(o: Offer, t: Table, m: Material, want: string[]): Raw {
-  const thick = colOf(t, o.parts.thick)!,
+  const deep = !o.parts.thick,
+    [a, b] = [colOf(t, o.parts.top), colOf(t, o.parts.base)],
+    thick: Col = colOf(t, o.parts.thick) ?? { ...b!, num: b!.num!.map((v, i) => v - a!.num![i]!), dp: Math.max(a!.dp, b!.dp) },
     grain = colOf(t, o.parts.grain)!,
     base = t.cols.find((c) => !!c.num && /\b(?:base|bottom)\b/i.test(c.name.replace(/_/g, " "))),
     rows = kept(t),
-    data = take(t, Object.fromEntries(Object.entries(o.parts).filter(([p]) => p !== "grain")), rows),
+    data = take(t, Object.fromEntries(Object.entries(o.parts).filter(([p]) => !["grain", "top", "base"].includes(p))), rows),
     unit = called(thick, m).unit ?? "",
     per = unit === "cm" ? 100 : unit === "mm" ? 1000 : 1,
     words = rows.map((i) => (grainOf(grain.raw[i] ?? "") === null ? null : GRAINS[grainOf(grain.raw[i]!)!]!)),
     // The lowest bed is the first where the bases rise down the table, or where the file or the write-up says so.
-    topFirst = base
-      ? base.num![rows[0]!]! > base.num![rows.at(-1)!]!
-      : /\bbed 1 (?:is|=|was) (?:the )?(?:top|highest|youngest)/i.test(`${(t.over ?? []).join(" ")} ${m.text}`);
+    topFirst = deep
+      ? b!.num![rows[0]!]! < b!.num![rows.at(-1)!]!
+      : base
+        ? base.num![rows[0]!]! > base.num![rows.at(-1)!]!
+        : /\bbed 1 (?:is|=|was) (?:the )?(?:top|highest|youngest)/i.test(`${(t.over ?? []).join(" ")} ${m.text}`);
+  if (deep)
+    data.cols.unshift(
+      made(
+        "thick",
+        rows.map((i) => Number(thick.num![i]!.toFixed(thick.dp))),
+        thick.dp,
+      ),
+    );
   data.cols.push({
     name: "grain",
     type: "group",
@@ -258,7 +279,15 @@ function rawBeds(o: Offer, t: Table, m: Material, want: string[]): Raw {
     t,
     data,
     names: { thick: "Thickness", grain: "Grain size", rock: "Rock", name: "Bed", rows: "beds", row: "bed" },
-    set: { as: "beds", per, unit: per > 1 ? "m" : unit || "m", topFirst, want, steps: "beds" },
+    set: {
+      ...(deep ? { deep: true, from: Number(a!.num![rows[0]!]!.toFixed(3)) } : {}),
+      as: "beds",
+      per,
+      unit: per > 1 ? "m" : unit || "m",
+      topFirst,
+      want,
+      steps: "beds",
+    },
     y: ["thick"],
     by: "none",
   };
@@ -344,7 +373,7 @@ export const tracks: Form = {
       t = titleOf(g),
       { lag } = k === "strips" ? marksIn(g, S, aboutOf(g, S, t), t) : { lag: null };
     const cut = cutsOf(g);
-    return `${steps(g)}${daysOf(g) ? `, ${daysOf(g)}` : ""}. ${cut?.cut ? `The measured cut-off is ${saidHz(g, cut.cut)} and the calculated one ${saidHz(g, cut.design)}. ` : ""}${lag ? `${cap(low(lag.b.s.name))} was highest ${lagSaid(lag)} ${alongOf(g)[lag.b.i]! > alongOf(g)[lag.a.i]! ? "after" : "before"} ${low(lag.a.s.name)}. ` : ""}${S.map((s) => (placesIn(g).length && s.way === "stem" ? `${fullName(g, s)}, ${say(sumOf(s), 0, s.unit)} in all` : `${fullName(g, s)} highest at ${saidOf(s, s.hi)}, ${dated(g) ? "" : "at "}${whereOf(g, rowOf(s, s.hi))}`)).join(". ")}.`;
+    return `${steps(g)}${daysOf(g) ? `, ${daysOf(g)}` : ""}. ${cut?.cut ? `The measured cut-off is ${saidHz(g, cut.cut)} and the calculated one ${saidHz(g, cut.design)}. ` : ""}${lag ? `${cap(low(lag.b.s.name))} was highest ${lagSaid(lag)} ${alongOf(g)[lag.b.i]! > alongOf(g)[lag.a.i]! ? "after" : "before"} ${low(lag.a.s.name)}. ` : ""}${S.map((s) => (placesIn(g).length && s.way === "stem" ? `${fullName(g, s)}, ${say(sumOf(s), 0, s.unit)} in all` : `${fullName(g, s)} highest at ${saidOf(s, s.hi)}, ${dated(g) ? whereOf(g, rowOf(s, s.hi)) : atOf(g, rowOf(s, s.hi))}`)).join(". ")}.`;
   },
   table(g) {
     if (as(g) === "beds") {
@@ -356,7 +385,7 @@ export const tracks: Form = {
           b.rock || "not given",
           b.grain === null ? "none" : GRAINS[b.grain]!,
           say(b.to - b.from, 2, set(g, "unit", "m")),
-          say(b.from, 2, set(g, "unit", "m")),
+          say(spanOf(g, b, B)[deepIn(g) ? 1 : 0], 2, set(g, "unit", "m")),
         ]),
       };
     }
@@ -369,7 +398,7 @@ export const tracks: Form = {
       add: string[][] = S.some((s) => s.way === "stem" || s.way === "hung")
         ? [["In all", ...S.map((s) => (s.way === "stem" || s.way === "hung" ? say(sumOf(s), s.dp, s.unit) : ""))]]
         : [],
-      lv = S.flatMap((s) => s.levels.map((l) => [l.name, ...S.map((q) => (q === s ? saidOf(s, l.v) : ""))]));
+      lv = S.flatMap((s) => s.levels.map((l) => [l.name, ...S.map((q) => (q === s ? levelSaid(s, l.v) : ""))]));
     // Sixty rows are heard in full. Of more, each strip's highest and lowest.
     const most =
       g.n <= 60
@@ -387,7 +416,9 @@ export const tracks: Form = {
         ? {
             title: `Bed ${b.name}${b.rock ? `, ${low(b.rock)}` : ""}`,
             rows: [
-              { text: `${say(b.to - b.from, 2, set(g, "unit", "m"))} thick, from ${number(b.from, 2)} to ${say(b.to, 2, set(g, "unit", "m"))}` },
+              {
+                text: `${say(b.to - b.from, 2, set(g, "unit", "m"))} thick, from ${number(spanOf(g, b)[0], 2)} to ${say(spanOf(g, b)[1], 2, set(g, "unit", "m"))}${deepIn(g) ? " down" : ""}`,
+              },
               { text: b.grain === null ? "No grain size" : `Grain size: ${word(g, "grain", b.i)}` },
             ],
           }
@@ -436,7 +467,7 @@ export const tracks: Form = {
       return `${pl[a!.place]} had ${say(sumOf(a!), 0, a!.unit)} of ${low(a!.name)}, ${pl[b!.place]} ${say(sumOf(b!), 0, b!.unit)}`;
     }
     const lv = S.find((s) => s.levels.length);
-    if (lv && lv.hi >= lv.levels[0]!.v) return `${lv.name} reached ${saidOf(lv, lv.hi)}, past the level of ${saidOf(lv, lv.levels[0]!.v)}`;
+    if (lv && lv.hi >= lv.levels[0]!.v) return `${lv.name} reached ${saidOf(lv, lv.hi)}, past the level of ${levelSaid(lv, lv.levels[0]!.v)}`;
     const stem = S.find((s) => s.way === "hung"),
       next = stem ? S.find((s) => s !== stem) : undefined;
     if (stem && next) {

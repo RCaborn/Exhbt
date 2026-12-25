@@ -37,7 +37,11 @@ const LONG: Record<string, string> = {
   elev: "height",
   alt: "height",
   dist: "distance",
+  rh: "relative humidity",
 };
+/** Units a write-up puts in brackets after a thing's name. An abbreviation there, "heart rate (HR)", is no unit. */
+const UNITS =
+  "\\u00b0[CF]|%|knots|bpm|mph|mm|cm|m|km|kg|g|mg|L|ml|W|kW|V|mV|A|mA|N|kN|Pa|kPa|hPa|mbar|lux|dB|Hz|kHz|m/s|km/h|mg/L|\u00b5g/L|mmol/L|NTU|ppm|ppt";
 /** "Resp rate" as the write-up says it, "Respiratory rate": a cut-off word is made whole by the only word there that starts so. */
 export function whole(name: string, m: Material): string {
   const T = text(m);
@@ -57,7 +61,9 @@ export function whole(name: string, m: Material): string {
 }
 /** A unit of two parts written after a heading with no brackets, "nitrate mg/L", "flow l_per_min": it is taken whole, or the reader gets "Nitrate mg, L". */
 const PART = "(?:[\\u00b5\\u03bcunmkMGp]?(?:mol|g|U|IU|L|l|m|M|W|J|N|kat|eq|cd|S)|cells?|counts?|beats|breaths|kcal|µatm)",
-  BARE = new RegExp(`^(.*[A-Za-z)][A-Za-z)]+)[ _](${PART}) ?(?:/|_per_| per ) ?((?:[munkdc]?(?:L|l|m|g|mol)[23]?|min(?:ute)?|hr?|hour|day|s|sec|kg|ha|km)|m[²³])$`);
+  BARE = new RegExp(
+    `^(.*[A-Za-z)][A-Za-z)]+)[ _](${PART}) ?(?:/|_per_| per ) ?((?:[munkdc]?(?:L|l|m|g|mol)[23]?|min(?:ute)?|hr?|hour|day|s|sec|kg|ha|km)|m[²³])$`,
+  );
 /** A heading as a reader knows it. A last word the write-up puts straight after numbers is the unit ("flow cumecs"), and so is what follows this column's own highest or lowest there ("95 mmHg"). A letter the formula uses goes. */
 export function called(c: Col, m: Material): { name: string; unit?: string } {
   const h = heading(c, m),
@@ -81,13 +87,19 @@ export function called(c: Col, m: Material): { name: string; unit?: string } {
       );
     unit = seen.find(Boolean);
   }
+  if (!unit) unit = /[([] *(knots|metres|litres) *[)\]] *$/i.exec(c.name)?.[1]?.toLowerCase();
   name = name
     .replace(/[\s,;:]+$/, "")
     .replace(/ [A-Z]$/, "")
     // The one name that starts small and stays so.
     .replace(/^PH\b/, "pH")
     .replace(/^(?:mean|total|daily|monthly|hourly) (?=\w{4})/i, "");
-  return { name: whole(name, m), ...(unit ? { unit } : {}) };
+  const full = whole(name, m);
+  if (!unit && full.length > 3) unit = new RegExp(`\\b${esc(full)} \\((${UNITS})\\)`, "i").exec(T)?.[1];
+  // "Paces from the wall" is a distance, in paces.
+  const paced = !unit && /^(paces|strides|metres) ((?:from|along|inland|upstream|downstream)\b.*)$/i.exec(full);
+  if (paced) return { name: `Distance ${paced[2]!}`, unit: paced[1]!.toLowerCase() };
+  return { name: full, ...(unit ? { unit } : {}) };
 }
 
 /** What a reader would also call it. A title that says "the river" is about the flow. */
@@ -100,6 +112,7 @@ const ALSO: [RegExp, RegExp][] = [
   [/\b(?:pulse|heart rate)\b/i, /^(?:heart\w*|pulse)$/],
   [/\brespiratory\b/i, /^(?:breath\w*|respirat\w*)$/],
   [/\b(?:oxygen|spo2|saturation)\b/i, /^(?:oxygen|saturations?|spo2)$/i],
+  [/\bglucose\b/i, /^(?:sugars?|glucose)$/],
   [/\bsalinity\b/i, /^(?:salt\w*|salin\w*)$/],
   [/\bwidth\b/i, /^(?:wid(?:e|er|est|en\w*)|narrow\w*)$/],
   [/\bdepth\b/i, /^(?:deep\w*|shallow\w*)$/],
@@ -157,7 +170,8 @@ export const lower = (s: string): string => (/^\S*[a-z]?[A-Z]\S*[A-Z\d]/.test(s)
 
 const TIME = /\b(?:date|datetime|timestamp|time|hours?|hrs?|minutes?|mins?|seconds?|days?|weeks?|months?|years?)\b/i,
   UP = /\b(?:depth|height|altitude|alt|elevation|elev|below (?:surface|ground))\b/i,
-  WAY = /\b(?:distance|dist|chainage|position|along|station|(?:paces?|strides?|metres?|m|km) (?:from|along|inland|upstream|downstream)|paces|x|offset|displacement|crank angle|angle)\b/i,
+  WAY =
+    /\b(?:distance|dist|chainage|position|along|station|(?:paces?|strides?|metres?|m|km) (?:from|along|inland|upstream|downstream)|paces|x|offset|displacement|crank angle|angle)\b/i,
   FREQ = /\bfreq(?:uency)?\b/i,
   words = (c: Col): string => `${c.name.replace(/_/g, " ")} ${c.say ?? ""}`;
 export type Line = { col: Col; kind: "time" | "up" | "way" | "freq"; /** A second column with the time of day. */ clock?: Col };
@@ -169,12 +183,20 @@ export const minutes = (s: string): number | null => {
 /** What came out for each row, however the rows are sorted: how long a runner took, how tall a plant was. Nothing was measured along it. */
 const RESULT =
     /\b(?:finish(?:ing)?|race|reaction|response|completion|waiting|journey|travel|delivery|recovery|cooking|setting|run|total|average|mean|best|spent|taken) (?:time|minutes|hours|days|distance)\b|\btime (?:taken|spent|to )|\b(?:minutes|hours|days) (?:taken|spent|to )|\b(?!(?:water|tide|tidal|cliff|shore|mast|tower|sensor|probe|core|soil|ground|geopotential|station|the|above|sample|sampling|mean|slope|bed|wall)\b)[a-z]{3,} (?:height|elevation)\b/i,
-  STOP = /\b(?:station|site|stop|stage|visit|sample|reading|quadrat|point|level|layer|bed|unit|step|day|date|month|week|year|season|phase|period|time|event|note|remark|comment|weather|location|place|run|cast)s?\b/i;
+  STOP =
+    /\b(?:station|site|stop|stage|visit|sample|reading|quadrat|point|level|layer|bed|unit|step|day|date|month|week|year|season|phase|period|time|event|note|remark|comment|weather|location|place|run|cast)s?\b/i;
 /** A name of its own for every row, a person's, a plant's or a firm's: the rows are things put in order, and no one thing was followed along them. */
 const eachIsAThing = (t: Table, rows: readonly number[]): boolean =>
   t.cols.some(
     (c, k) =>
-      k < 3 && !c.made && !c.num && (c.type === "group" || c.type === "text") && !STOP.test(words(c)) && rows.length > 5 && new Set(rows.map((i) => c.raw[i])).size === rows.length && rows.every((i) => has(c, i) && minutes(c.raw[i]!) === null && c.raw[i]!.length < 40),
+      k < 3 &&
+      !c.made &&
+      !c.num &&
+      (c.type === "group" || c.type === "label" || c.type === "other") &&
+      !STOP.test(words(c)) &&
+      rows.length > 5 &&
+      new Set(rows.map((i) => c.raw[i])).size === rows.length &&
+      rows.every((i) => has(c, i) && minutes(c.raw[i]!) === null && c.raw[i]!.length < 40),
   );
 /** The column everything else is measured along: it only goes one way, and it is a time, a distance, a depth, a frequency or the months. */
 export function lineOf(t: Table): Line | null {
@@ -306,10 +328,18 @@ export function wayOf(name: string, V: readonly number[], others: readonly strin
 /* ---------------- levels a write-up measures against ---------------- */
 
 export type Level = { v: number; name: string; /** What passes it is over it, or under it. */ side: 1 | -1 };
-const NEEDED = /\b(?:must|should|needs?|needed|has to|have to|required?|recommend\w*|guidance|guidelines?|advice|safe\w*|legal\w*|allowed|once|kills?|killed|only (?:if|when))\b/i,
+const NEEDED =
+    /\b(?:must|should|needs?|needed|has to|have to|required?|recommend\w*|guidance|guidelines?|advice|safe\w*|legal\w*|allowed|once|kills?|killed|only (?:if|when))\b/i,
   LIMIT = /\b(limit|threshold|target|standard|trigger|guideline|maximum allowed|minimum allowed)\b/i;
 /** The levels the write-up holds a thing against: "a limit of 13.9 mm", "a total of 5 or more for urgent review". At most two. */
-export function levelsOf(name: string, unit: string | undefined, V: readonly number[], others: readonly string[], m: Material): Level[] {
+export function levelsOf(
+  name: string,
+  unit: string | undefined,
+  V: readonly number[],
+  others: readonly string[],
+  m: Material,
+  alone = false,
+): Level[] {
   const out: Level[] = [],
     lo = Math.min(...V),
     hi = Math.max(...V),
@@ -321,7 +351,9 @@ export function levelsOf(name: string, unit: string | undefined, V: readonly num
   // "Back under the threshold at 47.3" gives a reading, not the threshold: a number the file holds is a level only where it is tied to the word itself.
   const read = (v: number, s: string, at: number, w: RegExpExecArray): boolean =>
     V.includes(v) &&
-    !/^[^\d.;]{0,12}\b(?:of|is|was|at|to|=|:)? ?(?:about |just )?$/.test(at > w.index ? s.slice(w.index + w[0].length, at).replace(/\bat $/, "at a reading ") : "no") &&
+    !/^[^\d.;]{0,12}\b(?:of|is|was|at|to|=|:)? ?(?:about |just )?$/.test(
+      at > w.index ? s.slice(w.index + w[0].length, at).replace(/\bat $/, "at a reading ") : "no",
+    ) &&
     !(at < w.index && /^\S* ?\S{1,8} ?(?:[a-z]+ )?$/.test(s.slice(at, w.index)));
   for (const s of lines) {
     const about = spokenAt(name, others, s) >= 0;
@@ -330,15 +362,21 @@ export function levelsOf(name: string, unit: string | undefined, V: readonly num
       /(?<![\d.])(\d+(?:\.\d+)?)\s?([^\s\d.,;()]{1,8})?(?: or (more|above|over|higher|greater|less|below|under|lower))(?:(?:, or [^,;.]{3,30},)? (?:(?:calls?|asks?) for|for|needs|means|triggers) (?:an? |the )?([a-z]+(?: (?!(?:and|or|in|on|at|by|to|of|is|was)\b)[a-z]+)?))?/g,
     ))
       if (
-        about &&
+        // "Fish need 5 mg/L or more" doesn't say of what, where only one thing here is measured in mg/L.
+        (about || (alone && !!unit && q[2] === unit)) &&
         (q[4] !== undefined || LIMIT.test(s) || /\b(?:must|should|allowed|level|counts? as|counted as|needs?)\b/i.test(s)) &&
         (!q[2] || q[2] === unit) &&
         !(q[4] === undefined && / in any /.test(s.slice(q.index, q.index + 40)))
       )
-        put(Number(q[1]), q[4] ?? "limit", /less|below|under|lower/.test(q[3]!) ? -1 : 1);
+        put(Number(q[1]), q[4] ?? (!LIMIT.test(s) && /\bneeds?\b/i.test(s) ? "needed" : "limit"), /less|below|under|lower/.test(q[3]!) ? -1 : 1);
     // "Seeds are killed once the heap reaches at least 55 °C", "it should stay under 25 °C": something follows from it, so it is a level too.
     if (unit && NEEDED.test(s))
-      for (const q of s.matchAll(new RegExp(`\\b(at least|no less than|not (?:fall |drop )?below|at most|no more than|not (?:go |rise )?(?:above|over)|stay (?:under|below)|kept? (?:under|below)) (?:about )?(\\d+(?:\\.\\d+)?) ?${esc(unit)}(?![A-Za-z/])`, "gi"))) {
+      for (const q of s.matchAll(
+        new RegExp(
+          `\\b(at least|no less than|not (?:fall |drop )?below|at most|no more than|not (?:go |rise )?(?:above|over)|stay (?:under|below)|kept? (?:under|below)) (?:about )?(\\d+(?:\\.\\d+)?) ?${esc(unit)}(?![A-Za-z/])`,
+          "gi",
+        ),
+      )) {
         const least = /least|less|not.*below/i.test(q[1]!);
         put(Number(q[2]), least ? "needed" : "limit", 1);
       }
@@ -367,6 +405,10 @@ export const kiteCols = (t: Table, L: Line, m: Material): Col[] => {
   if (V.some((v) => v.some((x) => x < 0)) || units.size > 2 || [...units].some((u) => u && u !== "%")) return [];
   return C;
 };
+/** "Marram covered 81% at 10 paces": covers headed by the plant alone are percentages, where the write-up gives the highest of two of them so and no heading has a unit. */
+export const covers = (C: readonly Col[], m: Material): boolean =>
+  C.every((c) => !called(c, m).unit && !/\b(?:no|number|count|counted|n)\b|%/i.test(words(c)) && Math.max(...vals(c)) <= 100) &&
+  C.filter((c) => new RegExp(`(?<![\\d.])${esc(String(Math.max(...vals(c))))} ?(?:%|per cent\\b)`).test(text(m))).length > 1;
 /** Whether most of them come and go along the line: a kite is for things that are nowhere in part of it. */
 export const comeAndGo = (C: readonly Col[]): boolean =>
   C.filter((c) => vals(c).filter((v) => v === 0).length >= vals(c).length * 0.2).length >= C.length * 0.6;
@@ -474,17 +516,105 @@ export const grainOf = (s: string): number | null => {
   const w = s.trim();
   return (/very ?coarse|^v\.? ?c/i.test(w) ? 6 : (GRAIN.find(([re]) => re.test(w))?.[1] ?? null)) as number | null;
 };
-export type Beds = { thick: Col; base?: Col; grain: Col; rock?: Col; name?: Col };
+export type Beds = {
+  /** How thick each is, or the depths it starts and ends at. */ thick?: Col;
+  top?: Col;
+  base?: Col;
+  grain: Col;
+  rock?: Col;
+  name?: Col;
+};
 export function bedsOf(t: Table): Beds | null {
   if (t.n < 6 || t.n > 200) return null;
   const C = t.cols.filter((c) => !c.made),
     thick = C.find((c) => !!c.num && /\bthick(?:ness)?\b/i.test(words(c)) && vals(c).every((v) => v > 0)),
     grain = C.find((c) => /\bgrain/i.test(words(c)) && c.raw.filter((r) => grainOf(r) !== null).length >= t.n * 0.6);
-  if (!thick || !grain || vals(thick).length < t.n) return null;
-  const rock = C.find((c) => c !== grain && /\b(?:litholog\w*|rock|sediment|soil|type|material)\b/i.test(words(c)) && !c.num),
-    base = C.find((c) => !!c.num && /\bbase\b|\bbottom\b/i.test(words(c))),
-    name = C.find((c) => c !== thick && /\b(?:bed|unit|layer|horizon)\b/i.test(words(c)) && new Set(c.raw).size === t.n);
-  return { thick, grain, ...(rock ? { rock } : {}), ...(base ? { base } : {}), ...(name ? { name } : {}) };
+  // A borehole's log gives the depth each layer starts and ends at: the next one starts where this one ends.
+  const pair =
+    thick || !grain
+      ? null
+      : C.flatMap((a) => C.map((b) => [a, b] as const)).find(
+          ([a, b]) =>
+            !!a.num &&
+            !!b.num &&
+            /\b(?:from|top|start)\b/i.test(words(a)) &&
+            /\b(?:to|base|bottom|end)\b/i.test(words(b)) &&
+            vals(a).length === t.n &&
+            vals(b).length === t.n &&
+            b.num.every((v, i) => v > a.num![i]! && (i === t.n - 1 || Math.abs(a.num![i + 1]! - v) < 1e-6)),
+        );
+  if ((!thick && !pair) || !grain || (thick && vals(thick).length < t.n)) return null;
+  const rock =
+      C.find((c) => c !== grain && /\b(?:litholog\w*|rock|sediment|soil|type|material)\b/i.test(words(c)) && !c.num) ??
+      (pair
+        ? C.find((c) => c !== grain && /\b(?:unit|layer|stratum|strata|formation|geology|description|deposit)\b/i.test(words(c)) && !c.num)
+        : undefined),
+    base = pair ? pair[1] : C.find((c) => !!c.num && /\bbase\b|\bbottom\b/i.test(words(c))),
+    name = C.find((c) => c !== thick && c !== rock && /\b(?:bed|unit|layer|horizon)\b/i.test(words(c)) && new Set(c.raw).size === t.n);
+  return { ...(thick ? { thick } : { top: pair![0] }), grain, ...(rock ? { rock } : {}), ...(base ? { base } : {}), ...(name ? { name } : {}) };
+}
+
+/* ---------------- a file with a column for the place ---------------- */
+
+export type Wide = { t: Table; places: string[]; things: Col[]; at: Col[][] };
+const WIDE = new WeakMap<Table, Wide | null>();
+/** "Pond, week, temperature, oxygen": two or three places one under another in a file, each measured at the same steps. The same table with a column for each thing in each place, which is how strips stand side by side. */
+export function wideOf(t: Table, m: Material): Wide | null {
+  const had = WIDE.get(t);
+  if (had !== undefined) return had;
+  const w = widen(t, m);
+  WIDE.set(t, w);
+  return w;
+}
+function widen(t: Table, m: Material): Wide | null {
+  if (t.n < 12 || t.n > 3000 || lineOf(t)) return null;
+  for (const by of t.cols.slice(0, 4)) {
+    if (by.made || by.type !== "group" || by.num || !by.levels || !by.lv || by.levels.length < 2 || by.levels.length > 3 || by.gaps) continue;
+    const subs = by.levels.map((_, k) => ({ ...t, keep: Uint8Array.from(t.keep, (v, i) => (v && by.lv![i] === k ? 1 : 0)) })),
+      rows = subs.map(kept),
+      L = subs.map((q, k) => (rows[k]!.length < 6 ? null : lineOf({ ...q, cols: q.cols.filter((c) => c !== by) }))),
+      one = L[0];
+    if (!one || one.clock || L.some((l) => !l || l.col !== one.col)) continue;
+    const x = one.col,
+      val = (i: number) => (x.levels && x.lv ? x.lv[i]! : x.num![i]!),
+      X = [...new Set(rows.flat().map(val))].sort((a, b) => a - b);
+    // Places measured at other times than each other don't share one line.
+    if (rows.some((l) => l.length < X.length * 0.8)) continue;
+    const C = measured({ ...t, cols: t.cols.filter((c) => c !== by) }, one, m);
+    if (C.length < 2 || C.length * by.levels.length > 9) continue;
+    const at = X.map((v) => rows.map((l) => l.find((i) => val(i) === v))),
+      pick = (c: Col, R: readonly (number | undefined)[], name: string): Col => ({
+        ...c,
+        ...(c !== x && called(c, m).unit ? { unit: called(c, m).unit! } : {}),
+        name,
+        short: name,
+        raw: R.map((i) => (i === undefined ? "" : (c.raw[i] ?? ""))),
+        num: Float64Array.from(R, (i) => (i === undefined ? NaN : (c.num?.[i] ?? NaN))),
+        ...(c.lv ? { lv: Int16Array.from(R, (i) => (i === undefined ? -1 : c.lv![i]!)) } : {}),
+        gaps: R.filter((i) => i === undefined || !has(c, i)).length,
+      }),
+      line = pick(
+        x,
+        at.map((l) => l.find((i) => i !== undefined)),
+        x.name,
+      ),
+      cols = by.levels.map((p, k) =>
+        C.map((c) =>
+          pick(
+            c,
+            at.map((l) => l[k]),
+            `${p} ${c.name}`,
+          ),
+        ),
+      );
+    return {
+      t: { ...t, n: X.length, cols: [line, ...cols.flat()], keep: new Uint8Array(X.length).fill(1), left: [] },
+      places: by.levels,
+      things: C,
+      at: cols,
+    };
+  }
+  return null;
 }
 
 /* ---------------- what is offered ---------------- */
@@ -509,6 +639,7 @@ const apart = (C: readonly Col[], H: readonly { name: string; unit?: string }[],
         vals(C[k]!),
         H.filter((o) => o !== h).map((o) => o.name),
         m,
+        H.every((o) => o === h || o.unit !== h.unit),
       ).length,
   ) ||
   m.sentences.some(
@@ -549,7 +680,7 @@ export function offersIn(t: Table, m: Material): Offer[] {
       put(
         "beds",
         {
-          thick: beds.thick.name,
+          ...(beds.thick ? { thick: beds.thick.name } : { top: beds.top!.name, base: beds.base!.name }),
           grain: beds.grain.name,
           ...(beds.rock ? { rock: beds.rock.name } : {}),
           ...(beds.name ? { name: beds.name.name } : {}),
@@ -559,7 +690,23 @@ export function offersIn(t: Table, m: Material): Offer[] {
       ),
     ];
   const L = lineOf(t);
-  if (!L || settings(t, L)) return [];
+  if (!L) {
+    const w = wideOf(t, m);
+    if (!w) return [];
+    const x = lineOf(w.t)!,
+      things = w.things.map((c) => called(c, m).name);
+    // One unit for all of them, or things the write-up never speaks of, is no comparison of places.
+    if (new Set(w.things.map((c) => called(c, m).unit ?? "")).size < 2 || w.things.filter((c) => spoken(c, w.things, m)).length < 2) return [];
+    return [
+      put(
+        x.kind === "up" ? "core" : "strips",
+        { x: x.col.name, ...Object.fromEntries(w.at.flat().map((c, k) => [`m${k}`, c.name])) },
+        fit("", things.map(lower), `, ${over(w.places)} side by side`),
+        { places: w.places, things, long: true, first: true },
+      ),
+    ].filter((o) => o.set!.as === "strips");
+  }
+  if (settings(t, L)) return [];
   // How deep a search or a cut in a tree goes isn't how deep the ground is.
   if (
     L.kind === "up" &&
@@ -579,7 +726,7 @@ export function offersIn(t: Table, m: Material): Offer[] {
       put(
         "kite",
         { x: L.col.name, ...Object.fromEntries(pick(kites, 8, m).map((c, k) => [`m${k}`, c.name])) },
-        `how much of each kind there is ${/^distance/.test(along) ? "along the way" : `at each ${along}`}, a shape for each`,
+        `how much of each kind there is ${/^distance/.test(along) || L.kind === "way" ? "along the way" : `at each ${along}`}, a shape for each`,
         { first: true },
       ),
     ];
@@ -635,7 +782,7 @@ export function offersIn(t: Table, m: Material): Offer[] {
         "",
         use.map(say1),
         upright
-          ? ` down the ${along}, side by side`
+          ? ` ${/height|altitude|elevation/.test(along) ? "up" : "down"} the ${along}, side by side`
           : ` along one ${L.kind === "time" ? "time" : L.kind === "freq" ? "frequency" : "distance"}, a strip each`,
       ),
       { ...(ones.length > use.length ? { more: ones.length - use.length } : {}), ...(apart(ones, H, m) ? { first: true } : {}) },
