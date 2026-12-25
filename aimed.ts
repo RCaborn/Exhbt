@@ -4,6 +4,7 @@ import { Graph } from "./draw/scene";
 import { topStep, stepsNamed, OTHER } from "./draw/tells";
 import type { Checked } from "./draw";
 import { whereOf } from "./facts";
+import { hadIt } from "./forms/halves";
 import type { Material } from "./read-all";
 import { stepped } from "./steps";
 
@@ -12,6 +13,16 @@ import { stepped } from "./steps";
  * "highest"), by our own numbers. The mark that was chosen before is what the write-up says most about, and that may be another step.
  */
 export function aimed(g: Checked, finding: string, m: Material): Checked {
+  return placed(held(g), finding, m);
+}
+/** Two groups that are a thing and the lack of it, neither picked out: the title says what the thing did, so the group that had it is dark. */
+function held(g: Checked): Checked {
+  const r = g.recipe,
+    levels = r.by && g.data ? g.data.cols.find((c) => c.name === r.by)?.levels : undefined,
+    had = r.strong === "" && !r.strongs?.length && levels ? hadIt(levels, r.title.replace(/\{[^}]*\}/g, " ")) : null;
+  return had ? { ...g, recipe: { ...r, strong: had } } : g;
+}
+function placed(g: Checked, finding: string, m: Material): Checked {
   const r = g.recipe;
   if (r.form !== "cloud" || r.small || r.steps?.length || r.y.length !== 1 || !r.x || !g.data) return g;
   const G = new Graph(g.recipe, g.data),
@@ -36,7 +47,13 @@ export function aimed(g: Checked, finding: string, m: Material): Checked {
   const kind = r.centre === "median" ? "median" : "mean",
     f = m.facts.find(
       (q) =>
-        q.kind === kind && q.table === r.table && q.cols[0] === r.y[0] && q.conds.length === 1 && q.conds[0]!.col === r.x && q.conds[0]!.op === "=" && Number(q.conds[0]!.value.replace(/,/g, "")) === at[k],
+        q.kind === kind &&
+        q.table === r.table &&
+        q.cols[0] === r.y[0] &&
+        q.conds.length === 1 &&
+        q.conds[0]!.col === r.x &&
+        q.conds[0]!.op === "=" &&
+        Number(q.conds[0]!.value.replace(/,/g, "")) === at[k],
     );
   if (!f || f.id === r.mark) return g;
   const used = `${r.title} ${r.note ?? ""} ${r.tested ?? ""}`,
@@ -51,5 +68,8 @@ export function aimed(g: Checked, finding: string, m: Material): Checked {
       ...(f.of !== undefined ? { of: f.of } : {}),
       from: f.from,
     };
-  return { ...g, recipe: { ...r, mark: f.id, facts: [...r.facts.filter((q) => q.id !== f.id && (q.id !== r.mark || used.includes(`{${q.id}}`))), own] } };
+  return {
+    ...g,
+    recipe: { ...r, mark: f.id, facts: [...r.facts.filter((q) => q.id !== f.id && (q.id !== r.mark || used.includes(`{${q.id}}`))), own] },
+  };
 }
