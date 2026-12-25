@@ -1,5 +1,5 @@
 import type { RawTable } from "./read";
-import { inBrackets, isGap, squash } from "./num";
+import { inBrackets, isGap, oddly, squash } from "./num";
 import { whenOf } from "./when";
 import { unitWords } from "./units";
 
@@ -17,7 +17,8 @@ import { unitWords } from "./units";
 export const isNumberish = (s: string) =>
   (/^[~<>≈]?\s*[-+−–]?\s*[£$€]?\s*[-+−–]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?\s*(%|°C?|[a-zA-Zµ/²³]{1,5})?(\s*\([^)]*\))?\s?[*\u2020\u2021]*$/.test(s.trim()) &&
     /\d/.test(s.replace(/\([^)]*\)/g, ""))) ||
-  inBrackets(s);
+  inBrackets(s) ||
+  oddly(s);
 /** What people write where a reading is missing. */
 export const isLost = (s: string) =>
   isGap(s) ||

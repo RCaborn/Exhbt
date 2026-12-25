@@ -1,17 +1,33 @@
 import { BIG, cap, EDGE, fitRows, flag, flank, fronted, held, lighter, noteLine, under, upright } from "./kit";
-import { FEW, pile, r1, radius } from "./marks";
+import { pile, r1, radius } from "./marks";
 import { folded, inTitle, stepsOf } from "./order";
 import type { Box } from "./place";
 import { footAxis, heart, order, tickSize } from "./plane";
 import { dateTicks, endTicks, logTicks, mean, median, nice, ownEnds, scale, ticks, undated, startsAt } from "./scale";
 import { LEAD, type Graph, type Line, type Note, type Scene, type Shade } from "./scene";
 import type { Both } from "./tells";
-import { cell, dateShow, lettered, lineIs, number, reads, twoTimes, unit, wrap } from "./text";
+import { cell, dateShow, lettered, lineIs, number, own as ownName, reads, twoTimes, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
 const places2 = (t: string) => /\.(\d+)/.exec(t)?.[1].length ?? 0;
 type Row = { name: string; /** Which value of the group column it is. */ k: number; is: number[]; count: string };
 /** A title about how far things moved: the change itself is then what the picture has to show. */
+const near1 = (v: number, dp: number) => Number((v + Math.sign(v) * 1e-9).toFixed(dp));
+const TOLD =
+  /(?:\b(?:by|gain(?:ed|s)?|los[et]s?|fell|rose|grew|dropped|climbed|added|up|down|cut|difference|gap|change|increase|decrease|drop|rise|fall)(?: (?:of|by|about|around|roughly|nearly|almost|just|over|an?|average))* [\u00a3$\u20ac]?)(\d[\d,]*(?:\.\d+)?)|[\u00a3$\u20ac]?(\d[\d,]*(?:\.\d+)?)(?: ?[a-z\u00b0%]+)? (?:points?|more|less|fewer|extra|[a-z]{2,}er)\b/gi;
+/** Words that give a change nearly as large as this one and not the same: how finely they give it where the readings round to theirs, or null where they don't. Nothing where no words speak of it. */
+export function changeSaid(words: string, raw: number, dp: number): number | null | undefined {
+  let out: number | null | undefined;
+  for (const m of words.matchAll(TOLD)) {
+    const t = (m[1] ?? m[2])!.replace(/,/g, ""),
+      d = (t.split(".")[1] ?? "").length,
+      x = Number(t);
+    if (Math.abs(x - raw) > 1.5 * 10 ** -Math.min(d, dp) || near1(near1(raw, dp), Math.min(d, dp)) === x) continue;
+    if (near1(raw, d) !== x) return null;
+    out = d;
+  }
+  return out;
+}
 const MOVED =
   /\b(?:rose|risen|ris(?:e|es|ing)|fell|fall(?:s|en|ing)?|grew|grow(?:s|n|th|ing)?|gain(?:s|ed|ing)?|los[st]|loses?|losing|drop(?:s|ped|ping)?|climb\w*|jump\w*|increas\w*|decreas\w*|declin\w*|improv\w*|reduc\w*|chang\w*|cut|shrank|shrunk|doubled?|halved?|as much as|(?:more|less) than|up|down)\b/i;
 
@@ -53,7 +69,10 @@ export function strips(s: Scene, g: Graph) {
     fold = r.form !== "marks" || log ? null : folded(here.map((k) => g.called(by!.levels![k]!))),
     m2 = fold?.parts.length ?? 1,
     twos = m2 === 2 && !part && (!picked || group !== null),
-    late = new Set(fold && twos ? fold.at.flatMap((q, j) => (j % 2 ? [here[q]!] : [])) : []);
+    // Chalk and no chalk are two sorts: the group the recipe names is dark, or else, in each pair, the sort the title names, or the second of them.
+    calls = fold && twos && !fold.turn && !leads?.length ? inTitle(g, fold.parts) : [],
+    after2 = calls.length === 1 ? calls[0]! : 1,
+    late = new Set(fold && twos && (fold.turn || !leads?.length) ? fold.at.flatMap((q, j) => (j % 2 === after2 ? [here[q]!] : [])) : []);
   const strong = (i: number): boolean => {
     if (late.size) return late.has(of1(i));
     if (chosen) return chosen.has(i);
@@ -189,9 +208,8 @@ export function strips(s: Scene, g: Graph) {
       : (told[k] && places2(told[k]!) === whole ? told[k]! : unit(number(v, whole), vc.unit)).replace(bare, ""),
   );
 
-  // How far each pair moved, from the numbers as they are printed: £2,340 less £2,094. Only where the title speaks of it and the two are an earlier and a later one.
-  const plain1 = (t: string) => Number(t.replace(/[^\d.\u2212-]/g, "").replace("\u2212", "-")),
-    moves = sets.map((_, k) => {
+  // How far each pair moved, worked out from the readings and rounded once. Where the words give another figure for it, theirs if the readings bear it out, and else none. Only where the title speaks of it and the two are an earlier and a later one.
+  const moves = sets.map((_, k) => {
       if (
         !twos ||
         !fold?.turn ||
@@ -203,8 +221,12 @@ export function strips(s: Scene, g: Graph) {
         /:/.test(printed[k]! + printed[k - 1]!)
       )
         return "";
-      const dp = Math.max(places2(printed[k]!), places2(printed[k - 1]!)),
-        v = Number((plain1(printed[k]!) - plain1(printed[k - 1]!)).toFixed(dp));
+      const raw = middles[k]! - middles[k - 1]!,
+        own1 = Math.max(places2(printed[k]!), places2(printed[k - 1]!)),
+        told1 = changeSaid([g.words(r.title), g.words(r.note), r.tested ?? "", ...r.stated.map((q) => q.quote)].join(". "), Math.abs(raw), own1);
+      if (told1 === null) return "";
+      const dp = told1 ?? own1,
+        v = near1(raw, dp);
       return !Number.isFinite(v)
         ? ""
         : v === 0
@@ -282,13 +304,18 @@ export function strips(s: Scene, g: Graph) {
   // A short list of named moments has every name written, stepped up in lanes so none can touch.
   const lanes = names0
       ? stagger(
-          rows.map((i) => ({ i, x: x(V[i]!), w: s.m(g.label(i), s.tag, hot(i) ? "b" : "r") + 2 })),
+          rows.map((i) => ({ i, x: x(V[i]!), w: Math.max(s.m(g.label(i), s.tag, hot(i) ? "b" : "r"), s.m(g.did(i), s.tag, "r")) + 2 })),
           s.w,
         )
       : [],
     named = lanes.length > 0,
     tall = named ? Math.max(...lanes.map((q) => q.lane)) + 1 : 0,
-    laneH = s.tag * LEAD + 7;
+    laneH = s.tag * LEAD + 7,
+    /* What an event did stands under its name, so that lane is a line taller. */ laneY = (k: number) =>
+      Array.from({ length: Math.max(0, tall - 1 - k) }, (_, j) => tall - 1 - j).reduce(
+        (a, q) => a + laneH + (lanes.some((l) => l.lane === q && g.did(l.i)) ? s.tag * LEAD : 0),
+        0,
+      );
   // Room asked for by the note opens under the row it is about, or above the first.
   const twoRows = diff && !picked && !noted ? pair.map(rowOf).filter((k) => k >= 0) : [];
   const lane =
@@ -317,7 +344,7 @@ export function strips(s: Scene, g: Graph) {
   const hung = lineAt !== undefined && (tile || s.m(lineSaid, s.tag, "r") + 10 > Math.max(lineAt, s.w - EDGE - lineAt)) ? flag(s, lineSaid, lineAt) : null;
   const guided =
     (tile || (!side && sets.length > 1) || (s.phone && sets.length === 1)) && s.words && r.guide?.kind === "level" ? (hung?.h ?? s.tag * LEAD) + 9 : 0;
-  let y = head + guided + (s.words && note && !dated ? 8 : 2) + tall * laneH + (named ? 10 : 0);
+  let y = head + guided + (s.words && note && !dated ? 8 : 2) + (named ? laneY(-1) + 10 : 0);
   // The change is the finding, so it is the large number: of the one pair the plan names, or of them all. It has a band of its own between the two rows it joins.
   const mainOf = moved && leads?.length ? new Set(leads.map((k) => Math.floor(rowOf(k) / 2))) : null,
     wide = (k: number) => !mainOf || mainOf.has(Math.floor(k / 2)),
@@ -443,8 +470,7 @@ export function strips(s: Scene, g: Graph) {
   let what = mid && !slow && says ? printed.findIndex((t, k) => !!t && sets[k]!.is.length > 1) : -1;
   const kindly = useMean ? "average" : "median";
   // Each group's middle: an ink tick that opens round the marks, with its value printed over it.
-  const counted = !opened && Math.max(...sets.map((q) => q.is.length)) <= FEW,
-    spots: Box[] = [],
+  const spots: Box[] = [],
     over1: { k: number; b: Box; own: Box; size: number }[] = [];
   let number1: Box | undefined;
   if (mid)
@@ -456,16 +482,12 @@ export function strips(s: Scene, g: Graph) {
         h = opened ? reach[k]! + 2 + stub : tile ? reach[k]! + 3 : text ? reach[k]! + 5 : reach[k]! * 0.6 + 3,
         size = large.has(k) ? big : s.tag,
         weight = large.has(k) ? ("f" as const) : ("b" as const);
-      // It lies over its own readings, whichever step of the drawing they come with, and a thin edge in the ground's colour keeps it apart from them.
+      // It lies behind its own readings and stands clear of them at both ends, whichever step of the drawing they come with.
       const tick = opened
           ? `M${r1(px)} ${r1(base[k]! - h)}v${stub}M${r1(px)} ${r1(base[k]! + h)}v${-stub}`
-          : `M${r1(px)} ${r1(base[k]! - h)}V${r1(base[k]! + h - 3)}`,
+          : `M${r1(px)} ${r1(base[k]! - h)}V${r1(base[k]! + h - (q.is.length > 1 ? 0 : 3))}`,
         layer = !(by && !picked && !tail) && q.is.some(hot) ? ("finding" as const) : ("guides" as const);
-      const lies = counted ? q.is.filter((i) => Math.abs(at(i)[0] - px) < bold + 3) : [];
-      if (q.is.length > 1 && !counted) s.line(layer, tick, "gx-mean-back");
-      s.line(layer, tick, `gx-mean${text || tile ? "" : " gx-faded"}`);
-      // Few enough to count, every one of them shows: those the tick would hide lie over it.
-      for (const on of [false, true]) s.marks(layer, on ? "strong" : "soft", lies.filter((i) => hot(i) === on).map(at), on ? bold : rad, { sole: true });
+      s.behind(layer, tick, `gx-mean${text || tile ? "" : " gx-faded"}`);
       s.room.line([px, base[k]! - h], [px, base[k]! + h - 3], opened ? 5 : 1);
       if (!text) return;
       const w = s.m(text, size, weight) + 1;
@@ -629,10 +651,17 @@ export function strips(s: Scene, g: Graph) {
   if (named)
     for (const q of lanes) {
       const [a, b] = at(q.i),
-        ty = s.head + (tall - 1 - q.lane) * laneH,
+        ty = s.head + laneY(q.lane),
         on = hot(q.i) ? "finding" : "marks";
       s.line(on, `M${r1(a)} ${r1(ty + 3)}V${r1(b - bold - 3)}`, "gx-lead");
-      s.write(on, [{ text: g.label(q.i), weight: hot(q.i) ? "b" : "r" }], a + (q.end ? -6 : 6), ty, q.end ? "end" : "start", { halo: true });
+      s.write(
+        on,
+        [{ text: g.label(q.i), weight: hot(q.i) ? ("b" as const) : ("r" as const) }, ...(g.did(q.i) ? [{ text: g.did(q.i) }] : [])],
+        a + (q.end ? -6 : 6),
+        ty,
+        q.end ? "end" : "start",
+        { halo: true },
+      );
     }
   else if (s.words && dated && g.label(rows[0])) {
     const o = [...rows].sort((a, b) => V[a]! - V[b]!),
@@ -645,7 +674,10 @@ export function strips(s: Scene, g: Graph) {
         main = H.includes(i);
       s.callout(
         main ? "finding" : "marks",
-        [[t], wrap(t, 120, s.tag, main ? "b" : "r", s.m)].map((l) => l.map((text) => ({ text, weight: main ? ("b" as const) : ("r" as const) }))),
+        [[t], wrap(t, 120, s.tag, main ? "b" : "r", s.m)].map((l) => [
+          ...l.map((text) => ({ text, weight: main ? ("b" as const) : ("r" as const) })),
+          ...(main && g.did(i) ? [{ text: g.did(i) }] : []),
+        ]),
         { x: a, y: b, r: bold + 1 },
         all,
         {
@@ -653,14 +685,14 @@ export function strips(s: Scene, g: Graph) {
           near: 6,
           prefer: [0, -1],
           others: rows.filter((o) => o !== i).map(at),
-          ...(main ? { must: true, say: `${t}: ${cell(vc, i)}` } : { only: true }),
+          ...(main ? { must: true, say: `${t}: ${cell(vc, i)}${g.did(i) ? `. ${g.did(i)}` : ""}` } : { only: true }),
         },
       );
     }
   }
   // The zero line and the limit are drawn last, opened wherever words lie across them.
   if (!show && !log && lo < 0 && hi > 0) upright(s, "ground", x(0), head + 2, foot, "gx-axis");
-  if (r.guide?.kind === "level") for (const px of aims) upright(s, "guides", px, head + 2, foot, "gx-guide");
+  if (r.guide?.kind === "level") for (const px of aims) upright(s, "guides", px, head + 2, foot, "gx-guide", true);
   s.h = Math.max(s.h, end + 2);
   under(s, after);
   const nm = short(g.name(vn)),
@@ -677,6 +709,7 @@ export function strips(s: Scene, g: Graph) {
         title: t || cell(vc, i, nm),
         rows: [
           ...(t ? [{ text: vc.type === "date" ? cell(vc, i) : `${nm} ${cell(vc, i)}` }] : vc.type === "date" ? [] : nm ? [{ text: nm }] : []),
+          ...(dated && g.did(i) ? [{ text: g.did(i) }] : []),
           ...(by ? [{ shade: (hot(i) ? "strong" : "soft") as Shade, text: cell(by, i) }] : []),
           ...extra.slice(0, 2).map((c) => ({ text: `${short(g.name(c.name))} ${cell(c, i)}` })),
         ],
@@ -704,7 +737,8 @@ function listed(s: Scene, g: Graph, rows: number[], V: (number | null)[]) {
     head = year ? z * LEAD + 6 : 0;
   // A long name takes a second line, and so more of the page.
   const text = o.map((i) => fitRows(s, g.label(i), s.w - EDGE - name, hot(i) ? "b" : "r")),
-    tall = text.map((t) => t.length * line + 6),
+    did = o.map((i) => (g.did(i) ? fitRows(s, g.did(i), s.w - EDGE - name, "r") : [])),
+    tall = text.map((t, k) => (t.length + did[k]!.length) * line + 6),
     top = 12 + head,
     high = Math.max(230, tall.reduce((a, b) => a + b, 0) * 1.12),
     y = scale(lo, hi, top, top + high);
@@ -733,9 +767,9 @@ function listed(s: Scene, g: Graph, rows: number[], V: (number | null)[]) {
     s.line(on, `M${r1(left + 14 + R + 3)} ${r1(at[k])}L${r1(name - 7)} ${r1(ny[k])}`, "gx-lead");
     s.write(
       on,
-      text[k]!.map((t) => ({ text: t, weight: hot(i) ? ("b" as const) : ("r" as const) })),
+      [...text[k]!.map((t) => ({ text: t, weight: hot(i) ? ("b" as const) : ("r" as const) })), ...did[k]!.map((t) => ({ text: t }))],
       name,
-      ny[k] - (text[k]!.length * line) / 2,
+      ny[k] - ((text[k]!.length + did[k]!.length) * line) / 2,
     );
   });
   const pt = (i: number): [number, number] => [left + 14, y(V[i]!)];
@@ -747,7 +781,7 @@ function listed(s: Scene, g: Graph, rows: number[], V: (number | null)[]) {
     y: o.map((i) => pt(i)[1]),
     shade: o.map((i) => (hot(i) ? "strong" : "soft")),
     steps: o.map((_, k) => k),
-    read: (k) => ({ title: g.label(o[k]), rows: [{ text: cell(g.col(g.r.x)!, o[k]) }] }),
+    read: (k) => ({ title: g.label(o[k]), rows: [{ text: cell(g.col(g.r.x)!, o[k]) }, ...(g.did(o[k]) ? [{ text: g.did(o[k]) }] : [])] }),
   };
 }
 
@@ -784,7 +818,7 @@ function stagger(items: { i: number; x: number; w: number }[], width: number) {
 /** `few`: two to twelve stated numbers on one scale. */
 export function few(s: Scene, g: Graph, stacked = false): void {
   const r = g.r,
-    vals = r.y.map((id) => ({ id, v: g.value(id)!, name: r.names[id] ?? "" })).filter((q) => q.v);
+    vals = r.y.map((id) => ({ id, v: g.value(id)!, name: ownName(r.names, id) ?? "" })).filter((q) => q.v);
   const u = (vals[0].v as { unit?: string }).unit,
     aim = r.guide?.kind === "level" ? g.value(r.guide.at) : undefined;
   const dp = Math.max(0, ...vals.map((q) => q.v.text.match(/\.(\d+)/)?.[1].length ?? 0));
@@ -1007,7 +1041,7 @@ export function few(s: Scene, g: Graph, stacked = false): void {
         s.write(on, [{ text: label, size: h, weight: hot ? "f" : "r" }], over ? a - edge : a + edge, b - h * 0.62, over ? "end" : "start", { halo: true });
       else s.write(on, [{ text: label, size: hot ? 22 : s.tag, weight: hot ? "f" : "r" }], s.w, b - R - 8 - (hot ? 22 : s.tag) * 1.24, "end");
     });
-  if (aim && (side || two)) upright(s, "guides", x(aim.value), top - 6, foot, "gx-guide gx-dots");
+  if (aim && (side || two)) upright(s, "guides", x(aim.value), top - 6, foot, "gx-guide gx-dots", true);
   s.h = Math.max(s.h, end + 2);
   s.hits = {
     x: at.map((p) => p[0]),

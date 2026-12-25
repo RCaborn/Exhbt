@@ -1,4 +1,5 @@
 import { test } from "@playwright/test";
+/* eslint-disable @typescript-eslint/no-explicit-any -- the engine's own check, which looks inside a finished graph by hand */
 import { is as check } from "./graphs";
 import { askAgain, graphOf, lookAt, planOf } from "../lib/graphs/graph5";
 import { countWords, figure } from "../components/graphs/draw/figure";
@@ -519,7 +520,7 @@ test("round6-words", async () => {
         ["After the change", "31", "295"],
       ],
       FEW: R3 = [
-        ["Before the change", "9", "14"],
+        ["Before the change", "9", "16"],
         ["After the change", "4", "16"],
       ];
     for (const [part, whole, want, not] of [
@@ -542,9 +543,9 @@ test("round6-words", async () => {
       ["Sank", "Boats", "Sank, out of all boats"],
       ["Let in", "All appeals", "Let in, out of all appeals"],
       ["Finished", "Total", "Finished, out of the total"],
-      ["Replied", "Number asked", "Replied, out of those asked"],
+      ["Replied", "Number asked", "Replied, out of all those asked"],
     ] as const) {
-      const t = overIt(await shares(part, whole, FEW, `${part}: 9 of 14 before the change and 4 of 16 after it.`));
+      const t = overIt(await shares(part, whole, FEW, `${part}: 9 of 16 before the change and 4 of 16 after it.`));
       is(
         `circles have no scale in per cent: ${want}`,
         t.every((q) => q.includes(want) && !/%/.test(q) && !/all all/.test(q)),
@@ -577,7 +578,7 @@ test("round6-words", async () => {
       twice.every((q) => q.includes("Share of expert parts")),
       twice[0]!.slice(0, 160),
     );
-    const few2 = overIt(await shares("Expert", "Expert parts", FEW, "9 of 14 expert parts went to women before the change and 4 of 16 after it."));
+    const few2 = overIt(await shares("Expert", "Expert parts", FEW, "9 of 16 expert parts went to women before the change and 4 of 16 after it."));
     is(
       "nor over circles",
       few2.every((q) => q.includes("Share of expert parts") && !/out of all/.test(q)),

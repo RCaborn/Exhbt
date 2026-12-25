@@ -1,9 +1,13 @@
 import type { Checked } from "@/components/graphs/draw";
 import { conditions, match } from "@/components/graphs/draw/slice";
-import { date, number, unit as withUnit } from "@/components/graphs/draw/text";
+import { Graph } from "@/components/graphs/draw/scene";
+import { wholeAgain } from "@/components/graphs/draw/whole";
+import { date, number, sized, unit as withUnit } from "@/components/graphs/draw/text";
 import type { Fact, PlotData } from "./recipe";
 import { between } from "./num";
 import { wordNumber } from "./written";
+import { formOf, read } from "./forms";
+import { about, portionAgain, Ties, titleOf } from "./forms/kit";
 
 /**
  * The same graph with its facts read off its rows again, so an edited cell changes the words that give it. A title
@@ -53,12 +57,54 @@ export function totalOf(data: PlotData, [name, by]: string[]): number | null {
   const all = [...new Set(each.values())];
   return all.length === 1 ? all[0]! / 10 ** (c.dp ?? 0) : null;
 }
+/** A form of forms/ after an edit: its numbers are worked out again by their keys, and a title the rows no longer bear out gives way to one of code's own. */
+function formAgain(g: Checked): Checked {
+  const f = formOf(g.recipe.form)!,
+    G = read(g),
+    now = new Map(f.facts(G).map((v) => [v.key, v]));
+  let gone = false;
+  const facts = g.recipe.facts.map((x): Fact => {
+      const v = x.key ? now.get(x.key) : undefined;
+      if (x.key && !v) gone = gone || g.recipe.title.includes(`{${x.id}}`);
+      return !v || near(v.value, x.value)
+        ? x
+        : (() => {
+            const part = portionAgain(x.text, v, g.recipe.title.includes(`{${x.id}} of `));
+            if (part === null) gone = gone || g.recipe.title.includes(`{${x.id}}`);
+            return { ...x, value: v.value, text: part ?? again(x.text, v.value, x.value) };
+          })();
+    }),
+    next: Checked = { ...g, recipe: { ...g.recipe, facts } },
+    N = read(next);
+  if (!gone && !f.means(N, { title: titleOf(N) }).length) return next;
+  const names = N.col(g.recipe.by)?.levels ?? [],
+    title = f.own(N),
+    ties = new Ties(f.facts(N), "", g.recipe.table),
+    t = ties.tie(title),
+    strongs = about(names, title),
+    { strongs: _s, note: _n, noteOn: _o, ...rest } = next.recipe;
+  return { ...g, recipe: { ...rest, origin: "code", title: t.words, ...(strongs.length ? { strongs } : {}), facts: ties.facts, stated: [] } };
+}
 export function recounted(g: Checked): Checked {
+  if (formOf(g.recipe.form))
+    try {
+      return formAgain(g);
+    } catch {
+      return g;
+    } // Every cell of a column emptied: the page says there is nothing to draw.
   const data = g.data ?? (g.recipe.data && "in" in g.recipe.data ? g.recipe.data.in : undefined);
   if (!data) return g;
   const names = data.cols.map((c) => c.name),
     col = (n?: string) => data.cols.find((c) => c.name === n);
   const cells = g.recipe.facts.map((f): Fact => {
+    // A share of a whole, or what some of its parts come to, is added up again from the rows.
+    if (g.recipe.form === "whole" && !f.parts && ["share", "sum", "count"].includes(f.kind)) {
+      const a = wholeAgain(new Graph(g.recipe, data), f.where, f.kind),
+        value = a ? a.value * (f.step ?? 1) : f.value;
+      return !a || near(value, f.value)
+        ? f
+        : { ...f, value, ...(f.kind === "share" ? { of: a.of } : {}), text: again(f.text, value), ...(f.say ? { say: again(f.say, value) } : {}) };
+    }
     if ((f.kind !== "value" && f.kind !== "share") || !f.where || !conditions(f.where, names)) return f;
     const rows = match(data, f.where)?.flatMap((k, i) => (k ? [i] : [])) ?? [],
       c = col(f.cols[0]),
@@ -77,7 +123,7 @@ export function recounted(g: Checked): Checked {
     }
     if (near(value, f.value)) return f;
     const t = c.say?.[i]?.trim() || number(value, c.dp ?? 0),
-      text = c.unit && !t.includes(c.unit) ? withUnit(t, c.unit) : t;
+      text = c.unit && !(c.say?.[i] && sized(c.unit)) && !t.includes(c.unit) ? withUnit(t, c.unit) : t;
     return { ...f, value, text, ...(f.say ? { say: lengthAgain(f.say, f.text, text) ?? again(f.say, value, f.value) } : {}) };
   });
   // What was worked out from two of them, or from a whole column, is worked out again.

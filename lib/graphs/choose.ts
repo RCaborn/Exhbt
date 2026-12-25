@@ -94,6 +94,7 @@ const SHOWN: Record<Form, Partial<Record<F["kind"], number>>> = {
   time: { value: 1, past: 1, mean: 1, median: 1, diff: 1, percent: 1, count: 0.5, min: 0.5, max: 0.6 },
   cloud: { value: 0.8, past: 0.8, slope: 1, link: 1, fit: 0.7, change: 1, mean: 0.8, median: 0.4, min: 0.5, max: 0.4 },
   shares: { share: 1, count: 1, diff: 1 },
+  whole: { share: 1, count: 0.8, diff: 1 },
   spreads: { p95: 1, ratio: 1, percent: 1, median: 0.8, mean: 0.2, max: 0.3 },
   tail: { tail: 1, p95: 0.8, max: 0.8 },
   calendar: { max: 0.8, mean: 0.6, count: 0.6 },
@@ -259,7 +260,13 @@ export function fits(t: Table, v: Pick2): string | null {
   if (ys.length < r.y.min || ys.length > r.y.max || (v.form === "dated" && ys.length)) return "too few or too many measures";
   if (ys.some((c) => !ok(c!, r.y.types))) return "a measure isn't numbers";
   if (new Set([v.x, ...v.y, v.by].filter(Boolean)).size !== [v.x, ...v.y, v.by].filter(Boolean).length) return "one column used twice";
-  if (ys.length > 1 && v.form !== "shares" && new Set(ys.map((c) => c!.unit ?? "")).size > 1) return "two units on one scale";
+  if (
+    ys.length > 1 &&
+    v.form !== "shares" &&
+    /* Over one run they stand one over the other. */ !(v.form === "time" && ys.length === 2 && !v.by) &&
+    new Set(ys.map((c) => c!.unit ?? "")).size > 1
+  )
+    return "two units on one scale";
   if (v.form === "shares" && ys.length === 1 && !(ys[0]!.type === "group" && ys[0]!.levels!.length === 2)) return "a share needs its whole";
   if (v.form === "shares" && ys.length === 2) {
     const [a, b] = [ys[0]!, ys[1]!];

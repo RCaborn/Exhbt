@@ -1,54 +1,21 @@
-# The edit-on-page editor's specs on Safari's engine (WebKit), in the three Playwright projects that are
-# listed only when E2E_WEBKIT is set (playwright.config.ts): `safari` (Desktop Safari, the desktop
-# project's editor specs), `iphone` (iPhone 14, the touch project's specs) and `ipad` (iPad, the tablet's).
-# It is a workflow of its own so that CI's check and e2e jobs are not touched and report on their own:
-# a red WebKit run never makes the CI run red.
-# WebKit on Linux is not Safari on an iPhone (no real finger, on-screen keyboard or toolbars). What it can
-# and cannot show is in docs/briefs/edit-on-page/r3-notes-from-earlier-agents.md.
+# A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-
+run-name: "probe graphsix port1"
 on:
-  push:
-    # A push that changes only the docs runs nothing here.
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-  # By hand, for a branch whose code has not had a WebKit run (its code pushes carried [skip ci]
-  # and its last push changed only the docs).
   workflow_dispatch:
-
-# One run per branch at a time. A newer push takes the place of a run still waiting;
-# the run already in progress finishes, so its results are not lost.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
+  group: probe-${{ github.sha }}
 permissions:
   contents: read
-
 jobs:
-  # Against a finished build of the site (E2E_BUILT, playwright.config.ts), as in ci.yml. One job, in groups: the desktop specs, the
-  # phone's and the tablet's together, cut into four, and the same four again under Safari's rule about the focus. In these
-  # projects each test is its own shard unit, so a long spec is split between groups, by the count of tests and not by their
-  # time. The first run of these four (23 Dec 2026) took 17 to 31 minutes each, and a day later 13 to 43. Until then there were
-  # fourteen, against development servers.
-  #
-  # A merge to main starts these eight and CI's ten, which is inside the 20 runners there are. A push to a branch with an open
-  # pull request starts CI twice (once for the push and once for the pull request), so cancel the push's run.
-  e2e-webkit:
-    name: e2e-webkit (${{ matrix.shard }}/4${{ matrix.focus && ', the focus rule' || '' }})
+  probe:
+    name: "probe (${{ matrix.shard }} of 4)"
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        # Empty, then Safari's rule about the focus, which WebKit on Linux does not have (e2e/editor-test.ts, safariFocus).
-        focus: ["", safari]
-        shard: [1, 2, 3, 4]
-    env:
-      E2E_WEBKIT: "1"
-      E2E_BUILT: "1"
-      E2E_FOCUS: ${{ matrix.focus }}
+        shard: [1,2,3,4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,23 +23,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: bash scripts/install-browser.sh webkit
-      # It stops itself after 60 minutes, so a slow run still writes its report and its summary. The job's 75 leave room for a
-      # slow download of the browser as well.
-      - run: npx playwright test --project=safari --project=iphone --project=ipad --shard=${{ matrix.shard }}/4 --reporter=list,github,html,json --global-timeout=3600000
-        env:
-          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/webkit.json
-          PLAYWRIGHT_HTML_OPEN: never
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report-webkit-${{ matrix.shard }}${{ matrix.focus && '-focus' || '' }}
-          path: playwright-report/
-          retention-days: 7
-      # Last, so that the end of the job's log is what this WebKit says it is (once a run) and the account of the run.
-      - name: What this WebKit says it is
-        if: always() && matrix.shard == 4 && !matrix.focus
-        run: node scripts/webkit-probe.mjs
-      - name: Summary
-        if: always()
-        run: node scripts/e2e-summary.mjs test-results/webkit.json
+      # A download here can stall for good, or crawl: three minutes a try, eight tries, each keeping what the last one fetched.
+      - run: |
+          for try in 1 2 3 4 5 6 7 8; do timeout 180 npx playwright install --with-deps chromium && exit 0; echo "try $try did not finish"; sudo pkill -x apt-get || true; sleep 5; done; exit 1
+      - name: Run
+        run: |
+          total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+          heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
+          
+          export E2E_BUILT=1
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/graphs-answers.spec.ts e2e/graphs-averages.spec.ts e2e/graphs-called.spec.ts e2e/graphs-draw-all.spec.ts e2e/graphs-edit.spec.ts e2e/graphs-facts.spec.ts e2e/graphs-files.spec.ts e2e/graphs-form-agree.spec.ts e2e/graphs-form-cases.spec.ts e2e/graphs-form-curve.spec.ts e2e/graphs-form-events.spec.ts e2e/graphs-form-field.spec.ts e2e/graphs-form-grid.spec.ts e2e/graphs-form-net.spec.ts e2e/graphs-form-panels.spec.ts e2e/graphs-form-path.spec.ts e2e/graphs-form-piles.spec.ts e2e/graphs-form-placed.spec.ts e2e/graphs-form-places.spec.ts e2e/graphs-form-quarters.spec.ts e2e/graphs-form-ranges.spec.ts e2e/graphs-form-ranked.spec.ts e2e/graphs-form-scale.spec.ts e2e/graphs-form-sift.spec.ts e2e/graphs-form-spans.spec.ts e2e/graphs-form-stay.spec.ts e2e/graphs-form-texture.spec.ts e2e/graphs-form-thirds.spec.ts e2e/graphs-form-tree.spec.ts e2e/graphs-forms-one.spec.ts e2e/graphs-forms.spec.ts e2e/graphs-haiku.spec.ts e2e/graphs-hostile.spec.ts e2e/graphs-keeping.spec.ts e2e/graphs-kept.spec.ts e2e/graphs-left-far.spec.ts e2e/graphs-making.spec.ts e2e/graphs-means.spec.ts e2e/graphs-names.spec.ts e2e/graphs-offers.spec.ts e2e/graphs-page.spec.ts e2e/graphs-places-sets.spec.ts e2e/graphs-planning.spec.ts e2e/graphs-preamble.spec.ts e2e/graphs-printed.spec.ts e2e/graphs-protected.spec.ts e2e/graphs-reading-page.spec.ts e2e/graphs-reading.spec.ts e2e/graphs-round3.spec.ts e2e/graphs-round3b.spec.ts e2e/graphs-round4-join.spec.ts e2e/graphs-round4-judge.spec.ts e2e/graphs-round4-last.spec.ts e2e/graphs-round4-read.spec.ts e2e/graphs-round4-say.spec.ts e2e/graphs-round4-server.spec.ts e2e/graphs-round5-behind.spec.ts e2e/graphs-round5-copied.spec.ts e2e/graphs-round5-drawn.spec.ts e2e/graphs-round5-every.spec.ts e2e/graphs-round5-fair.spec.ts e2e/graphs-round5-graph.spec.ts e2e/graphs-round5-held.spec.ts e2e/graphs-round5-judged.spec.ts e2e/graphs-round5-judged2.spec.ts e2e/graphs-round5-look.spec.ts e2e/graphs-round5-mends.spec.ts e2e/graphs-round5-paper.spec.ts e2e/graphs-round5-plain.spec.ts e2e/graphs-round5-prove.spec.ts e2e/graphs-round5-runs.spec.ts e2e/graphs-round5-sceptic.spec.ts e2e/graphs-round5-seen.spec.ts e2e/graphs-round5-splits.spec.ts e2e/graphs-round5-tables.spec.ts e2e/graphs-round5-throws.spec.ts e2e/graphs-round5-times.spec.ts e2e/graphs-round5-titles.spec.ts e2e/graphs-round5-told.spec.ts e2e/graphs-round5-word.spec.ts e2e/graphs-round6-d.spec.ts e2e/graphs-round6-e.spec.ts e2e/graphs-round6-l.spec.ts e2e/graphs-round6-left.spec.ts e2e/graphs-round6-lines.spec.ts e2e/graphs-round6-n.spec.ts e2e/graphs-round6-review.spec.ts e2e/graphs-round6-rows.spec.ts e2e/graphs-round6-s.spec.ts e2e/graphs-round6-tiles.spec.ts e2e/graphs-round6-together.spec.ts e2e/graphs-round6-w.spec.ts e2e/graphs-round6-words.spec.ts e2e/graphs-round8-drawn.spec.ts e2e/graphs-round9-main.spec.ts e2e/graphs-rows.spec.ts e2e/graphs-sceptic.spec.ts e2e/graphs-sides.spec.ts e2e/graphs-small-tables.spec.ts e2e/graphs-small.spec.ts e2e/graphs-sums.spec.ts e2e/graphs-switch.spec.ts e2e/graphs-whole.spec.ts e2e/tiles-draw.spec.ts e2e/themes-weight.spec.ts e2e/front-pass.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000

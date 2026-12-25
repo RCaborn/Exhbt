@@ -84,7 +84,7 @@ export function short(p: Copied, paper: Paper): Fault | null {
   const [a, b] = [m[1]!, m[2]!].map((t) => t.replace(/,/g, "")) as [string, string];
   const down = p.kind === "lines",
     names = down ? p.across.map((x) => x.name) : p.rows.map((r) => r.name);
-  if (names.length < 3 || p.kind === "pairs" || p.kind === "cloud" || (!down && !stepsOf(names))) return null;
+  if (names.length < 3 || p.kind === "pairs" || p.kind === "sides" || p.kind === "whole" || p.kind === "cloud" || (!down && !stepsOf(names))) return null;
   const lists = down
     ? p.rows.map((r) => r.cells.map((c) => c?.v))
     : p.kind === "shares"

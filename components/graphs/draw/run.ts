@@ -212,7 +212,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
     }
     s.said.push(`Lines join the ${centre === mean ? "averages" : "medians"}`);
   }
-  let nameLine: (() => void) | undefined;
+  let nameLine: ((first?: boolean) => boolean | void) | undefined;
   if (r.guide?.kind === "level") {
     const f = g.value(r.guide.at);
     if (f && r.guide.axis === "x") nameLine = moment(s, x(f.value), top - s.head, foot, r.guide.name ?? f.text, box);
@@ -224,7 +224,7 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
       if (d.length) s.line("guides", path(d), "gx-guide");
       if (d.length) {
         s.room.line(d[0]!, d.at(-1)!, 1, true);
-        nameLine = () => s.lineName(r.guide!.name ?? f.text, d, box);
+        nameLine = (first) => s.lineName(r.guide!.name ?? f.text, d, box, 5, first);
       }
     }
   }
@@ -279,8 +279,10 @@ export function time(s: Scene, g: Graph, open?: [number, number]) {
       { say: noteLine(g, note) },
     );
   }
-  nameLine?.();
+  // A limit's name that has no place on one line of words waits for the averages' own: they have only their own stretch to stand at.
+  const waits = nameLine?.(true) === false;
   label?.();
+  if (waits) nameLine!();
   if (s.words && !windowed) {
     if (mids.length && !key) {
       // Each line is named where it ends, in the margin kept for it.

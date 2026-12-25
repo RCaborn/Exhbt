@@ -1,5 +1,7 @@
 import type { PlotData, Recipe } from "@/lib/graphs/recipe";
 /** A small dictionary that answers to its own words and no others: a racing team is a "constructor", and so is every plain object. */
+/** What a book made by someone else holds under a name, and nothing for "constructor" or "toString" where it has no such entry of its own. */
+export const own = <T,>(o: Readonly<Record<string, T>>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined);
 export const book = <T,>(o: Record<string, T>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, o);
 
 export type Weight = "r" | "b" | "f"; // regular, bold, the figures face
@@ -34,26 +36,40 @@ export const guess =
 
 /** After the 2 or the 3 of a unit comes no letter and no figure, but for "W/m2K", and it stands in no file's name: "run cm3.csv". */
 const ENDS = "(?!(?!K(?![\\p{L}\\p{N}]))[\\p{L}\\p{N}_]|[\\p{L}\\p{N}_ -]{0,40}\\.(?:csv|tsv|xlsx?|ods|txt|md|docx?|pdf|json|ipynb|png|jpe?g)\\b)";
-/** Nobody calls a thing "cm3" or "m^2". */
-const SURE = new RegExp(`(?<![\\p{L}_])((?:[n\u00b5\u03bcucmdkK]m|ft|yd)\\^?|(?:m|in|mi)\\^)([23])${ENDS}`, "gu"),
+const LONG = "(?:[n\u00b5\u03bcucmdkK]?m|ft|yd|in|mi)",
   PER_SECOND = new RegExp(`(?<=(?<![\\p{L}_])m/)(s\\^?)(2)${ENDS}`, "gu");
-/** "m2" by itself could be a name, so it needs a number, "per" or a stroke before it, an area or a volume, or something it is shared by: "m3/s". */
-const METRE = new RegExp(
-    `(?:(?<=(?:\\d|(?<!\\p{L})(?:[Pp]er|[Ee]ach|[Ee]very)|[/\u00b7]|(?:[Aa]reas?|[Vv]olumes?|[Ss]pace|[Ff]ootprint|[Dd]ischarge|[Ff]low|[Ff]loor|[Ss]ize)[,:]?(?:\\sin)?)[\\s\u00a0]?[([]?)|(?<![\\p{L}_])(?=m[23]/(?!m\\d)\\p{L}))(m|in|mi)([23])${ENDS}`,
+/** "km2" by itself could be the second kilometre and "m2" a name, so it needs a number, "per" or a stroke before it, an area or a volume, a stroke or "per" after it, or a caret of its own: "cm^3". */
+const LENGTH = new RegExp(
+    `(?:(?<=(?:(?:(?<![\\p{L}\\p{N}_.])|(?<=\\d\\s?[x\u00d7]\\s?))[\\d.,]*\\d|(?<!\\p{L})(?:[Pp]er|[Ee]ach|[Ee]very|[Aa]nd|[Hh]ow many)|[/\u00b7]|(?:[Aa]reas?|[Vv]olumes?|[Ss]pace|[Ff]ootprint|[Dd]ischarge|[Ff]low|[Ff]loor|[Ss]ize|[Cc]apacity)[,:]?(?:\\sin)?)[\\s\u00a0]?[([]?)|(?<![\\p{L}_])(?=${LONG}\\^|${LONG}[23](?:/(?!${LONG}\\d)\\p{L}|\\sper\\s)))(${LONG}\\^?)([23])${ENDS}`,
     "gu",
   ),
-  AT_END = /(?<=^|[,([]\s?(?:in\s)?|\sin\s)(m)([23])(?=$|[)\],])/g;
-/** Models m1, m2 and m3: with an m1 or an m4 beside it, "m2" is one of them. */
-const FAMILY = /(?<![\p{L}\p{N}_.])m[014-9](?![\p{L}\p{N}])/u,
+  AT_END = new RegExp(`(?<=[([]\\s?(?:in\\s)?)(${LONG})([23])(?=[)\\],])`, "gu"),
+  LAST = new RegExp(`(?<=^|,\\s?(?:in\\s)?|\\sin\\s)(${LONG})([23])(?=$|[)\\],])`, "gu");
+/** Models m1, m2 and m3, and the kilometres km1, km2 and km3: with a 1 or a 4 beside it, "km2" is one of them. */
+const FAMILY = new RegExp(`(?<![\\p{L}\\p{N}_.])(${LONG})[014-9](?![\\p{L}\\p{N}])`, "gu"),
   up = (_: string, u: string, n: string): string => u.replace("^", "") + (n === "2" ? "\u00b2" : "\u00b3");
+/** "cm3 s-1", "mol dm-3": no font of ours holds every raised figure, so a unit with a power below nothing stays whole, as it was typed. */
+const BELOW =
+  /(?<![\p{L}\p{N}_])(?:(?:[kcmdn\u00b5MG]?(?:mol|m|g|s|l|L|J|W|N|Pa|K|V|A|C)|\u00b0C|h|min|day|yr)\^?[-\u2212]?\d?[\s\u00a0\u00b7.]){1,4}[kcmdn\u00b5MG]?(?:mol|m|g|s|l|L|J|W|N|Pa|K|V|A|C|h|min|day|yr)\^?[-\u2212]\d(?:[\s\u00a0\u00b7.][kcmdn\u00b5MG]?(?:mol|m|g|s|l|L|J|W|N|Pa|K|V|A|C)\^?[-\u2212]?\d)*(?![\p{L}\p{N}])/gu;
 /**
  * "cm3", "m2" and "km^2" as a printer sets them, with a raised 2 or 3, and only where they are printed: what is matched with the source stays as it was typed.
  * Only these two, which every font we have holds, and only for a length, so CO2 and H2 stay. At the end of a scale's name (`scale`) an "m2" is always the unit.
  */
 export function raised(s: string, scale = false): string {
   if (!/(?:m|ft|yd|in|mi|\/s)\^?[23](?!\d)/.test(s)) return s;
-  const t = s.replace(SURE, up).replace(PER_SECOND, up);
-  return FAMILY.test(t) ? t : (scale ? t.replace(AT_END, up) : t).replace(METRE, up);
+  const kin = new Set([...s.matchAll(FAMILY)].map((m) => m[1]!)),
+    lift = (all: string, u: string, n: string): string => (kin.has(u) ? all : up(all, u, n));
+  const one = (t: string): string => {
+    const q = t.replace(PER_SECOND, up).replace(AT_END, lift);
+    return (scale ? q.replace(LAST, lift) : q).replace(LENGTH, lift);
+  };
+  let out = "",
+    at = 0;
+  for (const m of s.matchAll(BELOW)) {
+    out += one(s.slice(at, m.index)) + m[0];
+    at = m.index + m[0].length;
+  }
+  return out + one(s.slice(at));
 }
 /** What may follow a range of numbers without a space: "5-10mm", "9-5pm". Anything else in letters makes it a code. */
 const RANGE =
@@ -254,7 +270,7 @@ const prettyUnit = (u: string) => raised(u, true).replace(/^s2\//, "s²/");
 
 const minus = (s: string) => s.replace(/-/g, "\u2212");
 export function number(v: number, dp = 0): string {
-  const s = Math.abs(v).toFixed(dp);
+  const s = Math.abs(v).toFixed(Math.max(0, Math.min(100, dp)));
   const [whole, part] = s.split(".");
   const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+$)/g, ",") : whole;
   return (v < 0 && Number(s) !== 0 ? "\u2212" : "") + grouped + (part ? `.${part}` : "");
@@ -327,7 +343,18 @@ const KIND = "(?:dots|circles|crosses|diamonds|squares|triangles|strokes)",
   SMALL = `(?:Small )?${KIND}(?:(?:, ${KIND})* and ${KIND})? are`;
 export const READINGS = new RegExp(`^${SMALL} `, "i"),
   COUNTED_READINGS = new RegExp(`^${SMALL} the \\d`, "i"),
-  THEIR = new RegExp(`^(${SMALL} .+), (?:large ones|bars) their \\w+(?=\\.?$)`, "i");
+  THEIR = new RegExp(`^(${SMALL} .+), bars their \\w+(?=\\.?$)`, "i"),
+  LARGE = new RegExp(`^${SMALL} .+, large ones their \\w+\\.?$`, "i");
+/** A word of the numbers' own. After "above", "from the" or "against the league" it is about another number. */
+const calls = (w: string): RegExp =>
+  new RegExp(
+    `(?<!\\b(?:above|below|than|from|to|of|over|under|against|versus|vs|near|by|between|root|greenwich)\\.?(?:\\s+(?:the|its|their|an?)(?:\\s+[\\w-]+){0,2})?\\s+)\\b(?:${w})\\b`,
+    "i",
+  );
+const MEDIAN = calls("medians?"),
+  MEAN = calls("averag(?:e|es|ed|ing)|avg|mean|means(?!\\s+of\\s+(?:transport|travel|getting|pay|access|escape|support|communicat|production|living|entry))");
+/** What words call the numbers under them: "Mean firmness", "Median wait", "averaged over six slices". "Above average", "against the league average" and "root mean square" call them nothing, and "means of transport" is no average. */
+export const middleIn = (s = ""): "average" | "median" | undefined => (MEDIAN.test(s) ? "median" : MEAN.test(s) ? "average" : undefined);
 /** What the ticks and the tall lines are, each by what it marks and never by its colour, which is the theme's to choose: said under the graph where there is room, and one press away where there isn't. */
 export const TICKS = new RegExp(
   `^(?:(?:The tall|Tall|Each tall) (?:ticks?|lines?) |(?:Ticks are|The tick is) |(?:The thick line|Thick lines) |(?:Lines join|The line joins) )|${READINGS.source}`,
@@ -337,27 +364,33 @@ export const TICKS = new RegExp(
 const DROPS: readonly RegExp[] = [/chosen evenly$/, /^(?!The scale starts above zero$).* starts (?:at|above) /, TICKS];
 /** How many steps the lines under a graph can be cut by. */
 export const CUTS = DROPS.length + 1;
-/** The lines under a graph with `few` steps taken out: first what the marks are, and that a scale goes up by times, are said shortly, then DROPS go, a kind at a time. The page and the script that redraws it both ask here. */
-export const fewer = (lines: readonly string[], few: number): string[] =>
+/** The lines under a graph with `few` steps taken out: first what the marks are, and that a scale goes up by times, are said shortly, then DROPS go, a kind at a time. "Small dots are the 453 pots, large ones their averages" goes at the first step, for the line over the graph says it in half the words. The page and the script that redraws it both ask here. `keep` are the ones a drawing can't be read without, where a scale starts when the picture has no scale: they are said shortly and never go. */
+export const fewer = (lines: readonly string[], few: number, keep: readonly string[] = []): string[] =>
   lines
-    .map((t) =>
-      few > 0
-        ? t
-            .replace(
-              /^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/,
-              (_, w: string, n: string) => `95% lie left of ${w.toLowerCase()} ${n}`,
-            )
-            .replace(/^The scale is logarithmic(?=\.?$)/, "Log scale")
-            .replace(/^(Each grid line is) 10 times the one (?:above|below)(?=\.?$)/, "$1 \u00d710")
-            .replace(THEIR, "$1")
-            .replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1")
-        : t,
-    )
-    .filter((t) => !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, ""))));
+    .map((t) => ({ t, stays: keep.some((k) => t.startsWith(k)) }))
+    .map(({ t, stays }) => ({
+      stays,
+      t:
+        few > 0
+          ? t
+              .replace(
+                /^(Each|The) (tall (?:line|tick)) has 95% of (?:its|the) [^.]+ to (?:the|its) left/,
+                (_, w: string, n: string) => `95% lie left of ${w.toLowerCase()} ${n}`,
+              )
+              .replace(/^The scale is logarithmic(?=\.?$)/, "Log scale")
+              .replace(/^(Each grid line is) 10 times the one (?:above|below)(?=\.?$)/, "$1 \u00d710")
+              .replace(THEIR, "$1")
+              .replace(/^(The (?:upright )?scale starts at .+), not zero(?=\.?$)/, "$1")
+          : t,
+    }))
+    .filter(({ t, stays }) => stays || (!(few > 0 && LARGE.test(t)) && !DROPS.slice(0, Math.max(0, few - 1)).some((q) => q.test(t.replace(/\.$/, "")))))
+    .map((q) => q.t);
 /** "60.6°C" and "60.6 °C" both as "60.6 °C". What stands between quotation marks is somebody's own words and is left as it is. */
 export const degrees = (s: string) =>
   s.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|(\d)[\s\u00a0]?°([CF])(?![\w])/g, (all, d?: string, c?: string) => (d ? `${d} °${c}` : all));
 
+/** A size and no unit: thousands, millions, billions. A number typed another way beside them ("640K", "950") prints as it was typed. */
+export const sized = (u?: string): boolean => /^(?:k|M|bn)$/.test(u ?? "");
 export function unit(text: string, u?: string): string {
   if (!u) return text;
   if (/^£(?:m|k|bn)$/.test(u))
@@ -369,14 +402,15 @@ export function unit(text: string, u?: string): string {
   // "£20 per m²" and "3% a week".
   if (/^[£$€%] /.test(u)) return `${unit(text, u[0])}${u.slice(1)}`;
   // "60%" and an angle's "45°" are written close up. A temperature takes its space, as every other unit does: "60 °C".
-  if (/^(?:%|°$)/.test(u)) return text + u;
+  if (/^(?:%|°$|(?:p|M|bn)$)/.test(u)) return text + u;
+  if (u === "k") return `${text}K`;
   return `${text} ${u}`;
 }
 
 /** Under the graph, for a line whose name found no room beside it: "Safe limit 50 (the upright line)". */
 export const lineIs = (name: string, line: "upright line" | "line across") => `${name.charAt(0).toUpperCase()}${name.slice(1)} (the ${line})`;
 /** Whether a unit is said once, on the scale's name, and not again at every number: letters are ("ms", "°C"), and a sign (%, £, an angle's °) stays with each number. */
-export const lettered = (u?: string): u is string => !!u && !/^[%£$€°]$|^£/.test(u);
+export const lettered = (u?: string): u is string => !!u && !/^[%£$€°kM]$|^bn$|^£/.test(u);
 /** A unit in letters short enough to stand beside the numbers that matter most: "335 ms". The rest have it on their scale. */
 export const brief = (u?: string): u is string => lettered(u) && u.length <= 7 && !/\s/.test(u);
 /** "31 weeks" as "31", beside a scale that has said weeks. */
@@ -461,7 +495,10 @@ export function dateShow(v: readonly (number | null)[]): DateShow {
   return show;
 }
 export const day = (d: number) => new Date(Math.round(d * 86400) * 1e3);
+/** A day in the years 1 to 9999. Outside them a count of days is no date a file could have meant, and the calendar has no name for it. */
+export const isDay = (d: number): boolean => d >= -719162 && d < 2932897;
 export function date(d: number, show: DateShow): string {
+  if (!isDay(d)) return "no value";
   const t = day(d),
     y = t.getUTCFullYear(),
     m = t.getUTCMonth();
@@ -480,6 +517,17 @@ export const cutAt = (d: number, on: readonly (number | null)[]): string => {
 };
 export const month = (m: number) => MONTHS[m];
 
+/** A date as finely as it was typed: "1902" and "March 2024" are not the first day of either. */
+export function dated(col: PlotData["cols"][number], i: number): string {
+  const said = col.say?.[i]?.trim() ?? "",
+    show = dateShow(col.v ?? []),
+    d = col.v![i]!;
+  return show === "day" &&
+    ((/^\d{4}$/.test(said) && said === date(d, "year")) ||
+      (new RegExp(`^${MONTHS[day(d).getUTCMonth()]!.slice(0, 3)}[a-z]*\\.? \\d{4}$`, "i").test(said) && said.endsWith(date(d, "year"))))
+    ? said
+    : date(d, show);
+}
 /** One cell as the file wrote it. */
 export function cell(col: PlotData["cols"][number], i: number, name?: string): string {
   if (col.levels) {
@@ -489,7 +537,7 @@ export function cell(col: PlotData["cols"][number], i: number, name?: string): s
   if (col.text) return col.text[i] ?? "";
   const raw = col.v?.[i];
   if (raw === null || raw === undefined) return "no value";
-  if (col.type === "date") return date(raw, dateShow(col.v ?? []));
+  if (col.type === "date") return dated(col, i);
   if (asYears(col, col.v ?? [])) return String(raw);
   const text = unit(number(raw / 10 ** (col.dp ?? 0), col.dp ?? 0), col.unit);
   return col.type === "order" && name ? `${name} ${text}` : text;

@@ -8,6 +8,15 @@ import { DOT, LEAD, type Graph, type Line, type Scene, type Shade } from "./scen
 import { number, reads, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
+/** The most dots a set's strip has, on a phone as on a wide page, so that one line over the graph can say how many are drawn. */
+const STRIP = 400;
+/** How many of the rows have a dot, where some of a very long set haven't. */
+export const dotted = (g: Graph): number => {
+  const by = g.col(g.r.by),
+    V = g.r.y.map((n) => g.val(n)),
+    n = (v: (number | null)[]) => Math.min(STRIP, v.filter((q) => q !== null).length);
+  return by?.levels ? by.levels.reduce((a, _, k) => a + n(V[0]!.filter((_, i) => by.v![i] === k)), 0) : V.reduce((a, v) => a + n(v), 0);
+};
 /** Room between an upright line and the words that hang from it. */
 const PAD = 7;
 /** What hangs from an upright line: its words, how many of its rows are the name, what follows the name on the same row, what kind of number the large one is, and how tall the words under that are. */
@@ -188,8 +197,8 @@ export function spreads(s: Scene, g: Graph) {
       k,
       px: centre ? mids[k]! : x(meds[k]!),
       make: (room) => {
-        const extra = note && k === onSet && (centre || !told) ? words(note, room - DOT) : [],
-          tail = extra.length * row;
+        const extra = note && k === onSet && (centre || !told) ? s.apart(words(note, room - DOT)) : [],
+          tail = extra.length ? extra.length * row + s.air : 0;
         // What kind of number it is stands once, beside the one picked out.
         if (bare > 1) return { name: 0, lines: [{ text: centre ? pair[k]!.text : `median ${txt(k)}`, weight: "b" as const, dot: shade(k) }, ...extra] };
         const own1 = named(k, room),
@@ -307,7 +316,7 @@ export function spreads(s: Scene, g: Graph) {
   const strip = s.phone ? 28 : 34;
   let ry = foot + 10;
   const thin = (v: number[]) => {
-    const cap = !s.words ? 220 : [s.look.soft, s.look.strong].some((k) => ["line", "fill"].includes(paintOf(k))) ? 150 : 400;
+    const cap = !s.words ? 220 : [s.look.soft, s.look.strong].some((k) => ["line", "fill"].includes(paintOf(k))) ? 150 : STRIP;
     if (v.length > cap)
       s.said[0] = `${sets.every((q) => q.v.length > cap) ? "Each set shows" : "Sets show up to"} ${number(cap)} ${marksOf(sets.map((_, j) => s.look[shade(j)])).all}, chosen evenly`;
     return v.length <= cap ? v : v.filter((_, i) => Math.floor((i * cap) / v.length) !== Math.floor(((i - 1) * cap) / v.length));
@@ -358,7 +367,7 @@ export function spreads(s: Scene, g: Graph) {
           : `Each tall line marks the ${own!.kind === "max" ? "highest" : "lowest"}`;
     s.said.push(said);
     const tops = mids.map((_, k) => (centre ? (hung.all.find((q) => q.k === k) ? head(hung.all.find((q) => q.k === k)!) + 2 : top - 4) : foot - band!.yy));
-    s.line(
+    s.behind(
       "finding",
       mids
         .map((v, k) => `M${r1(v)} ${r1(foot)}V${r1(tops[k]!)}`)

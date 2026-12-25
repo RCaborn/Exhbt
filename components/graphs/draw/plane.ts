@@ -1,4 +1,4 @@
-import { clump, pile, r1, radius } from "./marks";
+import { apart, clump, pile, r1, radius } from "./marks";
 import { datesOf, dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
 import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./kit";
@@ -22,7 +22,10 @@ export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: nu
   const z = tickSize(s);
   for (const t of ts) {
     const at = y(t.v);
-    if (o.grid) s.line("ground", `M${r1(left)} ${r1(at)}H${r1(right)}`, "gx-grid");
+    if (o.grid) {
+      s.line("ground", `M${r1(left)} ${r1(at)}H${r1(right)}`, "gx-grid");
+      s.room.grids.push([left, right, at]);
+    }
     if (s.words) s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 8, at - z * 0.62, "end");
   }
   if (s.words && name)
@@ -33,6 +36,12 @@ export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: nu
       top,
     );
 }
+/** Two scales of one measure name it once, on the upright one: "Phone on desk, reaction time" and then "Phone in other room". */
+const once = (foot: string, up: string, measure?: string): string => {
+  if (!measure || !up.toLowerCase().includes(measure.toLowerCase())) return foot;
+  const at = foot.toLowerCase().indexOf(`, ${measure.toLowerCase()}`);
+  return at < 3 ? foot : foot.slice(0, at) + foot.slice(at + 2 + measure.length);
+};
 export function footAxis(
   s: Scene,
   x: Scale,
@@ -273,7 +282,15 @@ export function plane(s: Scene, g: Graph) {
           ? yt
           : ticks(x0, x1, nx).filter((t) => t.v >= Math.min(...xs) - 1e-9 || !columns);
   leftAxis(s, y, yt, left, right, title, 0, { grid: rows.length < 400 && !same });
-  let end = footAxis(s, x, xt, foot, left, right, show ? datesOf(g.title(xn), undated(Math.min(...xs), Math.max(...xs), xt, show)) : g.title(xn));
+  let end = footAxis(
+    s,
+    x,
+    xt,
+    foot,
+    left,
+    right,
+    show ? datesOf(g.title(xn), undated(Math.min(...xs), Math.max(...xs), xt, show)) : once(g.title(xn), title, r.names.measure),
+  );
   frame(s, left, top, right, foot);
   if (!ly && y0 > 0 && !flip) s.said.push(startsAt(y0, yt, (t) => unit(t, yc.unit), "The upright scale"));
   if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
@@ -292,7 +309,18 @@ export function plane(s: Scene, g: Graph) {
         half,
       ).forEach((o, k) => px.set(is[k], x(v) + o));
   }
-  const at = (i: number): [number, number] => [px.get(i) ?? x(X[i]!), y(Y[i]!)];
+  const beside = new Map(
+    columns
+      ? []
+      : apart(
+          rows.map((i) => [x(X[i]!), y(Y[i]!)] as const),
+          2 * rad + 1,
+        ).map((o, k) => [rows[k]!, o] as const),
+  );
+  const at = (i: number): [number, number] => {
+    const o = beside.get(i);
+    return [(px.get(i) ?? x(X[i]!)) + (o?.[0] ?? 0), y(Y[i]!) + (o?.[1] ?? 0)];
+  };
   const hot = rows.filter(strong),
     rest = rows.filter((i) => !strong(i)),
     bold = rad * 1.25;
@@ -340,8 +368,8 @@ export function plane(s: Scene, g: Graph) {
         s.line("guides", d, `gx-run ${q.shade === "ink" ? "gx-ink" : q.shade === "strong" ? "gx-s-strong" : "gx-s-deep"}`);
       if (q.shade === "ink") {
         const bar = Math.min(gap, 10);
-        for (const c of ["gx-mean-back", "gx-mid"]) s.line("guides", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), c);
-        for (const [a, b] of pts) s.room.line([a - bar, b], [a + bar, b], 2);
+        s.behind("guides", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), "gx-mid");
+        for (const [a, b] of pts) s.room.line([a - bar, b], [a + bar, b], 2, false, true);
       }
       pts.forEach((p, k) => {
         if (!k || (cut !== undefined && vs[k - 1] < cut && vs[k] >= cut)) return;
@@ -615,6 +643,7 @@ export function plane(s: Scene, g: Graph) {
             all,
             { must: true, near: 14, far: 240, prefer: [0.7, 0.7] },
           );
+        else if (r.guide.kind === "level") s.lineName(text, guideLine, all, 6);
         else
           void (
             s.along("guides", [{ text }], guideLine, all, { gap: 6, end: "end", clean: true }) ??
@@ -735,7 +764,7 @@ function differences(
   // Its number stands clear over the zero line, to the right of its own line, or to the left where the edge is in the way.
   const said = `${m > 0 ? "+" : ""}${f?.text ?? number(m, (yc.dp ?? 0) + (far < 10 ? 1 : 0))} on average`,
     over = x(m) + 6 + s.m(said, s.tag, "b") > s.w - EDGE;
-  s.line("finding", `M${r1(x(m))} ${r1(base - high - 24)}V${r1(base + 6)}`, "gx-mean");
+  s.behind("finding", `M${r1(x(m))} ${r1(base - high - 24)}V${r1(base + 6)}`, "gx-mean");
   s.write("finding", [{ text: said, weight: "b" }], x(m) + (over ? -6 : 6), base - high - 32, over ? "end" : "start", { halo: true });
   void all;
   return footAxis(

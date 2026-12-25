@@ -1,10 +1,13 @@
-import { counts, drawn, layout, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
+import { counts, drawn, layout, markSaid, miniOf, plural, rowsOf, spare, table, type Checked, type Laid, type Options } from "./index";
 import { PLOT_LIMITS } from "@/lib/graphs/limits";
+import { countAlone, counted } from "./counted";
 import { cap } from "./kit";
 import { isSided } from "./sided";
-import { doubtIn, once, saysChance } from "./doubt";
+import { formOf } from "@/lib/graphs/forms";
+import { CAUTION, doubtIn, once, saysChance } from "./doubt";
 import type { Marks } from "./look";
-import { COUNTED_READINGS, CUTS, esc, fewer, fill, number, sentences, typeset } from "./text";
+import { whiskerTold } from "./whisker";
+import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, own, READINGS, sentences, typeset } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -14,21 +17,33 @@ import { COUNTED_READINGS, CUTS, esc, fewer, fill, number, sentences, typeset } 
  * script says so with `live`, so what stands under the graph hardly moves when it does.
  */
 export function figure(g: Checked, widths: readonly number[], o: Options = {}): { html: string; drawings: Laid[] } {
-  const all = page(g, widths, o),
+  const all = noted(g, widths, o),
     own = all.drawings.slice(0, widths.length),
     hopes = [...new Set(own.flatMap((d) => d.scene.hopes))];
   if (!hopes.length) return { html: all.html, drawings: all.drawings };
   // The title's own share beside its number is the first thing to go where the page has no words left: it stays only where every other word that would be in view still is.
   // One that found no room here is counted too, as the page's own letters may find some.
   const long = (ts: readonly string[]) => countWords(ts.map((t) => `<text>${t}</text>`).join(" ")),
-    bare = page(g, widths, { ...o, sums: false }),
-    best = bare.words + long(hopes) <= PLOT_LIMITS.seenWords && all.words - long(own.at(-1)!.scene.sums) >= bare.words ? all : bare;
+    bare = noted(g, widths, { ...o, sums: false }),
+    /* The words for a spread come longer and shorter, so the title's own number may take what the longer ones had. */ over = (q: typeof all) =>
+      countWords(/<p class="gx-each">.*?<\/p>/.exec(q.html)?.[0] ?? ""),
+    give = own.at(-1)!.scene.whisk ? Math.max(0, over(bare) - over(all)) : 0,
+    best = bare.words + long(hopes) - give <= PLOT_LIMITS.seenWords && all.words - long(own.at(-1)!.scene.sums) + give >= bare.words ? all : bare;
   return { html: best.html, drawings: best.drawings };
+}
+/** Where a scale without numbers starts has to be seen, and so has a gap that could be chance, and what a spread's thin line is: on a page with too many words the note waits behind the press before any of them does. */
+function noted(g: Checked, widths: readonly number[], o: Options): ReturnType<typeof page> {
+  const all = page(g, widths, o);
+  return !g.recipe.note ||
+    all.words <= PLOT_LIMITS.seenWords ||
+    (!g.recipe.unclear && !all.drawings.slice(0, widths.length).some((d) => d.scene.keep.length || d.scene.whisk))
+    ? all
+    : page(g, widths, { ...o, noteless: true });
 }
 function page(g: Checked, widths: readonly number[], o: Options): { html: string; drawings: Laid[]; /** How many words are in view. */ words: number } {
   const r = g.recipe,
     seen = drawn(g),
-    blank = r.small ? 0 : rowsOf(g).rows - seen,
+    blank = r.small || formOf(r.form) ? 0 : rowsOf(g).rows - seen,
     n = r.thin?.of ?? seen,
     drawings: Laid[] = [],
     id = o.id ?? "g";
@@ -38,8 +53,11 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
     return `<div data-size="${size}">${l.svg}</div>`;
   };
   let plots = widths.map((w) => at(g, w, "a")).join(""),
-    brief = false;
+    brief = false,
+    over1 = 0;
   const said = [...(blank && r.form !== "few" ? [blanks(g, blank)] : []), ...(drawings.length ? drawings[drawings.length - 1].said : [])];
+  // The widest drawing's lines stand under every size until the script writes each its own. Where no script will and only a narrower one had no place for the caution, they say it too.
+  if (!o.live && drawings.some((d) => d.said.some((t) => t.includes(CAUTION))) && !said.some((t) => t.includes(CAUTION))) said.push(CAUTION);
   // A small strip prints its ticks' numbers, so where there is room its title says what they are.
   const midOf = (k: number) => {
     const f = r.facts.find((q) => q.id === r.minis[k]?.fact),
@@ -63,7 +81,8 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
       ? `sheet ${r.from.part}`
       : r.from.part;
   const from = `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
-  const spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
+  const keeps = drawings.slice(0, widths.length).flatMap((d) => d.scene.keep),
+    spelt = said.slice(blank && r.form !== "few" ? 1 : 0).map(stop);
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
   const marks = drawings[widths.length - 1]?.scene.marked(),
     notes = (r.notes ?? [])
@@ -93,9 +112,10 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   const footed = () => [blank && r.form !== "few" ? `${said[0]}.` : "", lines, ...inView].filter(Boolean).join(" ");
   // At most forty words are in view. A graph with more gives up, in turn: the end of the test line, what one mark is, the test line, and then what `fewer` takes from the lines under it.
   // A gap that could be chance is said in view whatever else has to go. Where the title says it, a sentence that only says it again waits behind the press.
-  const own1 = (r.tested ?? "").replace(/^(?:We|I) tested /, ""),
-    { line: test, again } = once(own1, fill(r.title, r)),
-    chance = saysChance(fill(r.title, r)) ? "" : doubtIn(test),
+  const scale = r.y.length === 1 ? [r.y[0], r.by, r.x].join(" ") : "",
+    own1 = (r.tested ?? "").replace(/^(?:We|I) tested /, ""),
+    { line: test, again } = once(own1, fill(r.title, r), scale),
+    chance = saysChance(fill(r.title, r)) ? "" : doubtIn(test, fill(r.title, r), scale) || doubtIn(test),
     must = countWords(chance);
   const title = typeset(glue(fill(r.title, r))),
     last = (k: number) => k % widths.length === widths.length - 1,
@@ -108,10 +128,19 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
           .join(" ")} How the data was read`,
       );
   const tests = [...new Set([again ? test : (r.tested ?? ""), ...(chance ? [chance] : sentences(test))])].filter(Boolean),
+    /* A line under the graph has said which marks are readings and which their averages. */ sorted = (all: readonly string[]) =>
+      !!marks?.large && all.some((t) => READINGS.test(t)),
     whatsOf = (all: readonly string[]) =>
       all.some((t) => COUNTED_READINGS.test(t))
         ? [""]
-        : [...new Set([each(g, n, marks), each(g, n, marks, true), each(g, n, marks, "least"), ...(spare(g) ? [""] : [])])];
+        : [
+            ...new Set([
+              ...(sorted(all) ? [] : [each(g, n, marks)]),
+              each(g, n, marks, true),
+              each(g, n, marks, "least"),
+              ...(spare(g) && !marks?.whisk ? [""] : []),
+            ]),
+          ];
   let whats = whatsOf(spelt),
     least = whats.at(-1)!;
   let rest = total();
@@ -129,45 +158,101 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
   // Where a dozen of them would push the line about the test out of view altogether, and without them it stays, they wait too.
   const stays = (now: number) => tests.some((t) => now - must + countWords(`${least} ${t}`) <= PLOT_LIMITS.seenWords),
     crowd = r.form !== "shares" || !tests.length || stays(rest) ? 0 : (drawings[widths.length - 1]!.svg.match(/>\d[\d,]* of \d[\d,]*</g) ?? []).length;
-  if (((r.form === "shares" || r.small || isSided(r)) && rest + countWords(least) > PLOT_LIMITS.seenWords) || (crowd && stays(rest - crowd))) {
+  if (
+    ((r.form === "shares" || r.form === "whole" || r.small || isSided(r) || formOf(r.form)) && rest + countWords(least) > PLOT_LIMITS.seenWords) ||
+    (crowd && stays(rest - crowd))
+  ) {
     const spare = drawings.splice(widths.length);
     drawings.length = 0;
-    plots = widths.map((w) => at(g, w, "a", { brief: true })).join("");
+    /* What the lines about the scale can give up they give before a row loses its name. */ over1 = r.small
+      ? Math.max(0, rest + countWords(least) - PLOT_LIMITS.seenWords - countWords(spelt.join(" ")) + countWords(fewer(spelt, CUTS - 1, keeps).join(" ")))
+      : 0;
+    plots = widths.map((w) => at(g, w, "a", { brief: true, over: over1 })).join("");
     drawings.push(...spare);
     brief = true;
-    if (isSided(r)) more.push(...new Set(drawings[widths.length - 1]!.scene.asides));
+    if (isSided(r) || over1) more.push(...[...new Set(drawings[widths.length - 1]!.scene.asides)].filter((t) => !more.includes(t)));
     rest = total();
   }
   // What the marks mean is the last of these to go, so nobody is left with a thick line and no word on it.
+  // Among small dots for the readings and large ones for their averages, the line over the graph takes that on: "453 pots and their averages." It has room before a line about the scale does, and before the line about the test.
   let few = 0;
   while (few < CUTS && rest + countWords(least) > PLOT_LIMITS.seenWords) {
     few++;
-    const all = fewer(spelt, few);
+    const all = fewer(spelt, few, keeps);
     lines = all.join(" ");
     whats = whatsOf(all);
-    least = whats.at(-1)!;
+    least = marks?.large && few < CUTS ? whats[0]! : whats.at(-1)!;
     rest = total();
   }
-  const kept1 = fewer(spelt, few);
+  // "One dot each" tells more than where a scale starts whose own numbers stand beside it.
+  if (whats.some((t) => /shown\./.test(t)) && !middleIn(plain(whats[0]!)) && rest + countWords(whats[0]!) > PLOT_LIMITS.seenWords)
+    for (let n = few + 1; n < CUTS; n++) {
+      const all = fewer(spelt, n, keeps),
+        next = whatsOf(all);
+      if (rest - countWords(lines) + countWords(all.join(" ")) + countWords(next[0]!) > PLOT_LIMITS.seenWords) continue;
+      few = n;
+      lines = all.join(" ");
+      whats = next;
+      least = next.at(-1)!;
+      rest = total();
+      break;
+    }
+  const both = marks?.large && few ? whats.slice(0, 1) : [],
+    none = r.unclear ? chance : "";
+  const kept1 = fewer(spelt, few, keeps);
   if (kept1.length === spelt.length && kept1.every((t, i) => t === spelt[i])) few = 0;
   else more.splice(1, 0, ...spelt.filter((t) => !kept1.includes(t)));
-  const fit = tests
-      .flatMap((t) => whats.map((w) => ({ t, w })))
-      .concat(whats.map((w) => ({ t: "", w })))
-      .find((q) => rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least },
+  // "Averages of six slices" under the graph has said it of every dot, so the line over it doesn't.
+  const mark = markSaid(g, marks),
+    twice = (q: { t: string; w: string }) => !!mark && !marks?.large && !!middleIn(q.t) && !!middleIn(plain(q.w));
+  // The caution that a gap could be chance never pushes the count it rests on out of view. Where the rest of that line has no room and the line over the graph has no count, it stays by itself, "603 orders", or before the doubt in the line's own words, "62 students; the gap could be chance".
+  const rows1 = [r.names.row, r.names.rows].filter((t): t is string => !!t),
+    doubted = chance || drawings.slice(0, widths.length).some((d) => d.scene.says(CAUTION) || d.said.some((t) => t.includes(CAUTION))),
+    many = doubted ? countAlone(test, rows1) : "",
+    alone = !many || !chance ? many : test.indexOf(chance) > many.length ? `${many}; ${chance}` : "";
+  const missed = (w: string) => {
+      const q = counted(plain(w), many, rows1, [], []);
+      return !!alone && q.test === many && q.over === plain(w);
+    },
+    withCount = (t: string) => (w: string) => [...(missed(w) ? [{ t: alone, w }] : []), { t, w }];
+  const fit = [both, whats]
+      .flatMap((ws) => [
+        ...tests.filter((t) => t !== chance).flatMap((t) => ws.map((w) => ({ t, w }))),
+        ...(chance ? ws.flatMap(withCount(chance)) : []),
+        ...ws.flatMap(chance ? (w) => [{ t: none, w }] : withCount(none)),
+      ])
+      .find((q) => !twice(q) && rest - must + countWords(`${q.w} ${q.t}`) <= PLOT_LIMITS.seenWords) ?? { t: chance, w: least },
     what = fit.w,
     seenTest = fit.t;
-  if (!what && whats[0]) more.unshift(counts(g, n, false, false, marks));
-  // "64 students." over the graph and "64 students, 32 per group." under it are one thing said twice.
-  const n1 = /^<p class="gx-each">(\d[\d,]* [a-z][^.,<]*?)(?: shown)?\.<\/p>$/i.exec(what)?.[1]?.toLowerCase(),
-    over =
-      n1 &&
-      seenTest
-        .replace(/^(?:We|I) tested /, "")
-        .toLowerCase()
-        .startsWith(n1)
-        ? ""
-        : what;
+  if (mark && !marks?.large) {
+    if (!middleIn(plain(what)) && !middleIn(seenTest)) more.unshift(what ? mark : counts(g, n, false, false, marks));
+  } else if (!what && whats[0]) more.unshift(counts(g, n, false, false, marks));
+  // "64 students, one dot each." over the graph and "64 students, 32 per group." under it are one thing said twice.
+  const each1 = plain(what),
+    once1 = counted(
+      each1,
+      seenTest.replace(/^(?:We|I) tested /, ""),
+      rows1,
+      [
+        ...Object.values(r.names),
+        r.by ?? "",
+        r.x ?? "",
+        ...r.y,
+        ...rowsOf(g)
+          .cols.filter((c) => c.name === r.by)
+          .flatMap((c) => c.levels ?? []),
+      ],
+      [
+        fill(r.title, r),
+        footed(),
+        ...drawings.slice(0, widths.length).flatMap((d) => [...d.svg.matchAll(/<text\b(?![^>]*gx-tk)[^>]*>([\s\S]*?)<\/text>/g)].map((q) => plain(q[1]!))),
+      ],
+      mark,
+    ),
+    over = once1.over === each1 ? what : once1.over ? `<p class="gx-each">${esc(once1.over)}</p>` : "",
+    line = once1.test;
+  const thin = marks?.whisk ? rowsOf(g).cols.find((c) => c.name === r.y[0])?.out : undefined;
+  if (thin) more.unshift(whiskerTold(thin));
   // What is in view isn't said again behind the press.
   const unsaid = !seenTest
     ? [own1]
@@ -175,20 +260,40 @@ function page(g: Checked, widths: readonly number[], o: Options): { html: string
         seenTest === r.tested || seenTest === test
           ? ""
           : seenTest === chance && chance
-            ? test.slice(0, -chance.length)
-            : test.startsWith(seenTest)
-              ? test.slice(seenTest.length)
-              : test,
+            ? besides(test, chance)
+            : seenTest === alone && chance
+              ? besides(test.slice(many.length), chance)
+              : test.startsWith(seenTest)
+                ? test.slice(seenTest.length)
+                : test,
         again,
       ];
   more.unshift(...unsaid.filter((t) => /\w/.test(t)).map((t) => cap(t.replace(/^[;.,\s]+|[;,\s]+$/g, ""))));
-  const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? " data-brief" : ""}${o.sums === false ? " data-bare" : ""}${o.live ? " data-live" : ""}>
+  const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? ` data-brief${over1 ? `="${over1}"` : ""}` : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
-<figcaption class="gx-foot">${seenTest ? `<p data-tested>${esc(stop(cap(seenTest.replace(/^(?:We|I) tested /, ""))))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
+<figcaption class="gx-foot">${line ? `<p data-tested>${esc(stop(cap(line)))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;
-  return { html, drawings, words: rest - must + countWords(`${over} ${seenTest}`) };
+  return { html, drawings, words: rest - must + countWords(`${over} ${line}`) };
 }
+/** The words of a piece of the page, without its marks. */
+const plain = (html: string): string =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/\u00a0/g, " ")
+    .trim();
+/** The line about the test without one part of it, wherever in the line that stood. */
+const besides = (line: string, part: string): string => {
+  const i = line.indexOf(part),
+    a = line.slice(0, i).replace(/[;,\s]+$/, ""),
+    b = line.slice(i + part.length).replace(/^[;.,\s]+/, "");
+  return a && b ? `${stop(a)} ${cap(b)}` : a || b;
+};
 /** Words in view: anything with a letter in it, but not a code such as R7, which is read as a number is. The numbers on a scale are left out, and so is the unit that ends a number, "335 ms": it is read as one thing. */
 export const countWords = (html: string) =>
   html
@@ -197,6 +302,8 @@ export const countWords = (html: string) =>
     .replace(/<[^>]+>/g, " ")
     .split(/\s+/)
     .filter((w) => /[a-z]/i.test(w) && !/^[A-Z]{1,2}\d{1,3}$/.test(w)).length;
+/** The same without the names of a short list's rows, which stay however full the page is: what PLOT_LIMITS.seenWords holds. */
+export const besideNames = (html: string) => countWords(html.replace(/<text class="[^"]*gx-nm[^"]*"[^>]*>[^<]*<\/text>/g, " "));
 /** Keeps a number with what it counts, "5 of 6" and "60 degrees", when a title wraps, and leaves no short word alone on the last line. */
 export const glue = (t: string) =>
   t
@@ -245,7 +352,7 @@ function blanks(g: Checked, n: number): string {
     need = [...new Set([r.x, ...(r.form === "calendar" ? r.y.slice(0, 1) : r.y)])].flatMap((c) =>
       rowsOf(g).cols.filter((q) => q.name === c && q.v?.some((v) => v === null)),
     ),
-    name = need.map((c) => (r.names[c.name] || c.name).replace(/,(?!\d).*$/, "").trim());
+    name = need.map((c) => (own(r.names, c.name) || c.name).replace(/,(?!\d).*$/, "").trim());
   return `${number(n)} ${r.names.row ? (n > 1 && r.names.rows) || plural(r.names.row, n) : n === 1 ? "row" : "rows"} ${n === 1 ? "has" : "have"} no ${need.length && need.every((c) => c.type === "date") ? "date" : need.length && need.every((c) => c.levels) ? "answer" : "number"} under ${[...new Set(name)].join(" or ")}`;
 }
 /** What is told where it can be seen: any row a reader could look for and not find, and what a mark stands for. */

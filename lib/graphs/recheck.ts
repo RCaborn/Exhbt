@@ -4,7 +4,7 @@ import { conditions, dayOf, match, type Condition } from "@/components/graphs/dr
 import { date } from "@/components/graphs/draw/text";
 import { scaleOf } from "@/lib/graph-cells";
 import { between, fitLine, normaliseUnit, rankLink, stats, unitFactor } from "./num";
-import { FORM_RULES, PLOT_LIMITS, PlotDataSchema, RecipeSchema, type Fact, type PlotData, type Recipe } from "./recipe";
+import { FORM_RULES, isForm, PLOT_LIMITS, PlotDataSchema, RecipeSchema, type Fact, type PlotData, type Recipe } from "./recipe";
 import { totalOf } from "./recount";
 import { written } from "./written";
 
@@ -206,6 +206,8 @@ function misfit(r: Recipe, d: PlotData): string | null {
     if (c.type === "date" && c.v?.some((v) => v !== null && !(v >= FIRST_DAY && v <= LAST_DAY))) return `${c.name} has a day no calendar holds.`;
     if (c.at && (c.at.length !== c.levels?.length || c.at.some((v, i) => i > 0 && !(v > c.at![i - 1]!)) || !stepsFit(c.levels, c.at))) return `${c.name} doesn't say where each step stands.`;
   }
+  // A form that is a module of its own (lib/graphs/forms) has no rule here, so nothing of it is taken on trust.
+  if (!isForm(r.form)) return "This kind of graph can't be checked yet.";
   const rule = FORM_RULES[r.form],
     col = (n: string) => d.cols.find((c) => c.name === n);
   const suits = (n: string, types: readonly string[]) => {

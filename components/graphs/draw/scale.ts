@@ -1,4 +1,4 @@
-import { date, day, month, number, places, type DateShow } from "./text";
+import { date, isDay, day, month, number, places, type DateShow } from "./text";
 
 export type Scale = { (v: number): number; back: (px: number) => number; lo: number; hi: number; log: boolean };
 
@@ -40,10 +40,16 @@ export function startsAt(lo: number, ts: readonly Tick[], unit: (t: string) => s
   const t = ts.find((q) => Math.abs(q.v - lo) <= Math.abs(lo) * 1e-6);
   return t ? `${scale1} starts at ${unit(t.text)}, not zero` : `${scale1} starts above zero`;
 }
+/** The most marks a scale is given. Nobody reads more, and ends that were never meant, 0 or a number with 300 zeros, would fill the page's memory with them. */
+const MOST_TICKS = 100;
 export function logTicks(lo: number, hi: number, n: number): Tick[] {
+  if (!(lo > 0) || !Number.isFinite(hi)) return [];
   const all = (ks: number[]) => {
     const out: number[] = [];
-    for (let p = Math.floor(Math.log10(lo)); p <= Math.ceil(Math.log10(hi)); p++)
+    const a = Math.floor(Math.log10(lo)),
+      b = Math.ceil(Math.log10(hi)),
+      by = Math.ceil((b - a + 1) / MOST_TICKS);
+    for (let p = a; p <= b; p += by)
       for (const k of ks) {
         const v = k * 10 ** p;
         if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v);
@@ -54,7 +60,7 @@ export function logTicks(lo: number, hi: number, n: number): Tick[] {
   if (vs.length > n) vs = all([1, 3]);
   if (vs.length > n) vs = all([1]);
   if (vs.length < 2) return ticks(lo, hi, n);
-  return vs.map((v) => ({ v, text: number(v, v < 1 ? places(v) : 0) }));
+  return vs.slice(0, MOST_TICKS).map((v) => ({ v, text: number(v, v < 1 ? places(v) : 0) }));
 }
 /** Powers of ten, from the one under the smallest value to the one over the largest, so each step up is ten times more. */
 export const decades = (lo: number, hi: number): [number, number] => {
@@ -64,7 +70,10 @@ export const decades = (lo: number, hi: number): [number, number] => {
 };
 export function decadeTicks(lo: number, hi: number): Tick[] {
   const out: Tick[] = [];
-  for (let p = Math.round(Math.log10(lo)); p <= Math.round(Math.log10(hi)); p++) out.push({ v: 10 ** p, text: number(10 ** p, p < 0 ? -p : 0) });
+  if (!(lo > 0) || !Number.isFinite(hi)) return out;
+  const a = Math.round(Math.log10(lo)),
+    b = Math.round(Math.log10(hi));
+  for (let p = a; p <= b; p += Math.ceil((b - a + 1) / MOST_TICKS)) out.push({ v: 10 ** p, text: number(10 ** p, p < 0 ? -p : 0) });
   return out;
 }
 /** How many times more each step is than the last, when the steps multiply (16, 64, 256): 4 here, and 0 when they don't. */
@@ -78,9 +87,9 @@ export const wide = (v: readonly number[]) => v.length > 1 && Math.min(...v) > 0
 
 const ASKED =
   /\b(?:rat(?:ed?|ings?)|scor(?:ed?|es?)|scale|likert|marks?|marked|stars?|points?|agree\w*|felt|feel\w*|how|satisf\w*|confiden\w*|comfort\w*|importan\w*|lik(?:ed|ing)|liking|ease|pain|mood|stress|trust|enjoy\w*|difficult\w*|quality|clarity)\b/i;
-/** The scale a measure names for itself, "1 to 7" or "out of 10", where every number is on it. Two answers near its middle look as near each other as they are. */
+/** The scale a measure names for itself, "1 to 7", "1 (very sad) to 10 (very happy)" or "out of 10", where every number is on it. Two answers near its middle look as near each other as they are. */
 export function ownEnds(words: string, V: readonly number[]): [number, number] | null {
-  const a = [...words.matchAll(/(?<![\d.,/\u00a3$\u20ac])([01])\s?(?:to|-|\u2013|\u2014)\s?(\d{1,3})(?![\d.,:/%])/g)].find(
+  const a = [...words.matchAll(/(?<![\d.,/\u00a3$\u20ac])([01])(?:\s?\([^()\d]{1,30}\))?\s?(?:to|-|\u2013|\u2014)\s?(\d{1,3})(?![\d.,:/%])/g)].find(
     (m) =>
       !/(?:weeks?|days?|years?|terms?|rounds?|ages?|aged|lessons?|sessions?|trials?|months?|stages?|levels?|phases?|sites?|groups?|rooms?|parts?|runs?|from|table|figure)\s*$/i.test(
         words.slice(0, m.index),
@@ -91,6 +100,15 @@ export function ownEnds(words: string, V: readonly number[]): [number, number] |
     [lo, hi] = a ? [Number(a[1]), Number(a[2])] : b ? [0, Number(b[1])] : [0, 0];
   return hi >= 4 && hi <= 100 && V.length > 0 && V.every((v) => v >= lo && v <= hi) ? [lo, hi] : null;
 }
+/** A share of people or things is out of a hundred: 83 of 100 and 58 of 100 are seen as the parts they are, with the rest of the line faint behind them. Small shares keep the room they need. */
+export const shareEnds = (words: string, unit: string | undefined, V: readonly number[]): [number, number] | null =>
+  unit === "%" &&
+  /^(?:the )?(?:share|percentage|proportion)\b/i.test(words.trim()) &&
+  V.length > 0 &&
+  Math.max(...V) >= 50 &&
+  V.every((v) => v >= 0 && v <= 100)
+    ? [0, 100]
+    : null;
 /** Every whole step of a short scale, and the ends and a few between them of a long one. */
 export const endTicks = ([lo, hi]: [number, number]): Tick[] =>
   hi - lo <= 10 ? Array.from({ length: hi - lo + 1 }, (_, i) => ({ v: lo + i, text: String(lo + i) })) : ticks(lo, hi, 5);
@@ -107,6 +125,7 @@ export function nice(lo: number, hi: number, n: number): [number, number] {
 
 /** Dates: the coarsest calendar step that gives about `n` ticks, each named once. */
 export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Tick[] {
+  if ((!isDay(lo - 400) && !isDay(lo + 400)) || (!isDay(hi - 400) && !isDay(hi + 400)) || !(hi >= lo)) return [];
   const span = hi - lo,
     out: Tick[] = [],
     utc = (y: number, m: number, d = 1) => Date.UTC(y, m, d) / 864e5;

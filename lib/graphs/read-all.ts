@@ -20,6 +20,10 @@ export type Material = Work & {
   /** The words as they came, for checking numbers against. */ text: string;
   problems: string[];
   /** The cells of every file as the person sees them, for paper.ts and copied.ts. */ grids?: Grid[];
+  /** The lines of each map file, a coast, a river or the borders of its areas, as x, y, x, y in its own degrees or metres. */ maps?: {
+    file: string;
+    lines: number[][];
+  }[];
   /** The write-up alone. A notebook's own notes stand in when there is no other. */ wrote?: string;
   /** Tables of nothing but names and times, which have no number to draw. behind.ts looks in them when the copied numbers are times. */ unread?: RawTable[];
 };
@@ -58,7 +62,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
     giveUnits(t, from.get(t)!, said, all, (c, i) => keySaid(t, c, i));
     finished(t, all);
   }
-  const kept = new Set(from.values()),
+  const kept = new Set([...from].flatMap(([t, r]) => (t.cols.some((c) => c.num || c.lv) ? [r] : []))),
     unread = raw.filter((r) => !kept.has(r) && holdsTimes(r)).slice(0, 6);
   const refs = read.flatMap((r) => references(r.text)),
     data = tables.some((t) => t.from.kind !== "doc-table" || t.n >= 10);
@@ -84,6 +88,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
     grids: read.flatMap((r) => r.grids ?? []),
     wrote,
     ...(unread.length ? { unread } : {}),
+    ...(raw.some((r) => r.lines) ? { maps: raw.flatMap((r) => (r.lines ? [{ file: r.from.file, lines: r.lines }] : [])) } : {}),
   };
 }
 
@@ -127,6 +132,9 @@ export function gather(t: RawTable): RawTable {
   return {
     ...t,
     head: [...rest.map((i) => t.head[i]!), word.charAt(0).toUpperCase() + word.slice(1), `${name}${unit ? ` (${unit})` : ""}`],
+    ...(t.codes ? { codes: [...rest.map((i) => t.codes![i]), undefined, undefined] } : {}),
+    ...(t.errors ? { errors: [...rest.map((i) => t.errors![i]), undefined, undefined] } : {}),
+    ...(t.order ? { order: [...rest.map((i) => t.order![i]), undefined, undefined] } : {}),
     rows: t.rows.flatMap((r) => reps.map((i) => [...rest.map((k) => r[k] ?? ""), at[i]![2]!, r[i] ?? ""])),
   };
 }

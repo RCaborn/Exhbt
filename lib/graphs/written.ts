@@ -1,4 +1,4 @@
-import { isUnit, MONTH, normaliseUnit, squash } from "./num";
+import { DOWNS, isUnit, MONTH, noArrow, normaliseUnit, outOf, sizeIn, sizeOf, squash } from "./num";
 
 /**
  * Numbers as people type them, in a cell and in a sentence: "(1.8)", "£1,665", "600+", "<0.1", "58 (approx)",
@@ -15,8 +15,9 @@ export type Written = {
   unit?: string;
   /** The number stands alone in brackets. A loss, or a spread: the table says which. */
   held?: boolean;
-  /** The ± written after it. */
+  /** The ± written after it, and the whole of it as it was typed: "21.4 ± 1.2". */
   pm?: number;
+  typed?: string;
   /** "1.95 × 10⁻³" is worth 0.00195, and a heading that says "k × 10³" makes it 1.95. */
   bare?: number;
   /** Where it starts in the string it was read from, and where it ends. */
@@ -80,7 +81,7 @@ const LESS = /^(?:<|≤|less than|under|below|fewer than|up to|just under)$/,
   MORE = /^(?:>|≥|more than|over|above|at least|just over)$/;
 
 /** Every number in a cell or a sentence, in order. A name with digits in it ("P05", "H1", "CO2") holds none. `comma` reads "1,5" as one and a half. */
-export function written(raw: string, comma = false): Written[] {
+export function written(raw: string, comma = false, /** It is one cell of a table, where a B is a billion and no blood group. */ cell = false): Written[] {
   const s = comma ? raw.replace(/(?<![\d.])(\d+),(\d+)(?![\d,])/g, "$1.$2") : raw,
     out: Written[] = [];
   let done = 0;
@@ -113,6 +114,7 @@ export function written(raw: string, comma = false): Written[] {
       joined = !!sign && (/[A-Za-z)\d%]$/.test(front) || (/[\d%]\s$/.test(front) && /^\s/.test(s.slice(where + 1))));
     let from = joined ? digits : start;
     if (sign && !joined) v = -v;
+    else if (new RegExp(`[${DOWNS}]\\ufe0f?\\s?$`).test(s.slice(0, start))) v = -v;
     const power = POWER.exec(s.slice(end));
     if (power) {
       const k = Number([...power[2]!].map((c) => (HIGH.includes(c) ? HIGH.indexOf(c) : c)).join("")) * (power[1] ? -1 : 1);
@@ -143,7 +145,7 @@ export function written(raw: string, comma = false): Written[] {
       end += pc[0].length;
       if (pc[0].includes("%")) stop = end;
     }
-    const plus = /^\s?\+(?!\s?\/?\s?\d)/.exec(s.slice(end));
+    const plus = /^\s?\+(?!\s?\/?\s?[-\u2212\u2013]?\s?\d)/.exec(s.slice(end));
     if (plus) {
       end += plus[0].length;
       stop = end;
@@ -166,21 +168,42 @@ export function written(raw: string, comma = false): Written[] {
           .slice(from, stop)
           .replace(/\s+/g, "")
           .replace(/percent$/i, "%");
-    const spread = /^\s?(?:±|\+\/-|\+-)\s?(\d+(?:\.\d+)?)(\s?%)?/.exec(s.slice(end));
-    if (spread) {
-      end += spread[0].length;
-      if (spread[2] && !unit) {
-        unit = "%";
-        text += "%";
-      }
+    // "860K", "1.9M" and "2.4 billion": what the letter is worth is the unit, as "£m" is.
+    const size =
+        unit || k || power || m[10] || plus
+          ? null
+          : (cell ? /^(?:[KMB]|bn)(?![A-Za-z\d/])|^\s?(?:thousand|million|billion)s?\b|^\s(?:[KM]|bn)$/ : /^(?:M|bn)(?![A-Za-z\d/-])/).exec(s.slice(end)),
+      large = size ? sizeIn(size[0].trim()) : undefined;
+    if (large) {
+      const word = size![0].trim();
+      unit = large;
+      bare = Number((v * sizeOf(large)!).toPrecision(12));
+      end += size![0].length;
+      text += word.length > 2 ? ` ${word}` : word;
     }
-    if (!unit) {
-      const u = /^\s?([A-Za-zµ°Ω][A-Za-zµ°Ω\d²³⁻¹/^]{0,9})(?![A-Za-z])/.exec(s.slice(end));
-      if (u && isUnit(u[1]!) && !/^\s(?:a|A|I)$/.test(u[0])) {
-        unit = normaliseUnit(u[1]!);
-        end += u[0].length;
-      }
-    }
+    let pm: number | undefined;
+    const spread = () => {
+        const q = pm === undefined ? /^\s?(?:±|\+\s?\/\s?[-\u2212\u2013]|\+[-\u2212\u2013])\s?(\d+(?:\.\d+)?)(\s?%)?/.exec(s.slice(end)) : null;
+        if (q) {
+          pm = Number(q[1]);
+          end += q[0].length;
+          if (q[2] && !unit) {
+            unit = "%";
+            text += "%";
+          }
+        }
+        return !!q;
+      },
+      its = () => {
+        const u = /^\s?([A-Za-zµ°Ω][A-Za-zµ°Ω\d²³⁻¹/^]{0,9})(?![A-Za-z])/.exec(s.slice(end));
+        if (u && isUnit(u[1]!) && !/^\s(?:a|A|I)$/.test(u[0]) && (!unit || normaliseUnit(u[1]!) === unit)) {
+          unit = normaliseUnit(u[1]!);
+          end += u[0].length;
+        }
+      };
+    spread();
+    if (!unit) its();
+    if (spread() && unit) its();
     const loose = /^\s?(?:\(\s?(?:approx\.?|approximately|est\.?|estimated)\s?\)|(?:approx\b\.?|approximately|ish\b|or so\b|est\b\.?))/i.exec(s.slice(end));
     if (loose) end += loose[0].length;
     // A bound said in words belongs to the sentence round it. A mark is part of how the number is written.
@@ -204,7 +227,7 @@ export function written(raw: string, comma = false): Written[] {
       ...(bound ? { bound } : {}),
       ...(unit ? { unit } : {}),
       ...(shut ? { held: true } : {}),
-      ...(spread ? { pm: Number(spread[1]) } : {}),
+      ...(pm !== undefined ? { pm, typed: squash(s.slice(from, end)) } : {}),
       ...(bare !== undefined ? { bare } : {}),
       at: from,
       end,
@@ -232,7 +255,8 @@ export function written(raw: string, comma = false): Written[] {
 }
 
 const CLOCK = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(\.\d+)?$/,
-  SPOKEN = /^(\d{1,3})\s?(h|m)(?:(?:ou)?rs?|ins?|inutes?)?\s?(\d{1,2}(?:\.\d{1,3})?)\s?(m|s)(?:ins?|inutes?|ecs?|econds?)?$/i;
+  SPOKEN =
+    /^(\d{1,3})\s?(h|m)(?:(?:ou)?rs?|ins?|inutes?)?\s?(\d{1,2}(?:\.\d{1,3})?)\s?(m|s)(?:ins?|inutes?|ecs?|econds?)?(?:\s?(\d{1,2}(?:\.\d{1,3})?)\s?s(?:ecs?|econds?)?)?$/i;
 /** "7 h 42" says its minutes without a word for them. */
 const whole = (s: string) => (/^\d{1,3}\s?h(?:(?:ou)?rs?)?\s?[0-5]\d$/i.test(s) ? `${s} m` : s);
 /** "7:42" and "1h 20m" count minutes or hours, when the numbers copied are written that way. Nothing else in the file is read so: "14:05" is a time of day anywhere else. */
@@ -259,7 +283,7 @@ export function clocked(raw: string, as: Clock): Written | null {
       ? Number(m[1]) * 60 + Number(m[2]) + (Number(m[3] ?? 0) + (m[3] ? Number(m[4] ?? 0) : 0)) / 60
       : Number(m[1]) + (Number(m[2]) + Number(m[4] ?? 0)) / 60
     : long
-      ? Number(q![1]) * 60 + Number(q![3])
+      ? Number(q![1]) * 60 + Number(q![3]) + Number(q![5] ?? 0) / 60
       : Number(q![1]) + Number(q![3]) / 60;
   // A tenth of a second is a six-hundredth of a minute.
   const fine = m?.[4] ? m[4].length - 1 : (q?.[3]!.split(".")[1]?.length ?? 0);
@@ -290,11 +314,12 @@ export function cellNumbers(raw: string, comma = false, clock?: Clock): Written[
   const time = clock ? clocked(raw, clock) : null;
   if (time) return [time];
   let s = squash(raw);
-  if (!s || s.length > 60 || !/\d/.test(s) || NOT_ONE.test(s)) return [];
+  if (!s || s.length > 60 || !/\d/.test(s) || (NOT_ONE.test(s) && !(outOf(s) && /^\d+\.\d+\s?\//.test(s)))) return [];
+  s = noArrow(s) ?? s;
   // "6th" is a place in a race.
   if (/^\d{1,3}(?:st|nd|rd|th)=?$/i.test(s)) return [{ v: parseInt(s), dp: 0, text: s, at: 0, end: s.length }];
   if (/^[£$€(\u2212-]*\d{1,3}(?: \d{3})+(?:\.\d+)?\)?$/.test(s)) s = s.replace(/ (?=\d{3})/g, ",");
-  const all = written(s, comma).filter((w) => /\d/.test(w.text));
+  const all = written(s, comma, true).filter((w) => /\d/.test(w.text));
   if (!all.length || all.length > 4) return [];
   // Between and round the numbers there may be a unit, a mark, a word or two. More than that is a sentence or a name.
   let left = "",

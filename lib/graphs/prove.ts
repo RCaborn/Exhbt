@@ -270,7 +270,7 @@ function broken(p: Copied, i: number): Copied {
         : {
             ...r,
             cells:
-              p.kind === "pairs" || p.kind === "lines"
+              p.kind === "pairs" || p.kind === "sides" || p.kind === "lines"
                 ? [...r.cells].reverse()
                 : p.kind === "shares"
                   ? r.cells.map((c, j) => (c && j === 0 && r.cells[1] ? { ...c, v: r.cells[1]!.v - c.v } : c))

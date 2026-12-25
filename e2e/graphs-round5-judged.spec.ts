@@ -130,19 +130,65 @@ test("the fair test's mends, held for good", async () => {
   /* ---------------- what the small dots are is the last thing to go ---------------- */
   {
     const all = ["Each grid line is 10 times the one below", "Small dots are the 417 runs, large ones their medians"];
-    is("said in full where there is room", fewer(all, 0).join("|") === all.join("|"));
-    is("said shortly where there isn't", fewer(all, 1).join("|") === "Each grid line is \u00d710|Small dots are the 417 runs", fewer(all, 1));
+    is("said in full where there is room", fewer(all, 0).join("|") === all.join("|")); // Where there isn't, half of it was said and the large dots had no word: now the line over the graph says "417 runs and their medians." in its place (round6-d.mts, 5).
+    is("where there isn't, never half of it", fewer(all, 1).join("|") === "Each grid line is \u00d710", fewer(all, 1));
     is(
       "with a full stop too",
       fewer(
         all.map((t) => `${t}.`),
         1,
-      ).join("|") === "Each grid line is \u00d710.|Small dots are the 417 runs.",
+      ).join("|") === "Each grid line is \u00d710.",
       fewer(
         all.map((t) => `${t}.`),
         1,
       ),
     );
+    {
+      const depths = [0, 10, 20, 30],
+        ponds: [string, number[]][] = [
+          ["Shaded", [19.4, 17.6, 15.1, 12.6]],
+          ["Open", [18.1, 17.5, 16.6, 15.9]],
+        ],
+        one = (v: number) => v.toFixed(1),
+        title = "The shaded pond cooled faster with depth than the open pond did";
+      const { paper } = await planOf([
+        file(
+          "r.md",
+          `${table(
+            ["Depth (cm)", ...ponds.map((p) => p[0])],
+            depths.map((q, k) => [`${q}`, ...ponds.map((p) => one(p[1][k]!))]),
+          )}\n\n${title}. Coldest water the pump may draw: 13 \u00b0C. A spring comes in here.`,
+        ),
+        file(
+          "dips.csv",
+          `Pond,Depth (cm),Dip,Warmth (\u00b0C)\n${ponds.flatMap(([n, l]) => l.flatMap((v, i) => [-0.3, -0.1, 0.4].map((q, k) => `${n},${depths[i]},${k + 1},${one(v + q)}`))).join("\n")}`,
+        ),
+      ]);
+      const g = graphOf(paper.m, paper, {
+        ...base,
+        kind: "lines",
+        measure: "Warmth, \u00b0C",
+        acrossName: "Depth, cm",
+        across: depths.map(String),
+        rows: ponds.map(([name, l]) => ({ name, values: l.map(one) })),
+        rowIs: "pond",
+        rowsAre: "ponds",
+        strong: ["Shaded"],
+        title,
+        limit: { value: "13", name: "Coldest water the pump may draw", on: "values" },
+        note: { text: "A spring comes in here", on: "Shaded", at: "20" },
+      }).every;
+      for (const w of [340, 720]) {
+        const t = words(g, w).split("How the data was read");
+        is(
+          `what the small dots and the large ones are is in view, and whole, ${w} wide`,
+          /\b24 (?:dips|readings) and their averages\./.test(t[0]!) &&
+            !/Small dots are/.test(t[0]!) &&
+            /Small dots are the 24 (?:dips|readings), large ones their averages/.test(t[1] ?? ""),
+          t,
+        );
+      }
+    }
   }
   /* ---------------- a bunch of readings in a short space is a cloud and not an arch ---------------- */
   {
@@ -355,7 +401,7 @@ test("the fair test's mends, held for good", async () => {
         ["Ed", ["3.13", "3.09"]],
         ["Flo", ["3.24", "3.25"]],
       ],
-      cut = (g: G | undefined) => /The scale starts above zero/.test(words(g));
+      cut = (g: G | undefined) => /The scale starts (?:above zero|at [^,]+, not zero)/.test(words(g));
     is(
       "many pairs that changed slightly are drawn close up",
       cut(await pairs("Sprint time, s", ["Before", "After"], six, { title: "The sprint got slightly quicker after training" })),
@@ -507,7 +553,11 @@ test("the fair test's mends, held for good", async () => {
           ),
         ),
       ];
-    is("a count of lessons picks out no row", six?.recipe.strong === "No answers" && !six.recipe.strongs, [six?.recipe.strong, six?.recipe.strongs, bold]);
+    is(
+      "a count of lessons picks out no row",
+      (six?.recipe.form === "whole" ? six.recipe.lead?.join() === "No answers" : six?.recipe.strong === "No answers") && !six?.recipe.strongs,
+      [six?.recipe.strong, six?.recipe.strongs, bold],
+    );
   }
   /* ---------------- a number given twice stands when the look finds it, and not otherwise ---------------- */
   {

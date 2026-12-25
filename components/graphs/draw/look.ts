@@ -42,8 +42,8 @@ const CALLED: Record<Shape, string> = {
   tri: "triangle",
   tridown: "triangle",
 };
-/** The words for a drawing's marks: each of them, two of them, and all of them. */
-export type Marks = { one: string; two: string; all: string };
+/** The words for a drawing's marks: each of them, two of them, and all of them. `large` is what its larger ones are, "averages" or "medians", where those are of the small ones. */
+export type Marks = { one: string; two: string; all: string; large?: string; /** A thin line through each says how sure it is (whisker.ts). */ whisk?: true };
 /** What marks of these shapes are called. A dot among circles is a circle filled in, and two shapes that aren't alike are both named. */
 export function marksOf(shapes: Iterable<Shape>, look: Pick<Look, "soft" | "strong"> = { soft: "disc", strong: "disc" }): Marks {
   const words = (q: Iterable<Shape>) => {

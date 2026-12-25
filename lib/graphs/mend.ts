@@ -1,6 +1,7 @@
 import { book, isGap, parseDay, squash } from "./num";
 import { tidied } from "./measure";
-import { KINDS, type Kind } from "./plan";
+import { isOffer } from "./offers";
+import { KINDS, PICTURE, type Kind } from "./plan";
 import { cellNumbers, written } from "./written";
 
 /**
@@ -102,6 +103,15 @@ const KIND: Record<string, Kind> = book({
   pair: "pairs",
   paired: "pairs",
   "before and after": "pairs",
+  side: "sides",
+  "two sides": "sides",
+  groups: "sides",
+  wholes: "whole",
+  stacked: "whole",
+  "stacked bar": "whole",
+  composition: "whole",
+  breakdown: "whole",
+  pie: "whole",
   line: "lines",
   time: "lines",
   run: "lines",
@@ -206,7 +216,8 @@ export function mend(raw: unknown): Answer | null {
   const across = list(o.across)
       .map(nameIn)
       .filter((s, i, all) => s || all.length === 2),
-    kind0 = kindIn(o.kind),
+    taken = new RegExp(`^(?:a |the |one )?${PICTURE}s?\\b`, "i").test(said(o.kind)),
+    kind0 = taken ? null : kindIn(o.kind),
     given = o.rows;
   let rows = (
     isMap(given)
@@ -227,15 +238,19 @@ export function mend(raw: unknown): Answer | null {
     return !seen.has(k) && !!seen.add(k);
   });
   if (rows.length < whole) note("a row given twice was taken once");
-  const f = isMap(o.file) ? o.file : {},
+  const f0 = isMap(o.file) ? o.file : { form: o.file },
+    /* Its code beside the wrong name: { table: "O2" }. */ f = !some(f0.form) && isOffer(some(f0.table)) ? { ...f0, form: f0.table, table: "" } : f0,
     file =
-      some(f.table) && some(f.form) ? { table: some(f.table), form: some(f.form), x: some(f.x), y: list(f.y).map(some).filter(Boolean), by: some(f.by) } : null;
+      some(f.form) && (some(f.table) || isOffer(some(f.form)))
+        ? { table: some(f.table), form: some(f.form), x: some(f.x), y: list(f.y).map(some).filter(Boolean), by: some(f.by) }
+        : null;
   const lim = isMap(o.limit) ? o.limit : { value: o.limit },
     on = some(lim.on).toLowerCase(),
     n = isMap(o.note) ? o.note : { text: o.note };
   for (const k of ["kind", "measure", "across", "rows", "title", "note", "limit"]) if (o[k] === undefined) note(`${k} was missing`);
   const wide = Math.max(0, ...rows.map((r) => r.values.length));
-  /* "file", with a view of a long file and no rows */ let kind = kind0 ?? (file && !rows.length ? "dots" : "none");
+  /* "file", with a view of a long file and no rows */ let kind = kind0 ?? ((file && !rows.length) || (taken && !rows.length) ? "dots" : "none");
+  if (taken && !file) note("a picture was taken and not named");
   if (kind === "none" && rows.length && !rows.every((r) => !r.values.some(Boolean))) {
     kind = guessed(rows, across, wide);
     note(`kind was "${said(o.kind)}" over ${rows.length} rows: read as ${kind}`);

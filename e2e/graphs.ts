@@ -19,4 +19,4 @@ export const filesOf = (dir: string, from = SAMPLES) =>
   });
 
 /** One check with a name. All of a test's checks run, so one failure doesn't hide the next. */
-export const is = (name: string, ok: boolean, more = "") => expect.soft(ok, more ? `${name}\n${more}` : name).toBe(true);
+export const is = (name: string, ok: boolean, more: string | number | null = "") => expect.soft(ok, more || more === 0 ? `${name}\n${more}` : name).toBe(true);

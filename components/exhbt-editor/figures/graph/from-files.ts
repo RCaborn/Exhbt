@@ -1,7 +1,7 @@
 import { byCode, FOUND_ASK, readAll, settle, TITLE_ASK, type Outcome } from "@/lib/graphs";
 import { colOf, compose, type View } from "@/lib/graphs/choose";
 import type { InFile } from "@/lib/graphs/read";
-import type { PlotData, Recipe } from "@/lib/graphs/recipe";
+import { isForm, type PlotData, type Recipe } from "@/lib/graphs/recipe";
 import { lessOf, refigured, rowsOf, type GraphSection } from "./edit";
 import { checkGraph } from "@/lib/graph-check";
 
@@ -21,12 +21,13 @@ export const CHOICES = 3;
  * worked out again. Null when the file hasn't got them, or the words no longer hold.
  */
 function same(m: ReturnType<typeof settle>, s: GraphSection): Choice | null {
-  const r = s.recipe, was = rowsOf(r);
-  if (!r || !was || r.form === "few") return null;
+  const r = s.recipe, was = rowsOf(r), form = r?.form, small = r?.small;
+  // A form that is a module of its own (lib/graphs/forms) isn't set out by compose(), and neither are two sides.
+  if (!r || !was || form === "few" || !isForm(form) || small === "sides") return null;
   const need = [r.x, r.by, ...r.y].filter((n): n is string => !!n);
   for (const t of m.tables) {
     if (!need.every((n) => colOf(t, n))) continue;
-    const view: View = { form: r.form, table: t.id, ...(r.x ? { x: r.x } : {}), y: r.y, ...(r.by ? { by: r.by } : {}), only: [], score: 0, ...(r.small ? { small: r.small } : {}) };
+    const view: View = { form, table: t.id, ...(r.x ? { x: r.x } : {}), y: r.y, ...(r.by ? { by: r.by } : {}), only: [], score: 0, ...(small ? { small } : {}) };
     const g = compose(m, view, { origin: "person", ids: m.ids });
     if (!g.data) continue;
     const extra = Object.fromEntries((["thin", "clamp", "notes"] as const).flatMap((k) => (g.recipe[k] ? [[k, g.recipe[k]]] : [])));
