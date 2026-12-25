@@ -6,7 +6,7 @@ import type { Graph, Line, Scene } from "../scene";
 import { dateShow, unit as withUnit } from "../text";
 import type { Mark } from "../../forms/types";
 import { waysOf, type At as Spot, type Way } from "./line-names";
-import { nameLines, tagRoom, tagsOf, waySaid } from "./line-tags";
+import { nameLines, stepSaid, tagRoom, tagsOf, waySaid } from "./line-tags";
 import {
   along,
   darkRows,
@@ -107,7 +107,7 @@ export function namedAt(g: Graph): { way: Way; rows: number[] } | null {
 /** What the line under the title says of where the names stand. */
 export const namedSaid = (g: Graph): string => {
   const at = namedAt(g)?.way;
-  return waySaid(g, at ?? null, at?.step === undefined ? "" : place(g, at.step));
+  return waySaid(g, at ?? null, at?.step === undefined ? "" : stepSaid(g, at.step));
 };
 
 export function lines(s: Scene, g: Graph): Mark[] {

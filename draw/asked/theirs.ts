@@ -10,7 +10,7 @@ import type { Shown } from "../shown";
 import { headingUnit } from "../../num";
 import { dateShow, esc, unit as withUnit, wrap } from "../text";
 import { spaced, waysOf, type At, type Way } from "./line-names";
-import { nameLines, tagRoom, tagsOf, waySaid } from "./line-tags";
+import { nameLines, stepSaid, tagRoom, tagsOf, waySaid } from "./line-tags";
 import { darkRows, darkSteps, marksOf, names, noteAt, noted, place, plain, said, steps, type One } from "./marks";
 
 /**
@@ -69,12 +69,6 @@ function fractions(g: Graph): { along: (m: One) => number; up: (v: number) => nu
   };
 }
 
-/** A place along the bottom as it is said in a sentence: "3 h", "14 March", "20 °C". */
-export function stepSaid(g: Graph, at: number): string {
-  const { unit } = headingUnit(g.name("at")),
-    said = place(g, at);
-  return scaleKind(g, "along") !== "numbers" ? said : withUnit(said.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""), unit);
-}
 /** What the line under the title says of where the names stand. */
 export function nameSaid(g: Graph): string {
   const w = namesOf(g);
@@ -231,7 +225,7 @@ export function theirs(s: Scene, g: Graph): Mark[] {
   top += s.head;
 
   /* The names of the lines, in a column at the right, or in a key in the order the lines stand in. */
-  const tags = way ? tagsOf(s, g, way, lineRows(g), all) : [],
+  const tags = way ? tagsOf(s, g, way, lineRows(g), all, true) : [],
     margin = !s.words
       ? 6
       : way

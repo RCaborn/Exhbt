@@ -80,14 +80,16 @@ export function waysOf(lines: readonly At[][], rows: readonly number[]): Way {
     ["start", first],
   ] as const)
     if (good(at)) return { way: way !== "start" && same(at, first) ? "start" : way, at: back(at) };
+  const there = px.map((l) => new Map([...l].reverse().map((p) => [p.step, p])));
   const steps = [...new Set(px.flatMap((l) => l.map((p) => p.step)))].flatMap((step) => {
-    const at = px.map((l) => l.find((p) => p.step === step));
+    const at = there.map((l) => l.get(step));
     if (at.some((p) => !p)) return [];
     const y = at.map((p) => p!.y).sort((a, b) => a - b);
     return [{ step, at, apart: Math.min(...y.slice(1).map((v, i) => v - y[i]!)) }];
   });
   steps.sort((a, b) => b.apart - a.apart);
-  const best = steps.find((s) => good(s.at));
+  // Past the best fifty the lines are no further apart than where the names have already failed.
+  const best = steps.slice(0, 50).find((s) => good(s.at));
   if (best) return { way: "step", at: back(best.at), step: best.step };
   // No line of names works. The key follows the order at the step where it is easiest to see, or at the ends.
   return steps[0] && steps[0].apart > 3 ? { way: "order", at: back(steps[0].at), step: steps[0].step } : { way: "order", at: back(ends) };
