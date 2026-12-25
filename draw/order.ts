@@ -95,7 +95,7 @@ export function inOrder(names: readonly string[], rank: (i: number) => number): 
  */
 export function inTitle(g: Graph, names: readonly string[]): number[] { const all = [...names], at = all.flatMap((n, k) => (g.names(n, all) ? [k] : [])); return at.length < 3 && at.length < all.length ? at : []; }
 
-const AGAIN = /^(?:the )?re-?(audit|test|visit|check|survey|count|measur|trial|sit|run)\w*$/i, FIRST = /^(?:the )?(?:(?:old|then|start)\b|first(?: (?:half|try|go|test|attempt|visit|week|month|term|lesson|session|run|round|draft|time|reading|day|year))?$)/i, SECOND = /^(?:the )?(?:(?:new|now|end)\b|(?:second|last)(?: (?:half|try|go|test|attempt|visit|week|month|term|lesson|session|run|round|draft|time|reading|day|year))?$)/i;
+const RETAKE = /^(?:the )?re-?(audit|test|visit|check|survey|count|measur|trial|sit|run)\w*$/i, FIRST = /^(?:the )?(?:(?:old|then|start)\b|first(?: (?:half|try|go|test|attempt|visit|week|month|term|lesson|session|run|round|draft|time|reading|day|year))?$)/i, SECOND = /^(?:the )?(?:(?:new|now|end)\b|(?:second|last)(?: (?:half|try|go|test|attempt|visit|week|month|term|lesson|session|run|round|draft|time|reading|day|year))?$)/i;
 const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 /** A place in time: "2019", "2019/20", "March 2024", "3 May", "week 8". "10 min" is a length of time and "Year 7" a class of children. */
 const MOMENT = new RegExp(`^(?:(?:early|mid|late|spring|summer|autumn|winter|${MONTH}|\\d{1,2}(?:st|nd|rd|th)?|fy)[ -]?){0,2}(?:${MONTH}|(?:19|20)\\d\\d(?:\\s?[/\u2013-]\\s?\\d{2,4})?)$|^(?:days?|weeks?|months?|terms?|semesters?|visits?|sessions?|rounds?|attempts?|trials?|lessons?|drafts?|versions?) \\d+(?:\\s?(?:to|\u2013|-)\\s?\\d+)?$`, "i");
@@ -103,7 +103,7 @@ const MOMENT = new RegExp(`^(?:(?:early|mid|late|spring|summer|autumn|winter|${M
 export function turnOf(names: readonly string[]): [number, number] | null {
   if (names.length !== 2) return null; const [a, b] = names.map((n) => n.trim()) as [string, string], w = whenOf(names) ?? (MOMENT.test(a) && MOMENT.test(b) ? stepsOf(names) ?? [0, 1] : null); if (w && w[0] !== w[1]) return w[0]! < w[1]! ? [0, 1] : [1, 0];
   // "Baseline" and "Re-audit", "Test" and "Retest": the second is the first done again.
-  const again = (x: string, y: string): boolean => { const m = AGAIN.exec(y); return !!m && !AGAIN.test(x) && (EARLY.test(x) || FIRST.test(x) || /^(?:the )?(?:initial|original)\b/i.test(x) || x.toLowerCase().replace(/^(?:the|first|initial) /, "").startsWith(m[1]!.toLowerCase().slice(0, 5))); }; if (again(a, b)) return [0, 1]; if (again(b, a)) return [1, 0];
+  const again = (x: string, y: string): boolean => { const m = RETAKE.exec(y); return !!m && !RETAKE.test(x) && (EARLY.test(x) || FIRST.test(x) || /^(?:the )?(?:initial|original)\b/i.test(x) || x.toLowerCase().replace(/^(?:the|first|initial) /, "").startsWith(m[1]!.toLowerCase().slice(0, 5))); }; if (again(a, b)) return [0, 1]; if (again(b, a)) return [1, 0];
   return FIRST.test(a) && SECOND.test(b) ? [0, 1] : FIRST.test(b) && SECOND.test(a) ? [1, 0] : null;
 }
 /** Groups that go together: "Leith, before", "Leith, after", "Crail, before", "Crail, after" are two towns, each at the same two times. */
