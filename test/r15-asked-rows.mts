@@ -255,7 +255,7 @@ const shore = ask(u, {
 });
 is(
   "lines that all end at one height are named at their highest",
-  ["Kelp, 60%", "Wrack, 50%", "Barnacle, 65%"].every((t) => shore.words.includes(t)),
+  ["Kelp 60%", "Wrack 50%", "Barnacle 65%"].every((t) => shore.words.includes(t)),
   shore.cant || shore.words.slice(0, 300),
 );
 is(
