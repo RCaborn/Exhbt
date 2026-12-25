@@ -50,6 +50,9 @@ const sidesOf = (g: Graph): Side[] => {
     })
     .filter((q) => q.is.length);
 };
+/** On a full page the title that says there is no clear gap needn't be said twice, and the two shades of dot still have to be. */
+const sameTag = (g: Graph): string =>
+  g.brief && (SAYS.test(g.r.title) || doubts(g.r.title)) ? "Strongest where both groups match" : "The two groups can\u2019t be told apart";
 const alike = (g: Graph) => set<string>(g, "as", "alike") === "alike",
   stepOf = (g: Graph) => set(g, "step", 1),
   baseOf = (g: Graph) => set(g, "base", 0),
@@ -491,7 +494,7 @@ function draw(s: Scene, g: Graph): void {
     side(hot.big, number(hot.n[hot.big]!), `at ${stepSaid(g, hot.from, hot.to)}`);
     side(other, number(hot.n[other]!), "");
   } else if (set(g, "told", false)) {
-    const lines = fitRows(s, "The two groups can\u2019t be told apart", s.phone ? 128 : 190, "b", 3),
+    const lines = fitRows(s, sameTag(g), s.phone ? 128 : 190, "b", 3),
       box = s.size(lines.map((text) => ({ text, weight: "b" as const }))),
       spots = [
         [x1 - box.w, top + 4],
@@ -529,7 +532,7 @@ function draw(s: Scene, g: Graph): void {
   s.h = footAxis(s, scale(lo, hi, x0, x1), ts, last - 8, x0, x1, g.headed(g.name("v"), u), { grid: undefined });
   if (!s.phone) for (const t of ts) s.line("ground", `M${r1(X(t.v))} ${r1(top)}V${r1(last - 8)}`, "gx-grid");
   if (below) {
-    const text = fitRows(s, "The two groups can\u2019t be told apart", s.w - 8, "b", 2);
+    const text = fitRows(s, sameTag(g), s.w - 8, "b", 2);
     s.write(
       "finding",
       text.map((t) => ({ text: t, weight: "b" as const })),

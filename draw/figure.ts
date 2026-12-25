@@ -316,7 +316,10 @@ function page(
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? ` data-brief${over1 ? `="${over1}"` : ""}` : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${thrift ? ` data-thrift="${thrift}"` : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${doubt}${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
-<figcaption class="gx-foot">${line ? `<p data-tested>${esc(stop(cap(line)))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more.map((t) => `<li>${esc(stop(t))}</li>`).join("")}</ul></details></figcaption>
+<figcaption class="gx-foot">${line ? `<p data-tested>${esc(stop(cap(line)))}</p>` : ""}<p class="gx-told">${blank && r.form !== "few" ? `<span>${esc(`${said[0]}.`)}</span>` : ""}<span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more
+    .filter((t) => /[\p{L}\d]/u.test(t))
+    .map((t) => `<li>${esc(stop(t))}</li>`)
+    .join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;
   return { html, drawings, words: rest - must + countWords(`${over} ${line}`) };
 }
@@ -325,6 +328,8 @@ const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "ei
   tally = (t: string): string => {
     const ruled = /^(\d[\d,]* of \d[\d,]* [a-z ]+ left out): /i.exec(t); // How many of how many. The reasons wait behind the press.
     if (ruled) return ruled[1]!;
+    const short = /^(\d[\d,]* [a-z]+) with a number missing left out\.?$/i.exec(t); // A pupil or a player, by their own word.
+    if (short) return `${short[1]!} left out`;
     const m = /^(.+?)(?: (row|reading|column|record|answer)s?)?(?: marked as not used)?(?: (?:is|are))? left out\.?$/i.exec(t);
     if (!m) return /^No (?:figure|reading)s? for .*\d.*,/.test(t) ? "Some figures are missing" : t;
     const lead = /^(\d[\d,]*|[a-z]+) /i.exec(`${m[1]} `)?.[1]!.toLowerCase() ?? "",

@@ -258,6 +258,43 @@ const four = Array.from({ length: 88 }, (_, i) => {
     ) === null,
   );
   is("near miss: bridges aren't offered as people", !m.tables.some((t) => form.offers(t, m).length));
+  // "A" and "B" say nothing to a reader; names that do are offered.
+  for (const [one, two, yes] of [
+    ["Heard before", "Heard after", true],
+    ["A_heard", "B_heard", false],
+  ] as [string, string, boolean][]) {
+    const h = Array.from({ length: 14 }, (_, i) => [20 + i, 24 + i + (i % 3)]),
+      m2 = await material(
+        "hearing.csv",
+        [["Volunteer", one, two], ...h.map((r, i) => [`V${i + 1}`, ...r])],
+        `# Hearing\n\nFourteen volunteers. The averages were ${avg(h.map((r) => r[0]!)).toFixed(2)} and ${avg(h.map((r) => r[1]!)).toFixed(2)} decibels.\n`,
+      );
+    is(
+      `${yes ? "hearing" : "near miss"}: ${one} and ${two} ${yes ? "are" : "aren't"} offered`,
+      m2.tables.some((t) => form.offers(t, m2).length > 0) === yes,
+    );
+  }
+  // Every wrong answer left out: a yes-or-no picture of the ones that stay would be all yes.
+  {
+    const trials = Array.from({ length: 300 }, (_, i) => [`V${1 + (i % 15)}`, i % 2 ? "Near" : "Far", 400 + ((i * 37) % 190), i % 25 === 0 ? 0 : 1]),
+      hits = trials.filter((r) => r[3] === 1).length;
+    for (const [said, all] of [
+      [`Wrong answers were left out, which leaves ${hits} trials.`, false],
+      ["Most answers were right.", true],
+    ] as [string, boolean][]) {
+      const m3 = await material(
+          "aim.csv",
+          [["volunteer", "target", "rt_ms", "correct"], ...trials],
+          `# Aiming\n\nFifteen volunteers did 300 trials. ${said}\n`,
+        ),
+        got = LIST.find((f) => f.id === "cases")!.offers(m3.tables[0]!, m3);
+      is(
+        `aim: right or not is ${all ? "" : "not "}offered`,
+        got.some((o) => o.parts.yes === "correct") === all,
+        JSON.stringify(got) + m3.tables[0]!.keep?.length,
+      );
+    }
+  }
   const few = await material(
     "duo.csv",
     [

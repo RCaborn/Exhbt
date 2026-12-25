@@ -370,7 +370,7 @@ function draw(s: Scene, g: Graph): void {
     under(s, waysSaid(g, w));
   }
   const of = set<string>(g, "of", "");
-  if (of) under(s, `Each point is one ${who(g, 1)}\u2019s own ${of}, and the dark line is the ${midSaid(g)} of those.`, true);
+  if (of) under(s, `Each point is one ${who(g, 1)}\u2019s own ${of}, and the thick line is the ${midSaid(g)} of those.`, true);
   answers(s, people, g, marks);
 }
 /** "15 of the 16 went down, and 1 went up." */
@@ -693,8 +693,8 @@ export const people: Form = {
         grey = W.some((q) => (q.way > 0 ? q.up : q.down) < q.n) && !W.some((q) => q.way !== W[0]!.way);
       return `${number(n)} ${w} and their ${midSaid(g)}${asLines(g) ? "" : "s"}${grey ? `; grey didn\u2019t ${up ? "rise" : "fall"}` : ""}.`;
     }
-    if (!asLines(g)) return `${number(n)} ${w}, one dot each. The dark line across a column is its ${midSaid(g)}.`;
-    return `${number(n)} ${w}, one thin line each${of ? `, through their own ${of}s` : ""}. The dark line is the ${midSaid(g)} of them all.`;
+    if (!asLines(g)) return `${number(n)} ${w}, one dot each. The line across a column is its ${midSaid(g)}.`;
+    return `${number(n)} ${w}, one thin line each${of ? `, through their own ${of}s` : ""}. The thick line is the ${midSaid(g)} of them all.`;
   },
   speak(g) {
     const A = ats(g);
@@ -810,5 +810,8 @@ function alikeHeads(a: string, b: string): boolean {
         .filter(Boolean),
     A = w(a),
     B = w(b);
-  return A.length === B.length && A.filter((q, k) => q !== B[k]).length === 1;
+  const own = A.flatMap((q, k) => (q !== B[k] ? [q, B[k]!] : []));
+  /* "A" and "B" tell a reader nothing, and the picture would have no other names. */ return (
+    A.length === B.length && own.length === 2 && own.every((q) => q.length > 1 || (/\d/.test(q) && A.length > 1))
+  );
 }
