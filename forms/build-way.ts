@@ -17,6 +17,8 @@ const FOLD = -1;
 
 const vals = (g: Graph, c: string) => (g.col(c) ? g.val(c) : []);
 /** The rows as the file gives them. In a table of two states a line's worth is how far it moved, turned round where more of it takes away. */
+/** "the profit", "wages", "the total". */
+const theOne = (t: string): string => (!t || t === "the total" ? "the total" : `${/s$/.test(t) && !/(?:ss|surplus)$/.test(t) ? "" : "the "}${t}`);
 const kept = new WeakMap<Graph, Row[]>();
 function rowsOf(g: Graph): Row[] {
   const had = kept.get(g); if (had) return had; const V = vals(g, "v"), X = vals(g, "before"), Y = vals(g, "after"), W = vals(g, "way"), S = vals(g, "stop"), two = !!g.col("before"), out: Row[] = [];
@@ -162,7 +164,7 @@ export function tile(s: Scene, f: Form, g: Graph): void {
 const each = (g: Graph): string => { const u = worthOf(g, { phone: false, w: 720 }), noun = set(g, "noun", ""); return `${say(u, dpFor(u), unitOf(g))}${noun ? ` ${noun}` : ""}`; };
 export function count(g: Graph, brief: boolean): string {
   const t = thing(g), of = t && t !== "the total" ? t : ""; if (brief) return `Each stroke is ${each(g)}${of && !set(g, "noun", "") ? ` of ${of}` : ""}.`;
-  return `Each stroke is ${each(g)}, pointing the way ${of ? `${/s$/.test(of) && !/ss$|surplus$/.test(of) ? "" : "the "}${of}` : "the total"} went.`;
+  return `Each stroke is ${each(g)}, pointing the way ${theOne(of)} went.`;
 }
 export function facts(g: Graph): Vouched[] {
   const R = steps(g), L = leads(g), a = first(g), b = last(g), un = unitOf(g), dp = dpOf(g), t = thing(g), order = [...L, ...R.filter((r) => !L.includes(r))], d = a && b ? b.v - a.v : 0, down = R.filter((r) => r.v < 0), upw = R.filter((r) => r.v > 0), way = (v: number) => (v < 0 ? "took away cost lost less below down hurt" : "added gained more brought in up helped"), out: Vouched[] = [];
@@ -183,10 +185,10 @@ export function table(g: Graph): Sheet {
 export function press(g: Graph, k: number): Readout {
   const B = bars(g, MOST), b = k === g.n ? B.find((q) => q.fold) : k === g.n + 1 ? B.at(-1) : k === g.n + 2 ? B[0] : B.find((q) => q.i === k && !q.fold), un = (v: number) => say(v, dpOf(g), unitOf(g)); if (!b) return { title: "Nothing here", rows: [{ text: "No number" }] }; const shade = shadeOf(g)(b); if (b.role !== "step") return { title: b.name, rows: [{ shade, text: tot(g, b.v) }] };
   if (b.fold) return { title: `${b.name} ${signed(g, b.v)}`, rows: b.fold.slice(0, 8).map((r) => ({ shade, text: `${r.name} ${signed(g, r.v)}` })) };
-  const t = thing(g), of = t ? ` to ${t}` : ""; return { title: b.name, rows: [{ shade, text: `${b.v < 0 ? `Took away ${size(g, b.v)}` : `Added ${size(g, b.v)}${of}`}` }, ...(b.x !== undefined ? [{ text: `${un(b.x)} before, ${un(b.y!)} after`.replace(/^(.*) before, (.*) after$/, (_, p: string, q: string) => (/^budget/i.test(set(g, "from", "")) ? `Budget ${p}, actual ${q}` : `${p}, then ${q}`)) }] : []), { text: `Leaves ${tot(g, b.to)}` }] };
+  const t = thing(g), of = t ? ` to ${theOne(t)}` : ""; return { title: b.name, rows: [{ shade, text: `${b.v < 0 ? `Took away ${size(g, b.v)}` : `Added ${size(g, b.v)}${of}`}` }, ...(b.x !== undefined ? [{ text: `${un(b.x)} before, ${un(b.y!)} after`.replace(/^(.*) before, (.*) after$/, (_, p: string, q: string) => (/^budget/i.test(set(g, "from", "")) ? `Budget ${p}, actual ${q}` : `${p}, then ${q}`)) }] : []), { text: `Leaves ${tot(g, b.to)}` }] };
 }
 export function own(g: Graph): string {
-  const a = first(g), b = last(g), R = [...steps(g)].sort((p, q) => Math.abs(q.v) - Math.abs(p.v)), d = a && b ? Math.sign(b.v - a.v) : 0, top = R.find((r) => Math.sign(r.v) === d) ?? R[0]; if (!top || !a || !b) return "The steps between the two totals"; const n = short(top.name).split(/\s+/).slice(0, 5).join(" "), t = thing(g), the = t && t !== "the total" ? t : "the total"; return top.v < 0 ? `${cap(n)} took the most from ${the}, ${size(g, top.v)}` : `${cap(n)} added the most to ${the}, ${size(g, top.v)}`;
+  const a = first(g), b = last(g), R = [...steps(g)].sort((p, q) => Math.abs(q.v) - Math.abs(p.v)), d = a && b ? Math.sign(b.v - a.v) : 0, top = R.find((r) => Math.sign(r.v) === d) ?? R[0]; if (!top || !a || !b) return "The steps between the two totals"; const n = short(top.name).split(/\s+/).slice(0, 5).join(" "), t = thing(g), the = theOne(t); return top.v < 0 ? `${cap(n)} took the most from ${the}, ${size(g, top.v)}` : `${cap(n)} added the most to ${the}, ${size(g, top.v)}`;
 }
 const LOST = /\b(?:took|takes|taking|cost|costs|cut|cuts|ate|drained|hurt|dragged|wiped|lost|lose|loses|lowered|reduced|swallowed|escapes?|sank)\b/i, WON = /\b(?:added|adds|brought in|boosted|lifted|helped|saved|offset|raised|gained|grew)\b/i, MOST_OF = /\b(?:biggest|largest|most|main|mainly|mostly|chief|worst|greatest|top)\b/i;
 export function means(g: Graph, a: Around): Fault[] {

@@ -5,7 +5,7 @@ import { formOf, read } from "../forms/all";
 import { meets } from "../forms/build-cross";
 import { cellsOf, signs, wayOf } from "../forms/build-read";
 import { recounted } from "../recount";
-import { CASES, NOT } from "./build-cases.mts";
+import { CASES, NOT } from "./build-cases";
 import { drawn, edited, inView, keeps, material, seen } from "./forms-kit";
 import { is, end } from "./ok";
 import { csv, file } from "./book";
