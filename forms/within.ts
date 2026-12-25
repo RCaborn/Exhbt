@@ -438,8 +438,10 @@ export const within: Form = {
       down = LESS.test(t);
     if (!named.length || NOT.test(t)) return [];
     // A title that speaks of the steps at the other end counts the other share: "less safe" over the people who felt unsafe.
-    const T = new Set((low(t).match(/[a-z]{3,}/g) ?? []).flatMap((w) => [w, w.replace(/ier$/, "y"), w.replace(/r$/, ""), w.replace(/er$/, "")])),
-      says = (L: string[]) => L.some((l) => T.has(low(l).split(" ").at(-1)!)),
+    const T = new Set(
+        (t.toLowerCase().match(/[a-z]{3,}/g) ?? []).flatMap((w) => [w, w.replace(/ier$/, "y"), w.replace(/r$/, ""), w.replace(/er$/, "")]),
+      ),
+      says = (L: string[]) => L.some((l) => T.has(l.toLowerCase().split(" ").at(-1)!)),
       ends = says(steps(g).slice(takeOf(g))) && !says(steps(g).slice(0, takeOf(g))),
       far =
         ends ||

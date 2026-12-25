@@ -81,7 +81,8 @@ const sentenceAt = (text: string, at: number): string => {
       b = /[.!?](?=\s|$)|\n/.exec(text.slice(at));
     return text.slice(a + 1, b ? at + b.index : undefined);
   },
-  namesIn = (s: string, group: string): boolean => (low(group).match(/[a-z]{4,}/g) ?? [low(group)]).some((w) => low(s).includes(w));
+  namesIn = (s: string, group: string): boolean =>
+    (group.toLowerCase().match(/[a-z]{4,}/g) ?? [group.toLowerCase()]).some((w) => s.toLowerCase().includes(w));
 export function findShares(t: Table, m: Material, want: readonly number[] = []): Parted | null {
   if (t.n < 24 || t.n > 3000 || t.made || t.recast) return null;
   const text = m.wrote ?? m.text,

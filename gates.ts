@@ -109,9 +109,13 @@ export function subjectOf(title: string, names: readonly string[]): number | nul
 const CODE = /^(?:(?:cond(?:ition)?|group|grp|arm|treatment|type|set|class|level|version|cell)[\s._-]*)?(?:\d{1,2}|[a-z])$/i,
   /** Words for whoever was counted, which are no group's name. */ ANYBODY =
     /^(?:people|persons?|students?|pupils?|children|adults?|participants?|patients?|respondents?|responses?|answers?|cases?|rows?|records?|items?|readings?|samples?|women|men|of|were|was|and|in|from|had|who|were|years?|days?|hours?|minutes?|weeks?|months?|per)\b/i;
+/** What somebody did or how it went is an outcome that happens to be as many: "24 slept badly and 36 slept well". */
+const DID =
+  /^(?:\p{L}+ed|slept|had|has|have|said|felt|gave|took|got|went|came|made|did|chose|knew|told|saw|heard|won|lost|broke|fell|rose|grew|kept|left|ate|drank|ran|wrote|read|met|got|never|always|often|not|no|more|less|fewer|over|under|above|below|at)\b/iu;
 /**
  * "That left 127 (59 plain page, 68 scarcity page)": a group that is only a number in the file is the one the write-up counts just as many of. It holds only where
- * every group is found so, no two are of one size, and one sentence has them all.
+ * every group is found so, no two are of one size, and one sentence has them all. It doesn't hold where the write-up calls the groups by their numbers itself, or where
+ * another column of the file has the same counts, since the words may be that one's.
  */
 export function namedByCount(tables: readonly Table[], sentences: readonly { text: string }[]): void {
   for (const t of tables)
@@ -119,6 +123,20 @@ export function namedByCount(tables: readonly Table[], sentences: readonly { tex
       if (c.made || !c.levels || !c.lv || c.levels.length < 2 || c.levels.length > 5 || !c.levels.every((l) => CODE.test(l.trim()))) continue;
       const n = c.levels.map((_, k) => c.lv!.reduce((a, v, i) => a + (v === k && t.keep[i] !== 0 ? 1 : 0), 0));
       if (n.some((q) => q < 5) || new Set(n).size < n.length) continue;
+      const all = sentences.map((s) => s.text).join(" "),
+        bare = (l: string) => l.trim().replace(/^[a-z]+[\s._-]*(?=\d|[a-z]$)/i, ""),
+        size = (d: (typeof t.cols)[number]) =>
+          d
+            .levels!.map((_, k) => d.lv!.reduce((a, v, i) => a + (v === k && t.keep[i] !== 0 ? 1 : 0), 0))
+            .sort((a, b) => a - b)
+            .join();
+      if (
+        c.levels.every((l) =>
+          new RegExp(`\\b(?:group|condition|arm|cell|set|type|class|version)s? (?:\\w+ and )?${escaped(bare(l))}\\b`, "i").test(all),
+        )
+      )
+        continue;
+      if (t.cols.some((d) => d !== c && !d.made && d.levels && d.lv && d.levels.length === c.levels!.length && size(d) === size(c))) continue;
       const found = new Set<string>();
       let to: string[] | null = null;
       for (const { text } of sentences) {
@@ -131,7 +149,7 @@ export function namedByCount(tables: readonly Table[], sentences: readonly { tex
               ),
             ),
           ];
-          return m.length === 1 && !ANYBODY.test(m[0]![1]!) ? m[0]![1]! : "";
+          return m.length === 1 && !ANYBODY.test(m[0]![1]!) && !DID.test(m[0]![1]!) ? m[0]![1]! : "";
         });
         if (got.every(Boolean) && new Set(got.map((w) => w.toLowerCase())).size === got.length) {
           found.add(got.join("|").toLowerCase());

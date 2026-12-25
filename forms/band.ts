@@ -538,7 +538,8 @@ function draw(s: Scene, g: Graph): void {
   s.h = footAxis(
     s,
     x,
-    xt,
+    // Where something happened is the one place that has to have its number.
+    E1 ? xt.filter((t) => !t.v || Math.abs(x(t.v) - x(0)) > 24) : xt,
     foot,
     left,
     s.w - EDGE - (ends.length ? margin - 6 : 0),

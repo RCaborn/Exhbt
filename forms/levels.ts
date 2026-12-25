@@ -372,20 +372,22 @@ function draw(s: Scene, g: Graph): void {
         })
         .filter((c) => c.box.y + c.box.h < a - 2 && clear(c.box))
         .sort((c, d) => c.bad - d.bad)[0];
-      // With no room beside its arrow, a path's name stands over its peak: the climb is said there where it isn't the peak's own height.
-      const over1 = [
-          ...(val(g, p.climb, false) === val(g, p.hi.v, false) ? [] : [num]),
-          ...fitRows(s, p.name, 130, "b", 2).map((text) => ({ text, weight: "b" as const })),
-        ],
+      // With no room beside its arrow, a path's name and its climb stand over the peak of it that is furthest from every other path's levels.
+      const over1 = [{ text: p.name, weight: "b" as const, row: true }, { text: `${val(g, p.climb, false)} to climb` }],
         q1 = s.size(over1),
-        up1 = [0, 12, -12, 28, -28]
-          .map((dx) => ({
-            x: x(p.hi) - q1.w / 2 + dx,
-            y: y(p.hi.v) - 10 - s.tag * LEAD * (1 + fitRows(s, brief1(p.hi.name), 76, "r", 4).length) - q1.h,
-            w: q1.w,
-            h: q1.h,
-          }))
-          .find((c) => c.y > 14 && c.x > 0 && c.x + c.w < s.w && clear(c));
+        named = (q: Stage) => s.tag * LEAD * (1 + fitRows(s, brief1(q.name), 76, "r", 4).length),
+        alone = (q: Stage) =>
+          Math.min(
+            300,
+            ...P.filter((r) => r !== p).flatMap((r) =>
+              r.at.map((o) => Math.hypot(x(o) - x(q), y(o.v) - named(q) / 2 - (y(q.v) - named(q) - q1.h / 2))),
+            ),
+          ),
+        up1 = p.at
+          .filter((q, i) => i > 0 && i < p.at.length - 1 && q.v >= p.at[i - 1]!.v && q.v >= p.at[i + 1]!.v)
+          .map((q) => ({ far: alone(q), x: x(q) - q1.w / 2, y: y(q.v) - 10 - named(q) - q1.h, w: q1.w, h: q1.h }))
+          .filter((c) => c.far > 60 + q1.w / 2 && c.y > 14 && c.x > 0 && c.x + c.w < s.w && clear(c))
+          .sort((c, d) => d.far - c.far)[0];
       if (spot) s.write(lay, spot.L, spot.box.x, spot.box.y, "start", { halo: true });
       else if (P.length > 1 && up1) s.write(lay, over1, up1.x + up1.w / 2, up1.y, "middle", { halo: true });
       else {
@@ -566,7 +568,7 @@ export const levels: Form = {
     return p ? [{ shade: "strong", name: p.name || "To climb", text: val(g, p.climb) }] : [];
   },
   count(g, short) {
-    return short ? "Each level is a stage, at its energy." : `Each level is a stage of the reaction. Arrows show what there is to climb.`;
+    return short ? "Each level is a stage, at its energy." : "Each level is a stage, at its energy. Arrows show what there is to climb.";
   },
   speak(g) {
     const P = pathsOf(g);
