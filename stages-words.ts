@@ -299,8 +299,12 @@ function cloud(w: Told): Says {
     ],
     finding: [
       seen.length > 1 && seen.length < 4 && seen.every((t) => /at \d/.test(t)) && `Bold: ${all(seen)}.`,
-      strong.length === 1 && v && at && `Bold: ${strong[0]}. The ring is its ${kind || "reading"} at ${at}, ${v}.`,
-      v && at && kind && `Bold: the readings at ${at}, whose ${kind} is ${v}.`,
+      strong.length === 1 && v && at && w.has("finding", /gx-ring/) && `Bold: ${strong[0]}. The ring is its ${kind || "reading"} at ${at}, ${v}.`,
+      strong.length === 1 &&
+        w.numbers("finding").length === 2 &&
+        kind &&
+        `Bold: ${strong[0]}, whose ${kind}s go from ${w.numbers("finding").join(" to ")}.`,
+      v && at && kind && w.has("finding", /gx-ring/) && `Bold: the readings at ${at}, whose ${kind} is ${v}.`,
       v && at && `Bold: ${v}, at ${at}.`,
       w.bold().length > 0 && w.bold().length < 4 && `Bold: ${all(w.bold().map((b) => b.title))}.`,
       strong.length > 0 && `Bold: ${all(strong)}.`,

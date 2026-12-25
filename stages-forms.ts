@@ -350,7 +350,10 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
   },
 
   stay(w) {
-    const when = /^(\w+) (\d[\d,.]*)/.exec(w.texts("guides")[0] ?? ""),
+    const when = w
+        .texts("guides")
+        .map((t) => /^([A-Z]\w+) (\d[\d,.]*)$/.exec(t))
+        .find(Boolean),
       unit = w.set<string>("unit") ?? (when ? small(when[1]!) : ""),
       at = w.set<number>("at") ?? when?.[2],
       f = w.numbers("finding")[0],
@@ -414,7 +417,8 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
   places(w) {
     const p = pairs(w),
       f = w.raw("finding"),
-      about = w.set<string[]>("about")?.[0];
+      about = w.set<string[]>("about")?.[0],
+      away = f.map((t) => /^Typical distance from (.+)$/.exec(t)?.[1]).find(Boolean);
     if (w.set("map") === "squares") {
       const nums = f.filter(isNumber),
         i = f.findIndex((t) => t === about),
@@ -433,7 +437,12 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       marks: [w.levels("group").length > 1 && w.many() && `${w.n} ${w.many()}, one dot each, where it was found.`, ...marksOf(w)],
       guides: ["The bar shows how far that is on the ground."],
       finding: [
+        p.length > 1 && away && `Bold: ${p[0]![1]!.split(", ")[0]}, typically ${p[0]![0]} from ${away}.`,
         p.length > 1 && `Bold: ${p[0]![1]}, ${p[0]![0]}.`,
+        p.length === 1 &&
+          /^\p{Lu}|^(?:the )?(?:high|low)est$/u.test(p[0]![1]!) &&
+          strongs(w, "group").length < 2 &&
+          `Bold: ${/^(?:high|low)/.test(p[0]![1]!) ? "the " : ""}${p[0]![1]}, ${p[0]![0]}.`,
         few(strongs(w, "group")) && `Bold: ${few(strongs(w, "group"))}.`,
         few(w.bold().map((b) => b.title)) && `Bold: ${few(w.bold().map((b) => b.title))}.`,
       ],
@@ -638,6 +647,10 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       m = pairs(w)[0],
       f = w.texts("finding").find((t) => /^\d+ of \d+/.test(t)),
       own1 = w.r.names.by ? w.in(w.r.names.by) : "group",
+      near = w
+        .bold()[0]
+        ?.rows.find((t) => /^Nearest the middle of /.test(t))
+        ?.slice(22),
       hot = few(way === "vowel" ? w.bold().map((b) => b.title) : strongs(w, "by"), 2);
     void m;
     return {
@@ -648,6 +661,7 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       ],
       groups: [`Each dot is a ${w.many(1)}: the closer two are, the more alike.`, `Each dot is a ${w.many(1)}.`],
       finding: [
+        near && w.bold().length === 1 && `Bold: ${w.bold()[0]!.title}, one of the ${w.bold()[0]!.rows[0]}, but nearer the ${near} ones.`,
         f && `Bold: ${hot && !/ and /.test(hot) ? `${hot}. ` : ""}${f}.`.replace(/^Bold: (\d)/, "In all, $1"),
         way === "vowel" && hot && `Bold: ${hot}, the nearest together.`,
         few(
@@ -675,7 +689,7 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
         p.length === 1 &&
           w.bold().length === 1 &&
           /%$/.test(w.raw("finding")[0] ?? "") &&
-          `Bold: ${small(w.bold()[0]!.title)}, ${w.raw("finding")[0]} of all ${w.many()}.`,
+          `Bold: ${small(w.bold()[0]!.title)}, ${w.raw("finding")[0]} of all ${/^[\d,]+ ([^,]+?)(?:,|\.$)/.exec(w.count[0] ?? "")?.[1] ?? w.many()}.`,
       ],
     };
   },
@@ -989,7 +1003,9 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
       marks: [`One picture for each of the ${l}, all on the same scales.`],
       groups: [
         w.set("as") === "run" && w.numbers("groups").length > 0 && "The number in each is where it ended.",
-        w.set<string[]>("called") && `The numbers are how far each moved from ${w.set<string[]>("called")!.join(" to ")}.`,
+        w.set("as") === "steps" &&
+          w.texts("groups").some((t) => /^in /.test(t)) &&
+          `The number in each is where it stood ${w.texts("groups").find((t) => /^in /.test(t))}.`,
         "The number in each is its own.",
       ],
       guides: [],
@@ -1055,11 +1071,8 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
             .join(" "),
       );
     return {
-      marks: [held ? w.count[0] : w.count[0]?.split(",")[0] + "."],
-      groups: [
-        held ? "The line joins them up, from the least to the most." : "The upright lines are how far each fell from what it said.",
-        "The line joins them up.",
-      ],
+      marks: [held ? w.count[0] : `${w.count[0]?.split(",")[0]}, its line how far off it was.`, w.count[0]?.split(",")[0] + "."],
+      groups: [held && "The line joins them up, from the least to the most.", "The line joins them up."],
       guides: [held ? "On the straight line, everybody would have the same." : "On the straight line, it happens as often as it says."],
       finding: [m && `Bold: ${m[1]} ${m[2]!.replace(/\s+/g, " ").trim()}.`, w.own && end(w.own)],
     };
@@ -1073,7 +1086,7 @@ export const byForm: Partial<Record<string, (w: Told) => Says>> = {
     if (w.set("as") === "twice")
       return {
         marks: [w.count[0]],
-        guides: ["The line across each is its own share before."],
+        guides: ["Over a row is its share before, and under it the share after."],
         finding: [
           f.filter((t) => /newly|no longer/.test(t)).length === 2 &&
             `Bold: ${all(f.filter((t) => /newly|no longer/.test(t)))}${hot ? `, ${w.in(hot)}` : ""}.`,

@@ -428,7 +428,7 @@ function arrow(s: Scene, q: Round, D: Dial, cx: number, cy: number, width: numbe
         };
       return `M${r1(cx)} ${r1(cy)}L${r1(x)} ${r1(y)}${wing(0.5)}${wing(-0.5)}`;
     };
-  fine(s, "guides", q.lead ? "strong" : "ink", draw(q.avg.at) + (q.both ? draw(q.avg.at + q.R / 2) : ""), width);
+  fine(s, "guides>guides", q.lead ? "strong" : "ink", draw(q.avg.at) + (q.both ? draw(q.avg.at + q.R / 2) : ""), width);
   s.add("guides", `<circle class="gx-ink gx-fill" cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(width * 1.3)}"/>`);
 }
 const showsMean = (q: Round): boolean => q.mean && q.avg.n > 2 && (q.lead || q.avg.p < 0.05);

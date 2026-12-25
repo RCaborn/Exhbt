@@ -56,6 +56,7 @@ import {
   LEAD,
 } from "./kit";
 import { tickSize } from "../draw/plane";
+import type { Layer } from "../draw/scene";
 import { shapeOf } from "./steps";
 import type { Fault, Form, Graph, Made, Mark, Material, Offer, Scene, Shade, Sheet, Table, Told, Vouched } from "./types";
 import type { Col } from "../table";
@@ -1028,7 +1029,7 @@ function heads(
   };
 }
 /** Discs, whatever shape the look draws its dots in: a size can only be read off one shape. Below nothing they are open. */
-function discs(s: Scene, layer: "marks" | "finding", shade: Exclude<Shade, "ink">, pts: readonly [number, number][], r: number, open = false): void {
+function discs(s: Scene, layer: Layer, shade: Exclude<Shade, "ink">, pts: readonly [number, number][], r: number, open = false): void {
   if (!pts.length) return;
   const id = `${s.id}d${s.defs.length}`,
     stamp = (cls: string, w: number) => `<use href="#${id}" class="gx-m gx-dot ${cls}" style="--w:${r1(w)}px"/>`;
@@ -1434,7 +1435,7 @@ function values(s: Scene, g: Graph): void {
   });
   for (const [key, pts] of [...P].sort()) {
     const [shade, open, k] = key.split(" ");
-    discs(s, shade === "strong" ? "finding" : "marks", shade as "soft" | "strong", pts, rad(Number(k)), open === "open");
+    discs(s, shade === "strong" ? "finding>marks" : "marks", shade as "soft" | "strong", pts, rad(Number(k)), open === "open");
   }
   let foot = y(nr);
   if (!tile && !side && !below) {
