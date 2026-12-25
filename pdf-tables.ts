@@ -162,8 +162,10 @@ export function linesOf(words: Word[]): Line[] {
   const step = 6,
     rows = new Map<number, Word[]>();
   for (const w of words) {
-    const k = Math.floor(w.y / step);
-    rows.set(k, [...(rows.get(k) ?? []), w]);
+    const k = Math.floor(w.y / step),
+      row = rows.get(k);
+    if (row) row.push(w);
+    else rows.set(k, [w]);
   }
   const gone = new Set<Word>(),
     sizes = [...words].map((w) => w.fs).sort((a, b) => a - b),
@@ -1151,6 +1153,14 @@ function openTables(lines: Line[], at: Sheet): Found[] {
           lines[lead[0] ?? i]!.y - above!.y < 1.7 * fs &&
           (cols.filter((c) => above!.words[0]!.x0 < c.x1 && above!.words.at(-1)!.x1 > c.x0).length > 2 ||
             (segsOf(above!).length > 1 && segsOf(above!).some((s) => cols.some((c, k) => k > 0 && s.x1 > c.x0 && s.x0 < cols[k - 1]!.x1))))) ||
+        // A heading past the last column stands over cells still to be filled in: a form.
+        (!heads.length &&
+          !!run &&
+          !CAPTION.test(run) &&
+          !isProse(run) &&
+          lines[lead[0] ?? i]!.y - above!.y < 2.2 * fs &&
+          segsOf(above!).length > cols.length &&
+          segsOf(above!).at(-1)!.x0 > x1 + fs) ||
         // A number printed over the end of the word before it: which column it stands in can't be told.
         rows.some((k) =>
           lines[k]!.words.some((w, q, a) => q > 0 && a[q - 1]!.x1 - w.x0 > 0.35 * fs && isValue(w.s) && /[A-Za-z]{3}/.test(a[q - 1]!.s)),
@@ -1574,7 +1584,16 @@ function furniture(pages: { lines: Line[]; way: number }[][]): Set<Line> {
     seen = new Map<string, { l: Line; p: number }[]>();
   pages.forEach((ways, p) => {
     for (const { lines, way } of ways) {
-      const edge = [...lines.slice(0, 3), ...lines.slice(-3)];
+      // Headings that stand close over rows of numbers, each over a cell of them, are a table's own, said again at the top of every page it runs to.
+      const own = lines.slice(0, 3).findIndex((l, k) => {
+          const s = segsOf(l),
+            n = lines
+              .slice(k + 1, k + 4)
+              .findIndex((q, j) => isData(segsOf(q)) && lines.slice(k, k + j + 1).every((z, i) => lines[k + i + 1]!.y - z.y < 2.2 * z.fs)),
+            under = n < 0 ? [] : segsOf(lines[k + 1 + n]!);
+          return s.length > 1 && !isData(s) && s.every((q) => under.some((z) => q.x0 < z.x1 + l.fs && q.x1 > z.x0 - l.fs));
+        }),
+        edge = [...lines.slice(0, own < 0 ? 3 : own), ...lines.slice(-3)];
       for (const l of new Set(edge)) {
         const s = say(l.words);
         if (/^(?:page\s*)?[-\u2013\s]*\d{1,3}[-\u2013\s]*(?:(?:of|\/)\s*\d{1,3})?$|^page \d+\b/i.test(s) && (l === lines[0] || l === lines.at(-1)))
