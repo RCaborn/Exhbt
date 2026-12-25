@@ -6,6 +6,7 @@ import { cases } from "./cases";
 import { classes } from "./classes";
 import { clock } from "./clock";
 import { control } from "./control";
+import { course } from "./course";
 import { curve } from "./curve";
 import { evens } from "./evens";
 import { events } from "./events";
@@ -37,6 +38,7 @@ import type { Form } from "./types";
 /** Every form that is a module of its own, for a server and for the tests. A new one is one more file, one more line here and one in one.ts (its id is in MORE_FORMS already). The order is the order offers are made in. */
 export const LIST: readonly Form[] = hold(
   ranges,
+  course,
   stay,
   spans,
   pyramid,
