@@ -119,7 +119,8 @@ test.describe("The offer", () => {
 
   test("the card the server sent stays where it is as the editor arrives, and the editor doesn't wait for what the card does", async ({ page }) => {
     const editor = await holdBack(page, /PortfolioEditor/);
-    const parts = await holdBack(page, /portfolio-editor_refresh_parts/);
+    // The script alone: the development server also gives it a stylesheet, which every other build takes from the Look menu's (e2e/refresh-rules.spec.ts).
+    const parts = await holdBack(page, /portfolio-editor_refresh_parts[^?]*\.js/);
     await openRefresh(page, await earlierPage("arrives"), { wait: false });
     await expect(page.locator('[data-editor="portfolio"][data-loading]').locator(HOME)).toBeVisible();
     await settle(page);

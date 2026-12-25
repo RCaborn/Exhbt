@@ -1,4 +1,4 @@
-import "../css/refresh-offer.css";
+import "../css/bar.css";
 import type { MouseEvent } from "react";
 import { Card } from "@astryxdesign/core/Card";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";

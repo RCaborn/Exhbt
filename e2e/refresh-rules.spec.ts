@@ -20,7 +20,7 @@ import type { NewJobLink } from "../lib/store";
 import { THEMES_FROM } from "../lib/themes-switch";
 import { afterLater, afterUndo, afterUse, dayBefore, dayInWords, goBack, looksFor, offerNow, reachOf, today, updateFor, UPDATES, type Around, type OfferFacts, type Update } from "../lib/updates";
 import { STORES } from "./graphs-stores";
-import { reached, wayTo } from "./imports";
+import { reached, stylesOf, wayTo } from "./imports";
 import { realJsonbSizes } from "./jsonb";
 import { answerNext, jar, putNextBack, set, signIn, type Person } from "./signed-in";
 
@@ -907,6 +907,16 @@ test("the offer's own file brings nothing of the editor, and what it does is fet
   expect(files(`${EDITOR}/refresh/OfferView.tsx`).filter((f) => f.startsWith(`${EDITOR}/`)).sort()).toEqual(["home-props.ts", "refresh/OfferView.tsx", "refresh/words.ts"].map((f) => `${EDITOR}/${f}`));
   expect(files(`${EDITOR}/refresh/parts.tsx`)).not.toContain(`${EDITOR}/refresh/Compare.tsx`);
   expect(files(`${EDITOR}/refresh/Compare.tsx`)).toContain(`${EDITOR}/refresh/Compare.tsx`);
+});
+
+test("what the editor fetches of it brings no stylesheet the editor hasn't got, because it would wait for one", () => {
+  // The Look menu's are asked for as every editor arrives, whether or not it is on.
+  const had = new Set([...stylesOf(`${EDITOR}/PortfolioEditor.tsx`), ...stylesOf(`${EDITOR}/bar/ThemesPanel.tsx`)]);
+  for (const fetched of ["parts.tsx", "OfferView.tsx"]) {
+    const brought = stylesOf(`${EDITOR}/refresh/${fetched}`);
+    expect(brought, fetched).toContain("components/portfolio/theme-swatch.css");
+    expect(brought.filter((css) => !had.has(css)), fetched).toEqual([]);
+  }
 });
 
 test("a visitor's page and a job's page have none of it, fetched or not", () => {

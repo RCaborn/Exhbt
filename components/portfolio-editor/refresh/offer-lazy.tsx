@@ -14,7 +14,7 @@ import type { OfferProps } from "./OfferView";
 /** Fetches it ahead of need. */
 export const fetchOffer = () => import("./OfferView");
 
-// The import is written out here, because Next reads it out of this call to put the card's stylesheet in the page it sends.
+// The import is written out here, because Next reads it out of this call to put the pictures' stylesheet in the page it sends.
 const Drawn = dynamic<OfferProps>(() => again(() => import("./OfferView")).then((m) => m.OfferView, () => () => null));
 
 const cardOnThePage = () => document.querySelector(".pe-offer-row");
