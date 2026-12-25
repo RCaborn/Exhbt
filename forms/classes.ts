@@ -1,3 +1,4 @@
+import { single } from "./cross";
 import { answers, cap, EDGE, finish, footAxis, groups, has, inside, kept, LEAD, low, made, number, numbers, plural, portions, r1, say, scale, set, squash, titleOf, under, word } from "./kit";
 import { unitFactor } from "../num";
 import { written } from "../written";
@@ -102,7 +103,7 @@ function build(t: Table, q: Steps & { v: Col; out?: string[] }, told: Told, text
   const rows = noun ?? (told.rowsAre && !KIND.test(told.rowsAre) ? low(told.rowsAre) : "records"), name = cap(squash(q.v.name.replace(/\([^)]*\)\s*$/, "").replace(/_/g, " "))), set0 = { from, to, per, ...(kind ? { kind } : {}), ...(q.openLo ? { openLo: true } : {}), ...(q.openHi ? { openHi: true } : {}), ...(q.up ? { up: true } : {}), ...(q.one ? { one: true } : {}), edges: [...S.map((x) => x.lo), S.at(-1)!.hi].map((x) => Math.round(x * 1e6) / 1e6), dp: q.dp, ...(unit ? { unit } : {}) };
   const data = { rows: S.length, cols: [groups("name", S.map((s, i) => stepSaid(S, i, i, { ...q, unit: undefined }))), made("n", S.map((s) => s.n), 0)] };
   if (new Set(data.cols[0]!.levels).size < S.length) return { miss: "two steps have one name" };
-  return finish(classes, { t, data, names: { name, n: cap(rows), row: rows, rows }, set: set0, y: ["n"], notes: [...(q.out?.length ? [`Left out, with no place on the scale: ${q.out.join("; ")}.`] : []), ...(q.openHi || q.openLo ? [`${q.openHi && q.openLo ? "The two ends have" : q.openHi ? "The last step has" : "The first step has"} no edge in the file, so ${q.openHi && q.openLo ? "each is" : "it is"} drawn as wide as the step beside it.`] : [])] }, { ...told, strong: [] }, text);
+  return finish(classes, { t, data, names: { name, n: cap(rows), row: told.rowIs && low(told.rowsAre ?? "") === rows ? low(told.rowIs) : single(rows.replace(/ves$/, "f")), rows }, set: set0, y: ["n"], notes: [...(q.out?.length ? [`Left out, with no place on the scale: ${q.out.join("; ")}.`] : []), ...(q.openHi || q.openLo ? [`${q.openHi && q.openLo ? "The two ends have" : q.openHi ? "The last step has" : "The first step has"} no edge in the file, so ${q.openHi && q.openLo ? "each is" : "it is"} drawn as wide as the step beside it.`] : [])] }, { ...told, strong: [] }, text);
 }
 type Way = { openLo?: boolean; openHi?: boolean; up?: boolean; one?: boolean; dp: number; unit?: string };
 /** "under 30 s", "76 to 90", "70 or more", "3". */
