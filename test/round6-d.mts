@@ -26,7 +26,7 @@ const part = (html: string, re: RegExp) => [...html.matchAll(re)].map((m) => cle
 /** The title, the line over the picture, every word on it, the two lines under it, and what waits behind the press. */
 function page(g: Checked, w: number) {
   const { html, drawings } = figure(g, [w]), on = [...drawings.map((d) => d.svg).join(" ").matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)].filter((m) => !/gx-tk/.test(m[1]!)).map((m) => clean(m[2]!)).filter(Boolean);
-  const head = part(html, /(<h3[\s\S]*?<\/h3>)/g).join(" "), over = part(html, /<p class="gx-each">([\s\S]*?)<\/p>/g).join(" "), tested = part(html, /<p data-tested>([\s\S]*?)<\/p>/g).join(" "), told = part(html, /<p class="gx-told">([\s\S]*?)<\/p>/g).join(" "), press = part(html, /<li>([\s\S]*?)<\/li>/g), shown = [head, over, on.join(" "), tested, told].filter(Boolean).join(" | ");
+  const head = part(html, /(<h3[\s\S]*?<\/h3>)/g).join(" "), over = part(html, /<p class="gx-each"[^>]*>([\s\S]*?)<\/p>/g).join(" "), tested = part(html, /<p data-tested>([\s\S]*?)<\/p>/g).join(" "), told = part(html, /<p class="gx-told">([\s\S]*?)<\/p>/g).join(" "), press = part(html, /<li>([\s\S]*?)<\/li>/g), shown = [head, over, on.join(" "), tested, told].filter(Boolean).join(" | ");
   return { head, over, on: on.join(" | "), tested, told, press, shown, count: countWords([head, over, tested, told, "How the data was read"].join(" ") + drawings.map((d) => d.svg).join(" ")), drawings, html };
 }
 const both = (what: string, good: (w: number) => boolean, got: (w: number) => unknown) => { for (const w of SIZES) is(`${what}, ${w} wide`, good(w), got(w)); };

@@ -29,6 +29,8 @@ const SAID = new WeakMap<Material, Say[]>();
 export function saysOf(m: Material): Say[] { const had = SAID.get(m); if (had) return had; const out = m.sentences.flatMap((q, k) => written(q.text).map((w) => ({ ...w, s: q.text, k }))); SAID.set(m, out); return out; }
 export const wordsBy = (m: Material): string => m.wrote ?? m.text;
 /** Whether a number of the data is the one written: the same at the precision it was written with. */
+/** A number as it was printed, where the words beside it already say what it is: "nearly 3 points per hour" for 2.8. */
+export const near = (v: number, w: { v: number; dp: number }): boolean => Math.abs(Math.abs(v) - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9;
 export const agrees = (v: number, w: { v: number; dp: number }): boolean => { const off = Math.abs(Math.abs(v) - Math.abs(w.v)); return off <= 0.5 * 10 ** -w.dp + 1e-9 && (w.dp > 0 || off <= Math.abs(v) * 0.05 + 1e-9); };
 /** Units that could be one: the same, or one of them not given. */
 export const alikeUnits = (a?: string, b?: string): boolean => !a || !b || normaliseUnit(a).toLowerCase() === normaliseUnit(b).toLowerCase() || normaliseUnit(b).toLowerCase().startsWith(normaliseUnit(a).toLowerCase());

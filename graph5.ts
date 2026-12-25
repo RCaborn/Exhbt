@@ -16,6 +16,7 @@ import { isOffer, named } from "./offers";
 import { denied, othersOf } from "./denies";
 import { behindLong, crossed, entire, lessMost, ofOne, ofTwo } from "./entire";
 import { withRecasts } from "./recast";
+import { anothers } from "./anothers";
 import { deep, fromFile, saidLarge, onlyHere, unseen } from "./every";
 import { withOut } from "./out";
 import { bears, exceptNamed, marksOf, means, onlyTitle, tallied, type Around, type Fault } from "./means";
@@ -306,7 +307,7 @@ function drawnOnce(material: Material, paper: Paper, answer: unknown, second: un
       // A plain view of a column code worked out. Its measure is known by the write-up's own word for it, so the answer's longer one is left alone.
       const file = { table: o.table, ...o.view }, one = safe(misses, "the worked column", () => fromFile(file, { title: told.title, ...(f.note.text ? { note: f.note.text } : {}), ...(f.tested ? { tested: f.tested } : {}), measure: f.measure, across: [], acrossName: "" }, material), null), large = one?.every ? safe(misses, "the number printed large", () => saidLarge(one.every!, [f.title, f.finding, f.note.text].join(". "), f.limit, material), one.every) : null; if (large) { const y = large.recipe.y[0]!, way = o.view.form === "cloud" || o.view.form === "marks" || o.view.form === "spreads" || o.view.form === "time" ? wayOf(large.recipe.names[y] ?? y, f.measure, material.sentences) : ""; if (way) large.recipe = { ...large.recipe, names: { ...large.recipe.names, [y]: `${large.recipe.names[y] ?? y}, ${way}` } }; } const g = one && stands(large && sided(large), misses, `${o.id}, ${o.view.form}`, { ...last, file, title: f.title, finding: f.finding, measure: f.measure }); if (one) misses.push(...one.misses);
       if (g && !(g.recipe.origin === "code" && (!free || o !== list[0]))) { const ask = (sure?.asks && !one!.misses.some((m) => /^title:/.test(m.what)) ? sure.asks : undefined) ?? ownDoubt(g); return { every: warned(g, !!sure?.asks), show: "every", questions: [...(ask ? [ask] : []), ...one!.questions].slice(0, PLOT_LIMITS.questions), ...(ask ? { first: ask } : {}), misses }; } continue;
-    } const g = formed(() => formOf(o.form)!.fromFile(o, told, withRecasts(material)), misses, `${o.id}, ${o.form}`, { ...last, title: f.title, finding: f.finding, measure: f.measure }), code = g?.recipe.origin === "code"; if (g && !(code && (!free || o !== list[0]))) return { every: warned(g, !!sure?.asks), show: "every", questions: [...(sure?.asks ? [sure.asks] : []), ...(code ? [TITLE_ASK] : [])], ...(sure?.asks ? { first: sure.asks } : {}), misses }; }
+    } const g = formed(() => formOf(o.form)!.fromFile(o, anothers(told.measure, o, material) ? { ...told, measure: undefined } : told, withRecasts(material)), misses, `${o.id}, ${o.form}`, { ...last, title: f.title, finding: f.finding, measure: f.measure }), code = g?.recipe.origin === "code"; if (g && !(code && (!free || o !== list[0]))) return { every: warned(g, !!sure?.asks), show: "every", questions: [...(sure?.asks ? [sure.asks] : []), ...(code ? [TITLE_ASK] : [])], ...(sure?.asks ? { first: sure.asks } : {}), misses }; }
     return null;
   };
   // The one that was named, or another of the same table that can stand under these very words.

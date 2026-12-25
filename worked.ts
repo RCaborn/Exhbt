@@ -28,14 +28,16 @@ const SMALL = /^(?:the|a|an|of|per|in|and|for|by|to|no|on|at|as|its|their|my|eac
 const stem = (w: string): string => { const q = w.toLowerCase(); return q.length > 4 ? q.replace(/(?:ies|y)$/, "i").replace(/(?:ings?|ions?|ants?|ates?|ated|ed|es|s)$/, "").slice(0, 9) : q.replace(/s$/, ""); };
 const wordsOf = (s: string): string[] => plainName(s).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9%£]+/).filter(Boolean);
 /** The words a column is known by: its small ones only where it has no other. "total_kg" is known by "total". */
-const known = (c: Col): string[] => { const all = [...new Set([...(c.alias ? [c.alias.toLowerCase()] : []), ...wordsOf(c.say ?? c.name), ...wordsOf(c.name)])], own = all.filter((w) => !SMALL.test(w)); return (own.length ? own : all.filter((w) => w.length > 2)).map(stem); };
+const known = (c: Col): string[] => [...new Set(names(c).flat())];
+/** One list for each of its names, since a sentence uses one of them and not both: "DAP", or "dose area product". */
+const names = (c: Col): string[][] => [c.alias, c.say, c.name].filter((s): s is string => !!s).map((s) => { const all = [...new Set(s === c.alias ? [s.toLowerCase()] : wordsOf(s))], own = all.filter((w) => !SMALL.test(w)); return (own.length ? own : all.filter((w) => w.length > 2)).map(stem); }).filter((l) => l.length);
 const measured = (t: Table): Col[] => t.cols.filter((c) => !!c.num && !c.errorOf && (c.type === "number" || c.type === "group" || c.type === "order"));
 
 /* ---------------- the sentence that says how ---------------- */
 
 /** Which column a few words name: the one with most of its words there, and no other as good. `end`: the words nearest that end count. */
 function spokenOf(cols: Col[], text: string, last: boolean): Col | null {
-  const w = text.toLowerCase().split(/[^a-z0-9%£]+/).filter(Boolean).map(stem), of = cols.map((c) => { const k = known(c), at = k.map((q) => (last ? w.lastIndexOf(q) : w.indexOf(q))).filter((i) => i >= 0); return { c, n: c.alias && w.includes(stem(c.alias)) ? 1 : at.length / (k.length || 1), at: at.length ? (last ? Math.max(...at) : -Math.min(...at)) : -99, k: at.length }; }).filter((q) => q.k > 0 && q.n >= 0.5);
+  const w = text.toLowerCase().split(/[^a-z0-9%£]+/).filter(Boolean).map(stem), of = cols.map((c) => names(c).map((k) => { const at = k.map((q) => (last ? w.lastIndexOf(q) : w.indexOf(q))).filter((i) => i >= 0); return { c, n: at.length / (k.length || 1), at: at.length ? (last ? Math.max(...at) : -Math.min(...at)) : -99, k: at.length }; }).sort((a, b) => b.n - a.n || b.k - a.k)[0] ?? { c, n: 0, at: -99, k: 0 }).filter((q) => q.k > 0 && q.n >= 0.5);
   of.sort((a, b) => b.n - a.n || b.k - a.k || b.at - a.at); return !of.length || of[1] && of[1].n === of[0]!.n && of[1].k === of[0]!.k && of[1].at === of[0]!.at ? null : of[0]!.c;
 }
 type Sum = { name: string; a: Col; b: Col; /** The power the first is raised to. */ power: number; share: boolean; per?: number; how: "over" | "share" | "change"; said: Sentence };
