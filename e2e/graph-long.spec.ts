@@ -9,7 +9,7 @@ import { freshName, openNew, readStored, waitSaved } from "./page-editor";
 // other (graphFiles, lib/graph-store.ts), so nothing in the editor or the publish step speaks of a plain version any more. Here is such a graph where it
 // is met on a page: the editor's sheet, the project's page in a newer look and an earlier one, and the person's page. That the publish step and the
 // editor hold no word of a plain version, and what a look draws when the file can't be read, is held without a browser (e2e/graph-long-drawn.spec.ts).
-// The publish step drawing a long graph with names in it from its file has no page test yet.
+// The publish step drawing a long graph with names in it from its file is held in e2e/editor-graph-mended.spec.ts.
 
 const main = (page: Page) => page.locator(".graph .gx-plot[data-main]");
 /** The graph the server holds in the working copy. */
