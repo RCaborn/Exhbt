@@ -40,6 +40,24 @@ export function reached(entry: string, where: "browser" | "server" | "build" = "
   return from;
 }
 
+/** Files that a browser draws ("use client"). The server draws them too, once, and calls nothing in them. */
+const isBrowsers = (file: string) => /^["']use client["']/m.test(readFileSync(path.join(ROOT, file), "utf8"));
+
+/**
+ * What the server's own code asks for: each file that can run there, with everything it imports, now or later, as it is written.
+ * The way in is every page, route and action. It stops at a browser's component.
+ */
+export function onServer(files: readonly string[]): Map<string, string[]> {
+  const asks = new Map<string, string[]>(), next = files.filter((f) => !isBrowsers(f));
+  for (const file of next) {
+    if (asks.has(file)) continue;
+    const code = readFileSync(path.join(ROOT, file), "utf8"), specs = [...code.matchAll(STATIC), ...code.matchAll(LAZY)].map(([, spec]) => spec!);
+    asks.set(file, specs.map((spec) => fileOf(file, spec) ?? spec));
+    next.push(...specs.flatMap((spec) => fileOf(file, spec) ?? []).filter((f) => !isBrowsers(f)));
+  }
+  return asks;
+}
+
 /** The style sheets a browser is sent with those files. */
 export const stylesOf = (entry: string): string[] =>
   [...reached(entry).keys()].flatMap((file) =>
