@@ -73,7 +73,7 @@ A small table's graph prints the name of each row. That can be a person's name, 
 
 ## More than 400 rows on a page
 
-The page holds the drawing and no rows. The touch script fetches the file the first time a reader touches the graph, through the same signed link the project's other published files have. The link works for an hour. If the fetch fails the drawing stays as it was, and the next touch asks again. If the server can't read the file, the plain chart stands in. The editor and the publish step draw the same graph from the same file, so neither speaks of a plain version of a long graph any more (`e2e/graph-long.spec.ts`). A link opened before the numbers were protected stops working when the file is deleted.
+The page holds the drawing and no rows. The touch script fetches the file the first time a reader touches the graph, through the same signed link the project's other published files have. The link works for an hour. If the fetch fails the drawing stays as it was, and the next touch asks again. If the server can't read the file, the plain chart stands in. The editor and the publish step draw the same graph from the same file, so neither speaks of a plain version of a long graph any more (`e2e/graph-long-drawn.spec.ts` for the words and what each look draws, `e2e/graph-long.spec.ts` for the editor's sheet and a visitor's page; the publish step's drawing of a long graph has no page test yet). A link opened before the numbers were protected stops working when the file is deleted.
 
 ## Drawings aren't kept
 
