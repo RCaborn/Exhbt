@@ -114,7 +114,7 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     here: () => tryingOut("opened"),
   },
   affiliates: {
-    name: "£5 for whoever sends a student",
+    name: `${AFFILIATE_REWARD} for whoever sends a student`,
     line: "Somebody shares their link. When a new student pays for a first year through it, they get £5, and you pay them on the 1st.",
     stays: "The pages show while you’re logged in. No sale counts for anybody until it’s on for everyone.",
     href: "/affiliates",
