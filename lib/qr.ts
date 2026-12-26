@@ -13,7 +13,10 @@ export const QR_MOST = 62;
 const BLOCKS = 2, DATA = 32, CHECK = 18;
 
 const EXP: number[] = [], LOG: number[] = [];
-for (let i = 0, x = 1; i < 255; i++, x = (x << 1) ^ (x & 0x80 ? 0x11d : 0)) (EXP[i] = x), (LOG[x] = i);
+for (let i = 0, x = 1; i < 255; i++, x = (x << 1) ^ (x & 0x80 ? 0x11d : 0)) {
+  EXP[i] = x;
+  LOG[x] = i;
+}
 const times = (a: number, b: number) => (a && b ? EXP[(LOG[a]! + LOG[b]!) % 255]! : 0);
 
 /** The check bytes that let a reader mend what it can't see (Reed and Solomon's). */
@@ -77,7 +80,7 @@ export function qrSquares(words: string): boolean[][] {
   for (const [r0, c0] of [[0, 0], [0, SIZE - 7], [SIZE - 7, 0]] as const)
     for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) put(r0 + r, c0 + c, Math.max(Math.abs(r - 3), Math.abs(c - 3)) !== 2 && Math.max(Math.abs(r - 3), Math.abs(c - 3)) !== 4);
   for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) put(26 + r, 26 + c, Math.max(Math.abs(r), Math.abs(c)) !== 1);
-  for (let i = 8; i < SIZE - 8; i++) (at[6]![i] = i % 2 === 0), (at[i]![6] = i % 2 === 0);
+  for (let i = 8; i < SIZE - 8; i++) at[6]![i] = at[i]![6] = i % 2 === 0;
   const formatAt = (i: number) => [i < 6 ? [i, 8] : i < 8 ? [i + 1, 8] : i === 8 ? [8, 7] : [8, 14 - i], i < 8 ? [8, SIZE - 1 - i] : [SIZE - 15 + i, 8]] as [number, number][];
   for (let i = 0; i < 15; i++) for (const [r, c] of formatAt(i)) at[r]![c] = false;
   at[SIZE - 8]![8] = true;

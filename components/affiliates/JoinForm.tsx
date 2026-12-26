@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { InputGroup, InputGroupText } from "@astryxdesign/core/InputGroup";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import Link from "next/link";
@@ -13,7 +13,7 @@ import { affiliateLink, NAME_MAX, nameProblem, ON_A_STUDENT_VISA } from "@/lib/a
 const HOST = affiliateLink("").replace("https://", "");
 const tidy = (typed: string) => typed.toLowerCase().replace(/^.*\/with\//, "").replace(/[\s_.]+/g, "-").replace(/[^a-z0-9-]/g, "").slice(0, NAME_MAX);
 
-/** The name in the link, looked up as they type, three ticks and one button. Without the script it posts, and says what was wrong. */
+/** The name in the link, looked up as they type, three ticks and one button. It posts without the script too, though only the script says what was wrong. */
 export function JoinForm() {
   const [did, act, busy] = useActionState<Joined, FormData>(joinAction, null);
   const [name, setName] = useState("");
@@ -44,7 +44,17 @@ export function JoinForm() {
   const no = refused ?? (name ? (nameProblem(name) ?? (heard?.name === name ? heard.no : null)) : null);
   const free = !no && heard?.name === name && !!name;
   return (
-    <form action={act} noValidate className="aff-join">
+    <form
+      action={act}
+      // Sent from here once the script is running, for React unticks every box of a form it has sent itself.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        startTransition(() => act(form));
+      }}
+      noValidate
+      className="aff-join"
+    >
       <div>
         <InputGroup label="Your link" size="lg">
           <InputGroupText>{HOST}</InputGroupText>
