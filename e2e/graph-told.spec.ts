@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { emptyDoc, ExhbtDocSchema, liveDoc, publicDoc, text, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { askOf, checkGraph, checkGraphs, newGraphSection, recipeKept } from "../lib/graph-check";
 import { graphSteps, toldOf } from "../lib/graph-maker/steps";
-import { GraphAskSchema, sayRight, swapPair, type GraphAsk } from "../lib/graph-recipe";
+import { GraphAskSchema, sayRight, swapPair, toldNow, type GraphAsk } from "../lib/graph-recipe";
 import type { AskedPlan } from "../lib/graphs/asked-plan";
 import type { InFile } from "../lib/graphs/read";
 import { eyeFor, ROAD_PLANS } from "./graph-roads";
@@ -104,4 +104,15 @@ test("what is told goes with its graph when the pair is swapped, and hidden char
   expect(newGraphSection("graph-1", c, c.rows && { in: c.rows }, { ask }).ask).toEqual({ questions: [], marked: [], told: ["About the first."] });
   expect(askOf({ questions: [], marked: [], told: ["Is\u202e it?"] })).toEqual({ questions: [], marked: [] });
   expect(askOf({ questions: [], marked: [], told: ["a", "b", "c", "d", "e"] })).toEqual({ questions: [], marked: [] });
+});
+
+test("what is told is read until the yes, and goes once a row is changed by hand, when it no longer describes the graph", () => {
+  const ask: GraphAsk = { questions: [], marked: [], told: ["Your file gives 1,153 ms, so the title says that.", "Your file gives 1,153 ms, so the title says that.", "Two rows had no number."] };
+  expect(toldNow(ask, true, false)).toEqual(["Your file gives 1,153 ms, so the title says that.", "Two rows had no number."]);
+  // A row typed over rewrites the title, so a line about the title as it was made would be false.
+  expect(toldNow(ask, true, true)).toEqual([]);
+  expect(toldNow(ask, false, false)).toEqual([]);
+  expect(toldNow(undefined, true, false)).toEqual([]);
+  // It is still kept: taking the change back brings it back.
+  expect(ask.told).toHaveLength(3);
 });

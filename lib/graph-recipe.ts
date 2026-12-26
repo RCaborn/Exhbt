@@ -87,6 +87,11 @@ export const swapPair = <T extends GraphExtras>(section: T): T =>
 function toldSwapped({ told, toldOther, ...ask }: GraphAsk): GraphAsk {
   return { ...ask, ...(toldOther?.length ? { told: toldOther } : {}), ...(told?.length ? { toldOther: told } : {}) };
 }
+/**
+ * What the person is told about the graph in front of them, for as long as they haven't said it's right. It is about the graph as it was made,
+ * so it goes once they change a row by hand: "so the title says that" isn't true of a title that the new rows have rewritten.
+ */
+export const toldNow = (ask: GraphAsk | undefined, waiting: boolean, byHand: boolean): string[] => (waiting && !byHand ? [...new Set(ask?.told ?? [])] : []);
 
 /** The mark of a plain chart, whether or not its numbers are protected: protecting one says nothing about whether it is right. */
 const plainMark = (chart: object): string => hashOf({ ...chart, protect: undefined });
