@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -70,6 +71,20 @@ test("no build, or a build that names no parts at all, is no pass", () => {
   build(dir);
   writeFileSync(join(dir, "server/app/(app)/portfolio/page_client-reference-manifest.js"), "self.other={};");
   expect(check(dir)).toMatchObject({ status: 1, said: expect.stringContaining("its list of parts can't be read") });
+});
+
+test("a build too heavy for Cloudflare is no pass, unless it is the tests' own", () => {
+  // Random bytes don't get smaller when they are zipped.
+  const more = (at: string, mb: number) => writeFileSync(join(at, "server/chunks/8.js"), randomBytes(mb * 1e6));
+  build(join(dir, "fits"));
+  more(join(dir, "fits"), 7.9);
+  expect(check(join(dir, "fits"))).toMatchObject({ status: 0 });
+  for (const name of ["heavy", ".next-e2e"]) {
+    build(join(dir, name));
+    more(join(dir, name), 8.1);
+  }
+  expect(check(join(dir, "heavy"))).toMatchObject({ status: 1, said: expect.stringContaining("the server's code weighs 8.1 MB zipped, and 8 is the most that fits") });
+  expect(check(join(dir, ".next-e2e"))).toMatchObject({ status: 0 });
 });
 
 test("a build that isn't whole is made once more, and never a third time", () => {

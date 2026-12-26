@@ -73,6 +73,8 @@ Newest last. Add a line here when you add a decision.
 - [0054](0054-founders-try-it-first.md): An admin tries a new part first, in their own browser
 - [0055](0055-refresh-your-page.md): A page is offered a new look, and changes only when its owner says so
 - [0056](0056-a-draft-fits-the-page.md): A draft fits the page as it comes
+- [0057](0057-one-graph-four-depths.md): A graph shows how it was done, and whether it could be luck, when a reader asks
+- [0058](0058-is-this-your-graph.md): A graph in the student's report is drawn again in our style, and takes the picture's place on their yes
 - [0059](0059-was-it-opened.md): A job link shows when it was opened
 - [0060](0060-home-opens-on-the-planets.md): Home opens on one project's graph of 12,000 dots, behind a switch
 - [0061](0061-where-people-go.md): Where people go and where they leave, counted without following anybody

@@ -7,19 +7,18 @@ import { paperOf, type Paper } from "../lib/graphs/paper";
 import { unitFactor } from "../lib/graphs/num";
 import { PLOT_LIMITS } from "../lib/graphs/recipe";
 import { readAll } from "../lib/graphs/read-all";
-import { FIXTURES, dirs, filesOf, is, nameOf } from "./graphs";
+import { dirs, filesOf, is, nameOf } from "./graphs";
 import { cellNumbers, written } from "../lib/graphs/written";
 import { alike } from "../lib/graphs/alike";
 import { MESSY, type Ans } from "./fixtures/graphs/cases/messy";
 import { MESSY2 } from "./fixtures/graphs/cases/messy2";
 import { FALSE48, NAMES48, type Named } from "./fixtures/graphs/cases/names48";
+import { KEPT, SETS } from "./fixtures/graphs/cases/where";
 
 /** The answer held to the source: true answers pass whole, and one made wrong on purpose is caught, whichever way it is wrong. */
 test("a copied number is found in the source or refused, and swaps are caught", async () => {
   test.setTimeout(240_000);
-  const here = FIXTURES,
-    SETS = ["samples", "more"].map((d) => join(here, d));
-  const HAIKU: Record<string, Ans> = JSON.parse(readFileSync(join(here, "haiku48.json"), "utf8"));
+  const HAIKU: Record<string, Ans> = JSON.parse(readFileSync(join(KEPT, "haiku48.json"), "utf8"));
   const size = (s: string) => s.split(/\s+/).filter(Boolean).length,
     val = (v: string) => cellNumbers(v)[0]?.v ?? written(v)[0]?.v ?? NaN,
     near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -97,7 +96,8 @@ test("a copied number is found in the source or refused, and swaps are caught", 
     // Each number as the source has it: its place says so.
     for (const q of r.plan?.rows ?? [])
       for (const c of q.cells)
-        if (c) is(`${p.id}: ${q.name} ${c.text} says where it was found`, !!c.place && (c.place.quote !== undefined || (!!c.place.row && !!c.place.col)));
+        if (c)
+          is(`${p.id}: ${q.name} ${c.text} says where it was found`, !!c.place && (c.place.quote !== undefined || (!!c.place.row && !!c.place.col)));
     // It is the number that was copied, and below nothing only where the answer has brackets or a minus sign: "(9.38)" in a sentence is an aside.
     if (r.plan && p.a.kind !== "dates") {
       const typed = p.a.rows.length === 1 && r.plan.rows.length > 1 ? p.a.rows[0]!.values.map((v) => [v]) : p.a.rows.map((q) => q.values);
@@ -310,6 +310,7 @@ test("a copied number is found in the source or refused, and swaps are caught", 
   }
   for (const [name, t] of Object.entries(tally)) {
     const n = t.caught + t.noted + t.theirs + t.missed.length;
+
     is(`${name}: none gets through unseen`, t.missed.length === 0, t.missed.join(" | "));
     is(`${name}: none is drawn once it is noticed, and each is asked about`, t.drawn.length === 0, t.drawn.slice(0, 5).join(" | "));
   }
@@ -372,7 +373,8 @@ test("a copied number is found in the source or refused, and swaps are caught", 
       if (n.rows)
         for (let i = 0; i + 1 < rows.length; i++)
           if (JSON.stringify(a.rows[i]!.values) !== JSON.stringify(a.rows[i + 1]!.values)) turn(other(rows, i), a.across);
-      if (n.across) for (let j = 0; j + 1 < a.across.length; j++) if (a.rows.some((q) => q.values[j] !== q.values[j + 1])) turn(rows, other(a.across, j));
+      if (n.across)
+        for (let j = 0; j + 1 < a.across.length; j++) if (a.rows.some((q) => q.values[j] !== q.values[j + 1])) turn(rows, other(a.across, j));
     }
   for (const [id, sets] of Object.entries(FALSE48))
     for (const [k, n] of sets.entries()) {
@@ -407,7 +409,7 @@ test("a copied number is found in the source or refused, and swaps are caught", 
       "45": /You gave one group/, // one share, and nothing to compare it with
     },
     NONE = ["09", "42", "66"]; // no number proves it, or a long file's view was asked for
-  const before: Record<string, Ans> = JSON.parse(readFileSync(join(here, "haiku48a.json"), "utf8"));
+  const before: Record<string, Ans> = JSON.parse(readFileSync(join(KEPT, "haiku48a.json"), "utf8"));
   let passed = 0;
   for (const p of all) {
     if (p.ours) continue;

@@ -130,19 +130,65 @@ test("the fair test's mends, held for good", async () => {
   /* ---------------- what the small dots are is the last thing to go ---------------- */
   {
     const all = ["Each grid line is 10 times the one below", "Small dots are the 417 runs, large ones their medians"];
-    is("said in full where there is room", fewer(all, 0).join("|") === all.join("|"));
-    is("said shortly where there isn't", fewer(all, 1).join("|") === "Each grid line is \u00d710|Small dots are the 417 runs", fewer(all, 1));
+    is("said in full where there is room", fewer(all, 0).join("|") === all.join("|")); // Where there isn't, half of it was said and the large dots had no word: now the line over the graph says "417 runs and their medians." in its place (round6-d.mts, 5).
+    is("where there isn't, never half of it", fewer(all, 1).join("|") === "Each grid line is \u00d710", fewer(all, 1));
     is(
       "with a full stop too",
       fewer(
         all.map((t) => `${t}.`),
         1,
-      ).join("|") === "Each grid line is \u00d710.|Small dots are the 417 runs.",
+      ).join("|") === "Each grid line is \u00d710.",
       fewer(
         all.map((t) => `${t}.`),
         1,
       ),
     );
+    {
+      const depths = [0, 10, 20, 30],
+        ponds: [string, number[]][] = [
+          ["Shaded", [19.4, 17.6, 15.1, 12.6]],
+          ["Open", [18.1, 17.5, 16.6, 15.9]],
+        ],
+        one = (v: number) => v.toFixed(1),
+        title = "The shaded pond cooled faster with depth than the open pond did";
+      const { paper } = await planOf([
+        file(
+          "r.md",
+          `${table(
+            ["Depth (cm)", ...ponds.map((p) => p[0])],
+            depths.map((q, k) => [`${q}`, ...ponds.map((p) => one(p[1][k]!))]),
+          )}\n\n${title}. Coldest water the pump may draw: 13 \u00b0C. A spring comes in here.`,
+        ),
+        file(
+          "dips.csv",
+          `Pond,Depth (cm),Dip,Warmth (\u00b0C)\n${ponds.flatMap(([n, l]) => l.flatMap((v, i) => [-0.3, -0.1, 0.4].map((q, k) => `${n},${depths[i]},${k + 1},${one(v + q)}`))).join("\n")}`,
+        ),
+      ]);
+      const g = graphOf(paper.m, paper, {
+        ...base,
+        kind: "lines",
+        measure: "Warmth, \u00b0C",
+        acrossName: "Depth, cm",
+        across: depths.map(String),
+        rows: ponds.map(([name, l]) => ({ name, values: l.map(one) })),
+        rowIs: "pond",
+        rowsAre: "ponds",
+        strong: ["Shaded"],
+        title,
+        limit: { value: "13", name: "Coldest water the pump may draw", on: "values" },
+        note: { text: "A spring comes in here", on: "Shaded", at: "20" },
+      }).every;
+      for (const w of [340, 720]) {
+        const t = words(g, w).split("How the data was read");
+        is(
+          `what the small dots and the large ones are is in view, and whole, ${w} wide`,
+          /\b24 (?:dips|readings) and their averages\./.test(t[0]!) &&
+            !/Small dots are/.test(t[0]!) &&
+            /Small dots are the 24 (?:dips|readings), large ones their averages/.test(t[1] ?? ""),
+          t,
+        );
+      }
+    }
   }
   /* ---------------- a bunch of readings in a short space is a cloud and not an arch ---------------- */
   {
@@ -304,7 +350,10 @@ test("the fair test's mends, held for good", async () => {
       ),
       u = html(h),
       y = (n: string) => Number(new RegExp(`<text class="[^"]*"[^>]*\\by="([\\d.]+)"[^>]*>(?:<[^>]+>)*${n}`).exec(u)?.[1] ?? NaN);
-    is("a limit in brackets stands below nothing, as the rows' losses do", y("Overdraft") > y("\u2212\u00a3300"), [y("Overdraft"), y("\u2212\u00a3300")]);
+    is("a limit in brackets stands below nothing, as the rows' losses do", y("Overdraft") > y("\u2212\u00a3300"), [
+      y("Overdraft"),
+      y("\u2212\u00a3300"),
+    ]);
     is(
       "and is printed as they are",
       texts(h).some((q) => /^Overdraft limit,? \u2212\u00a31,000$/.test(q.says)),
@@ -319,7 +368,11 @@ test("the fair test's mends, held for good", async () => {
         ["Head one", ["605.2"]],
         ["Head three", ["587.2"]],
       ],
-      { strong: ["Head three"], title: "Head three filled its pots too lightly", note: { text: "Down to 587.2 g by the end", on: "Head three", at: "" } },
+      {
+        strong: ["Head three"],
+        title: "Head three filled its pots too lightly",
+        note: { text: "Down to 587.2 g by the end", on: "Head three", at: "" },
+      },
     );
     is(
       "no second 587.2",
@@ -355,7 +408,7 @@ test("the fair test's mends, held for good", async () => {
         ["Ed", ["3.13", "3.09"]],
         ["Flo", ["3.24", "3.25"]],
       ],
-      cut = (g: G | undefined) => /The scale starts above zero/.test(words(g));
+      cut = (g: G | undefined) => /The scale starts (?:above zero|at [^,]+, not zero)/.test(words(g));
     is(
       "many pairs that changed slightly are drawn close up",
       cut(await pairs("Sprint time, s", ["Before", "After"], six, { title: "The sprint got slightly quicker after training" })),
@@ -433,7 +486,7 @@ test("the fair test's mends, held for good", async () => {
     is("significant figures stay", plainly("Read to three significant figures") === "Read to three significant figures");
     is("and so does a significant building", plainly("The most significant building in town") === "The most significant building in town");
   }
-  /* ---------------- why a reading is missing stands beside the words that say it is ---------------- */
+  /* ---------------- a blank is a break in the line and no words (ASKED.md, rule 2); a note on one has no point to stand beside ---------------- */
   {
     const g = async (text: string, at: string) =>
       words(
@@ -449,8 +502,8 @@ test("the fair test's mends, held for good", async () => {
         ),
       );
     is(
-      "the reason ends the line",
-      /No figure for Mothers in November: page torn, unreadable\./.test(await g("Page torn, unreadable", "Nov")),
+      "a blank is a break in the line, and no words of ours stand for it",
+      !/No figure/.test(await g("Page torn, unreadable", "Nov")),
       await g("Page torn, unreadable", "Nov"),
     );
     is("a reason with a number of its own is left out", !/page 41/.test(await g("page 41 torn", "Nov")));
@@ -507,7 +560,11 @@ test("the fair test's mends, held for good", async () => {
           ),
         ),
       ];
-    is("a count of lessons picks out no row", six?.recipe.strong === "No answers" && !six.recipe.strongs, [six?.recipe.strong, six?.recipe.strongs, bold]);
+    is(
+      "a count of lessons picks out no row",
+      (six?.recipe.form === "whole" ? six.recipe.lead?.join() === "No answers" : six?.recipe.strong === "No answers") && !six?.recipe.strongs,
+      [six?.recipe.strong, six?.recipe.strongs, bold],
+    );
   }
   /* ---------------- a number given twice stands when the look finds it, and not otherwise ---------------- */
   {
@@ -538,7 +595,8 @@ test("the fair test's mends, held for good", async () => {
     const held = !!ask?.lines.some((l) => l.part === "cell");
     if (held) {
       is("a number the look finds is drawn", /29\.28/.test(words(graphOf(paper.m, paper, a, a, say("true")).plain)));
-      for (const w of ["false", "unsure"]) is(`one it finds ${w} is not`, !/Before the offer/.test(words(graphOf(paper.m, paper, a, a, say(w)).plain)));
+      for (const w of ["false", "unsure"])
+        is(`one it finds ${w} is not`, !/Before the offer/.test(words(graphOf(paper.m, paper, a, a, say(w)).plain)));
       is("nor one nobody has read", !/Before the offer/.test(words(graphOf(paper.m, paper, a, a).plain)));
       is("nor one given once", !/Before the offer/.test(words(graphOf(paper.m, paper, a, undefined, say("true")).plain)));
     } else is("the number was refused to begin with", false, ask?.lines);

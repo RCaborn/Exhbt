@@ -38,7 +38,8 @@ export function draw9(m: Settled, a: Case9["answer"]) {
   const o = choose(m, answerOf(m, a) as Parameters<typeof choose>[1]),
     r = o.graph?.recipe;
   if (r) RecipeSchema.parse(JSON.parse(JSON.stringify(r)));
-  const full = (w: number) => (o.graph ? figure(o.graph, [w], { id: `j${w}` }).html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "") : "");
+  const full = (w: number) =>
+    o.graph ? figure(o.graph, [w], { id: `j${w}` }).html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "") : "";
   const wide = full(720),
     narrow = full(340),
     big = (h: string) => [...h.matchAll(/<text class="gx-t gx-f[^>]*>([\s\S]*?)<\/text>/g)].map((z) => z[1]!.replace(/<[^>]+>/g, "")),

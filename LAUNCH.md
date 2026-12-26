@@ -202,6 +202,18 @@ Do these first:
 
 The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (top-level `vars`), and the production build step in `.github/workflows/deploy.yml` must set it too, because pages are built with it (the value is read at build time). That removes the preview bar and lets search engines index the public pages. The preview Worker (`env.preview`) leaves it unset, so it keeps the bar and stays hidden. Without the flag a site always stays hidden.
 
+## Before the new graphs go on for everyone
+
+`EXHBT_GRAPHS` is off, and only the founders have it on. Before anyone else gets it:
+
+- **The privacy policy needs a new sentence, and a founder has to say yes to it first.** Haiku now looks at each graph before the student sees it. The proposed words, for the list of what we use Anthropic's Claude Haiku model for: "We then send a picture of the finished graph, with your write-up, so it can check that the graph is right." It isn't on the live policy yet.
+- **The cookie policy needs one too, with the same yes.** Under "What your browser stores" it says the start keeps files "until you finish, clear them or log out". With the new graphs they can stay after someone has finished, while the graph is made. The proposed words, after that sentence: "If your graph isn't ready when you finish, this browser keeps the project's files until it is, and then the graph until you open the project's editor, for up to 7 days in all. Clearing your answers or logging out removes them." It isn't on the live policy yet either.
+- **Apply `supabase/migrations/20261224000000_graph_plan.sql`** to the live database, so that the cost of each call is logged. The graphs work without it.
+- **Run `npm run probe:ai` and `npm run measure:ai -- --only graph`** by hand. They are paid for, so say what they cost first (decision 0029).
+- **"Is this your graph?" sends nothing to any AI today**, so the privacy policy needs no new sentence for it yet (decision 0058). A graph drawn in a PDF is read in the student's own browser from their stored report. The road for a picture that isn't a page of a PDF is not built. When it is, that one picture is sent to Haiku to be read, and the policy needs this sentence first, with a founder's yes, in the list of what we use Anthropic's Claude Haiku model for: "To redraw a graph from your report, we send that one picture again, so that it can be read." The cost of that call is to be logged as `graph_picture`, which `supabase/migrations/20261224000000_graph_plan.sql` does not name yet.
+
+One change came with the new graphs and is not behind the switch, so every student has it. A plain table chart on a public page now breaks a heading or a cell only between words, keeps a number with its unit on one line, is set a little smaller when its words are long, and scrolls in its own box on a phone if it still doesn't fit (`components/charts/TableChart.tsx`, `components/charts/themed/ThemedChart.tsx`). Before, a long word broke in the middle.
+
 ## Turning on what is still off
 
 Each of these is a runtime variable. To turn one on for everyone, add it as `on` to the top-level `vars` in `wrangler.jsonc` and merge. Until then a founder can try each at `/admin/try`.

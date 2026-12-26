@@ -24,6 +24,16 @@ async function put(request: APIRequestContext, look: string, docs: Record<string
 }
 const plainOf = (id: string) => ({ ...sectionOf(id), recipe: undefined });
 const main = (page: Page) => page.locator(".graph .gx-plot[data-main]");
+/** All a reader has of the graph without a press, in one line: the words and numbers written on the drawing, and the line under it. Where the drawing says it all, as on a wide page, that line is empty. */
+const inView = (page: Page) =>
+  page.locator(".graph").evaluate((g) =>
+    [...g.querySelectorAll(".gx-plot[data-main] text, .gx-foot [data-said]")]
+      .filter((t) => { const b = t.getBoundingClientRect(); return b.width > 0 && b.height > 0; })
+      .map((t) => (t as HTMLElement).innerText ?? t.textContent)
+      .join(" ").replace(/\s+/g, " "),
+  );
+/** What each graph can't do without: the names of what is compared and the numbers the title is about, at any width. */
+const SAYS = { "08": ["Before the card", "\u00a3447.83", "With the card", "\u00a3468.64"], "03": ["28 day", "7 day", "Design strength", "40 N/mm\u00b2", "Lowest mean", "34.3 N/mm\u00b2"] };
 const nothingPastTheEdge = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 test.describe("a graph from a person's own rows", () => {
@@ -75,7 +85,9 @@ test.describe("a graph from a person's own rows", () => {
         await main(page).scrollIntoViewIfNeeded();
         await expect(page.locator(".graph .gx-tip")).toBeAttached();
         expect(Math.abs((await foot()) - before), `${key} at ${width}`).toBeLessThanOrEqual(1);
-        await expect(page.locator(".graph [data-said]")).toBeVisible();
+        const says = await inView(page);
+        for (const t of SAYS[key === "card" ? "08" : "03"]) expect(says, `${key} at ${width}`).toContain(t);
+        if (width === 390) await expect(page.locator(".graph [data-said]")).toBeVisible();
       }
   });
 
@@ -101,7 +113,7 @@ test.describe("a graph from a person's own rows", () => {
   test("See the numbers opens the table, which says where they were read from", async ({ page, request }) => {
     const at = await put(request, "exhbt2", { card: project(sectionOf("08")) });
     await page.goto(at.page("card"));
-    const see = page.getByRole("button", { name: "See the numbers" }), from = page.getByText("Date and daily takings come from cafe_takings_90days.csv.");
+    const see = page.getByRole("button", { name: "See the numbers" }), from = page.getByText("Date and daily takings come from the data file.");
     await expect(see).toBeVisible();
     const box = () => from.evaluate((e) => e.getBoundingClientRect().width);
     expect(await box()).toBeLessThanOrEqual(1);
@@ -120,7 +132,9 @@ test.describe("a graph from a person's own rows", () => {
       await page.goto(at.page("card"));
       await expect(main(page).locator("svg:visible")).toHaveCount(1);
       await expect(page.getByText("Before the card").locator("visible=true").first()).toBeVisible();
-      await expect(page.locator(".graph [data-said]")).toBeVisible();
+      const says = await inView(page);
+      for (const t of SAYS["08"]) expect(says, `${width}`).toContain(t);
+      if (width === 390) await expect(page.locator(".graph [data-said]").locator("visible=true").first()).toBeVisible();
       await expect(page.getByRole("button", { name: "See the numbers" })).toHaveCount(0);
       await page.context().close();
     }
@@ -135,5 +149,32 @@ test.describe("a graph from a person's own rows", () => {
     await expect(page.locator(".graph-see")).toBeHidden();
     const ink = await page.locator(".graph").evaluate((e) => getComputedStyle(e).getPropertyValue("--g-ground").trim());
     expect(ink.toLowerCase()).toBe("#ffffff");
+  });
+
+  test("a graph with too many rows for the page fetches them the first time it is touched", async ({ page, request }) => {
+    const r = await request.post("/dev/parity", { data: { username: "read-rows", slug: "cache", plan: "max", rowFiles: true, doc: project(sectionOf("06")) } });
+    expect(r.ok(), await r.text()).toBe(true);
+    const { id, url } = (await r.json()) as { id: string; url: string };
+    const kept = (await (await request.get(`/dev/parity?id=${id}`)).json()) as { published: ExhbtDoc };
+    expect(JSON.stringify(kept.published)).toContain('"file":"');
+
+    const files: string[] = [];
+    page.on("request", (q) => /\/api\/files\/|\/dev\/files\//.test(q.url()) && files.push(q.url()));
+    const html = await (await request.get(url)).text();
+    await page.goto(url);
+    await expect(main(page)).toBeVisible();
+    await main(page).scrollIntoViewIfNeeded();
+    await expect(page.locator(".graph [data-ready]")).toBeAttached();
+    expect(files).toEqual([]);
+    // None of the 4,986 readings is in what the page's scripts are sent. The development server also writes down what each part
+    // was made from ({"name":"Graph",…,"props":…}), which the finished site doesn't, so those lines are left out here.
+    const sent = html.replace(/"\]\)<\/script><script[^>]*>self\.__next_f\.push\(\[1,"/g, "").split("\\n").filter((l) => !/^\w*:?D?\{\\"name\\":/.test(l)).join("\n");
+    expect(sent).toContain("rowsUrl");
+    expect(sent.match(/.{0,200}\\"v\\":\[/)?.[0] ?? "").toBe("");
+
+    const box = (await main(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.6);
+    await expect(page.locator(".graph .gx-tip[data-on]")).toBeVisible();
+    expect(files).toHaveLength(1);
   });
 });

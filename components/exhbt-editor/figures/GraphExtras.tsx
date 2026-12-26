@@ -10,6 +10,7 @@ import { useRuntime } from "../context";
 import { labelOf } from "../labels";
 import { useDoc } from "../store";
 import { useFlatUnderBar } from "../under";
+import { MineBack } from "./redraw/RedrawPress";
 
 /** A graph with no figures in it yet: a new graph (one row of noughts), or one whose every value is still 0. A table, when no cell has words. */
 export function noNumbersYet(c: Chart): boolean {
@@ -58,6 +59,8 @@ function GraphOver({ sectionId }: { sectionId: string }) {
         <SlidersHorizontal aria-hidden size={13} strokeWidth={2.25} />
         {own || "Edit figures"}
       </button>
+      {/* A graph read off the student's own picture keeps the way back to it (decision 0058). */}
+      <MineBack sectionId={sectionId} />
     </span>
   );
 }

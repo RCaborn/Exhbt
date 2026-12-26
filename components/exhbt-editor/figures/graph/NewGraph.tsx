@@ -6,23 +6,26 @@ import { GraphStep } from "@/components/graphs/Graph";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import { isProtected } from "@/lib/exhbt/charts";
+import { isForm } from "@/lib/graphs/recipe";
 import { useEnv, useUi } from "../../context";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
 import type { GraphSection } from "./edit";
 import type { Choice } from "./from-files";
+import { few, readOf } from "./picked";
+import { wordsOf } from "./words";
 
-/** What a file may be, as the engine reads them (lib/graphs/read.ts). */
-const TYPES = ".csv,.tsv,.txt,.md,.xlsx,.docx,.pdf,.ipynb";
+/** What a file may be, as the engine reads them, each to its own limits on size and on what it unpacks to (lib/graphs/read.ts, READ_LIMITS). */
+const TYPES = ".csv,.tsv,.txt,.md,.xlsx,.xlsm,.xls,.ods,.docx,.pptx,.pdf,.ipynb,.json,.geojson,.sav,.zsav,.dta,.rds,.rdata,.rda,.mat";
 
 /**
  * A graph from another file, or from one sentence with its number in it. Both are read in the browser and never sent
  * anywhere: what goes to the server is the graph that is chosen. `question` is the one thing to ask where a project has
- * no graph; with none it is only the file.
+ * no graph; with none it is only the file, and `button` is what the way to it is called.
  */
-export function NewGraph({ id, question }: { id: string; question?: string }) {
+export function NewGraph({ id, question, button = "Use another file" }: { id: string; question?: string; button?: string }) {
   const env = useEnv(), ui = useUi(), store = useStore(), s = useSection(id), label = useDoc((d) => labelOf(d, id)).toLowerCase();
-  const [found, setFound] = useState<{ choices: Choice[]; ask: string | null } | null>(null), [busy, setBusy] = useState(false), [why, setWhy] = useState(""), [answer, setAnswer] = useState("");
+  const [found, setFound] = useState<{ choices: Choice[]; ask: string | null } | null>(null), [busy, setBusy] = useState(false), [why, setWhy] = useState(""), [answer, setAnswer] = useState(""), [over, setOver] = useState("");
   const pick = useRef<HTMLInputElement>(null), field = useId();
   const like = s?.kind === "graph" && s.recipe ? (s as GraphSection) : undefined;
 
@@ -32,7 +35,7 @@ export function NewGraph({ id, question }: { id: string; question?: string }) {
     try {
       const { graphsFrom } = await import("./from-files"), got = await graphsFrom(files, like);
       setFound({ choices: got.choices, ask: got.question });
-      if (!got.choices.length) setWhy(files.some((f) => f.name === "Your answer.txt") ? "There's no graph in that yet. Say what you compared, with the number for each." : "No graph could be made from that file.");
+      if (!got.choices.length) setWhy(files.some((f) => f.name === "Your answer.txt") ? "There's no graph in that yet. Say what you compared, with the number for each." : (got.why ?? "No graph could be made from that file."));
     } catch {
       setWhy("That couldn't be read. Try another file.");
     } finally {
@@ -47,8 +50,10 @@ export function NewGraph({ id, question }: { id: string; question?: string }) {
       const data = (await res.json().catch(() => ({}))) as { section?: GraphSection; error?: string };
       if (!res.ok || !data.section) return setWhy(data.error && res.status !== 404 ? data.error : "That graph couldn't be kept.");
       const next = data.section;
-      store.patch(id, () => ({ ...next, id }), `use another file for ${label}`);
+      // A graph that took the place of their own picture still gives the way back to it ("Use my picture again").
+      store.patch(id, (was) => ({ ...next, id, ...(was.kind === "graph" && was.mine ? { mine: was.mine } : {}) }), `use another file for ${label}`);
       setFound(null);
+      setOver("");
       ui.say("The new graph is in. Check it before you publish.");
     } catch {
       setWhy("Couldn't reach the server. Try again in a moment.");
@@ -63,6 +68,7 @@ export function NewGraph({ id, question }: { id: string; question?: string }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            setOver("");
             if (answer.trim()) void look([{ name: "Your answer.txt", bytes: new TextEncoder().encode(answer) }]);
           }}
         >
@@ -83,7 +89,7 @@ export function NewGraph({ id, question }: { id: string; question?: string }) {
       {!question && (
         <div>
           <Button size="sm" disabled={busy} onClick={() => pick.current?.click()}>
-            Use another file
+            {button}
           </Button>
         </div>
       )}
@@ -91,17 +97,22 @@ export function NewGraph({ id, question }: { id: string; question?: string }) {
         ref={pick}
         type="file"
         accept={TYPES}
+        // Files with the same columns are read as one table, so several can be picked at once.
+        multiple
         aria-label="A file with your numbers"
         className="sr-only"
         tabIndex={-1}
         onChange={async (e) => {
-          const f = e.target.files?.[0];
+          const { read: picked, said } = readOf([...(e.target.files ?? [])]);
           e.target.value = "";
-          if (f) await look([{ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }]);
+          // More than are read together: the ones left out are named, so nobody takes the graph for all of them.
+          setOver(said);
+          if (picked.length) await look(await Promise.all(picked.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
         }}
       />
       <div aria-live="polite">
         {busy && <p>Reading it.</p>}
+        {over && <p data-left-out>{over}</p>}
         {why && <p className="text-error">{why}</p>}
       </div>
       {!!found?.choices.length && (
@@ -111,7 +122,7 @@ export function NewGraph({ id, question }: { id: string; question?: string }) {
               <span {...lookAttrs(env.theme)} style={themeStyle(env.theme)} className="xe-graph-small">
                 <GraphStep recipe={{ ...c.recipe, misses: [`choice ${i}`] }} rows={c.rows} theme={env.theme} upTo="finding" small />
               </span>
-              <Button size="sm" disabled={busy} label={`Use this graph: ${c.name || c.recipe.y.map((y) => c.recipe.names[y] ?? y).join(" and ")}`} onClick={() => void take(c)}>
+              <Button size="sm" disabled={busy} label={`Use this graph: ${c.name || (isForm(c.recipe.form) ? few(c.recipe.y.map((y) => c.recipe.names[y] ?? y)) : wordsOf(c.recipe.title, c.recipe).text)}`} onClick={() => void take(c)}>
                 {c.name || "Use this one"}
               </Button>
             </li>

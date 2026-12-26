@@ -1,11 +1,22 @@
 import { BIG, ends, fitRows, keyed, upright } from "./kit";
 import { paintOf, r1 } from "./marks";
+import { marksOf } from "./look";
+import { inTitle } from "./order";
 import { footAxis, seg, tickSize } from "./plane";
 import { logTicks, median, nice, scale, ticks } from "./scale";
 import { DOT, LEAD, type Graph, type Line, type Scene, type Shade } from "./scene";
 import { number, reads, unit, wrap } from "./text";
 
 const short = (s: string) => s.replace(/,(?!\d).*$/, "");
+/** The most dots a set's strip has, on a phone as on a wide page, so that one line over the graph can say how many are drawn. */
+const STRIP = 400;
+/** How many of the rows have a dot, where some of a very long set haven't. */
+export const dotted = (g: Graph): number => {
+  const by = g.col(g.r.by),
+    V = g.r.y.map((n) => g.val(n)),
+    n = (v: (number | null)[]) => Math.min(STRIP, v.filter((q) => q !== null).length);
+  return by?.levels ? by.levels.reduce((a, _, k) => a + n(V[0]!.filter((_, i) => by.v![i] === k)), 0) : V.reduce((a, v) => a + n(v), 0);
+};
 /** Room between an upright line and the words that hang from it. */
 const PAD = 7;
 /** What hangs from an upright line: its words, how many of its rows are the name, what follows the name on the same row, what kind of number the large one is, and how tall the words under that are. */
@@ -60,7 +71,9 @@ function hang(s: Scene, flags: Flag[]): { all: Hung[]; h: number } | null {
         if (!q.fits) break;
         const at = [0, ...all.map((b) => b.up + b.h + 3)]
           .sort((a, b) => a - b)
-          .find((up) => all.every((b) => from(q) >= from(b) + b.w + 8 || from(b) >= from(q) + q.w + 8 || up >= b.up + b.h + 3 || b.up >= up + q.h + 3))!;
+          .find((up) =>
+            all.every((b) => from(q) >= from(b) + b.w + 8 || from(b) >= from(q) + q.w + 8 || up >= b.up + b.h + 3 || b.up >= up + q.h + 3),
+          )!;
         q.up = at;
         if (all.some((b) => cross(q.px, at + q.h, b) || cross(b.px, b.up + b.h, q))) break;
         all.push(q);
@@ -119,9 +132,22 @@ export function spreads(s: Scene, g: Graph) {
     x = scale(lo, hi, left, right, log),
     last = sets.length - 1,
     mid = (j: number) => x(u(t(lo) + (j + 0.5) * step));
-  // The one or two the recipe names are strong, or the last of them where it doesn't say. Of two others the second is grey, so each name's mark is its line's.
+  // The one or two the recipe names are strong. Where it doesn't say, the later of two is, and of three the one the title calls by name. Of two others the second is grey, so each name's mark is its line's.
   const want = (r.strongs?.length ? r.strongs : r.strong !== undefined ? [r.strong] : null)?.map((w) => w.toLowerCase()),
-    on1 = sets.map((q, k) => (want ? [q.name, by?.levels?.[k], by ? undefined : r.y[k]].some((n) => !!n && want.includes(n.toLowerCase())) : k === last)),
+    own0 =
+      sets.length > 2
+        ? inTitle(
+            g,
+            sets.map((q) => q.name),
+          )
+        : [],
+    on1 = sets.map((q, k) =>
+      want
+        ? [q.name, by?.levels?.[k], by ? undefined : r.y[k]].some((n) => !!n && want.includes(n.toLowerCase()))
+        : sets.length < 3
+          ? k === last
+          : own0.includes(k),
+    ),
     rest = sets.map((_, k) => k).filter((k) => !on1[k]);
   const shade = (k: number): Exclude<Shade, "ink"> => (on1[k] ? "strong" : k === rest[1] ? "quiet" : "soft"),
     twin = sets.map((_, k) => sets.some((_, j) => j < k && shade(j) === shade(k))),
@@ -132,7 +158,9 @@ export function spreads(s: Scene, g: Graph) {
     own = ends(mark) ? g.fact(mark!.parts![0]) : mark,
     pair =
       own && ON.includes(own.kind)
-        ? sets.map((q, k) => r.facts.find((f) => f.kind === own.kind && f.cols[0] === own.cols[0] && (by ? g.group(f.where) === k : f.cols[0] === r.y[k])))
+        ? sets.map((q, k) =>
+            r.facts.find((f) => f.kind === own.kind && f.cols[0] === own.cols[0] && (by ? g.group(f.where) === k : f.cols[0] === r.y[k])),
+          )
         : [],
     told = pair.length > 1 && pair.every((f) => f !== undefined);
   // Averages and medians stand in the heap of each set, so their numbers hang from their lines over it. Others stand out to one side, beside the medians.
@@ -143,7 +171,9 @@ export function spreads(s: Scene, g: Graph) {
   // Two sets with one middle are each named where they stand clear of the other, if both do somewhere.
   const clear = (k: number, i: number) => Math.max(...share.map((o, m) => (m === k ? 0 : o[i]!))),
     stands = sets.map((_, k) => {
-      const far = share[k]!.map((_, i) => i).filter((i) => share[k]![i]! > most * 0.08 && x(meds[k]!) + 40 < mid(i) && share[k]![i]! > 2 * clear(k, i));
+      const far = share[k]!.map((_, i) => i).filter(
+        (i) => share[k]![i]! > most * 0.08 && x(meds[k]!) + 40 < mid(i) && share[k]![i]! > 2 * clear(k, i),
+      );
       return far.length ? far.reduce((a, b) => (share[k]![b]! > share[k]![a]! ? b : a)) : -1;
     }),
     humps = close && stands.every((i) => i >= 0);
@@ -173,10 +203,11 @@ export function spreads(s: Scene, g: Graph) {
       k,
       px: centre ? mids[k]! : x(meds[k]!),
       make: (room) => {
-        const extra = note && k === onSet && (centre || !told) ? words(note, room - DOT) : [],
-          tail = extra.length * row;
+        const extra = note && k === onSet && (centre || !told) ? s.apart(words(note, room - DOT)) : [],
+          tail = extra.length ? extra.length * row + s.air : 0;
         // What kind of number it is stands once, beside the one picked out.
-        if (bare > 1) return { name: 0, lines: [{ text: centre ? pair[k]!.text : `median ${txt(k)}`, weight: "b" as const, dot: shade(k) }, ...extra] };
+        if (bare > 1)
+          return { name: 0, lines: [{ text: centre ? pair[k]!.text : `median ${txt(k)}`, weight: "b" as const, dot: shade(k) }, ...extra] };
         const own1 = named(k, room),
           name = own1.length;
         if (centre)
@@ -231,7 +262,12 @@ export function spreads(s: Scene, g: Graph) {
         for (const v of meds.map(x))
           if (Math.abs(v - own) > 6 && Math.abs(v - at) < w / 2 + 5) {
             const to = v < own ? v + w / 2 + 6 : v - w / 2 - 6;
-            if (Math.abs(to - own) <= w / 2 && to - w / 2 >= 0 && to + w / 2 <= s.w && !(near && Math.sign(to - at) === Math.sign((own === a ? b : a) - own)))
+            if (
+              Math.abs(to - own) <= w / 2 &&
+              to - w / 2 >= 0 &&
+              to + w / 2 <= s.w &&
+              !(near && Math.sign(to - at) === Math.sign((own === a ? b : a) - own))
+            )
               return to;
           }
         return at;
@@ -263,7 +299,8 @@ export function spreads(s: Scene, g: Graph) {
     )
       base = Math.max(base, top + 5);
   }
-  const top = s.head + 4 + Math.max(4, base + hung.h - high, s.words ? (band?.top ?? 0) - high : 0, s.words && humps ? s.tag * 1.3 * sets.length + 4 : 0),
+  const top =
+      s.head + 4 + Math.max(4, base + hung.h - high, s.words ? (band?.top ?? 0) - high : 0, s.words && humps ? s.tag * 1.3 * sets.length + 4 : 0),
     foot = top + high,
     y = scale(0, most, foot, top),
     head = (q: Hung) => foot - base - q.up - q.h;
@@ -272,7 +309,7 @@ export function spreads(s: Scene, g: Graph) {
   s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
   sets.forEach((_, k) => {
     const p = line(k),
-      on = on1[k] ? "groups" : "marks",
+      on = on1[k] ? "groups>marks" : "marks",
       tone = shade(k);
     s.line(
       on,
@@ -292,13 +329,14 @@ export function spreads(s: Scene, g: Graph) {
   const strip = s.phone ? 28 : 34;
   let ry = foot + 10;
   const thin = (v: number[]) => {
-    const cap = !s.words ? 220 : [s.look.soft, s.look.strong].some((k) => ["line", "fill"].includes(paintOf(k))) ? 150 : 400;
-    if (v.length > cap) s.said[0] = `${sets.every((q) => q.v.length > cap) ? "Each set shows" : "Sets show up to"} ${number(cap)} dots, chosen evenly`;
+    const cap = !s.words ? 220 : [s.look.soft, s.look.strong].some((k) => ["line", "fill"].includes(paintOf(k))) ? 150 : STRIP;
+    if (v.length > cap)
+      s.said[0] = `${sets.every((q) => q.v.length > cap) ? "Each set shows" : "Sets show up to"} ${number(cap)} ${marksOf(sets.map((_, j) => s.look[shade(j)])).all}, chosen evenly`;
     return v.length <= cap ? v : v.filter((_, i) => Math.floor((i * cap) / v.length) !== Math.floor(((i - 1) * cap) / v.length));
   };
   sets.forEach((q, k) => {
     s.marks(
-      on1[k] ? "groups" : "marks",
+      on1[k] ? "groups>marks" : "marks",
       shade(k),
       thin(q.v).map((v, i): [number, number] => [x(v), ry + 2 + ((i * 0.61803) % 1) * (strip - 8)]),
       (s.look.dot / 2) * (q.v.length > 700 ? 0.55 : 0.9),
@@ -341,8 +379,10 @@ export function spreads(s: Scene, g: Graph) {
             : `The tall lines are ${own!.kind === "mean" ? "averages" : "medians"}`
           : `Each tall line marks the ${own!.kind === "max" ? "highest" : "lowest"}`;
     s.said.push(said);
-    const tops = mids.map((_, k) => (centre ? (hung.all.find((q) => q.k === k) ? head(hung.all.find((q) => q.k === k)!) + 2 : top - 4) : foot - band!.yy));
-    s.line(
+    const tops = mids.map((_, k) =>
+      centre ? (hung.all.find((q) => q.k === k) ? head(hung.all.find((q) => q.k === k)!) + 2 : top - 4) : foot - band!.yy,
+    );
+    s.behind(
       "finding",
       mids
         .map((v, k) => `M${r1(v)} ${r1(foot)}V${r1(tops[k]!)}`)
@@ -360,7 +400,11 @@ export function spreads(s: Scene, g: Graph) {
       ly = yy - size * LEAD - 5,
       tip = Math.min(8, Math.abs(b - a) * 0.6);
     if (Math.abs(b - a) > 5)
-      s.line("finding", `M${r1(a)} ${r1(yy)}H${r1(b)}M${r1(b - dir * tip)} ${r1(yy - 5)}L${r1(b)} ${r1(yy)}L${r1(b - dir * tip)} ${r1(yy + 5)}`, "gx-arrow");
+      s.line(
+        "finding",
+        `M${r1(a)} ${r1(yy)}H${r1(b)}M${r1(b - dir * tip)} ${r1(yy - 5)}L${r1(b)} ${r1(yy)}L${r1(b - dir * tip)} ${r1(yy + 5)}`,
+        "gx-arrow",
+      );
     // Each number has a mark of its own set before it, so nobody has to work out whose it is.
     s.write("finding", [{ text: pair[0]!.text, size, weight: "f", dot: shade(0) }], band.ax, ly, "middle", { halo: true });
     s.write("finding", [{ text: pair[last]!.text, size, weight: "f", dot: shade(last) }], band.bx, ly, "middle", { halo: true });

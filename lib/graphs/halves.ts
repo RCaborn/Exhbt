@@ -59,7 +59,8 @@ export function bareSet(m: Settled, asked: Said[], mark?: Said): Bare {
           : (told(s)
               .map((w) =>
                 m.said.filter(
-                  (q) => q !== s && q.role === "value" && alike(q, s) && (q.of === undefined || q.of === s.of) && q.where.includes(w) && seat(q, w) >= 0,
+                  (q) =>
+                    q !== s && q.role === "value" && alike(q, s) && (q.of === undefined || q.of === s.of) && q.where.includes(w) && seat(q, w) >= 0,
                 ),
               )
               .find((l) => l.length === 1) ?? []);

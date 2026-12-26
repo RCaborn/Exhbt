@@ -1,3 +1,4 @@
+import { rowsCalled } from "@/components/graphs/called";
 import { Graph } from "@/components/graphs/draw/scene";
 import { plural } from "@/components/graphs/draw";
 import { isSided } from "@/components/graphs/draw/sided";
@@ -6,6 +7,8 @@ import { cell, cutAt, number, unit } from "@/components/graphs/draw/text";
 import { CHART_LIMITS, type Chart } from "./exhbt/charts";
 import { PLOT_LIMITS } from "./graphs/limits";
 import { stats } from "./graphs/num";
+import { formOf } from "./graphs/forms";
+import type { Form } from "./graphs/forms/types";
 import { clock } from "./graphs/recheck";
 import type { Fact, PlotData, Recipe, Stated } from "./graphs/recipe";
 import { hashOf } from "./graph-recipe";
@@ -24,6 +27,7 @@ import { hashOf } from "./graph-recipe";
  *   from A to B in the title  ->  a before and after
  *   groups along a scale      ->  a line for each, through the averages of its rows
  *   two or more groups        ->  bars
+ *   a form that is a module of its own  ->  the table it sets, or its first rows (ofItsOwn)
  *   anything else             ->  two to four big numbers
  *
  * Pure, and it always passes chartIssues. The server builds it when a project is saved (lib/graph-check.ts).
@@ -31,7 +35,8 @@ import { hashOf } from "./graph-recipe";
 export function twinOf(recipe: Recipe, rows?: PlotData): Chart {
   const data = rows ?? (recipe.data && "in" in recipe.data ? recipe.data.in : { rows: 0, cols: [] });
   const g = new Graph(recipe, data);
-  const title = titleOf(g);
+  const title = titleOf(g), own = formOf(recipe.form);
+  if (own) return ofItsOwn(own, g, title);
   const few = rowsAsTheyAre(g, title);
   if (few) return few;
   const counted = sharesOf(g, title) ?? splitOf(g, title) ?? datesOf(g, title);
@@ -131,6 +136,85 @@ function rowsAsTheyAre(g: Graph, title: string): Chart | null {
   return null;
 }
 const LARGE = /^£(?:m|k|bn)$/;
+
+/** The most words a form's plain table takes: they count towards the page's 200 (decision 0009). */
+const TWIN_WORDS = 40;
+/**
+ * A form that is a module of its own (lib/graphs/forms), as a plain chart: the table it sets behind its picture. That is
+ * bars where it holds one number for each name. Otherwise it is a table that has to bear the title out by itself, since
+ * it stands where the graph can't be drawn: the rows the title names come first, then the columns with its numbers, and
+ * then as much of the rest, in the table's own order, as the words allow. The last line says how many more rows there are.
+ */
+function ofItsOwn(f: Form, g: Graph, title: string): Chart {
+  const sheet = f.table(g), rows = sheet.rows.filter((q) => q[0]?.trim()), heads = headsOf(f, sheet.heads).map((h, i) => cap(h || (i ? "" : (g.r.names.row ?? "Row"))));
+  const cut = (t: string, most: number) => (t.length <= most || (most < L.labelChars && /\d/.test(t)) ? t : `${t.slice(0, most - 1).replace(/\s+\S*$/, "")}\u2026`), short = (t: string) => cut(t, L.labelChars), names = rows.map((q) => short(cap(q[0]!.trim())));
+  const lit = rows.flatMap((q, i) => (g.r.strongs?.includes(q[0]!) ? [i] : []));
+  const nums = rows.map((q) => read(q[1] ?? "")), one = nums[0];
+  if (!sheet.more && heads.length === 2 && one && rows.length >= L.bar.rows.min && rows.length <= L.bar.rows.max && new Set(names).size === names.length && heads.every((h) => h && h.length <= L.labelChars) && nums.every((v) => v && !v.large && v.unit === one.unit))
+    return { kind: "bar", title, xTitle: heads[0]!, yTitle: heads[1]!, ...(one.unit ? { unit: one.unit } : {}), ...(lit.length === 1 ? { highlight: lit[0] } : {}), rows: names.map((label, i) => ({ label, value: nums[i]!.value })) };
+  const worth = worthOf(f, g, title, rows, heads), more = rows.length > L.table.rows.max || !!sheet.more;
+  const best = (n: number, by: number[]) => by.map((v, i) => [v, i] as const).sort((p, q) => q[0] - p[0] || p[1] - q[1]).slice(0, n).map(([, i]) => i);
+  const on = more ? best(L.table.rows.max - 1, worth.rows).sort((p, q) => p - q) : rows.map((_, i) => i), shown = on.map((i) => rows[i]!), at = lit.length === 1 ? on.indexOf(lit[0]!) : -1, rest = rows.length - shown.length + (sheet.more ?? 0);
+  const words = (t: string[]) => t.reduce((n, q) => n + (q.match(/\S+/g)?.length ?? 0), 0), cols: number[] = [], cellIn = (q: string[], k: number) => cut((q[k] ?? "").trim(), CELL);
+  let taken = words([heads[0]!, ...on.map((i) => names[i]!)]);
+  for (const k of best(heads.length, worth.cols)) {
+    if (!k || cols.length >= L.table.columns.max - 1) continue;
+    const cells = [heads[k]!, ...shown.map((q) => cellIn(q, k))], w = words(cells);
+    // A number is never cut short, so a column of long ones is left out.
+    if (!heads[k] || heads[k]!.length > L.labelChars || shown.some((q) => (q[k] ?? "").trim().length > L.labelChars && /\d/.test(q[k]!)) || !cells.slice(1).some(Boolean) || (cols.length && taken + w > TWIN_WORDS)) continue;
+    cols.push(k);
+    taken += w;
+  }
+  cols.sort((p, q) => p - q);
+  if (!cols.length || !shown.length) return { kind: "numbers", title, tiles: [{ value: g.n, label: "Rows measured" }, { value: g.data.cols.length, label: "Columns measured" }] };
+  return {
+    kind: "table",
+    title,
+    ...(at >= 0 ? { highlight: at } : {}),
+    columns: [short(heads[0]!), ...cols.map((k) => heads[k]!)],
+    rows: [...shown.map((q, i) => [names[on[i]!]!, ...cols.map((k) => cellIn(q, k))]), ...(rest ? [[`And ${number(rest)} more ${rest === 1 ? "row" : "rows"}`, ...cols.map(() => "")]] : [])],
+  };
+}
+/** The most letters of words in a cell that isn't the row's name. */
+const CELL = 28;
+/** The headings of a form's table in the room a plain chart has: a long one as far as its first comma, and two alike told apart by the column each follows. */
+function headsOf(f: Form, heads: string[]): string[] {
+  const own = heads.map((h) => h.trim()).map((h) => (h.length > L.labelChars && h.includes(", ") ? h.slice(0, h.indexOf(", ")) : h)).map((h) => (f.id === "stay" && h === "Left" ? "Still there" : h));
+  return own.map((h, i) => (i > 1 && h && own.filter((q) => q === h).length > 1 && own[i - 1] ? `${own[i - 1]}, ${low(h)}` : h)).map((h, i) => (i === 1 && own.filter((q) => q === h).length > 1 ? `${own[0]}, ${low(h)}` : h));
+}
+/** Words a title and a table can share, by their first letters: "slid" and "power", "sites" and "site". */
+const STOP = new Set("with from that this than then more most less least were have between after before under over into only what each when their every them some much many".split(" "));
+const stems = (t: string) => new Set((t.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []).filter((w) => !STOP.has(w)).map((w) => w.slice(0, 5)));
+/** How much each row and each column of a form's table has to do with the title. */
+function worthOf(f: Form, g: Graph, title: string, rows: string[][], heads: string[]): { rows: number[]; cols: number[] } {
+  const T = stems(title), share = (t: string) => { const w = [...stems(t)]; return w.length ? w.filter((q) => T.has(q)).length / w.length : 0; };
+  const strongs = (g.r.strongs ?? []).map((t) => t.toLowerCase()), facts = f.facts(g), used = new Set(g.r.facts.filter((q) => g.r.title.includes(`{${q.id}}`)).map((q) => q.key));
+  // "13.7" and "46%" print 13.683 and 45.5, each to its own places.
+  const prints = (t: string, v: number) => [...t.matchAll(/\d[\d,]*(?:\.(\d+))?/g)].some((m) => Math.abs(Number(m[0].replace(/,/g, "")) - Math.abs(v)) <= 0.501 * 10 ** -(m[1]?.length ?? 0));
+  const told = facts.filter((v) => used.has(v.key)), at = g.r.set?.at, times = new Map<string, number>();
+  for (const q of rows) times.set(q[0]!, (times.get(q[0]!) ?? 0) + 1);
+  // A small whole number turns up anywhere, so it speaks only for the row it is of.
+  const of = (v: { key: string }, name: string) => v.key.toLowerCase().split(/[:|/]/).slice(1).some((t) => t.length > 1 && name.toLowerCase().startsWith(t)), own = (v: { key: string; value: number }, name: string) => of(v, name) || (!rows.some((q) => of(v, q[0]!)) && !(v.value < 13 && Number.isInteger(v.value)));
+  const last = new Map(rows.map((q, i) => [q[0]!, i])), byStep = Math.max(...times.values()) > 2;
+  const W = rows.map((q, i) => {
+    const name = q[0]!.toLowerCase(), dark = strongs.some((s) => name === s || q.slice(1).some((t) => t.toLowerCase() === s)) ? 4 : strongs.some((s) => name.includes(s)) ? 5 : 0;
+    const sums = /^(?:average|mean|middle|median|all|total|together)\b|\b(?:together|in all)$/i.test(q[0]!) ? 0.5 : 0;
+    const n = dark + (dark ? 3 : 1) * sums + 3 * told.filter((v) => own(v, q[0]!) && q.some((t) => prints(t, v.value))).length + (facts.slice(0, 3).some((v) => of(v, q[0]!)) ? 1.5 : 0) + 2 * share(q[0]!) + ([...stems(q[0]!)].slice(0, 1).some((t) => T.has(t)) ? 0.6 : 0) + Math.max(0, ...q.slice(1).filter((t) => !/\d/.test(t)).map(share));
+    // A thing followed step by step has a row for each: the one step the graph is read at speaks for it, or else its last.
+    if (!byStep || times.get(q[0]!)! < 3) return n;
+    const step = typeof at === "number" && rows.some((p) => p[0] === q[0] && p[1] === String(at)) ? q[1] === String(at) : last.get(q[0]!) === i;
+    return step ? n + 6 : n / 10;
+  });
+  const top = [...W.keys()].sort((p, q) => W[q]! - W[p]! || p - q).slice(0, 5), about = facts.filter((v) => top.some((i) => W[i]! > 0 && v.key.toLowerCase().includes(rows[i]![0]!.toLowerCase())) || strongs.some((s) => v.key.toLowerCase().includes(s))).slice(0, 6);
+  const lead = about.length ? about : facts.slice(0, 4);
+  const cols = heads.map((h, k) => {
+    if (!k) return 0;
+    const says = (v: { key: string; value: number }) => top.some((i) => own(v, rows[i]![0]!) && prints(rows[i]![k] ?? "", v.value)), n = lead.findIndex(says);
+    return 3 * told.filter(says).length + (n >= 0 ? 2.5 - n * 0.2 : 0) + 2 * share(h) + (rows.some((q) => strongs.includes((q[k] ?? "").toLowerCase())) ? 2.6 : 0) + (byStep && k === 1 ? 4 : 0);
+  });
+  return { rows: W, cols };
+}
+
 type Col = PlotData["cols"][number];
 /** Whether the steps already print the column's unit: "1.2 m". */
 const unitPrinted = (c: Col) => !c.levels;
@@ -252,7 +336,7 @@ function tells(g: Graph): boolean {
   const t = g.r.title.toLowerCase(), by = g.col(g.r.by);
   // "Four of six taps were over the limit" is a figure too.
   if (/\d/.test(t) || /\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|half|twice|double[ds]?|hundred|thousand|million)\b/.test(t)) return true;
-  if (!g.r.small) return false;
+  if (!g.r.small && !formOf(g.r.form)) return false;
   const names = [...(by?.levels ?? []).flatMap((l) => [l, g.called(l, by!.name)]), ...Array.from({ length: g.n }, (_, i) => g.label(i))];
   return names.some((n) => n.trim().length > 1 && t.includes(n.trim().toLowerCase()));
 }
@@ -304,6 +388,7 @@ const KIND: Partial<Record<Fact["kind"], string>> = {
   share: "Share",
   median: "Median",
   mean: "Average",
+  sum: "Total",
   min: "Smallest",
   max: "Largest",
   diff: "Difference in",
@@ -343,6 +428,8 @@ function sliceOf(g: Graph, cs: Condition[]): string {
 type Num = {
   /** The fact, and the stated number that says the same. */
   ids: string[];
+  /** The fact on its own: the graph may have a name for its rows. */
+  fact?: string;
   value: number;
   unit?: string;
   of?: number;
@@ -353,7 +440,7 @@ type Num = {
   what: string;
   /** The same with no kind in front: "Strength". */
   plain: string;
-  /** Which rows: "Glass 40%". */
+  /** Which rows: "Glass 40%", or what the graph calls them: "Team nursing, Apr to Sep". */
   where: string;
   conds: Condition[];
   /** What runs across, where the group's label leaves it out: "600 to 900 m" of a distance. */
@@ -400,11 +487,12 @@ function numbersOf(g: Graph): Num[] {
     out.push({
       ...base,
       ...(f.of !== undefined && f.kind !== "share" ? { of: f.of } : {}),
+      fact: f.id,
       kind: f.kind,
       col: f.cols[0],
       what: whatOf(g, f, plain),
       plain,
-      where: sliceOf(g, conds),
+      where: rowsCalled(g, f.id, conds, sliceOf(g, conds), L.labelChars),
       conds,
     });
   }
@@ -425,7 +513,7 @@ function whatOf(g: Graph, f: Fact, plain: string): string {
 function groupsOf(g: Graph, all: Num[]): Num[] {
   const sets = new Map<string, Num[]>();
   for (const q of all) {
-    if (!["mean", "median", "p95", "share", "count", "value"].includes(q.kind) || !q.conds.length) continue;
+    if (!["mean", "median", "sum", "p95", "share", "count", "value"].includes(q.kind) || !q.conds.length) continue;
     // Counts out of different totals can't stand side by side.
     const key = [q.kind, q.col, q.unit ?? "", q.of ?? ""].join(" | ");
     (sets.get(key) ?? sets.set(key, []).get(key)!).push(q);
@@ -442,7 +530,7 @@ function groupsOf(g: Graph, all: Num[]): Num[] {
     // Slices of one column that are too long to name in full leave its name to the axis: "600 to 900 m".
     const one = new Set(own.flatMap(({ conds }) => conds.map((c) => c.col || g.r.x))), name = one.size === 1 ? short(g, [...one][0]) : "", bare = !!name && own.some(({ conds }) => sliceOf(g, conds).length > L.labelChars);
     const groups = own.flatMap(({ q, conds }): Num[] => {
-      const all1 = sliceOf(g, conds), where = cap(bare && all1.startsWith(`${name} `) ? all1.slice(name.length + 1) : all1);
+      const all1 = sliceOf(g, conds), where = cap(rowsCalled(g, q.fact ?? "", conds, bare && all1.startsWith(`${name} `) ? all1.slice(name.length + 1) : all1, L.labelChars));
       if (bare) q = { ...q, over: fits([cap(name)]) };
       return where && where.length <= L.labelChars ? [{ ...q, where, conds }] : [];
     });

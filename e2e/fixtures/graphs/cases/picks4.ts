@@ -56,7 +56,13 @@ export const RIGHT4: [string, Q4, string][] = [
   ],
   [
     "a2",
-    { form: "marks", y: ["Tickets sold"], by: "Night", mark: "Tickets sold, Saturday", title: "Only Friday and Saturday sold enough tickets to break even" },
+    {
+      form: "marks",
+      y: ["Tickets sold"],
+      by: "Night",
+      mark: "Tickets sold, Saturday",
+      title: "Only Friday and Saturday sold enough tickets to break even",
+    },
     "Only Friday and Saturday sold enough tickets to break even",
   ],
   [
@@ -275,7 +281,13 @@ export const WRONG4: [string, Q4][] = [
   ],
   [
     "a5",
-    { form: "cloud", x: "Sheets of paper", y: ["Load held (g)"], mark: "Load held for each", title: "Each extra sheet of paper held [largest Load held] more" },
+    {
+      form: "cloud",
+      x: "Sheets of paper",
+      y: ["Load held (g)"],
+      mark: "Load held for each",
+      title: "Each extra sheet of paper held [largest Load held] more",
+    },
   ],
   [
     "a6",
@@ -412,7 +424,16 @@ export const MORE_RIGHT4: [string, Q4][] = [
   ["b1", { view: "V1", title: "Cal swam the steadiest race, [Value, Cal, Lap 1] then [Value, Cal, Lap 6]" }],
   ["b3", { view: "V1", title: "7D's attendance went up [difference: Value, 7D, Summer] over the year" }],
   ["c2", { view: "V1", title: "Fewer final years than first years like recorded lectures" }],
-  ["d1", { form: "marks", y: ["Minutes"], by: "Rider", mark: "median Minutes, Day pass", title: "Day pass riders stay out about twice as long as members" }],
+  [
+    "d1",
+    {
+      form: "marks",
+      y: ["Minutes"],
+      by: "Rider",
+      mark: "median Minutes, Day pass",
+      title: "Day pass riders stay out about twice as long as members",
+    },
+  ],
   [
     "d2",
     {
@@ -423,7 +444,13 @@ export const MORE_RIGHT4: [string, Q4][] = [
       title: "Once the vent was open it never passed [largest Temperature, from 15 Jul]",
     },
   ],
-  ["d4", { view: "V1", title: "More players finished with a hint, [rows: Outcome finished yes, Hint shown] against [rows: Outcome finished yes, No hint]" }],
+  [
+    "d4",
+    {
+      view: "V1",
+      title: "More players finished with a hint, [rows: Outcome finished yes, Hint shown] against [rows: Outcome finished yes, No hint]",
+    },
+  ],
   ["e3", { form: "few", table: "", y: ["<5.9>", "<3.2>"], mark: "<3.2>", title: "The enzyme slowed to <3.2> once copper went in" }],
 ];
 export const MORE_WRONG4: [string, Q4][] = [

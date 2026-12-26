@@ -1,9 +1,11 @@
 import type { Fact } from "@/lib/graphs/recipe";
+import { CAUTION } from "./doubt";
 import { r1 } from "./marks";
-import { EACH, type Box } from "./place";
-import { LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
+import { KNOWN, type Box } from "./place";
+import { EDGE, LEAD, type Graph, type Layer, type Line, type Note, type Scene, type Shade } from "./scene";
 import { match } from "./slice";
 import { book, wrap, type Weight } from "./text";
+export { EDGE };
 
 /** What the small tables' drawings share: sizes, upright lines that break for words, a name at the head of a line, and words under the graph. */
 export type Pt = [number, number];
@@ -12,14 +14,12 @@ export const short = (t: string) =>
     .replace(/,(?!\d).*$/, "")
     .replace(/\s*\([^)]*\)\s*$/, "")
     .trim();
-export const cap = (t: string) => (/^[a-z][A-Z]/.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1));
+export const cap = (t: string) => (/^(?:[a-z][A-Z]|[mnop]-[a-z]{5}|p\s?[=<>\u2264\u2265])/.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1));
 /** A mark's radius, the size of a number picked out, and the clear space between a mark and its number. */
 export const R = (s: Scene) => (s.look.dot / 2) * (s.phone ? 4.4 : 5);
 /** The size of the number the title is about. Where the title doesn't speak of the marked point, its number is no larger than the rest. */
 export const BIG = (s: Scene) => (s.mute ? s.tag + 1 : s.phone ? 21 : 25);
 export const GAP = 8;
-/** Nothing is written closer than this to the right edge. */
-export const EDGE = 4;
 export const path = (p: readonly Pt[]) => p.map(([a, b], i) => `${i ? "L" : "M"}${r1(a)} ${r1(b)}`).join("");
 /** Keeps words off a line. */
 export const held = (s: Scene, a: Pt, b: Pt, guide = false) => s.room.line(a, b, 2, guide);
@@ -72,8 +72,18 @@ export function topRow(g: Graph, f: Fact | undefined, V: (number | null)[]): num
 }
 
 /** An upright line, broken wherever words lie across it, so it is drawn after they are written. */
-export function upright(s: Scene, layer: Layer, px: number, from: number, to: number, cls: string): void {
-  const words = s.room.held.filter((b) => b.kind === "label" && px > b.x - 3 && px < b.x + b.w + 3 && b.y < to && b.y + b.h > from).sort((a, b) => a.y - b.y);
+export function upright(
+  s: Scene,
+  layer: Layer,
+  px: number,
+  from: number,
+  to: number,
+  cls: string,
+  /** Behind every mark, so that a dot on the line stays whole. */ back = false,
+): void {
+  const words = s.room.held
+    .filter((b) => b.kind === "label" && px > b.x - 3 && px < b.x + b.w + 3 && b.y < to && b.y + b.h > from)
+    .sort((a, b) => a.y - b.y);
   let d = "",
     y = from;
   for (const b of words) {
@@ -81,11 +91,14 @@ export function upright(s: Scene, layer: Layer, px: number, from: number, to: nu
     y = Math.max(y, b.y + b.h + 1);
   }
   if (y < to - (words.length ? 13 : 4)) d += `M${r1(px)} ${r1(y)}V${r1(to)}`;
-  if (d) s.line(layer, d, cls);
+  if (back) s.behind(layer, d, cls);
+  else if (d) s.line(layer, d, cls);
 }
 /** A level line behind a row, broken wherever words or a dot lie on it, with no crumbs left between a dot and its number. */
 export function level(s: Scene, layer: Layer, y: number, from: number, to: number, cls: string): void {
-  const on = s.room.held.filter((b) => b.kind !== "line" && y > b.y + 2 && y < b.y + b.h - 2 && b.x < to && b.x + b.w > from).sort((a, b) => a.x - b.x),
+  const on = s.room.held
+      .filter((b) => b.kind !== "line" && y > b.y + 2 && y < b.y + b.h - 2 && b.x < to && b.x + b.w > from)
+      .sort((a, b) => a.x - b.x),
     CRUMB = 13;
   let d = "",
     x = from;
@@ -97,11 +110,11 @@ export function level(s: Scene, layer: Layer, y: number, from: number, to: numbe
   if (to > x + (x > from ? CRUMB : 4)) d += `M${r1(x)} ${r1(y)}H${r1(to)}`;
   if (d) s.line(layer, d, cls);
 }
-/** A name in at most `n` rows of words. What doesn't fit ends in "…", and the whole name is one press away. */
+/** A name in `n` rows of words, or in one more where that saves its end. What still doesn't fit ends in "…", and the whole name is one press away. */
 export function fitRows(s: Scene, text: string, max: number, weight: Weight, n = 2): string[] {
   const l = wrap(text, max, s.tag, weight, s.m),
     wide = (t: string) => s.m(t, s.tag, weight) > max;
-  if (l.length <= n && !l.some(wide)) return l;
+  if (l.length <= (n > 1 ? n + 1 : 1) && !l.some(wide)) return l;
   const out: string[] = [""];
   let cut = false;
   for (const w of text.trim().split(/\s+/)) {
@@ -136,9 +149,9 @@ export function keyed(s: Scene, key: [Shade, string][], tail: string | undefined
       line += h + 4;
     }
     const l = fitRows(s, t, max, "b");
-    s.marks("groups", shade as "soft" | "strong", [[x + rad + 1, line + h / 2]], rad);
+    s.marks("groups>finding", shade as "soft" | "strong", [[x + rad + 1, line + h / 2]], rad, { sole: true });
     s.write(
-      "groups",
+      "groups>finding",
       l.map((text) => ({ text, weight: "b" as const })),
       x + 2 * rad + 8,
       line,
@@ -152,7 +165,7 @@ export function keyed(s: Scene, key: [Shade, string][], tail: string | undefined
       x = 0;
       line += h + 2;
     }
-    s.write("groups", [{ text: tail, tone: "muted" }], x, line);
+    s.write("groups>finding", [{ text: tail, tone: "muted" }], x, line);
   }
   return line + h;
 }
@@ -186,6 +199,7 @@ export type Tag = {
   /** The middle height of the line before its end: two that end together are named in the order they stood in. */ was?: number;
   sh: Shade;
   k: number;
+  /** What the title makes of its number, small, under its name: "21% less". */ sum?: string;
   /** Words about the line's last point, under its name. */ note?: string[];
   /** Told where a limit's level line has to stop, so that it can bend to its name beside the others' lines and cross none of them. */ stop?: (
     x: number,
@@ -194,14 +208,34 @@ export type Tag = {
 export function endNames(
   s: Scene,
   list: Tag[],
-  o: { top: number; foot: number; right: number; rad: number; big: number; bold: (k: number) => boolean },
+  o: {
+    top: number;
+    foot: number;
+    right: number;
+    rad: number;
+    big: number;
+    bold: (k: number) => boolean;
+    /** The step the names come in with, where their lines come after the marks. */ step?: Layer;
+  },
   reach: (y: number) => void,
 ): () => void {
   // The values give way before a name does.
-  const tall = (q: Tag) => (q.name.length + (q.v ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0);
-  if (list.some((q) => q.v) && list.reduce((a, q) => a + tall(q), 0) > o.foot + 10 - o.top) list = list.map((q) => ({ ...q, v: undefined }));
+  const /* A name set in bold heads its own note. Any other words over a note would read as its first ones. */ own = (q: Tag) =>
+      q.note && (q.sum || !o.bold(q.k)) ? s.air : 0,
+    tall = (q: Tag) => (q.name.length + (q.v ? 1 : 0) + (q.sum ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + own(q) + (q.n ? o.big * 1.1 : 0),
+    /* What a name keeps clear under it. "4.6% more" and a note are no part of the next line's name. */ clear = (q: Tag) =>
+      q.sum || q.note
+        ? s.air
+        : /* A number over a name, and under it another line's number: air says which is whose. */ list.length > 2 &&
+            list.some((t) => t.n || t.v || t.k === -2)
+          ? s.air * 0.6
+          : 0,
+    full = () =>
+      list.reduce((a, q) => a + tall(q) + /* That air gives way before a number does. */ (q.sum || q.note ? s.air : 0), 0) > o.foot + 10 - o.top;
+  if (list.some((q) => q.sum) && full()) list = list.map((q) => ({ ...q, sum: undefined }));
+  if (list.some((q) => q.v) && full()) list = list.map((q) => ({ ...q, v: undefined }));
   let tags = list
-    .map((q) => ({ ...q, h: (q.name.length + (q.v ? 1 : 0) + (q.note?.length ?? 0)) * s.tag * LEAD + (q.n ? o.big * 1.1 : 0) }))
+    .map((q) => ({ ...q, h: tall(q) }))
     .sort(
       (a, b) =>
         Math.round(a.from[1]) - Math.round(b.from[1]) ||
@@ -228,12 +262,14 @@ export function endNames(
     gone++;
   }
   if (gone) s.said.push(`Press a line to see its name`);
+  const need = tags.slice(0, -1).reduce((a, q) => a + clear(q), 0),
+    give = need ? Math.max(0, Math.min(1, (room - tags.reduce((a, q) => a + q.h, 0)) / need)) : 1;
   for (let go = 0; go < 80; go++) {
     let moved = false;
     for (let j = 1; j < tags.length; j++) {
       const a = tags[j - 1]!,
         b = tags[j]!,
-        over = a.y + a.h / 2 + 1 - (b.y - b.h / 2);
+        over = a.y + a.h / 2 + Math.max(1, clear(a) * give) - (b.y - b.h / 2);
       if (over > 0.2) {
         a.y -= over / 2;
         b.y += over / 2;
@@ -243,14 +279,16 @@ export function endNames(
     if (!moved) break;
   }
   let from = o.top;
-  for (const q of tags) {
+  for (const [j, q] of tags.entries()) {
     q.y = Math.max(q.y, from + q.h / 2);
-    from = q.y + q.h / 2;
+    from = q.y + q.h / 2 + (j < tags.length - 1 ? clear(q) * give : 0);
   }
   let to = Math.max(last, from > last && tags.reduce((a, q) => a + q.h, 0) > room ? from : 0);
-  for (const q of [...tags].reverse()) {
+  for (let j = tags.length - 1; j >= 0; j--) {
+    const q = tags[j]!,
+      p = tags[j - 1];
     q.y = Math.min(q.y, to - q.h / 2);
-    to = q.y - q.h / 2;
+    to = q.y - q.h / 2 - (p ? clear(p) * give : 0);
   }
   reach(Math.max(...tags.map((q) => q.y + q.h / 2)));
   const far = (q: (typeof tags)[number]) => Math.abs(q.y - q.from[1]) > 7 || q.from[0] < o.right - 40;
@@ -266,17 +304,22 @@ export function endNames(
         end = o.right + (limit ? 1 : 5);
       if (far(q))
         s.line(
-          "groups",
+          limit ? "groups>guides" : (o.step ?? "groups>marks"),
           `M${r1(limit ? (q.stop ? bend : o.right) : q.from[0] + o.rad + 3)} ${r1(q.from[1])}L${r1(limit ? o.right + 6 : end)} ${r1(q.y)}`,
           limit ? "gx-guide" : "gx-lead gx-faded",
         );
       if (q.n) s.write("finding", [{ text: q.n, size: o.big, weight: "f" }], o.right + 9, q.y - q.h / 2 - 2, "start", { halo: true });
       if (q.v)
-        s.write("groups", [{ text: q.v, weight: "b" as const, ...(q.sh === "quiet" ? { tone: "muted" as const } : {}) }], o.right + 9, q.y - q.h / 2, "start", {
-          halo: true,
-        });
+        s.write(
+          o.step ?? "groups>marks",
+          [{ text: q.v, weight: "b" as const, ...(q.sh === "quiet" ? { tone: "muted" as const } : {}) }],
+          o.right + 9,
+          q.y - q.h / 2,
+          "start",
+          { halo: true },
+        );
       s.write(
-        limit ? "guides" : "groups",
+        limit ? "guides" : (o.step ?? "groups>marks"),
         q.name.map((text) => ({
           text,
           weight: limit || !o.bold(q.k) ? ("r" as const) : ("b" as const),
@@ -287,12 +330,17 @@ export function endNames(
         "start",
         { halo: true },
       );
+      const under1 = q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0) + (q.v ? s.tag * LEAD : 0) + q.name.length * s.tag * LEAD;
+      if (q.sum) {
+        s.write("finding", [{ text: q.sum, tone: "muted" }], o.right + 9, under1, "start", { halo: true });
+        s.sums.push(q.sum);
+      }
       if (q.note)
         s.write(
           "finding",
           q.note.map((text) => ({ text })),
           o.right + 9,
-          q.y - q.h / 2 + (q.n ? o.big * 1.1 : 0) + q.name.length * s.tag * LEAD,
+          under1 + (q.sum ? s.tag * LEAD : 0) + own(q),
           "start",
           { halo: true },
         );
@@ -302,6 +350,10 @@ export function endNames(
 /** Words under the graph, inside the picture, so each width carries its own. */
 export function under(s: Scene, text: string): void {
   if (!s.words || !text) return;
+  /* A tile's own heading has said it, and there is no height under the drawing. */ if (s.tall) {
+    s.asides.push(text);
+    return;
+  }
   const lines = wrap(text, s.w - EDGE, s.tag, "r", s.m);
   s.write(
     "finding",
@@ -342,12 +394,12 @@ export function flank(
     const lines: Line[] = l.map((t) => ({ text: t, ...(quiet ? { tone: "muted" as const } : {}) })),
       z = s.size(lines),
       b = { x: side > 0 ? num.x + num.w + gap : num.x - gap - z.w, y: foot - s.tag * 0.97 - (l.length - 1) * s.tag * LEAD, w: z.w, h: z.h };
-    // Among few marks the clear place is known to the pixel. Among many it is judged by how full each small square is.
+    // While every mark's place is known, the clear place is known to the pixel. Among a great many it is judged by how full each small square is.
     if (
       b.y < 0 ||
       !s.room.free(b, 4, 2, own) ||
-      (s.room.marks > EACH && s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 })) ||
-      s.room.over({ x: b.x, y: b.y - 1, w: b.w, h: b.h + 3 })
+      (s.room.marks >= KNOWN && s.room.under({ x: b.x, y: b.y + 2, w: b.w, h: b.h - 6 })) ||
+      s.room.over({ x: b.x, y: b.y - 1, w: b.w, h: b.h + 3 }, KNOWN - 1)
     )
       continue;
     return s.write(quiet ? "guides" : "finding", lines, side > 0 ? b.x : num.x - gap, b.y, side > 0 ? "start" : "end", { halo: true });
@@ -402,7 +454,14 @@ export function saidTwice(g: Graph): boolean {
     cells = [r.x, ...r.y].flatMap((c) => (c ? Array.from({ length: g.n }, (_, i) => g.print(c, i)) : []));
   const page = new Set(
       split(
-        [g.words(r.title), ...[r.x, ...r.y, r.by].map((c) => g.name(c)), r.names.scale ?? "", g.limit(), ...(g.col(r.by)?.levels ?? []), ...cells].join(" "),
+        [
+          g.words(r.title),
+          ...[r.x, ...r.y, r.by].map((c) => g.name(c)),
+          r.names.scale ?? "",
+          g.limit(),
+          ...(g.col(r.by)?.levels ?? []),
+          ...cells,
+        ].join(" "),
       ).map(root),
     ),
     unit1 = new Set(r.y.map((c) => g.col(c)?.unit?.toLowerCase()));
@@ -412,10 +471,10 @@ export function saidTwice(g: Graph): boolean {
 export function noteWords(g: Graph): string {
   return saidTwice(g) ? "" : noteWhole(g);
 }
-/** The same for the press, where a note that says nothing new still stands. */
-export function noteWhole(g: Graph): string {
+/** The same for the press, where a note that says nothing new still stands. The caution about chance never goes there with it. */
+export function noteWhole(g: Graph, pressed = false): string {
   const n = g.note();
-  return n ? sentence(n) : "";
+  return n ? sentence(pressed ? { ...n, chance: undefined } : n) : "";
 }
 /** "10.2 cm, the only one over the limit", "38 at the highest count", "4.1 s. Oak was wet". */
 const sentence = (n: Note): string =>
@@ -446,8 +505,9 @@ const soft = (note: string) => {
   const first = note.split(/[\s,]/)[0]!;
   return LEADS.test(first) || /^[A-Z][a-z]+(?:est|ed|ing)$/.test(first);
 };
-/** A note that couldn't stand by its point says whose it is: "Reading room: rose from 1.4% to 3.2%". One that names it already stays as it is. */
+/** A note that couldn't stand by its point says whose it is: "Reading room: rose from 1.4% to 3.2%". One that names it already stays as it is, and the caution about chance is of the title's gap and no one row's. */
 export function fronted(name: string, note: string): string {
+  if (note === CAUTION) return note;
   const key = name
       .toLowerCase()
       .split(/[^a-z0-9%.]+/)
@@ -463,11 +523,6 @@ export function fronted(name: string, note: string): string {
   return `${name}${/[:.]\s/.test(note) ? "." : ":"} ${/[:.]\s/.test(note) || !soft(note) ? note : note.charAt(0).toLowerCase() + note.slice(1)}`;
 }
 
-/** What a blank cell is missing: a reading where something was measured, a figure where it was counted or worked out. The unit is the column's own, or the one its name ends with ("Nitrate, mg/l as N"). */
-const MEASURED =
-  /^(?:°[CF]?|[µumcdkMG]?(?:m|g|l|s|A|V|W|N|J|Pa|Hz|T|F|H|Wh|eV)|min|h|hrs?|hours?|secs?|seconds?|minutes?|mins|mmHg|dB|ohms?|Ω|lux|pH|ppm|ppb|knots?|mph|rpm|bpm|kcal|N\/mm²|mol)(?=$|[\s\/²³·⁻])/;
-export const missing = (u?: string, name = "") =>
-  MEASURED.test((u ?? "").trim()) || MEASURED.test((/(?:,\s*|\()([^,()]+)\)?$/.exec(name)?.[1] ?? "").trim()) ? "reading" : "figure";
 const FULL: Record<string, string> = book({
   jan: "January",
   feb: "February",

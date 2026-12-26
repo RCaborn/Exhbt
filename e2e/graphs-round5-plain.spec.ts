@@ -15,20 +15,19 @@ import { plain, recounted } from "../lib/graphs/plain";
 import { type Copied } from "../lib/graphs/plan";
 import { PLOT_LIMITS, PlotDataSchema, RecipeSchema } from "../lib/graphs/recipe";
 import { readAll } from "../lib/graphs/read-all";
-import { FIXTURES, dirs, filesOf, is, nameOf } from "./graphs";
+import { dirs, filesOf, is, nameOf } from "./graphs";
 import { Slots } from "../lib/graphs/slots";
 import { file } from "./fixtures/graphs/cases/book";
 import { MESSY, type Ans, type Case } from "./fixtures/graphs/cases/messy";
 import { MESSY2 } from "./fixtures/graphs/cases/messy2";
+import { KEPT, SETS } from "./fixtures/graphs/cases/where";
 import { TITLES } from "./fixtures/graphs/cases/titles48";
 import { TITLES72 } from "./fixtures/graphs/cases/titles72";
 
 /** The copied rows as a graph: what is drawn is those rows and nothing else, and its words are true of it. */
 test("the graph of the copied rows: every number and word on it comes from somewhere", async () => {
   test.setTimeout(240_000);
-  const here = FIXTURES,
-    SETS = ["samples", "more"].map((d) => join(here, d));
-  const HAIKU: Record<string, Ans> = JSON.parse(readFileSync(join(here, "haiku48.json"), "utf8")),
+  const HAIKU: Record<string, Ans> = JSON.parse(readFileSync(join(KEPT, "haiku48.json"), "utf8")),
     count = (s: string) => s.split(/\s+/).filter(Boolean).length,
     squash = (s: string) => s.replace(/\s+/g, " ").trim();
   type One = { id: string; a: Ans; paper: Paper; read: Read; c?: Case; k?: number };
@@ -137,7 +136,11 @@ test("the graph of the copied rows: every number and word on it comes from somew
         r.misses.join(" / "),
       );
     else
-      is(`${o.id}: a true title is kept word for word`, title === cap(squash(p.title).replace(/\.$/, "")), `${title} <> ${p.title}  ${r.misses.join(" / ")}`);
+      is(
+        `${o.id}: a true title is kept word for word`,
+        title === cap(squash(p.title).replace(/\.$/, "")),
+        `${title} <> ${p.title}  ${r.misses.join(" / ")}`,
+      );
     if (p.note?.text && SAME.has(o.id)) is(`${o.id}: a note that only says the two numbers beside it again is left off`, !say(r.note), say(r.note));
     else if (p.note?.text)
       is(
@@ -275,7 +278,11 @@ test("the graph of the copied rows: every number and word on it comes from somew
             g = r.plan ? plain(r.plan, o.paper) : null;
           is(`${o.id}: "${t}" is asked about once`, !!msg && count(msg) <= PLOT_LIMITS.againWords && !!r.ask, msg ?? "");
           if (g && g.recipe.origin === "code")
-            is(`${o.id}: and code's own title takes its place`, fill(g.recipe.title, g.recipe) === ownTitle(r.plan!, o.paper), fill(g.recipe.title, g.recipe));
+            is(
+              `${o.id}: and code's own title takes its place`,
+              fill(g.recipe.title, g.recipe) === ownTitle(r.plan!, o.paper),
+              fill(g.recipe.title, g.recipe),
+            );
           else if (g) {
             const left = faultOf({ ...o, read: r }, fill(g.recipe.title, g.recipe));
             is(`${o.id}: or it stands without its wrong number`, !left || /^nothing bears out/.test(left.why), fill(g.recipe.title, g.recipe));
@@ -293,6 +300,7 @@ test("the graph of the copied rows: every number and word on it comes from somew
     const own = ownTitle(o.read.plan, o.paper);
     is(`${o.id}: code's own title passes its own checks`, count(own) <= PLOT_LIMITS.titleWords && !/[?{}]/.test(own) && own.length > 3, own);
   }
+
   is(
     "the titles let through are the ones we know of",
     passed.every((t) => MISSED.has(t)),
@@ -406,7 +414,11 @@ test("the graph of the copied rows: every number and word on it comes from somew
     const e = edit(loaf.g, loaf.g.recipe.y[0]!, "Rye", 60);
     is("and it changes with the rows", words(e) === "White loaves rose 32 mm higher than rye", words(e));
     const w = edit(loaf.g, loaf.g.recipe.y[0]!, "White", 95);
-    is("a drawn number typed in the line on the test changes too", w.recipe.tested === "150 mm of dough in each tin, 95 mm at most", w.recipe.tested ?? "");
+    is(
+      "a drawn number typed in the line on the test changes too",
+      w.recipe.tested === "150 mm of dough in each tin, 95 mm at most",
+      w.recipe.tested ?? "",
+    );
   }
   const share = G("27");
   is("a share is worked out again", /\d/.test(words(share)));
@@ -455,13 +467,19 @@ test("the graph of the copied rows: every number and word on it comes from somew
     JSON.stringify(near1.g?.recipe.guide),
   );
   is("and is held against the title", fill(near1.g!.recipe.title, near1.g!.recipe) === "Two of three streets were over the night limit");
-  const far = await made(street({ limit: { value: "400", name: "Pain level", on: "values" }, title: "Quay was the noisiest of three streets" }), noise);
+  const far = await made(
+    street({ limit: { value: "400", name: "Pain level", on: "values" }, title: "Quay was the noisiest of three streets" }),
+    noise,
+  );
   is(
     "one far away is said and not drawn",
     !far.g?.recipe.guide && !!far.g?.recipe.notes?.some((l) => /^Pain level, 400 dB, isn't shown$/.test(l)),
     JSON.stringify(far.g?.recipe.notes),
   );
-  const over = await made(street({ limit: { value: "55", name: "Night limit", on: "values" }, title: "All three streets were over the night limit" }), noise);
+  const over = await made(
+    street({ limit: { value: "55", name: "Night limit", on: "values" }, title: "All three streets were over the night limit" }),
+    noise,
+  );
   is("a title the limit denies goes back", !!over.r.ask?.words && over.g?.recipe.origin === "code", JSON.stringify(over.r.ask));
   const by3 = await made(street({ limit: { value: "55", name: "Night limit", on: "values" }, title: "Quay was 16 dB over the night limit" }), noise);
   is(
@@ -526,7 +544,11 @@ test("the graph of the copied rows: every number and word on it comes from somew
         }),
         paper,
       );
-    is("a person's own note in their sheet is never printed", !!r.plan && !JSON.stringify(plain(r.plan, paper)).includes("dog"), JSON.stringify(r.misses));
+    is(
+      "a person's own note in their sheet is never printed",
+      !!r.plan && !JSON.stringify(plain(r.plan, paper)).includes("dog"),
+      JSON.stringify(r.misses),
+    );
   }
   for (const [id, want] of [
     ["70", "Elm Grove and Foundry Lane: not in the scheme"],

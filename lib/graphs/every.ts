@@ -1,23 +1,34 @@
 import { above, type Apart, apart, squared } from "./behind";
 import { settle, type Settled } from "./card";
-import { choose, finish, type Miss } from "./check";
-import type { View } from "./choose";
-import type { Checked } from "@/components/graphs/draw";
-import { brief, fill } from "@/components/graphs/draw/text";
+import { chancePart } from "./chance";
+import { choose, finish, TITLE_ASK, type Miss } from "./check";
+import { count, LOOSE } from "./claims";
+import { wordCount, type View } from "./choose";
+import { layout, type Checked } from "@/components/graphs/draw";
+import { figure } from "@/components/graphs/draw/figure";
+import { brief, fill, number } from "@/components/graphs/draw/text";
 import { laid, lengthText, moreBelow, tailSaid } from "./laid";
+import { afterNumber } from "./measure";
+import { turnOf } from "@/components/graphs/draw/order";
 import { partSaid } from "@/components/graphs/draw/parts";
+import { leadLine } from "@/components/graphs/draw/tells";
+import { spell } from "./reader";
+import { doubted, toldOf } from "./told";
+import { component, scaleNames, setApart, typedHeading, unnamed, type Called } from "./scales";
 import { match } from "@/components/graphs/draw/slice";
 import { factsOf, whereOf, type Cond, type F } from "./facts";
 import { kin, stretches, wordsOf } from "./likeness";
-import { book, MONTH, plainNumber, round, withUnit } from "./num";
+import { book, MONTH, plainName, plainNumber, round, squash, unitFactor, withUnit } from "./num";
 import type { Behind, Cell, Copied, Plan, Split, Stat } from "./plan";
 import type { Material } from "./read-all";
 import { many } from "./reader";
 import { FORM_RULES, PLOT_LIMITS, RecipeSchema, type FactKind, type Pick, type Recipe } from "./recipe";
-import { has, type Col, type Table } from "./table";
+import { has, type Col, type Table, sayCol } from "./table";
 import { LASTS, nullWords } from "./text";
 import { LAID } from "./shapes";
 import { clockIn, clockSaid, clockWant, hoursIn } from "./times";
+import { believable } from "./trust";
+import { testCut } from "./sure";
 import { heading, listed, lostRows, meanSaid, onlySaid, rowsSaid, workedOut, type Rows } from "./undrawn";
 
 /**
@@ -43,13 +54,21 @@ export function every(copied: Copied, behind: Behind, material: Material): Check
  */
 export const CAN = { turn: true, days: true, names: true };
 
-/** The most groups with their averages printed, lines side by side, stretches with a level line, points along a scale, and cases drawn one by one; and the fewest pairs a cloud of them is worth. */
-export const MOST = { groups: 8, lines: 5, stretches: 4, points: 24, cases: 200, pairs: 20 } as const;
+/** The most groups with their averages printed, lines side by side, stretches with a level line, points along a scale, and cases drawn one by one, things drawn by name; and the fewest pairs a cloud of them is worth. */
+export const MOST = { groups: 8, lines: 5, stretches: 4, points: 24, cases: 200, pairs: 20, named: 30 } as const;
 
 /* ---------------- the table of readings, under the write-up's names ---------------- */
 
 /** One copied number on the new table: which it is, its slice, and how many readings it was worked out from. */
-type Mine = { i: number; j: number; kind: FactKind; cols: string[]; conds: Cond[]; n: number; /** Not an average of the marks as drawn. */ own?: true };
+type Mine = {
+  i: number;
+  j: number;
+  kind: FactKind;
+  cols: string[];
+  conds: Cond[];
+  n: number;
+  /** Not an average of the marks as drawn. */ own?: true;
+};
 type Built = {
   t: Table;
   v: View;
@@ -155,7 +174,7 @@ const reading = (measure: string) =>
     measure
       .replace(CLOCKED, "")
       .replace(/^(?:the )?(?:mean|average|avg\.?|median|typical|total)\s+(?=\S)/i, "")
-      .replace(/\s*\((?:mean|average|median)\)|,\s*(?:mean|average|median)(?=\s*(?:,|$))/gi, "")
+      .replace(/\s*\((?:mean|average|median)\)|,\s*(?:(?:group|class|cohort|overall|condition) )?(?:mean|average|median)s?(?=\s*(?:,|$))/gi, "")
       .replace(/,\s*(?:mean|average|median)\s+(?=(?:on|out|from)\b)/i, ", ")
       .trim() || measure,
   );
@@ -270,7 +289,9 @@ const PLACING =
 export function beyond(name: string, X: string): string {
   const dated = new RegExp(`^${MONTH}$`, "i"),
     bare = name
-      .replace(/\s*[([]([^)\]]*)[)\]]\s*$/, (all, held: string) => (/\d/.test(held) || held.split(/[^A-Za-z]+/).some((w) => dated.test(w)) ? "" : all))
+      .replace(/\s*[([]([^)\]]*)[)\]]\s*$/, (all, held: string) =>
+        /\d/.test(held) || held.split(/[^A-Za-z]+/).some((w) => dated.test(w)) ? "" : all,
+      )
       .trim(),
     scale = wordsOf(X).words;
   // Where it holds a number or a month, only a word of another kind says more.
@@ -348,7 +369,12 @@ function twice(a: Ask): Built | null {
     Y = called(a, name[0]!, []),
     X = called(a, name[1]!, [Y]),
     cols = [Y, X].map((n, k) => numbers(n, at[k]!, a.unit, places(at[k]!, dpOf(a.c)))),
-    axis = (k: number) => `${name[k]} (average ${mean[k]})`;
+    /* Neither scale says what was timed: "Phone on desk, reaction time". */ what = squash(a.c.measure.replace(/^(?:mean|average|median)\s+/i, "")),
+    full = (k: number) =>
+      what && what.split(" ").length < 6 && !name[k]!.toLowerCase().includes(what.toLowerCase())
+        ? `${name[k]!}, ${what.charAt(0).toLowerCase()}${what.slice(1)}`
+        : name[k]!,
+    axis = (k: number) => `${full(k)} (average ${mean[k]})`;
   return {
     t: tableOf(a.s.t, p.rows.length, cols, a.thing),
     v: view("cloud", [Y], { x: X }),
@@ -358,7 +384,7 @@ function twice(a: Ask): Built | null {
   };
 }
 
-/** What a filled dot counts, in the words the rows have over them: "Under 7 hours, of students" says what "Under 7 hours" leaves out. */
+/** What a filled dot counts, in the words the rows have over them: "Under 7 hours, % of students" says what "Under 7 hours" leaves out. */
 const over = (scale: string) => (scale.length <= 2 * PLOT_LIMITS.nameChars ? { names: { scale } } : {});
 /** "Visitors under 18", out of visitors, is "under 18" after its percentage. */
 const ofThem = (part: string, whole: string) => {
@@ -430,7 +456,12 @@ function sides(a: Ask): Built | null {
     v: view("marks", [Y], one ? {} : { by: G }),
     notes: [...exact, ...(shares ? [] : blanks(a))],
     names: { share: /^[£$€\d]/.test(say) ? `at ${say}` : say },
-    line: { v: at, name, col: Y, ...(clock ? { day: { from: TODAY, per: 1440, time: true } } : days ? { day: { from: 0, per: 1, time: false } } : {}) },
+    line: {
+      v: at,
+      name,
+      col: Y,
+      ...(clock ? { day: { from: TODAY, per: 1440, time: true } } : days ? { day: { from: 0, per: 1, time: false } } : {}),
+    },
     facts: cells.map((x, g) => ({
       i: x.i,
       j: shares ? 0 : x.j,
@@ -483,7 +514,7 @@ function cases(a: Ask): Built | null {
       a.row,
     ),
     v: view("shares", [P], { x: G }),
-    ...over(partSaid(a.c.across[0]!.name, a.c.across[1]?.name)),
+    ...over(partSaid(a.c.across[0]!.name, a.c.across[1]?.name, `${a.c.title}. ${a.c.tested}`)),
     facts: names.map((name, i) => ({
       i,
       j: 0,
@@ -517,7 +548,11 @@ function rated(a: Ask): Built | null {
     cells.some((x) => x.rows.length < PLOT_LIMITS.shareRows)
   )
     return null;
-  const P = called(a, cap(a.c.measure.replace(/^(?:the )?(?:share|percentage|proportion|per ?cent|%)(?: (?:of|that|who))?(?: (?:the|all))? /i, "")), names),
+  const P = called(
+      a,
+      cap(a.c.measure.replace(/^(?:the )?(?:share|percentage|proportion|per ?cent|%)(?: (?:of|that|who))?(?: (?:the|all))? /i, "")),
+      names,
+    ),
     G = called(a, a.G, [P, ...names]),
     side = cells.map((x) => x.rows.map((i) => a.b.yes!.includes(q.levels![q.lv![i]!]!)).sort((x1, y) => Number(y) - Number(x1)));
   return {
@@ -569,9 +604,13 @@ const cellName = (a: Ask, x: Apart["cells"][number], lead = -1) =>
         : `${a.c.rows[x.i]!.name}, ${low(a.c.across[x.j]!.name)}`;
 /** Groups the write-up leaves blank and the file has readings of. Dots stand by their group's number, so they aren't drawn. */
 function blanks(a: Ask, lead = -1): string[] {
-  const l = a.s.cells.filter((x) => !a.c.rows[x.i]!.cells[x.j] && x.rows.length && (lead < 0 || x.i === lead)).map((x) => `"${cellName(a, x, lead)}"`);
+  const l = a.s.cells
+    .filter((x) => !a.c.rows[x.i]!.cells[x.j] && x.rows.length && (lead < 0 || x.i === lead))
+    .map((x) => `"${cellName(a, x, lead)}"`);
   return l.length
-    ? [`Not shown: ${l.length > 4 ? `${l.length} groups` : listed(l)}, as the write-up gives no ${l.length === 1 ? "number for it" : "numbers for them"}.`]
+    ? [
+        `Not shown: ${l.length > 4 ? `${l.length} groups` : listed(l)}, as the write-up gives no ${l.length === 1 ? "number for it" : "numbers for them"}.`,
+      ]
     : [];
 }
 
@@ -643,6 +682,105 @@ function weeks(a: Ask): Built | null {
   };
 }
 
+/** Names that tell a reader who is who: a word in each, and more between them than a number. "P01" to "P24" and "Site 1" to "Site 9" say nothing a dot doesn't. */
+const telling = (names: string[]) =>
+  names.every((n) => /[a-z]{2}/i.test(n) && n.trim().length <= 40) &&
+  new Set(names.map((n) => n.toLowerCase().replace(/\d+/g, "#").trim())).size === names.length;
+/** A few things with names of their own, in the groups the copied rows are made from: six schools with the scheme and six without. Each stands by name, and its group's own number is a line through it and the rest of its group. */
+function members(a: Ask): Built | null {
+  const S = a.s.t,
+    shares = a.c.kind === "shares",
+    kind = shares
+      ? a.b.stat === "share" && !a.b.yes && a.b.y.length === 2
+        ? ("share" as const)
+        : undefined
+      : a.b.stat === "total"
+        ? ("sum" as const)
+        : KIND[a.b.stat];
+  if (a.b.each || !kind || !["share", "mean", "median", "sum"].includes(kind) || (!shares && a.rows > 1 && a.names > 1)) return null;
+  const cells = a.s.cells.filter((x) => a.c.rows[x.i]!.cells[x.j] && (!shares || x.j === 1)),
+    idx = cells.flatMap((x) => x.rows),
+    at = cells.flatMap((x, k) => x.rows.map(() => k));
+  if (
+    cells.length < 2 ||
+    cells.length > MOST.stretches ||
+    idx.length > MOST.named ||
+    cells.some((x) => x.rows.length < 2 || (!shares && !x.y?.num)) ||
+    new Set(idx).size < idx.length
+  )
+    return null;
+  const who = S.cols.find((c) => (c.type === "label" || (c.levels && !c.num)) && telling(idx.map((i) => c.raw[i] ?? ""))),
+    names = cellNames(a, cells);
+  if (!who || !names) return null;
+  const each = idx.map((i) => who.raw[i]!.trim());
+  // Their names are words in view, and a picture has room for forty with its title.
+  const words = (t: string[]) =>
+    t
+      .join(" ")
+      .split(/\s+/)
+      .filter((w) => /[a-z]/i.test(w)).length;
+  if (words([...each, ...names, a.c.title, a.c.measure]) > PLOT_LIMITS.seenWords - 3) return null;
+  const W = called(a, heading(S, who), [...names, ...each]),
+    T = called(a, a.G, [W, ...names, ...each]),
+    where = names.map((_, k) => `${W} >= ${each[at.indexOf(k)]} and ${W} <= ${each[at.lastIndexOf(k)]}`),
+    stage = groupsOf(T, names, at, { ordered: true, made: "the write-up's own groups", spans: { on: W, where } }),
+    people = groupsOf(
+      W,
+      each,
+      idx.map((_, k) => k),
+    ),
+    steps = cells.map((_, k) => k),
+    facts = (cols: string[]) =>
+      cells.map((x, k) => ({
+        i: x.i,
+        j: shares ? 0 : x.j,
+        kind,
+        cols: [...cols, T],
+        conds: [{ col: T, op: "=" as const, value: names[k]! }],
+        n: x.rows.length,
+      }));
+  if (shares) {
+    const [p, w] = a.b.y.map((n) => S.cols.find((c) => c.name === n));
+    if (!p?.num || !w?.num) return null;
+    const P = called(a, a.c.across[0]!.name, [W, T, ...names]),
+      Q = called(a, a.c.across[1]!.name, [P, W, T, ...names]);
+    return {
+      t: tableOf(
+        S,
+        idx.length,
+        [
+          people,
+          numbers(
+            P,
+            idx.map((i) => p.num![i]!),
+            undefined,
+            0,
+          ),
+          numbers(
+            Q,
+            idx.map((i) => w.num![i]!),
+            undefined,
+            0,
+          ),
+          stage,
+        ],
+        a.row,
+      ),
+      v: view("shares", [P, Q], { x: W, stage: T }),
+      parts: [{ part: P, whole: Q }],
+      steps,
+      facts: facts([P, Q]),
+    };
+  }
+  const v = cells.flatMap((x) => x.rows.map((i) => x.y!.num![i]! * a.scale));
+  return {
+    t: tableOf(S, idx.length, [people, numbers(a.Y, v, a.unit, places(v, dpOf(a.c))), stage], a.row),
+    v: view("marks", [a.Y], { by: W, stage: T, small: "names" }),
+    steps,
+    facts: facts([a.Y]),
+  };
+}
+
 /** Steps that each multiply the last, over fifty times or more: 100, 1,000, 10,000. */
 function multiplies(at: number[]): boolean {
   const v = [...at].sort((a, b) => a - b),
@@ -684,10 +822,11 @@ function columns(a: Ask): Built | null {
   if (n < side.length * 2.5 || (grain === "time" && n < cells.length * 2)) return null;
   const v = cells.flatMap((x) => x.rows.map((r) => x.y!.num![r]! * a.scale)),
     names = a.c.rows.map((r) => r.name),
-    X = called(a, a.c.acrossName ?? (on ? heading(a.s.t, on.x) : flat && a.c.rowIs ? a.G : alongName(side, flat ? a.b.rows : a.b.across, a.s.t) || a.G), [
-      a.Y,
-      ...names,
-    ]),
+    X = called(
+      a,
+      a.c.acrossName ?? (on ? heading(a.s.t, on.x) : flat && a.c.rowIs ? a.G : alongName(side, flat ? a.b.rows : a.b.across, a.s.t) || a.G),
+      [a.Y, ...names],
+    ),
     G = called(a, a.G, [a.Y, X, ...names]);
   const scale = numbers(
       X,
@@ -738,11 +877,12 @@ function columns(a: Ask): Built | null {
   };
 }
 
-/** The copied row the finding is about, where each row is a part of the file: the one picked out, or the last. */
-const leading = (a: Ask) => {
-  const k = a.c.rows.findIndex((r) => r.name === a.c.strong[0]);
-  return k < 0 ? a.rows - 1 : k;
-};
+/** The copied row the finding is about, where each row is a part of the file. With none picked out it is the one that holds the most readings, so that as few as can be are left out: standing last is no reason. */
+function leading(a: Ask): number {
+  const k = a.c.rows.findIndex((r) => r.name === a.c.strong[0]),
+    n = a.c.rows.map((_, i) => a.s.cells.reduce((s, x) => s + (x.i === i ? x.rows.length : 0), 0));
+  return k < 0 ? n.indexOf(Math.max(...n)) : k;
+}
 
 /** What a rate is worked out from, by the file's own headings. */
 const totals = (S: Table, p: Col, w: Col) => `the total of "${heading(S, p)}" over the total of "${heading(S, w)}"`;
@@ -802,7 +942,13 @@ function along(a: Ask): Built | null {
       ...(rate ? { own: true as const } : {}),
     })),
     ...(rest.size
-      ? { aside: { conds: [{ col: T, op: "=", value: out }], text: `${many(a.row)} left out${kind === "mean" ? " of the average" : ""}`, n: rest.size } }
+      ? {
+          aside: {
+            conds: [{ col: T, op: "=", value: out }],
+            text: `${many(a.row)} left out${kind === "mean" ? " of the average" : ""}`,
+            n: rest.size,
+          },
+        }
       : {}),
     ...(rate ? { notes: [`Each level line is ${totals(S, p!, w!)} in that part.`] } : {}),
   };
@@ -914,7 +1060,7 @@ export function deep(copied: Copied, behind: Behind, material: Material, rows?: 
       Y: "",
       G: cap(copied.rowIs || "Group"),
       scale: behind.scale ?? 1,
-      unit: copied.unit ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined),
+      unit: afterNumber(copied) ?? (!copied.tail && (behind.scale ?? 1) === 1 && behind.y.length === 1 ? own?.unit : undefined),
       ...rowsSaid(s, material, !!behind.cut),
     };
   const each = meanSaid(s.t, behind.y);
@@ -926,10 +1072,10 @@ export function deep(copied: Copied, behind: Behind, material: Material, rows?: 
   if (behind.bands) return no("no picture of every reading prints how much of a group falls in a band");
   const misses: Miss[] = [];
   let why = "no picture of every reading suits these numbers";
-  for (const make of [sides, spread, twice, cases, weeks, columns, along, groups, overs]) {
+  for (const make of [sides, spread, twice, cases, weeks, columns, along, members, groups, overs]) {
     const q = make(a);
     if (!q) continue;
-    if (q.t.n < FORM_RULES[q.v.form].rows[0]) {
+    if (q.t.n < (q.v.small ? 4 : FORM_RULES[q.v.form].rows[0])) {
       why = "too few readings for the picture";
       continue;
     }
@@ -942,7 +1088,7 @@ export function deep(copied: Copied, behind: Behind, material: Material, rows?: 
       every: g,
       ...(copied.limit && Number.isFinite(copied.limit.v) && g.recipe.guide?.kind !== "level"
         ? { show: "plain" as const, why: "the limit the write-up works to has no place on this picture" }
-        : first(a, q)),
+        : first(a, q, !!g.recipe.log?.includes("y"))),
       misses,
     };
   }
@@ -1053,7 +1199,12 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   // What is picked out: the note's own number, or the one row the finding is about.
   const row = (n: string) => c.rows.findIndex((r) => r.name.toLowerCase() === n.trim().toLowerCase()),
     over = (n?: string) => (n ? c.across.findIndex((x) => x.name.toLowerCase() === n.trim().toLowerCase()) : -1),
-    last = c.kind === "shares" ? 0 : a.names - 1,
+    /* Two sorts, "Flashcards" and "Rereading", and no two times: the one the title calls by name is what it says of a row. */ sorts =
+      c.kind === "pairs" && c.across.length === 2 && !turnOf(c.across.map((x) => x.name)) ? c.across.map((x) => x.name) : [],
+    told1 = sorts.flatMap((n, j) =>
+      new RegExp(`(?<![\\w-])${n.replace(/\s*\([^)]*\)$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`, "i").test(c.title) ? [j] : [],
+    ),
+    last = c.kind === "shares" ? 0 : told1.length === 1 ? told1[0]! : a.names - 1,
     spreads = q.v.form === "spreads";
   const on = c.note ? row(c.note.on) : -1,
     at = over(c.note?.at),
@@ -1092,7 +1243,7 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
     g = o.graph;
   if (!g) return "the checks left nothing to draw";
   const r = g.recipe;
-  if (r.form !== q.v.form || r.small || r.x !== q.v.x || r.by !== q.v.by || r.y.join("|") !== q.v.y.join("|"))
+  if (r.form !== q.v.form || r.small !== q.v.small || r.x !== q.v.x || r.by !== q.v.by || r.y.join("|") !== q.v.y.join("|"))
     return `asked for ${q.v.form} and got ${r.small ?? r.form}`;
 
   // The words were held to the copied numbers when they were read. Here only the readings may still deny them: "every cube passed". Times can't deny what is said of shares.
@@ -1117,6 +1268,14 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
     if (!denied) r.title = over(r.title, told.rows.title);
     if (!denied1 && r.note && told.rows.note) r.note = over(r.note, told.rows.note);
   }
+  // The line on how it was tested passed those checks too. What the readings may still deny is a number: one that counts a group of the file's own rows stands.
+  const gone = c.tested && !r.tested ? misses.findIndex((x, k) => k >= from && /^tested: /.test(x.what)) : -1;
+  if (gone >= 0) {
+    const sizes = a.s.cells.map((x) => x.rows.length),
+      line = stillTold(c.tested!, misses[gone]!.what, [...sizes, sizes.reduce((n, x) => n + x, 0), sizes.length]);
+    if (line) r.tested = line;
+    if (line === c.tested) misses.splice(gone, 1);
+  }
   // The copied numbers are the ones marked, so what the checks picked out for themselves gives way to them.
   const keepFact = (f: F): string => {
     if (!r.facts.some((x) => x.id === f.id))
@@ -1135,15 +1294,21 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   };
   // Percentages are printed where the number picked out is one.
   const mark =
-    aside ?? end ?? gap ?? (main && on !== one ? main : noted) ?? main ?? (q.line ? mine[0] : q.v.form === "shares" && c.kind !== "shares" ? about : undefined);
+    aside ??
+    end ??
+    gap ??
+    (main && on !== one ? main : noted) ??
+    main ??
+    (q.line ? mine[0] : q.v.form === "shares" && c.kind !== "shares" ? about : undefined);
   if (mark) r.mark = keepFact(mark);
   else delete r.mark;
   delete r.strong;
   delete r.strongs;
   if (!spreads) {
     const levels = q.t.cols.find((x) => x.name === (q.v.by ?? (q.v.form === "shares" && !q.v.stage ? q.v.x : undefined)))?.levels,
-      named = c.strong.flatMap((n) => {
-        const f = row(n) >= 0 ? cell(row(n), last) : undefined,
+      sort = sorts.length && c.rows.length < 3 && c.strong.length === 1 && row(c.strong[0]!) < 0 ? over(c.strong[0]) : -1,
+      named = (sort >= 0 ? c.rows.map((r) => r.name) : c.strong).flatMap((n) => {
+        const f = row(n) >= 0 ? cell(row(n), sort >= 0 ? sort : last) : undefined,
           l = f?.conds.find((x) => levels?.includes(x.value))?.value;
         return l ? [l] : [];
       });
@@ -1152,14 +1317,28 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
       const lines = q.v.form === "cloud",
         two1 = lines && levels.length === 2,
         own = noted?.conds.find((x) => levels.includes(x.value))?.value,
-        at1 = (n: string) => {
-          const k = c.title.toLowerCase().indexOf(n.toLowerCase());
-          return k < 0 ? 1e9 : k;
-        },
-        first1 = two1 ? [...named].sort((x, y) => at1(x) - at1(y))[0] : own && named.includes(own) ? own : named[0];
-      if (named.length === 2 && !two1) r.strongs = named;
-      r.strong = first1 ?? (lines ? own : undefined) ?? (two1 ? levels[1]! : "");
+        lead2 = two1
+          ? leadLine(
+              c.title,
+              c.rows.map((x) => x.name),
+              c.strong,
+              c.note?.on,
+            )
+          : -1,
+        levelOf = (i: number) => cell(i, last)?.conds.find((x) => levels.includes(x.value))?.value,
+        both2 = two1 && lead2 < 0 ? [0, 1].flatMap((i) => levelOf(i) ?? []) : [],
+        first1 = two1 ? (lead2 < 0 ? undefined : levelOf(lead2)) : own && named.includes(own) ? own : named[0];
+      /* Neither of two is the story, and neither is drawn as if it were. */ if (both2.length === 2) r.strongs = both2;
+      else {
+        if (named.length === 2 && !two1) r.strongs = named;
+        r.strong = first1 ?? (lines ? own : undefined) ?? (two1 ? levels[1]! : "");
+      }
     }
+  } else {
+    const sets = q.t.cols.find((x) => x.name === q.v.by)?.levels ?? [],
+      own = c.strong.filter((n) => sets.includes(n));
+    if (own.length === 1) r.strong = own[0]!;
+    else if (own.length === 2 && sets.length > 2) r.strongs = own;
   }
   if (aside) r.note = `{${aside.id}} ${q.aside!.text}`;
   else if (gap) r.note = c.note ? pick.note : undefined;
@@ -1209,6 +1388,22 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   if (turned(c) || (moreBelow(c) && ["cloud", "time"].includes(q.v.form))) r.flip = true;
   else delete r.flip;
   if (q.times && !r.log?.includes("x")) r.log = ["x", ...(r.log ?? [])];
+  // Whether every gap between these averages could be chance, by the rows of the file itself: the new table has lost whose each reading is.
+  const gaps = r.form === "marks" && !r.small ? fs.filter((f) => f.kind === "diff" && f.parts?.every((p) => mine.includes(p))) : [],
+    cols = (s?: Split) => (!s || s.kind === "stats" ? [] : s.kind === "columns" ? s.cols : [s.col]);
+  if (
+    gaps.length &&
+    gaps.every((f) => f.unclear) &&
+    believable(
+      a.s.t,
+      a.s.cells.map((x) => x.rows),
+      { y: a.b.y, by: [...cols(a.b.rows), ...cols(a.b.across)] },
+      m.sentences,
+      c.tested,
+    )
+  )
+    r.unclear = true;
+  else delete r.unclear;
   delete r.guide;
   if (q.guide) r.guide = q.guide;
   if (q.line) lined(r, q, mine, g.data);
@@ -1218,21 +1413,30 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
   if (c.tail && !a.unit && names[a.Y]) names[a.Y] = `${names[a.Y]}, ${tailSaid(c) === "24-hour clock" ? "24-hour clock" : c.tail}`;
   r.names = { ...(r.names.scale ? { scale: r.names.scale } : {}), ...names, ...q.names, ...stages };
   r.minis = [];
-  if (a.holds && q.t.rowName === a.row) r.holds = a.holds;
+  // "12 months in 12 readings" says one thing twice: where a picture has a mark for each thing, its marks are the things.
+  const alone = !!a.holds && Number(/^\d[\d,]*/.exec(a.holds)?.[0].replace(/,/g, "")) === g.data?.rows;
+  if (alone && q.t.rowName === a.row) r.names.row = a.thing;
+  if (a.holds && !alone && q.t.rowName === a.row) r.holds = a.holds;
   else delete r.holds;
-  const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t),
+  const only = onlySaid(q.part === undefined ? a.b : { ...a.b, only: q.part }, a.s.t, a.unit),
     notes = [
       ...a.s.t.notes.filter((n) => LAID.test(n)),
       ...workedOut(a.b, a.s.t, c, a.full[a.Y] ?? a.Y, a.thing),
       ...(q.notes ?? []),
       ...hidden(a, q),
-      ...lostRows(a.b, a.s, c, a.thing, low(a.Y)),
+      ...lostRows(a.b, a.s, c, a.thing, low(a.Y)).filter(
+        (n) => !(only?.startsWith("without the ") && /^The \S+(?: \S+)? reading is left out/.test(n)) /* The count under the title says it. */,
+      ),
     ].slice(0, off ? 6 : 7);
   if (off) notes.unshift(off);
   if (only) r.only = only;
   else delete r.only;
   if (notes.length) r.notes = notes;
   else delete r.notes;
+  // A mark for each shop's own average, or for a row the file calls a mean, is no one reading.
+  const own = meanSaid(a.s.t, a.b.y);
+  if (own || notes.some((n) => /^Each mark is (?:one .+'s average "|the average of one )/.test(n))) r.each = own === "Median" ? "median" : "average";
+  else delete r.each;
   // Each reading is named the way the write-up writes its times: "17:17", and not 17.28 minutes.
   const times = clock && g.data && g.data.rows <= PLOT_LIMITS.inlineRows ? g.data.cols.find((x) => x.name === a.Y && !x.levels && x.v) : undefined,
     like = lengthText(c, c.rows.flatMap((x) => x.cells).find((x) => x)?.text ?? "");
@@ -1244,6 +1448,14 @@ function drawn(a: Ask, q: Built, misses: Miss[], told?: Told): Checked | string 
     ? { recipe: ok.data, ...(g.data ? { data: g.data } : {}) }
     : `the recipe doesn't parse: ${ok.error.issues[0]?.path.join(".")} ${ok.error.issues[0]?.message}`;
 }
+/** What stands of a line on how it was tested, of which the checks found numbers nobody wrote: all of it where each of them counts a group in the file, and otherwise the part that speaks of chance. */
+function stillTold(tested: string, why: string, sizes: number[]): string {
+  const bad = /^tested: (.*) isn't in the material$/
+    .exec(why)?.[1]
+    ?.split(", ")
+    .filter((n) => !sizes.includes(count(n.toLowerCase()) ?? parseFloat(n)));
+  return bad && !bad.length ? tested : chancePart(tested, (s) => !bad?.some((n) => s.toLowerCase().includes(n.toLowerCase())));
+}
 /** Dots that stand exactly on another, where the picture doesn't set them side by side: 51 pupils with whole marks stand on 45 spots. */
 function hidden(a: Ask, q: Built): string[] {
   if (q.v.form !== "time" && q.guide?.kind !== "same") return [];
@@ -1251,7 +1463,7 @@ function hidden(a: Ask, q: Built): string[] {
   if (!x || !y) return [];
   const spots = new Set(Array.from(x, (v, i) => `${v}|${y[i]}`)).size,
     n = q.t.n - spots;
-  return n ? [`${plainNumber(n, 0)} ${n === 1 ? `${a.row} stands` : `${many(a.row)} stand`} on another's dot.`] : [];
+  return n ? [`${plainNumber(n, 0)} ${n === 1 ? `${a.row} is` : `${many(a.row)} are`} hidden behind another with the same two numbers.`] : [];
 }
 /** Percentages in the words that are the copied counts' own shares: "from 24% to 67%" over 11 of 45 and 14 of 21. Which rows they are, and the decimals they are given to. */
 function rates(c: Copied): { dp: number; at: [string, number][] } | null {
@@ -1309,7 +1521,7 @@ const sliced = (conds: Cond[], t: Table, r: Recipe): string =>
   conds
     .map((x) => {
       const c = t.cols.find((z) => z.name === x.col);
-      return c?.spans && c.spans.on === r.x ? c.spans.where[c.levels!.indexOf(x.value)]! : whereOf([x]);
+      return c?.spans && (c.spans.on === r.x || c.spans.on === r.by) ? c.spans.where[c.levels!.indexOf(x.value)]! : whereOf([x]);
     })
     .join(" and ");
 /** The limit the write-up works to, on the scale it belongs to. A picture without that scale can't draw it, and says so: counted shares, or a limit of 0 on a scale that goes up in tens. */
@@ -1318,7 +1530,7 @@ function limited(r: Recipe, c: Copied): string {
     across = l.on === "across",
     strips = r.form === "marks",
     sign = /^\s*([£$€])/.exec(l.text)?.[1] ?? /(%)\s*$/.exec(l.text)?.[1],
-    unit = (across ? c.acrossUnit : c.unit) ?? sign,
+    unit = (across ? c.acrossUnit : afterNumber(c)) ?? sign,
     bare = l.text.replace(/[^\d.,]+$/, "").replace(/^[£$€]/, ""),
     name = cap(
       l.name
@@ -1329,19 +1541,25 @@ function limited(r: Recipe, c: Copied): string {
   if (!Number.isFinite(l.v) || !/\d/.test(bare)) return "";
   const axis = across || strips ? "x" : "y",
     tens = strips ? !!r.log?.length : !!r.log?.includes(axis),
-    not = `Not drawn: the line for "${name}", ${withUnit(bare, unit)}.`;
+    not = `Not drawn: the line for "${name}", ${withUnit(bare, unit ?? (c.unit && !across ? c.tail : undefined))}.`;
   if (r.guide || r.form === "shares" || r.form === "spreads" || (across && strips)) return not;
-  if (tens && l.v <= 0) return `${not} The scale goes up in tens, so it has nothing at 0 or below.`;
+  if (tens && l.v <= 0) return `${not} Each step up this scale is ten times the last, so it never reaches 0.`;
   const id = `S${1 + Math.max(0, ...r.stated.map((s) => Number(s.id.slice(1)) || 0))}`;
   r.stated.push({ id, text: bare, value: l.v, ...(unit ? { unit } : {}), quote: "" });
-  r.guide = { kind: "level", at: id, axis, name: `${name} ${withUnit(bare, unit && /^[a-z]/i.test(unit) && !brief(unit) ? undefined : unit)}`.trim() };
+  r.guide = {
+    kind: "level",
+    at: id,
+    axis,
+    name: `${name}${l.about ? ", about" : ""} ${withUnit(bare, unit && /^[a-z]/i.test(unit) && !brief(unit) ? undefined : unit)}`.trim(),
+  };
   return "";
 }
 /** The decimals a write-up gives its percentages to, where it gives any of these; whole ones where it gives none, unless two would then read alike. */
 function percentPlaces(c: Copied, m: Material): number {
   const v = c.rows.flatMap((r) => (r.cells[0] && r.cells[1]?.v ? [(100 * r.cells[0].v) / r.cells[1].v] : [])),
     said = [c.title, c.note?.text ?? "", c.tested ?? "", ...m.sentences.map((s) => s.text)].join(" ; "),
-    given = (d: number) => v.filter((x) => new RegExp(`(?<![\\d.,])${plainNumber(x, d).replace(".", "\\.")}\\s?(?:%|per ?cent\\b)`, "i").test(said)).length,
+    given = (d: number) =>
+      v.filter((x) => new RegExp(`(?<![\\d.,])${plainNumber(x, d).replace(".", "\\.")}\\s?(?:%|per ?cent\\b)`, "i").test(said)).length,
     n = [0, 1, 2].map(given),
     best = Math.max(...n);
   if (best) return n.indexOf(best);
@@ -1439,7 +1657,9 @@ function slotted(text: string, mine: F[], unit?: string, clock = false): string 
       forms = clock ? [f.text] : [...new Set([f.text, bare, ...(/\.0+$/.test(bare) ? [bare.replace(/\.0+$/, "")] : [])])];
     for (const t of forms) {
       const tail = unit && t !== f.text && f.text !== bare ? `(?:\\s?${unit.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")})` : "",
-        re = new RegExp(`(?<![\\d.,£$€{FS-]${clock ? "|:" : ""})${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${tail}(?![\\d%]|[.,${clock ? ":" : ""}]\\d)`);
+        re = new RegExp(
+          `(?<![\\d.,£$€{FS-]${clock ? "|:" : ""})${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${tail}(?![\\d%]|[.,${clock ? ":" : ""}]\\d)`,
+        );
       if (re.test(out)) {
         out = out.replace(re, `{${f.id}}`);
         break;
@@ -1514,16 +1734,19 @@ function given(a: Ask, q: Built, mine: F[], data: Checked["data"], r: Recipe): s
           l = Math.floor(z);
         return l + 1 < v.length ? v[l]! + (z - l) * (v[l + 1]! - v[l]!) : v[l]!;
       },
+      sum = v.reduce((p, x) => p + x, 0),
       got =
-        f.kind === "mean"
-          ? v.reduce((p, x) => p + x, 0) / v.length
-          : f.kind === "median"
-            ? at(0.5)
-            : f.kind === "p95"
-              ? at(0.95)
-              : f.kind === "max"
-                ? v.at(-1)!
-                : v[0]!;
+        f.kind === "sum"
+          ? sum
+          : f.kind === "mean"
+            ? sum / v.length
+            : f.kind === "median"
+              ? at(0.5)
+              : f.kind === "p95"
+                ? at(0.95)
+                : f.kind === "max"
+                  ? v.at(-1)!
+                  : v[0]!;
     if (!(Math.abs(got - aim) <= half) && !cell.bound) return `the rows drawn give ${got} where the write-up gives ${cell.text}`;
   }
   return null;
@@ -1531,8 +1754,11 @@ function given(a: Ask, q: Built, mine: F[], data: Checked["data"], r: Recipe): s
 
 /* ---------------- which is shown first ---------------- */
 
+/** A title that says itself how small the gap is, or that there is none: "did not seem more important", "only 4.6% up". A hair's breadth among the readings is what it means. */
+const SMALL =
+  /\b(?:not|never|only|just|barely|hardly|scarcely|similar|alike|equal(?:ly)?|the same|(?:did|does|was|were|is|are|has|have|could|would)n['\u2019]t)\b/i;
 /** A gap too small to see in the cloud it stands in is shown plain first, unless the finding is that there is no gap. */
-function first(a: Ask, q: Built): { show: "every" | "plain"; why: string } {
+function first(a: Ask, q: Built, tens = false): { show: "every" | "plain"; why: string } {
   if (q.line) return { show: "every", why: "the line the shares are taken at is drawn through every reading" };
   // A finding about the slowest one in ten can't stand on a picture that marks only the middle.
   const bare =
@@ -1571,9 +1797,76 @@ function first(a: Ask, q: Built): { show: "every" | "plain"; why: string } {
   }
   const sd = Math.sqrt(ss / Math.max(1, n)),
     size = sd ? gap / sd : Infinity;
+  // One reading far off stretches the scale until the gap is a hair on it. Two rows the title compares by name are the gap, whatever the others are.
+  const told =
+      a.c.across.length < 2 && a.c.rows.length > 2
+        ? a.c.rows
+            .filter((r) => r.cells[0] && new RegExp(`(?<![\\w-])${r.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`, "i").test(a.c.title))
+            .map((r) => r.cells[0]!.v)
+        : [],
+    ends = told.length === 2 ? told : v,
+    all = q.t.cols.filter((c) => q.v.y.includes(c.name) && c.num).flatMap((c) => [...c.num!].filter((x) => Number.isFinite(x))),
+    lo = all.reduce((p, x) => Math.min(p, x), Infinity),
+    hi = all.reduce((p, x) => Math.max(p, x), -Infinity),
+    log = lo > 0 && tens,
+    at = (x: number) => (log ? Math.log(x) : x),
+    part = (at(Math.max(...ends)) - at(Math.min(...ends))) / (at(hi) - (log ? at(lo) : lo > 0 && lo < hi * 0.35 ? 0 : lo) || 1);
+  if (part < 0.03 && ends.length > 1 && !nullWords(a.c.title) && !SMALL.test(a.c.title))
+    return { show: "plain", why: `the gap is ${(100 * part).toFixed(1)}% of the scale's width` };
   if (size < 0.3 && q.t.n > 400 && !nullWords(a.c.title))
     return { show: "plain", why: `the gap is ${size.toFixed(2)} of the readings' own spread, among ${q.t.n} of them` };
   return { show: "every", why: `the gap is ${size === Infinity ? "all" : size.toFixed(2)} of the readings' own spread` };
+}
+
+/** Every number in these words, as it is typed: "9.3" of "9.3%", "13:08", "1207" of "1,207 ms". */
+const typed = (words: string): string[] => (words.match(/\d[\d,]*(?:\.\d+)?(?::\d\d(?:\.\d+)?)*/g) ?? []).map((t) => t.replace(/,(?=\d{3})|,$/g, "")),
+  dpIn = (t: string) => t.split(".")[1]?.length ?? 0;
+/** The same number, or one that rounds to it: "296" in a title is the 295.8 on the picture. */
+const sameNumber = (said: string, drawn: string) =>
+  said === drawn || (!said.includes(":") && !drawn.includes(":") && dpIn(drawn) > dpIn(said) && Number(drawn).toFixed(dpIn(said)) === said);
+/** The numbers on a drawing at both of its sizes as its page shows them, which may have given some up, without those of its scales. It is asked more than once of the same picture, and drawn once. */
+const onIt = (g: Checked): string[][] => {
+    const had = drawnOnce.get(g);
+    if (had) return had;
+    const l = figure(g, [340, 720])
+      .drawings.slice(0, 2)
+      .map((d) =>
+        typed(
+          (d.svg.match(/<text\b[^>]*>[\s\S]*?<\/text>/g) ?? [])
+            .filter((t) => !/^[^>]*gx-tk/.test(t))
+            .map((t) => t.replace(/<[^>]+>/g, " "))
+            .join(" ; "),
+        ),
+      );
+    drawnOnce.set(g, l);
+    return l;
+  },
+  drawnOnce = new WeakMap<Checked, string[][]>();
+/**
+ * The first number in the title that the copied rows print and this picture doesn't, at one of its sizes: "from 9.3% to 3.3%" over twelve months, none of them
+ * 3.3%. A number neither of them prints, like the £10 of a deposit, decides nothing.
+ */
+export function unseen(every: Checked, flat: Checked): string | null {
+  const said = typed(fill(flat.recipe.title, flat.recipe));
+  if (!said.length) return null;
+  const h = layout(flat, 720).hits,
+    rows = h.x.flatMap((_, k) => typed(h.read(k).title));
+  return said.find((t) => rows.some((n) => sameNumber(t, n)) && onIt(every).some((l) => !l.some((n) => sameNumber(t, n)))) ?? null;
+}
+/**
+ * The other way about: the first number in the title that this picture prints and the copied rows don't at either size, like the "4.6% more" worked out between two
+ * averages. The wide drawing decides, as a phone's own letters may still find room for what isn't on the narrow one here.
+ */
+export function onlyHere(every: Checked, flat: Checked): string | null {
+  const said = typed(fill(every.recipe.title, every.recipe));
+  return (
+    said.find(
+      (t) =>
+        onIt(every)
+          .at(-1)!
+          .some((n) => sameNumber(t, n)) && !onIt(flat).some((l) => l.some((n) => sameNumber(t, n))),
+    ) ?? null
+  );
 }
 
 /* ---------------- a view of one long file, where the model gave no rows ---------------- */
@@ -1604,26 +1897,196 @@ function relabelled(m: Material, table: string, by: string, groups: { code: stri
     });
   return { ...m, tables: m.tables.map((q) => (q === t ? { ...t, cols: t.cols.map((c) => (c === g ? col : c)) } : q)), facts };
 }
+const short = (s: string): boolean => wordCount(s) <= PLOT_LIMITS.testedWords;
 /** The model named a view of one file in place of rows: round four's checks hold it to the file, and draw it as they did. */
 export function fromFile(
-  file: Plan["file"] & { groups?: { code: string; name: string }[] },
-  words: { title: string; note?: string; tested?: string },
+  file: Plan["file"] & { groups?: { code: string; name: string }[]; /** One of several measures asked for. */ cut?: boolean },
+  words: { title: string; note?: string; tested?: string } & Called,
   material: Material,
-): { every: Checked | null; questions: string[]; misses: Miss[] } {
+): {
+  every: Checked | null;
+  questions: string[];
+  misses: Miss[];
+  /** The one question that comes before any drawing: what a scale measures. */ asks?: string;
+} {
   if (!file.table || !file.form) return { every: null, questions: [], misses: [] };
-  const o = choose(settle(relabelled(material, file.table, file.by, file.groups ?? [])), {
-    form: file.form,
-    table: file.table,
-    x: file.x,
-    y: file.y,
-    by: file.by,
-    mark: "",
-    also: [],
-    title: words.title,
-    note: words.note ?? "",
-    tested: words.tested ?? "",
-    line: "",
-    names: [],
-  });
-  return { every: o.graph, questions: o.questions, misses: o.misses };
+  const m = relabelled(material, file.table, file.by, file.groups ?? []),
+    said = m.sentences.map((q) => q.text).join(" "),
+    t0 = m.tables.find((q) => q.id === file.table),
+    names = t0 ? scaleNames(t0, file, words, said, (n) => cap(spell(sayCol(t0, n), m.sentences, t0.cols.find((c) => c.name === n)?.unit))) : [],
+    o = choose(
+      settle(m),
+      {
+        form: file.form,
+        table: file.table,
+        x: file.x,
+        y: file.y,
+        by: file.by,
+        mark: "",
+        also: [],
+        title: words.title,
+        note: words.note ?? "",
+        tested: short(words.tested ?? "") ? (words.tested ?? "") : (testCut(words.tested!, undefined, short) ?? words.tested!),
+        line: "",
+        names: t0 && [file.x, ...file.y].some((n) => typedHeading(n)) ? names : [],
+      },
+      file.cut,
+    );
+  // Those checks take a title down where our own sum doubts its gap. The person is asked about that instead, so the title stands as it was typed.
+  const g = o.graph,
+    faults = o.misses.filter((q) => q.what.startsWith("title: ")),
+    t = g && m.tables.find((q) => q.id === g.recipe.table),
+    by = t?.cols.find((c) => c.name === g!.recipe.by);
+  // A line under the graph calls a column what its scale does.
+  if (g?.recipe.notes && t)
+    for (const [i, n] of [file.x, ...file.y].filter((q) => q && !/^none$/i.test(q)).entries())
+      if (names[i] && t.cols.some((c) => c.name === n)) {
+        const old = cap(plainName(n)),
+          old2 = cap(sayCol(t, n));
+        g.recipe.notes = g.recipe.notes.map((q) => [old, old2].reduce((a, o) => a.split(o).join(names[i]!).split(low(o)).join(low(names[i]!)), q));
+      }
+  if (g && t) {
+    const scales = [...(g.recipe.form === "cloud" || g.recipe.form === "time" ? [g.recipe.x ?? ""] : []), ...g.recipe.y];
+    for (const n of scales) {
+      const c = component(n, said);
+      if (c) g.recipe.names[n] = c;
+    }
+    const q = unnamed(t, scales, g.recipe.names, said);
+    if (q)
+      return {
+        every: null,
+        questions: [],
+        misses: [...o.misses, { id: "words", what: `nothing says in words what "${q}" measures` }],
+        asks: `What does \u201c${q}\u201d measure? A few words will do.`,
+      };
+    const pair = scales.length === 3 && g.recipe.form === "time" && !g.recipe.by ? g.recipe.y.map((n) => t.cols.find((c) => c.name === n)!) : [],
+      run = t.cols.find((c) => c.name === g.recipe.x);
+    if (pair.length === 2 && run && (pair[0]!.unit ?? "") !== (pair[1]!.unit ?? "")) {
+      const q = toldOf(t, run, pair, m.sentences, Math.max(0, ...g.recipe.facts.map((f) => Number(f.id.slice(1)) || 0)));
+      delete g.recipe.window;
+      delete g.recipe.steps;
+      if (q) {
+        g.recipe.facts = [...g.recipe.facts, ...q.facts];
+        g.recipe.steps = q.facts.map((f) => f.id);
+        Object.assign(g.recipe.names, q.names);
+      }
+      const odd = doubted(pair, t.n, m.sentences);
+      if (odd.length) g.recipe.notes = [...(g.recipe.notes ?? []), ...odd];
+    }
+    if (by?.levels && g.recipe.form === "cloud" && !g.recipe.strong && !g.recipe.strongs?.length) {
+      const one = setApart(words.title, by.levels);
+      if (one) g.recipe.strong = one;
+    }
+  }
+  if (!g || !t || !by?.levels || faults.length !== 1 || faults[0]!.what !== `title: ${LOOSE}`)
+    return { every: g, questions: o.questions, misses: o.misses };
+  const { unclear: _, ...r } = g.recipe,
+    rows = by.levels
+      .map((_l, k) =>
+        Array.from({ length: t.n }, (_i, i) => i).filter(
+          (i) => t.keep[i] && by.lv![i] === k && r.y.every((n) => has(t.cols.find((c) => c.name === n)!, i)),
+        ),
+      )
+      .filter((l) => l.length),
+    title = words.title.trim().replace(/\.$/, "");
+  return {
+    every: {
+      ...g,
+      recipe: {
+        ...r,
+        title: cap(title),
+        origin: "ai-repaired",
+        ...(believable(t, rows, { y: r.y, by: [by.name] }, m.sentences, words.tested) ? { unclear: true } : {}),
+      },
+    },
+    questions: o.questions.filter((q) => q !== TITLE_ASK),
+    misses: o.misses,
+  };
+}
+/**
+ * A view of a long file is marked with the number its title or its finding gives, or with none. Code's own pick, "12 of 240" buses past a line nobody drew, was read
+ * as the finding's "44 of 240". Where the write-up works to a limit, the readings past it are the ones counted, and the limit is drawn.
+ */
+export function saidLarge(g: Checked, words: string, limit: { value: string; name: string; on: string } | undefined, m: Material): Checked {
+  const r = g.recipe,
+    f = r.facts.find((x) => x.id === r.mark),
+    edge = typed(limit?.value ?? "")[0],
+    /* "More than 10 minutes" doesn't say that 10 of them were. */ said = typed(words).filter(
+      (x) => !(f && ["tail", "count"].includes(f.kind) && x === edge),
+    ),
+    held = (t: string) => typed(t).some((x) => said.some((q) => sameNumber(q, x))),
+    t = m.tables.find((q) => q.id === r.table),
+    col = t?.cols.find((c) => c.name === r.y[0]);
+  if (
+    !f ||
+    r.small ||
+    held(f.say ?? f.text) ||
+    held(f.text) ||
+    (["ratio", "percent"].includes(f.kind) && /\b(?:halv|half|twice|doubl|tripl|treb|times)/i.test(words)) ||
+    !onIt(g).some((q) => q.includes(typed(f.say ?? f.text)[0] ?? ""))
+  )
+    return g;
+  const used = `${r.title} ${r.note ?? ""} ${r.tested ?? ""}`,
+    rest = r.facts.filter((x) => x !== f || used.includes(`{${f.id}}`)),
+    { mark: _, ...bare } = r;
+  const read = /^\s*[\u00a3$\u20ac]?\s*(-?[\d,]*\.?\d+)\s*(.*?)\s*$/.exec(limit?.value ?? ""),
+    v = read ? Number(read[1]!.replace(/,/g, "")) : NaN,
+    there = Number.isFinite(v) && m.sentences.some((s) => typed(s.text).some((x) => Number(x) === v)),
+    mine = !read?.[2] || unitFactor(read[2], col?.unit) === 1;
+  if (
+    limit?.on === "values" &&
+    there &&
+    mine &&
+    col?.num &&
+    t &&
+    ["tail", "marks"].includes(r.form) &&
+    !r.by &&
+    !r.only &&
+    r.y.length === 1 &&
+    !r.guide &&
+    !r.log?.length
+  ) {
+    const rows = Array.from({ length: t.n }, (_x, i) => i).filter((i) => t.keep[i] && has(col, i)),
+      over = rows.filter((i) => col.num![i]! > v).length,
+      below = rows.filter((i) => col.num![i]! < v).length,
+      down =
+        !said.includes(String(over)) && (said.includes(String(below)) || /\b(?:under|below|less than|fewer than|short of|missed)\b/i.test(words)),
+      n = down ? below : over;
+    if (n > 0 && n < rows.length) {
+      const id = `F${1 + Math.max(0, ...r.facts.map((x) => Number(x.id.slice(1)) || 0))}`,
+        sid = `S${1 + Math.max(0, ...r.stated.map((x) => Number(x.id.slice(1)) || 0))}`,
+        text = read![1]!;
+      return {
+        ...g,
+        recipe: {
+          ...r,
+          mark: id,
+          facts: [
+            ...rest,
+            {
+              id,
+              kind: "tail",
+              table: r.table,
+              cols: [col.name],
+              where: whereOf([{ col: col.name, op: down ? "<" : ">", value: String(v) }]),
+              value: n,
+              text: number(n),
+              of: rows.length,
+              from: "all",
+            },
+          ],
+          stated: [...r.stated, { id: sid, text, value: v, ...(col.unit ? { unit: col.unit } : {}), quote: "" }],
+          guide: { kind: "level", at: sid, axis: "x", name: `${cap(limit.name.trim()) || "Limit"} ${withUnit(text, col.unit)}` },
+        },
+      };
+    }
+  }
+  // Another number of the same picture that the words do give stands in its place.
+  const other = r.facts.find(
+    (x) =>
+      x !== f &&
+      ["mean", "median", "max", "min", "p95", "count", "share", "diff", "change", "percent"].includes(x.kind) &&
+      (held(x.say ?? x.text) || held(x.text)),
+  );
+  return { ...g, recipe: other ? { ...r, mark: other.id } : { ...bare, facts: r.guide?.at === f.id ? r.facts : rest } };
 }

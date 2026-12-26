@@ -55,7 +55,7 @@ export function CheckRows({
   };
 
   const numberRow = (row: CheckRow) => {
-    const each = row.numbers.map(written);
+    const each = row.shown ?? row.numbers.map(written);
     const shown = each.join(" · ");
     const path = row.path;
     return (
@@ -69,6 +69,7 @@ export function CheckRows({
             </>
           )}
           {row.kind === "missing" && <span className="check-more">We couldn{doc.checks ? "’" : "'"}t find it in your files. Fix it in the text, or confirm it.</span>}
+          {row.drawn && <span className="check-more">On your graph, which we drew from your files.</span>}
           {row.quotes.map((q) => (
             <q key={q} className="check-more">
               <Quote text={q} numbers={row.numbers} />

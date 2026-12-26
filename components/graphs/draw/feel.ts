@@ -1,5 +1,5 @@
-import { layout, miniOf, readLook, type Checked, type Laid } from "./index";
-import { fewer, fill, typeset, type Measure } from "./text";
+import { layout, miniOf, readLook, type Checked, type Laid } from "./core";
+import { fewer, fill, guess, typeset, type Measure } from "./text";
 
 /**
  * What makes a graph answer a hand. It redraws the graph at the page's exact width, then:
@@ -7,10 +7,18 @@ import { fewer, fill, typeset, type Measure } from "./text";
  * it until the next press or Esc; arrow keys walk the picked-out marks; a graph with a window can
  * be dragged. Nothing here moves by itself, and a jump doesn't glide for readers who ask for less
  * motion. A drag up or down a phone scrolls the page as usual.
+ *
+ * A plot with `data-as-sent="320"` is in a reader's view already, so it is drawn just as the server
+ * drew it, 320 wide and by the server's own letter widths, and nothing on the page moves. The page
+ * may show it smaller with a transform. Take the attribute away and send the plot `gx-exact`, and it
+ * is drawn at its box's own width.
  */
 const NS = "http://www.w3.org/2000/svg";
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
+
+/** As wide as a drawing is on paper, where a printed page gives it one column of two. */
+const PAPER = 340;
 
 export function feel(root: HTMLElement, g: Checked) {
   const stops = [...root.querySelectorAll<HTMLElement>(".gx-plot")].map((el) => {
@@ -62,6 +70,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const stage = document.createElement("div");
   let laid!: Laid,
     width = 0,
+    sent = false,
     on = -1,
     held = false,
     step = -1,
@@ -75,9 +84,14 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   const put = () => {
     laid = layout(g, width, {
       look,
-      measure,
+      measure: sent ? guess(look.wide, look.one) : measure,
       id,
-      brief: root.hasAttribute("data-brief"),
+      // Only the graph itself gives up words or says its sums (figure.ts). The small graphs never do.
+      brief: main && root.hasAttribute("data-brief"),
+      over: (main && Number(root.getAttribute("data-brief"))) || 0,
+      sums: main && !root.hasAttribute("data-bare"),
+      noteless: root.hasAttribute("data-noteless"),
+      thrift: Number(root.getAttribute("data-thrift")) || 0,
       window: win,
       head: win && laid?.width === width ? laid.scene.head : undefined,
     });
@@ -86,7 +100,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     if (main) {
       const s = root.querySelector("[data-said]"),
         few = Number(s?.getAttribute("data-few") ?? 0),
-        seen = fewer(laid.said, few);
+        seen = fewer(laid.said, few, laid.scene.keep);
       if (s) s.textContent = seen.length ? ` ${typeset(seen.map(stop).join(" "))}` : "";
       // Words left to the press at this width, which the server's own widths had room for.
       const list = root.querySelector(".gx-more ul");
@@ -129,20 +143,41 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     }
   };
   const draw = () => {
-    const w = Math.floor(parseFloat(getComputedStyle(el).width));
-    if (!w || w === width) return;
+    const at = Number(el.dataset.asSent) || 0,
+      w = at || Math.floor(parseFloat(getComputedStyle(el).width));
+    if (paper || !w || (w === width && sent === !!at)) return;
     width = w;
+    sent = !!at;
     put();
     hide();
+    // Out of sight it still has a place, and on a page that has got narrower that place would be past its edge.
+    tip.style.transform = "";
   };
+  /* On paper two columns share the page, and a drawing made for a screen would shrink into one with its letters half their size. A narrow one is drawn for it, and the reader's own comes back after. */
+  let paper = false;
+  const toPaper = () => {
+      if (width <= PAPER) return;
+      hide();
+      paper = true;
+      sent = false;
+      width = PAPER;
+      put();
+    },
+    fromPaper = () => {
+      if (!paper) return;
+      paper = false;
+      width = 0;
+      draw();
+    };
 
   /** Where the graph's own words stand, but for the numbers along its scales. */
   let words: { x: number; y: number; w: number; h: number }[] | null = null;
   const named = () =>
     (words ??= (([o, all]) =>
       all.map((t) => {
-        const q = t.getBoundingClientRect();
-        return { x: q.x - o.x, y: q.y - o.y, w: q.width, h: q.height };
+        const q = t.getBoundingClientRect(),
+          k = o.width / el.offsetWidth || 1;
+        return { x: (q.x - o.x) / k, y: (q.y - o.y) / k, w: q.width / k, h: q.height / k };
       }))([el.getBoundingClientRect(), [...stage.querySelectorAll("text:not(.gx-tk)")]] as const));
   const hide = () => {
     on = -1;
@@ -169,7 +204,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
         i.className = `gx-s-${q.shade}`;
         s.append(i);
       }
-      s.append(q.text);
+      s.append(typeset(q.text));
       tip.append(s);
     }
     // Beside the mark for a mouse; above it for a finger, which would cover anything lower.
@@ -188,7 +223,8 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     // The first of these that hides none of the graph's own words, or the one that hides least.
     const hides = (p: { X: number; Y: number }) =>
         named().reduce(
-          (a, q) => a + Math.max(0, Math.min(p.X + w, q.x + q.w) - Math.max(p.X, q.x)) * Math.max(0, Math.min(p.Y + t, q.y + q.h) - Math.max(p.Y, q.y)),
+          (a, q) =>
+            a + Math.max(0, Math.min(p.X + w, q.x + q.w) - Math.max(p.X, q.x)) * Math.max(0, Math.min(p.Y + t, q.y + q.h) - Math.max(p.Y, q.y)),
           0,
         ),
       { X, Y, side, up } = spots.map((p) => ({ ...p, hidden: hides(p) })).reduce((a, b) => (b.hidden < a.hidden ? b : a));
@@ -201,7 +237,7 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
   };
   const tell = (k: number) => {
     const r = laid.hits.read(k);
-    live.textContent = [r.title, ...r.rows.map((q) => q.text)].join(", ");
+    live.textContent = typeset([r.title, ...r.rows.map((q) => q.text)].join(", "));
   };
   const near = (X: number, Y: number, far = laid.hits.x.length < 40 ? 150 : 64) => {
     const { x, y, shade } = laid.hits;
@@ -220,8 +256,9 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     return k;
   };
   const spot = (e: PointerEvent): [number, number] => {
-    const r = el.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
+    const r = el.getBoundingClientRect(),
+      k = r.width / el.offsetWidth || 1;
+    return [(e.clientX - r.left) / k, (e.clientY - r.top) / k];
   };
 
   // The window
@@ -358,16 +395,21 @@ function one(el: HTMLElement, g: Checked, root: HTMLElement, main: boolean) {
     ["pointerleave", leave],
     ["keydown", key],
     ["blur", blur],
+    ["gx-exact", draw],
   ];
   for (const [n, f] of go1) el.addEventListener(n, f as EventListener);
 
   el.setAttribute("role", "group");
-  el.setAttribute("aria-label", `${stop(typeset(fill(g.recipe.title, g.recipe)))} Arrow keys read each mark.`);
+  el.setAttribute("aria-label", `${stop(typeset(fill(g.recipe.title, g.recipe)))} Arrow keys read the graph point by point.`);
   el.replaceChildren(stage, over, tip, live);
   const watch = new ResizeObserver(draw);
   watch.observe(el);
   draw();
+  addEventListener("beforeprint", toPaper);
+  addEventListener("afterprint", fromPaper);
   return () => {
+    removeEventListener("beforeprint", toPaper);
+    removeEventListener("afterprint", fromPaper);
     watch.disconnect();
     cancelAnimationFrame(glide);
     cancelAnimationFrame(ask);

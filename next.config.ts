@@ -46,8 +46,59 @@ const testBuild: NextConfig = {
   },
 };
 
+/**
+ * What keeps the upload under Cloudflare's 10 MB. Next builds the server's code three times over: for pages, for the actions a
+ * button calls, and for the browser's own components, which the server draws once. A file all three need is uploaded three times.
+ *
+ * - The graph engine is by far the largest of those. It is plain TypeScript with nothing of React in it, so one copy serves all
+ *   three. "shared" is Next's own name for that: its request storage is built the same way.
+ * - The readers of a person's files, and the half of the engine that makes a graph from them, run in a browser alone, after a
+ *   press. Next would build them for the server too, so they are left out there. A server file that asked for one would get an
+ *   empty module; e2e/graphs-switch.spec.ts holds that none does.
+ *
+ * Without the two the upload of 26 December 2026 came to 12.2 MB, with them to 8.2.
+ */
+const ENGINE = /[\\/](?:lib|components)[\\/]graphs[\\/](?!form-code\.ts$).+\.ts$/;
+const BROWSER_ONLY = ["unpdf", "mammoth", "jszip"];
+const BROWSER_ONLY_FILES = ["lib/graph-maker/steps.ts", "lib/graph-maker/redraw.ts", "components/exhbt-editor/figures/graph/from-files.ts"];
+type Webpack = NonNullable<NextConfig["webpack"]>;
+type Rule = { oneOf?: Rule[]; issuerLayer?: unknown; use?: unknown; exclude?: unknown };
+function lighter(config: Parameters<Webpack>[0]) {
+  // Next picks a file's loader by who asks for it, and the same file through another loader is a second copy. Every rule that
+  // asks who it is for passes the engine by, so all of it goes through the one that doesn't.
+  const pass = (rules: Rule[]) => {
+    for (const r of rules) {
+      if (r?.oneOf) pass(r.oneOf);
+      if (r?.issuerLayer && r.use) r.exclude = [r.exclude ?? [], ENGINE].flat();
+    }
+  };
+  pass(config.module.rules);
+  config.module.rules.push({ test: ENGINE, layer: "shared" });
+  config.plugins.push({ apply: onlyOnce });
+  for (const name of BROWSER_ONLY) config.resolve.alias[name] = false;
+  for (const file of BROWSER_ONLY_FILES) config.resolve.alias[join(process.cwd(), file)] = false;
+}
+/** Two copies are worse than heavy: the engine's code for a kind of graph is loaded into one of them and asked for in the other. So the build stops. */
+function onlyOnce(compiler: { hooks: { compilation: { tap(name: string, fn: (c: Compiled) => void): void } } }) {
+  compiler.hooks.compilation.tap("OneEngine", (c) =>
+    c.hooks.finishModules.tap("OneEngine", (modules) => {
+      const seen = new Set<string>();
+      for (const { resource } of modules)
+        if (resource && ENGINE.test(resource)) {
+          if (seen.has(resource)) c.errors.push(new Error(`${resource} is in the server's build twice. See "lighter" in next.config.ts.`));
+          seen.add(resource);
+        }
+    }),
+  );
+}
+type Compiled = { errors: Error[]; hooks: { finishModules: { tap(name: string, fn: (modules: Iterable<{ resource?: string }>) => void): void } } };
+
 const nextConfig: NextConfig = {
   ...(forTests ? testBuild : {}),
+  webpack: (config, options) => {
+    if (options.isServer && options.nextRuntime === "nodejs") lighter(config);
+    return forTests ? testBuild.webpack!(config, options) : config;
+  },
   // The e2e test server builds into its own folder, so tests can run while `npm run dev` is up.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Fixed at build time so static pages and server code agree (see lib/site.ts).

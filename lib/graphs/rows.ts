@@ -65,9 +65,9 @@ export function whenIn(r: Rows, x: Col | undefined, s: string): number[] {
       const n = String(w.v).replace(".", "\\.");
       return /^(1[5-9]|20)\d\d$/.test(String(w.v)) && !x.unit
         ? new RegExp(`\\b${n}\\b`).test(low)
-        : new RegExp(x.unit ? `(?<![\\d.])${n}\\s?${x.unit.replace(/[^\w]/g, ".").toLowerCase()}(?!\\w)` : `\\b${word || "\u0000"}s?\\s+${n}(?![\\d.])`).test(
-            low,
-          );
+        : new RegExp(
+            x.unit ? `(?<![\\d.])${n}\\s?${x.unit.replace(/[^\w]/g, ".").toLowerCase()}(?!\\w)` : `\\b${word || "\u0000"}s?\\s+${n}(?![\\d.])`,
+          ).test(low);
     })
     .map((w) => w.v);
 }
@@ -161,7 +161,9 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
     const h = tops[0]!,
       whole = /\b(?:every|each|all)\b/i.exec(s.slice(h.index)),
       but = /\b(?:except|apart from|but|bar|other than)\b(.*)$/i.exec(s)?.[1],
-      out = but ? R.names.filter((n) => who(but) === n || new RegExp(`(?<!\\w)${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "i").test(but)) : [];
+      out = but
+        ? R.names.filter((n) => who(but) === n || new RegExp(`(?<!\\w)${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "i").test(but))
+        : [];
     if (whenIn(R, when, s.slice(0, h.index)).length === 1 && whole && (!but || out.length)) {
       const timed = TIMED.test(ys[0]!.unit ?? ""),
         up = h[1] ? true : h[2] ? false : h[3] ? timed : !timed,
@@ -179,10 +181,13 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
     const h = tops[0]!,
       timed = TIMED.test(ys[0]!.unit ?? ""),
       owes =
-        /^\s+(?:\w+ )?(?:loss|deficit|shortfall)\b/i.test(s.slice(h.index + h[0].split(/\s/)[0]!.length)) && ys[0]!.num!.some((v, i) => t.keep[i] && v < 0),
+        /^\s+(?:\w+ )?(?:loss|deficit|shortfall)\b/i.test(s.slice(h.index + h[0].split(/\s/)[0]!.length)) &&
+        ys[0]!.num!.some((v, i) => t.keep[i] && v < 0),
       up = owes ? !h[1] : h[1] ? true : h[2] ? false : h[3] ? timed : !timed,
       after =
-        /^(?:\s+(?!(?:by|for|on|in|at|than|when|while|and|but|of|with|from|to)\b)[a-z]+){1,3}/i.exec(s.slice(h.index + h[0].split(/\s/)[0]!.length))?.[0] ?? "",
+        /^(?:\s+(?!(?:by|for|on|in|at|than|when|while|and|but|of|with|from|to)\b)[a-z]+){1,3}/i.exec(
+          s.slice(h.index + h[0].split(/\s/)[0]!.length),
+        )?.[0] ?? "",
       noun = `${h[5] ?? ""} ${h[6] ?? ""} ${after}`.toLowerCase(),
       last = R.whens.at(-1)?.v;
     const cols = ys.length > 1 || at.v.small === "points" ? [...ys, ...(x?.num && at.v.small === "points" ? [x] : [])] : ys,
@@ -349,7 +354,8 @@ export function rowClaims(m: Settled, s: string, at: At, facts: F[]): string | t
     };
     const p = a && by(a),
       q = b && by(b);
-    if (a && b && a !== b && typeof p === "number" && typeof q === "number") return (grew[4] ? p > q : p < q) ? true : `"${grew[4] ?? grew[5]}", and it isn't`;
+    if (a && b && a !== b && typeof p === "number" && typeof q === "number")
+      return (grew[4] ? p > q : p < q) ? true : `"${grew[4] ?? grew[5]}", and it isn't`;
   }
   // One named thing against another: "bigger than rye".
   const than = /\b(?:than|over|against)\b/i.exec(s),

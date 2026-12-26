@@ -25,8 +25,8 @@ export function ReadGraph({ said, data, views, className, style, children }: { s
       if (e.type !== "focus") last = e; // what the hand did last while the code was on its way is what is answered
       if (asked) return;
       asked = true;
-      import("./feel").then(
-        ({ feel }) => {
+      import("./feel").then((m) => m.ready(data)).then(
+        (feel) => {
           if (gone) return;
           off();
           stop = feel(el, data, views, last);
