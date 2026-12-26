@@ -3,7 +3,7 @@
 import "../../css/redraw-sheet.css";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { again } from "../../again";
-import { useUiState } from "../../context";
+import { useEnv, useUiState } from "../../context";
 import { Sheet } from "../../ui/Sheet";
 import { REDRAW_WORDS as WORDS } from "@/lib/graph-redraw";
 
@@ -16,10 +16,13 @@ import { REDRAW_WORDS as WORDS } from "@/lib/graph-redraw";
 const Redraw = lazy(() => again(() => import("./Redraw")).catch(() => ({ default: () => <p>This couldn&apos;t be fetched. Close it and try again.</p> })));
 
 export function RedrawSheet(): ReactNode {
+  const redraw = useEnv().redraw;
   const sectionId = useUiState((s) => (s.sheet?.name === "redraw" ? s.sheet.sectionId : undefined));
   const [title, setTitle] = useState<string>(WORDS.title);
   const last = useRef(sectionId);
   if (sectionId) last.current = sectionId;
+  // Only for a person who gets the new graphs: for everybody else nothing of the sheet is on the page, not even shut.
+  if (!redraw) return null;
   return (
     // After a yes the press that opened it is gone with the picture: the focus goes to the way back on the graph that took its
     // place. Otherwise it goes to the press itself, which Safari never focused when it was pressed.

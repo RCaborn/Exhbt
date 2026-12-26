@@ -1,7 +1,9 @@
-import type { FigureBox } from "../exhbt/blocks";
+import type { FigureBox, SectionOf } from "../exhbt/blocks";
 import { checkGraph } from "../graph-check";
-import { figureCalled, pickedAmong } from "../graph-redraw";
+import { markSaid } from "@/components/graphs/draw/asked/theirs";
+import { figureCalled, forVisitors, heldIn, NO_TITLE, pickedAmong, speaksToStudent } from "../graph-redraw";
 import { redrawn } from "../graphs/first";
+import { read as readGraph } from "../graphs/forms/all";
 import { readFile, type InFile, type RawTable } from "../graphs/read";
 import type { PlotData, Recipe } from "../graphs/recipe";
 import type { Part, Theirs } from "../graphs/rings";
@@ -37,8 +39,12 @@ export type TheirsRead = {
   /** Each set's name as we read it, in their order. One set with no name is "". */
   sets: string[];
   rings: Ring[];
-  /** Ours, drawn from that one table and already checked as the server checks every graph. */
+  /** Ours, drawn from that one table and already checked as the server checks every graph. Its words are the ones a visitor may read (forVisitors, lib/graph-redraw.ts). */
   graph: { recipe: Recipe; rows?: PlotData };
+  /** Ours as the plain chart a project keeps beside it, whose words are the ones that count towards the page's limit. */
+  chart: SectionOf<"graph">["chart"];
+  /** Which of the titles it was asked to try is ours' title, from 0, or -1 where none could be and the engine named it from the graph itself. */
+  titled: number;
   /** What the page has to say beside it, a sentence each: what ours leaves out, and how finely the graph could be read. */
   told: string[];
 };
@@ -46,7 +52,10 @@ export type TheirsRead = {
 export type TheirsCant = { cant: string };
 
 export const CANT = {
-  none: "We couldn’t find a graph we can read where this picture was cut from. It may be a scan or a photo, which holds no lines or points to measure.",
+  none: "We couldn’t find lines, bars or points we can measure where this picture was cut from.",
+  several: "This picture holds more than one graph. We can redraw one at a time, so it stays as your own picture.",
+  title: "We have no title for it yet. Write a short caption under your picture, with no number that isn’t on the graph, then try again.",
+  visitor: "Our words for a graph like this aren’t ready for a visitor’s page yet, so it stays as your own picture.",
   checks: "Our drawing of it didn’t pass our own checks, so it stays as your own picture.",
   broke: "Something went wrong while we read it.",
 } as const;
@@ -75,34 +84,56 @@ export function ringsOf(t: RawTable): Ring[] {
 /**
  * The graph on this page of a PDF, read from the file and drawn again. `titles` are the student's own words to try as its
  * title, the best first (titlesFor, lib/graph-redraw.ts): the first whose every number stands on the picture is taken,
- * and with none the engine names it itself.
+ * and with none the engine names it from the graph itself. A picture that holds more than one graph, and a graph whose
+ * words would speak to the student on a visitor's page, stay the student's own picture.
  */
 export async function redrawPdf(file: InFile, at: { page: number; box?: FigureBox }, titles: readonly string[] = []): Promise<TheirsRead | TheirsCant> {
   const read = await readFile(file);
   const graphs = read.tables.filter((t) => t.from.kind === "pdf-figure" && t.theirs && t.rings), stays = read.stays ?? [];
-  const i = pickedAmong(graphs.map((t) => ({ page: t.rings!.page, box: t.rings!.box })), at);
+  const found = graphs.map((t) => ({ page: t.rings!.page, box: t.rings!.box }));
+  // A picture of two graphs, "(a)" and "(b)", is never one of them: a yes would take the other off the page.
+  if (heldIn([...found, ...stays], at) > 1) return { cant: CANT.several };
+  const i = pickedAmong(found, at);
   if (i < 0) {
     const kept = pickedAmong(stays, at);
     return { cant: kept >= 0 ? stays[kept]!.why : CANT.none };
   }
-  const table = graphs[i]!;
-  let drawn: ReturnType<typeof redrawn> | null = null;
-  for (const title of [...titles, null]) {
-    drawn = redrawn(table, title ? { title } : {}, null);
-    if (!("cant" in drawn)) break;
-  }
-  if (!drawn || "cant" in drawn) return { cant: drawn?.cant ?? CANT.checks };
-  const checked = checkGraph(drawn.g.recipe, drawn.g.data);
-  if (!checked.ok) return { cant: CANT.checks };
-  const rings = ringsOf(table);
+  const table = graphs[i]!, rings = ringsOf(table);
   if (!rings.length) return { cant: CANT.none };
-  return {
-    figure: figureCalled(table.caption),
-    page: table.rings!.page ?? at.page,
-    box: table.rings!.box,
-    sets: table.theirs!.sets.map((s) => s.name),
-    rings,
-    graph: { recipe: drawn.g.recipe, ...(drawn.g.data ? { rows: drawn.g.data } : {}) },
-    told: [...new Set([...drawn.told, ...(table.notes ?? [])])],
-  };
+  // Each title in turn, and last the engine's own. One that the engine or the server's check won't take gives way to the next.
+  let why: string = CANT.checks;
+  for (const [k, title] of [...titles, null].entries()) {
+    const drawn = redrawn(table, title ? { title } : {}, null);
+    if ("cant" in drawn) {
+      why = drawn.cant;
+      continue;
+    }
+    // What is kept is what a visitor reads: no file's name, and nothing said to the student.
+    const recipe = forVisitors(drawn.g.recipe);
+    if (recipe.title === NO_TITLE) {
+      why = CANT.title;
+      continue;
+    }
+    if ([markSaid(readGraph({ ...drawn.g, recipe })), ...(recipe.notes ?? [])].some(speaksToStudent)) {
+      why = CANT.visitor;
+      continue;
+    }
+    const checked = checkGraph(recipe, drawn.g.data);
+    if (!checked.ok) {
+      why = CANT.checks;
+      continue;
+    }
+    return {
+      figure: figureCalled(table.caption),
+      page: table.rings!.page ?? at.page,
+      box: table.rings!.box,
+      sets: table.theirs!.sets.map((s) => s.name),
+      rings,
+      graph: { recipe, ...(drawn.g.data ? { rows: drawn.g.data } : {}) },
+      chart: checked.chart,
+      titled: title === null ? -1 : k,
+      told: [...new Set([...drawn.told, ...(table.notes ?? [])])],
+    };
+  }
+  return { cant: why };
 }

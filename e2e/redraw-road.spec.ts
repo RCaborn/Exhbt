@@ -58,6 +58,7 @@ test("a graph drawn in a PDF is read from the file and drawn beside theirs, and 
     const html = figure({ recipe: live.recipe!, data: live.recipe!.data && "in" in live.recipe!.data ? live.recipe!.data.in : undefined }, [680], { id: "t" }).html;
     is("an employer is told it was read from a figure of the report", /How the data was read<\/summary><ul><li>Read (?:off|from) [^<]*figure 1 on page 2\.<\/li>/.test(html), /<details class="gx-more">[\s\S]*?<\/details>/.exec(html)?.[0]);
     is("and never that every number is from a data file", !/every number|from the file|\.csv|\.xlsx/i.test(html.replace(/<svg[\s\S]*?<\/svg>/g, "")));
+    is("and never the name of the student's file", !/report\.pdf/i.test(html) && !JSON.stringify(live).includes("report.pdf"));
 
     // A title with a number the picture doesn't bear out is passed over for the next of the student's own.
     const wrong = await redrawPdf({ name: "report.pdf", bytes: reportBytes() }, { page: 2, box: drafted.box }, ["Ibuprofen peaked at 99 mg/L", "Plasma ibuprofen for each volunteer"]);
@@ -81,9 +82,12 @@ test("a graph that can't be read comes back as one plain reason, and nothing hal
   const elsewhere = await redrawPdf({ name: "report.pdf", bytes: reportBytes() }, { page: 1 });
   is("the wrong page", "cant" in elsewhere && elsewhere.cant === CANT.none);
   const many = await redrawPdf(drawnPdf("p30-small-multiples"), { page: 1 });
-  is("a whole page of four graphs is none of them", "cant" in many && many.cant === CANT.none);
-  const one = await redrawPdf(drawnPdf("p30-small-multiples"), { page: 1, box: { x: 0.07, y: 0.11, w: 0.42, h: 0.38 } });
+  is("a whole page of four graphs is none of them, and says that it holds more than one", "cant" in many && many.cant === CANT.several);
+  // With the student's caption for its title: this small graph has no words of its own to be called by, and none is ever headed "Your graph" (e2e/redraw-mend.spec.ts).
+  const one = await redrawPdf(drawnPdf("p30-small-multiples"), { page: 1, box: { x: 0.07, y: 0.11, w: 0.42, h: 0.38 } }, ["What the graph shows"]);
   is("and the box says which", !("cant" in one) && one.rings.length > 0, JSON.stringify(one).slice(0, 200));
+  const bare = await redrawPdf(drawnPdf("p30-small-multiples"), { page: 1, box: { x: 0.07, y: 0.11, w: 0.42, h: 0.38 } });
+  is("with no caption and no words of its own it asks for a caption", "cant" in bare && bare.cant === CANT.title, JSON.stringify(bare).slice(0, 200));
   const broken = await redrawPdf({ name: "report.pdf", bytes: new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52, 10, 1, 2, 3]) }, { page: 1 });
   is("a file that isn't a PDF after all", "cant" in broken && broken.cant === CANT.none, JSON.stringify(broken).slice(0, 200));
   for (const r of [heat, twin, shade, pie]) is("every reason is one or two plain sentences", "cant" in r && r.cant.split(/(?<=[.!?])\s+/).length <= 2 && !/[\u2014!]/.test(r.cant), "cant" in r ? r.cant : "");

@@ -11,7 +11,8 @@ import { drawGraph, lookOf, WIDTHS } from "@/components/graphs/drawn";
 import { figure } from "@/components/graphs/draw/figure";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
-import { plain, type Picked, type SectionOf } from "@/lib/exhbt/blocks";
+import { formatLimits, plain, wordCount, type Picked, type SectionOf } from "@/lib/exhbt/blocks";
+import { formatOf } from "@/lib/exhbt/formats";
 import { CANT, type TheirsRead } from "@/lib/graph-maker/redraw";
 import { NEW_GRAPH } from "@/lib/graph-question";
 import { fetchForm } from "@/lib/graphs/forms/one";
@@ -40,15 +41,27 @@ const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-redu
 const asPdf = (name: string) => (/\.pdf$/i.test(name) ? name : `${name || "report"}.pdf`);
 
 export default function Redraw({ sectionId, onTitle }: { sectionId: string; onTitle: (title: string) => void }): ReactNode {
-  const env = useEnv(), store = useStoreInternal(), files = useFiles(), { uiApi } = useRuntime();
+  const env = useEnv(), store = useStoreInternal(), files = useFiles(), { ui, uiApi } = useRuntime();
   // The picture as it stood when the sheet opened: the sheet is about that one, whatever the page does meanwhile.
   const [image] = useState(() => {
     const s = store.section(sectionId);
     return canRedraw(store.get(), s) ? (s as Image) : null;
   });
   const [state, setState] = useState<State>({ is: "reading" });
-  const [busy, setBusy] = useState(false), [said, setSaid] = useState("");
+  const [busy, setBusy] = useState(false), [said, setSaid] = useState(""), [failed, setFailed] = useState(0);
+  // The picture's own tick, "I may share this" (decision 0017). Ours shows what the figure showed, so a figure that isn't
+  // ticked yet is ticked here before the yes.
+  const [may, setMay] = useState(() => image?.picked.shareOk ?? false);
   const bench = useRef<{ close(): void } | null>(null);
+  // The call that keeps the graph, while it is on its way. It ends with the sheet: a yes that hasn't landed when the
+  // sheet is shut, by "No, keep mine", the close button or Escape, never lands.
+  const saving = useRef<AbortController | null>(null);
+  useEffect(() => () => saving.current?.abort(), []);
+  /** Whether this sheet is still the one that is open, on this picture. */
+  const here = () => {
+    const open = ui.get().sheet;
+    return open?.name === "redraw" && open.sectionId === sectionId;
+  };
 
   useEffect(() => {
     let live = true, crop = "";
@@ -90,60 +103,102 @@ export default function Redraw({ sectionId, onTitle }: { sectionId: string; onTi
 
   useEffect(() => onTitle(state.is === "cant" ? WORDS.cantTitle : WORDS.title), [state.is, onTitle]);
 
-  const close = () => uiApi.close();
+  // "No" is a no at any moment: while a yes is on its way it stops it, and the page stays as it was.
+  const close = () => {
+    saving.current?.abort();
+    if (here()) uiApi.close();
+  };
   async function yes(read: Read) {
-    if (busy || !image) return;
+    if (saving.current || !image) return;
+    const fail = (text: string) => {
+      setSaid(text);
+      setFailed((n) => n + 1);
+    };
+    if (!may) return fail(WORDS.mayFirst);
+    const ask = new AbortController(), still = () => !ask.signal.aborted && here();
+    saving.current = ask;
     setBusy(true);
     setSaid(WORDS.saving);
     try {
-      const res = await fetch(`/api/exhbts/${env.id}/graph`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sectionId: NEW_GRAPH, recipe: read.graph.recipe, rows: read.graph.rows }) });
+      const res = await fetch(`/api/exhbts/${env.id}/graph`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sectionId: NEW_GRAPH, recipe: read.graph.recipe, rows: read.graph.rows }), signal: ask.signal });
       const data = (await res.json().catch(() => ({}))) as { section?: SectionOf<"graph">; error?: string };
+      // The sheet was shut, or another is open, while the server answered: nothing changes on the page.
+      if (!still()) return;
       // The server found something our own check didn't: there is no redraw, and the picture stays.
       if (res.status === 422) return setState({ is: "cant", why: CANT.checks });
-      if (!res.ok || !data.section) return setSaid(res.status === 413 && data.error ? data.error : WORDS.notSaved);
-      const section = data.section, next = drawnInstead(store.get(), image.id, section);
-      if (!next) return setSaid(WORDS.notSaved);
+      if (!res.ok || !data.section) return fail(res.status === 413 && data.error ? data.error : WORDS.notSaved);
+      // The picture is kept as it stands now, ticked as theirs to share.
+      const now = store.get(), ticked = { ...now, sections: now.sections.map((x) => (x.id === image.id && x.kind === "image" && x.picked ? { ...x, picked: { ...x.picked, shareOk: true } } : x)) };
+      const section = data.section, next = drawnInstead(ticked, image.id, section);
+      if (!next) return fail(WORDS.notSaved);
       store.patchDoc(() => next, "draw your graph in our style");
-      close();
+      uiApi.close();
       uiApi.say(WORDS.done);
     } catch {
-      setSaid(WORDS.notSaved);
+      if (still()) fail(WORDS.notSaved);
     } finally {
-      setBusy(false);
+      if (saving.current === ask) saving.current = null;
+      if (!ask.signal.aborted) setBusy(false);
     }
   }
+
+  // What a screen reader hears of the whole sheet, in one place that is there from the start: that it is being read, that it
+  // was read and how many points there are to check, or why it can't be.
+  const heard = state.is === "reading" ? WORDS.reading : state.is === "cant" ? cantSaid(state.why) : WORDS.heard(state.rings.length);
+  const status = (
+    <p role="status" className="sr-only" data-testid="redraw-heard">
+      {heard}
+    </p>
+  );
 
   if (state.is === "reading" || state.is === "cant") {
     const src = image ? files.url(image.fileId) : null;
     return (
-      <div className="xe-redraw xe-redraw-one" data-state={state.is} data-testid="redraw">
-        {src && <img src={src} alt={image?.alt || "Your graph"} width={image?.w} height={image?.h} />}
-        <div>
-          {state.is === "reading" ? (
-            <p role="status" className="xe-redraw-say">
-              {WORDS.reading}
-            </p>
-          ) : (
-            <>
-              <p className="xe-redraw-say" role="status">
-                {state.why} {WORDS.stays}
-              </p>
-              <div className="xe-redraw-acts">
-                <Button variant="primary" onClick={close}>
-                  {WORDS.keepMine}
-                </Button>
-              </div>
-            </>
-          )}
+      <>
+        {status}
+        <div className="xe-redraw xe-redraw-one" data-state={state.is} data-testid="redraw">
+          {src && <img src={src} alt={image?.alt || "Your graph"} width={image?.w} height={image?.h} />}
+          <div>
+            {state.is === "reading" ? (
+              <p className="xe-redraw-say">{WORDS.reading}</p>
+            ) : (
+              <>
+                <p className="xe-redraw-say">{cantSaid(state.why)}</p>
+                <div className="xe-redraw-acts">
+                  <Button variant="primary" onClick={close}>
+                    {WORDS.keepMine}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      </>
     );
   }
-  return <Pair read={state} theme={env.theme} busy={busy} said={said} onYes={() => void yes(state)} onNo={close} />;
+  // What the sheet says before the yes about ours' own words: a caption that couldn't be its title, and a page that ours
+  // would take past its word limit.
+  const doc = store.get(), caption = image ? plain(image.caption).trim() : "", most = formatLimits(formatOf(doc)).totalWords;
+  const after = image ? wordCount({ ...doc, sections: doc.sections.map((x) => (x.id === image.id ? { id: image.id, kind: "graph" as const, chart: state.chart } : x)) }) : 0;
+  const notes = [...(caption && state.titled !== 0 ? [WORDS.titled(state.graph.recipe.title)] : []), ...(after > most ? [WORDS.tooLong(after, most)] : [])];
+  return (
+    <>
+      {status}
+      <Pair read={state} notes={notes} theme={env.theme} busy={busy} said={said} failed={failed} may={image?.picked.shareOk ? null : may} onMay={setMay} onYes={() => void yes(state)} onNo={close} />
+    </>
+  );
 }
 
-function Pair({ read, theme, busy, said, onYes, onNo }: { read: Read; theme: ReturnType<typeof useEnv>["theme"]; busy: boolean; said: string; onYes: () => void; onNo: () => void }) {
-  const pair = useRef<HTMLDivElement>(null), theirs = useRef<HTMLImageElement>(null), ours = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
+/** Why it can't be read, and that the picture stays, said once: many of the reader's own reasons end by saying so. */
+const cantSaid = (why: string): string => (/stays as your own picture/.test(why) || /try again\.$/.test(why) ? why : `${why} ${WORDS.stays}`);
+
+function Pair({ read, notes, theme, busy, said, failed, may, onMay, onYes, onNo }: { read: Read; notes: string[]; theme: ReturnType<typeof useEnv>["theme"]; busy: boolean; said: string; /** How many times a yes has failed. */ failed: number; /** The picture's tick where it came unticked, or null where it was ticked already. */ may: boolean | null; onMay: (on: boolean) => void; onYes: () => void; onNo: () => void }) {
+  const pair = useRef<HTMLDivElement>(null), theirs = useRef<HTMLImageElement>(null), ours = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), acts = useRef<HTMLDivElement>(null);
+  // "Yes" can't be pressed while it is on its way, and a button that can't be pressed loses the keyboard's focus. After a
+  // yes that failed the focus goes back to it, to be tried again.
+  useEffect(() => {
+    if (failed && !busy) acts.current?.querySelector<HTMLElement>("button")?.focus();
+  }, [failed, busy]);
   const [picked, setPicked] = useState(-1), [colours, setColours] = useState<(Rgb | null)[]>([]), [landed, setLanded] = useState(calm);
   const { rings } = read, n = rings.length;
   // Ours as a page draws it, at its three widths, of which the stylesheet shows one. It stands still here: what answers a
@@ -226,7 +281,9 @@ function Pair({ read, theme, busy, said, onYes, onNo }: { read: Read; theme: Ret
         onPointerLeave={(e) => e.pointerType === "mouse" && setPicked(-1)}
       >
         <div className="xe-redraw-ask">
-          <p className="xe-redraw-say">{WORDS.read(n, read.figure)}</p>
+          <p className="xe-redraw-say">
+            {WORDS.read(n, read.figure)} {WORDS.wrong}
+          </p>
           <p className="xe-redraw-lab">{WORDS.yours}</p>
         </div>
         <div className="xe-redraw-yours">
@@ -284,9 +341,9 @@ function Pair({ read, theme, busy, said, onYes, onNo }: { read: Read; theme: Ret
         </div>
         <canvas ref={canvas} aria-hidden />
       </div>
-      {read.told.length > 0 && (
-        <ul className="xe-redraw-told">
-          {read.told.map((t) => (
+      {notes.length + read.told.length > 0 && (
+        <ul className="xe-redraw-told" data-testid="redraw-told">
+          {[...notes, ...read.told].map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>
@@ -295,13 +352,17 @@ function Pair({ read, theme, busy, said, onYes, onNo }: { read: Read; theme: Ret
         <p className="xe-redraw-read" data-testid="redraw-read">
           {picked >= 0 ? rings[picked]!.says : <span>{WORDS.keep}</span>}
         </p>
-        <div className="xe-redraw-acts">
+        {may !== null && (
+          <label className="xe-redraw-may">
+            <input type="checkbox" checked={may} onChange={(e) => onMay(e.target.checked)} data-testid="redraw-may" />
+            {WORDS.may}
+          </label>
+        )}
+        <div ref={acts} className="xe-redraw-acts">
           <Button variant="primary" disabled={busy} onClick={onYes}>
             {WORDS.yes}
           </Button>
-          <Button disabled={busy} onClick={onNo}>
-            {WORDS.no}
-          </Button>
+          <Button onClick={onNo}>{WORDS.no}</Button>
         </div>
         <p role="status" className="xe-redraw-status empty:hidden">
           {said}

@@ -69,21 +69,28 @@ export function figureCalled(caption: string | null | undefined): string {
   return no ? `Figure ${no}` : NO_NAME;
 }
 
-/** A caption without the label in front of it: "Figure 5: Plasma ibuprofen over time" is "Plasma ibuprofen over time". */
-const bare = (caption: string): string =>
+/**
+ * A caption without the label in front of it: "Figure 5: Plasma ibuprofen over time" is "Plasma ibuprofen over time". The
+ * label goes only where a colon, a full stop or a dash parts it from the words, or where it is the whole caption:
+ * "Figure 5 shows that ibuprofen fell" is a sentence, and stays one. Braces are taken out, since a title holds none.
+ */
+export const bare = (caption: string): string =>
   caption
-    .replace(/^\s*fig(?:ure|\.)?\s*\d+(?:\.\d+)?[a-z]?\s*[:.\u2013\u2014-]?\s*/i, "")
+    .replace(/[{}]/g, "")
+    .replace(/^\s*fig(?:ure|\.)?\s*\d+(?:\.\d+)?[a-z]?\s*(?:[:.\u2013\u2014-]\s*|$)/i, "")
     .replace(/\s+/g, " ")
     .replace(/[.\s]+$/, "")
     .trim();
 
+/** The longest caption that is tried as a title. */
+export const TITLE_MOST = 120;
 /**
  * The titles to try, the best first: the caption under the picture on the student's page, then the report's own caption,
  * then the figure's name. Every one is the student's own words: no AI writes a title and none looks at one. The engine
  * takes the first whose every number stands on the picture.
  */
 export function titlesFor(own: string, report: string | null | undefined, figure: string): string[] {
-  const out = [bare(own), bare(report ?? ""), figure === NO_NAME ? "" : figure].filter((t) => t.length > 0 && t.length <= 120);
+  const out = [bare(own), bare(report ?? ""), figure === NO_NAME ? "" : figure].filter((t) => t.length > 0 && t.length <= TITLE_MOST);
   return [...new Set(out)];
 }
 
@@ -113,4 +120,48 @@ export function pickedAmong(found: readonly Placed[], at: { page: number; box?: 
     if (share > most) [best, most] = [i, share];
   }
   return best;
+}
+
+/**
+ * How many of the graphs on the picture's page the picture holds: those whose middle, or more than half of whose box, is
+ * inside it, and every one on the page where the picture is the whole page. A picture that holds more than one is never
+ * redrawn: ours would be one of them, and a yes would take the others off the page without a word.
+ */
+export function heldIn(found: readonly Placed[], at: { page: number; box?: FigureBox }): number {
+  const here = found.filter((g) => g.page === at.page);
+  if (!at.box) return here.length;
+  const [l, t, r, b] = edgesOf(at.box);
+  return here.filter(({ box }) => {
+    const x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2, w = Math.min(r, box[2]) - Math.max(l, box[0]), h = Math.min(b, box[3]) - Math.max(t, box[1]);
+    const whole = (box[2] - box[0]) * (box[3] - box[1]);
+    return (x > l && x < r && y > t && y < b) || (w > 0 && h > 0 && whole > 0 && (w * h) / whole > 0.5);
+  }).length;
+}
+
+/* ---------------- What a visitor reads ---------------- */
+
+/** What a redrawn graph was read from, as a visitor is told it. Never the file's own name: people name a report after themselves, or put a candidate number in it. */
+export const THE_REPORT = "the report";
+/** The engine's last resort for a title, which speaks to the student and so never goes on a page. */
+export const NO_TITLE = "Your graph";
+
+/** The engine's sentences about what ours leaves out, as it says them to the student in the sheet, and the same said to anybody. */
+const TO_ANYBODY: readonly (readonly [RegExp, string])[] = [
+  [/^Your graph also says (.+)\. Ours leaves (it|them) out\.$/, "The original graph also says $1. This one leaves $2 out."],
+  [/^Your bars start at (.+)\. Ours start at 0, so twice the length is twice the amount\.$/, "The original bars start at $1. These start at 0, so twice the length is twice the amount."],
+  [/^Your boxes differ in width\. Ours are all one width\.$/, "The original boxes differ in width. These are all one width."],
+];
+export function toAnybody(note: string): string {
+  for (const [said, plainly] of TO_ANYBODY) if (said.test(note)) return note.replace(said, plainly);
+  return note;
+}
+/** Whether a sentence of ours speaks to the student: "yours", "ours". Such a sentence is for the sheet, and never for a page an employer reads. */
+export const speaksToStudent = (t: string): boolean => /\b(?:you|your|yours|ours)\b/i.test(t);
+
+/**
+ * A redrawn graph's recipe as it is kept: what it was read from is "the report", never the file's name, and what the
+ * engine says about the two graphs is said to anybody. The marks, the scales and the numbers are not touched.
+ */
+export function forVisitors<R extends { from: { file: string }; notes?: string[] }>(recipe: R): R {
+  return { ...recipe, from: { ...recipe.from, file: THE_REPORT }, ...(recipe.notes ? { notes: recipe.notes.map(toAnybody) } : {}) };
 }

@@ -12,6 +12,17 @@ export const WORDS = {
   reading: REDRAW_WORDS.reading,
   /** "We read the 63 ringed points off Figure 5. Press any of them to check it." */
   read: (n: number, figure: string) => `We read the ${points(n)} off ${figure}. Press ${n === 1 ? "it" : "any of them"} to check it.`,
+  /** What to do when a ring is wrong, said before anything is pressed. */
+  wrong: "If one is wrong, press “No, keep mine” and your picture stays. After a yes you can still go back to it.",
+  /** What a screen reader hears once the graph is read. */
+  heard: (n: number) => `Read. ${n} ${n === 1 ? "point" : "points"} to check.`,
+  /** Where the caption under their picture couldn't be ours' title. */
+  titled: (title: string) => `We couldn’t use your caption as its title, so ours is called “${title}”. A title can’t be long, or hold a number that isn’t on the graph.`,
+  /** Where ours would take the page past its word limit. */
+  tooLong: (n: number, most: number) => `With this graph your page would have ${n} words, and ${most} is the most. You can say yes and trim before you publish.`,
+  /** The picture's own tick (decision 0017), asked here where the picture hasn't been ticked: ours shows what the figure showed. */
+  may: "I may share this figure on my exhbt",
+  mayFirst: "Tick that you may share this figure first.",
   yours: "Yours",
   ours: "Ours",
   sameAxes: "on the same axes",

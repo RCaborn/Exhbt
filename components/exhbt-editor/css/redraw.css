@@ -109,6 +109,8 @@
     background: var(--swatch);
     /* A pale colour of theirs still shows on the sheet. */
     outline: 1px solid var(--color-line);
+    /* It is their line's own colour, which a contrast theme would otherwise take away. */
+    forced-color-adjust: none;
   }
   /* Ours waits for the readings with its axes drawn (the drawing's "ground" layer): its marks and lines come up as they
      land. Under reduced motion they are simply there. */
@@ -154,6 +156,22 @@
   .xe-redraw-read span {
     color: var(--color-graphite);
   }
+  /* The picture's own tick, where it came unticked. */
+  .xe-redraw-may {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 1.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    color: var(--color-ink);
+  }
+  .xe-redraw-may input {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    accent-color: var(--color-jade);
+  }
   .xe-redraw-acts {
     display: flex;
     flex-wrap: wrap;
@@ -172,7 +190,8 @@
     .xe-redraw-read {
       min-height: 0;
     }
-    .xe-redraw-status {
+    .xe-redraw-status,
+    .xe-redraw-may {
       grid-column: 1 / -1;
     }
   }

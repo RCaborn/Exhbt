@@ -872,6 +872,8 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
         break;
       case "graph":
         if (!waits(s)) out.push(...chartIssues(s.chart, `${p}.chart`));
+        // A graph drawn again from a figure of their upload shows what that figure showed, so it is held to the figure's own tick (decisions 0017 and 0058).
+        need(!s.mine?.picked || s.mine.picked.shareOk, `${p}.mine.picked.shareOk`, "This graph was drawn from a figure in your report. Use my picture again, tick that you may share it, then draw it again.");
         break;
       case "image":
         // A figure picked from their upload may not be theirs to share (decision 0017).

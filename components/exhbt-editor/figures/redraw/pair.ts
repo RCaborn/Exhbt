@@ -37,12 +37,17 @@ export function oursOf(rings: readonly Ring[], drawings: readonly Pick<Laid, "sc
   });
 }
 
-/** The drawing of ours that is on show: which of the three widths, and the box of its picture on the screen. */
-export function shownIn(ours: HTMLElement): { size: number; box: DOMRect; width: number } | null {
+/**
+ * The drawing of ours that is on show: which of the three widths, and the way from a place in the drawing's own pixels to
+ * its place on the screen. The browser is asked for that way (getScreenCTM), never worked out from the picture's box: a
+ * drawing shown narrower than it was drawn keeps its height, and stands in the middle of a box that is taller than it,
+ * so the box's top is not the drawing's.
+ */
+export function shownIn(ours: HTMLElement): { size: number; at(x: number, y: number): Spot } | null {
   for (const [size, name] of SIZES.entries()) {
     const svg = ours.querySelector<SVGSVGElement>(`.gx-plot[data-main] > [data-size="${name}"] svg`);
-    const box = svg?.getBoundingClientRect();
-    if (svg && box && box.width > 0) return { size, box, width: svg.viewBox.baseVal.width || box.width };
+    const box = svg?.getBoundingClientRect(), m = svg?.getScreenCTM();
+    if (svg && box && box.width > 0 && m) return { size, at: (x, y) => ({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }) };
   }
   return null;
 }
@@ -123,8 +128,8 @@ export type Frame = {
 export function placesOf(f: Pick<Frame, "pair" | "theirs" | "ours" | "rings" | "at">): { a: Spot; b: Spot | null }[] {
   const o = f.pair.getBoundingClientRect(), a = f.theirs.getBoundingClientRect(), shown = shownIn(f.ours);
   return f.rings.map((r, i) => {
-    const m = shown ? f.at[shown.size]?.[i] : null, k = shown ? shown.box.width / shown.width : 1;
-    return { a: { x: a.left - o.left + r.x * a.width, y: a.top - o.top + r.y * a.height }, b: m && shown ? { x: shown.box.left - o.left + m.x * k, y: shown.box.top - o.top + m.y * k } : null };
+    const m = shown ? f.at[shown.size]?.[i] : null, on = m && shown ? shown.at(m.x, m.y) : null;
+    return { a: { x: a.left - o.left + r.x * a.width, y: a.top - o.top + r.y * a.height }, b: on ? { x: on.x - o.left, y: on.y - o.top } : null };
   });
 }
 

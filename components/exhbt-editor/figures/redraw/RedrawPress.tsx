@@ -40,6 +40,7 @@ export function MineBack({ sectionId }: { sectionId: string }): ReactNode {
   const chip = useRef<HTMLButtonElement>(null);
   useFlatUnderBar(chip);
   const kept = useDoc((d) => hasMine(d.sections.find((x) => x.id === sectionId)));
+  const index = useDoc((d) => d.sections.findIndex((x) => x.id === sectionId));
   const label = useDoc((d) => labelOf(d, sectionId));
   if (!kept) return null;
   return (
@@ -48,6 +49,8 @@ export function MineBack({ sectionId }: { sectionId: string }): ReactNode {
       type="button"
       className="xe-fig-chip xe-fig-corner xe-redraw-back glass-clear glass-look glass-many"
       data-testid="redraw-back"
+      // Where publishing is held because the kept picture was never ticked as theirs to share, the way there is this press.
+      data-path={`sections.${index}.mine.picked.shareOk`}
       aria-label={`${REDRAW_WORDS.back}: ${label}`}
       onClick={(e) => {
         // The graph under it opens its own sheet on a press.
