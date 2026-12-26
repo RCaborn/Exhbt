@@ -1,4 +1,4 @@
-Status: accepted, and on for everyone since 25 Dec 2026 (`EXHBT_OPENED` in `wrangler.jsonc`)
+Status: accepted, and on for everyone since 26 Dec 2026 (`EXHBT_OPENED` in `wrangler.jsonc`)
 Date: 25 Dec 2026
 Amends: 0008 and 0021 (a job link's opening was only ever added to a number) and 0054 (one more part an admin can try first).
 
@@ -11,7 +11,7 @@ A student who sends a job link wants to know whether anybody opened it. Until no
 ## What it does
 
 - **The student sees the day and the time.** One sentence for each link ("Opened on Thursday at 14:12, and again yesterday at 09:30"), and fourteen days on a line: a ring for a day they copied the link, a filled dot for a day it was opened. `/job-links/opened` has all their links. The rail, its sheet, the Job links menu and the link's own page say it in place of "3 views".
-- **The employer is told.** One line at the foot of the page: "Maya Clarke can see when this page is opened, but not who opened it." It is the whole name, because the first word of one can be "Dr", "J." or a surname. The student is told that the page says so. A page whose openings aren't kept has no line and no beacon, and its markup is what it was.
+- **The employer is told.** One line at the foot of the page: "Maya Clarke can see when this page is opened, but not who opened it." It is the whole name, because the first word of one can be "Dr", "J." or a surname. The student is told that the page says so, and sees the line for themselves: the editor and the preview show the page as the employer gets it, without the script that counts. A page whose openings aren't kept has no line and no beacon, and its markup is what it was.
 - **We say "copied", never "sent".** We know that Copy link was pressed. We don't know what they did next.
 
 ## What we keep, and why so little

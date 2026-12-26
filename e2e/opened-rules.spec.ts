@@ -13,9 +13,19 @@ import { reached } from "./imports";
 const NOW = new Date("2026-12-20T15:00:00Z");
 const of = (o: Partial<Opened> = {}): Opened => ({ opened: [], copied: [], made: "2026-12-07T09:00:00Z", shut: null, asked: 0, began: "2026-12-01T00:00:00Z", ...o });
 
-test("the switch is off unless EXHBT_OPENED is exactly on", () => {
-  for (const v of [undefined, "", "off", "On", "1", "true"]) expect(openedOn(v), String(v)).toBe(false);
+test("the switch is off unless EXHBT_OPENED is exactly on, and it is read when asked, so it changes without a deploy", () => {
+  for (const v of ["", "off", "On", "1", "true"]) expect(openedOn(v), String(v)).toBe(false);
   expect(openedOn("on")).toBe(true);
+  const was = process.env.EXHBT_OPENED;
+  try {
+    delete process.env.EXHBT_OPENED;
+    expect(openedOn()).toBe(false);
+    process.env.EXHBT_OPENED = "on";
+    expect(openedOn()).toBe(true);
+  } finally {
+    if (was === undefined) delete process.env.EXHBT_OPENED;
+    else process.env.EXHBT_OPENED = was;
+  }
 });
 
 /** public/opened.js itself, as a page has it, on a clock the test moves. `shown` is the tab on the screen or away. */

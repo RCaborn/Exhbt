@@ -169,6 +169,7 @@ for (const which of STORES) {
       const before = await loadJobLink(l.username, l.slug);
       expect(before).not.toBeNull();
       expect("counted" in before!).toBe(false);
+      expect("counted" in ((await loadJobLinkPreview(l.id, l.me.userId)) as object)).toBe(false);
       await opens(l.username, l.slug);
       expect(l.opened()).toHaveLength(0);
 
@@ -177,8 +178,9 @@ for (const which of STORES) {
       expect((await loadJobLink(l.username, l.slug))!.counted).toBe("Maya Clarke");
       await opens(l.username, l.slug);
       expect(l.opened()).toHaveLength(1);
-      // The owner's preview isn't the public page.
-      expect("counted" in ((await loadJobLinkPreview(l.id, l.me.userId)) as object)).toBe(false);
+      // The owner's preview shows the page as the employer gets it, with that line, and looking at it is no opening.
+      expect(((await loadJobLinkPreview(l.id, l.me.userId)) as { counted?: string }).counted).toBe("Maya Clarke");
+      expect(l.opened()).toHaveLength(1);
     });
 
     test("Copy link is kept once a day, for the owner alone, and only where the part is", async () => {
