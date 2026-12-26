@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { NAMES_COOKIE, STRIP_COOKIE, stripHiddenFor } from "@/components/portfolio-editor/bar/strip-cookie";
+import { NAMES_COOKIE, REFRESH_COOKIE, refreshTold, STRIP_COOKIE, stripHiddenFor } from "@/components/portfolio-editor/bar/strip-cookie";
 import { PortfolioGate } from "@/components/portfolio-editor/PortfolioGate";
 import { TeamPanel } from "@/components/team/TeamPanel";
 import { isAdmin } from "@/lib/admin";
@@ -75,11 +75,13 @@ export default async function BuildPortfolioPage({ searchParams }: { searchParam
   // address asks for it (?names=1), because nearly every made-up person the tests sign in has old projects.
   const told = stripHiddenFor(kept.get(NAMES_COOKIE)?.value, user.id) || (process.env.NODE_ENV !== "production" && !asked.names);
   const namesNote = data.knewOldNames && !told;
+  // A refresh they have answered in this browser (decision 0055). The page's own note says so too, once its save has landed.
+  const answered = data.refresh && kept.get(REFRESH_COOKIE)?.value === refreshTold(data.refresh.id, user.id);
   // Whether anyone can pay, for the bar's one green button: the editor is drawn in the browser, which cannot read it.
   const payments = await paymentsOpen();
   return (
     <PortfolioGate
-      data={{ ...data, stripHidden, namesNote, paymentsOpen: payments }}
+      data={{ ...data, ...(answered ? { refresh: null } : {}), stripHidden, namesNote, paymentsOpen: payments }}
       team={<TeamPanel userId={user.id} host={host} said={said} full={asked.full === "1"} />}
       jobLinks={<JobLinksSection compact userId={user.id} />}
     />

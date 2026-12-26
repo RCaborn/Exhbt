@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { otherHostUrl } from "@/lib/hosts";
 import { keepUnsaved } from "./keep";
 import { hasPending } from "./pending";
@@ -81,7 +82,7 @@ function goingTo(a: HTMLAnchorElement, e: MouseEvent): Going | null {
  * `pagehide` sees to, and a hold for it could outlast a "Leave site?" answered Stay (PortfolioEditor.tsx, startVisit's
  * `asked`). `keepJobs` keeps the job links' drafts the server has not said it has, as the page goes for good.
  */
-export function watchLeaving(rt: Runtime, owner: string, keepJobs?: () => void): () => void {
+export function watchLeaving(rt: Runtime, owner: string, changed: (state: BuilderState) => readonly string[], keepJobs?: () => void): () => void {
   const onPress = (e: MouseEvent) => {
     if (!e.defaultPrevented) return;
     const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
@@ -92,7 +93,7 @@ export function watchLeaving(rt: Runtime, owner: string, keepJobs?: () => void):
     keepJobs?.();
     if (!hasPending()) return;
     // After the site was updated under this tab the words are kept as that, with its own words on the next visit.
-    keepUnsaved(owner, rt.state.get(), rt.save.get().stale ? "stale" : "left");
+    keepUnsaved(owner, rt.state.get(), changed(rt.state.get()), rt.save.get().stale ? "stale" : "left");
   };
   window.addEventListener("click", onPress);
   window.addEventListener("pagehide", onGone);

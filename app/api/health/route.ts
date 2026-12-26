@@ -5,7 +5,7 @@ import { editorForEveryone } from "@/lib/editor-kind-server";
 import { folderSwitch } from "@/lib/folder-switch";
 import { googleLoginAnswer } from "@/lib/google-login-server";
 import { homeForEveryone } from "@/lib/home-switch-server";
-import { graphsSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { graphsSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { priceAgreement, type PriceAgreement } from "@/lib/payments";
@@ -151,15 +151,17 @@ export async function GET(req: Request) {
   // The folder import's switch (lib/folder/switch.ts): EXHBT_FOLDER, else "off". ?only=folder answers at once.
   const folder = await folderSwitch();
   if (only === "folder") return NextResponse.json({ folder }, { headers: { "Cache-Control": "no-store" } });
-  // Projects that tell a story, tiles with the pages for a job, and new graphs: "on" or "off" for everyone (EXHBT_STORY,
-  // EXHBT_TILES and EXHBT_GRAPHS, lib/pages-switch-server.ts); never what an admin is trying. ?only=story, ?only=tiles and
-  // ?only=graphs answer at once.
+  // Projects that tell a story, tiles with the pages for a job, new graphs, and "Refresh your page": "on" or "off" for
+  // everyone (EXHBT_STORY, EXHBT_TILES, EXHBT_GRAPHS and EXHBT_REFRESH, lib/pages-switch-server.ts); never what an admin is
+  // trying. ?only=story, ?only=tiles, ?only=graphs and ?only=refresh answer at once.
   const story = (await storySwitch()) ? "on" : "off";
   if (only === "story") return NextResponse.json({ story }, { headers: { "Cache-Control": "no-store" } });
   const tiles = (await tilesSwitch()) ? "on" : "off";
   if (only === "tiles") return NextResponse.json({ tiles }, { headers: { "Cache-Control": "no-store" } });
   const graphs = (await graphsSwitch()) ? "on" : "off";
   if (only === "graphs") return NextResponse.json({ graphs }, { headers: { "Cache-Control": "no-store" } });
+  const refresh = (await refreshSwitch()) ? "on" : "off";
+  if (only === "refresh") return NextResponse.json({ refresh }, { headers: { "Cache-Control": "no-store" } });
   // The new Home and public pages, "on" or "off" for everyone (EXHBT_HOME, lib/home-switch.ts); never what an admin's pass
   // shows them. ?only=home answers at once.
   const home = await homeForEveryone();
@@ -188,7 +190,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, home, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, refresh, home, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

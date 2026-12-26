@@ -1,7 +1,8 @@
 import { z } from "zod/v4";
 import { AimSchema } from "./aim";
 import type { Plan } from "./entitlements";
-import { HangSchema, HeaderBitsSchema, SECTION_KEYS, TILE_KINDS, TilesSchema, type HeaderBits, type SectionKey, type Tiles } from "./portfolio-layout";
+import { HangSchema, HeaderBitsSchema, RefreshSchema, SECTION_KEYS, TILE_KINDS, TilesSchema, type HeaderBits, type SectionKey, type Tiles } from "./portfolio-layout";
+import type { RefreshNote } from "./refresh-note";
 import type { Hang } from "./tiles/hang";
 
 /**
@@ -33,6 +34,12 @@ export type CustomiseState = {
    * before tiles. Missing, from a tab opened before it existed or while tiles aren't offered: the save keeps the stored one.
    */
   hang?: Hang | null;
+  /**
+   * What they last answered when they were offered a refresh, and the way back (lib/refresh-note.ts, decision 0055), its
+   * looks as they are drawn on their plan. Null: nothing yet. Missing, from a tab opened before it existed or while the
+   * switch is off: the save keeps the stored one.
+   */
+  refresh?: RefreshNote | null;
 };
 
 /** The most keys an order can hold: every exhbt a plan allows and every extra tile, with room to spare. */
@@ -40,15 +47,24 @@ const MAX_KEYS = 40;
 const Key = z.string().min(1).max(64);
 
 export const CustomiseSchema = z.object({
-  order: z.array(Key).max(MAX_KEYS),
   sections: z.array(z.enum(SECTION_KEYS)).max(SECTION_KEYS.length),
   hidden: z.array(Key).max(MAX_KEYS),
-  featured: Key.nullable(),
-  themeId: z.string().max(40),
   header: HeaderBitsSchema,
   tiles: TilesSchema,
   aim: AimSchema.optional(),
+  /*
+   * Each of these is sent when this window has changed it (lib/portfolio-changes.ts), and left out it stays as it is
+   * stored. A window opened before that rule sends the first three with every save.
+   */
+  order: z.array(Key).max(MAX_KEYS).optional(),
+  featured: Key.nullable().optional(),
+  themeId: z.string().max(40).optional(),
   hang: HangSchema.nullable().optional(),
+  refresh: RefreshSchema.optional(),
+  /** This save goes back from a refresh (decision 0055): `themeId` is the look it came from, as their plan draws it. */
+  back: z.literal(true).optional(),
+  /** The refresh and the sizes this window's new look goes on top of, where it isn't changing them. Each counts only where none is stored any more, and the order only where that refresh takes a star off. */
+  worn: z.object({ order: z.array(Key).max(MAX_KEYS), refresh: RefreshSchema.optional(), hang: HangSchema.optional() }).optional(),
 });
 
 export type SaveResult = { ok: true; savedAt: string } | { ok: false; error: string; upgradeTo?: Plan };

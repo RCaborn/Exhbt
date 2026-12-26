@@ -40,4 +40,10 @@ export function reached(entry: string, where: "browser" | "server" | "build" = "
   return from;
 }
 
+/** The style sheets a browser is sent with those files. */
+export const stylesOf = (entry: string): string[] =>
+  [...reached(entry).keys()].flatMap((file) =>
+    [...readFileSync(path.join(ROOT, file), "utf8").matchAll(STATIC)].flatMap(([, spec]) => (spec!.endsWith(".css") ? [spec!.startsWith("@/") ? spec!.slice(2) : path.join(path.dirname(file), spec!)] : [])),
+  );
+
 export const wayTo = (from: Map<string, string>, file: string): string => (from.get(file) ? `${wayTo(from, from.get(file)!)} > ${file}` : file);

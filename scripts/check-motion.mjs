@@ -234,6 +234,9 @@ const BASELINE = {
   "components/portfolio-editor/VisitorView.tsx": { "smooth scrolling": 1 },
   "components/portfolio-editor/bar/strip.tsx": { "smooth scrolling": 1 },
   "components/portfolio-editor/runtime-core.ts": { "smooth scrolling": 1 },
+  // Trying a new look on (decision 0055): the row of looks brings the one a person chose to the middle. The line between the two
+  // pages goes to where a press sends it, drawn a frame at a time. Both are there at once with less motion.
+  "components/portfolio-editor/refresh/Compare.tsx": { "smooth scrolling": 1 },
   // A wall of tiles shaped by hand (decision 0050), all only as a person drags or presses, and none of it under reduced motion (`calm`
   // in glide.ts): a tile goes to its new place and opens out to its new size, a carried one lands in the place it was let go over, and the
   // page brings a tile that was chosen, moved or sized to where it can be seen.

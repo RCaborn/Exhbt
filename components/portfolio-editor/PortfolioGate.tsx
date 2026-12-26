@@ -184,12 +184,12 @@ function WithThemes(props: PortfolioEditorProps) {
 
 /**
  * The page's data, with what this browser has put away since the page was made: a page Next kept for the browser's Back
- * would draw the hidden strip, or the closed note, again. Asked once, as the gate mounts. A page loaded in the ordinary
- * way says the same as the cookies do.
+ * would draw the hidden strip, the closed note or an answered refresh again. Asked once, as the gate mounts. A page loaded
+ * in the ordinary way says the same as the cookies do.
  */
 function usePutAway(data: PortfolioEditorProps["data"]): PortfolioEditorProps["data"] {
-  const [away] = useState(() => putAwayHere(data.owner));
-  return useMemo(() => (away ? { ...data, stripHidden: away.strip, namesNote: data.namesNote && !away.names } : data), [data, away]);
+  const [away] = useState(() => putAwayHere(data.owner, data.refresh?.id));
+  return useMemo(() => (away ? { ...data, stripHidden: away.strip, namesNote: data.namesNote && !away.names, ...(away.refresh ? { refresh: null } : {}) } : data), [data, away]);
 }
 
 /** What `/portfolio` draws for the one-page editor: the boundary, and the editor loaded in the browser only. */

@@ -33,12 +33,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export type KeptWhy = "stale" | "left";
 
-type Kept = { owner: string; at: number; state: BuilderState; why?: KeptWhy };
+/** `changed`: of the things a refresh moves, the ones that window had changed (lib/portfolio-changes.ts). A copy from before there was a list has none. */
+type Kept = { owner: string; at: number; state: BuilderState; changed?: readonly string[]; why?: KeptWhy };
 
 /** Puts the state by for `owner`. */
-export function keepUnsaved(owner: string, state: BuilderState, why: KeptWhy = "stale"): void {
+export function keepUnsaved(owner: string, state: BuilderState, changed: readonly string[], why: KeptWhy = "stale"): void {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ owner, at: Date.now(), state, why } satisfies Kept));
+    window.localStorage.setItem(KEY, JSON.stringify({ owner, at: Date.now(), state, changed, why } satisfies Kept));
   } catch {
     // No storage: the status still says to reload, and the words stay on screen until then.
   }
@@ -64,7 +65,7 @@ export function forgetUnsaved(owner: string, state: BuilderState): void {
  * so it is offered again on the next visit until it is put back or left out (`dropUnsaved`), except what is past its
  * day, whoever's it is. Someone else's is never read and never taken out: on a shared computer it stays theirs.
  */
-export function readUnsaved(owner: string): { state: BuilderState; why: KeptWhy } | null {
+export function readUnsaved(owner: string): Pick<Kept, "state" | "changed"> & { why: KeptWhy } | null {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
@@ -77,7 +78,7 @@ export function readUnsaved(owner: string): { state: BuilderState; why: KeptWhy 
     const s = kept.state;
     // Only something shaped like a state is ever offered back; the server checks every word of it on the save.
     if (!s || typeof s !== "object" || typeof s.profile !== "object" || !s.profile || typeof s.arrangement !== "object" || !s.arrangement || !Array.isArray(s.arrangement.order) || !Array.isArray(s.arrangement.sections)) return null;
-    return { state: s, why: kept.why === "left" ? "left" : "stale" };
+    return { state: s, changed: Array.isArray(kept.changed) ? kept.changed : undefined, why: kept.why === "left" ? "left" : "stale" };
   } catch {
     return null;
   }

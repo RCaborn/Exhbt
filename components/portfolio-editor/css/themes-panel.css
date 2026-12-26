@@ -1,4 +1,23 @@
 @layer components {
+  /* A refresh's two lines, over the themes (refresh/Lines.tsx). */
+  .pe-refresh-lines {
+    padding-bottom: var(--spacing-2);
+    border-bottom: 1px solid var(--color-border);
+  }
+  /* What is chosen has a line of its own over it. */
+  .pe-refresh-lines:has(+ .pe-theme-chosen) {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .pe-refresh-lines b {
+    font-weight: var(--font-weight-semibold);
+  }
+  .pe-refresh-lines .pe-refresh-pictured {
+    width: 2.625rem;
+    height: 3.375rem;
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 1px var(--color-border);
+  }
   /* Choosing a new theme in the Look menu (bar/ThemesPanel.tsx): the eight as small pictures, then the one being tried. */
   .pe-themes {
     display: grid;
@@ -68,6 +87,10 @@
     padding: var(--spacing-3) 0;
     cursor: pointer;
     font-weight: var(--font-weight-semibold);
+  }
+  .pe-earlier > .pe-look-lead {
+    display: block;
+    margin-bottom: var(--spacing-3);
   }
   .pe-earlier summary:focus-visible {
     outline: 3px solid var(--color-jade);

@@ -14,7 +14,8 @@ const done = (page: Page) => page.getByRole("heading", { name: /^Here’s your e
 /** Everything the page complained of. Safari also notes, as an error, that it doesn't know a setting an Android phone's keyboard needs. */
 function listen(page: Page) {
   const heard: string[] = [];
-  page.on("pageerror", (e) => heard.push(e.stack ?? e.message));
+  page.on("pageerror", (e) => heard.push(`PAGE ERROR ${e.name}: ${e.message} | ${e.stack}`));
+  page.on("requestfailed", (r) => console.log("FAILED", r.method(), r.url(), r.failure()?.errorText));
   const SAFARI = 'Viewport argument key "interactive-widget" not recognized and ignored.';
   page.on("console", (m) => m.type() === "error" && m.text() !== SAFARI && heard.push(`${m.text()} ${m.location().url}`));
   return heard;

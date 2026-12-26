@@ -159,7 +159,8 @@ test("no new page sends more script than today's", async ({ page }) => {
   for (const [path, [today, now]] of Object.entries(weights)) {
     expect(today, path).toBeGreaterThan(0);
     // 200 bytes: the build writes a small file for each layout, and the new pages' one is 25 bytes longer than today's.
-    expect(now, path).toBeLessThanOrEqual(today + 200);
+    // A project of the example also has the row of looks, which the older page never had: the looks' rounds and the names of their typefaces, 3,003 bytes.
+    expect(now, path).toBeLessThanOrEqual(today + (path === PROJECT ? 3_200 : 200));
   }
 });
 

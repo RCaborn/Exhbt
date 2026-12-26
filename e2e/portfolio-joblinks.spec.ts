@@ -564,8 +564,9 @@ test.describe("Saving a job's page, whatever happens", () => {
       return route.fallback();
     });
     const typed = "Typed just before Link settings.";
-    await page.evaluate(([job, text]) => window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, intro: text })), [id, typed] as const);
+    // The move first: a browser's first press on a machine can take longer than those 0.6s, and it lands as the press ends. The words follow it at once.
     await pickAct(page, QUEUE, "down");
+    await page.evaluate(([job, text]) => window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, intro: text })), [id, typed] as const);
     // At once, before the change is sent: it goes as the editor goes, once the settings page has come.
     await page.locator(`${JOB_CANVAS} [data-job-bar]`).getByRole("link", { name: /^Link settings/ }).click();
     await page.waitForURL(/\/job-links\/[0-9a-f-]{36}$/);
