@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { SectionOf } from "./exhbt/blocks";
 import { FORMAT_RULES, type Format } from "./exhbt/formats";
-import { tidyName } from "./folder/tidy";
+import { tidyNames } from "./folder/tidy";
 import type { IntakeItem } from "./draft-intake";
 import type { GraphBench } from "./graph-maker/open";
 import type { Asked } from "./graph-maker/road";
@@ -151,12 +151,12 @@ async function settled(begun: WaitingGraph, came: GraphNews | null, lost: boolea
   void fetch(`/api/exhbts/${exhbtId}/graph/plan`, { method: "DELETE", keepalive: true }).catch(() => undefined);
 }
 
-/** The files as the engine reads them. A scan or a photo goes as the words the AI reader gave, a name without what tidyName takes out. */
+/** The files as the engine reads them. A scan or a photo goes as the words the AI reader gave, a name without what tidyNames takes out. */
 async function filesOf(items: IntakeItem[], notes: string): Promise<InFile[]> {
   const words = new TextEncoder();
-  const read = items.filter((it) => it.status === "ready" && it.text);
+  const read = items.filter((it) => it.status === "ready" && it.text), names = tidyNames(read.map((it) => it.file.name));
   const files = await Promise.all(
-    read.map(async (it): Promise<InFile> => (it.needs ? { name: `${tidyName(it.file.name)}.txt`, bytes: words.encode(it.text) } : { name: tidyName(it.file.name), bytes: new Uint8Array(await it.file.arrayBuffer()) })),
+    read.map(async (it, i): Promise<InFile> => (it.needs ? { name: `${names[i]!}.txt`, bytes: words.encode(it.text) } : { name: names[i]!, bytes: new Uint8Array(await it.file.arrayBuffer()) })),
   );
   return notes.trim() ? [...files, { name: "Notes.txt", bytes: words.encode(notes) }] : files;
 }

@@ -50,7 +50,8 @@ export function NewGraph({ id, question, button = "Use another file" }: { id: st
       const data = (await res.json().catch(() => ({}))) as { section?: GraphSection; error?: string };
       if (!res.ok || !data.section) return setWhy(data.error && res.status !== 404 ? data.error : "That graph couldn't be kept.");
       const next = data.section;
-      store.patch(id, () => ({ ...next, id }), `use another file for ${label}`);
+      // A graph that took the place of their own picture still gives the way back to it ("Use my picture again").
+      store.patch(id, (was) => ({ ...next, id, ...(was.kind === "graph" && was.mine ? { mine: was.mine } : {}) }), `use another file for ${label}`);
       setFound(null);
       setOver("");
       ui.say("The new graph is in. Check it before you publish.");

@@ -113,12 +113,28 @@ export function tidyForSending(text: string, code: boolean): string {
 
 /** A candidate number is often five or six digits: "40213_dissertation.xlsx". Six that read as a day or a month ("010324", "202403") are left. */
 const CANDIDATE = /(?<![\p{L}\d])[a-z]?(?!(?:(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d\d|\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:19|20)\d\d(?:0[1-9]|1[0-2]))(?!\d))\d{5,6}[a-z]?(?![\p{L}\d])/giu;
-/** A file's name as the AI may see it: no email address, no mobile, no candidate number, no run of seven digits or more. */
-export function tidyName(name: string): string {
+/** `short`: numbers of five or six digits go too. */
+function tidied(name: string, short: boolean): string {
   const dot = name.lastIndexOf(".");
   const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
-  const out = withoutMobiles(stem.replace(EMAIL, "")).replace(/[a-z]{0,2}\d{7,}[a-z]?/gi, "").replace(CANDIDATE, "").replace(/([ _-])[ _-]+/g, "$1").replace(/\(\s*\)/g, "").replace(/^[ _.-]+|[ _.-]+$/g, "");
+  const out = withoutMobiles(stem.replace(EMAIL, "")).replace(/[a-z]{0,2}\d{7,}[a-z]?/gi, "").replace(short ? CANDIDATE : /(?!)/, "").replace(/([ _-])[ _-]+/g, "$1").replace(/\(\s*\)/g, "").replace(/^[ _.-]+|[ _.-]+$/g, "");
   return `${out || "file"}${ext}`;
+}
+/** A file's name as the AI may see it: no email address, no mobile, no run of seven digits or more. */
+export const tidyName = (name: string): string => tidied(name, false);
+/**
+ * The names of the files a graph is made from. The line under a graph can hold one, so a candidate number of five or six digits goes as well, and each is still a
+ * name of its own: "40213.csv" and "40214.csv" are "file.csv" and "file 2.csv".
+ */
+export function tidyNames(names: readonly string[]): string[] {
+  const had = new Set<string>();
+  return names.map((name) => {
+    const tidy = tidied(name, true), dot = tidy.lastIndexOf(".");
+    let one = tidy;
+    for (let n = 2; had.has(one.toLowerCase()); n++) one = dot > 0 ? `${tidy.slice(0, dot)} ${n}${tidy.slice(dot)}` : `${tidy} ${n}`;
+    had.add(one.toLowerCase());
+    return one;
+  });
 }
 
 /* ------------------------------------------------------------------ data: the headings, never a row */

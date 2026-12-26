@@ -6,13 +6,14 @@ import { numbers } from "../components/graphs/numbers";
 import { emptyDoc, publicDoc, text, type ExhbtDoc, type Section } from "../lib/exhbt/blocks";
 import type { Chart } from "../lib/exhbt/charts";
 import { checkRows, notFoundLeft, thingsLeft } from "../lib/exhbt/numbers";
-import { tidyName } from "../lib/folder/tidy";
+import { tidyName, tidyNames } from "../lib/folder/tidy";
 import { detailsOf } from "../lib/graph-maker/private";
 import { graphSteps } from "../lib/graph-maker/steps";
-import { aboutTitle, asItReads, publicRecipe, titleBears, toldNow } from "../lib/graph-recipe";
+import { aboutTitle, asItReads, publicRecipe, titleBears, toldNow, withoutOwn } from "../lib/graph-recipe";
 import { printed } from "../lib/graphs/eye";
 import { planOf } from "../lib/graphs/graph5";
 import type { Recipe } from "../lib/graphs/recipe";
+import { givesWay } from "../lib/exhbt/draft-blocks";
 import { eyeFor, ROAD_PLANS } from "./graph-roads";
 
 /**
@@ -76,7 +77,32 @@ test("student and candidate numbers come out of a file's name, and dates stay", 
     ["census 2021.csv", "census 2021.csv"],
     ["5000 m times.csv", "5000 m times.csv"],
   ] as const)
-    expect(tidyName(name), name).toBe(then);
+    expect(tidyNames([name]), name).toEqual([then]);
+});
+
+test("each file of a graph keeps a name of its own, and a folder's files keep the numbers that tell them apart", () => {
+  expect(tidyNames(["40213.csv", "40214.csv", "Notes.txt", "40215.csv"])).toEqual(["file.csv", "file 2.csv", "Notes.txt", "file 3.csv"]);
+  expect(tidyNames(["file 2.csv", "40213.csv", "40214.csv"]), "one that is called so already").toEqual(["file 2.csv", "file.csv", "file 3.csv"]);
+  // The folder import is on for everybody, and its two readings have to stay two.
+  for (const name of ["10452.csv", "10453.csv", "sales_10500_rows.csv", "model_100000.py"]) expect(tidyName(name)).toBe(name);
+  expect(tidyName("201412345.pdf"), "a student number still goes").toBe("file.pdf");
+});
+
+test("a graph published before names were taken out loses its file's name as the page is read", async () => {
+  const { shown } = await made(), recipe = { ...(shown[0]!.g.recipe as Recipe), from: { kind: "csv" as const, file: "Anna Bell 21012345.csv" } }, s = { id: "g", kind: "graph" as const, chart: bar("a", 1, 2), recipe };
+  expect(JSON.stringify(withoutOwn(s))).not.toMatch(/Anna|2101/);
+  const done = withoutOwn({ ...s, recipe: publicRecipe(recipe) });
+  expect(withoutOwn(done), "and one without it is left as it is").toBe(done);
+});
+
+test("a new graph never takes the place of the person's own picture without a press", () => {
+  const chart = bar("Hours by week", 3, 5, 8), drafted = { id: "g", kind: "graph" as const, chart };
+  const picture = { id: "p", kind: "image" as const, fileId: "00000000-0000-4000-8000-000000000001", alt: "Hours by week", caption: "", picked: { from: "report.pdf", kind: "graph", shareOk: false } } as unknown as Section;
+  expect(givesWay(drafted, [chart]), "the chart as the draft drew it").toBe(true);
+  expect(givesWay({ ...drafted, chart: bar("Hours by week", 3, 5, 9) }, [chart]), "a chart somebody changed").toBe(false);
+  expect(givesWay(picture, [chart])).toBe(false);
+  expect(givesWay(picture, []), "nor where the draft drew none").toBe(false);
+  expect(givesWay(undefined, [])).toBe(false);
 });
 
 const bar = (title: string, ...values: number[]): Chart => ({ kind: "bar", title, rows: values.map((value, i) => ({ label: `Week ${"abcdefgh"[i]}`, value })) }) as Chart;

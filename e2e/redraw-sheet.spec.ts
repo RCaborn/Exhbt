@@ -1,8 +1,9 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./editor-test";
 import { normaliseDoc, type ExhbtDoc } from "../lib/exhbt/blocks";
+import { FIXTURES } from "./graphs";
 import { docNow, frame, readStored, waitSaved } from "./page-editor";
 import { back, openPicture, openRead, press, ready, sheet } from "./redraw-page";
 
@@ -150,6 +151,29 @@ test.describe("Is this your graph?", () => {
     await page.evaluate(() => window.__exhbtEditor!.undo());
     expect(await docNow(page)).toEqual(drawn);
     await expect(back(page)).toBeVisible();
+  });
+
+  test("another file chosen for the graph after a yes still leaves the way back to the picture", async ({ page }) => {
+    const { id, before } = await openPicture(page, "rdother");
+    const s = await openRead(page);
+    await s.getByRole("button", { name: "Yes, that’s my graph" }).click();
+    await expect(s).toBeHidden({ timeout: SAVE_MS });
+    await page.getByRole("button", { name: /^Edit graph: / }).first().click();
+    const own = page.locator('dialog[data-sheet="chart"]');
+    await expect(own.locator(".graph")).toBeVisible();
+    await own.locator("summary", { hasText: /^Numbers$/ }).click();
+    await own.getByLabel("A file with your numbers").first().setInputFiles({ name: "paint.csv", mimeType: "text/csv", buffer: readFileSync(join(FIXTURES, "files", "paint.csv")) });
+    const first = own.getByRole("list", { name: "Graphs to choose from" }).getByRole("listitem").first();
+    await expect(first).toBeVisible({ timeout: 30_000 });
+    await first.getByRole("button").click();
+    await expect.poll(async () => JSON.stringify((await docNow(page)).sections.find((x) => x.id === "image-1"))).toContain("paint.csv");
+    const picture = before.sections.find((x) => x.id === "image-1");
+    expect((await docNow(page)).sections.find((x) => x.id === "image-1")).toMatchObject({ kind: "graph", mine: picture });
+    await waitSaved(page, id);
+    await page.reload();
+    await ready(page);
+    await back(page).click();
+    expect((await docNow(page)).sections.find((x) => x.id === "image-1")).toEqual(picture);
   });
 
   test("a picture with no graph to read says so in plain words and stays as it is", async ({ page }) => {

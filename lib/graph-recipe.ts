@@ -47,9 +47,14 @@ const without = <T extends object>(section: T, keys: readonly string[]): T => (k
 
 /** A graph section as it was before recipes: its plain chart alone. The other graph, the yes, the questions and the marked words go too. */
 export const withoutRecipe = <T extends GraphExtras>(section: T): T => without(section, EXTRAS);
+/** A graph's recipe without the name of the person's file, which one published before 26 December 2026 still holds. The same object comes back when there is none. */
+const nameless = (recipe: Recipe): Recipe => {
+  const from = unnamed(recipe.from);
+  return from.file === recipe.from.file ? recipe : { ...recipe, from };
+};
 /** A graph section without what is the owner's alone. The same object comes back when there is none of it. */
 export function withoutOwn<T extends GraphExtras>(section: T): T {
-  const s = without(section, OWN), recipe = s.recipe && luckForReaders(s.recipe);
+  const s = without(section, OWN), recipe = s.recipe && nameless(luckForReaders(s.recipe));
   return recipe === s.recipe ? s : { ...s, recipe };
 }
 

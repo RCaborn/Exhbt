@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ExhbtDoc, SectionOf } from "@/lib/exhbt/blocks";
-import { graphsAsDrafted } from "@/lib/exhbt/draft-blocks";
+import { givesWay } from "@/lib/exhbt/draft-blocks";
 import { FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
 import { insertBlock } from "@/lib/exhbt/layouts";
 import { withNewNumbers } from "@/lib/exhbt/numbers";
@@ -15,8 +15,8 @@ import { graphPlace } from "./DraftedGraph";
 /*
  * The graph that is still being made when its project opens (decision 0046, lib/graph-making.ts), in the small line at
  * the foot of the window, out of the page's flow. When it is ready it takes the drafted chart's place as one undo entry.
- * It goes in by itself only where that moves nothing on the screen: its place is out of sight and nobody has touched
- * the chart there. Otherwise the line offers it and the person presses.
+ * It goes in by itself only where that moves nothing on the screen and takes nothing of theirs: its place is out of sight
+ * and holds the chart as the draft drew it. Otherwise the line offers it and the person presses.
  */
 export function GraphArriving(): ReactNode {
   const env = useEnv();
@@ -78,8 +78,7 @@ function Ready({ section, onPlaced }: { section: Graph; onPlaced: (id: string) =
     const d = store.get(), old = oldGraph(d), box = old && drawn(old.id)?.getBoundingClientRect();
     // The draft's own graphs say whether this one has been changed since.
     const kept = env.draftTools?.aiVersion;
-    const asDrafted = !!old && graphsAsDrafted({ sections: [old] }, kept?.drafted ?? kept?.graphs);
-    if (box && asDrafted && (box.top > window.innerHeight || box.bottom < 0)) place();
+    if (box && givesWay(old, kept?.drafted ?? kept?.graphs) && (box.top > window.innerHeight || box.bottom < 0)) place();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it is ready and nothing is over the page
   }, [visitor, sheet]);
 
