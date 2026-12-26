@@ -85,7 +85,8 @@ test("Home, Pricing, the example and the start: a row for each, with the one bef
   for (const row of walk) expect(all.map((r) => r.props), JSON.stringify(row)).toContainEqual(row);
   expect(all.filter((r) => r.userId !== null)).toEqual([]);
   // By the hour, so a view's time can't be laid beside the moment an account was made.
-  expect(all.filter((r) => !r.at.endsWith(":00:00.000Z"))).toEqual([]);
+  // Ours is known by its site: another test may be putting rows in by hand, at whatever time it likes.
+  expect(all.find((r) => r.props.referrer === referrer)!.at).toMatch(/T\d\d:00:00\.000Z$/);
   expect(JSON.stringify(all)).not.toMatch(/zebedee|quillfeather/i);
 });
 
