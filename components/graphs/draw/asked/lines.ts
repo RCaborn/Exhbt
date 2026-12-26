@@ -40,6 +40,8 @@ import {
   type One,
   yearSaid,
 } from "./marks";
+import { measured } from "@/lib/graphs/measure";
+import { normaliseUnit, squash } from "@/lib/graphs/num";
 import { written } from "@/lib/graphs/written";
 import { placesSaid, toldOf, SIDES } from "./pointed";
 
@@ -49,6 +51,16 @@ import { placesSaid, toldOf, SIDES } from "./pointed";
  */
 type At = { m: One; x: number; y: number };
 
+/** "40 kg N/ha" at every step of a scale called "Nitrogen applied, kg N/ha": its name says the unit once, and the steps are numbers. On a phone every other one had no room. */
+function unitOnce(g: Graph, T: Tick[]): Tick[] {
+  const each = T.map((t) => /^([-+\u2212]?\d[\d,.]*)\s*(\D.*)$/.exec(t.text)),
+    u = each[0]?.[2],
+    name = squash(g.name("at")),
+    own = measured(name).unit;
+  if (T.length < 3 || !u || each.some((m) => m?.[2] !== u)) return T;
+  const says = name.endsWith(`, ${u}`) || name.endsWith(`(${u})`) || (!!own && normaliseUnit(own) === normaliseUnit(u));
+  return says ? T.map((t, k) => ({ ...t, text: each[k]![1]! })) : T;
+}
 /** The scale along the bottom: to scale for numbers and days, evenly for names. */
 export function footScale(g: Graph, a: number, b: number, phone: boolean): { x: Scale; ticks: Tick[] } {
   const all = stepValues(g),
@@ -61,14 +73,17 @@ export function footScale(g: Graph, a: number, b: number, phone: boolean): { x: 
     x = scale(lo, hi === lo ? lo + 1 : hi, a, b, log),
     // Quarter hours beside whole ones: "0.25", "0.5", "1" and "2", each no longer than it is.
     short = !c?.levels && c?.type !== "date" && !clockOf(g, true) && !g.r.set?.stepsSaid,
-    own = all.map((v) => ({
-      v,
-      text: short
-        ? place(g, v)
-            .replace(/(\.\d*?)0+$/, "$1")
-            .replace(/\.$/, "")
-        : place(g, v),
-    }));
+    own = unitOnce(
+      g,
+      all.map((v) => ({
+        v,
+        text: short
+          ? place(g, v)
+              .replace(/(\.\d*?)0+$/, "$1")
+              .replace(/\.$/, "")
+          : place(g, v),
+      })),
+    );
   if (c?.type === "date") return { x, ticks: all.length <= 6 ? own : dateTicks(lo, hi, phone ? 4 : 8, dateShow(c.v ?? [])) };
   // Each reading has its own number under it while there are few of them, so nobody has to guess between two.
   if (c?.levels || (all.length <= 13 && !(log && own.some((t) => t.text.length > 7)))) return { x, ticks: own };
@@ -518,14 +533,19 @@ export function lines(s: Scene, g: Graph): Mark[] {
     );
   };
   const spots = [
-    ...(column ? [] : tags.filter((t) => !early(t))).map((t) => ({
-      text: t.text,
-      size: t.size,
-      layer: dark.includes(t.r) ? ("finding" as const) : ("groups" as const),
-      end: [x(t.m.at!), y(t.m.v!)],
-      from: 6,
-      y: y(t.m.v!),
-    })),
+    ...(column ? [] : tags.filter((t) => !early(t))).map((t) => {
+      // A name with the number of an average belongs to the average's own line, and not to the reading its row happens to end on.
+      const level = atEnd(t.r),
+        h = y(level ? level.v : t.m.v!);
+      return {
+        text: t.text,
+        size: t.size,
+        layer: dark.includes(t.r) ? ("finding" as const) : ("groups" as const),
+        end: [level ? Math.min(right, x(level.to) + 5) : x(t.m.at!), h],
+        from: level ? 2 : 6,
+        y: h,
+      };
+    }),
     ...endGaps.map(({ q, text, size }) => {
       const mid = (y(q.a.v!) + y(q.b.v!)) / 2;
       return { text, size, layer: "finding" as const, end: [x(q.a.at!), mid], from: 2, y: mid };

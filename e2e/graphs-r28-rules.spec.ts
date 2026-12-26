@@ -347,16 +347,16 @@ test("r28-rules", async () => {
   }
   {
     const rows: (string | number)[][] = [["case", "result"]];
-    for (const [i, r] of ["pass", "pass", "pass", "pass", "pass", "pass", "pass", "fail", "fail", "pass"].entries()) rows.push([`T${i + 1}`, r]);
+    for (const [i, r] of ["pass", "pass", "pass", "pass", "pass", "pass", "pass", "fail", "fail", "blocked"].entries()) rows.push([`T${i + 1}`, r]);
     const m = await withFile(
         "cases.csv",
         rows,
-        "# Testing\n\nAll 10 cases were run. 8 passed and 2 failed: T8 was left out of the first run by mistake and failed later.\n",
+        "# Testing\n\nAll 10 cases were tried. 7 passed, 2 failed and 1 was blocked: T8 was left out of the first run by mistake and failed later.\n",
       ),
       o = ask(m, {
         kind: "whole",
-        title: "8 of 10 cases passed",
-        finding: "8 of the 10 test cases passed.",
+        title: "7 of 10 cases passed",
+        finding: "7 of the 10 test cases passed.",
         measure: "Test cases",
         oneIs: "test case",
         strong: ["pass"],

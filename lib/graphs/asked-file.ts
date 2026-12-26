@@ -36,6 +36,15 @@ export function splitBoth<P extends AskedPlan>(p: P, paper: Paper): P | Cant {
     const heads = q.y.map((y) => squash(q.called.find((c) => bare(c.value) === bare(y))?.name ?? y).replace(/_/g, " "));
     if (twoTimes(heads)) return { ...p, kind: "pairs", across: [] };
   }
+  // The line of a pair joins a before and its after. Where a plan has the two times as its rows and two floors as the ends, the two change places: each line is one floor.
+  if (p.kind === "pairs" && squash(q.table) && squash(q.x) && squash(q.by)) {
+    const at = tableOf(paper.m.tables, q.table),
+      ends = at && columnOf(at, q.x),
+      rows = at && columnOf(at, q.by),
+      said = (c: Col): string[] =>
+        [...new Set(c.raw.map((r) => bare(r)).filter(Boolean))].map((v) => q.called.find((k) => bare(k.value) === v)?.name ?? v);
+    if (ends && rows && ends !== rows && kindsIn(rows) === 2 && twoTimes(said(rows)) && !twoTimes(said(ends))) return { ...p, file: otherWay(q) };
+  }
   const t =
       ["dots", "shares"].includes(p.kind) && squash(q.table) && squash(q.x) && squash(q.by) && q.how !== "each"
         ? tableOf(paper.m.tables, q.table)
@@ -222,7 +231,12 @@ function numbersIn(p: AskedPlan, paper: Paper, away: ReadonlySet<number>): Numbe
   const rate = rateOf(q, how, over);
   if (isCant(rate)) return rate;
 
-  const left = leftIn(t, q.leaveOut, Y.length > 1 ? Y : []);
+  const left = leftIn(
+    t,
+    q.leaveOut,
+    Y.length > 1 ? Y : [],
+    p.kind === "lines" && cols.x ? { at: cols.x, of: Y.flatMap((y) => (y ? [y] : [])) } : undefined,
+  );
   if (isCant(left)) return left;
   const { gone } = left,
     out1 = left.rows.filter((i) => away.has(i)).length;
@@ -1053,9 +1067,16 @@ function leftIn(
   t: Table,
   leave: AskedPlan["file"]["leaveOut"],
   beside: readonly Col[],
+  /**
+   * What a line is drawn along, and the numbers on it. A year whose pages are missing holds a place along the bottom and no number. Left out with its row, the line would
+   * run straight across it as if it had been counted, so the row stays and the line breaks there.
+   */
+  line?: { at: Col; of: readonly Col[] },
 ): { rows: number[]; gone: (c: Col, i: number) => boolean } | Cant {
   let rows = Array.from({ length: t.n }, (_, i) => i);
-  const cells = new Map<Col, Set<string>>();
+  const cells = new Map<Col, Set<string>>(),
+    holds = (i: number): boolean =>
+      !!line?.of.length && !!squash(line.at.raw[i] ?? "") && line.of.every((y) => !y.made && !y.work && !squash(y.raw[i] ?? ""));
   for (const l of leave) {
     const c = columnOf(t, l.column);
     if (!c) return { cant: `The file has no column called "${l.column}", named in leaveOut.` };
@@ -1072,7 +1093,7 @@ function leftIn(
     if (isCant(out)) return out;
     // In one of several columns side by side a value is left out by itself: volunteer 1 keeps the reading of an hour that volunteer 2 has none for.
     if (beside.includes(c)) cells.set(c, out);
-    else rows = rows.filter((i) => !said1(c, i, out));
+    else rows = rows.filter((i) => !said1(c, i, out) || holds(i));
   }
   return { rows, gone: (c, i) => !!cells.get(c) && said1(c, i, cells.get(c)!) };
 }

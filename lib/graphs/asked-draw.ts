@@ -74,6 +74,8 @@ export function askedOf(
   paper: Paper,
   p0: AskedPlan,
   theirs: readonly RawTable[] = [],
+  /** The numbers, where code has worked them out for the plan's rows and the ones beside them (asked-rest.ts). */
+  given?: Numbers,
 ):
   | {
       g: Checked;
@@ -83,7 +85,7 @@ export function askedOf(
       /** The title as it stands, where a number in it is the file's now. */ title?: string;
     }
   | Cant {
-  const one = askedOnce(m, paper, p0, theirs);
+  const one = askedOnce(m, paper, p0, theirs, given);
   if (!isCant(one) || !/^The title says /.test(one.cant)) return one;
   const { x, by } = p0.file;
   if (!["pairs", "sides"].includes(p0.kind) || !squash(p0.file.table) || !squash(x) || !squash(by)) return one;
@@ -99,6 +101,7 @@ function askedOnce(
   paper: Paper,
   p0: AskedPlan,
   theirs: readonly RawTable[] = [],
+  given?: Numbers,
 ):
   | {
       g: Checked;
@@ -124,7 +127,7 @@ function askedOnce(
   if (p.kind === "none") return { cant: "The plan says that no number proves the finding." };
   const text = ("wrote" in m ? m.wrote : undefined) ?? m.text,
     copied = p.rows.some((r) => r.values.some((v) => squash(v))) || !p.file.table,
-    n = copied ? fromRows(p, paper) : fromFile(p, paper);
+    n = given ?? (copied ? fromRows(p, paper) : fromFile(p, paper));
   if (isCant(n)) return n;
   const cents = inPercent(p, n);
   if (cents) Object.assign(p, { measure: cents });
@@ -374,7 +377,7 @@ function askedOnce(
   const G1 = read({ recipe: base, data }),
     gap1 = byTheGap(p.title, G1, text),
     file1 = copied ? { title: gap1.title, told: [] } : byTheFile(gap1.title, G1, text),
-    own1 = { title: file1.title, told: [...gap1.told, ...file1.told] },
+    own1 = { title: file1.title, told: [...gap1.told, ...file1.told, ...(copied ? roundedApart(file1.title, G1) : [])] },
     said = worded(base, data, { title: own1.title, note: p.note.text, tested: p.tested }, n, text, paper);
   if (isCant(said)) return said;
   const recipe = said.recipe;
@@ -422,6 +425,23 @@ function byTheGap(title: string, G: Graph, text: string): { title: string; told:
       );
   }
   return { title: out, told };
+}
+
+/**
+ * "1.6 cm higher" above 32.1 and 33.6. The gap may have been worked out before the two were rounded, or be a slip, and only the student can say which. A reader sees 1.5
+ * and wonders, so the student hears of it first.
+ */
+function roundedApart(title: string, G: Graph): string[] {
+  const gaps = form.facts(G).filter((f) => f.key.startsWith("gap:")),
+    off = (f: Vouched, w: Written): number => Math.abs(Math.abs(f.value) - Math.abs(w.v)) / 10 ** -w.dp;
+  return written(title).flatMap((w) => {
+    if (gaps.some((f) => off(f, w) <= 0.5 + 1e-6)) return [];
+    const f = gaps.find((q) => off(q, w) <= 1 + 1e-6 && (!w.unit || !q.unit || unitsAgree(w.unit, q.unit)));
+    if (!f || !isDistance(title, w, { unit: f.unit, measure: G.name("v") })) return [];
+    return [
+      `Your title says ${w.text}, and the two numbers drawn are ${withUnit(number(Math.abs(f.value), w.dp), f.unit)} apart. That can be rounding. Check it.`,
+    ];
+  });
 }
 
 /**
@@ -822,12 +842,17 @@ const FITS =
 /** What a plan says to code, or about the picture itself, inside the name of its measure: "(code must run the survival method)", "CNR is not on this graph". A reader gets the measure alone. */
 const TO_CODE =
   /^\W*(?:the )?code (?:must|should|will|needs?|has to|counts?|sums?|adds?|shows?|works?|runs?|draws?|computes?|calculates?|splits?)\b|\b(?:not|isn't|aren't) (?:shown )?(?:on|in) (?:this|the) (?:graph|chart|picture|plot|figure)\b/i;
+/** Where a number was found is said under the picture, by code. "As the write-up prints it", in the name of a measure, is the planner talking to us. */
+const FOUND_IN =
+  /[,;]?\s*\(?\b(?:(?:means? |averages? |figures? |numbers? )?as (?:the )?write-?up (?:prints?|gives?|has|says?|states?|reports?) (?:it|them)|(?:means? |averages? |figures? |numbers? )?as (?:printed|given|stated)(?: in the write-?up)?|(?:from )?(?:the )?write-?up (?:means?|averages?|table|figures?|numbers?))\)?(?=$|[.,;)])|\s+in the write-?up\b(?=$|[.,;)])|\s*\([^()]*\bwrite-?up\b(?!'s)(?! *[,;)])[^()]*\)/gi;
 export function measureAlone(t: string): string {
   const out = t
     .replace(/\s*\(([^()]*)\)/g, (all, inside: string) => (TO_CODE.test(inside) ? "" : all))
     .split(/(?<=[.;])\s+(?=\p{L})/u)
     .filter((s) => !TO_CODE.test(s))
     .join(" ")
+    .replace(FOUND_IN, "")
+    .replace(/\bthe write-?up's\b/gi, "the")
     .trim();
   return /\p{L}{3}/u.test(out) ? (out === t.trim() ? t : out.replace(/[;.,]$/, "")) : t;
 }
@@ -913,8 +938,24 @@ function coded(n: Numbers): string | null {
   if (!own.length || own.every((t) => /^Q[1-4]$/i.test(t))) return null;
   return `The picture would call ${listed(own.slice(0, 4))} by ${own.length > 1 ? "their codes, which no reader knows. Give each a name" : "its code, which no reader knows. Give it a name"} in "called".`;
 }
+/** "11 of 12 tests passed" over an 11 and a 1: a whole in two parts, whatever the picture is called. "45 birds in the wood and 12 on the heath" is two numbers. */
+function halves(title: string, v: Numbers["v"]): boolean {
+  const own = v.filter((x) => x !== null),
+    W = written(title);
+  return (
+    own.length === 2 &&
+    W.some(
+      (w, i) =>
+        own.includes(w.v) &&
+        W[i + 1]?.v === own[0]! + own[1]! &&
+        /^\s*(?:out of|of|in|\/)\s*(?:all|the|my|our|its|their)?\s*(?:the|my|our|its|their)?\s*$/i.test(title.slice(w.end, W[i + 1]!.at)),
+    )
+  );
+}
 /** One number by itself is no picture, and the title says it already. It is one beside a guideline, a plan or a share of a whole. */
-function lone(p: Pick<AskedPlan, "kind" | "limit">, n: Numbers): string | null {
+function lone(p: Pick<AskedPlan, "kind" | "limit" | "title">, n: Numbers): string | null {
+  if (p.kind === "whole" ? n.v.filter((v) => v).length < 3 : halves(p.title, n.v))
+    return "A whole in two parts is one number, and the title says that already. Draw what is compared with it, or every trial or person by what was measured.";
   if (p.kind !== "dots" || n.how || n.v.filter((v) => v !== null).length !== 1) return null;
   const [low, high] = [p.limit.low, p.limit.high].map((t) => (squash(t) ? (written(t)[0]?.v ?? null) : null));
   // How sure the number is, drawn as a band round it, is nothing it can be held against.
@@ -1233,7 +1274,25 @@ export function figuresOf(n: Numbers, text: string, unit?: string, title = ""): 
   const best = [...votes].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0],
     top = Math.max(...V.map(Math.abs), 0),
     plain = Math.max(top >= 100 ? 0 : top >= 10 ? 1 : top >= 1 ? 2 : 3, [0, 1, 2, 3, 4, 5].find(tells) ?? 6);
-  return Math.min(best ?? plain, n.how ? n.dp + 2 : n.dp, 6);
+  const dp = Math.min(best ?? plain, n.how ? n.dp + 2 : n.dp, 6);
+  // From 3.6 and 3.7 to 4 and 4 would say less than either.
+  return n.how && dp > 1 && kinds(dp - 1) === kinds(dp) && roundedFirst(V, text, dp, unit) ? dp - 1 : dp;
+}
+/**
+ * The write-up says 4.40 and the file, whose own scores are rounded to one decimal, gives 4.41: one average, rounded at two times. The picture then prints what both agree
+ * on, 4.4. Only where every number drawn is in the write-up, none more than a step away. (3.25 is as well 3.2 as 3.3, and no step.)
+ */
+function roundedFirst(V: readonly number[], text: string, dp: number, unit?: string): boolean {
+  const step = 10 ** -dp,
+    said = written(text)
+      .filter((w) => w.dp === dp && (!w.unit || !unit || w.unit === unit))
+      .map((w) => Math.abs(w.v)),
+    of = V.map((v) => {
+      const near = [...said].sort((a, b) => Math.abs(a - Math.abs(v)) - Math.abs(b - Math.abs(v)))[0],
+        off = near === undefined ? Infinity : Math.abs(near - Math.abs(v)) / step;
+      return { off, agree: near !== undefined && near.toFixed(dp - 1) === Math.abs(v).toFixed(dp - 1) };
+    });
+  return V.length > 1 && of.every((q) => q.off <= 1.5 && q.agree) && of.some((q) => q.off > 0.5 + 1e-6);
 }
 /** The numbers as drawn: the middle of the readings where there are several. */
 function middles(n: Numbers): number[] {

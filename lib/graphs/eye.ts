@@ -14,6 +14,8 @@ import { rightWords } from "./proven";
 import { saidAs } from "./said-as";
 import { raisedWords } from "./raised-words";
 import { leftOut } from "./asked-file";
+import type { Numbers } from "./asked-numbers";
+import { theRest } from "./asked-rest";
 import { measured } from "./measure";
 import { isDistance, written } from "./written";
 import type { RawTable } from "./read";
@@ -58,6 +60,8 @@ export type AskedAnswer =
       g: Checked;
       /** It keeps the shape of the student's own graph of these numbers, which was found in the report. No picture of another shape may open instead. */ keeps?: true;
       /** The plan as asked, where that has another shape than the student's own graph. */ other?: Checked;
+      /** The same picture with its whole set on it, where the plan copied the two or three rows the write-up speaks of and the file has the others (asked-rest.ts). */
+      whole?: Checked;
       /** The title as it stands, where one of its numbers gave way to the file's own. */ title?: string;
       /** For the student, a sentence each: what is different from their own graph, or that none could be told to be this one. */ told?: string[];
       /** Those of them that are about the title, which every picture of the plan stands under. */ titled?: string[];
@@ -68,16 +72,21 @@ type AskedOf = (
   paper: Paper,
   plan: EyePlan,
   theirs: readonly RawTable[],
+  given?: Numbers,
 ) => { g: Checked; told?: string[]; title?: string } | { cant: string };
 /** The one join with asked.ts, which draws a plan exactly as it stands, and with first.ts, which holds it against the student's own graph of the same numbers. */
 export async function askedGraph(material: Material, paper: Paper, plan: EyePlan): Promise<AskedAnswer> {
   const { askedOf } = (await import("./asked")) as unknown as { askedOf?: AskedOf },
     graphs = material.graphs ?? [];
   if (!askedOf) return { cant: "Nothing draws a plan as asked yet." };
-  const asked = askedOf(material, paper, plan, graphs);
+  const asked = askedOf(material, paper, plan, graphs),
+    rest = theRest(plan, paper),
+    all = rest && askedOf(material, paper, { ...plan, rows: rest.rows }, [], rest.n);
   const titled = "told" in asked && asked.told?.length ? { titled: asked.told } : {};
-  if ("cant" in asked) return asked;
-  if (!graphs.length) return { ...asked, ...titled };
+  // Two rows are too few for a cloud, and the nine that the file has aren't.
+  if ("cant" in asked) return all && "g" in all && !graphs.length ? { ...all } : asked;
+  const whole = all && "g" in all ? { whole: all.g } : {};
+  if (!graphs.length) return { ...asked, ...titled, ...whole };
   const { firstView } = await import("./first"),
     { title, strong, note, tested, oneIs } = plan,
     { views, theirs, cant } = firstView([asked.g], graphs, { title, strong, note, tested, oneIs, text: material.wrote ?? material.text }),
@@ -85,7 +94,7 @@ export async function askedGraph(material: Material, paper: Paper, plan: EyePlan
   if (cant || !first) return { cant: HELD };
   const said = [...(asked.told ?? []), ...first.told],
     told = { ...(said.length ? { told: said } : {}), ...titled, ...(asked.title ? { title: asked.title } : {}) };
-  if (!theirs) return { g: asked.g, ...told };
+  if (!theirs) return { g: asked.g, ...told, ...whole };
   return { g: first.g, keeps: true, ...(views[1] ? { other: views[1].g } : {}), ...told };
 }
 /** For Haiku, whose next plan may be of other numbers. */
@@ -142,6 +151,7 @@ export function candidates(material: Material, paper: Paper, plan0: EyePlan, ask
       },
       ...(asked.other ? [{ from: "asked" as const, g: own }] : []),
       ...(every ? [{ from: "every record" as const, g: raisedWords(every) }] : []),
+      ...(asked.whole ? [{ from: "every record" as const, g: rightWords(asked.whole, material) }] : []),
       ...[
         ...named(material, paper, plan).filter(own1),
         ...special(material, plan, columnsOf(material, plan, every), addedUp(asked.g)).filter(same),
