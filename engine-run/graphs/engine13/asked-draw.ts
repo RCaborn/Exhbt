@@ -74,10 +74,23 @@ export function askedOf(
     };
   n.names = n.names.map(capital);
   if (n.at?.steps) n.at.steps = n.at.steps.map(capital);
+  // A mark may be named by the file's code or by the name the plan gives that code.
+  if (!copied && p.file.called.length) {
+    const as = (s: string): string => p.file.called.find((c) => bare(c.value) === bare(s) && meant(n.names, s) < 0)?.name ?? s;
+    p.strong = p.strong.map(as);
+    p.note = { ...p.note, on: as(p.note.on) };
+  }
   if (n.codes) {
     const called = (q: string): string => (/^[01]$/.test(squash(q)) ? n.codes![squash(q) as "0" | "1"] : q);
     p.strong = p.strong.map(called);
     p.note = { ...p.note, on: called(p.note.on) };
+  }
+  if (n.codeOf) {
+    const at = (s: string): string => n.codeOf![bare(s)] ?? s;
+    p.strong = p.strong.map(at);
+    // A note that says somebody's code would put it on the page.
+    const told = p.note.text.split(/[^\p{L}\p{N}]+/u).some((w) => w && n.codeOf![bare(w)] && /[a-z]/i.test(w));
+    p.note = told ? { text: "", on: "", at: "" } : { ...p.note, on: at(p.note.on) };
   }
   const few = tooFew(p.kind, n);
   if (few) return { cant: few };
@@ -148,8 +161,10 @@ export function askedOf(
   const set: NonNullable<Recipe["set"]> = {
     shape: p.kind as Shape,
     dp,
-    inOrder: n.inOrder || runs(n.names),
+    inOrder: !n.unnamed && (n.inOrder || runs(n.names)),
+    ...(n.unnamed ? { unnamed: true } : {}),
     ...(n.how ? { how: n.how } : {}),
+    ...(n.readingIs ? { readingIs: n.readingIs } : {}),
     ...(unit ? { unit } : {}),
     ...(n.pct ? { pct: true } : {}),
     ...(n.clock ? { clock: n.clock } : {}),
@@ -575,13 +590,39 @@ function limitIn(
         ...paper.grids.flatMap((g) => g.cells.flat().flatMap((c) => cellNumbers(c, false, across ? n.clockAt : n.clock))),
       ].map((w) => Math.abs(w.v)),
       // Nought is where a loss begins, and 100% is the very thing that others are a percentage of.
-      plainly = (v: number) => !across && (v === 0 || (v === 100 && (n.unit === "%" || measured(p.measure).unit === "%"))),
+      plainly = (v: number) =>
+        !across &&
+        (v === 0 ||
+          (v === 100 &&
+            (n.unit === "%" || measured(p.measure).unit === "%" || /(?:\bper ?cent(?:age)?|%) of\b/i.test(`${p.measure} ${p.across.join(" ")}`))) ||
+          // "Half lost": the half of a number that the source gives, where the limit's own name says half.
+          PARTS.some(([word, k]) => word.test(p.limit.name) && there.some((w) => w > 0 && sameTo(w * k, v, low || high)))),
       lost = [a, b].find((v) => !plainly(v) && !there.some((w) => Math.abs(w - Math.abs(v)) < 1e-9));
     if (lost !== undefined) return { cant: `The limit ${number(lost, 0) === String(lost) ? lost : low || high} is nowhere in the source.` };
   }
+  const some = n.v.filter((v): v is number => v !== null),
+    least = Math.min(...some);
+  // "-6.7 to 11.8" beside knees bent by 90 to 160 degrees: the limits of the differences, which stand on another scale.
+  if (!across && p.kind !== "cloud" && Math.min(a, b) < 0 && some.length && least > 0 && Math.max(a, b) < least)
+    return {
+      cant: `The limit ${number(Math.min(a, b))} to ${number(Math.max(a, b))} is one of differences, and the values run from ${number(least)} up. Draw the differences, or leave the limit out.`,
+    };
   return { low: Math.min(a, b), high: Math.max(a, b), on: across ? "across" : "values" };
 }
 
+/** The shares of a number that have a word of their own. */
+const PARTS: readonly (readonly [RegExp, number])[] = [
+  [/\bhal(?:f|ved?)\b/i, 0.5],
+  [/\b(?:a|one) third\b/i, 1 / 3],
+  [/\b(?:a|one) quarter\b/i, 0.25],
+  [/\b(?:a|one) tenth\b/i, 0.1],
+  [/\b(?:twice|double[ds]?)\b/i, 2],
+];
+/** Whether a number worked out is the one that was written, to as many figures as it was written with. */
+const sameTo = (v: number, w: number, raw: string): boolean => {
+  const dp = /\.(\d+)/.exec(raw)?.[1]?.length ?? 0;
+  return Math.abs(Math.abs(v) - Math.abs(w)) <= 0.5 * 10 ** -dp + 1e-9;
+};
 /** The one reading that "very low reading, maybe a sensor fault" is about: the one that stands twice as far from the middle as any other. */
 function alone(text: string, mine: readonly number[], v: Numbers["v"]): number | undefined {
   if (mine.length < 3 || !/\breading\b/i.test(text) || /\b(?:missing|lost|left out|blank|no)\b/i.test(text)) return undefined;

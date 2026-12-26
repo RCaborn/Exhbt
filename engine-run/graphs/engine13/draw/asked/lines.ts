@@ -53,7 +53,16 @@ export function footScale(g: Graph, a: number, b: number, phone: boolean): { x: 
     c = g.col("at"),
     log = isLog(g, true) && lo > 0,
     x = scale(lo, hi === lo ? lo + 1 : hi, a, b, log),
-    own = all.map((v) => ({ v, text: place(g, v) }));
+    // Quarter hours beside whole ones: "0.25", "0.5", "1" and "2", each no longer than it is.
+    short = !c?.levels && c?.type !== "date" && !clockOf(g, true) && !g.r.set?.stepsSaid,
+    own = all.map((v) => ({
+      v,
+      text: short
+        ? place(g, v)
+            .replace(/(\.\d*?)0+$/, "$1")
+            .replace(/\.$/, "")
+        : place(g, v),
+    }));
   if (c?.type === "date") return { x, ticks: all.length <= 6 ? own : dateTicks(lo, hi, phone ? 4 : 8, dateShow(c.v ?? [])) };
   // Each reading has its own number under it while there are few of them, so nobody has to guess between two.
   if (c?.levels || (all.length <= 13 && !(log && own.some((t) => t.text.length > 7)))) return { x, ticks: own };

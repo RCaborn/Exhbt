@@ -9,6 +9,9 @@ export type Numbers = {
   names: string[];
   /** Whether that order means something, such as ages or steps, so that it stays. */
   inOrder: boolean;
+  /** The names are only the rows' places in the file: nothing prints them, and the picture puts the rows in the order of their sizes. */
+  unnamed?: true;
+  /** Which of those rows a code of the file stands for, so that a note on "P11" finds its row. */ codeOf?: Record<string, string>;
   /** What a file's bare 0 and 1 are called here, "No society" and "Society", so that a plan that says "1" still means the one. */
   codes?: { 0: string; 1: string };
   /** Which of `names` each number is of. */
@@ -37,6 +40,7 @@ export type Numbers = {
   called?: { at?: string; v?: string };
   /** "average" or "median" where each entry is a reading and the picture shows the middle of them. */
   how?: "average" | "median";
+  /** Whose each of those readings is, where every reading behind an average is somebody else's: "student". */ readingIs?: string;
   /** The numbers are days: a planned date and an actual one. */
   days?: true;
   /** The shares are percentages already, and `of` only says of how many. */

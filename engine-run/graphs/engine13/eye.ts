@@ -12,6 +12,7 @@ import { around, wordsIn, type Around } from "./snap";
 import { rightWords } from "./proven";
 import { raisedWords } from "./raised-words";
 import { leftOut } from "./asked-file";
+import type { RawTable } from "./read";
 import type { Material } from "./read-all";
 import type { Table } from "./table";
 
@@ -23,6 +24,9 @@ import type { Table } from "./table";
  *   const shown = chosen(list, answer);              // the graph, or one line for Haiku on what was wrong
  *
  * Code never puts a picture of another measure in front of Haiku, never says which it would take, and never argues with what Haiku saw.
+ *
+ * One thing isn't Haiku's to choose. Where the report holds the student's own graph of the same numbers, the picture that opens first keeps its shape (first.ts), and
+ * the others only wait to be swapped to.
  */
 
 /** The parts of a plan that are read here. asked-plan.ts holds the whole of it. */
@@ -37,19 +41,41 @@ export type EyePlan = {
   rows: { name: string; values: string[] }[];
   file: { table: string; x: string; y: string[]; by: string; how: string; over?: string; leaveOut?: { column: string; values: string[] }[] };
   strong: string[];
+  limit?: { low: string; high: string; name: string; on: string };
   note: { text: string; on: string; at: string };
   oneIs: string;
   tested: string;
   /** The codes of the special pictures that Haiku said show its proof, out of the list it was sent. */
   also?: string[];
 };
-export type AskedAnswer = { g: Checked } | { cant: string };
-type AskedOf = (material: Material, paper: Paper, plan: EyePlan) => AskedAnswer;
-/** The one join with asked.ts, which draws a plan exactly as it stands. */
+export type AskedAnswer =
+  | {
+      g: Checked;
+      /** It keeps the shape of the student's own graph of these numbers, which was found in the report. No picture of another shape may open instead. */ keeps?: true;
+      /** The plan as asked, where that has another shape than the student's own graph. */ other?: Checked;
+      /** For the student, a sentence each: what is different from their own graph, or that none could be told to be this one. */ told?: string[];
+    }
+  | { cant: string };
+type AskedOf = (material: Material, paper: Paper, plan: EyePlan, theirs: readonly RawTable[]) => { g: Checked } | { cant: string };
+/** The one join with asked.ts, which draws a plan exactly as it stands, and with first.ts, which holds it against the student's own graph of the same numbers. */
 export async function askedGraph(material: Material, paper: Paper, plan: EyePlan): Promise<AskedAnswer> {
-  const { askedOf } = (await import("./asked")) as unknown as { askedOf?: AskedOf };
-  return askedOf ? askedOf(material, paper, plan) : { cant: "Nothing draws a plan as asked yet." };
+  const { askedOf } = (await import("./asked")) as unknown as { askedOf?: AskedOf },
+    graphs = material.graphs ?? [];
+  if (!askedOf) return { cant: "Nothing draws a plan as asked yet." };
+  const asked = askedOf(material, paper, plan, graphs);
+  if ("cant" in asked || !graphs.length) return asked;
+  const { firstView } = await import("./first"),
+    { title, strong, note, tested, oneIs } = plan,
+    { views, theirs, cant } = firstView([asked.g], graphs, { title, strong, note, tested, oneIs, text: material.wrote ?? material.text }),
+    first = views[0];
+  if (cant || !first) return { cant: HELD };
+  const told = first.told.length ? { told: first.told } : {};
+  if (!theirs) return { g: asked.g, ...told };
+  return { g: first.g, keeps: true, ...(views[1] ? { other: views[1].g } : {}), ...told };
 }
+/** For Haiku, whose next plan may be of other numbers. */
+const HELD =
+  "The report already has the student's own graph of these numbers. It can't be drawn again in its own shape, so it stays as it is. Ask for a graph of other numbers that prove a finding, or for none.";
 
 /* ---------------- 1. the pictures ---------------- */
 
@@ -57,7 +83,9 @@ export type Candidate = {
   /** "A" to "D": what Haiku calls it. */ letter: string;
   from: "asked" | "every record" | "special";
   g: Checked;
-  /** For the student: why readers aren\u2019t offered \u201cCould it be luck?\u201d though they might look for it. */ told?: string;
+  /** For the student: why readers aren\u2019t offered \u201cCould it be luck?\u201d though they might look for it, and how it differs from their own graph. */ told?: string;
+  /** It keeps the shape of the student's own graph of these numbers. */ keeps?: true;
+  /** The student's own graph of these numbers has another shape. This one is only for swapping to, and never opens first. */ waits?: true;
 };
 const MOST = 4,
   /** Whether one line has the words of the other in it, whole words only: "6" isn't in "16 trays". */
@@ -77,12 +105,15 @@ export function candidates(material: Material, paper: Paper, plan: EyePlan, aske
       .slice(0, 1)
       .map((g) => ({ letter: "A", from: "special" as const, g: raisedWords(rightWords(g, material)) }));
   const first = rightWords(asked.g, material),
+    // Their own graph drawn again can go under its own words where the plan's don't hold for it, and every other picture has the plan's.
+    own = asked.other ? rightWords(asked.other, material) : first,
     every = everyRecord(material, paper, plan),
     // A picture with the rows the plan leaves out is of other numbers.
     out = leftOut(material.tables, plan.file),
     same = (g: Checked) => (!out.gone || drawn(g) === out.stay) && !recounted(material, plan, g),
     all: Omit<Candidate, "letter">[] = [
-      { from: "asked", g: first },
+      { from: "asked", g: first, ...(asked.keeps ? { keeps: true as const } : {}), ...(asked.told ? { told: asked.told.join(" ") } : {}) },
+      ...(asked.other ? [{ from: "asked" as const, g: own }] : []),
       ...(every ? [{ from: "every record" as const, g: raisedWords(every) }] : []),
       ...[...named(material, paper, plan), ...special(material, plan, columnsOf(material, plan, every))].filter(same).map((g) => ({
         from: "special" as const,
@@ -91,20 +122,21 @@ export function candidates(material: Material, paper: Paper, plan: EyePlan, aske
     ],
     seen = new Set<string>();
   return all
-    .filter(({ g }) => clean(fill(g.recipe.title, g.recipe)) === clean(fill(first.recipe.title, first.recipe)))
+    .filter(({ g }) => g === first || clean(fill(g.recipe.title, g.recipe)) === clean(fill(own.recipe.title, own.recipe)))
     .filter(({ g }) => {
       const is = look(g);
       return !seen.has(is) && !!seen.add(is);
     })
     .slice(0, MOST)
-    .map((c, k) => ({ letter: "ABCD"[k]!, ...withLuck(c, material) }));
+    .map((c, k) => ({ letter: "ABCD"[k]!, ...withLuck(c, material), ...(asked.keeps && !c.keeps ? { waits: true as const } : {}) }));
 }
 
 /** Whether "Could it be luck?" may be asked of a picture is settled on the picture as it stands (luckily.ts), whichever kind it is. */
-function withLuck<C extends { g: Checked }>(c: C, m: Material): C & { told?: string } {
+function withLuck<C extends { g: Checked; told?: string }>(c: C, m: Material): C {
   const { luck, told } = luckily(c.g, m),
-    { luck: _, ...recipe } = c.g.recipe;
-  return { ...c, g: { ...c.g, recipe: { ...recipe, ...(luck ? { luck } : {}) } }, ...(told ? { told } : {}) };
+    { luck: _, ...recipe } = c.g.recipe,
+    all = [c.told, told].filter(Boolean).join(" ");
+  return { ...c, g: { ...c.g, recipe: { ...recipe, ...(luck ? { luck } : {}) } }, ...(all ? { told: all } : {}) };
 }
 
 /** "24 of 108" in the student's own words and "26 of 111" on a picture are two counts of the same thing, and a picture that counts again is of other rows. */
@@ -202,7 +234,11 @@ function inOldWords(plan: EyePlan) {
     rowIs: one,
     rowsAre: plural(one, 2),
     strong: plan.strong.slice(0, 2),
-    limit: { value: "", name: "", on: "" },
+    // A line the finding speaks of stays in every picture of these numbers. A range has no place in the old words.
+    limit:
+      plan.limit?.low && plan.limit.low === plan.limit.high
+        ? { value: plan.limit.low, name: plan.limit.name, on: plan.limit.on }
+        : { value: "", name: "", on: "" },
     title: plan.title,
     // A note is about one mark of the picture that was asked for, and another picture may not have that mark.
     note: { text: "", on: "", at: "" },
@@ -388,29 +424,52 @@ export function eyeAsk(plan: EyePlan, paper: Paper, list: readonly Candidate[]):
 
 /** What is shown, and which lines were taken off it, or one line for Haiku on what was wrong. */
 export type Choice = { g: Checked; letter: string; off: string[]; told?: string } | { cant: string };
-/** The graph to show: the best one, or the next that shows the finding. A line of ours that Haiku found untrue is taken off; a picture that is untrue in anything else isn't shown. */
+/**
+ * Whether a picture goes before the plain one: it draws every record or is of the project's own kind, it shows the finding, nothing on it is untrue, and it has the
+ * limit the plain one has. Asked for the best, Haiku takes the plainest. Judges who saw 31 such pairs, and weren't told which was which, would have the student show
+ * the fuller one in 26 of them; told to prefer the fuller one, Haiku only finds more fault with it. So it says what each picture shows, and this chooses.
+ */
+const fuller = (c: Candidate, saw: EyeAnswer["pictures"][number] | undefined, plain: Checked | undefined): boolean =>
+  c.from !== "asked" && saw?.shows === "yes" && !saw.untrue.length && (!plain || !holdsLimit(plain) || holdsLimit(c.g));
+/** A limit, a target or a moment is drawn on it. */
+const holdsLimit = (g: Checked): boolean => typeof g.recipe.set?.low === "number" || g.recipe.guide?.kind === "level";
+/**
+ * The graph to show: the fuller one where there is one, else the best one, or the next that shows the finding. A line of ours that Haiku found untrue is taken off; a picture that is untrue in anything else
+ * isn't shown. One in the shape of the student's own graph is enough when it shows a part of the finding, for what would stand there instead is that very graph as a
+ * picture, and one that has another shape than theirs never opens.
+ */
 export function chosen(list: readonly Candidate[], answer: EyeAnswer): Choice {
   const best = answer.best.trim().toUpperCase(),
     of = (c: Candidate) => answer.pictures.find((p) => p.letter.trim().toUpperCase().endsWith(c.letter));
   // Every picture has the same title, so what is wrong with it on one is wrong on all.
   const title = list[0] ? printed(list[0].g).title : "",
     lie = answer.pictures.flatMap((p) => p.untrue).find((u) => has(u.said, title) || (has(title, u.said) && clean(u.said).split(" ").length > 2));
-  for (const c of lie ? [] : [...list].sort((a, b) => Number(b.letter === best) - Number(a.letter === best))) {
+  const plain = list.find((c) => c.from === "asked")?.g,
+    // Of two fuller ones the best goes first, then the project's own kind.
+    rank = (c: Candidate): number => (fuller(c, of(c), plain) ? 4 + Number(c.from === "special") : 0) + (c.letter === best ? 2 : 0);
+  for (const c of lie ? [] : [...list].sort((a, b) => rank(b) - rank(a))) {
     const saw = of(c);
-    if (saw?.shows !== "yes") continue;
+    if (c.waits || !(saw?.shows === "yes" || (c.keeps && saw?.shows === "partly"))) continue;
     const g = without(
       c.g,
       saw.untrue.map((u) => u.said),
     );
     if (g) return { g, letter: c.letter, off: saw.untrue.map((u) => u.said), ...(c.told ? { told: c.told } : {}) };
   }
-  const saw = list.map(of).find((p) => p?.letter.trim().toUpperCase().endsWith(best)) ?? (list[0] && of(list[0])),
+  // What was wrong is said of the picture that would have opened.
+  const held = list.some((c) => c.waits || c.keeps),
+    saw = (held ? undefined : list.map(of).find((p) => p?.letter.trim().toUpperCase().endsWith(best))) ?? (list[0] && of(list[0])),
     wrong = lie ?? saw?.untrue[0];
   return {
     cant: [
       "The picture of this plan was looked at and isn't shown.",
       ...(saw && saw.shows !== "yes" ? [`Its marks tell this: ${saw.told}`] : []),
       ...(wrong ? [`It says "${wrong.said}", and the source says ${wrong.source}`] : []),
+      ...(held
+        ? [
+            "The report has the student's own graph of these numbers, and only its shape may be shown. Ask for a graph of other numbers that prove a finding, or for none",
+          ]
+        : []),
       answer.why,
     ]
       .map((s) => s.trim().replace(/(?<![.!?])$/, "."))

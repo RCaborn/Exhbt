@@ -31,9 +31,9 @@ const line = look("A", say("A", "yes", ["3 lights, one dot each", "18 trays were
 is("the picture is kept", letter(line) === "A");
 is("without the line, wherever it stood", "g" in line && !/3 lights/.test(words(line)), "g" in line ? words(line) : "");
 is("and with its other words", "g" in line && /not zero/.test(words(line)) && line.g.recipe.tested === "Six trays under each light");
-const note = look("A", say("A", "yes", ["Watered daily", "watered on the same days"]), say("B", "yes"));
+const note = look("A", say("A", "yes", ["Watered daily", "watered on the same days"]), say("B", "partly"));
 is("an untrue note goes", letter(note) === "A" && "g" in note && note.g.recipe.note === undefined && note.g.recipe.noteOn === undefined);
-const test = look("A", say("A", "yes", ["Six trays under each light", "five"]), say("B", "yes"));
+const test = look("A", say("A", "yes", ["Six trays under each light", "five"]), say("B", "partly"));
 is("so does the line on the test", letter(test) === "A" && "g" in test && !/Six trays/.test(words(test)));
 
 /* 3. What can't go takes its picture with it. */

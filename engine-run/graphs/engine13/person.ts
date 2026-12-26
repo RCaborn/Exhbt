@@ -12,7 +12,8 @@ export const personLike = (w: string): boolean => {
     .replace(/[\s_.]*(?:id|no|num\w*|code|ref|#)\.?$/i, "")
     .trim();
   return (
-    PERSON.test(w.trim()) ||
+    // "student_id" is "student id": an underscore is a letter to a pattern, and hid the word before it.
+    PERSON.test(w.trim().replace(/_+/g, " ")) ||
     (/^[a-z]{3,}(?:er|or|ist|ian|ant)$/i.test(q) &&
       // What ends in -ator is a machine but for a few: "generator", "radiator" and "ventilator" beside "operator".
       !(

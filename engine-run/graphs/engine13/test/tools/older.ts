@@ -4,5 +4,5 @@ import { type AskedPlan, AskedSchema } from "../../asked";
 export function newer(old: any): AskedPlan {
   const f = old.file ?? {},
     y = Array.isArray(f.y) ? f.y : f.y ? [f.y] : [];
-  return AskedSchema.parse({ also: [], ...old, file: { over: "", times: "", ...f, y } });
+  return AskedSchema.parse({ also: [], ...old, file: { over: "", times: "", called: [], ...f, y } });
 }

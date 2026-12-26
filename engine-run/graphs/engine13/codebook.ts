@@ -12,7 +12,7 @@ const key = (s: string): string =>
       .replace(/[^a-z0-9]/g, ""),
   CODE = /^(?:-?\d{1,4}(?:\.0)?|[A-Za-z]{1,3})$/,
   NONE =
-    /^(?:no (?:answer|response|reply|data)|not (?:answered|stated|known|applicable|given|recorded)|missing|refused|unknown|n\/?a|blank|prefer(?:red)? not to (?:say|answer)|skipped|did not answer|didn['\u2019]t (?:answer|say)|don['\u2019]t know)\b/i,
+    /^(?:no (?:answer|response|reply|data)|not (?:answered|stated|known|applicable|given|recorded)|missing|refused|unknown|n\/?a|blank|prefer(?:red)? not to (?:say|answer)|skipped|did not answer|didn['\u2019]t (?:answer|say)|don['\u2019]t know)\b(?!\s+(?:from|by|within|after|until)\b)/i,
   same = (s: string) => squash(s).toLowerCase().replace(/\.0$/, "");
 /** Words that have a size in them are steps, and keep the numbers they were typed as. */
 const STEP =

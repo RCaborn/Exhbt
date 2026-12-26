@@ -32,6 +32,8 @@ export type Material = Work & {
   }[];
   /** The write-up alone. A notebook's own notes stand in when there is no other. */ wrote?: string;
   /** Tables of nothing but names and times, which have no number to draw. behind.ts looks in them when the copied numbers are times. */ unread?: RawTable[];
+  /** The student's own graphs that could be read off the report, each with how it was drawn (rings.ts). What we draw of the same numbers keeps that shape (eye.ts). */
+  graphs?: RawTable[];
 };
 
 export async function readAll(files: InFile[]): Promise<Material> {
@@ -116,6 +118,7 @@ export async function readAll(files: InFile[]): Promise<Material> {
     grids: read.flatMap((r) => r.grids ?? []),
     wrote,
     ...(unread.length ? { unread } : {}),
+    ...(read.some((r) => r.tables.some((t) => t.theirs)) ? { graphs: read.flatMap((r) => r.tables.filter((t) => t.theirs)) } : {}),
     ...(raw.some((r) => r.lines) ? { maps: raw.flatMap((r) => (r.lines ? [{ file: r.from.file, lines: r.lines }] : [])) } : {}),
   };
 }

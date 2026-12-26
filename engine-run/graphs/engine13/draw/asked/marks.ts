@@ -67,12 +67,16 @@ export const along = (g: Graph, all: readonly One[], row: number): One[] =>
   all.filter((m) => m.row === row && m.at !== null).sort((a, b) => a.at! - b.at!);
 
 /** Whether the numbers are times, and which: "min" for minutes and seconds, "h" for hours and minutes. `along` asks it of a cloud's other scale. */
-export const clockOf = (g: Graph, along = false): "min" | "h" | undefined => setting<"min" | "h" | "">(g, along ? "clockAt" : "clock", "") || undefined;
+export const clockOf = (g: Graph, along = false): "min" | "h" | undefined =>
+  setting<"min" | "h" | "">(g, along ? "clockAt" : "clock", "") || undefined;
 /** Round numbers over a stretch of one of the two scales, as they are printed there. */
 export const ticksOn = (g: Graph, lo: number, hi: number, n: number, along = false): Tick[] => {
   const as = clockOf(g, along);
-  return as ? clockTicks(lo, hi, n, as) : ticks(lo, hi, n);
+  return as ? clockTicks(lo, hi, n, as) : ticks(lo, hi, n).map((t) => (along ? t : signed(g, t)));
 };
+/** A percentage or a sum of money keeps its sign on the scale: "£400", "60%". */
+const SIGN = /^[%£$€]$/;
+export const signed = (g: Graph, t: Tick): Tick => (SIGN.test(unitOf(g) ?? "") && t.text ? { ...t, text: withUnit(t.text, unitOf(g)) } : t);
 /** A stretch out to the nearest of those numbers. */
 export const niceOn = (g: Graph, lo: number, hi: number, n: number, along = false): [number, number] => {
   if (!clockOf(g, along) || lo === hi) return nice(lo, hi, n);

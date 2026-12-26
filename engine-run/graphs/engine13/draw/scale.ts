@@ -91,6 +91,8 @@ export const wide = (v: readonly number[]) => v.length > 1 && Math.min(...v) > 0
 
 const ASKED =
   /\b(?:rat(?:ed?|ings?)|scor(?:ed?|es?)|scale|likert|marks?|marked|stars?|points?|agree\w*|felt|feel\w*|how|satisf\w*|confiden\w*|comfort\w*|importan\w*|lik(?:ed|ing)|liking|ease|pain|mood|stress|trust|enjoy\w*|difficult\w*|quality|clarity)\b/i;
+/** Answers are whole numbers: four in five of ten or more. */
+const answered = (V: readonly number[]): boolean => V.length >= 10 && V.filter(Number.isInteger).length >= 0.8 * V.length;
 /** The scale a measure names for itself, "1 to 7", "1 (very sad) to 10 (very happy)" or "out of 10", where every number is on it. Two answers near its middle look as near each other as they are. */
 export function ownEnds(words: string, V: readonly number[]): [number, number] | null {
   const a = [
@@ -100,9 +102,13 @@ export function ownEnds(words: string, V: readonly number[]): [number, number] |
       !/(?:weeks?|days?|years?|terms?|rounds?|ages?|aged|lessons?|sessions?|trials?|months?|stages?|levels?|phases?|sites?|groups?|rooms?|parts?|runs?|from|table|figure)\s*$/i.test(
         words.slice(0, m.index),
       ) &&
-      (ASKED.test(words) || /\($/.test(words.slice(0, m.index).trimEnd())),
+      (ASKED.test(words) || /\($/.test(words.slice(0, m.index).trimEnd()) || (/,$/.test(words.slice(0, m.index).trimEnd()) && answered(V))),
   );
-  const b = a ? null : /(?:\bout of|\(\s?\/|\s\/)\s?(\d{1,3})(?=\s*(?:$|[),.;]|points?\b|marks?\b|stars?\b))/i.exec(words),
+  const b = a
+      ? null
+      : /(?:\bout of|\(\s?\/|\s\/)\s?(\d{1,3})(?=\s*(?:$|[),.;]|points?\b|marks?\b|stars?\b|(?:for|in|by|before|after|at|on|per|and)\b))/i.exec(
+          words,
+        ),
     [lo, hi] = a ? [Number(a[1]), Number(a[2])] : b ? [0, Number(b[1])] : [0, 0];
   return hi >= 4 && hi <= 100 && V.length > 0 && V.every((v) => v >= lo && v <= hi) ? [lo, hi] : null;
 }

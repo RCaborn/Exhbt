@@ -2,7 +2,7 @@ import { fine, fitRows } from "../../forms/kit";
 import type { Mark } from "../../forms/types";
 import { r1 } from "../marks";
 import { footAxis, nameRoom, nameRows, tickSize } from "../plane";
-import { dateTicks, ownEnds, scale, type Scale, type Tick } from "../scale";
+import { dateTicks, endTicks, ownEnds, scale, type Scale, type Tick } from "../scale";
 import type { Graph, Line, Scene, Shade } from "../scene";
 import { dateShow, number } from "../text";
 import {
@@ -21,6 +21,7 @@ import {
   shade,
   shapeOf,
   share,
+  show,
   steps,
   ticksOn,
   unitOf,
@@ -42,7 +43,8 @@ const DASHES = 100;
 function rowsOf(g: Graph, all: readonly One[]): Row[] {
   const shape = shapeOf(g),
     parts = shape === "whole" && names(g).length === 1,
-    list = parts ? steps(g) : names(g),
+    // Rows that are only counted, 27 students of one class, stand without a name.
+    list = parts ? steps(g) : g.r.set?.unnamed ? names(g).map(() => "") : names(g),
     dark = parts ? darkSteps(g) : darkRows(g),
     rows = list
       .map((name, id): Row => ({ id, name, is: all.filter((m) => (parts ? m.at === id : m.row === id)), dark: dark.includes(id) }))
@@ -148,16 +150,43 @@ function measureNamed(s: Scene, g: Graph): number {
   return nameRoom(s, text) + s.head;
 }
 /** The scale the lengths are on. From nought wherever a length is read as an amount, and on the measure's own ends where it has them. */
-function amounts(g: Graph, values: readonly number[]): { lo: number; hi: number; zero: boolean } {
+type Reach = {
+  lo: number;
+  hi: number;
+  zero: boolean;
+  /** The measure's own ends, "1 to 7". */ own?: true;
+  /** Readings above it stand off the scale. */ past?: number;
+};
+/**
+ * One guess of 603 among fifty under 120 presses all the others into a tenth of the picture. The scale stops above the others, and the far one is named where it
+ * leaves (offScale). Only a reading may be off the scale, never an average or a limit, and never more than one in thirty.
+ */
+function farOne(readings: readonly number[], held: readonly number[]): number | null {
+  const l = [...readings].sort((a, b) => b - a),
+    floor = Math.min(0, l.at(-1) ?? 0);
+  if (l.length < 12) return null;
+  for (let k = 1; k <= Math.max(1, Math.floor(l.length / 30)); k++) {
+    const next = l[k]!;
+    if (l[0]! - floor > 2 * (next - floor) && l[k - 1]! - floor > 1.6 * (next - floor) && held.every((v) => v <= next)) return next;
+  }
+  return null;
+}
+function amounts(g: Graph, values: readonly number[], readings: readonly number[] = []): Reach {
   // Days have no nought to start from.
   if (g.col("v")?.type === "date") return { lo: Math.min(...values), hi: Math.max(...values), zero: false };
   const lim = limitOf(g),
-    V = [...values, ...(lim ? [lim.low, lim.high] : [])],
+    held = [...values, ...(lim ? [lim.low, lim.high] : [])],
+    past = readings.length ? farOne(readings, held) : null;
+  if (past !== null) {
+    const e = amounts(g, [...values, ...readings.filter((v) => v <= past)]);
+    return e.own ? e : { ...e, hi: niceOn(g, e.lo, e.hi, 5)[1], past };
+  }
+  const V = [...held, ...readings],
     lo = Math.min(...V),
     hi = Math.max(...V),
     own = ownEnds(g.name("v"), V);
-  if (own && own[0] > 0) return { lo: own[0], hi: own[1], zero: false };
-  if (own) return { lo: 0, hi: own[1], zero: true };
+  if (own && own[0] > 0) return { lo: own[0], hi: own[1], zero: false, own: true };
+  if (own) return { lo: 0, hi: own[1], zero: true, own: true };
   if (lo < 0) return { lo: lo * 1.05, hi: Math.max(hi * 1.05, 0), zero: true };
   // Two numbers for each row are read by the gap between them, so a scale of near ones may leave nought out. One number is read by its length, and may not.
   if (["pairs", "sides"].includes(shapeOf(g)) && lo > 0.45 * hi) {
@@ -166,9 +195,9 @@ function amounts(g: Graph, values: readonly number[]): { lo: number; hi: number;
   }
   return { lo: 0, hi, zero: true };
 }
-/** The numbers or the days along the foot of a list. */
-const marksAlong = (g: Graph, e: { lo: number; hi: number }, n: number): Tick[] =>
-  g.col("v")?.type === "date" ? dateTicks(e.lo, e.hi, n, dateShow(g.val("v"))) : ticksOn(g, e.lo, e.hi, n);
+/** The numbers or the days along the foot of a list. A rating scale has every step of it. */
+const marksAlong = (g: Graph, e: Reach, n: number): Tick[] =>
+  e.own ? endTicks([e.lo, e.hi]) : g.col("v")?.type === "date" ? dateTicks(e.lo, e.hi, n, dateShow(g.val("v"))) : ticksOn(g, e.lo, e.hi, n);
 const numbersOf = (g: Graph, m: One, b: boolean, s: Scene): Line => ({
   text: said(g, m),
   weight: b ? "b" : "r",
@@ -251,7 +280,13 @@ export function dots(s: Scene, g: Graph): Mark[] {
     total = whole ? all.reduce((a, m) => a + (m.v ?? 0), 0) : 0,
     text = (m: One) => (whole && unitOf(g) !== "%" && total ? `${said(g, m)} (${percent((100 * m.v!) / total)})` : said(g, m)),
     readings = pooled(g) ? g.val("v") : [],
-    e = amounts(g, [...all.flatMap((m) => (m.v === null ? [] : [m.v])), ...readings.filter((v): v is number => v !== null)]),
+    e = amounts(
+      g,
+      all.flatMap((m) => (m.v === null ? [] : [m.v])),
+      readings.filter((v): v is number => v !== null),
+    ),
+    // Dots without numbers are read off a scale.
+    axis = !e.zero || (readings.length > 0 && !s.tall),
     top = measureNamed(s, g),
     lim = limitHigh(s, g),
     tail =
@@ -267,9 +302,9 @@ export function dots(s: Scene, g: Graph): Mark[] {
       head: top + lim,
       ...(readings.length && s.words ? { high: s.phone ? 42 : 54, up: s.phone ? 28 : 36 } : { high: s.phone ? 24 : 34 }),
       gap: noteGap(s, g, rows),
-      axis: !e.zero,
+      axis,
     }),
-    x = scale(e.lo, e.hi, p.left + 4, p.right - 4),
+    x = scale(e.lo, e.hi, p.left + 4, p.right - (e.past === undefined ? 4 : 26)),
     base = e.zero ? 0 : e.lo,
     out: Mark[] = [];
   for (const r of p.rows) {
@@ -279,9 +314,20 @@ export function dots(s: Scene, g: Graph): Mark[] {
       at = x(m.v!);
     if (readings.length) {
       const pts = m.from.flatMap((i): [number, number][] =>
-        readings[i] === null || readings[i] === undefined ? [] : [[x(readings[i]!), r.y + jitter(i) * (s.phone ? 7 : 11)]],
+        readings[i] === null || readings[i] === undefined || readings[i]! > (e.past ?? Infinity)
+          ? []
+          : [[x(readings[i]!), r.y + jitter(i) * (s.phone ? 7 : 11)]],
       );
       faint(s, tone, pts, s.phone ? 1.7 : 2);
+      offScale(
+        s,
+        g,
+        m.from.map((i) => readings[i] ?? null),
+        e,
+        p.right,
+        r.y,
+        tone,
+      );
       fine(s, layer, tone, `M${r1(at)} ${r1(r.y - TICK(s))}V${r1(r.y + TICK(s))}`, 3);
     } else {
       if (e.zero) fine(s, layer, tone, `M${r1(x(base))} ${r1(r.y)}H${r1(at)}`, r.dark ? 2.6 : 2);
@@ -296,8 +342,8 @@ export function dots(s: Scene, g: Graph): Mark[] {
     out.push({ x: at, y: r.y, k: m.k, shade: tone });
   }
   s.h = s.tall ?? p.foot + 6;
-  if (!e.zero && s.words) s.h = footAxis(s, x, ticksOn(g, e.lo, e.hi, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
-  if (!e.zero) cutSaid(s, g, e, ticksOn(g, e.lo, e.hi, s.phone ? 4 : 6));
+  if (axis && s.words) s.h = footAxis(s, x, marksAlong(g, e, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
+  if (!e.zero && !e.own) cutSaid(s, g, e, marksAlong(g, e, s.phone ? 4 : 6));
   if (whole) together(s, g, p, x);
   limitDown(s, g, x, p, top - 2);
   noteBy(
@@ -313,6 +359,18 @@ export function dots(s: Scene, g: Graph): Mark[] {
   if (e.zero) downLine(s, "ground", x(0), p.top, p.foot, "gx-axis");
   tallEnough(s);
   return out;
+}
+/** What a row has beyond the end of the scale: an arrow at the edge, with its number. */
+function offScale(s: Scene, g: Graph, readings: readonly (number | null)[], e: Reach, right: number, y: number, tone: "soft" | "strong"): void {
+  const off = readings.filter((v): v is number => v !== null && v > (e.past ?? Infinity)).sort((a, b) => b - a);
+  if (!off.length) return;
+  fine(s, "marks", tone, `M${r1(right - 14)} ${r1(y)}H${r1(right - 2)}m-5 -5l5 5l-5 5`, 1.8);
+  s.room.hold({ x: right - 16, y: y - 6, w: 16, h: 12 }, "mark");
+  if (!s.words) return;
+  // A median of whole guesses may need a decimal, and the guess itself has none.
+  const own = (v: number): string => (Number.isInteger(v) ? show(g, v).replace(/\.0+(?!\d)/, "") : show(g, v)),
+    text = off.length === 1 ? `${own(off[0]!)}, off the scale` : `${off.length} off the scale, up to ${own(off[0]!)}`;
+  s.write("marks", [{ text, tone: "muted", size: tickSize(s) }], right, y - 8 - tickSize(s) * 1.24, "end", { halo: true });
 }
 /** Half the height of the upright mark that shows an average among its readings. */
 const TICK = (s: Scene): number => (s.phone ? 10 : 13);
@@ -347,7 +405,12 @@ export function pairs(s: Scene, g: Graph): Mark[] {
     lead = darkSteps(g)[0] ?? sides.length - 1,
     tone = (at: number): Exclude<Shade, "ink"> => (at === lead ? "strong" : sides.length === 3 && at === (lead === 2 ? 1 : 2) ? "quiet" : "soft"),
     readings = pooled(g) ? g.val("v") : [],
-    e = amounts(g, [...all.flatMap((m) => (m.v === null ? [] : [m.v])), ...readings.filter((v): v is number => v !== null)]);
+    e = amounts(
+      g,
+      all.flatMap((m) => (m.v === null ? [] : [m.v])),
+      readings.filter((v): v is number => v !== null),
+    ),
+    axis = many || !e.zero || !!e.own || (readings.length > 0 && !s.tall);
   let top = measureNamed(s, g);
   top = shadesNamed(
     s,
@@ -367,7 +430,7 @@ export function pairs(s: Scene, g: Graph): Mark[] {
       head: top + lim,
       ...(many ? { high: s.phone ? 13 : 15 } : above ? { high: s.phone ? 42 : 54, up: s.phone ? 28 : 36 } : { high: s.phone ? 24 : 36 }),
       gap: many ? null : noteGap(s, g, rows),
-      axis: !e.zero,
+      axis,
     }),
     x = scale(e.lo, e.hi, p.left + (many ? 6 : each), p.right - 4),
     out: Mark[] = [];
@@ -377,16 +440,29 @@ export function pairs(s: Scene, g: Graph): Mark[] {
       hi = is.at(-1)!;
     if (!joined || is.length < 2) {
       s.line("ground", `M${r1(x(e.lo))} ${r1(r.y)}H${r1(x(e.hi))}`, "gx-grid");
-      s.room.line([x(e.lo), r.y], [x(e.hi), r.y], 1);
+      // The pointer of a note may cross the row's own faint line: a reading stands a little over it or under it.
+      if (!readings.length) s.room.line([x(e.lo), r.y], [x(e.hi), r.y], 1);
     }
     if (readings.length)
       for (const m of is)
         faint(
           s,
           m.at === lead ? "strong" : "soft",
-          m.from.flatMap((i): [number, number][] => (readings[i] === null ? [] : [[x(readings[i]!), r.y + jitter(i) * (s.phone ? 6 : 10)]])),
+          m.from.flatMap((i): [number, number][] =>
+            readings[i] === null || readings[i]! > (e.past ?? Infinity) ? [] : [[x(readings[i]!), r.y + jitter(i) * (s.phone ? 6 : 10)]],
+          ),
           s.phone ? 1.5 : 1.8,
         );
+    if (readings.length)
+      offScale(
+        s,
+        g,
+        is.flatMap((m) => m.from.map((i) => readings[i] ?? null)),
+        e,
+        s.w,
+        r.y,
+        "soft",
+      );
     if (joined && is.length > 1) {
       fine(s, "groups", "soft", `M${r1(x(lo.v!))} ${r1(r.y)}H${r1(x(hi.v!))}`, many ? 1.6 : r.dark ? 2.6 : 2);
       s.room.line([x(lo.v!), r.y], [x(hi.v!), r.y], 2);
@@ -411,8 +487,8 @@ export function pairs(s: Scene, g: Graph): Mark[] {
     s.write(hi.at === lead ? "finding" : "groups", [numbersOf(g, hi, hi.at === lead, s)], x(hi.v!) + 10, r.y - s.tag * 0.62, "start", { halo: true });
   }
   s.h = s.tall ?? p.foot + 6;
-  if (s.words && (many || !e.zero)) s.h = footAxis(s, x, marksAlong(g, e, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
-  if (!e.zero) cutSaid(s, g, e, marksAlong(g, e, s.phone ? 4 : 6));
+  if (s.words && axis) s.h = footAxis(s, x, marksAlong(g, e, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
+  if (!e.zero && !e.own) cutSaid(s, g, e, marksAlong(g, e, s.phone ? 4 : 6));
   limitDown(s, g, x, p, top - 2);
   noteBy(
     s,

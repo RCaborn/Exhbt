@@ -24,6 +24,7 @@ import { isTheirs, markSaid, theirs } from "../draw/asked/theirs";
 import { dots, pairs, percent, shares, wholes } from "../draw/asked/rows";
 import { date, dateShow } from "../draw/text";
 import { unitFactor } from "../num";
+import { personLike } from "../person";
 import { answers, low, number, plural, set } from "./kit";
 import { Graph } from "../draw/scene";
 import { askedSteps } from "../stages-steps";
@@ -35,6 +36,21 @@ import type { Form, Mark, Scene, Vouched } from "./types";
  */
 const one = (g: Graph): string => g.name("row") || (shapeOf(g) === "lines" ? "line" : shapeOf(g) === "cloud" ? "dot" : "row");
 const whole1 = (g: Graph): boolean => shapeOf(g) === "whole" && names(g).length === 1;
+/** "medians of 28 to 29 people": how many readings stand behind each number of the picture, and whose they are where the file says so. */
+const behind = (g: Graph): string => {
+  const n = marksOf(g).flatMap((m) => (m.v === null ? [] : [m.from.filter((i) => g.val("v")[i] !== null).length])),
+    [lo, hi] = [Math.min(...n), Math.max(...n)];
+  return `${how(g)}s of ${lo === hi ? number(lo) : `${number(lo)} to ${number(hi)}`} ${plural(set<string>(g, "readingIs", "") || "reading", hi)}`;
+};
+/** What one mark is, where the measure itself is an average: "group’s average", and never a person's. */
+const itsOwn = (g: Graph, n: string): string => {
+  const of = /(?:^|[,(;:]\s*)(mean|average|median)\b/i.exec(g.name("v"))?.[1]?.toLowerCase();
+  return !of || personLike(n) || /\b(?:mean|average|median)\b/i.test(n)
+    ? n
+    : `${n}${/(?:species|series)$/i.test(n) ? "’" : "’s"} ${of === "median" ? of : "average"}`;
+};
+/** Everything a share is out of, in the one word that fits it. */
+const counted = (g: Graph): string => (/\b(?:(?:dis)?agree|answer|sa(?:y|id)\b|chose|choos|respon|prefer)/i.test(g.name("v")) ? "answer" : "case");
 /** The units a person turns a long number into. */
 const LARGER = ["s", "min", "h", "cm", "m", "km", "kg"];
 /** What a mark is called: its row and its place, "Steel A, −20". */
@@ -105,7 +121,14 @@ export const asked: Form = {
       if (shape === "shares") {
         out.push({ key: `share:${keyOf(g, m)}`, value: share(g, m)!, dp: 1, unit: "%", says });
         if (!set(g, "pct", false)) out.push({ key: `v:${keyOf(g, m)}`, value: m.v!, dp: 0, says, ...(m.of ? { of: m.of } : {}) });
-      } else out.push({ key: `v:${keyOf(g, m)}`, value: m.v!, dp: Math.max(dp, g.col("v")?.dp ?? 0), ...(clock ? { unit: clock } : unit ? { unit } : {}), says });
+      } else
+        out.push({
+          key: `v:${keyOf(g, m)}`,
+          value: m.v!,
+          dp: Math.max(dp, g.col("v")?.dp ?? 0),
+          ...(clock ? { unit: clock } : unit ? { unit } : {}),
+          says,
+        });
       if (shape === "cloud" && m.at !== null)
         out.push({ key: `at:${keyOf(g, m)}`, value: m.at, dp: g.col("at")?.dp ?? 0, says: `${names(g)[m.row] ?? ""} ${low(g.name("at"))}` });
     }
@@ -198,9 +221,10 @@ export const asked: Form = {
   tile: draw,
   count(g, short) {
     const shape = shapeOf(g),
-      n = one(g);
+      n = one(g),
+      own = itsOwn(g, n);
     if (isTheirs(g)) return markSaid(g);
-    if (pooled(g)) return `${shape === "lines" ? "Lines" : "Large marks"} are ${how(g)}s, ${short ? "dots" : "faint dots the"} single readings`;
+    if (pooled(g)) return `${shape === "lines" ? "Lines" : "Large marks"} are ${behind(g)}, shown as ${short ? "" : "faint "}dots`;
     if (shape === "lines" && namedSaid(g)) return namedSaid(g);
     // With a single row nobody needs telling what a row is, and its two marks would be read as two of them.
     if (["pairs", "sides", "dots"].includes(shape) && names(g).length < 2) return "";
@@ -209,15 +233,21 @@ export const asked: Form = {
     // Many readings stand too close for a dot each, and then the line alone shows them.
     if (shape === "lines" && (names(g).length < 2 || set<string>(g, "each", "") === "dot") && g.val("at").length / Math.max(1, names(g).length) > 16)
       return `Each point on the line is one ${n}`;
-    if (shape === "lines") return names(g).length < 2 || set<string>(g, "each", "") === "dot" ? `Each dot is one ${n}` : `Each line is one ${n}`;
-    if (shape === "pairs") return `Each line is one ${n}`;
+    if (shape === "lines") return names(g).length < 2 || set<string>(g, "each", "") === "dot" ? `Each dot is one ${n}` : `Each line is one ${own}`;
+    if (shape === "pairs") return `Each line is one ${own}`;
     if (shape === "sides") return `Each row is one ${n}`;
     if (shape === "shares")
       return marksOf(g).every((m) => !set(g, "pct", false) && !!m.of && m.of <= 100)
-        ? "Thin lines are everything counted, coloured ones the share"
+        ? `Each thin line is one ${counted(g)}, coloured ones the share`
         : "Each thin line is 1%";
-    if (shape === "whole") return whole1(g) ? "Each row is one part of the whole" : `The parts of each ${g.name("row") || "row"} add up to 100%`;
-    return `Each dot is one ${n}`;
+    if (shape === "whole")
+      return whole1(g)
+        ? `The rows add up to ${show(
+            g,
+            marksOf(g).reduce((a, m) => a + (m.v ?? 0), 0),
+          )}`
+        : `The parts of each ${g.name("row") || "row"} add up to 100%`;
+    return `Each dot is one ${shape === "dots" ? own : n}`;
   },
   speak(g) {
     const all = marksOf(g).filter((m) => (shapeOf(g) === "dates" ? m.at !== null : m.v !== null)),
@@ -227,6 +257,13 @@ export const asked: Form = {
     if (shapeOf(g) === "cloud")
       return `${number(all.length)} ${plural(one(g), 2)}, by ${low(g.name("at"))} and ${low(g.name("v"))}.${limitOf(g) ? ` ${limitSaid(g)}.` : ""}`;
     if (!few.length) return "";
+    if (g.r.set?.unnamed) {
+      const ends = names(g)
+          .map((_, r) => along(g, all, r).map((m) => m.v!))
+          .filter((l) => l.length > 1),
+        up = ends.filter((l) => l.at(-1)! > l[0]!).length;
+      return `${g.name("v")}. ${number(ends.length)} ${plural(one(g), 2)}, from ${place(g, by[0] ?? null)} to ${place(g, by.at(-1) ?? null)}: ${number(up)} went up.${limitOf(g) ? ` ${limitSaid(g)}.` : ""}`;
+    }
     return `${g.name("v")}. ${few
       .slice(0, 16)
       .map((m) => `${calledBy(g, m)}: ${sayAll(g, m)}`)
@@ -264,6 +301,14 @@ export const asked: Form = {
         rows: at.slice(0, 60).map((k) => [place(g, k), ...names(g).map((_, r) => cell(r, k))]),
         ...(at.length > 60 ? { more: at.length - 60 } : {}),
       };
+    if (g.r.set?.unnamed) {
+      const some = names(g).slice(0, 60);
+      return {
+        heads: at.map((k) => place(g, k)),
+        rows: some.map((_, r) => at.map((k) => cell(r, k))),
+        ...(names(g).length > 60 ? { more: names(g).length - 60 } : {}),
+      };
+    }
     return {
       heads: [name, ...(at[0] === null ? [g.name("v")] : at.map((k) => place(g, k)))],
       rows: names(g)
@@ -281,6 +326,13 @@ export const asked: Form = {
       return {
         title: names(g)[m.row] || `One ${one(g)}`,
         rows: [{ text: `${g.name("at")}: ${place(g, m.at)}` }, { text: `${g.name("v")}: ${said(g, m)}` }],
+      };
+    if (g.r.set?.unnamed)
+      return {
+        title: `One ${one(g)}`,
+        rows: marksOf(g)
+          .filter((q) => q.row === m.row && q.v !== null)
+          .map((q) => ({ text: `${place(g, q.at)}: ${said(g, q)}` })),
       };
     const own = pooled(g) ? m.from.flatMap((i) => (g.val("v")[i] === null ? [] : [g.val("v")[i]!])) : [];
     return {
@@ -302,7 +354,7 @@ export const asked: Form = {
     if (shapeOf(g) === "dates" || !all.length) return "What happened, and when";
     if (g.col("v")?.type === "date") return `The dates of each ${one(g)}`;
     const top = all.reduce((a, m) => (m.v! > a.v! ? m : a)),
-      n = names(g)[top.row] ?? "";
+      n = g.r.set?.unnamed ? "" : (names(g)[top.row] ?? "");
     // A name with a number in it, "30 cm", would look like a reading.
     return n && !/\d/.test(n) && n.split(/\s+/).length < 9 ? `${n} was the highest` : "The highest and the rest";
   },

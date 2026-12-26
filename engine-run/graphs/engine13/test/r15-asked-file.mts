@@ -39,7 +39,11 @@ is(
   avg.cant || avg.v.join(),
 );
 is("every reading is kept behind it", avg.g?.data?.rows === 60, avg.g?.data?.rows);
-is("and the line under the title says what the faint dots are", /averages, .*single readings/.test(avg.words), avg.words.slice(0, 200));
+is(
+  "and the line under the title says what the faint dots are",
+  /averages of [\d to]+ readings, shown as .*dots/.test(avg.words),
+  avg.words.slice(0, 200),
+);
 is("nothing differs where the write-up's number is there", !avg.differs.length, avg.differs.join());
 is(
   "what the write-up says and the file doesn't is listed",

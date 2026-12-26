@@ -75,6 +75,8 @@ export function cutSaid(
   which = "The scale",
   unit: string | undefined = unitOf(g),
 ): void {
+  // The numbers of a scale of money or of percentages have their sign already.
+  const bare = (t: string): string => t.replace(/[%£$€]/g, "");
   if (g.col("v")?.type === "date" || !(e.lo > 0 || e.hi < 0) || !s.words || s.tall) return;
   if (e.hi < 0) return under(s, `${which} stops below zero.`);
   const at = e.lo,
@@ -84,7 +86,7 @@ export function cutSaid(
     as = which === "The upright scale" || which === "The scale" ? clockOf(g) : clockOf(g, true),
     text = withUnit(
       on
-        ? on.text
+        ? bare(on.text)
         : as
           ? clockText(at, as)
           : number(at, Math.min(dp, 6))

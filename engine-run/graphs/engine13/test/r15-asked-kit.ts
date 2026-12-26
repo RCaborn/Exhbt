@@ -41,6 +41,7 @@ export const plan = (p: Some): AskedPlan =>
       how: "",
       values: [],
       step: "",
+      called: [],
       leaveOut: [],
       ...p.file,
       ...(typeof p.file?.y === "string" ? { y: p.file.y ? [p.file.y] : [] } : {}),

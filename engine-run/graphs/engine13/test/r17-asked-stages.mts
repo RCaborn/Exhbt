@@ -101,7 +101,7 @@ const G = { ...(await askedMade()), ...(await theirsMade()) },
     "theirs-line-with-marks": [
       "marks: 24 dots, read off the original graph.",
       "groups: Joined in order by a line.",
-      "finding: Bold: the line, reaching 110 in July 2023.",
+      "finding: Bold: the line, reaching 110.0 in July 2023.",
     ],
     "theirs-line-with-marks-several": [
       "marks: 12 dots, read off the original graph.",

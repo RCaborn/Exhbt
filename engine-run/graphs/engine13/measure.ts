@@ -153,7 +153,8 @@ export function measured(text: string): Measured {
   const end = /^(.{3,}\S)\s+in\s+(\S+)$/i.exec(s),
     v = end ? unitIn(end[2]!) : null;
   if (end && v?.unit) return { name: end[1]!, ...v };
-  if (/^(?:percentage|percent|per cent|%)\s+\w/i.test(s)) return { name: s, unit: "%" };
+  if (/^(?:percentage|percent|per cent|%)\s+\w|\b(?:as|in) (?:an? |the )?(?:percentage|percent|per cent|%) of\b|\bas % of\b/i.test(s))
+    return { name: s, unit: "%" };
   return { name: s };
 }
 /** How many times the graph's own number a typed one is: "£42,000" over a column in £k is 1,000 times what stands there, and "£42k" is itself. */
