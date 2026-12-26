@@ -147,6 +147,16 @@ const WEEK_LABELS_GOLDENS = [
   "no-photo-studio", "sections-about-only", "sections-all-six-reversed", "sections-default",
 ];
 
+/**
+ * A graph of more than 400 rows is drawn on a visitor's page as its owner made it, in place of its plain chart: the page asks for the file its
+ * rows are kept in (decision 0046). Two lines of one page.
+ * @type {Allowance}
+ */
+const LONG_GRAPHS = {
+  why: "a visitor's page fetches the rows of a long graph (decision 0046); signed off by the founder on 25 Dec 2026: 'You have approval to put all things live to all when they are done!'",
+  at: "a125e785e43b38eb3d8fc477be34a89fd0d3a4ef",
+};
+
 /** @type {Map<string, Allowance>} */
 const ALLOWED = new Map([
   ["app/(portfolio)/p/[username]/page.tsx", FOOT_LINKS],
@@ -181,6 +191,8 @@ const ALLOWED = new Map([
       (path) => /** @type {[string, Allowance]} */ ([path, WEEK_LABELS]),
     ),
   ),
+  // The last word on this page: its earlier copies are on main.
+  ["app/(portfolio)/p/[username]/[slug]/page.tsx", LONG_GRAPHS],
 ]);
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
