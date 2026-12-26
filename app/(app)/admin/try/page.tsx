@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
+import { AFFILIATE_REWARD } from "@/lib/entitlements";
 import { folderSwitch } from "@/lib/folder-switch";
 import { homeForEveryone, planetsForEveryone } from "@/lib/home-switch-server";
 import { toolHostEnabled } from "@/lib/hosts";
@@ -115,7 +116,7 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
   },
   affiliates: {
     name: `${AFFILIATE_REWARD} for whoever sends a student`,
-    line: "Somebody shares their link. When a new student pays for a first year through it, they get £5, and you pay them on the 1st.",
+    line: `Somebody shares their link. When a new student pays for a first year through it, they get ${AFFILIATE_REWARD}, and you pay them on the 1st.`,
     stays: "The pages show while you’re logged in. No sale counts for anybody until it’s on for everyone.",
     href: "/affiliates",
     link: "Open affiliates",

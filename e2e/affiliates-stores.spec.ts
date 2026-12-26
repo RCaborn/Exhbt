@@ -210,7 +210,7 @@ for (const which of STORES)
       expect(await site.senderOf(sam)).toEqual({ name: maya, canChange: false });
       expect((await w.row(sam)).referrerId).toBe(maya);
 
-      expect(await site.saySender(maya, maya)).toMatchObject({ ok: false, error: expect.stringContaining("your own link") });
+      expect(await site.saySender(maya, maya)).toMatchObject({ ok: false, error: expect.stringContaining("That’s you") });
       const old = w.person("old", 91);
       expect(await site.saySender(old, maya)).toMatchObject({ ok: false, error: expect.stringContaining("90 days") });
       expect(await site.senderOf(old)).toEqual({ name: null, canChange: false });

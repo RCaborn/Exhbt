@@ -7,7 +7,7 @@ import { carry, dropSender, senderIn } from "../lib/with";
 
 /*
  * Affiliates (decision 0062): the rules, each beside its opposite. It opens no page. What the stores, Stripe's event and the
- * founders' button do with them is e2e/affiliates-stores.spec.ts, and the way from a link to a sale is e2e/affiliates.spec.ts.
+ * founders' button do with them is e2e/affiliates-stores.spec.ts, and the way from a link to a sale is e2e/phase2-referrals.spec.ts.
  */
 
 const DAY = 86_400_000;

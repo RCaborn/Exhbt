@@ -1,57 +1,51 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import Stripe from "stripe";
-import { BILLING_PERIODS, PRICES, AFFILIATE_REWARD, AFFILIATE_PENCE } from "../lib/entitlements";
+import type { myAffiliate, senderOf } from "../lib/affiliates-server";
+import { AFFILIATE_PENCE, BILLING_PERIODS, PRICE_PENCE, PRICES } from "../lib/entitlements";
+import type { Referral } from "../lib/store";
 import { asItWas } from "./as-it-was";
 
-// Yearly prices, and referrals (decision 0020). Referrals are off in production; playwright.config.ts
-// turns them on here with EXHBT_REFERRALS_TEST, which also records the Stripe credit instead of sending it.
+// Yearly prices, and affiliates (decision 0062) from a link to a sale, on the pages' own server. The rules by themselves are
+// e2e/affiliates-rules.spec.ts, and both stores, the founders' list and paying are e2e/affiliates-stores.spec.ts.
 
 const SECRET = "whsec_test"; // must match playwright.config.ts
 const PRICE_PREMIUM = "price_test_premium";
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const unique = (tag: string) => `${tag}-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
-type Dev = {
-  userId: string;
-  code: string;
-  asReferred: { status: string; referrerId: string; referredId: string | null; creditRef: string | null } | null;
-  summary: { credited: number; waiting: number };
-  credits: { customerId: string; amount: number; referralId: string }[];
-};
-
-/** Signs in (the dev stand-in for the magic link), then reads /dev/referrals as that person. */
-async function signInAs(page: Page, email: string, next = "/dev/referrals"): Promise<void> {
-  await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`);
-}
-async function dev(page: Page): Promise<Dev> {
-  const res = await page.request.get("/dev/referrals");
+/** What /dev/affiliates says of the person logged in. */
+type Dev = { userId: string; said: { ok: boolean; error?: string } | null; row: Referral | null; sender: Awaited<ReturnType<typeof senderOf>>; mine: Awaited<ReturnType<typeof myAffiliate>> };
+async function dev(page: Page, query = ""): Promise<Dev> {
+  const res = await page.request.get(`/dev/affiliates${query}`);
   expect(res.ok()).toBe(true);
   return (await res.json()) as Dev;
 }
-async function codeOf(page: Page, email: string): Promise<string> {
+/** A browser that has never been here, with the switch on for it. */
+async function fresh(page: Page, on = "affiliates") {
   await page.context().clearCookies();
-  await signInAs(page, email);
-  return (await dev(page)).code;
+  await page.request.get(`/dev/pages?set=${on}`, { maxRedirects: 0 });
 }
-/** Follows someone's link, then signs in as a person who has not been here before. */
-async function followAndSignIn(page: Page, code: string, email: string): Promise<Dev> {
-  await page.context().clearCookies();
-  await page.goto(`/r/${code}`);
-  await expect(page).toHaveURL(/\/start$/);
-  await signInAs(page, email);
-  return dev(page);
+const cookieOf = async (page: Page) => (await page.context().cookies()).find((c) => c.name === "exhbt_ref");
+/** Signs in (the stand-in for the emailed link) on the way to `next`. */
+const signIn = (page: Page, email: string, next = "/account") => page.request.get(`/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`, { maxRedirects: 0 });
+/** Somebody with a link, and its name. */
+async function affiliate(page: Page) {
+  const name = unique("maya").slice(0, 20), email = `${name}@example.com`;
+  await fresh(page);
+  await signIn(page, email);
+  expect((await dev(page, `?join=${name}`)).said).toEqual({ ok: true });
+  return { name, email };
 }
 
 const NOW = () => Math.floor(Date.now() / 1000);
 /** A signed checkout.session.completed with the subscription expanded, so the webhook needs no call to Stripe. */
-function checkoutEvent(opts: { id: string; userId: string; customer: string; sub: string; amount: number }) {
+function checkoutEvent(opts: { id: string; userId: string; customer: string; sub: string; amount: number; plan?: "premium" | "max" }) {
   const now = NOW();
   return JSON.stringify({
     id: opts.id,
     object: "event",
     type: "checkout.session.completed",
     created: now,
+    livemode: false,
     data: {
       object: {
         id: `cs_${opts.id}`,
@@ -60,6 +54,7 @@ function checkoutEvent(opts: { id: string; userId: string; customer: string; sub
         client_reference_id: opts.userId,
         payment_status: opts.amount > 0 ? "paid" : "no_payment_required",
         amount_total: opts.amount,
+        currency: "gbp",
         subscription: {
           id: opts.sub,
           object: "subscription",
@@ -124,162 +119,161 @@ test.describe("Plan prices", () => {
   });
 });
 
-test.describe("Referrals (decision 0020)", () => {
-  test("a referral link sets a 30-day httpOnly cookie, and signing up through it records one referral", async ({ page, context }) => {
-    const referrer = `${unique("ref")}@example.com`;
-    const code = await codeOf(page, referrer);
-    expect(code).toMatch(/^[a-z0-9]{8}$/);
-    const asReferrer = await dev(page);
-    expect(asReferrer.code).toBe(code); // asking again gives the same code
+test.describe("Affiliates (decision 0062)", () => {
+  test("switched off, a link isn't there and nothing is saved or counted", async ({ page }) => {
+    const { name } = await affiliate(page);
+    await fresh(page, "off");
+    expect((await page.request.get(`/with/${name}`, { maxRedirects: 0 })).status()).toBe(404);
+    expect((await page.request.post("/api/with", { form: { with: name, yes: "1", next: "/" }, maxRedirects: 0 })).status()).toBe(404);
+    const email = `${unique("sam")}@example.com`;
+    const back = await signIn(page, email, `/account?with=${name}`);
+    expect(new URL(back.headers()["location"]!, "http://localhost").search).toBe("");
+    expect((await dev(page)).row).toBeNull();
+    expect(await cookieOf(page)).toBeUndefined();
+  });
 
-    await context.clearCookies();
-    await page.goto(`/r/${code}`);
-    await expect(page).toHaveURL(/\/start$/);
-    const cookie = (await context.cookies()).find((c) => c.name === "exhbt_ref");
-    expect(cookie?.httpOnly).toBe(true);
-    expect(cookie?.sameSite).toBe("Lax");
-    const days = ((cookie?.expires ?? 0) - Date.now() / 1000) / 86_400;
+  test("a link goes to Home with the name in the address and no cookie, and on through the pages to the account", async ({ page }) => {
+    const { name, email } = await affiliate(page);
+    await fresh(page);
+    const res = await page.request.get(`/with/${name.toUpperCase()}`, { maxRedirects: 0 });
+    expect(res.status()).toBe(307);
+    expect(res.headers()).toMatchObject({ "cache-control": "no-store", "x-robots-tag": "noindex" });
+    // A name nobody has, and words that couldn't be one, go to Home with nothing.
+    for (const nobody of ["nobody-has-this", "not%20a%20name!", "a"]) expect((await page.request.get(`/with/${nobody}`, { maxRedirects: 0 })).headers()["location"], nobody).toMatch(/\/$/);
+
+    await page.goto(`/with/${name}`);
+    const withName = new RegExp(`[?&]with=${name}(#|$)`);
+    await expect(page).toHaveURL(new RegExp(`/\\?with=${name}$`));
+    expect(await cookieOf(page)).toBeUndefined();
+    // From page to page, by the site's own links.
+    await page.getByRole("banner").getByRole("link", { name: "Pricing" }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/pricing\\?with=${name}$`));
+    await page.getByRole("link", { name: "Log in" }).first().click();
+    await expect(page).toHaveURL(/\/login\?/);
+    await expect(page).toHaveURL(withName);
+    await page.getByRole("link", { name: /create an account/i }).click();
+    await expect(page).toHaveURL(/\/login\/new\?/);
+    expect(new URL(page.url()).searchParams.get("next")).toMatch(withName);
+
+    // Through the name on Home, which goes to the start, and the start's own steps.
+    await page.goto(`/?with=${name}`);
+    await page.getByRole("textbox", { name: "Your name" }).first().fill("Sam Wright");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/build/);
+    await expect(page).toHaveURL(withName);
+    await expect(page).toHaveURL(/step=/);
+    expect(await cookieOf(page)).toBeUndefined();
+
+    const sam = `${unique("sam")}@example.com`;
+    const back = await signIn(page, sam, `/build?step=make&with=${name}`);
+    expect(new URL(back.headers()["location"]!, "http://localhost").search).toBe("?step=make");
+    expect(await dev(page)).toMatchObject({ row: { status: "pending", referrerId: `dev-${email}` }, sender: { name, canChange: true } });
+
+    // Somebody else's link later on, and their own, change nothing.
+    const other = await affiliate(page);
+    await fresh(page);
+    await signIn(page, sam, `/account?with=${other.name}`);
+    expect((await dev(page)).sender.name).toBe(name);
+    await signIn(page, email, `/account?with=${name}`);
+    const maya = await dev(page);
+    expect(maya.row).toBeNull();
+    expect(maya.mine).toMatchObject({ name, counts: { accounts: 1, paid: 0 } });
+    expect(maya.mine!.counts.opened).toBeGreaterThan(0);
+    expect(maya.mine!.counts.started).toBeGreaterThan(0);
+  });
+
+  test("Yes keeps the name for thirty days, No keeps nothing, and either way they stay on their page", async ({ page }) => {
+    const { name } = await affiliate(page);
+    const answer = (yes: string, over: Record<string, string> = {}, headers?: Record<string, string>) => page.request.post("/api/with", { form: { with: name, yes, next: `/pricing?with=${name}`, ...over }, headers, maxRedirects: 0 });
+    const to = (res: Awaited<ReturnType<typeof answer>>) => new URL(res.headers()["location"]!, "http://localhost").href;
+    await fresh(page);
+    expect(to(await answer("0"))).toMatch(new RegExp(`/pricing\\?with=${name}$`));
+    expect(await cookieOf(page)).toBeUndefined();
+    // A form on somebody else's page can't press Yes for a visitor.
+    expect((await answer("1", {}, { origin: "https://elsewhere.test" })).status()).toBe(403);
+    for (const over of [{ with: "nobody-has-this" }, { with: "" }]) await answer("1", over as Record<string, string>);
+    expect(await cookieOf(page)).toBeUndefined();
+    expect(to(await answer("1", { next: "https://elsewhere.test/" }))).toMatch(new RegExp(`^http://localhost(:\\d+)?/\\?with=${name}$`));
+    const kept = (await cookieOf(page))!;
+    expect(kept).toMatchObject({ httpOnly: true, sameSite: "Lax" });
+    const days = (kept.expires - Date.now() / 1000) / 86_400;
     expect(days).toBeGreaterThan(29);
     expect(days).toBeLessThanOrEqual(30);
-    // httpOnly: the page's own script can't read it.
-    expect(await page.evaluate(() => document.cookie)).not.toContain("exhbt_ref");
 
-    const referred = `${unique("newbie")}@example.com`;
-    await signInAs(page, referred);
-    const mine = await dev(page);
-    expect(mine.asReferred).toMatchObject({ status: "pending", referrerId: asReferrer.userId });
-
-    // Signing in again, even through another referrer's link, changes nothing: one referrer, ever.
-    const otherCode = await codeOf(page, `${unique("other")}@example.com`);
-    await context.clearCookies();
-    await page.goto(`/r/${otherCode}`);
-    await signInAs(page, referred);
-    expect((await dev(page)).asReferred?.referrerId).toBe(asReferrer.userId);
-
-    // The referrer sees a waiting referral, not who it is.
-    await context.clearCookies();
-    await signInAs(page, referrer);
-    expect((await dev(page)).summary).toEqual({ credited: 0, waiting: 1 });
+    // Another day, with nothing in the address.
+    await signIn(page, `${unique("sam")}@example.com`);
+    expect((await dev(page)).sender.name).toBe(name);
+    expect(await cookieOf(page)).toBeUndefined();
+    // Yes, and then No.
+    await fresh(page);
+    await answer("1");
+    expect(await cookieOf(page)).toBeDefined();
+    await answer("0");
+    expect(await cookieOf(page)).toBeUndefined();
+    await signIn(page, `${unique("sam")}@example.com`);
+    expect((await dev(page)).row).toBeNull();
   });
 
-  test("no self-referral, no referring someone who already had an account, an unknown code does nothing", async ({ page, context }) => {
-    const referrer = `${unique("self")}@example.com`;
-    const code = await codeOf(page, referrer);
+  test("a payment earns once however often Stripe sends it, and one at a pound earns nothing", async ({ page }) => {
+    const { name, email } = await affiliate(page);
+    const buyer = async (amount: number) => {
+      await fresh(page);
+      const sam = `${unique("sam")}@example.com`;
+      await signIn(page, sam, `/account?with=${name}`);
+      const event = checkoutEvent({ id: unique("evt"), userId: `dev-${sam}`, customer: unique("cus"), sub: unique("sub"), amount });
+      for (let i = 0; i < 2; i++) expect((await post(page.request, event)).status()).toBe(200);
+      return { sam, row: (await dev(page)).row };
+    };
+    expect((await buyer(100)).row).toMatchObject({ status: "pending" });
+    const { sam, row } = await buyer(PRICE_PENCE.premium);
+    expect(row).toMatchObject({ status: "earned", pence: PRICE_PENCE.premium, reward: AFFILIATE_PENCE, plan: "premium" });
+    // Another plan later isn't a first year.
+    expect((await post(page.request, checkoutEvent({ id: unique("evt"), userId: `dev-${sam}`, customer: unique("cus"), sub: unique("sub"), amount: PRICE_PENCE.premium }))).status()).toBe(200);
+    expect((await dev(page)).row).toEqual(row);
+    // A name typed after paying is refused.
+    expect((await dev(page, "?sender=")).said).toMatchObject({ ok: false });
 
-    // Their own link, then signing in again as themselves.
-    await context.clearCookies();
-    await page.goto(`/r/${code}`);
-    await signInAs(page, referrer);
-    expect((await dev(page)).asReferred).toBeNull();
-
-    // Someone who signed in before the link was followed is not a new account.
-    const existing = `${unique("existing")}@example.com`;
-    await context.clearCookies();
-    await signInAs(page, existing);
-    const before = await followAndSignIn(page, code, existing);
-    expect(before.asReferred).toBeNull();
-
-    // A code nobody has: home page, no cookie.
-    await context.clearCookies();
-    await page.goto("/r/abcdefgh");
-    await expect(page).toHaveURL(/\/$/);
-    expect((await context.cookies()).some((c) => c.name === "exhbt_ref")).toBe(false);
-    // A malformed one too.
-    await page.goto("/r/not%20a%20code!");
-    await expect(page).toHaveURL(/\/$/);
-    expect((await context.cookies()).some((c) => c.name === "exhbt_ref")).toBe(false);
+    await signIn(page, email);
+    expect((await dev(page)).mine).toMatchObject({ counts: { accounts: 2, paid: 1 }, pence: { waiting: AFFILIATE_PENCE, ready: 0 } });
   });
 
-  test("a first payment credits the referrer once, however many times the event arrives, and later payments don't", async ({ page, request }) => {
-    const referrer = `${unique("payee")}@example.com`;
-    const referrerId = `dev-${referrer}`;
-    const code = await codeOf(page, referrer);
-
-    // The referrer is already a Stripe customer.
-    const customer = unique("cus_ref");
-    expect((await post(request, checkoutEvent({ id: unique("evt_r"), userId: referrerId, customer, sub: unique("sub_r"), amount: 900 }))).status()).toBe(200);
-
-    const referred = `${unique("buyer")}@example.com`;
-    const referredId = `dev-${referred}`;
-    await followAndSignIn(page, code, referred);
-
-    // A free first checkout (a 100% code) is not a payment.
-    expect((await post(request, checkoutEvent({ id: unique("evt_f"), userId: referredId, customer: unique("cus_b"), sub: unique("sub_f"), amount: 0 }))).status()).toBe(200);
-    expect((await dev(page)).asReferred?.status).toBe("pending");
-
-    const paid = checkoutEvent({ id: unique("evt_p"), userId: referredId, customer: unique("cus_b"), sub: unique("sub_p"), amount: 900 });
-    expect((await post(request, paid)).status()).toBe(200);
-    // Stripe retries the same event; a second delivery must not pay twice.
-    expect((await post(request, paid)).status()).toBe(200);
-    // Another checkout later (another plan, another event) is not a first payment.
-    expect((await post(request, checkoutEvent({ id: unique("evt_q"), userId: referredId, customer: unique("cus_b"), sub: unique("sub_q"), amount: 1500 }))).status()).toBe(200);
-
-    const after = await dev(page);
-    expect(after.asReferred?.status).toBe("credited");
-    expect(after.asReferred?.creditRef).toMatch(/^cbtxn_/);
-    const forThem = after.credits.filter((c) => c.customerId === customer);
-    expect(forThem).toHaveLength(1);
-    expect(forThem[0].amount).toBe(-AFFILIATE_PENCE);
-
-    // The referrer's account page shows the link, the copy button and the count.
-    await page.context().clearCookies();
-    await signInAs(page, referrer, "/account");
-    await expect(page.getByRole("heading", { level: 2, name: "Refer a friend" })).toBeVisible();
-    await expect(page.getByText(AFFILIATE_REWARD, { exact: false }).first()).toBeVisible();
-    await expect(page.getByTestId("referral-link")).toHaveText(new RegExp(`/r/${code}$`));
-    await expect(page.getByRole("button", { name: "Copy referral link" })).toBeVisible();
-    await expect(page.getByTestId("referral-count")).toHaveText("Credited so far: 1 friend.");
-    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
-  });
-
-  test("when the referrer isn't a Stripe customer yet, the credit waits and lands when they become one", async ({ page, request }) => {
-    const referrer = `${unique("late")}@example.com`;
-    const referrerId = `dev-${referrer}`;
-    const code = await codeOf(page, referrer);
-    const referred = `${unique("early")}@example.com`;
-    await followAndSignIn(page, code, referred);
-
-    expect((await post(request, checkoutEvent({ id: unique("evt_e"), userId: `dev-${referred}`, customer: unique("cus_e"), sub: unique("sub_e"), amount: 900 }))).status()).toBe(200);
-    expect((await dev(page)).asReferred?.status).toBe("earned");
-
-    const customer = unique("cus_late");
-    expect((await post(request, checkoutEvent({ id: unique("evt_l"), userId: referrerId, customer, sub: unique("sub_l"), amount: 900 }))).status()).toBe(200);
-    const after = await dev(page);
-    expect(after.asReferred?.status).toBe("credited");
-    expect(after.credits.filter((c) => c.customerId === customer)).toHaveLength(1);
-  });
-
-  test("the export has only your own side, and deleting the referred account keeps what the referrer earned", async ({ page, request }) => {
-    const referrer = `${unique("exp")}@example.com`;
-    const code = await codeOf(page, referrer);
-    const referred = `${unique("gone")}@example.com`;
-    const referredId = `dev-${referred}`;
-    await followAndSignIn(page, code, referred);
-    const customer = unique("cus_g");
-    const sub = unique("sub_g");
-    await post(request, checkoutEvent({ id: unique("evt_g"), userId: referredId, customer, sub, amount: 900 }));
-
-    // The referred person's export says they were referred, not by whom.
+  test("the export has only your own side, and deleting an account with money to come says so first", async ({ page }) => {
+    const { name, email } = await affiliate(page);
+    await fresh(page);
+    const sam = `${unique("sam")}@example.com`;
+    await signIn(page, sam, `/account?with=${name}`);
+    const customer = unique("cus"), sub = unique("sub");
+    await post(page.request, checkoutEvent({ id: unique("evt"), userId: `dev-${sam}`, customer, sub, amount: PRICE_PENCE.premium }));
     const own = (await (await page.request.get("/api/account/export")).json()) as { referralOnYourAccount: Record<string, unknown> | null };
     expect(own.referralOnYourAccount).toMatchObject({ status: "earned" });
-    expect(JSON.stringify(own.referralOnYourAccount)).not.toContain(referrer);
+    expect(JSON.stringify(own.referralOnYourAccount)).not.toContain(email);
 
-    // They delete their account: the earned referral stays for the referrer, with the link to them cleared. Deleting
-    // cancels a live plan in Stripe first, which the e2e server can't reach, so here the plan has ended first (Stripe's
-    // signed event; e2e/account-delete.spec.ts covers a live plan).
-    expect((await post(request, endedEvent({ userId: referredId, customer, sub }))).status()).toBe(200);
-    const del = await page.request.post("/api/account/delete", { form: { confirm: "yes" }, maxRedirects: 0 });
-    expect(del.status()).toBe(303);
-    expect(new URL(del.headers()["location"] ?? "", "http://localhost").search).toBe("?deleted=1");
+    // The student goes: the sale stays the sender's. (Stripe's word that the plan has ended comes first, as in
+    // e2e/account-delete.spec.ts, which covers a live one.)
+    expect((await post(page.request, endedEvent({ userId: `dev-${sam}`, customer, sub }))).status()).toBe(200);
+    const gone = await page.request.post("/api/account/delete", { form: { confirm: "yes" }, maxRedirects: 0 });
+    expect(new URL(gone.headers()["location"]!, "http://localhost").search).toBe("?deleted=1");
+    await signIn(page, email);
+    expect((await dev(page)).mine).toMatchObject({ pence: { waiting: AFFILIATE_PENCE } });
+    const theirs = (await (await page.request.get("/api/account/export")).json()) as { referralsYouMade: Record<string, unknown>[] };
+    expect(theirs.referralsYouMade).toEqual([expect.objectContaining({ status: "earned", reward: AFFILIATE_PENCE })]);
+    expect(JSON.stringify(theirs)).not.toContain(sam);
 
-    await page.context().clearCookies();
-    await signInAs(page, referrer);
-    expect((await dev(page)).summary.waiting).toBe(1);
-    const mine = (await (await page.request.get("/api/account/export")).json()) as { referralsYouMade: { status: string; referred_id?: string }[] };
-    expect(mine.referralsYouMade).toHaveLength(1);
-    expect(mine.referralsYouMade[0].status).toBe("earned");
-    expect(mine.referralsYouMade[0]).not.toHaveProperty("referred_id");
+    // The sender goes: told once what they would lose, and then it goes on.
+    await page.goto("/account");
+    const said = page.getByText(`You have £${AFFILIATE_PENCE / 100} to come`);
+    await expect(said).toHaveCount(0);
+    const press = async () => {
+      const box = page.locator("#delete").getByRole("checkbox");
+      await box.check();
+      await page.locator("#delete").getByRole("button", { name: /delete/i }).click();
+    };
+    await press();
+    await expect(page).toHaveURL(/delete=owed#delete$/);
+    await expect(said).toBeVisible();
+    expect((await dev(page)).mine).toMatchObject({ name });
+    await press();
+    await expect(page).toHaveURL(/deleted=1/);
   });
 
   test("the cookie page and privacy page say referrals are not open yet", async ({ page }) => {

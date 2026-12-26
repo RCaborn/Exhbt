@@ -138,7 +138,7 @@ export const saySender = (userId: string, typed: unknown): Promise<Done> =>
     const name = nameFrom(typed);
     const sender = name ? await findOpen(name) : null;
     if (name && !sender) return no("Nobody has that name. Check it with whoever sent you.");
-    if (sender?.userId === userId) return no("That’s your own link. It’s for sending somebody else.");
+    if (sender?.userId === userId) return no("That’s you. Your link is for sending somebody else.");
     if (await paidBefore(userId)) return no("You’ve paid for a plan already, so this can’t change now.");
     if (await isPast(userId)) return no(`You can say who sent you for ${DAYS_TO_PAY} days after you make your account. That’s passed.`);
     return (await getStore().setReferrer(userId, sender?.userId ?? null)) ? { ok: true } : no("You’ve paid for a plan already, so this can’t change now.");
