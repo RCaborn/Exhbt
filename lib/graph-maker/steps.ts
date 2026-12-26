@@ -1,6 +1,6 @@
 import type { Checked } from "@/components/graphs/draw";
 import { asRead } from "../graph-as-read";
-import type { GraphAsk } from "../graph-recipe";
+import { aboutTitle, titleBears, type GraphAsk } from "../graph-recipe";
 import { fitEye, fitPaper, fitReason, PICTURE } from "../graph-wire";
 import { quotesFor } from "../graph-words";
 import { FOUND_ASK, planOf, type Paper } from "../graphs";
@@ -78,7 +78,13 @@ export function graphSteps() {
       if ("cant" in took) return { cant: fitReason(took.cant) };
       const clean = (letter: string) => read.data.pictures.some((p) => p.letter.trim().toUpperCase().endsWith(letter) && p.shows === "yes" && !p.untrue.length);
       const other = list.find((c) => c.letter !== took.letter && clean(c.letter));
-      return { graph: keepable(took.g, other?.g, paper.text, { told: toldOf(took.told, lines), toldOther: toldOf(other?.told, lines) }) };
+      // The engine keeps a line about the title with the picture drawn as asked, and every picture stands under that title: whichever is on show says it.
+      const toldOn = (c: { g: Checked; told?: string } | undefined): string[] => {
+        if (!c) return [];
+        const own = toldOf(c.told, lines), title = printed(c.g).title;
+        return [...lines.filter((l) => aboutTitle(l) && titleBears(l, title) && !own.includes(l)).map(fitTold).filter(Boolean), ...own].slice(0, TOLD.most);
+      };
+      return { graph: keepable(took.g, other?.g, paper.text, { told: toldOn(took), toldOther: toldOn(other) }) };
     },
   };
 }

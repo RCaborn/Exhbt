@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { chartIssues, protectModes, type Protect } from "@/lib/exhbt/charts";
 import { protectGraphs } from "@/lib/graph-check";
 import { byHand } from "@/lib/graph-as-read";
-import { isSaid, rightMark, rowsFileOf, sayRight, swapPair, toldNow } from "@/lib/graph-recipe";
+import { asItReads, isSaid, rightMark, rowsFileOf, sayRight, swapPair, toldNow } from "@/lib/graph-recipe";
 import { heldBack, impossible } from "@/lib/graph-values";
 import { isForm, type PlotData, type Recipe } from "@/lib/graphs/recipe";
 import { useEnv, useRuntime } from "../../context";
@@ -231,8 +231,8 @@ function RightOrNot({ section, rows, waiting, list }: { section: GraphSection; r
   // What the words say, and what couldn't be found, are never behind a button.
   const first = list.filter((q, i) => q.said || q.lost || i < LISTED), shown = all || list.length - first.length < 3 ? list : first;
   const questions = waiting ? [...new Set([ask?.first, ...(ask?.questions ?? [])].filter((q): q is string => !!q))] : [];
-  // What the making of it changed or left out, for them alone, for as long as they haven't said it's right or changed a row by hand.
-  const told = toldNow(ask, waiting, typed);
+  // What the making of it changed or left out, for them alone, for as long as they haven't said it's right or changed a row by hand. A line about a number of the title goes with that number.
+  const told = toldNow(ask, waiting, typed, asItReads(r.title, r));
   return (
     <section aria-label="Where its numbers came from">
       {told.map((t) => (

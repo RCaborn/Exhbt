@@ -89,9 +89,32 @@ function toldSwapped({ told, toldOther, ...ask }: GraphAsk): GraphAsk {
 }
 /**
  * What the person is told about the graph in front of them, for as long as they haven't said it's right. It is about the graph as it was made,
- * so it goes once they change a row by hand: "so the title says that" isn't true of a title that the new rows have rewritten.
+ * so it goes once they change a row by hand: "so the title says that" isn't true of a title that the new rows have rewritten. A line about
+ * the title also goes once the title they are reading (`title`, as it reads) no longer has the number the line says it has.
  */
-export const toldNow = (ask: GraphAsk | undefined, waiting: boolean, byHand: boolean): string[] => (waiting && !byHand ? [...new Set(ask?.told ?? [])] : []);
+export const toldNow = (ask: GraphAsk | undefined, waiting: boolean, byHand: boolean, title?: string): string[] =>
+  waiting && !byHand ? [...new Set(ask?.told ?? [])].filter((t) => title === undefined || titleBears(t, title)) : [];
+
+/**
+ * The engine's lines about a number of the title that gave way to the file's end the same way (byTheFile and byTheGap, lib/graphs/asked-draw.ts):
+ * "Your file gives 1,153 ms, so the title says that. Check which is right." The engine gives them no kind, so this reads its words; e2e/graph-told-shown.spec.ts
+ * holds the two together.
+ */
+const TITLE_SAYS = /^([\s\S]*), so the title says that\b/;
+const figures = (s: string): string[] => (s.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, ""));
+/** Whether a line is about the title: every picture of a pair stands under the one title, so such a line is true of each of them. */
+export const aboutTitle = (told: string): boolean => TITLE_SAYS.test(told);
+/** Whether a title, as it reads, still has the number a line says it has. A line that isn't about the title is true of any title. */
+export function titleBears(told: string, title: string): boolean {
+  const n = figures(TITLE_SAYS.exec(told)?.[1] ?? "").at(-1);
+  return n === undefined || figures(title).includes(n);
+}
+/** A graph's stored words as they read: each "{F1}" is the number tied there. */
+export const asItReads = (stored: string, r: Pick<Recipe, "facts" | "stated">): string =>
+  stored.replace(/\{([FSN]\d+)\}/g, (_, id: string) => {
+    const q = [...r.facts, ...r.stated].find((f) => f.id === id);
+    return q ? (q.say ?? q.text) : "";
+  });
 
 /** The mark of a plain chart, whether or not its numbers are protected: protecting one says nothing about whether it is right. */
 const plainMark = (chart: object): string => hashOf({ ...chart, protect: undefined });
