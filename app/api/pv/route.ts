@@ -9,7 +9,7 @@ import { shortBody } from "@/lib/short-body";
 import { getStore, isSupabaseConfigured } from "@/lib/store";
 
 /**
- * Records one anonymous page view, or one press that leads to our other host (decisions 0021 and 0061). Called by the
+ * Records one page view, or one press that leads to our other host (decisions 0021 and 0061). Called by the
  * script every page has (components/site/count.ts), including from a person's portfolio host, which posts here
  * on the main site because that host serves no API. Always answers 204 and says nothing about
  * why a view was not counted.

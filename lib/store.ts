@@ -295,7 +295,7 @@ export type EventName =
   | "intro_suggested"
   | "referral_recorded"
   | "referral_credited"
-  // Anonymous, and never under a user: a page view, and a press that leads to our other host (decisions 0021 and 0061, lib/page-counts.ts).
+  // Never under a user: a page view, and a press that leads to our other host (decisions 0021 and 0061, lib/page-counts.ts).
   | "page_view"
   | "page_next"
   // A publish: n (how many of the person's exhbts have been published, this one included, counted as N1 and N2 count them:

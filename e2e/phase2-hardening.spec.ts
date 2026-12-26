@@ -147,7 +147,7 @@ test.describe("Privacy policy and terms", () => {
     // The log-in hashes (app/(app)/login/actions.ts), the page-view skip and where portfolio pictures load from.
     await expect(page.getByText(/combined with the email address or username typed/)).toBeVisible();
     // Said of our own page views, and of the times a job link was opened (asksNotToBeCounted in lib/page-views.ts).
-    await expect(page.getByText(/^Anonymous page-view counts:/)).toContainText(/Do Not Track or Global Privacy Control/);
+    await expect(page.getByText(/^Page-view counts:/)).toContainText(/Do Not Track or Global Privacy Control/);
     await expect(page.getByText(/We skip an opening if the browser sends Do Not Track or Global Privacy Control\./)).toBeVisible();
     await expect(page.getByText(/straight from Supabase’s storage/)).toBeVisible();
   });
@@ -196,7 +196,7 @@ test.describe("Privacy policy and terms", () => {
 
   test("both pages say a page view is kept without an IP address, and the host's log is told to keep none for it either", async ({ page }) => {
     await page.goto("/legal/privacy");
-    await expect(page.getByText(/^Anonymous page-view counts:/)).toContainText("We keep the hour and not the minute. We set no cookie, store no IP address or browser details, and do not tie a view to your account.");
+    await expect(page.getByText(/^Page-view counts:/)).toContainText("We keep the hour and not the minute. We set no cookie, store no IP address or browser details, and do not tie a view to your account.");
     await page.goto("/legal/cookies");
     await expect(page.getByText(/^Cloudflare Web Analytics gives us basic visit counts/)).toContainText("with no cookie and no IP address stored");
     // Cloudflare writes a line for each request unless told not to, and says that the visitor's address can stand in it.

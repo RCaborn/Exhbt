@@ -94,7 +94,7 @@ function Accounts({ o }: { o: Overview }) {
 
 function PageViews({ o }: { o: Overview }) {
   return (
-    <Panel id="page-views" title="Page views" note="Anonymous: the page and the site that sent the visitor. No cookies, no IP address." wide>
+    <Panel id="page-views" title="Page views" note="The page and the site that sent the visitor. No cookies, no IP address." wide>
       <Part s={o.pageViews}>
         {(v) => (
           <>

@@ -102,7 +102,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           </li>
           <li>{hashedWhen(start)}</li>
           <li>
-            Anonymous page-view counts: when a page loads we count one view, with the page address (no search
+            Page-view counts: when a page loads we count one view, with the page address (no search
             terms or personal links), which of our pages you came from, the site that sent you and the name in the
             link you pressed, if we gave it one. {start && <>Each step of starting an exhbt is counted as a page, by
             the step&rsquo;s name and never with your answers. </>}A press that takes you between {MARKETING_HOST} and{" "}
@@ -553,7 +553,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           Cloudflare Web Analytics gives us basic visit counts without cookies or fingerprinting your device. Visits to
           a job link are counted as a number, and we can keep the time of one, with no cookie and nothing about who it
           was. If you&rsquo;re logged in, your log-in cookie lets us leave out your own visits. We also count page views
-          ourselves, anonymously: the page, which of our pages you came from, the site that sent you and the name in
+          ourselves: the page, which of our pages you came from, the site that sent you and the name in
           our link if it has one, with no cookie and no IP address stored. If you&rsquo;re logged in, your log-in
           cookie also lets us leave out the Exhbt team&rsquo;s own page views. If we
           ever add optional cookies, they will be off until you turn them on.
