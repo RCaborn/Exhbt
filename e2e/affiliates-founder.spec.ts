@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { nameShown } from "../lib/affiliates";
-import { AFFILIATE_REWARD } from "../lib/entitlements";
+import { AFFILIATE_PENCE, AFFILIATE_REWARD } from "../lib/entitlements";
 import { affiliate, dev, FIRST, fresh, goodAtEveryWidth, signIn, unique } from "./affiliates";
 
 // The founders' list (decision 0062): who to pay, the reference, each one's button, its Undo, and the marks. What is due and on
@@ -8,6 +8,7 @@ import { affiliate, dev, FIRST, fresh, goodAtEveryWidth, signIn, unique } from "
 
 /** Old enough that last month's 1st was theirs, on whatever day this runs, and never six in one month. */
 const five = "130,131,100,101,70";
+const pounds = (n: number) => `£${(n * AFFILIATE_PENCE) / 100}`;
 const row = (page: Page, name: string) => page.locator(".aff-to-pay > li").filter({ hasText: `/with/${name}` });
 const founder = async (page: Page, email = `${unique("founder")}@example.com`) => {
   await fresh(page);
@@ -26,7 +27,7 @@ test("a founder pays one person at a time: asked first, told after, the other fo
   await expect(page.getByRole("link", { name: "Affiliates" }).first()).toHaveAttribute("aria-current", "page");
   for (const { name, email } of [a, b]) {
     await expect(row(page, name)).toContainText(email);
-    await expect(row(page, name)).toContainText("£25");
+    await expect(row(page, name)).toContainText(`${pounds(5)}`);
     await expect(row(page, name)).toContainText(/EXHBT [A-Z0-9]{6}/);
   }
   await expect(row(page, small.name)).toHaveCount(0);
@@ -39,14 +40,14 @@ test("a founder pays one person at a time: asked first, told after, the other fo
   const other = await browser.newContext();
   const theirs = await other.newPage();
   await founder(theirs);
-  const paid = (who: { name: string }) => `I’ve paid them £25, ${nameShown(who.name)}`;
+  const paid = (who: { name: string }) => `I’ve paid them ${pounds(5)}, ${nameShown(who.name)}`;
   await expect(theirs.getByRole("button", { name: paid(a) })).toBeVisible(FIRST);
 
   // By keyboard. A slip is caught, and nothing has changed.
   const press = page.getByRole("button", { name: paid(a) }), asked = page.getByRole("alertdialog");
   await press.focus();
   await page.keyboard.press("Enter");
-  await expect(asked).toContainText(`Mark £25 to ${nameShown(a.name)} as paid?`);
+  await expect(asked).toContainText(`Mark ${pounds(5)} to ${nameShown(a.name)} as paid?`);
   await page.keyboard.press("Escape");
   await expect(asked).toBeHidden();
   await expect(press).toBeFocused();
@@ -56,7 +57,7 @@ test("a founder pays one person at a time: asked first, told after, the other fo
   await asked.getByRole("button", { name: "Mark as paid" }).click();
   await expect(row(page, a.name)).toHaveCount(0, FIRST);
   await expect(row(page, b.name)).toHaveCount(1);
-  const said = page.getByRole("status").filter({ hasText: `£25 to ${nameShown(a.name)} is marked as paid.` });
+  const said = page.getByRole("status").filter({ hasText: `${pounds(5)} to ${nameShown(a.name)} is marked as paid.` });
   await expect(said).toBeVisible();
   // The button has gone, so the focus is on the words.
   await expect.poll(() => page.evaluate(() => document.activeElement?.textContent)).toContain("is marked as paid.");
@@ -67,13 +68,13 @@ test("a founder pays one person at a time: asked first, told after, the other fo
   await expect(row(theirs, a.name)).toHaveCount(0);
 
   // Pressed by mistake: it is undone, and due again.
-  const undo = page.getByRole("button", { name: `Undo £25 to ${nameShown(a.name)}` });
+  const undo = page.getByRole("button", { name: `Undo ${pounds(5)} to ${nameShown(a.name)}` });
   await undo.click();
   await expect(page.getByRole("status").filter({ hasText: "is no longer marked as paid." })).toBeVisible(FIRST);
   await expect(undo).toHaveCount(0);
   await expect(row(page, a.name)).toHaveCount(1);
   // Undone twice, from a page that was open all along.
-  await theirs.getByRole("button", { name: `Undo £25 to ${nameShown(a.name)}` }).click();
+  await theirs.getByRole("button", { name: `Undo ${pounds(5)} to ${nameShown(a.name)}` }).click();
   await expect(theirs.getByRole("alert").filter({ hasText: "Somebody has undone it already" })).toBeVisible(FIRST);
   await other.close();
 
@@ -81,14 +82,14 @@ test("a founder pays one person at a time: asked first, told after, the other fo
   await asked.getByRole("button", { name: "Mark as paid" }).click();
   await expect(row(page, a.name)).toHaveCount(0, FIRST);
   await signIn(page, a.email);
-  expect(await dev<{ mine: object }>(page)).toMatchObject({ mine: { pence: { paid: 2500, ready: 0 }, payments: [{ students: 5 }] } });
+  expect(await dev<{ mine: object }>(page)).toMatchObject({ mine: { pence: { paid: 5 * AFFILIATE_PENCE, ready: 0 }, payments: [{ students: 5 }] } });
 });
 
 test("a sale Stripe doesn't answer for still counts as a student who paid, and isn't paid for yet", async ({ page }) => {
   const a = await affiliate(page, `&sales=${five},72:unanswered`, "quiet");
   await founder(page);
   await expect(page.getByText(/Stripe didn’t answer for/)).toBeVisible(FIRST);
-  await expect(row(page, a.name)).toContainText("£25");
+  await expect(row(page, a.name)).toContainText(`${pounds(5)}`);
   const cells = page.getByRole("region", { name: "Everyone with a link" }).last().getByRole("row").filter({ hasText: a.name }).getByRole("cell");
   await expect(cells.nth(3)).toHaveText("6");
 });
@@ -108,7 +109,7 @@ test("two students on one card, or many in a month, stand apart with the reason 
   await expect(table.getByRole("link", { name: "Student 1" })).toHaveAttribute("href", /\/admin\/accounts\/dev-buyer/);
   await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Look before you pay" }) })).toContainText(card.name);
   await goodAtEveryWidth(page, "a list with marks");
-  await page.getByRole("button", { name: `I’ve paid them £25, ${nameShown(card.name)}` }).click();
+  await page.getByRole("button", { name: `I’ve paid them ${pounds(5)}, ${nameShown(card.name)}` }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Mark as paid" }).click();
   await expect(row(page, card.name)).toHaveCount(0, FIRST);
   await expect(row(page, many.name)).toHaveCount(1);
