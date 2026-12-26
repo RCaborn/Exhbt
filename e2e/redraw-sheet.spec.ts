@@ -189,7 +189,7 @@ test.describe("Is this your graph?", () => {
     answer = 422;
     await yes.click();
     await expect(s.getByRole("heading", { name: "We can’t read this one" })).toBeVisible();
-    await expect(s.locator(".xe-redraw-say")).toHaveText("Our drawing of it didn’t pass our own checks, so it stays as your own picture. Your picture stays on your page as it is.");
+    await expect(s.locator(".xe-redraw-say")).toHaveText("Our drawing of it didn’t pass our own checks, so it stays as your own picture.");
     await s.getByRole("button", { name: "Keep my picture" }).click();
     expect(await docNow(page)).toEqual(before);
     // The server answers again: the same press works.
@@ -222,6 +222,9 @@ test.describe("Is this your graph?", () => {
     await expect(frame(page, "image-1").locator("img").first()).toBeVisible();
     await expect(press(page)).toHaveCount(0);
     await expect(page.getByText("Draw it in our style")).toHaveCount(0);
+    // Not even the sheet, shut.
+    await expect(page.locator('dialog[data-sheet="redraw"]')).toHaveCount(0);
+    await expect(page.getByText("Is this your graph?")).toHaveCount(0);
   });
 
   test("the published page keeps their picture until they publish, then shows ours, says how it was read, and never holds the kept picture", async ({ page }) => {
@@ -250,7 +253,11 @@ test.describe("Is this your graph?", () => {
     // under the student's own title, and the page says where its numbers come from in the engine's words.
     await expect(page.locator("main").getByRole("heading", { name: "Plasma ibuprofen for each volunteer" })).toBeVisible();
     await expect(page.locator("main svg.gx:visible")).toHaveCount(1);
-    await expect(page.locator("main").getByText(/come from figure 1 on page 2 of /)).toHaveCount(1);
+    await expect(page.locator("main").getByText(/come from figure 1 on page 2 of the report\./)).toHaveCount(1);
+    // The student's file is named nowhere on it: people name a report after themselves.
+    expect(await page.locator("main").innerText()).not.toMatch(/report\.pdf/i);
+    expect(html).not.toMatch(/report\.pdf/i);
+    expect(published).not.toMatch(/report\.pdf/i);
     await expect(page.getByText("Use my picture again")).toHaveCount(0);
     await shot(page, "visitor-after");
   });
