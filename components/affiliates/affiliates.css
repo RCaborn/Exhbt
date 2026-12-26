@@ -620,6 +620,9 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  .aff-see {
+    min-width: 0;
+  }
   .aff-see summary {
     width: fit-content;
     padding-block: 8px;
