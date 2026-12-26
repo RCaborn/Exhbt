@@ -3,7 +3,7 @@ import { DAYS_HELD, DAYS_TO_PAY, LEAST_PENCE, joinProblem, nameFrom, nameProblem
 import { affiliatesOn } from "../lib/affiliates-switch";
 import { AFFILIATE_PENCE, AFFILIATE_REWARD, PRICE_PENCE } from "../lib/entitlements";
 import type { Referral } from "../lib/store";
-import { carry, dropSender, senderIn } from "../lib/with";
+import { asSender, carry, dropSender, senderIn } from "../lib/with";
 
 /*
  * Affiliates (decision 0062): the rules, each beside its opposite. It opens no page. What the stores, Stripe's event and the
@@ -42,6 +42,9 @@ test.describe("Who sent somebody, in the address", () => {
 
   test("nothing but a name is read", () => {
     for (const none of [null, undefined, "", "/", "?with=", "?with=ma", "?with=Maya", "?with=a%20b", "?with=maya/../x", "?with=aaaaaaaaaaaaaaaaaaaaaaaaa", "?without=maya", "/with/maya", "?next=/build%3Fwith%3Dmaya", "#with=maya"]) expect(senderIn(none), String(none)).toBeNull();
+    // A page whose address has none is given undefined, which is letters enough for a name once it is written out.
+    expect([undefined, null, ["maya"], "", "ma"].map(asSender)).toEqual([null, null, null, null, null]);
+    expect(asSender("maya")).toBe("maya");
   });
 });
 

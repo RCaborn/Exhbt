@@ -7,7 +7,7 @@ import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { signUpLanding } from "@/lib/start-landing";
 import { isSupabaseConfigured } from "@/lib/store";
-import { carry, senderIn } from "@/lib/with";
+import { asSender, carry } from "@/lib/with";
 import Link from "next/link";
 import { AgreeLine } from "../AgreeLine";
 import { AuthFrame } from "../AuthFrame";
@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string; email?: string; with?: string }> }) {
   const { next: rawNext, email, with: said } = await searchParams;
   // Whoever sent them goes on to the account in `next` (decision 0062).
-  const sender = senderIn(`?with=${said}`);
+  const sender = asSender(said);
   const next = carry(safeNext(rawNext, await signUpLanding()), sender);
   // Someone who has an account already goes where they always have: only a new one starts at /build.
   const known = safeNext(rawNext, landingAfterSignIn("sign-up", await portfolioKindForEveryone(), isPhase2Enabled()));

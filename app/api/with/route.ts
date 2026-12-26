@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { forgetSender, remember } from "@/lib/affiliates-server";
 import { affiliatesSwitch } from "@/lib/affiliates-switch-server";
 import { postedFromHere, safeNext } from "@/lib/safe-next";
-import { carry, dropSender } from "@/lib/with";
+import { asSender, carry, dropSender } from "@/lib/with";
 
 /**
  * The answer to "Remember for 30 days that Maya sent me" (decision 0062): a plain form with `with` (the name in the link),
@@ -14,13 +14,13 @@ export async function POST(req: NextRequest) {
   // Or an affiliate's own page could press Yes for whoever opens it.
   if (!postedFromHere(req.headers.get("origin"), new URL(req.url).host)) return new NextResponse("Not from here", { status: 403 });
   const form = await req.formData();
-  const name = String(form.get("with") ?? "");
+  const name = asSender(form.get("with"));
   try {
-    if (form.get("yes") === "1") await remember(name);
+    if (form.get("yes") === "1" && name) await remember(name);
     else await forgetSender();
   } catch (e) {
     console.error(`[affiliates] answer not kept: ${(e as Error).message}`);
   }
   const next = safeNext(String(form.get("next") ?? ""), "/");
-  return NextResponse.redirect(new URL(carry(dropSender(next), /^[a-z0-9-]{3,20}$/.test(name) ? name : null), req.url), 303);
+  return NextResponse.redirect(new URL(carry(dropSender(next), name), req.url), 303);
 }
