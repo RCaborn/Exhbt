@@ -13,7 +13,9 @@ const onPaper = (["--g-ground", "--g-ink", "--g-muted", "--g-faint", "--g-grid"]
  * drawings at the end of a story's line keep their own widths (LINE_SIZES in drawn.ts), because the line meets them at a
  * point worked out for that size.
  *
- * While the pile or the numbers are open the browser doesn't hold what is under them still: it would send what was just opened off the top of the window.
+ * On a reader's page with a graph the browser doesn't hold what is in sight still when something above it grows. It took the
+ * text after the graph for that, and sent what a press had just opened, with its button, off the top of the window. The rule
+ * stands before the press, because Safari's engine chooses what to hold before it.
  * `.graph-asks` is the row of quiet buttons under a graph that has more to say (decision 0057). On a narrow graph it keeps
  * from the start the room that the bar of "How it was done" needs for two lines of words or three, so a press moves nothing
  * under it. All the bar needs stands here too, and a press that does nothing (Back at the first stage, Next at the last) looks it. The pile's rules come with its script (depths-press.ts), which has no
@@ -37,7 +39,7 @@ export const CSS = `${GRAPH_CSS}
 .graph-asks{display:flex;flex-wrap:wrap;align-content:flex-start;column-gap:20px;margin:6px 0 -8px;color:var(--g-ink);font:500 14px/20px var(--pf-font-body,Inter,system-ui,sans-serif)}.graph-asks :is(.graph-see,.graph-ask){min-width:44px;margin:0;text-align:left}
 @container (max-width:619px){.graph-asks[data-how]{min-height:88px}.graph-asks[data-how=long]{min-height:108px}.graph-asks[data-how]>.graph-see,.graph[data-line] .graph-asks>.graph-ask{flex-basis:100%}}
 .graph-ask[aria-disabled=true]{opacity:.5;text-decoration:none;cursor:default}
-html:has(.graph-luck,.graph-see[aria-expanded=true]){overflow-anchor:none}
+:is(html,body):has(.graph-see):not(:has([data-editor])){overflow-anchor:none}
 .graph-asks[data-open=how]{position:sticky;bottom:0;background:var(--g-ground)}
 .graph-asks[data-open=how]>button{display:none}
 .graph-bar{display:flex;flex-wrap:wrap;column-gap:20px;width:100%}
