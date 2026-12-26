@@ -211,6 +211,8 @@ The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (
 - **Apply `supabase/migrations/20261224000000_graph_plan.sql`** to the live database, so that the cost of each call is logged. The graphs work without it.
 - **Run `npm run probe:ai` and `npm run measure:ai -- --only graph`** by hand. They are paid for, so say what they cost first (decision 0029).
 
+One change in that release is not behind the switch, so every student gets it when the release is merged. A plain table chart on a public page now breaks a heading or a cell only between words, keeps a number with its unit on one line, is set a little smaller when its words are long, and scrolls in its own box on a phone if it still doesn't fit (`components/charts/TableChart.tsx`, `components/charts/themed/ThemedChart.tsx`). Before, a long word broke in the middle. A founder should look at a table on a phone and say yes before the merge, or ask for it to go behind the switch.
+
 ## Turning on what is still off
 
 Each of these is a runtime variable. To turn one on for everyone, add it as `on` to the top-level `vars` in `wrangler.jsonc` and merge. Until then a founder can try each at `/admin/try`.

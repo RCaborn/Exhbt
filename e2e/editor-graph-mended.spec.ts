@@ -1,17 +1,21 @@
+import "../lib/graphs/forms/all";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { emptyDoc, text, type ExhbtDoc, type SectionOf } from "../lib/exhbt/blocks";
 import { checkGraph, newGraphSection, recipeKept } from "../lib/graph-check";
-import { sayRight } from "../lib/graph-recipe";
-import type { PlotData, Recipe } from "../lib/graphs/recipe";
+import { graphSteps } from "../lib/graph-maker/steps";
+import { rowsFileOf, sayRight } from "../lib/graph-recipe";
+import { isForm, type PlotData, type Recipe } from "../lib/graphs/recipe";
 import { expect, test } from "./editor-test";
+import { eyeFor, ROAD_PLANS } from "./graph-roads";
 import { FIXTURES } from "./graphs";
-import { freshName, openDoc } from "./page-editor";
+import { freshName, openDoc, openNew, readStored } from "./page-editor";
 
 // The sheet where a student checks a graph, on a laptop and on a phone: the line about a number of the title is on whichever picture is on show and goes with
 // the number (e2e/graph-told-shown.spec.ts), a quote from the write-up is whole words (e2e/graph-quotes-whole.spec.ts), and files past the eighth are named
-// (e2e/graph-files-picked.spec.ts). EXHBT_SHOTS names a folder for a picture of each, for a person to look at.
+// (e2e/graph-files-picked.spec.ts). And the publish step, which draws a long graph of a newer kind from its rows file. EXHBT_SHOTS names a folder for a
+// picture of each, for a person to look at.
 
 type Kept = { show: string } & Record<"every" | "plain", { recipe: Recipe; data?: PlotData } | null>;
 type GraphSection = SectionOf<"graph">;
@@ -34,6 +38,18 @@ const open = async (page: Page, name: string) => {
   await s.click();
   await expect(s.locator("..")).toHaveAttribute("open", "");
 };
+/** The gym's road (e2e/fixtures/graphs/roads) with 600 members in its file: the fuller picture of the pair, of a newer kind, with more rows than a recipe holds. */
+async function longGraph() {
+  const dir = join(FIXTURES, "roads", "gym-members-staying"), [head, ...rows] = readFileSync(join(dir, "members.csv"), "utf8").trim().split("\n");
+  const members = `${[head, ...Array.from({ length: 600 }, (_, i) => [`M${String(i + 1).padStart(3, "0")}`, ...rows[i % rows.length]!.split(",").slice(1)].join(","))].join("\n")}\n`;
+  const steps = graphSteps();
+  await steps.paper([{ name: "report.md", bytes: new Uint8Array(readFileSync(join(dir, "report.md"))) }, { name: "members.csv", bytes: new TextEncoder().encode(members) }]);
+  const made = await steps.pictures(ROAD_PLANS["gym-members-staying"]);
+  if (!("shown" in made)) throw new Error(JSON.stringify(made));
+  const took = steps.choose(eyeFor("B", made.shown.length));
+  if (!("graph" in took)) throw new Error(took.cant);
+  return took.graph;
+}
 /** Nothing in the sheet runs out of it sideways. */
 const inside = (page: Page) => sheet(page).evaluate((d) => [...d.querySelectorAll("[data-graph-told], .xe-graph-list li, [data-left-out]")].every((e) => e.getBoundingClientRect().right <= d.getBoundingClientRect().right + 1 && e.scrollWidth <= e.clientWidth + 1));
 
@@ -50,10 +66,14 @@ for (const size of SIZES) {
       await expect(s.locator(".graph")).toBeVisible();
       await expect(told).toHaveText([FILE, LUCK]);
       expect(await inside(page)).toBe(true);
+      // The open sheet doesn't make the page under it wider than the window.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      await told.first().scrollIntoViewIfNeeded();
       await shot(page, `told-first-${size.name}`);
       // The other picture stands under the same title, with its number tied in, and says the same of it.
       await which.check();
       await expect(told).toHaveText([FILE]);
+      await told.first().scrollIntoViewIfNeeded();
       await shot(page, `told-other-${size.name}`);
       await which.check();
       await expect(told).toHaveText([FILE, LUCK]);
@@ -64,6 +84,7 @@ for (const size of SIZES) {
       await title.fill("Glass up to a fifth still passes");
       await title.blur();
       await expect(told).toHaveText([LUCK]);
+      await told.first().scrollIntoViewIfNeeded();
       await shot(page, `told-retitled-${size.name}`);
       // The number back in their own words brings it back.
       await title.fill("A fifth of glass still gives 40 N/mm\u00b2");
@@ -104,6 +125,42 @@ for (const size of SIZES) {
       // Eight or fewer the next time: nothing is said.
       await s.getByLabel("A file with your numbers").setInputFiles([day(1), day(2)]);
       await expect(s.locator("[data-left-out]")).toHaveCount(0);
+    });
+
+    test("the publish step draws a long graph of a newer kind from its rows file, and says who can read it", async ({ page }) => {
+      test.slow();
+      const graph = await longGraph();
+      expect(isForm((graph.recipe as Recipe).form)).toBe(false);
+      const id = await openNew(page, freshName("longpublish"));
+      // They are among those who get the new graphs, as anyone who makes one is.
+      expect((await page.request.get("/dev/admin?role=admin")).status()).toBe(200);
+      expect((await page.request.post("/api/admin/try", { form: { part: "graphs", on: "1" }, maxRedirects: 0 })).status()).toBe(303);
+      const short = checked(kept("08").plain), place = { ...sayRight(newGraphSection("graph-1", short.c, short.data, { ask: { questions: [], marked: [] } })), id: "graph-1" };
+      await page.evaluate((d) => window.__exhbtEditor!.patchDoc(() => d), { ...emptyDoc(), title: "Which offer keeps members?", sections: [place] } as ExhbtDoc);
+      const stored = async () => ((await readStored(page, id)).working as ExhbtDoc | null)?.sections.find((q) => q.kind === "graph") as GraphSection | undefined;
+      await expect.poll(async () => (await stored())?.id, { timeout: 20_000 }).toBe("graph-1");
+      // The graph is kept as the start keeps one, and the editor takes the section the server gives back.
+      const res = await page.request.post(`/api/exhbts/${id}/graph`, { data: { sectionId: "graph-1", ...graph } });
+      expect(res.ok(), await res.text()).toBe(true);
+      const { section } = (await res.json()) as { section: GraphSection };
+      expect(rowsFileOf(section.recipe!), "its rows are in a file of their own").toBeTruthy();
+      await page.evaluate((g) => window.__exhbtEditor!.patchDoc((d) => ({ ...d, sections: d.sections.map((q) => (q.id === "graph-1" ? g : q)) })), section);
+      await page.getByRole("button", { name: "Check this graph: Graph 1", exact: true }).click();
+      const s = sheet(page);
+      await expect(s.locator(".graph .gx-plot").first()).toBeVisible({ timeout: 30_000 });
+      await shot(page, `long-sheet-${size.name}`);
+      await s.getByRole("button", { name: "Looks right" }).click();
+      await s.getByRole("button", { name: "Done" }).click();
+
+      await page.locator("[data-topbar] .xe-publish").click();
+      const says = page.locator('dialog[data-sheet="publish"] [data-publish-graphs]');
+      await expect(says).toContainText("Anyone who opens your page can read the names and numbers in this graph.");
+      // The drawing itself, from the rows the step fetched, and no sentence in its place.
+      await expect(says.locator(".graph .gx-plot").first()).toBeVisible({ timeout: 30_000 });
+      await expect(says).not.toContainText(/can't be shown|plain version|more than 400 rows/);
+      expect(await says.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+      await says.scrollIntoViewIfNeeded();
+      await shot(page, `long-publish-${size.name}`);
     });
   });
 }
