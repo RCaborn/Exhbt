@@ -1,4 +1,4 @@
-Status: built, behind a switch that is off (`EXHBT_REFRESH`). An admin can try it at `/admin/try` (0054).
+Status: accepted, and on for everyone since 26 Dec 2026 (`EXHBT_REFRESH` in `wrangler.jsonc`)
 Date: 24 Dec 2026
 Amends: 0047 (someone whose page is in an earlier look is offered a new one) and 0054 (one more part an admin can try first).
 
@@ -125,13 +125,13 @@ The cookie page names it, and every way of answering, while the switch is on for
 
 ## The switch
 
-`EXHBT_REFRESH` is a runtime variable. `on` is on, and anything else is off (`lib/refresh-switch.ts`). It isn't set on live. An admin can turn it on for themselves at `/admin/try` (0054), and in development `/dev/pages?set=story.tiles.refresh` turns it on for one browser.
+`EXHBT_REFRESH` is a runtime variable. `on` is on, and anything else is off (`lib/refresh-switch.ts`). It is `on` on live. While it was off an admin could turn it on for themselves at `/admin/try` (0054), and in development `/dev/pages?set=story.tiles.refresh` turns it on for one browser.
 
 It decides what is offered and never what is shown. Off, every page and every answer of the server is as it was. A page that has been refreshed stays as its owner left it, and so does its note, so the way back is in the Look menu again when the switch is on.
 
 **The code goes live at least a day before the switch does.** `normaliseLayout` drops every key it doesn't know, so a copy of the site from before this decision takes the note and the mark off a page the next time that page saves. While such a copy is still answering, a save it makes on a page with no mark, in the instant between the read and the write of a "Not now", could be written over.
 
-To switch it on for everyone, add its line to `vars` in `wrangler.jsonc`, say it is on in both lists in `e2e/live-switches.spec.ts`, and move the cookie page's date in `lib/legal.ts`, because that page then names the cookie.
+The code went live at 14:51 UTC on 25 December and the switch a day later. The cookie page names the cookie since then, and its date in `lib/legal.ts` is that day's.
 
 The saving and the mark were tried on a real, empty database on 25 Dec 2026, by the site's own load and save. No save was lost to an answer landing beside it.
 

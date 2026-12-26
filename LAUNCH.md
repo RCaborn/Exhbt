@@ -207,7 +207,6 @@ The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (
 Each of these is a runtime variable. To turn one on for everyone, add it as `on` to the top-level `vars` in `wrangler.jsonc` and merge. Until then a founder can try each at `/admin/try`.
 
 - `EXHBT_GRAPHS`: the new graphs.
-- `EXHBT_REFRESH`: "Refresh your page".
 - `EXHBT_PLANETS`: Home opens on 12,000 planets. It waits for `EXHBT_GRAPHS`, so turn that on first or with it. Check it at `https://www.exhbt.co.uk/api/health?only=planets`.
 
 ## Search engines
