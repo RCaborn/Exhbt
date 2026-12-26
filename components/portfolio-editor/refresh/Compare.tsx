@@ -13,7 +13,7 @@ import { HomePage } from "@/components/portfolio/themes/pages-lazy";
 import type { DrawTile } from "@/components/portfolio/tiles/tile-ctx";
 import { Button } from "@/components/ui/Button";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
-import { frontFirst, looksFor, reachOf } from "@/lib/updates";
+import { frontFirst, looksBeside, reachOf } from "@/lib/updates";
 import { GROUND } from "../geometry";
 import { visitorHome, type Home } from "../home-props";
 import { useJobLive } from "../jobs/live";
@@ -60,7 +60,7 @@ export function Compare({ draw }: { draw?: DrawTile }): ReactNode {
   const [was] = useState(() => rt.state.get());
 
   const { newThemes, locks, username, projects } = data.builder;
-  const looks = useMemo(() => looksFor(newThemes, locks).filter((t) => t.id !== was.arrangement.themeId), [newThemes, locks, was]);
+  const looks = useMemo(() => looksBeside(newThemes, locks, was.arrangement.themeId), [newThemes, locks, was]);
   // It opens on the one they were trying in the Look menu, or on the front one of the offer's pictures.
   const [tried, setTried] = useState(() => rt.ui.get().previewing);
   const look = looks.find((t) => t.id === tried) ?? frontFirst(looks)[0];

@@ -13,7 +13,8 @@ import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-l
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
 import { INTRO_MAX_CHARS } from "@/lib/jobs/limits";
 import { editExtras, type PickEdit } from "@/lib/jobs/pick";
-import { tilesHere } from "@/lib/pages-here-server";
+import { recordCopy } from "@/lib/opened/server";
+import { openedHere, tilesHere } from "@/lib/pages-here-server";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -235,6 +236,17 @@ export async function turnOnJobLink(id: string, edit: JobLinkPageEdit): Promise<
     if (!(await store.updateJobLink(id, link.userId, { status: "live" }))) return { ok: false, error: LINK_GONE, gone: true };
   }
   return { ok: true, savedAt: new Date().toISOString() };
+}
+
+/**
+ * The editor's Copy link has put this link's address on the clipboard (decision 0059). Kept once a day, only where they have
+ * that part, and never awaited: it says nothing when it isn't kept.
+ */
+export async function noteJobLinkCopied(id: string): Promise<void> {
+  const user = isPhase2Enabled() ? await getCurrentUser() : null;
+  if (!user || !isJobLinkId(id) || !(await openedHere())) return;
+  const link = await getStore().getJobLink(id);
+  if (link?.userId === user.id) await recordCopy(link);
 }
 
 /** The student's answer to one match, from the link's own page: whether their project shows the advert's words. The page is read again where it stands. */

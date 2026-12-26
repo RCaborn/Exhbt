@@ -1,391 +1,185 @@
 import Link from "next/link";
-import { DataTable, DayColumns, Panel, Stats, Unavailable, bytes, num, pct, usd, when } from "@/components/admin/Admin";
-import { adminOverview, parseRange, RANGES, RANGE_LABEL, requireAdmin, type Overview, type Section } from "@/lib/admin";
-import { Page } from "@/components/ui/Page";
+import type { ReactNode } from "react";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Flow, Lines } from "@/components/admin/board/Flow";
+import { Pages } from "@/components/admin/board/Pages";
+import { Ranges } from "@/components/admin/board/Ranges";
+import { Starts } from "@/components/admin/board/Starts";
+import { Way } from "@/components/admin/board/Way";
+import { Weeks } from "@/components/admin/board/Weeks";
+import { PageSection } from "@/components/ui/Page";
+import { EDGE, MEASURE } from "@/components/ui/page-frame";
+import { requireAdmin } from "@/lib/admin";
+import { loadBoard, type Part } from "@/lib/board/load";
+import { hasName } from "@/lib/board/names";
+import { dayOfMonth, parseBoardRange } from "@/lib/board/period";
+import { lastDid } from "@/lib/board/people";
+import { list, n } from "@/lib/board/say";
 import { PLAN_NAMES } from "@/lib/entitlements";
+import "@/components/admin/board/board.css";
 
+/**
+ * The board (decision 0061): one sentence for what to do next, then where people stop, where they go and leave, what needs a
+ * look, which page gets people started, and the rest. Every number is worked out in lib/board, by code. The tables that
+ * were here before are at /admin/numbers.
+ */
 export const dynamic = "force-dynamic";
 
-/** Reads a section: its data, or a quiet note in its place. */
-function Part<T>({ s, children }: { s: Section<T>; children: (d: T) => React.ReactNode }) {
-  return s.ok ? <>{children(s.data)}</> : <Unavailable note={s.note} />;
+/** A part of the board, or a line in its place when it couldn't be read. */
+function Read<T>({ part, children }: { part: Part<T>; children: (data: T) => ReactNode }) {
+  if (!part.ok) return <p className="text-graphite">This part couldn&rsquo;t be read. Load the page again in a minute.</p>;
+  return (
+    <>
+      {children(part.data)}
+      {part.partial && <p className="board-small">There is more than this page reads in one go, so these figures leave some out.</p>}
+    </>
+  );
 }
 
-const stepName = (s: string) => s.replace(/_/g, " ");
-
-export default async function AdminOverviewPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+export default async function AdminBoardPage({ searchParams }: { searchParams: Promise<{ range?: string; page?: string }> }) {
   await requireAdmin();
-  const range = parseRange((await searchParams).range);
-  const o = await adminOverview(range);
-  const partial = ([o.accounts, o.roadmaps, o.ideas, o.exhbts, o.publishNumbers, o.ai, o.subscriptions, o.referrals, o.waitlist, o.leads, o.jobLinks, o.teammates, o.files, o.matches, o.pageViews] as Section<unknown>[]).some((s) => s.ok && s.partial);
-  const label = RANGE_LABEL[range].toLowerCase();
+  const asked = await searchParams;
+  const range = parseBoardRange(asked.range);
+  const b = await loadBoard(range);
+  const pages = b.leaving.ok ? b.leaving.data.pages : [];
+  const start = pages.find((p) => p.page === asked.page)?.page ?? pages[0]?.page ?? "/";
+  const most = Math.max(1, ...pages.map((p) => p.views));
 
   return (
-    <Page
-      title="Overview"
-      measure="list"
-      action={
-        <nav aria-label="Date range">
-          <ul className="flex gap-1 rounded-full border border-line bg-surface p-1 text-[0.9rem] font-semibold">
-            {RANGES.map((r) => (
-              <li key={r}>
-                <Link
-                  href={r === "30d" ? "/admin" : `/admin?range=${r}`}
-                  aria-current={r === range ? "page" : undefined}
-                  className={`block rounded-full px-3.5 py-1.5 ${r === range ? "bg-ink text-white" : "text-graphite hover:text-ink"}`}
-                >
-                  {RANGE_LABEL[r]}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      }
-    >
-      <p className="text-[0.9rem] text-graphite">
-        {range === "all" ? "Everything so far." : `The last ${label}, today included.`} Days are UTC. Totals marked all time ignore the range.
-      </p>
-      {partial && <p className="text-[0.9rem] text-error">Some tables are bigger than this page reads in one go, so those figures are partial.</p>}
+    <div className={`board ${EDGE} pt-8 pb-16`} data-measure="list">
+      <div className={MEASURE.list}>
+        <Ranges on={range} />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <Accounts o={o} />
-        <PageViews o={o} />
-        <Roadmaps o={o} />
-        <Ideas o={o} />
-        <Exhbts o={o} />
-        <PublishNumbers o={o} />
-        <Ai o={o} />
-        <AiFailures o={o} />
-        <Subscriptions o={o} />
-        <Referrals o={o} />
-        <Leads o={o} />
-        <Everything o={o} />
-        <Matches o={o} />
-      </div>
-    </Page>
-  );
-}
+        <header className="mt-8">
+          <Heading level={1}>{b.way.ok ? b.way.data.title : "The board"}</Heading>
+          {b.way.ok && b.way.data.under && <p className="board-lead">{b.way.data.under}</p>}
+          {b.look.line && (
+            <p className="mt-3 font-semibold">
+              <a href="#look" className="link">
+                {b.look.line}
+              </a>
+            </p>
+          )}
+          {b.countedSince && <p className="board-small">Counted since {b.countedSince}. Views from before then don&rsquo;t say where people went.</p>}
+        </header>
 
-function Accounts({ o }: { o: Overview }) {
-  return (
-    <Panel id="accounts" title="Accounts" wide>
-      <Part s={o.accounts}>
-        {(a) => (
-          <>
-            <Stats
-              items={[
-                { id: "accounts-total", label: "Accounts, all time", value: num(a.total) },
-                { id: "accounts-new", label: `New in range`, value: num(a.inRange) },
-                ...a.byPlan.map((p) => ({
-                  id: `plan-${p.plan}`,
-                  label: PLAN_NAMES[p.plan],
-                  value: num(p.total),
-                  hint: p.comp ? `${num(p.comp)} comp` : undefined,
-                })),
-              ]}
-            />
-            <DayColumns title="New accounts per day" data={a.daily} />
-          </>
-        )}
-      </Part>
-    </Panel>
-  );
-}
+        <div className="mt-10 flex flex-col gap-12">
+          <PageSection id="way" title="From the first page to paying">
+            <Read part={b.way}>{(w) => <Way way={w.way} />}</Read>
+            {range === "today" && <p className="board-small">A visit that ran past midnight is only counted roughly.</p>}
+          </PageSection>
 
-function PageViews({ o }: { o: Overview }) {
-  return (
-    <Panel id="page-views" title="Page views" note="Anonymous: the page and the site that sent the visitor. No cookies, no IP address." wide>
-      <Part s={o.pageViews}>
-        {(v) => (
-          <>
-            <Stats items={[{ id: "views-total", label: "Page views", value: num(v.total) }, { id: "views-portfolio", label: "On people's exhbts", value: num(v.portfolio), hint: pct(v.portfolio, v.total) }]} />
-            <DayColumns title="Page views per day" data={v.daily} />
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
-              <DataTable caption="Top pages" head={["Page", "Views"]} numeric={[1]} rows={v.paths.map((p) => [p.key, num(p.n)])} empty="No views in this range." />
-              <DataTable caption="Top referring sites" head={["Site", "Views"]} numeric={[1]} rows={v.referrers.map((p) => [p.key, num(p.n)])} empty="No referrers in this range." />
-            </div>
-          </>
-        )}
-      </Part>
-    </Panel>
-  );
-}
-
-function Roadmaps({ o }: { o: Overview }) {
-  return (
-    <Panel id="roadmaps" title="Roadmaps" wide>
-      <Part s={o.roadmaps}>
-        {(r) => (
-          <>
-            <Stats
-              items={[
-                { id: "roadmaps-total", label: "Roadmaps made", value: num(r.total) },
-                { id: "roadmaps-fresh", label: "Written fresh", value: num(r.fresh), hint: "completed runs" },
-                { id: "roadmaps-cached", label: "From the cache", value: num(r.cached), hint: "completed runs" },
-                { id: "roadmaps-failed", label: "Failed", value: num(r.failures) },
-                { id: "people-one", label: "People with 1", value: num(r.perPerson.one) },
-                { id: "people-two", label: "People with 2", value: num(r.perPerson.two) },
-                { id: "people-three", label: "People with 3 or more", value: num(r.perPerson.threePlus) },
-                { id: "roadmaps-signed-out", label: "Not yet tied to an account", value: num(r.perPerson.signedOut) },
-              ]}
-            />
-            <DayColumns title="Roadmaps per day" data={r.daily} />
-            <DataTable
-              caption="Top 10 people by roadmaps"
-              head={["Account", "Roadmaps"]}
-              numeric={[1]}
-              rows={r.topUsers.map((u) => [<Link key={u.userId} href={`/admin/accounts/${encodeURIComponent(u.userId)}`} className="link">{u.email}</Link>, num(u.n)])}
-              empty="No signed-in roadmaps in this range."
-            />
-          </>
-        )}
-      </Part>
-    </Panel>
-  );
-}
-
-function Ideas({ o }: { o: Overview }) {
-  return (
-    <Panel id="ideas" title="Project ideas">
-      <Part s={o.ideas}>
-        {(i) => (
-          <Stats
-            items={[
-              { id: "ideas-generated", label: "Ideas written", value: num(i.generated) },
-              { id: "ideas-swaps", label: "Swaps", value: num(i.swaps) },
-              { id: "ideas-saved", label: "Saved ideas", value: num(i.saved) },
-              { id: "ideas-failures", label: "Failed runs", value: num(i.failures), hint: i.roadmapsFailed === null ? "roadmap flag not on this database yet" : `${num(i.roadmapsFailed)} roadmaps flagged failed now` },
-            ]}
-          />
-        )}
-      </Part>
-    </Panel>
-  );
-}
-
-function Exhbts({ o }: { o: Overview }) {
-  return (
-    <Panel id="exhbts" title="Projects">
-      <Part s={o.exhbts}>
-        {(e) => (
-          <>
-            <Stats
-              items={[
-                { id: "exhbts-drafted", label: "Started", value: num(e.drafted) },
-                { id: "exhbts-published", label: "Published", value: num(e.published) },
-                { id: "exhbts-ai-drafts", label: "AI drafts used", value: num(e.aiDrafts) },
-                { id: "exhbts-ai-rewrites", label: "AI rewrites used", value: num(e.aiRewrites) },
-              ]}
-            />
-            <DataTable
-              caption="Projects started, per person"
-              head={["People with", "Count"]}
-              numeric={[1]}
-              rows={[
-                ["One", num(e.perPerson.one)],
-                ["Two", num(e.perPerson.two)],
-                ["3 or more", num(e.perPerson.threePlus)],
-              ]}
-            />
-          </>
-        )}
-      </Part>
-    </Panel>
-  );
-}
-
-function PublishNumbers({ o }: { o: Overview }) {
-  return (
-    <Panel id="publish-numbers" title="First and second project" note="All time. Every account counts, roadmap-only sign-ups included; a project counts once published, even if unpublished later, and stops counting when deleted.">
-      <Part s={o.publishNumbers}>
-        {(p) => (
-          <DataTable
-            caption="Accounts that have published a first and a second project"
-            head={["Published", "Accounts"]}
-            numeric={[1]}
-            rows={[
-              ["A first project (N1)", <span key="n1" data-stat="n1">{`${num(p.first)} of ${num(p.accounts)} accounts (${pct(p.first, p.accounts)})`}</span>],
-              ["A second project (N2)", <span key="n2" data-stat="n2">{`${num(p.second)} of ${num(p.accounts)} accounts (${pct(p.second, p.accounts)})`}</span>],
-            ]}
-          />
-        )}
-      </Part>
-    </Panel>
-  );
-}
-
-function Ai({ o }: { o: Overview }) {
-  return (
-    <Panel id="ai" title="AI usage and cost" note="From the call log: what each call cost us, not what a person pays." wide>
-      <Part s={o.ai}>
-        {(a) => (
-          <>
-            <Stats
-              items={[
-                { id: "ai-cost", label: "Total cost", value: usd(a.costUsd) },
-                { id: "ai-calls", label: "Calls", value: num(a.calls) },
-                { id: "ai-in", label: "Input tokens", value: num(a.inputTokens) },
-                { id: "ai-out", label: "Output tokens", value: num(a.outputTokens) },
-              ]}
-            />
-            <DayColumns title="AI cost per day (USD)" data={a.dailyCost} format={usd} />
-            <DataTable
-              caption="AI usage by step"
-              head={["Step", "Calls", "Cost", "Input tokens", "Output tokens"]}
-              numeric={[1, 2, 3, 4]}
-              rows={a.steps.map((s) => [stepName(s.step), num(s.calls), usd(s.costUsd), num(s.inputTokens), num(s.outputTokens)])}
-              empty="No AI calls in this range."
-            />
-            {a.byDay.length > 0 && (
-              <details>
-                <summary className="cursor-pointer text-[0.9rem] font-semibold text-jade">Calls and cost, step by step, day by day</summary>
-                <div className="mt-3">
-                  <DataTable
-                    caption="AI calls and cost per step per day"
-                    head={["Day", "Step", "Calls", "Cost"]}
-                    numeric={[2, 3]}
-                    rows={a.byDay.flatMap((d) => d.steps.map((s) => [d.day, stepName(s.step), num(s.calls), usd(s.costUsd)]))}
+          <PageSection id="pages" title={b.leaving.ok ? b.leaving.data.title : "Where they go, and where they leave"} lead={pages.length ? "Dark is the share that left Exhbt from that page. Press a page to see where people came from and went." : undefined}>
+            <Read part={b.leaving}>
+              {({ around }) =>
+                pages.length ? (
+                  <Pages
+                    // A link to one page of the board (from "Needs a look") chooses it again.
+                    key={`${range} ${start}`}
+                    start={start}
+                    lines={pages.map((p) => ({ page: p.page, name: p.name, views: n(p.views), left: `${p.share} left from here${p.aside ? `, ${p.aside}` : ""}`, unnamed: !hasName(p.page), most: p.most, wide: Math.max(1, (100 * p.views) / most), dark: (100 * p.left) / Math.max(1, p.views), why: p.why }))}
+                    pictures={Object.fromEntries(pages.map((p) => [p.page, <Flow key={p.page} around={around[p.page]!} />]))}
                   />
-                </div>
-              </details>
+                ) : (
+                  <p className="text-graphite">No page has been opened in this time.</p>
+                )
+              }
+            </Read>
+          </PageSection>
+
+          <PageSection id="look" title="Needs a look">
+            {b.look.items.length > 0 && (
+              <ul className="board-look">
+                {b.look.items.map((i) => (
+                  <li key={i.id} data-look={i.id}>
+                    <p>
+                      {i.say}
+                      <small>{i.why}</small>
+                    </p>
+                    <Link href={i.href} className="link" prefetch={false}>
+                      {i.link}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             )}
-          </>
-        )}
-      </Part>
-    </Panel>
-  );
-}
+            {b.look.items.length === 0 && b.look.unread.length === 0 && <p className="text-graphite">Nothing needs a look.</p>}
+            {b.look.unread.length > 0 && <p className="board-small">Couldn&rsquo;t check {list(b.look.unread)} just now.</p>}
+          </PageSection>
 
-function AiFailures({ o }: { o: Overview }) {
-  return (
-    <Panel id="ai-failures" title="Failed AI calls" note="From the failure events: each failed call, why it failed and the tokens it still spent. Never any text from the person or the model." wide>
-      <Part s={o.aiFailures}>
-        {(f) => (
-          <>
-            <Stats
-              items={[
-                { id: "ai-failures-total", label: "Failed calls", value: num(f.total) },
-                { id: "ai-failures-cost", label: "Their cost", value: usd(f.costUsd) },
-                { id: "ai-failures-in", label: "Input tokens", value: num(f.inputTokens) },
-                { id: "ai-failures-out", label: "Output tokens", value: num(f.outputTokens) },
-              ]}
-            />
-            <DataTable
-              caption="Failed AI calls by feature"
-              head={["Feature", "Failed", "Why", "Input tokens", "Output tokens", "Cost"]}
-              numeric={[1, 3, 4, 5]}
-              rows={f.features.map((r) => [r.label, num(r.failures), r.reasons || "none", num(r.inputTokens), num(r.outputTokens), usd(r.costUsd)])}
-            />
-          </>
-        )}
-      </Part>
-    </Panel>
-  );
-}
+          <PageSection id="starts" title={b.starts.ok ? b.starts.data.title : "Which page gets people started?"} lead={b.starts.ok && b.starts.data.starters.length ? `The dot is the share of a page’s views that went straight to the start. The line is how far luck alone could move it.${b.starts.data.starters.some((s) => s.page === "/start") ? " The ads page’s job field counts as a start." : ""}` : undefined}>
+            <Read part={b.starts}>
+              {(s) => (
+                <>
+                  {s.starters.length ? <Starts of={s.starters} /> : <p className="text-graphite">Nobody has opened a page with a start button in this time.</p>}
+                  {s.weeks ? (
+                    <Weeks key={range} {...s.weeks} />
+                  ) : (
+                    s.starters.length > 0 && <p className="board-small">Too few people have come and started in this time to say how long a split test would take.</p>
+                  )}
+                </>
+              )}
+            </Read>
+          </PageSection>
 
-function Subscriptions({ o }: { o: Overview }) {
-  return (
-    <Panel id="subscriptions" title="Subscriptions" note="From our own records, no calls to Stripe. Comp means a subscription we gave.">
-      <Part s={o.subscriptions}>
-        {(s) => (
-          <>
-            <Stats items={[{ id: "subs-active", label: "Active subscriptions", value: num(s.activeTotal) }]} />
-            <DataTable
-              caption="Active subscriptions by plan"
-              head={["Plan", "Paying", "Comp"]}
-              numeric={[1, 2]}
-              rows={s.active.map((r) => [PLAN_NAMES[r.plan], num(r.paying), num(r.comp)])}
-              empty="No active subscriptions."
-            />
-          </>
-        )}
-      </Part>
-    </Panel>
-  );
-}
+          <PageSection id="rest" title="And the rest">
+            <div className="board-three">
+              <section aria-labelledby="from">
+                <h3 id="from">Where they come from</h3>
+                <Read part={b.from}>
+                  {({ sites, links }) => (
+                    <>
+                      {sites.length + links.length === 0 && <p className="board-small">Nobody new has come in this time.</p>}
+                      {sites.length > 0 && <Lines of={sites} />}
+                      {links.length > 0 && (
+                        <>
+                          <h4>By our own named links</h4>
+                          <Lines of={links} />
+                        </>
+                      )}
+                    </>
+                  )}
+                </Read>
+              </section>
+              <section aria-labelledby="money">
+                <h3 id="money">Money</h3>
+                <Read part={b.money}>{(lines) => <Lines of={lines} />}</Read>
+                <Read part={b.ai}>{(lines) => <Lines of={lines} />}</Read>
+              </section>
+              <section aria-labelledby="making">
+                <h3 id="making">What people make, so far</h3>
+                <Read part={b.making}>{(lines) => (lines.length ? <Lines of={lines} /> : <p className="board-small">Nothing yet.</p>)}</Read>
+              </section>
+            </div>
+          </PageSection>
 
-function Referrals({ o }: { o: Overview }) {
-  return (
-    <Panel id="referrals" title="Referrals">
-      <Part s={o.referrals}>
-        {(r) => (
-          <>
-            <Stats items={[{ id: "ref-pending", label: "Pending", value: num(r.pending) }, { id: "ref-earned", label: "Earned", value: num(r.earned) }, { id: "ref-credited", label: "Credited", value: num(r.credited) }]} />
-            <DataTable caption="Latest referrals" head={["Referrer", "Referred", "Status", "Date"]} rows={r.list.map((x) => [x.referrer, x.referred, x.status, when(x.createdAt)])} empty="No referrals in this range." />
-          </>
-        )}
-      </Part>
-    </Panel>
-  );
-}
+          <PageSection id="people" title="The newest twelve people">
+            <Read part={b.people}>
+              {(people) =>
+                people.length ? (
+                  <ul className="board-people">
+                    {people.map((p) => (
+                      <li key={p.id}>
+                        <Link href={`/admin/accounts/${encodeURIComponent(p.id)}`} className="link" prefetch={false}>
+                          {p.email}
+                        </Link>
+                        <span>{lastDid({ lastEvent: p.lastEvent, projects: p.exhbts, published: p.published, roadmaps: p.roadmaps })}</span>
+                        <small>{`${PLAN_NAMES[p.plan]}, joined ${dayOfMonth(p.createdAt)}`}</small>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-graphite">Nobody has an account yet.</p>
+                )
+              }
+            </Read>
+          </PageSection>
 
-function Leads({ o }: { o: Overview }) {
-  return (
-    <Panel id="leads" title="Waitlist and university leads" wide>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
-        <div className="space-y-2">
-          <h3 className="text-[1rem]">Waitlist</h3>
-          <Part s={o.waitlist}>
-            {(w) => (
-              <>
-                <p className="text-[0.9rem] text-graphite"><span data-stat="waitlist-total" className="font-semibold text-ink">{num(w.total)}</span> in this range</p>
-                <DataTable caption="Latest waitlist sign-ups" head={["Email", "Interest", "Source", "Date"]} rows={w.list.map((x) => [x.email, x.interest, x.source, when(x.at)])} empty="Nobody yet." />
-              </>
-            )}
-          </Part>
-        </div>
-        <div className="space-y-2">
-          <h3 className="text-[1rem]">University leads</h3>
-          <Part s={o.leads}>
-            {(l) => (
-              <>
-                <p className="text-[0.9rem] text-graphite"><span data-stat="leads-total" className="font-semibold text-ink">{num(l.total)}</span> in this range</p>
-                <DataTable caption="Latest university leads" head={["Name", "Email", "Institution", "Date"]} rows={l.list.map((x) => [x.name, x.email, x.institution, when(x.at)])} empty="No leads yet." />
-              </>
-            )}
-          </Part>
+          <footer className="board-foot">
+            Each view of a page says which page of ours came before it. That shows where people leave with no cookie and no number for a visitor. Somebody who comes back later is a new visit, and going to their email looks like leaving. Browsers that ask not to be tracked aren&rsquo;t counted. Your own views of the app aren&rsquo;t either while you&rsquo;re logged in, but your views of the public pages are.
+          </footer>
         </div>
       </div>
-    </Panel>
-  );
-}
-
-function Everything({ o }: { o: Overview }) {
-  return (
-    <Panel id="more" title="Job links, teammates and files" note="All time." wide>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
-        <Part s={o.jobLinks}>{(j) => <Stats items={[{ id: "joblinks-total", label: "Job links", value: num(j.total), hint: `${num(j.live)} live` }, { id: "joblinks-views", label: "Job link views", value: num(j.views) }]} />}</Part>
-        <Part s={o.teammates}>
-          {(t) => (
-            <Stats
-              items={[
-                { id: "team-members", label: "Teammates added", value: num(t.members) },
-                { id: "team-invites-open", label: "Invites open", value: num(t.invitesOpen), hint: `${num(t.invitesAccepted)} accepted, ${num(t.invitesCancelled)} cancelled` },
-              ]}
-            />
-          )}
-        </Part>
-        <Part s={o.files}>
-          {(f) => (
-            <DataTable caption="File uploads by bucket" head={["Bucket", "Files", "Size"]} numeric={[1, 2]} rows={f.buckets.map((b) => [b.bucket, num(b.count), bytes(b.bytes)])} empty="No files uploaded." />
-          )}
-        </Part>
-      </div>
-    </Panel>
-  );
-}
-
-function Matches({ o }: { o: Overview }) {
-  return (
-    <Panel id="matches" title="Duplicate file matches" note="Review queue: when the same file turned up on two accounts. Outcome and date only; no files and no people." wide>
-      <Part s={o.matches}>
-        {(m) => (
-          <>
-            <p className="text-[0.9rem] text-graphite"><span data-stat="matches-total" className="font-semibold text-ink">{num(m.total)}</span> in this range</p>
-            <DataTable caption="Latest duplicate file matches" head={["Match", "Outcome", "Date"]} rows={m.list.map((x) => [x.id.slice(0, 8), x.outcome, when(x.createdAt)])} empty="No matches in this range." />
-          </>
-        )}
-      </Part>
-    </Panel>
+    </div>
   );
 }

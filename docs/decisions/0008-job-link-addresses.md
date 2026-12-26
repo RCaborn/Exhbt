@@ -1,6 +1,7 @@
 Status: accepted
 Date: 12 Nov 2026
 Amends: 0001 (employer links)
+Amended by: 0059 (its owner can see when it was opened)
 
 # The person chooses how a per-job link reads
 

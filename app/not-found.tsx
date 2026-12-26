@@ -9,7 +9,7 @@ export default function NotFound() {
   return (
     <>
       <SiteHeader />
-      <main id="main" className="mx-auto max-w-xl px-4 pt-20 sm:px-8">
+      <main id="main" data-missing="" className="mx-auto max-w-xl px-4 pt-20 sm:px-8">
         <h1 className="">Page not found</h1>
         <p className="mt-4 text-graphite">
           The link may be mistyped, or the page may have been removed. If someone sent you this link, ask them for a new one.

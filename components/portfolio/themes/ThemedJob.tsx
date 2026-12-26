@@ -7,6 +7,7 @@ import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import type { NewThemeId } from "@/lib/portfolio-themes-new-types";
 import type { JobPageData, JobPageProps } from "../JobLinkView";
 import { TiledJob } from "../jobs/TiledJob";
+import { CountedFoot } from "../opened/CountedFoot";
 import { FOOT_LINK } from "../PortfolioHome";
 import { fontFamily, lookAttrs, printStyle, themeStyle } from "../themeFonts";
 import { homeCss, SHARED_CSS, WIDE } from "./home-css";
@@ -108,15 +109,17 @@ function PickedJob({ data, startHref = "/start", pageUrl, embedded = false, edit
         </Main>
 
         <footer inert={edit ? true : undefined} className="nh-w nh-end">
-          <p>
-            <span>
-              Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
-            </span>
-            <Link href={startHref} className={FOOT_LINK}>
-              Build your own roadmap
-            </Link>
-            <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
-          </p>
+          <CountedFoot name={data.counted}>
+            <p>
+              <span>
+                Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
+              </span>
+              <Link href={startHref} className={FOOT_LINK}>
+                Build your own roadmap
+              </Link>
+              <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
+            </p>
+          </CountedFoot>
         </footer>
       </div>
     </div>

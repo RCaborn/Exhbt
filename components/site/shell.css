@@ -3,6 +3,16 @@
    `top-nav` and `top-nav-item`). The measures keep today's header: the 78rem line with a 1rem gutter on a phone
    and 2rem from `sm`, the logo on that gutter, the links centred between the logo and the end controls, 28px
    between two links. */
+/* How tall the app's header is, for the pages that fill the window under it: 77px on a phone, where its buttons are 44px, and 69px from `sm`. */
+:root {
+  --site-head: 4.8125rem;
+}
+@media (width >= 40rem) {
+  :root {
+    --site-head: 4.3125rem;
+  }
+}
+
 @layer components {
   /* AppShell, round every app and marketing page (app/(app)/layout.tsx, app/(marketing)/layout.tsx), with
      height="auto" so the document scrolls, as the editors' sticky bars and the drag's edge scrolling need, and

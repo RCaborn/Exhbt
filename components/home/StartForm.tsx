@@ -1,3 +1,4 @@
+import { CountedForm } from "@/components/site/CountedForm";
 import { Button } from "@/components/ui/Button";
 
 /**
@@ -20,7 +21,7 @@ export function StartForm({
   hidden?: Record<string, string>;
 }) {
   return (
-    <form action="/roadmap/new" method="get" className="w-full max-w-[40rem]">
+    <CountedForm action="/roadmap/new" method="get" className="w-full max-w-[40rem]">
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
@@ -41,6 +42,6 @@ export function StartForm({
           Build your roadmap
         </Button>
       </div>
-    </form>
+    </CountedForm>
   );
 }

@@ -33,7 +33,7 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
   const login = `/login?next=${encodeURIComponent(here)}`;
 
   const card = (body: React.ReactNode) => (
-    <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
+    <div className="min-h-[calc(100svh-var(--site-head))] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
       {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
       <div className="mx-auto max-w-[36rem] rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">{body}</div>
     </div>

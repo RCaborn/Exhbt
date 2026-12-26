@@ -7,6 +7,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ThemeChoice } from "@/components/portfolio/ThemeSwatch";
 import { Button } from "@/components/ui/Button";
 import { themeAmong, type PortfolioTheme } from "@/lib/portfolio-themes";
+import { looksBeside } from "@/lib/updates";
 import { RefreshLines, useRefreshLines } from "../refresh/editor";
 import { usePortfolioApi, usePortfolioData, usePortfolioState, usePortfolioUi } from "../runtime";
 import { HeldNotice, LookList, lookName, useWear } from "./LookMenu";
@@ -17,7 +18,8 @@ import { HeldNotice, LookList, lookName, useWear } from "./LookMenu";
  * keeps its looks under "Earlier looks", chosen the same way.
  *
  * With "Refresh your page" on (decision 0055), its own line shows the new themes their plan has, on their page. So each is
- * here once: the grid has only those that come with another plan.
+ * here once: the grid has only those that come with another plan. Where their plan has none but the one they are in, as on
+ * Free, there is no such line, and the grid has them all with theirs ticked.
  */
 
 /** Puts the sheet that holds the menu back at its top. The bar's popover doesn't move for the focus. */
@@ -41,7 +43,7 @@ export function ThemesPanel({ shown }: { shown: PortfolioTheme }): ReactNode {
       Try one on your page. Only you see it until you use it.
     </Text>
   );
-  const listed = lines ? newThemes.filter((t) => locks[t.look]) : newThemes;
+  const listed = lines && looksBeside(newThemes, locks, saved).length > 0 ? newThemes.filter((t) => locks[t.look]) : newThemes;
 
   // The menu opens on the look they have. Left alone, Astryx's popover goes to its first control, so the ring would be on
   // the first theme whatever they wear; it leaves the keyboard where it is once it is on something inside.

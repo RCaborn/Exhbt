@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { List, ListItem } from "@astryxdesign/core/List";
@@ -7,7 +8,9 @@ import { Button } from "@/components/ui/Button";
 import { portfolioUrl } from "@/lib/hosts";
 import { pickableExhbts } from "@/lib/job-links";
 import { JOB_LINK_CLOSED, jobLinkState } from "@/lib/link-rules";
-import { tilesHere } from "@/lib/pages-here-server";
+import { openedOf } from "@/lib/opened/server";
+import { saidShort, SEE_OPENED } from "@/lib/opened/words";
+import { openedHere, tilesHere } from "@/lib/pages-here-server";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
 import { getStore, type JobLink } from "@/lib/store";
 import { UpgradeNote } from "../job-links/UpgradeNote";
@@ -28,8 +31,11 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
   const e = limitsFor(plan);
   const active = links.filter((l) => l.status === "live").length;
   const room = canMakeJobLinks(plan, active);
+  const known = links.length > 0 && (await openedHere()) ? await openedOf(userId, links) : null;
+  const seen = (l: JobLink) =>
+    known ? <span className={known[l.id]!.opened.length ? "font-semibold text-jade" : undefined}>{saidShort(known[l.id]!)}</span> : l.viewCount === 1 ? "1 view" : `${l.viewCount.toLocaleString("en-GB")} views`;
 
-  if (compact) return <CompactJobLinks limits={e} links={links} active={active} username={profile.username} hasLive={live.length > 0} room={room} />;
+  if (compact) return <CompactJobLinks limits={e} links={links} seen={seen} canSee={known !== null} active={active} username={profile.username} hasLive={live.length > 0} room={room} />;
 
   return (
     <section id="job-links" aria-labelledby="job-links-title" className="border-t border-line bg-mist">
@@ -87,9 +93,7 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
                     </Link>
                     {profile.username && <span className="block font-mono text-sm break-all text-graphite">{portfolioUrl(profile.username, l.slug)}</span>}
                     {!e.jobLinks && <span className="block text-sm text-graphite">{JOB_LINK_CLOSED}</span>}
-                    <span className="text-sm text-graphite">
-                      {l.viewCount === 1 ? "1 view" : `${l.viewCount.toLocaleString("en-GB")} views`}
-                    </span>
+                    <span className="text-sm text-graphite">{seen(l)}</span>
                   </div>
                   <Button href={`/job-links/${l.id}`} size="sm" label={`Edit ${name}`}>
                     Edit
@@ -98,6 +102,13 @@ export async function JobLinksSection({ userId, compact = false }: { userId: str
               );
             })}
           </ol>
+        )}
+        {known && (
+          <p className="mt-4">
+            <Link href="/job-links/opened" className="link font-semibold">
+              {SEE_OPENED}
+            </Link>
+          </p>
         )}
       </div>
     </section>
@@ -109,12 +120,14 @@ const WHAT = "A job link is a version of your exhbt for one job: the projects th
 
 /**
  * The editor's Job links menu: what a job link is, then each link (its name, its address, Live or Off,
- * its views and Edit), New job link and the live links left. With nothing published, why nothing can be
+ * its views or when it was opened, and Edit), New job link and the live links left. With nothing published, why nothing can be
  * made yet. Below the plan that has them, the upgrade line only.
  */
 function CompactJobLinks({
   limits,
   links,
+  seen,
+  canSee,
   active,
   username,
   hasLive,
@@ -122,6 +135,9 @@ function CompactJobLinks({
 }: {
   limits: ReturnType<typeof limitsFor>;
   links: JobLink[];
+  /** A link's views, or when it was opened where this person has that part (decision 0059): then the page of them all is a press away. */
+  seen: (l: JobLink) => ReactNode;
+  canSee: boolean;
   active: number;
   username: string | null;
   hasLive: boolean;
@@ -155,7 +171,7 @@ function CompactJobLinks({
                 description={
                   <span className="pe-joblink-meta">
                     {username && <span className="pe-joblink-url">{portfolioUrl(username, l.slug)}</span>}
-                    <span>{l.viewCount === 1 ? "1 view" : `${l.viewCount.toLocaleString("en-GB")} views`}</span>
+                    <span>{seen(l)}</span>
                   </span>
                 }
                 startContent={
@@ -175,6 +191,11 @@ function CompactJobLinks({
             );
           })}
         </List>
+      )}
+      {canSee && (
+        <Link href="/job-links/opened" className="link justify-self-start text-sm font-semibold">
+          {SEE_OPENED}
+        </Link>
       )}
       {!hasLive ? (
         <p role="status" className="pe-joblinks-note">

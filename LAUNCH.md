@@ -100,7 +100,7 @@ You'll come back to Supabase in step 5 once you know the site's address.
 
 Then tell Claude the address. It can run a fuller automated check against the live site.
 
-**If something's wrong:** in Cloudflare open the Worker's **Logs**. A missing key shows a clear message such as `ANTHROPIC_API_KEYS is not set.`
+**If something's wrong:** in Cloudflare open the Worker's **Logs**. A missing key shows a clear message such as `ANTHROPIC_API_KEYS is not set.` The log holds errors and the lines our own code writes, for seven days. It has no line for each visit, because the privacy page says a page view is kept without an IP address (decision 0021).
 
 ---
 
@@ -210,6 +210,13 @@ The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (
 - **The cookie policy needs one too, with the same yes.** Under "What your browser stores" it says the start keeps files "until you finish, clear them or log out". With the new graphs they can stay after someone has finished, while the graph is made. The proposed words, after that sentence: "If your graph isn't ready when you finish, this browser keeps the project's files until it is, and then the graph until you open the project's editor, for up to 7 days in all. Clearing your answers or logging out removes them." It isn't on the live policy yet either.
 - **Apply `supabase/migrations/20261224000000_graph_plan.sql`** to the live database, so that the cost of each call is logged. The graphs work without it.
 - **Run `npm run probe:ai` and `npm run measure:ai -- --only graph`** by hand. They are paid for, so say what they cost first (decision 0029).
+
+## Turning on what is still off
+
+Each of these is a runtime variable. To turn one on for everyone, add it as `on` to the top-level `vars` in `wrangler.jsonc` and merge. Until then a founder can try each at `/admin/try`.
+
+- `EXHBT_GRAPHS`: the new graphs.
+- `EXHBT_PLANETS`: Home opens on 12,000 planets. It waits for `EXHBT_GRAPHS`, so turn that on first or with it. Check it at `https://www.exhbt.co.uk/api/health?only=planets`.
 
 ## Search engines
 

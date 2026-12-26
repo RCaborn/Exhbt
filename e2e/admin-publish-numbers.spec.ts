@@ -12,9 +12,9 @@ const enc = encodeURIComponent;
 const SUBJECT = "Your first project is live";
 
 async function adminSignIn(page: Page) {
-  const dest = "/admin?range=all";
+  const dest = "/admin/numbers?range=all";
   await page.goto(`/auth/dev?email=${enc(uniqueEmail("pubnums"))}&next=${enc(`/dev/admin?role=admin&next=${enc(dest)}`)}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "All numbers" })).toBeVisible();
 }
 
 /** "12 of 40 accounts (30%)" read off a stat. */

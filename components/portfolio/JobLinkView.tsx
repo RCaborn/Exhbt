@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/Logo";
 import type { JobEdit } from "@/components/portfolio/job-ctx";
 import { FOOT_LINK, ProjectCard } from "@/components/portfolio/PortfolioHome";
 import { lookAttrs, printStyle, themeStyle } from "@/components/portfolio/themeFonts";
+import { CountedFoot } from "@/components/portfolio/opened/CountedFoot";
 import { AUTO, PhraseSentence } from "@/components/portfolio/jobs/PhraseSentence";
 import type { DrawTile } from "@/components/portfolio/tiles/tile-ctx";
 import type { JobLinkItem, LoadedJobLink } from "@/lib/job-links";
@@ -16,7 +17,7 @@ import { initialsOf } from "@/lib/portfolio-profile";
  * What the page is drawn from: everything `loadJobLink` gives that it reads, so the portfolio editor can draw
  * the same page in the browser from what it holds (a whole LoadedJobLink is one).
  */
-export type JobPageData = Pick<LoadedJobLink, "displayName" | "photoUrl" | "base" | "theme" | "about"> & {
+export type JobPageData = Pick<LoadedJobLink, "displayName" | "photoUrl" | "base" | "theme" | "about" | "counted"> & {
   link: Pick<LoadedJobLink["link"], "company" | "roleTitle" | "intro">;
   items: Pick<JobLinkItem, "id" | "reason" | "project" | "size" | "shows" | "match" | "tile">[];
 };
@@ -161,15 +162,17 @@ export function JobLinkView({ data, startHref = "/start", pageUrl, embedded = fa
       </Main>
 
       <footer inert={edit ? true : undefined} className="mx-auto w-full max-w-[68rem] px-5 pt-6 pb-12 @3xl:px-10">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[color:var(--pf-faint)]">
-          <span className="inline-flex items-center gap-1.5">
-            Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
-          </span>
-          <Link href={startHref} className={FOOT_LINK}>
-            Build your own roadmap
-          </Link>
-          <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
-        </p>
+        <CountedFoot name={data.counted}>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[color:var(--pf-faint)]">
+            <span className="inline-flex items-center gap-1.5">
+              Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
+            </span>
+            <Link href={startHref} className={FOOT_LINK}>
+              Build your own roadmap
+            </Link>
+            <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
+          </p>
+        </CountedFoot>
       </footer>
     </div>
   );

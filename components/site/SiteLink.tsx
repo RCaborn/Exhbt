@@ -3,6 +3,7 @@
 import NextLink from "next/link";
 import type { ComponentProps } from "react";
 import { otherHostUrl } from "@/lib/hosts";
+import { countLeaving } from "./count";
 
 /**
  * The site's link: Next's own, except where the page it leads to lives on our other host (the tool's pages from www, the
@@ -25,6 +26,7 @@ export function SiteLink({ prefetch, onNavigate, ...rest }: ComponentProps<typeo
       prefetch={false}
       onNavigate={(e) => {
         e.preventDefault();
+        countLeaving(to);
         if (rest.replace) window.location.replace(away);
         else window.location.assign(away);
       }}

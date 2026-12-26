@@ -16,10 +16,12 @@ import {
   visibleOnPortfolio,
 } from "@/lib/plan";
 import { knewOldNames } from "@/lib/new-names";
-import { refreshHere, tilesHere } from "@/lib/pages-here-server";
+import { openedHere, refreshHere, tilesHere } from "@/lib/pages-here-server";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
 import { folderHere } from "@/lib/folder-here-server";
+import { openedOf } from "@/lib/opened/server";
+import { saidShort } from "@/lib/opened/words";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { homeProject, type HomeProject } from "@/lib/portfolio-home";
 import { EXTRA_SECTIONS, sectionsOf, TILE_KINDS } from "@/lib/portfolio-layout";
@@ -95,6 +97,8 @@ export type JobPage = {
   slug: string;
   status: "live" | "off";
   viewCount: number;
+  /** What the row says of its being opened, in place of its views, where this person has that part (decision 0059). Absent otherwise. */
+  opened?: { said: string; ever: boolean };
   intro: string;
   /** In the order the employer sees them. */
   picks: JobLinkPick[];
@@ -417,8 +421,9 @@ export async function loadPortfolioData(
   const activeLinks = links.filter((l) => l.status === "live").length;
   const linkRoom = canMakeJobLinks(plan, activeLinks);
   const linkLimit = limitsFor(plan).jobLinksActive;
+  const opened = editor && links.length > 0 && (await openedHere()) ? await openedOf(userId, links) : null;
   const jobPages: JobPages = {
-    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.matched ? { matched: l.matched } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
+    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, ...(opened ? { opened: { said: saidShort(opened[l.id]!), ever: opened[l.id]!.opened.length > 0 } } : {}), intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.matched ? { matched: l.matched } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
     room: linkRoom.ok ? { ok: true } : { ok: false, reason: linkRoom.reason, upgradeTo: linkRoom.upgradeTo },
     left: Math.max(0, linkLimit - activeLinks),
     limit: linkLimit,

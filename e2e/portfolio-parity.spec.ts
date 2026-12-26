@@ -223,6 +223,8 @@ test.describe("The portfolio parity gate", () => {
   for (const t of targets) {
     test(t.name, async ({ page, request, baseURL }) => {
       await asItWas(page);
+      // A person's own address is another host, where those cookies don't go: a job link's page there has a line for employers now (decision 0059, e2e/opened.spec.ts).
+      if (t.seed) await page.context().addCookies([{ name: "exhbt-dev-pages", value: "off", url: on(baseURL!, t.seed.username) }]);
       test.setTimeout(180_000);
       // A 500 while the dev server compiles is tried again, as in go().
       for (let tries = 1; t.seed; tries++) {
