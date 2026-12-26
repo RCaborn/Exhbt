@@ -38,11 +38,16 @@ export type PageEditorProps = EditorProps & {
    * steps". A project with `checks` or a mark already offers it whatever this says.
    */
   marks?: boolean;
+  /**
+   * True for a person who gets the new graphs (graphsHere, lib/pages-here-server.ts): a picture that is a graph from their
+   * report offers "Draw it in our style" (decision 0058). With it off nothing of that is on the page.
+   */
+  redraw?: boolean;
 };
 
-export type SheetName = "publish" | "card" | "work" | "chart" | "figure" | "reorder" | "steps";
+export type SheetName = "publish" | "card" | "work" | "chart" | "figure" | "redraw" | "reorder" | "steps";
 export type Ui = {
-  /** The sheet that is open, if any. `sectionId` for the chart and figure sheets. */
+  /** The sheet that is open, if any. `sectionId` for the chart, figure and redraw sheets. */
   sheet: { name: SheetName; sectionId?: string } | null;
   open(name: SheetName, sectionId?: string): void;
   close(): void;

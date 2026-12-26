@@ -29,6 +29,7 @@ import { createFiles, FilesContext, useFiles, useFilesController, useImageUrls, 
 import { ChartSheet } from "./figures/ChartSheet";
 import { DraftedGraph } from "./figures/DraftedGraph";
 import { FigureSheet } from "./figures/FigureSheet";
+import { RedrawSheet } from "./figures/redraw/RedrawSheet";
 import { GraphArriving } from "./figures/GraphArriving";
 import { focusNowhere, useFrameLetsGo } from "./focus";
 import { PageCtxContext } from "./Frame";
@@ -148,6 +149,7 @@ export function PageEditor(props: PageEditorProps) {
                 <WorkPanel />
                 <ChartSheet />
                 <FigureSheet />
+                <RedrawSheet />
                 <ReorderSheet />
                 <StepsSheet />
                 <PhoneBar />

@@ -53,8 +53,9 @@ test("a graph drawn in a PDF is read from the file and drawn beside theirs, and 
 
     const k = await kept(read);
     expect("why" in k ? k.why : "").toBe("");
-    if (!("live" in k)) return;
-    const html = figure({ recipe: k.live.recipe!, data: k.live.recipe!.data && "in" in k.live.recipe!.data ? k.live.recipe!.data.in : undefined }, [680], { id: "t" }).html;
+    if (!("live" in k) || !k.live) return;
+    const live = k.live;
+    const html = figure({ recipe: live.recipe!, data: live.recipe!.data && "in" in live.recipe!.data ? live.recipe!.data.in : undefined }, [680], { id: "t" }).html;
     is("an employer is told it was read from a figure of the report", /How the data was read<\/summary><ul><li>Read (?:off|from) [^<]*figure 1 on page 2\.<\/li>/.test(html), /<details class="gx-more">[\s\S]*?<\/details>/.exec(html)?.[0]);
     is("and never that every number is from a data file", !/every number|from the file|\.csv|\.xlsx/i.test(html.replace(/<svg[\s\S]*?<\/svg>/g, "")));
 
