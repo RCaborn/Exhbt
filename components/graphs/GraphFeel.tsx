@@ -49,9 +49,11 @@ export function GraphFeel({ graph, rowsUrl, depths, children }: { graph: Checked
     const start = async (moving = false) => {
       if (busy) return;
       busy = true;
-      const [feel, rows] = await Promise.all([import("./touch").then((m) => m.touch(graph)), rowsUrl ? rowsAt(rowsUrl) : undefined, document.fonts.ready]);
+      // Where the rows or the script don't come, the server's drawing stays as it is and the next touch asks again.
+      const got = await Promise.all([import("./touch").then((m) => m.touch(graph)), rowsUrl ? rowsAt(rowsUrl) : undefined, document.fonts.ready]).catch(() => null);
       busy = false;
-      if (gone) return;
+      if (gone || !got) return;
+      const [feel, rows] = got;
       const said = el.querySelector("[data-said]"), words = said?.innerHTML ?? "", html = sent.innerHTML, was = plots().map((p) => p.offsetHeight), pin = !moving && !below();
       if (pin) for (const p of plots()) {
         const shown = [...p.children].find((c) => (c as HTMLElement).offsetWidth)?.querySelector("svg");

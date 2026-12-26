@@ -109,7 +109,6 @@ function Body({ id }: { id: string }): ReactNode {
         <Graph recipe={apart(recipe)} rows={rows} theme={env.theme} />
         {waiting && <Doubts words={section.ask?.marked ?? []} />}
       </div>
-      {rowsFileOf(recipe) && <p className="text-sm text-graphite">This graph has more than 400 rows, so your page shows a plain version of it. You see that version before you publish.</p>}
       {section.other && other.state === "ready" && <Pair section={section} rows={rows} otherRows={other.rows} onSwap={() => press((now) => { const next = swapPair(now); return remade(next, next.recipe!, other.rows); }, `switch ${label}`)} />}
       <RightOrNot
         key={id}

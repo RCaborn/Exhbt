@@ -1,12 +1,13 @@
 "use client";
 
 import "../../css/graph.css";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { graphRows } from "@/app/(app)/exhbts/[id]/graph-actions";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
-import { graphsLeft, type SectionOf } from "@/lib/exhbt/blocks";
+import { graphsLeft } from "@/lib/exhbt/blocks";
 import { isSaid, rowsFileOf } from "@/lib/graph-recipe";
-import { isForm, type Recipe } from "@/lib/graphs/recipe";
+import { isForm, type PlotData, type Recipe } from "@/lib/graphs/recipe";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { useEnv, useUi } from "../../context";
 import { useDoc } from "../../store";
@@ -15,20 +16,36 @@ import { wordsOf } from "./words";
 const Graph = lazy(async () => {
   const [{ Graph }, { useForms }] = await Promise.all([import("@/components/graphs/Graph"), import("@/components/graphs/form-code")]);
   return {
-    default: function PublishGraph({ recipe, theme }: { recipe: Recipe; theme: PortfolioTheme }) {
-      const code = useForms(recipe.form);
-      if (code === "gone") return <p>{`This graph can't be shown here just now: ${wordsOf(recipe.title, recipe).text}.`}</p>;
-      return code === "ready" ? <Graph recipe={recipe} theme={theme} /> : <div className="min-h-48" />;
+    /** `rows`: the rows of a graph that keeps them in a file, once they have come; null when they couldn't be fetched. */
+    default: function PublishGraph({ recipe, rows, theme }: { recipe: Recipe; rows?: PlotData | null; theme: PortfolioTheme }) {
+      const code = useForms(recipe.form), file = rowsFileOf(recipe);
+      if (code === "gone" || (file && rows === null)) return <p>{`This graph can't be shown here just now: ${wordsOf(recipe.title, recipe).text}.`}</p>;
+      return code === "ready" && (!file || rows) ? <Graph recipe={recipe} rows={rows ?? undefined} theme={theme} /> : <div className="min-h-48" />;
     },
   };
 });
-/** The plain chart a visitor gets of a graph whose rows are kept in a file, in the page's own look. */
-const Plain = lazy(async () => {
-  const { projectDressLazy } = await import("@/components/exhbt/project-dress-lazy");
-  return { default: ({ section, theme }: { section: SectionOf<"graph">; theme: PortfolioTheme }) => <>{projectDressLazy(theme).chart!(section.chart, section)}</> };
-});
-/** Whether the graph names its rows. The newer forms all can, and a press says each row's own record. */
-const names = (r: Recipe) => !!r.small || !isForm(r.form) || (!!r.data && "in" in r.data && r.data.in.cols.some((c) => c.type === "label" && c.text?.some(Boolean)));
+/**
+ * Whether the graph names its rows. The newer forms all can, and a press says each row's own record. `kept` is the rows of a graph that keeps them in a
+ * file (more than 400 of them): a visitor's page fetches that file, names and all, so until it has been read here the graph counts as one that names them.
+ */
+const names = (r: Recipe, kept?: PlotData | null) => {
+  const rows = r.data && "in" in r.data ? r.data.in : kept;
+  return !!r.small || !isForm(r.form) || (rowsFileOf(r) && !rows) || !!rows?.cols.some((c) => c.type === "label" && c.text?.some(Boolean));
+};
+/** The rows of the graphs that keep them in a file, by the file's id, fetched while the step is open: undefined while one is on its way, null where it couldn't be read. */
+function useKept(files: readonly string[], on: boolean): Record<string, PlotData | null> {
+  const { id } = useEnv(), [kept, setKept] = useState<Record<string, PlotData | null>>({}), key = files.join(" ");
+  useEffect(() => {
+    if (!on) return;
+    let off = false;
+    for (const file of key ? key.split(" ") : [])
+      graphRows(id, file)
+        .catch(() => null)
+        .then((rows) => void (off || setKept((k) => (file in k ? k : { ...k, [file]: rows }))));
+    return () => void (off = true);
+  }, [id, key, on]);
+  return kept;
+}
 
 /**
  * What the publish step says about graphs drawn from the person's own rows (decision 0046). One nobody has said is right
@@ -38,16 +55,16 @@ const names = (r: Recipe) => !!r.small || !isForm(r.form) || (!!r.data && "in" i
  */
 export function PublishGraphs({ first }: { first: boolean }) {
   const ui = useUi(), env = useEnv(), doc = useDoc((d) => d);
-  const left = graphsLeft(doc), out = doc.sections.flatMap((s) => (s.kind === "graph" && s.recipe && isSaid(s) ? [{ id: s.id, title: s.chart.title, recipe: s.recipe, section: s }] : []));
-  // A graph with more than 400 rows is a plain chart on the page, whenever it is published: the drawing the person made isn't there.
-  const long = out.filter((g) => rowsFileOf(g.recipe)), short = out.filter((g) => !rowsFileOf(g.recipe));
-  const named = short.filter((g) => names(g.recipe)), plain = short.length > named.length;
+  const left = graphsLeft(doc), out = doc.sections.flatMap((s) => (s.kind === "graph" && s.recipe && isSaid(s) ? [{ id: s.id, title: s.chart.title, recipe: s.recipe }] : []));
+  // A graph with more than 400 rows is on the page as any other is: the page fetches its rows (graphFiles, lib/graph-store.ts).
+  const kept = useKept(out.flatMap((g) => rowsFileOf(g.recipe) ?? []), first), rowsOf = (r: Recipe) => kept[rowsFileOf(r) ?? ""];
+  const named = out.filter((g) => names(g.recipe, rowsOf(g.recipe))), plain = out.length > named.length;
   const open = (id: string) => {
     ui.close();
     // The closing sheet gives the focus back first (paths.ts, useShowMe).
     setTimeout(() => ui.open("chart", id), 50);
   };
-  if (!left.length && !long.length && !(first && out.length)) return null;
+  if (!left.length && !(first && out.length)) return null;
   return (
     <div className="xe-sheet-stack" data-publish-graphs>
       {left.map((g) => (
@@ -58,21 +75,6 @@ export function PublishGraphs({ first }: { first: boolean }) {
           </Button>
         </div>
       ))}
-      {long.map((g) => (
-        <div key={g.id} className="xe-graph" data-publish-plain>
-          <p className="text-sm text-graphite">{`“${g.title}” has more than 400 rows, so your page shows this plain version of it. Check that it still says what you want it to.`}</p>
-          <div {...lookAttrs(env.theme)} style={themeStyle(env.theme)} className="xe-graph-look">
-            <Suspense fallback={<div className="min-h-48" />}>
-              <Plain section={g.section} theme={env.theme} />
-            </Suspense>
-          </div>
-          <div>
-            <Button size="sm" label={`Change: ${g.title}`} onClick={() => open(g.id)}>
-              Change it
-            </Button>
-          </div>
-        </div>
-      ))}
       {first && plain && <p className="text-sm text-graphite">Anyone who opens your page can read the rows behind its graphs. Row names are left off.</p>}
       {first && named.length > 0 && (
         <>
@@ -81,7 +83,7 @@ export function PublishGraphs({ first }: { first: boolean }) {
             <div key={g.id} className="xe-graph">
               <div {...lookAttrs(env.theme)} style={themeStyle(env.theme)} className="xe-graph-look">
                 <Suspense fallback={<div className="min-h-48" />}>
-                  <Graph recipe={{ ...g.recipe, misses: ["before it is published"] }} theme={env.theme} />
+                  <Graph recipe={{ ...g.recipe, misses: ["before it is published"] }} rows={rowsOf(g.recipe)} theme={env.theme} />
                 </Suspense>
               </div>
               <div>
