@@ -283,6 +283,15 @@ const ASKED_LOOK: Record<string, string> = { lines: "Lines", dots: "A dot for ea
 const LOOK: Record<string, string> = { ...OWN_LOOK, names: "A dot for each", pair: "Two dots joined", run: "A line", points: "One against the other", marks: "Every reading", time: "A line", cloud: "One against the other", calendar: "By date", shares: "Shares", spreads: "Spread", nothing: "No difference", tail: "The extremes", dated: "Along a time line", few: "A few numbers" };
 export const lookName = (r: Recipe): string => (r.form === "asked" ? ASKED_LOOK[String(r.set?.shape)] : undefined) ?? LOOK[r.small ?? r.form]!;
 
+/**
+ * Whether the first of a pair's two graphs is named first, whichever of them is on show. Each name keeps its place, so the one a person presses is the one
+ * that is picked: the fuller picture first, then the one drawn as the plan asked, then an earlier form, and by name where that doesn't tell them apart.
+ */
+export function namedFirst(a: Recipe, b: Recipe): boolean {
+  const rank = (r: Recipe) => (isForm(r.form) ? 2 : r.form === "asked" ? 1 : 0);
+  return (rank(a) - rank(b) || lookName(a).localeCompare(lookName(b)) || String(a.form).localeCompare(String(b.form)) || JSON.stringify(a).localeCompare(JSON.stringify(b))) <= 0;
+}
+
 /** The other ways these same columns can be drawn. Each has been through the check, and none asks anything of a model. */
 export function otherGraphs(s: GraphSection, rows: PlotData | undefined = rowsOf(s.recipe)): Other[] {
   const r = s.recipe;

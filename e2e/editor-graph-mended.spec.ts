@@ -14,7 +14,7 @@ import { freshName, openDoc, openNew, readStored } from "./page-editor";
 
 // The sheet where a student checks a graph, on a laptop and on a phone: the line about a number of the title is on whichever picture is on show and goes with
 // the number (e2e/graph-told-shown.spec.ts), a quote from the write-up is whole words (e2e/graph-quotes-whole.spec.ts), and files past the eighth are named
-// (e2e/graph-files-picked.spec.ts). And the publish step, which draws a long graph of a newer kind from its rows file. EXHBT_SHOTS names a folder for a
+// (e2e/graph-files-picked.spec.ts). A pair as the engine makes it is kept through the server and swapped by name (e2e/graph-pair-places.spec.ts). And the publish step, which draws a long graph of a newer kind from its rows file. EXHBT_SHOTS names a folder for a
 // picture of each, for a person to look at.
 
 type Kept = { show: string } & Record<"every" | "plain", { recipe: Recipe; data?: PlotData } | null>;
@@ -50,6 +50,35 @@ async function longGraph() {
   if (!("graph" in took)) throw new Error(took.cant);
   return took.graph;
 }
+const GYM = "Your write-up says 35.7. Your file gives 35.6, so the title says that. Check which is right.";
+/** The gym's road once more, with a write-up and a plan that say 35.7 weeks where the file's own average is 35.6: the pair as the engine makes it, lines and all. */
+async function gymPair() {
+  const dir = join(FIXTURES, "roads", "gym-members-staying"), title = "Members on the free induction stayed 35.7 weeks on average";
+  const report = `${readFileSync(join(dir, "report.md"), "utf8")}\n\n${title}.\n`;
+  const steps = graphSteps();
+  await steps.paper([{ name: "report.md", bytes: new TextEncoder().encode(report) }, { name: "members.csv", bytes: new Uint8Array(readFileSync(join(dir, "members.csv"))) }]);
+  const made = await steps.pictures({ ...ROAD_PLANS["gym-members-staying"]!, title, finding: title });
+  if (!("shown" in made)) throw new Error(JSON.stringify(made));
+  const took = steps.choose(eyeFor("B", made.shown.length));
+  if (!("graph" in took)) throw new Error(took.cant);
+  return took.graph;
+}
+/** A new project of someone who gets the new graphs, with this graph kept as the start keeps one: through the server, into the section "graph-1". */
+async function keptByServer(page: Page, name: string, title: string, graph: Awaited<ReturnType<typeof gymPair>>): Promise<GraphSection> {
+  const id = await openNew(page, freshName(name));
+  expect((await page.request.get("/dev/admin?role=admin")).status()).toBe(200);
+  expect((await page.request.post("/api/admin/try", { form: { part: "graphs", on: "1" }, maxRedirects: 0 })).status()).toBe(303);
+  const short = checked(kept("08").plain), place = { ...sayRight(newGraphSection("graph-1", short.c, short.data, { ask: { questions: [], marked: [] } })), id: "graph-1" };
+  await page.evaluate((d) => window.__exhbtEditor!.patchDoc(() => d), { ...emptyDoc(), title, sections: [place] } as ExhbtDoc);
+  const stored = async () => ((await readStored(page, id)).working as ExhbtDoc | null)?.sections.find((q) => q.kind === "graph") as GraphSection | undefined;
+  await expect.poll(async () => (await stored())?.id, { timeout: 20_000 }).toBe("graph-1");
+  const res = await page.request.post(`/api/exhbts/${id}/graph`, { data: { sectionId: "graph-1", ...graph } });
+  expect(res.ok(), await res.text()).toBe(true);
+  const { section } = (await res.json()) as { section: GraphSection };
+  // The editor takes the section the server gives back.
+  await page.evaluate((g) => window.__exhbtEditor!.patchDoc((d) => ({ ...d, sections: d.sections.map((q) => (q.id === "graph-1" ? g : q)) })), section);
+  return section;
+}
 /** Nothing in the sheet runs out of it sideways. */
 const inside = (page: Page) => sheet(page).evaluate((d) => [...d.querySelectorAll("[data-graph-told], .xe-graph-list li, [data-left-out]")].every((e) => e.getBoundingClientRect().right <= d.getBoundingClientRect().right + 1 && e.scrollWidth <= e.clientWidth + 1));
 
@@ -68,13 +97,9 @@ for (const size of SIZES) {
       expect(await inside(page)).toBe(true);
       // The open sheet doesn't make the page under it wider than the window.
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      await told.first().scrollIntoViewIfNeeded();
-      await shot(page, `told-first-${size.name}`);
       // The other picture stands under the same title, with its number tied in, and says the same of it.
       await which.check();
       await expect(told).toHaveText([FILE]);
-      await told.first().scrollIntoViewIfNeeded();
-      await shot(page, `told-other-${size.name}`);
       await which.check();
       await expect(told).toHaveText([FILE, LUCK]);
 
@@ -84,12 +109,62 @@ for (const size of SIZES) {
       await title.fill("Glass up to a fifth still passes");
       await title.blur();
       await expect(told).toHaveText([LUCK]);
-      await told.first().scrollIntoViewIfNeeded();
-      await shot(page, `told-retitled-${size.name}`);
       // The number back in their own words brings it back.
       await title.fill("A fifth of glass still gives 40 N/mm\u00b2");
       await title.blur();
       await expect(told).toHaveText([FILE, LUCK]);
+    });
+
+    test("a pair as the engine makes it, kept by the server: the line about the title's number is on both pictures and goes with the number", async ({ page }) => {
+      test.slow();
+      const section = await keptByServer(page, "toldreal", "Which offer keeps members?", await gymPair());
+      // The server keeps the lines for the student, one for each picture.
+      expect(section.ask?.told).toEqual([GYM]);
+      expect(section.ask?.toldOther).toEqual([GYM]);
+      await page.getByRole("button", { name: "Check this graph: Graph 1", exact: true }).click();
+      const s = sheet(page), told = s.locator("[data-graph-told]").filter({ hasText: "so the title says that" });
+      const which = s.getByRole("group", { name: "What it shows" }).getByRole("radio", { checked: false });
+      await expect(s.locator(".graph .gx-plot").first()).toBeVisible({ timeout: 30_000 });
+      // The fuller picture opens, under the title with the file's number, and says what was changed.
+      await expect(s.locator(".graph .gx-title").first()).toHaveText("Members on the free induction stayed 35.6 weeks on average");
+      await expect(told).toHaveText([GYM]);
+      expect(await inside(page)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      await told.first().scrollIntoViewIfNeeded();
+      await shot(page, `told-first-${size.name}`);
+      // The other picture is picked by its name, and the one pressed is the one picked: each name keeps its place.
+      const names = s.getByRole("group", { name: "What it shows" }).locator("label");
+      await expect(names).toHaveText(["Who was left", "A dot for each"]);
+      await expect(s.getByRole("radio", { name: "Who was left" })).toBeChecked();
+      await which.check();
+      await expect(names).toHaveText(["Who was left", "A dot for each"]);
+      await expect(s.getByRole("radio", { name: "A dot for each" })).toBeChecked();
+      await expect(told).toHaveText([GYM]);
+      await told.first().scrollIntoViewIfNeeded();
+      await shot(page, `told-other-${size.name}`);
+      await which.check();
+      await expect(s.getByRole("radio", { name: "Who was left" })).toBeChecked();
+      await expect(told).toHaveText([GYM]);
+
+      await open(page, "Words");
+      const title = s.getByRole("textbox", { name: "Title" });
+      await title.fill("Members on the free induction stayed longer");
+      await title.blur();
+      await expect(told).toHaveCount(0);
+      await s.locator(".graph").first().scrollIntoViewIfNeeded();
+      await shot(page, `told-retitled-${size.name}`);
+      await title.fill("On the free induction members stayed 35.6 weeks");
+      await title.blur();
+      await expect(told).toHaveText([GYM]);
+
+      // The numbers behind the graph open under it. A table wider than the sheet scrolls in its own box and pushes nothing else sideways.
+      const see = s.getByRole("button", { name: "See the numbers" }).first(), numbers = s.locator(`[id="${await see.getAttribute("aria-controls")}"]`);
+      await see.click();
+      await expect(numbers.locator("table").first()).toBeVisible();
+      expect(await numbers.evaluate((e) => getComputedStyle(e).overflowX === "auto" && e.getBoundingClientRect().right <= e.closest("dialog")!.getBoundingClientRect().right + 1)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      await numbers.scrollIntoViewIfNeeded();
+      await shot(page, `numbers-${size.name}`);
     });
 
     test("a quote from the write-up reads as whole words in the list of where the numbers came from", async ({ page }) => {
@@ -131,20 +206,8 @@ for (const size of SIZES) {
       test.slow();
       const graph = await longGraph();
       expect(isForm((graph.recipe as Recipe).form)).toBe(false);
-      const id = await openNew(page, freshName("longpublish"));
-      // They are among those who get the new graphs, as anyone who makes one is.
-      expect((await page.request.get("/dev/admin?role=admin")).status()).toBe(200);
-      expect((await page.request.post("/api/admin/try", { form: { part: "graphs", on: "1" }, maxRedirects: 0 })).status()).toBe(303);
-      const short = checked(kept("08").plain), place = { ...sayRight(newGraphSection("graph-1", short.c, short.data, { ask: { questions: [], marked: [] } })), id: "graph-1" };
-      await page.evaluate((d) => window.__exhbtEditor!.patchDoc(() => d), { ...emptyDoc(), title: "Which offer keeps members?", sections: [place] } as ExhbtDoc);
-      const stored = async () => ((await readStored(page, id)).working as ExhbtDoc | null)?.sections.find((q) => q.kind === "graph") as GraphSection | undefined;
-      await expect.poll(async () => (await stored())?.id, { timeout: 20_000 }).toBe("graph-1");
-      // The graph is kept as the start keeps one, and the editor takes the section the server gives back.
-      const res = await page.request.post(`/api/exhbts/${id}/graph`, { data: { sectionId: "graph-1", ...graph } });
-      expect(res.ok(), await res.text()).toBe(true);
-      const { section } = (await res.json()) as { section: GraphSection };
+      const section = await keptByServer(page, "longpublish", "Which offer keeps members?", graph);
       expect(rowsFileOf(section.recipe!), "its rows are in a file of their own").toBeTruthy();
-      await page.evaluate((g) => window.__exhbtEditor!.patchDoc((d) => ({ ...d, sections: d.sections.map((q) => (q.id === "graph-1" ? g : q)) })), section);
       await page.getByRole("button", { name: "Check this graph: Graph 1", exact: true }).click();
       const s = sheet(page);
       await expect(s.locator(".graph .gx-plot").first()).toBeVisible({ timeout: 30_000 });
