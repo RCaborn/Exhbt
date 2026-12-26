@@ -35,14 +35,21 @@ export function Coins({ sales }: { sales: Sale[] }) {
   );
 }
 
-export function States({ pence, payday, payments, state }: Pick<Mine, "pence" | "payday" | "payments" | "state">) {
+const gotBack = (n: number) => `${n === 1 ? "a student" : `${n} students`} who got their money back`;
+/** Why a payment is less than its students come to, or nothing. */
+const less = ({ students: n, pence }: { students: number; pence: number }) => (n ? `, less ${pounds(pence)} for ${n === 1 ? "one" : n} who got their money back` : "");
+
+export function States({ pence, off, payment, payments, state }: Pick<Mine, "pence" | "off" | "payment" | "payments" | "state">) {
   const one = payments.length === 1 ? ` on ${day(payments[0]!.at)}` : payments.length ? " so far" : "";
-  const when = pence.due ? `, paid on ${day(payday)}` : state === "open" ? `. We pay from ${LEAST}` : "";
+  const { due, late } = payment, on = day(payment.day);
+  // What is ready today and what goes out on the 1st differ when more is ready by then, or since.
+  const when = !due ? (state === "open" ? `. We pay from ${LEAST}` : "") : due === pence.ready ? `, ${late ? "due since" : "paid on"} ${on}` : `. ${pounds(due)} ${late ? "has been due since" : "is paid on"} ${on}`;
   return (
     <ul className="aff-states">
       {pence.paid > 0 && <li data-is="paid"><b>{pounds(pence.paid)}</b> paid{one}</li>}
       {pence.ready > 0 && <li data-is="ready"><b>{pounds(pence.ready)}</b> ready{when}</li>}
-      {pence.ready < 0 && <li data-is="waiting"><b>{pounds(-pence.ready)}</b> comes off your next payment, for a student who got their money back</li>}
+      {pence.ready < 0 && <li data-is="waiting"><b>{pounds(-pence.ready)}</b> comes off your next payment, for {gotBack(off)}</li>}
+      {pence.ready >= 0 && off > 0 && <li data-is="waiting"><b>{pounds(pence.off)}</b> already taken off, for {gotBack(off)}</li>}
       {pence.waiting > 0 && <li data-is="waiting"><b>{pounds(pence.waiting)}</b> waiting for day {DAYS_HELD}</li>}
     </ul>
   );
@@ -130,19 +137,18 @@ export function Path({ counts }: { counts: Mine["counts"] }) {
 }
 
 export function Payments({ mine }: { mine: Mine }) {
-  const { due, ready } = mine.pence;
-  const n = countOf(mine.sales, "ready");
+  const { due, owed, late, off, students: n } = mine.payment, on = day(mine.payment.day);
   return (
     <section aria-labelledby="aff-payments" className="aff-one">
       <h2 id="aff-payments" className="aff-dash-h2">Payments</h2>
       <ul className="aff-lines">
         {due > 0 ? (
-          <li><b>{day(mine.payday)}</b><span>{students(n)}, to come. We&rsquo;ll email you to ask which account to pay it into.</span><b>{pounds(due)}</b></li>
-        ) : ready > 0 ? (
-          <li><b>{day(mine.payday)}</b><span>{mine.state === "paused" ? "Held while your link is paused" : `Under ${LEAST}, so it waits`}</span><span>{pounds(ready)}</span></li>
+          <li><b>{on}</b><span>{students(n)}{less(off)}, {late ? "due now" : "to come"}. We&rsquo;ll email you to ask which account to pay it into.</span><b>{pounds(due)}</b></li>
+        ) : owed > 0 ? (
+          <li><b>{on}</b><span>{mine.state === "paused" ? "Held while your link is paused" : `Under ${LEAST}, so it waits`}</span><span>{pounds(owed)}</span></li>
         ) : null}
         {mine.payments.map((p) => (
-          <li key={p.ref}><b>{day(p.at)}</b><span>{students(p.students)}, by bank transfer. The reference was {p.ref}.</span><b>{pounds(p.pence)}</b></li>
+          <li key={p.ref}><b>{day(p.at)}</b><span>{students(p.students)}{less(p.off)}, by bank transfer. The reference was {p.ref}.</span><b>{pounds(p.pence)}</b></li>
         ))}
       </ul>
     </section>

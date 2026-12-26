@@ -21,7 +21,7 @@ export default async function JoinPage() {
   const mine = await ifReady(getStore().getAffiliate(user.id));
   if (mine?.is) redirect("/affiliates/dashboard");
   return (
-    <Page title="Get your link" lead={`You get ${AFFILIATE_REWARD} for each new student who pays for a year through it.`} back={{ href: "/affiliates", label: "Affiliates" }}>
+    <Page title="Get your link" lead={`We pay ${AFFILIATE_REWARD} into your UK bank account for each new student who pays for a year through it.`} back={{ href: "/affiliates", label: "Affiliates" }}>
       {mine ? <JoinForm /> : <Notice status="info" title={NOT_READY} live="off" />}
     </Page>
   );

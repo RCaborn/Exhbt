@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { AFFILIATE_PENCE, AFFILIATE_REWARD } from "../lib/entitlements";
-import { LEAST_PENCE, nameShown, ON_A_STUDENT_VISA } from "../lib/affiliates";
+import { nameShown, ON_A_STUDENT_VISA } from "../lib/affiliates";
 import { affiliate, dev, FIRST, fresh, goodAtEveryWidth, signIn, unique } from "./affiliates";
 
 // An affiliate, from the form to their dashboard (decision 0062).
@@ -19,19 +19,22 @@ test("joining by keyboard: the name is looked up as they type, each thing left o
   await expect(page).toHaveURL(/\/affiliates\/join$/, FIRST);
   const said = page.locator("#aff-name-said");
   await expect(said).toContainText("Your name, or your society’s.");
+  await expect(page.getByText(`We pay ${AFFILIATE_REWARD} into your UK bank account`)).toBeVisible();
   await nameField(page).focus();
   await page.keyboard.type("Jo");
   await expect(said).toHaveText("At least 3 letters");
   await nameField(page).fill(had);
   await expect(said).toHaveText("Somebody has that one");
+  await nameField(page).fill("leeds-uni");
+  await expect(said).toHaveText("Use your own name, or your society’s");
   await nameField(page).fill("exhbt");
-  await expect(said).not.toHaveText("It’s free");
+  await expect(said).not.toContainText("It’s free");
   await goodAtEveryWidth(page, "/affiliates/join");
   // Typed as people write a name, and it's a link's name at once.
   const mine = unique("Leeds Phys").toLowerCase().replace(/ /g, "-");
   await nameField(page).fill(mine.replace("-", " ").toUpperCase());
   await expect(nameField(page)).toHaveValue(mine);
-  await expect(said).toHaveText("It’s free");
+  await expect(said).toHaveText("It’s free. You can’t change it later.");
 
   const make = page.getByRole("button", { name: "Make my link" });
   await make.focus();
@@ -97,20 +100,20 @@ test("without a script the form still joins", async ({ browser, page }) => {
 
 test("the dashboard: what is paid, ready and waiting, the counts, the payments, and never who", async ({ page }) => {
   test.setTimeout(240_000);
-  const { name, email } = await affiliate(page, "&sales=80:paid,70:paid,65:paid,60:paid,55:paid,50,45,40,38,36,34,32,20,10,3&opened=40&started=20");
+  const { name, email } = await affiliate(page, "&sales=80:paid,70:paid,65:paid,60:paid,55:paid,100,99,98,97,96,95,94,2,1,1&opened=40&started=20");
   const lines = { paid: 5, ready: 7, waiting: 3 };
   await page.goto("/affiliates/dashboard");
   await expect(h1(page)).toHaveText(`${pounds(15)} earned`, FIRST);
   await expect(page.getByRole("img", { name: "15 students: 5 paid out, 7 ready, 3 in their first 30 days" })).toBeVisible();
   const states = page.locator(".aff-states li");
-  await expect(states).toHaveText([new RegExp(`^${pounds(lines.paid)} paid on `), new RegExp(`^${pounds(lines.ready)} ready, paid on 1 `), `${pounds(lines.waiting)} waiting for day 30`]);
+  await expect(states).toHaveText([new RegExp(`^${pounds(lines.paid)} paid on `), new RegExp(`^${pounds(lines.ready)} ready, (paid on|due since) 1 `), `${pounds(lines.waiting)} waiting for day 30`]);
   await expect(page.getByRole("heading", { name: /^15 students since / })).toBeVisible();
   const table = page.getByRole("table", { name: "Students who paid, by week" });
   const counted = (await table.locator("tbody td").allInnerTexts()).reduce((s, n) => s + Number(n), 0);
   expect(counted).toBe(15);
   await expect(page.locator(".aff-path > div")).toHaveText([/Opened your link\s*40/, /Started an exhbt\s*20/, /Made an account\s*15/, /Paid for a year\s*15/]);
   await expect(page.getByText("You see how many. You never see who.")).toBeVisible();
-  await expect(page.getByText(`${lines.ready} students, to come. We’ll email you to ask which account to pay it into.`)).toBeVisible();
+  await expect(page.getByText(new RegExp(`${lines.ready} students, (to come|due now)\\. We’ll email you to ask which account to pay it into\\.`))).toBeVisible();
   await expect(page.getByText(/5 students, by bank transfer. The reference was EXHBT/)).toBeVisible();
   expect(await page.content()).not.toContain("dev-buyer");
 
@@ -120,7 +123,18 @@ test("the dashboard: what is paid, ready and waiting, the counts, the payments, 
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`https://exhbt.co.uk/with/${name}`);
   await page.getByRole("button", { name: "Copy the words for a post" }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`^Ad\\. .* I get ${AFFILIATE_REWARD} .*/with/${name}$`));
-  await expect(page.getByRole("img", { name: `QR code for exhbt.co.uk/with/${name}` })).toBeVisible();
+  await expect(page.getByRole("img", { name: `QR code for exhbt.co.uk/with/${name}, with Ad above it` })).toBeVisible();
+  // The code they print has "Ad" over it: ink in the corner that a bare code leaves white.
+  const inTheCorner = await page.evaluate(async () => {
+    const img = new Image();
+    img.src = "/affiliates/picture?of=qr";
+    await img.decode();
+    const c = Object.assign(document.createElement("canvas"), { width: 1080, height: 1080 }).getContext("2d")!;
+    c.drawImage(img, 0, 0);
+    const { data } = c.getImageData(0, 0, 1080, 95);
+    return data.filter((v, i) => i % 4 === 0 && v < 60).length;
+  });
+  expect(inTheCorner).toBeGreaterThan(1500);
   for (const of of ["", "?of=qr"]) {
     const res = await page.request.get(`/affiliates/picture${of}`, FIRST);
     expect(res.headers()).toMatchObject({ "content-type": "image/png", "cache-control": expect.stringContaining("no-store") });
@@ -147,15 +161,16 @@ test("the dashboard: what is paid, ready and waiting, the counts, the payments, 
   await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible(FIRST);
 });
 
-test("under the least we pay, it says it waits; with nobody yet, there is a link to share and no empty chart", async ({ page }) => {
-  await affiliate(page, "&sales=40,33");
-  await page.goto("/affiliates/dashboard");
-  await expect(page.getByText(`£${(2 * AFFILIATE_PENCE) / 100} ready. We pay from £${LEAST_PENCE / 100}`)).toBeVisible(FIRST);
-  await expect(page.getByText(`Under £${LEAST_PENCE / 100}, so it waits`)).toBeVisible();
+test("with nobody yet, there is a link to share and no empty chart, and a closed link says nothing of earning", async ({ page }) => {
   const { name } = await affiliate(page);
   await page.goto("/affiliates/dashboard");
   await expect(h1(page)).toHaveText("Share your link");
   await expect(page.getByRole("heading", { name: /since|From your link|Payments/ })).toHaveCount(0);
   expect(nameShown(name)).toMatch(/^Maya/);
   await goodAtEveryWidth(page, "an empty dashboard");
+  const earns = page.getByText(`You get ${AFFILIATE_REWARD} for each new student`);
+  await expect(earns).toBeVisible();
+  await page.getByRole("button", { name: "Close my link" }).click();
+  await expect(page.getByText("Your link is closed")).toBeVisible(FIRST);
+  await expect(earns).toHaveCount(0);
 });

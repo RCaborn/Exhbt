@@ -782,6 +782,8 @@ export interface Store {
   voidReferral(id: string, why: "refunded" | "disputed"): Promise<void>;
   /** Every one of these rows, or none of them and false: somebody else has pressed Paid. */
   payAffiliates(by: string, rows: PaidRow[]): Promise<boolean>;
+  /** Undoes one payment, by its reference. False when there is none, or when one of its sales has come out of a later payment. */
+  unpayAffiliate(ref: string): Promise<boolean>;
 
   /* admin (decision 0021). Every method re-checks that `actorId` is an exhbt_admin and throws "forbidden" if not. */
   /** Whether this account's profiles.role is exhbt_admin. */
@@ -2206,6 +2208,12 @@ function supabaseStore(): Store {
       if (error.message === "already paid" || error.code === "40P01") return false;
       throw fault(error);
     },
+    async unpayAffiliate(ref) {
+      const { error } = await db.rpc("unpay_affiliate", { p_ref: ref });
+      if (!error) return true;
+      if (error.message === "cannot undo" || error.code === "40P01") return false;
+      throw fault(error);
+    },
 
     /* admin */
     isAdmin: (userId) => sbIsAdmin(db, userId),
@@ -3496,6 +3504,14 @@ function memoryStore(): Store {
       if (!rows.some((r) => !r.off) || new Set(rows.map((r) => r.id)).size !== rows.length || !rows.every(can)) return false;
       const at = new Date().toISOString();
       for (const { id, ref, off } of rows) Object.assign(m.referrals.get(id)!, off ? { takenOff: ref } : { status: "credited", creditedAt: at, creditRef: ref, paidBy: by });
+      return true;
+    },
+    async unpayAffiliate(ref) {
+      // As unpay_affiliate does in the database.
+      const all = [...m.referrals.values()], made = all.filter((r) => r.creditRef === ref);
+      if (!made.length || made.some((r) => r.takenOff)) return false;
+      for (const r of made) Object.assign(r, { status: "earned", creditedAt: null, creditRef: null, paidBy: null });
+      for (const r of all) if (r.takenOff === ref) r.takenOff = null;
       return true;
     },
 

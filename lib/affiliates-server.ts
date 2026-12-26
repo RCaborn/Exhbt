@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { affiliatesSwitch } from "./affiliates-switch-server";
-import { DAYS_HELD, DAYS_TO_PAY, joinProblem, nameFrom, nameProblem, nextPayday, notASale, paymentsIn, standing, stateOf, TAKEN, voidReason, type Charge } from "./affiliates";
+import { DAYS_HELD, DAYS_TO_PAY, joinProblem, nameFrom, nameProblem, nameShown, nextPayment, notASale, paymentsIn, standing, stateOf, TAKEN, voidReason, type Charge } from "./affiliates";
 import { runInBackground } from "./background";
 import { AFFILIATE_PENCE } from "./entitlements";
 import { APEX } from "./hosts";
@@ -219,7 +219,8 @@ export async function myAffiliate(userId: string, now = new Date()) {
   const a = await store.getAffiliate(userId);
   if (!a) return null;
   const [rows, opened, started] = await Promise.all([store.listReferrals(userId), ...(["affiliate_opened", "affiliate_started"] as const).map((e) => store.countRecentEventsForUser(e, userId, EVER))] as const);
-  const { pence, ready, waiting } = standing(rows, stateOf(a), now);
+  const { pence, off, ready, waiting } = standing(rows, stateOf(a), now);
+  const next = nextPayment(rows, a, now);
   const sales = rows.filter((r) => r.earnedAt && !r.voidedAt);
   return {
     name: a.name,
@@ -227,8 +228,12 @@ export async function myAffiliate(userId: string, now = new Date()) {
     joinedAt: a.joinedAt,
     counts: { opened: opened!, started: started!, accounts: rows.length, paid: sales.length },
     pence,
-    payday: nextPayday(now),
-    payments: paymentsIn(rows),
+    /** Students whose money came back after we had paid for them. It comes out of the next payment. */
+    off: off.length,
+    /** The payment they get next. `owed` is what it comes to, and `due` is nothing while that is too little, or held. */
+    payment: { day: next.day, late: next.late, students: next.ready.length, off: { students: next.off.length, pence: next.pence.off }, owed: next.pence.ready, due: next.pence.due },
+    // Not which founder pressed Paid.
+    payments: paymentsIn(rows).map(({ ref, at, students, off, pence }) => ({ ref, at, students, off, pence })),
     /** One for each student who paid, for the dots: the day, and how far their money has come. Never who. */
     sales: sales.map((r) => ({ at: r.earnedAt!, is: ready.includes(r) ? ("ready" as const) : waiting.includes(r) ? ("waiting" as const) : ("paid" as const) })),
   };
@@ -269,22 +274,33 @@ export type ToPay = AffiliatePerson & {
   ready: Referral[];
   off: Referral[];
   pence: number;
+  /** The 1st it is for. It can be paid from that day (`isDue`), and is `late` once the day is over. */
+  day: Date;
+  isDue: boolean;
+  late: boolean;
   /** For the bank transfer. The same rows always have the same one. */
   reference: string;
   /** Why to look first: students who paid with a card another student of theirs used, and their sales in one month, when many. 0 for neither. */
   look: { sameCard: number; inAMonth: number };
+  /** What there is to look at: the sales in this payment, and any on a card that was used twice, which has a letter. `student` is null once they've gone. */
+  sales: { id: string; student: string | null; at: string; plan: Referral["plan"]; card: string | null }[];
 };
+/** A payment that has been marked, for a founder who has to take that back. */
+export type Marked = { ref: string; at: string; to: string; toName: string; pence: number; by: string | null };
+/** How long one stands on the founders' page. */
+const LATELY = 40 * DAY;
 
 /**
- * Asks Stripe about each sale that could be paid now, voids the refunded and the disputed, and says who is to be paid.
- * A sale Stripe can't be asked about isn't paid this time: `unchecked` is how many.
+ * Asks Stripe about each sale that could be in somebody's next payment, voids the refunded and the disputed, and says who is to
+ * be paid, for which 1st. A sale Stripe can't be asked about isn't paid this time, though it still counts as a student who paid:
+ * `unchecked` is how many.
  */
 export async function foundersList(by: string, now = new Date(), ask = firstCharge) {
   await onlyFounders(by);
   const store = getStore();
   const [people, all] = await Promise.all([store.listAffiliates(), store.listReferrals()]);
-  const ago = (r: Referral) => now.getTime() - Date.parse(r.earnedAt!);
-  const toAsk = all.filter((r) => r.referrerId && r.earnedAt && !r.voidedAt && (r.status === "earned" ? ago(r) >= DAYS_HELD * DAY : ago(r) < DISPUTED_FOR));
+  const next1st = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  const toAsk = all.filter((r) => r.referrerId && r.earnedAt && !r.voidedAt && (r.status === "earned" ? next1st - Date.parse(r.earnedAt) >= DAYS_HELD * DAY : now.getTime() - Date.parse(r.earnedAt) < DISPUTED_FOR));
   const cards = new Map<string, string>();
   const unchecked = new Set<string>();
   for (let i = 0; i < toAsk.length; i += AT_ONCE)
@@ -305,16 +321,34 @@ export async function foundersList(by: string, now = new Date(), ask = firstChar
     );
   const list = await Promise.all(
     people.map(async (p) => {
-      const theirs = all.filter((r) => r.referrerId === p.userId && !unchecked.has(r.id));
-      const { ready, off, pence, manyInAMonth } = standing(theirs, stateOf(p), now);
-      const used = theirs.map((r) => cards.get(r.id)).filter((c) => c !== undefined);
-      const sameCard = used.filter((c) => used.indexOf(c) !== used.lastIndexOf(c)).length;
+      const sent = all.filter((r) => r.referrerId === p.userId);
+      const theirs = sent.filter((r) => !unchecked.has(r.id));
+      const { waiting, paid } = standing(theirs, stateOf(p), now).pence;
+      const { ready, off, pence, manyInAMonth, day, isDue, late } = nextPayment(theirs, p, now);
+      const used = theirs.flatMap((r) => cards.get(r.id) ?? []);
+      const twice = [...new Set(used.filter((c) => used.indexOf(c) !== used.lastIndexOf(c)))];
+      const letter = (r: Referral) => (twice.includes(cards.get(r.id) ?? "") ? String.fromCharCode(65 + twice.indexOf(cards.get(r.id)!)) : null);
       /** How many of their students paid, and still count. */
-      const students = theirs.filter((r) => r.earnedAt && !r.voidedAt).length;
-      return { ...p, state: stateOf(p), students, ready, off, waitingPence: pence.waiting, paidPence: pence.paid, pence: pence.due, reference: await referenceFor(ready), look: { sameCard, inAMonth: manyInAMonth } };
+      const students = sent.filter((r) => r.earnedAt && !r.voidedAt).length;
+      return {
+        ...p, state: stateOf(p), students, ready, off, waitingPence: waiting, paidPence: paid, pence: pence.due, day, isDue, late, reference: await referenceFor(ready),
+        look: { sameCard: used.filter((c) => twice.includes(c)).length, inAMonth: manyInAMonth },
+        sales: theirs.filter((r) => ready.includes(r) || letter(r)).map((r) => ({ id: r.id, student: r.referredId, at: r.earnedAt!, plan: r.plan, card: letter(r) })),
+      };
     }),
   );
-  return { payday: nextPayday(now), toPay: list.filter((p) => p.pence > 0).sort((a, b) => b.pence - a.pence), everyone: list, unchecked: unchecked.size };
+  const marked: Marked[] = people
+    .flatMap((p) => paymentsIn(all.filter((r) => r.referrerId === p.userId)).map(({ ref, at, pence, by }) => ({ ref, at, to: p.userId, toName: p.person || nameShown(p.name), pence, by })))
+    .filter((m) => now.getTime() - Date.parse(m.at) < LATELY)
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const names = new Map(await Promise.all([...new Set(marked.map((m) => m.by))].map(async (id) => [id, id && (await store.getOwnPortfolioProfile(id)).name] as const)));
+  return {
+    next: new Date(next1st),
+    toPay: list.filter((p) => p.pence > 0).sort((a, b) => b.pence - a.pence),
+    marked: marked.map((m) => ({ ...m, by: names.get(m.by) ?? null })),
+    everyone: list,
+    unchecked: unchecked.size,
+  };
 }
 
 /** "EXHBT 7KQ2MX": short enough for a bank, and no letter that reads as another. */
@@ -340,6 +374,15 @@ export const markPaid = async (by: string, shown: string): Promise<Done> => {
     const was = (await store.listReferrals()).find((r) => r.status === "credited" && rows.some((x) => x.id === r.id && !x.off));
     const who = was?.paidBy === by ? "You" : ((was?.paidBy && (await store.getOwnPortfolioProfile(was.paidBy)).name) || "Somebody");
     return no(was ? `${who} marked these paid at ${at(was.creditedAt!)}. Nothing has changed.` : "This list has changed since you opened it. Open the page again.");
+  });
+};
+/** Takes back what was marked paid under one reference: a button pressed by mistake, or a transfer that never went. */
+export const unmarkPaid = async (by: string, ref: string): Promise<Done> => {
+  await onlyFounders(by);
+  return orNotReady(async () => {
+    if (!(await getStore().unpayAffiliate(ref))) return no("Somebody has undone it already, or a later payment had money taken off for it. Nothing has changed.");
+    console.info(`[affiliates] ${ref} is no longer marked paid, by ${by}`);
+    return { ok: true };
   });
 };
 const at = (when: string) => {

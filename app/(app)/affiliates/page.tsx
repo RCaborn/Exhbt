@@ -36,7 +36,7 @@ const WAY = [
 const RULES = [
   ["Once for each new student,", "on their first year. Not when it renews."],
   ["Say it’s an ad.", "Put “Ad” first in the post. The rules ask that of you and of us."],
-  ["Not for your own account,", "or for somebody who already has one."],
+  ["Not for your own account,", "or for somebody who has paid before."],
   ["You’re 18 or over,", "with a UK bank account."],
   ["On a Student visa?", "It bars being self-employed, so we can’t pay you for this."],
 ] as const;

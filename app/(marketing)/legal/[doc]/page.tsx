@@ -563,7 +563,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             <p>
               <strong>Affiliate cookie (exhbt_ref).</strong> If you came by somebody&rsquo;s link, one line asks whether to
               remember for 30 days that they sent you. Yes sets this cookie, so that they are paid if you come back another
-              day and buy a plan. It holds the name in their link and the time you said yes, signed so it can&rsquo;t be
+              day, make an account and buy a plan. It holds the name in their link and the time you said yes, signed so it can&rsquo;t be
               altered, and nothing about you. It lasts 30 days, and we remove it when you sign up. No sets nothing, and
               your price is the same either way.
             </p>

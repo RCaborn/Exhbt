@@ -15,9 +15,9 @@ import type { Affiliate, Referral } from "./store";
  *   stateOf         open, paused by a founder, or left
  *   notASale        why a payment earns nobody anything, or null when it is a sale
  *   voidReason      why a sale no longer counts, from its first charge at Stripe, or null
- *   standing        what one person's sales come to: waiting, ready, paid, and what to pay them now
+ *   standing        what one person's sales come to on a day: waiting, ready, paid, and what could be paid then
+ *   nextPayment     the payment that goes to one person next, and the 1st it belongs to
  *   paymentsIn      each payment made to one person, newest first
- *   nextPayday      the day the next payment goes out
  *
  * What asks the database, Stripe or the request is lib/affiliates-server.ts. A page asks affiliatesHere() first
  * (lib/pages-here-server.ts), and wraps what it reads in ifReady, for a database that hasn't had the change yet.
@@ -32,8 +32,8 @@ import type { Affiliate, Referral } from "./store";
  *   myAffiliate     their dashboard: counts and money, never who
  *   owedTo          what they would lose by deleting their account now
  *   foundersList    who is to be paid, once Stripe has been asked about refunds. pause and unpause are a founder's too
- *   shownToPay      what the Paid button carries: exactly the rows on the page
- *   markPaid        the Paid button
+ *   shownToPay      what a Paid button carries: exactly the rows on the page
+ *   markPaid        the Paid button, and unmarkPaid its Undo
  */
 
 const DAY = 86_400_000;
@@ -54,12 +54,17 @@ export const NAME_MAX = 20;
 /** Ours, on top of the names an exhbt's address keeps back (lib/hosts.ts). */
 const OURS = ["alex", "rory", "founder", "founders", "affiliate", "affiliates"];
 export const TAKEN = "Somebody has that one";
+/** Home prints the name over our own page: "Leeds Uni sent you" would be the university's word, unless the rest says it's a society. */
+const A_UNIVERSITY = /(^|-)(uni|college)(-|$)|university|[a-z]{4}uni$/;
+const A_SOCIETY = /(^|-)(soc|society|club)(-|$)/;
+/** The worst, and no whole list: a founder can pause a link. A word that is part of somebody's name or a place counts only by itself. */
+const RUDE = /fuck|nigg(er|a)|faggot|bitch|hitler|(^|-)(shit|cunt|wank|wanker|twat|slut|whore|rape|rapist|nazi|porn|paedo)(-|$)/;
 
 export function nameProblem(name: string): string | null {
   if (name.length < 3) return "At least 3 letters";
   if (name.length > NAME_MAX) return `At most ${NAME_MAX} letters`;
   const no = OURS.includes(name) ? TAKEN : usernameClaimProblem(name);
-  if (!no) return null;
+  if (!no) return RUDE.test(name) || (A_UNIVERSITY.test(name) && !A_SOCIETY.test(name)) ? "Use your own name, or your society’s" : null;
   return /^[a-z0-9]([a-z0-9]|-(?!-))*[a-z0-9]$/.test(name) ? TAKEN : "Letters, numbers and single hyphens only";
 }
 
@@ -149,20 +154,32 @@ export function standing(rows: Referral[], state: State, now = new Date()) {
     ready,
     waiting,
     off,
-    /** In pence. `earned` is all of it, and `due` is what to pay now. */
-    pence: { waiting: total(waiting), ready: owed, paid, earned: total(waiting) + owed + paid, due: pays ? owed : 0 },
+    /** In pence. `ready` has had `off` taken out of it, `earned` is all of it, and `due` is what can be paid. */
+    pence: { waiting: total(waiting), ready: owed, off: total(off), paid, earned: total(waiting) + owed + paid, due: pays ? owed : 0 },
     /** Their busiest month among what is ready, when it is more than a founder should pay without looking. */
     manyInAMonth: most > MANY_IN_A_MONTH ? most : 0,
   };
 }
 
-export function paymentsIn(rows: Referral[]): { ref: string; at: string; students: number; pence: number }[] {
-  return [...groups(rows.filter((r) => r.status === "credited"), (r) => r.creditRef ?? "")]
-    .map(([ref, made]) => ({ ref, at: made[0]!.creditedAt!, students: made.length, pence: total(made) - total(rows.filter((r) => r.takenOff === ref)) }))
-    .sort((a, b) => b.at.localeCompare(a.at));
+/**
+ * A payment is made of what was ready on the 1st it belongs to: the last 1st until that has been paid, and then the next. So a
+ * list opened again days later is the same list, and money that is late still says which day it was for. `late`: that day is over.
+ */
+export function nextPayment(rows: Referral[], a: Pick<Affiliate, "closedAt" | "paused">, now = new Date()) {
+  const the1st = (on: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + on, 1));
+  const [last, next] = [the1st(0), the1st(1)];
+  const state = stateOf(a);
+  // The little that somebody has when they leave goes out on the 1st after that.
+  const was = standing(rows, state === "left" && Date.parse(a.closedAt!) > last.getTime() ? "open" : state, last);
+  const isDue = was.pence.due > 0;
+  return { ...(isDue ? was : standing(rows, state, next)), day: isDue ? last : next, isDue, late: isDue && now.getTime() - last.getTime() >= DAY };
 }
 
-/** The 1st: today when it is one, else the next. */
-export function nextPayday(now = new Date()): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + (now.getUTCDate() === 1 ? 0 : 1), 1));
+export function paymentsIn(rows: Referral[]) {
+  return [...groups(rows.filter((r) => r.status === "credited"), (r) => r.creditRef ?? "")]
+    .map(([ref, made]) => {
+      const off = rows.filter((r) => r.takenOff === ref);
+      return { ref, at: made[0]!.creditedAt!, by: made[0]!.paidBy, students: made.length, off: { students: off.length, pence: total(off) }, pence: total(made) - total(off) };
+    })
+    .sort((a, b) => b.at.localeCompare(a.at));
 }

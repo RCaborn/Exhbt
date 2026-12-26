@@ -4,7 +4,7 @@ import { affiliateCard, qrCard } from "@/lib/og/affiliate-card";
 import { affiliatesHere } from "@/lib/pages-here-server";
 import { getStore } from "@/lib/store";
 
-/** The picture an affiliate posts, and their QR code for a poster (?of=qr). Their own only: it is drawn from who is signed in. */
+/** The picture an affiliate posts, and their QR code for a poster (?of=qr), each with "Ad" on it. Their own only: it is drawn from who is signed in. */
 export async function GET(req: Request) {
   const user = (await affiliatesHere()) ? await getCurrentUser() : null;
   const mine = user && (await ifReady(getStore().getAffiliate(user.id)));

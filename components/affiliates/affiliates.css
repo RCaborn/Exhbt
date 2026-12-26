@@ -509,7 +509,7 @@
   .aff-share figure {
     max-width: 20rem;
   }
-  .aff-share :is(img, svg) {
+  .aff-share img {
     display: block;
     width: 100%;
     height: auto;
@@ -615,8 +615,23 @@
   .aff-who p {
     margin-top: 6px;
   }
-  .aff-small + .aff-paid {
-    margin-top: 16px;
+  .aff-do {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .aff-see summary {
+    width: fit-content;
+    padding-block: 8px;
+    font-weight: 600;
+    color: var(--color-jade);
+    cursor: pointer;
+  }
+  .aff-said-above:empty {
+    display: none;
+  }
+  .aff-said-above:focus {
+    outline: none;
   }
   @media (width >= 48rem) {
     .aff-to-pay > li {
@@ -627,7 +642,7 @@
     .aff-to-pay dl {
       grid-template-columns: 4.5rem 1fr 4.5rem;
     }
-    .aff-to-pay .aff-paid {
+    .aff-see {
       grid-column: 1 / -1;
     }
   }

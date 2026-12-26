@@ -62,4 +62,21 @@ end $$;
 revoke all on function public.pay_affiliates(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.pay_affiliates(uuid, jsonb) to service_role;
 
+-- Undo: a payment marked by mistake, taken back by its reference. Not once a sale of it has come out of a later payment.
+create function public.unpay_affiliate(p_ref text) returns void
+language plpgsql set search_path = public as $$
+begin
+  if exists (select 1 from referrals where credit_ref = p_ref and taken_off is not null) then
+    raise exception 'cannot undo';
+  end if;
+  update referrals set status = 'earned', credited_at = null, credit_ref = null, paid_by = null
+    where credit_ref = p_ref and status = 'credited';
+  if not found then
+    raise exception 'cannot undo';
+  end if;
+  update referrals set taken_off = null where taken_off = p_ref;
+end $$;
+revoke all on function public.unpay_affiliate(text) from public, anon, authenticated;
+grant execute on function public.unpay_affiliate(text) to service_role;
+
 commit;

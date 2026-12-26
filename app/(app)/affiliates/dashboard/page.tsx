@@ -14,7 +14,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { CONTACT_EMAIL, contactMailto } from "@/lib/business";
 import { AFFILIATE_REWARD } from "@/lib/entitlements";
 import { affiliatesHere } from "@/lib/pages-here-server";
-import { QR_BOX, qrPath } from "@/lib/qr";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await affiliatesHere()) ? "Your link" : "Page not found", robots: { index: false } };
@@ -43,12 +42,12 @@ export default async function AffiliateDashboard() {
         <>
           <h1>£{mine.pence.earned / 100} earned</h1>
           <Coins sales={mine.sales} />
-          <States pence={mine.pence} payday={mine.payday} payments={mine.payments} state={mine.state} />
+          <States {...mine} />
         </>
       ) : (
         <>
           <h1>{mine.state === "open" ? "Share your link" : "Your link"}</h1>
-          <p className="aff-lead">You get {AFFILIATE_REWARD} for each new student who pays for a year through it.</p>
+          {mine.state === "open" && <p className="aff-lead">You get {AFFILIATE_REWARD} for each new student who pays for a year through it.</p>}
         </>
       )}
 
@@ -88,7 +87,7 @@ export default async function AffiliateDashboard() {
         </div>
       )}
 
-      {(mine.payments.length > 0 || mine.pence.ready !== 0) && <Payments mine={mine} />}
+      {(mine.payments.length > 0 || mine.pence.ready !== 0 || mine.payment.due > 0) && <Payments mine={mine} />}
 
       {mine.state === "open" && (
         <section id="words" aria-labelledby="aff-words" className="aff-one">
@@ -103,9 +102,8 @@ export default async function AffiliateDashboard() {
               </figcaption>
             </figure>
             <figure id="qr">
-              <svg viewBox={`0 0 ${QR_BOX} ${QR_BOX}`} role="img" aria-label={`QR code for ${link.replace("https://", "")}`} shapeRendering="crispEdges">
-                <path d={qrPath(link)} fill="currentColor" />
-              </svg>
+              {/* eslint-disable-next-line @next/next/no-img-element -- as above. */}
+              <img src="/affiliates/picture?of=qr" width={1080} height={1080} loading="lazy" alt={`QR code for ${link.replace("https://", "")}, with Ad above it`} />
               <figcaption>
                 <a href="/affiliates/picture?of=qr" download={`exhbt-${mine.name}-qr.png`} className="link">Save the QR code</a>
               </figcaption>

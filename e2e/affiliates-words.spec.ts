@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { stacksOf } from "../components/affiliates/Dashboard";
 import { affiliateLink, NAME_MAX } from "../lib/affiliates";
 import { postsFor } from "../lib/affiliate-posts";
-import { AFFILIATE_REWARD } from "../lib/entitlements";
+import { AFFILIATE_REWARD, priceEach } from "../lib/entitlements";
 import { QR_BOX, QR_MOST, qrPath, qrSquares } from "../lib/qr";
 
 // What an affiliate is given to share, and the sums their dashboard draws (decision 0062). It opens no page.
@@ -72,6 +72,9 @@ test("every post to copy starts with Ad, says what the sender gets, and ends wit
     expect(words, where).toMatch(/^Ad\. /);
     expect(words, where).toMatch(new RegExp(`(I get|Our society gets) ${AFFILIATE_REWARD} `));
     expect(words.endsWith(affiliateLink("maya")), where).toBe(true);
+    // Free is said only beside what putting a page online costs, as it is on Home.
+    expect(words, where).toMatch(/free/i);
+    expect(words, where).toContain(`${priceEach("premium")} puts it online`);
   }
 });
 

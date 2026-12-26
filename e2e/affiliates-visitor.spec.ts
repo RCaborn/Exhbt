@@ -100,7 +100,7 @@ test("somebody sent sees who sent them, answers once, and can take a Yes back", 
   }
   await page.goto(`/?with=${name}`);
   await expect(strip(page)).toContainText(`${who} sent you. Your price is the same.`);
-  await expect(strip(page)).toContainText(`Remember for 30 days, with a cookie, that ${who} sent me, so ${who} gets ${AFFILIATE_REWARD} if I pay.`);
+  await expect(strip(page)).toContainText(`Remember for 30 days, with a cookie, that ${who} sent me, so ${who} gets ${AFFILIATE_REWARD} if I make a new account and pay.`);
   await goodAtEveryWidth(page, "Home, sent by somebody");
 
   // No is as large as Yes, and looks the same.
@@ -118,7 +118,7 @@ test("somebody sent sees who sent them, answers once, and can take a Yes back", 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/\\?asked=1&with=${name}$`), FIRST);
   expect(await cookieOf(page)).toBeUndefined();
-  await expect(strip(page)).toContainText(`${who} gets ${AFFILIATE_REWARD} if you pay for a year. Your price is the same.`);
+  await expect(strip(page)).toContainText(`${who} gets ${AFFILIATE_REWARD} if you make a new account and pay for a year. Your price is the same.`);
   await expect(strip(page).getByRole("button")).toHaveCount(0);
 
   // Yes: the cookie, and a way to take it back.

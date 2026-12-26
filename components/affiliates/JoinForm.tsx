@@ -78,7 +78,7 @@ export function JoinForm() {
           />
         </InputGroup>
         <p id="aff-name-said" role="status" className="aff-said" data-free={free || undefined} data-no={refused ? "" : undefined}>
-          {no ?? (free ? "It’s free" : name ? "Checking" : "Your name, or your society’s. Everybody who opens the link sees it.")}
+          {no ?? (free ? "It’s free. You can’t change it later." : name ? "Checking" : "Your name, or your society’s. Everybody who opens the link sees it, and you can’t change it later.")}
         </p>
       </div>
       <div className="aff-ticks">

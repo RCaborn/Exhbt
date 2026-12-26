@@ -56,7 +56,7 @@ export default async function AffiliateTermsPage() {
             <li>Your name is on their account. It gets there when they sign up through your link, or type your name in Billing.</li>
             <li>It&rsquo;s their first plan, {PLAN_NAMES.premium} or {PLAN_NAMES.max}, paid for a year at full price or up to £1 under it.</li>
             <li>They pay within {DAYS_TO_PAY} days of making their account.</li>
-            <li>They aren&rsquo;t you, and they didn&rsquo;t have an account already.</li>
+            <li>They aren&rsquo;t you, and they haven&rsquo;t paid for a plan before.</li>
           </ul>
           <p>
             Renewals and changes of plan don&rsquo;t count. If a student gets their money back, or their bank takes it back, that sale no
