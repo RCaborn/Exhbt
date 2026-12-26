@@ -160,7 +160,7 @@ const storage = {
 };
 
 /** Answers a package with something else for the modules loaded from here on, in this process only. Gives back a way to put the real one back. */
-export function stand(name: string, exports: unknown) {
+function stand(name: string, exports: unknown) {
   const id = require.resolve(name), was = require.cache[id];
   require.cache[id] = { id, filename: id, loaded: true, exports } as unknown as NodeModule;
   return () => {

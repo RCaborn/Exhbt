@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Charge } from "../lib/affiliates";
 import { AFFILIATE_PENCE, PRICE_PENCE } from "../lib/entitlements";
-import { calls, functions, lacking, on, stand, STORES, tables, type Which } from "./graphs-stores";
+import { calls, functions, lacking, on, STORES, tables, type Which } from "./graphs-stores";
 
 /*
  * Affiliates (decision 0062) on both stores: the memory one, and the live one over the stand-in for the database
@@ -12,19 +12,22 @@ import { calls, functions, lacking, on, stand, STORES, tables, type Which } from
 /** The request these run in: its cookies, and the headers it came with. */
 const jar = new Map<string, { value: string; domain?: string; maxAge?: number }>();
 const sent = new Headers();
-stand("next/headers", {
+const asked = {
   headers: async () => sent,
   cookies: async () => ({
     get: (name: string) => jar.get(name),
     set: ({ name, ...c }: { name: string; value: string; domain?: string; maxAge?: number }) => void (c.maxAge === 0 ? was.push({ name, ...c }) && jar.delete(name) : jar.set(name, c)),
   }),
-});
+};
 /** What was taken out, and how. */
 const was: { name: string; domain?: string }[] = [];
 /* eslint-disable @typescript-eslint/no-require-imports */
+const request = require("next/headers") as Record<string, unknown>;
 const site = require("../lib/affiliates-server") as typeof import("../lib/affiliates-server");
 const { memorySnapshot } = require("../lib/store") as typeof import("../lib/store");
 /* eslint-enable @typescript-eslint/no-require-imports */
+
+const real = { ...request };
 
 /** As pay_affiliates does, whose own SQL was run on a real Postgres before it was written here. */
 functions.set("pay_affiliates", ({ p_by, p_rows }) => {
@@ -87,6 +90,7 @@ function world(which: Which) {
 }
 
 test.beforeEach(() => {
+  Object.assign(request, asked);
   process.env.EXHBT_AFFILIATES = "on";
   jar.clear();
   was.length = calls.length = 0;
@@ -94,6 +98,10 @@ test.beforeEach(() => {
   for (const k of [...sent.keys()]) sent.delete(k);
 });
 test.afterAll(() => {
+  // For a spec that runs after this one in the same process.
+  Object.assign(request, { headers: real.headers, cookies: real.cookies });
+  functions.clear();
+  lacking.clear();
   delete process.env.EXHBT_AFFILIATES;
   delete process.env.NEXT_PUBLIC_SUPABASE_URL;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
