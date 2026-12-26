@@ -7,12 +7,14 @@ import {
   cleanQuery,
   type AdminAccountDetail,
   type AdminAccountRow,
+  type AdminAccountsAsk,
   type AdminAccountsPage,
   type AdminPublishNumbers,
   type AdminRowMap,
   type AdminRows,
   type AdminTable,
 } from "./admin-types";
+import { saysSomething } from "./board/people";
 
 /**
  * The Supabase side of the admin reads (decision 0021). PostgREST returns at most 1,000 rows a
@@ -122,20 +124,20 @@ async function read(db: SupabaseClient, table: AdminTable, since: string | null)
       };
     }
     case "exhbts": {
-      type R = { id: string; user_id: string; status: string; created_at: string; published_at: string | null };
+      type R = { id: string; user_id: string; status: string; created_at: string; published_at: string | null; format: string | null };
       const r = await readAll<R>((a, b) => {
-        const q = db.from("exhbts").select("id, user_id, status, created_at, published_at");
+        const q = db.from("exhbts").select("id, user_id, status, created_at, published_at, format:blocks->>format");
         return (since ? q.or(`created_at.gte.${since},published_at.gte.${since}`) : q).order("created_at", { ascending: false }).order("id").range(a, b);
       });
       return {
         truncated: r.truncated,
-        rows: r.rows.map((e) => ({ id: e.id, userId: e.user_id, status: e.status === "published" ? "published" : "draft", createdAt: e.created_at, publishedAt: e.published_at })),
+        rows: r.rows.map((e) => ({ id: e.id, userId: e.user_id, status: e.status === "published" ? "published" : "draft", createdAt: e.created_at, publishedAt: e.published_at, format: e.format })),
       };
     }
     case "events": {
-      type R = { name: string; user_id: string | null; created_at: string; cached: string | null; reason: string | null; tin: string | null; tout: string | null };
+      type R = { name: string; user_id: string | null; created_at: string; cached: string | null; project: string | null; reason: string | null; tin: string | null; tout: string | null };
       const r = await readAll<R>((a, b) =>
-        ranged(db.from("events").select("name, user_id, created_at, cached:props->>cached, reason:props->>reason, tin:props->>inputTokens, tout:props->>outputTokens").not("name", "in", NOT_VISITORS))
+        ranged(db.from("events").select("name, user_id, created_at, cached:props->>cached, project:props->>project, reason:props->>reason, tin:props->>inputTokens, tout:props->>outputTokens").not("name", "in", NOT_VISITORS))
           .order("created_at", { ascending: false })
           .order("id")
           .range(a, b),
@@ -143,18 +145,25 @@ async function read(db: SupabaseClient, table: AdminTable, since: string | null)
       const n = (v: string | null) => (v === null || !Number.isFinite(Number(v)) ? null : Number(v));
       return {
         truncated: r.truncated,
-        rows: r.rows.map((e) => ({ name: e.name, userId: e.user_id, at: e.created_at, cached: e.cached === null ? null : e.cached === "true", reason: e.reason, inputTokens: n(e.tin), outputTokens: n(e.tout) })),
+        rows: r.rows.map((e) => ({ name: e.name, userId: e.user_id, at: e.created_at, cached: e.cached === null ? null : e.cached === "true", project: e.project === null ? null : e.project === "true", reason: e.reason, inputTokens: n(e.tin), outputTokens: n(e.tout) })),
       };
     }
     case "pageViews": {
-      type R = { created_at: string; path: string | null; referrer: string | null; portfolio: string | null };
+      type R = { created_at: string; path: string | null; referrer: string | null; portfolio: string | null; came_from: string | null; via: string | null; missing: string | null };
       const r = await readAll<R>((a, b) =>
-        ranged(db.from("events").select("created_at, path:props->>path, referrer:props->>referrer, portfolio:props->>is_portfolio").eq("name", "page_view"))
+        ranged(db.from("events").select("created_at, path:props->>path, referrer:props->>referrer, portfolio:props->>is_portfolio, came_from:props->>from, via:props->>via, missing:props->>missing").eq("name", "page_view"))
           .order("created_at", { ascending: false })
           .order("id")
           .range(a, b),
       );
-      return { truncated: r.truncated, rows: r.rows.map((v) => ({ at: v.created_at, path: v.path ?? "/", referrer: v.referrer ?? "", isPortfolio: v.portfolio === "true" })) };
+      return { truncated: r.truncated, rows: r.rows.map((v) => ({ at: v.created_at, path: v.path ?? "/", referrer: v.referrer ?? "", isPortfolio: v.portfolio === "true", from: v.came_from, via: v.via ?? "", missing: v.missing === "true" })) };
+    }
+    case "pagePresses": {
+      type R = { created_at: string; came_from: string | null; went_to: string | null };
+      const r = await readAll<R>((a, b) =>
+        ranged(db.from("events").select("created_at, came_from:props->>from, went_to:props->>to").eq("name", "page_next")).order("created_at", { ascending: false }).order("id").range(a, b),
+      );
+      return { truncated: r.truncated, rows: r.rows.map((p) => ({ at: p.created_at, from: p.came_from ?? "", to: p.went_to ?? "" })) };
     }
     case "aiCalls": {
       type R = { user_id: string | null; step: string; model: string; input_tokens: number; output_tokens: number; cost_usd: number | string; created_at: string };
@@ -223,6 +232,12 @@ async function read(db: SupabaseClient, table: AdminTable, since: string | null)
       );
       return { truncated: r.truncated, rows: r.rows.map((m) => ({ id: m.id, outcome: m.outcome, createdAt: m.created_at })) };
     }
+    case "looks": {
+      const r = await readAll<{ portfolio_theme: string | null; said: string | null }>((a, b) =>
+        db.from("profiles").select("portfolio_theme, said:portfolio_layout->refresh->>said").order("created_at", { ascending: false }).order("id").range(a, b),
+      );
+      return { truncated: r.truncated, rows: r.rows.map((p): AdminRowMap["looks"][number] => ({ themeId: p.portfolio_theme, refresh: p.said === "used" || p.said === "later" ? p.said : null })) };
+    }
   }
 }
 
@@ -247,7 +262,7 @@ async function plansFor(db: SupabaseClient, ids: string[], institutional: Set<st
 
 const latest = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b);
 
-export async function sbAdminAccounts(db: SupabaseClient, opts: { q: string; page: number; pageSize: number; id?: string }, live: string[]): Promise<AdminAccountsPage> {
+export async function sbAdminAccounts(db: SupabaseClient, opts: AdminAccountsAsk & { id?: string }, live: string[]): Promise<AdminAccountsPage> {
   const q = cleanQuery(opts.q);
   const page = Math.max(1, opts.page);
   const from = (page - 1) * opts.pageSize;
@@ -258,6 +273,7 @@ export async function sbAdminAccounts(db: SupabaseClient, opts: { q: string; pag
     .order("id")
     .range(from, from + opts.pageSize - 1);
   if (opts.id) query = query.eq("id", opts.id);
+  else if (opts.ids) query = query.in("id", opts.ids as string[]);
   else if (q) query = query.or(`email.ilike.%${q}%,username.ilike.%${q}%`);
   const res = await query;
   if (res.error) throw new Error(res.error.message);
@@ -269,22 +285,29 @@ export async function sbAdminAccounts(db: SupabaseClient, opts: { q: string; pag
   const [plans, rm, ex, ev] = await Promise.all([
     plansFor(db, ids, institutional, live),
     ids.length ? db.from("roadmaps").select("user_id, created_at").in("user_id", ids) : none,
-    ids.length ? db.from("exhbts").select("user_id, updated_at").in("user_id", ids) : none,
-    ids.length ? db.from("events").select("user_id, created_at").in("user_id", ids).not("name", "in", NOT_VISITORS).order("created_at", { ascending: false }).limit(2000) : none,
+    ids.length ? db.from("exhbts").select("user_id, updated_at, status").in("user_id", ids) : none,
+    ids.length ? db.from("events").select("user_id, created_at, name").in("user_id", ids).not("name", "in", NOT_VISITORS).order("created_at", { ascending: false }).limit(2000) : none,
   ]);
   for (const r of [rm, ex, ev]) if (r.error) throw new Error(r.error.message);
   const roadmaps = new Map<string, number>();
   const exhbts = new Map<string, number>();
+  const published = new Map<string, number>();
+  const lastEvent = new Map<string, string>();
   const last = new Map<string, string | null>();
   for (const r of (rm.data ?? []) as { user_id: string; created_at: string }[]) {
     roadmaps.set(r.user_id, (roadmaps.get(r.user_id) ?? 0) + 1);
     last.set(r.user_id, latest(last.get(r.user_id) ?? null, r.created_at));
   }
-  for (const r of (ex.data ?? []) as { user_id: string; updated_at: string }[]) {
+  for (const r of (ex.data ?? []) as { user_id: string; updated_at: string; status: string }[]) {
+    if (r.status === "published") published.set(r.user_id, (published.get(r.user_id) ?? 0) + 1);
     exhbts.set(r.user_id, (exhbts.get(r.user_id) ?? 0) + 1);
     last.set(r.user_id, latest(last.get(r.user_id) ?? null, r.updated_at));
   }
-  for (const r of (ev.data ?? []) as { user_id: string; created_at: string }[]) last.set(r.user_id, latest(last.get(r.user_id) ?? null, r.created_at));
+  // Newest first, so the first that has words is the last thing they did.
+  for (const r of (ev.data ?? []) as { user_id: string; created_at: string; name: string }[]) {
+    last.set(r.user_id, latest(last.get(r.user_id) ?? null, r.created_at));
+    if (!lastEvent.has(r.user_id) && saysSomething(r.name)) lastEvent.set(r.user_id, r.name);
+  }
   const rows: AdminAccountRow[] = people.map((p) => ({
     id: p.id,
     email: p.email,
@@ -294,6 +317,8 @@ export async function sbAdminAccounts(db: SupabaseClient, opts: { q: string; pag
     username: p.username,
     roadmaps: roadmaps.get(p.id) ?? 0,
     exhbts: exhbts.get(p.id) ?? 0,
+    published: published.get(p.id) ?? 0,
+    lastEvent: lastEvent.get(p.id) ?? null,
     lastActive: last.get(p.id) ?? null,
   }));
   return { rows, total: res.count ?? rows.length, page, pageSize: opts.pageSize };

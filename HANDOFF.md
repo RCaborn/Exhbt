@@ -159,7 +159,7 @@ The edit-on-page editor (decision 0026) is the default for everyone. It was swit
 - **Switched on by default.** `DEFAULT_EDITOR` in `lib/editor-kind.ts` is `"page"` (it was `"classic"` until 26 Nov 2026). `/api/health` reports what an ordinary person gets, as `editor`.
 - **An admin's own switch.** An admin can turn the new editor on for themselves. On a phone:
   1. Log in with your own account, and stay on the host the address bar then shows (`www.exhbt.co.uk`, or `app.exhbt.co.uk` once `EXHBT_TOOL_HOST` has moved the tool there). Sign-in and this choice are both kept per host.
-  2. Open `/admin` on that host. If the overview opens, the account is an admin there; if the page is not found, it is not, and the button will not be there.
+  2. Open `/admin` on that host. If the board opens, the account is an admin there; if the page is not found, it is not, and the button will not be there.
   3. Open "Your projects" (on a phone it is under Menu in the site's header, or go to `/exhbts`) and open any project. It opens in the classic editor.
   4. Near the top of the page, under the site's header and the teammates line and above "Edit project", is a line that starts "Admins only". Press "Try the new editor" in it.
   5. That project, and every one opened in that browser afterwards, is in the new editor.
@@ -215,6 +215,7 @@ Visitors' pages are the same at both settings.
 
 ## Known limits and decisions
 
+- **Page views say what came before them** (decision 0061, since 26 Dec 2026). Each keeps the page of ours before it, the name in our link (`?via=poster-leeds`) and whether the page was missing, and each step of the start is a page of its own. A press to our other host is a row called `page_next`. Rows are kept by the hour and hold no number for a visit or a person, and nobody's name can be in one: every path comes from the list in `lib/our-pages.ts`. **Add a page there when you add one to `app/`**, or `e2e/page-counts-rules.spec.ts` fails. A script that sends somebody to the other host calls `countLeaving(href)` first (`components/site/count.ts`). Read the rows with `lib/page-flow.ts`, never by hand: it knows what "?" means and which rows are too old to ask. **A link's name counts only once it is in `LINK_NAMES`** (`lib/page-counts.ts`), so add it there before the link goes out, and never a person's.
 - **Hosting plan:** Cloudflare's free Workers plan allows about 10 ms of CPU per request, and server rendering can exceed that. Budget for **Workers Paid ($5/month)**. CV parsing already happens in the browser to keep server work light.
 - **The size of the upload:** Cloudflare takes about 10 MB zipped, and a deploy past that fails. With the new graphs it is 7.8 MB (24 Dec 2026); the deploy's log gives it as "Total Upload". The readers of PDF and Word files, and the half of the graph engine that reads files, run only in a browser. A server file that imports one of them puts a second copy in the upload (`e2e/graphs-switch.spec.ts` holds the engine's half to that). About 1 MB of it is still the copy Next builds for the server from the browser's own components, which nothing runs there.
 - **Email links expire** (Supabase default: 1 hour). After that, the email tells people to open the roadmap URL and log in with their email, which works.

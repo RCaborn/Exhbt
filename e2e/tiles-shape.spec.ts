@@ -156,6 +156,8 @@ test("what is said: the size, who made room, and what comes back", () => {
   expect(others).toBeGreaterThan(0);
   expect(H.resized(1, "words", 2, "graph")).toBe("Small, the title. Two other tiles changed shape. The graph comes back at Medium.");
   expect(H.resized(4, "graph", 0, null)).toBe("Full, the graph and the steps.");
+  // True of a plain chart as well as of a graph that answers a finger.
+  expect(H.resized(3, "graph", 0, null)).toBe("Large, the whole graph.");
   expect(H.dealt([4, 2, 2, 1])).toBe("One full, two medium, one small");
   expect(H.tile("Shorter queues", 4, 1, 4)).toBe("Shorter queues. Full, first of four");
 });
