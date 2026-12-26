@@ -19,7 +19,7 @@ import { again } from "../../again";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
 import { Doubts } from "./Doubts";
-import { axesOf, canEditRows, cellIn, copiedRow, fromSeveral, letAsk, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, retitled, rowMore, rowOut, rowsOf, standsOn, type GraphSection, type Made, type Stand } from "./edit";
+import { axesOf, canEditRows, cellIn, copiedRow, fromSeveral, letAsk, lookName, namedFirst, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, retitled, rowMore, rowOut, rowsOf, standsOn, type GraphSection, type Made, type Stand } from "./edit";
 import { NewGraph } from "./NewGraph";
 import { RowsGrid } from "./RowsGrid";
 import { TiedField } from "./TiedField";
@@ -273,15 +273,16 @@ function RightOrNot({ section, rows, waiting, list }: { section: GraphSection; r
 
 /** Every reading, or only the numbers they wrote, where the project has both. */
 function Pair({ section, rows, otherRows, onSwap }: { section: GraphSection; rows?: PlotData; otherRows?: PlotData; onSwap: () => void }) {
-  const name = useId(), now = section.recipe!, every = (rows?.rows ?? 0) >= (otherRows?.rows ?? 0) && !now.small;
-  // Where either is a newer form, both go by what they show: "The range each could be", "A dot for each".
-  const own = [now, section.other!].some((r) => !isForm(r.form)), names = own ? [lookName(now), lookName(section.other!)] : ["Every reading", "The numbers you wrote"];
+  const name = useId(), now = section.recipe!, other = section.other!, every = (rows?.rows ?? 0) >= (otherRows?.rows ?? 0) && !now.small;
+  // Where either is a newer form, both go by what they show: "The range each could be", "A dot for each". Each name keeps its place whichever is on show.
+  const own = [now, other].some((r) => !isForm(r.form)), first = own ? namedFirst(now, other) : every;
+  const names = own ? (first ? [lookName(now), lookName(other)] : [lookName(other), lookName(now)]) : ["Every reading", "The numbers you wrote"];
   return (
     <fieldset className="xe-graph-pair">
       <legend className="sr-only">What it shows</legend>
       {[true, false].map((v) => (
         <label key={String(v)}>
-          <input type="radio" name={name} checked={v === (own || every)} onChange={onSwap} />
+          <input type="radio" name={name} checked={v === first} onChange={onSwap} />
           <span>{names[v ? 0 : 1]}</span>
         </label>
       ))}
