@@ -46,7 +46,7 @@ export function FreePrivateLine({ paymentsOpen, className = "max-w-2xl" }: { pay
  */
 export function AddFrame({ children }: { children: React.ReactNode }) {
   return (
-    <VStack className="add-exhbt min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
+    <VStack className="add-exhbt min-h-[calc(100svh-var(--site-head))] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
       <VStack gap={8} className="mx-auto w-full max-w-6xl">
         {children}
       </VStack>

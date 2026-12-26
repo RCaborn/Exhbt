@@ -81,6 +81,23 @@ test.describe("The page frame", () => {
     }
   });
 
+  test("a page that fills the window keeps the footer just under it", async ({ page }) => {
+    await signIn(page, { plan: "max" });
+    for (const [width, height] of [[1440, 900], [820, 1180], [640, 900], [390, 844], [320, 640]]) {
+      await page.setViewportSize({ width, height });
+      for (const url of ["/exhbts/new", "/roadmap/new"]) {
+        await page.goto(url);
+        await expect(page.locator("h1")).toHaveCount(1);
+        const at = await page.evaluate(() => {
+          const head = document.querySelector(".astryx-app-shell-header")!.getBoundingClientRect(), fill = document.querySelector("[class*='--site-head']")!;
+          return { said: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--site-head")) * 16, head: head.height, least: parseFloat(getComputedStyle(fill).minHeight), high: innerHeight };
+        });
+        expect(Math.abs(at.said - at.head), `${url} @${width}: the header is ${at.head}px high and the page reckons with ${at.said}`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(at.least + at.head - at.high), `${url} @${width}: page and header fill the window`).toBeLessThanOrEqual(0.5);
+      }
+    }
+  });
+
   test("the two measures are the two widths and nothing else", async ({ page }) => {
     await signIn(page, { plan: "premium" });
     await page.setViewportSize({ width: 1440, height: 900 });
