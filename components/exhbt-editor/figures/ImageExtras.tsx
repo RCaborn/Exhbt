@@ -17,6 +17,7 @@ import { useDoc, useSection, useStore } from "../store";
 import { useFlatUnderBar } from "../under";
 import { useAnchoredPopover } from "./anchor";
 import { opensPanel, Panel } from "./pop";
+import { DrawPress } from "./redraw/RedrawPress";
 
 /*
  * An image's edit-only parts (decision 0026, "What the page does not draw"):
@@ -32,11 +33,19 @@ import { opensPanel, Panel } from "./pop";
  *    a Word or PowerPoint file has no page to crop or swap: its label is "A picture from your report",
  *    and its strip holds where it came from and the tick (decision 0025). Until the tick is ticked the
  *    label holds it itself ("I may share this", after where it came from), so it is set on the page, where it is seen; the
- *    issue at sections.N.picked.shareOk is on that tick. Nothing here takes room.
+ *    issue at sections.N.picked.shareOk is on that tick. Nothing here takes room. A picture that is a graph from the
+ *    report has "Draw it in our style" on its bottom edge too, for a person who gets the new graphs (decision 0058,
+ *    redraw/RedrawPress.tsx).
  */
 export function ImageExtras(props: ExtraSlot): ReactNode {
   if (props.where === "below") return <Description sectionId={props.sectionId} />;
-  if (props.where === "above") return <PickedLabel sectionId={props.sectionId} />;
+  if (props.where === "above")
+    return (
+      <>
+        <PickedLabel sectionId={props.sectionId} />
+        <DrawPress sectionId={props.sectionId} />
+      </>
+    );
   return null;
 }
 

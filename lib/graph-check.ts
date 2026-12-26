@@ -261,7 +261,8 @@ export async function checkGraphs(
       const known = s.other && kept.get(bareJson(s.other)), pair = !s.other || known ? null : await check(s.other, s.ask?.quotes), other = known ?? (pair && recipeKept(pair.g, pair.data));
       const said = s.said ?? saidOf(base.recipe!);
       const ask = s.ask || fresh?.g.look.length ? askOf(s.ask, fresh?.g.look) : same?.ask;
-      const out = { id: s.id, kind: "graph" as const, chart: base.chart, recipe: base.recipe, twin: base.twin, ...(other ? { other } : {}), ...(said === undefined ? {} : { said }), ...(ask ? { ask } : {}) };
+      // The picture it was read from stays with it (decision 0058): it says nothing, and only its owner is ever sent it.
+      const out = { id: s.id, kind: "graph" as const, chart: base.chart, recipe: base.recipe, twin: base.twin, ...(other ? { other } : {}), ...(said === undefined ? {} : { said }), ...(ask ? { ask } : {}), ...(s.mine ? { mine: s.mine } : {}) };
       // A yes that is new is only for a graph that can be so. The editor holds the button back, and a request from anywhere else is held to the same.
       if (!isSaid(out) || (same && isSaid(same))) return out;
       const file = rowsFileOf(out.recipe), rows = fresh ? fresh.g.rows : file ? ((await rowsOf(file)) as PlotData | null) : out.recipe?.data && "in" in out.recipe.data ? out.recipe.data.in : undefined;

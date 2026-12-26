@@ -309,7 +309,7 @@ function misfit(r: Recipe, d: PlotData): string | null {
   if (new Set(d.cols.map((c) => c.name)).size !== d.cols.length) return "Two columns share a name.";
   for (const c of d.cols) {
     if ((c.v ?? c.text)?.length !== d.rows || (c.text && c.text.length !== d.rows)) return `${c.name} doesn't have a value for each row.`;
-    // One line drawn from a file with nothing to split it by is a single group, and the engine gives it no name ("asked", by "name", levels [""]).
+    // One line drawn from a file with nothing to split it by is a single group with no name ("asked", by "name", levels [""]), and so is the one set of a graph of the student's own (decision 0058).
     const lone = c.levels?.length === 1 && c.levels[0] === "";
     if (c.levels && c.v?.some((v) => v !== null && (lone ? v !== 0 : !c.levels![v]))) return `${c.name} has a group with no name.`;
     if (c.type === "date" && c.v?.some((v) => v !== null && !(v >= FIRST_DAY && v <= LAST_DAY))) return `${c.name} has a day no calendar holds.`;

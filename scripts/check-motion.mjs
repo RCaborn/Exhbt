@@ -161,6 +161,11 @@ const BASELINE = {
   // A story's step opened by a press: its arrow turns over. Still with less motion.
   "components/exhbt-editor/css/story.css": { transition: 1 },
   "components/exhbt-editor/css/core.css": { transition: 1, "@starting-style": 1 },
+  // "Is this your graph?" (decision 0058), only once a person has pressed "Draw it in our style": the sheet comes up a
+  // little way from where it stands, and our graph's marks come up as the readings land on them. The readings' own way
+  // across is drawn on a canvas by components/exhbt-editor/figures/redraw/pair.ts. None of it under reduced motion.
+  "components/exhbt-editor/css/redraw-sheet.css": { "@starting-style": 1 },
+  "components/exhbt-editor/css/redraw.css": { transition: 1 },
   // The finish (decision 0033, the fourth): when a first publish goes live in the new exhbt editor with the portfolio
   // switch at `steps`, its ticks fill and the address settles. At `page` a first publish goes back to the portfolio
   // instead, and the classic editor has no finish.
