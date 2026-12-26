@@ -84,6 +84,8 @@ export function recheck(recipe: unknown, rows?: unknown): Rechecked {
     thinned = !!r.thin && r.thin.of > data.rows;
   const odd = pointsWrong(g) ?? otherUnits(g);
   if (odd) return no(odd);
+  // "Nothing" is the form that says the rows don't clearly differ. A graph renamed to it would say that of rows that do, so the rows are asked.
+  if (r.form === "nothing" && !thinned && differs(g)) return no("The rows do differ, so the graph can't say nothing changed.");
   for (const f of r.facts) {
     // Where a line stands (a week, a day, no difference) is a place on a scale. It must be on the scale.
     if (f.id === r.guide?.at && f.kind === "min" && !f.where) {
@@ -264,6 +266,22 @@ function settles(f: Fact, all: Fact[], above: string[] = []): boolean {
 /** "Loans fell by 41%" prints without its minus, beside the change itself: the fact it is the size of. */
 export const sizeOf = (f: Fact, all: Fact[]): Fact | undefined =>
   f.value > 0 ? all.find((q) => q !== f && q.kind === f.kind && q.value === -f.value && q.where === f.where && q.cols.join("|") === f.cols.join("|")) : undefined;
+
+/**
+ * Whether the rows of a "nothing" graph clearly differ, by the rule the engine makes one with (lib/graphs/facts.ts): two measures go together more than
+ * chance would have them, or every two groups stand further apart than twice the standard error of their gap, by their averages and by their middles.
+ * One pair that doesn't is enough to pass, because the graph may be about that pair.
+ */
+function differs(g: Graph): boolean {
+  const r = g.r, y = g.val(r.y[0]!), x = r.x ? g.val(r.x) : null;
+  if (x) {
+    const both = y.flatMap((v, i) => (v !== null && x[i] !== null ? [[x[i]!, v] as const] : [])), X = both.map((p) => p[0]), Y = both.map((p) => p[1]);
+    return both.length > 2 && Math.abs(both.length <= 20_000 ? rankLink(X, Y) : (fitLine(X, Y)?.r ?? 0)) >= 2 / Math.sqrt(both.length);
+  }
+  const by = g.col(r.by), each = (by?.levels ?? []).flatMap((_, k) => stats(y.filter((v, i): v is number => v !== null && by!.v![i] === k)) ?? []).filter((s) => s.n > 1);
+  const apart = (a: (typeof each)[number], b: (typeof each)[number]) => Math.min(Math.abs(b.mean - a.mean), Math.abs(b.median - a.median)) >= 2 * Math.sqrt(a.sd ** 2 / a.n + b.sd ** 2 / b.n);
+  return each.length > 1 && each.every((a, i) => each.every((b, j) => i === j || apart(a, b)));
+}
 
 /** A gap or a distance is said of the rows its own two numbers are of, or of nothing. */
 function saidOf(g: Graph, f: Fact, all: Fact[]): boolean {
