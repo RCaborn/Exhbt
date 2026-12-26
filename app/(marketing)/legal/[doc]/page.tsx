@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CONTACT_EMAIL } from "@/lib/business";
 import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } from "@/lib/legal";
+import { APP_HOST, MARKETING_HOST } from "@/lib/hosts";
 import { marketingMetadata } from "@/lib/seo";
 import { KEEP_MS } from "@/lib/start/keep";
 import { folderSwitch, type FolderSwitch } from "@/lib/folder-switch";
@@ -74,7 +75,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
               If you start by building your exhbt: your name, the job or industry you want, what you study and where, the
               link you choose, and the files you add. Visitors never see the job or industry. We use it to choose what
               your intro leads with. Before you make an account, your answers and files stay in your browser. We receive
-              the link names you check, and a count that the page was opened. On {PLAN_NAMES.free} we keep the link you
+              the link names you check, and a count of each step you were shown. On {PLAN_NAMES.free} we keep the link you
               choose. Nobody else can take it, and no page shows at it until you put your exhbt online.
             </li>
           )}
@@ -101,10 +102,14 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           </li>
           <li>{hashedWhen(start)}</li>
           <li>
-            Anonymous page-view counts: when a page loads we count one view, with the page address (no search
-            terms or personal links) and the site that sent you. We use no cookie, store no IP address or browser
-            details, and do not tie a view to your account. We skip it if your browser sends Do Not Track or Global
-            Privacy Control.
+            Page-view counts: when a page loads we count one view, with the page address (no search
+            terms or personal links), which of our pages you came from, the site that sent you and the name in the
+            link you pressed, if we gave it one. {start && <>Each step of starting an exhbt is counted as a page, by
+            the step&rsquo;s name and never with your answers. </>}A press that takes you between {MARKETING_HOST} and{" "}
+            {APP_HOST} is counted too, with those two pages. We keep the hour and not the minute. We set no cookie, store no
+            IP address or browser details, and do not tie a view to your account. If you&rsquo;re logged in, your log-in
+            cookie lets us leave out the Exhbt team&rsquo;s own views, and nothing of it is kept with the count. We skip
+            it if your browser sends Do Not Track or Global Privacy Control.
           </li>
           <li>If you join the waitlist or write to us as a university: your email and what you tell us.</li>
         </ul>
@@ -548,7 +553,9 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           Cloudflare Web Analytics gives us basic visit counts without cookies or fingerprinting your device. Visits to
           a job link are counted as a number, and we can keep the time of one, with no cookie and nothing about who it
           was. If you&rsquo;re logged in, your log-in cookie lets us leave out your own visits. We also count page views
-          ourselves, anonymously: the page and the site that sent you, with no cookie and no IP address stored. If we
+          ourselves: the page, which of our pages you came from, the site that sent you and the name in
+          our link if it has one, with no cookie and no IP address stored. If you&rsquo;re logged in, your log-in
+          cookie also lets us leave out the Exhbt team&rsquo;s own page views. If we
           ever add optional cookies, they will be off until you turn them on.
         </p>
       </>

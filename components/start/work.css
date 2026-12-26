@@ -552,10 +552,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* What went wrong is said whole. */
+/* What went wrong is said whole, and so is their link. */
 .start .start-log li[data-bad] > span:last-child,
-.start .start-log li[data-line="figure"] > span:last-child {
+.start .start-log li[data-line="figure"] > span:last-child,
+.start .start-log li[data-line="link"] > span:last-child {
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 .start .start-log svg {
   flex: none;

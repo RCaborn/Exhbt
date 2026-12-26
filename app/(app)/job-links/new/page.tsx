@@ -32,7 +32,7 @@ export default async function NewJobLinkPage() {
   const portfolioFirst = (await portfolioKind(await isAdmin(user))) === "page";
 
   return (
-    <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
+    <div className="min-h-[calc(100svh-var(--site-head))] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
       <div className="mx-auto max-w-[40rem]">
         <p className="text-sm font-semibold">
           <Link href={portfolioFirst ? "/portfolio?open=job-links" : "/portfolio#job-links"} className="link">

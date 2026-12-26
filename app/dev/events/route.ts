@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { hourOf } from "@/lib/page-counts";
 import { getStore, isSupabaseConfigured, memorySnapshot, type AICall, type EventName } from "@/lib/store";
 
 /**
@@ -11,6 +12,7 @@ import { getStore, isSupabaseConfigured, memorySnapshot, type AICall, type Event
  *                     adds each, as the signed-in person where `mine` is true (else no one), `hoursAgo` hours back
  *   GET  /dev/events?tag=<tag>  what carries the tag now: events (name, userId, props, at), AI calls (userId, step) and
  *                               roadmaps (ipHash, createdAt)
+ *   GET  /dev/events?pages=<ISO time>  every page view and press kept since then, whoever's, for e2e/page-counts.spec.ts
  */
 
 type Seed = {
@@ -50,6 +52,12 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   if (notHere()) return new NextResponse("Not found", { status: 404 });
+  const since = new URL(req.url).searchParams.get("pages");
+  if (since) {
+    getStore();
+    const rows = memorySnapshot()!.events.filter((e) => (e.name === "page_view" || e.name === "page_next") && e.at >= hourOf(since));
+    return NextResponse.json(rows.map((e) => ({ name: e.name, userId: e.userId, props: e.props, at: e.at })));
+  }
   const tag = new URL(req.url).searchParams.get("tag");
   if (!tag) return new NextResponse("Say tag=<tag>", { status: 400 });
   getStore();

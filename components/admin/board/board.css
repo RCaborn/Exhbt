@@ -1,0 +1,539 @@
+/*
+ * The admin board (decision 0061): white, one hue, dark for what a title names. No script is needed for any of it: dots are
+ * dashed strokes, ribbons stretch with their column, and every height is in rem, so it grows with the reader's text.
+ */
+.board {
+  --on: color-mix(in srgb, var(--color-mint) 50%, var(--color-surface));
+  --stop: var(--color-jade);
+  --looked: color-mix(in srgb, var(--color-slate) 34%, var(--color-surface));
+  font-variant-numeric: tabular-nums;
+  print-color-adjust: exact;
+}
+.board h1 {
+  font-size: clamp(1.875rem, 4.4vw, 2.75rem);
+}
+.board-lead {
+  margin-top: 0.75rem;
+  max-width: 56ch;
+  font-size: 1.125rem;
+  color: var(--color-graphite);
+}
+.board-small,
+.board small {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--color-slate);
+}
+.board-small {
+  margin-top: 0.75rem;
+  max-width: 62ch;
+}
+
+.board-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-inline-start: -0.8125rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.board-ranges a {
+  display: block;
+  padding: 0.4375rem 0.8125rem;
+  border-radius: 99rem;
+  color: var(--color-graphite);
+}
+.board-ranges a:hover {
+  color: var(--color-ink);
+}
+.board-ranges a[aria-current] {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+/* From the first page to paying */
+.board-way {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.board-step {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 1.125rem;
+}
+.board-step b {
+  display: block;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.board-step[data-worst] small {
+  font-weight: 600;
+  color: var(--color-jade);
+}
+.board-dots {
+  display: block;
+  width: 100%;
+  /* The first line of dots stands level with the row's name. */
+  margin-top: 0.3125rem;
+}
+.board-dots-narrow {
+  display: none;
+}
+.board-dots path {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 0 10;
+}
+.board-on {
+  stroke: var(--on);
+}
+.board-stop {
+  stroke: var(--stop);
+}
+.board-looked {
+  stroke: var(--looked);
+}
+.board-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.25rem;
+  margin-top: 1.25rem;
+  font-size: 0.875rem;
+  color: var(--color-graphite);
+}
+.board-key i {
+  display: inline-block;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  margin-inline-end: 0.4375rem;
+  border-radius: 50%;
+}
+.board-key-stop {
+  background: var(--stop);
+}
+.board-key-on {
+  background: var(--on);
+}
+
+/* Where they go, and where they leave */
+.board-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 2.75rem;
+  margin-top: 1.25rem;
+}
+.board-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  padding: 0.6875rem 0.75rem;
+  border-radius: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+.board-page:hover {
+  background: var(--color-mist);
+}
+.board-page[aria-pressed="true"] {
+  background: var(--color-wash);
+}
+.board-page > b {
+  font-weight: 600;
+}
+.board-page > small,
+.board-share {
+  grid-column: 1 / -1;
+}
+.board-page[data-most] > small {
+  font-weight: 600;
+  color: var(--color-jade);
+}
+.board-page[aria-pressed="true"]:not([data-most]) > small {
+  color: var(--color-graphite);
+}
+.board-path {
+  font-size: 0.875rem;
+  color: var(--color-graphite);
+  overflow-wrap: anywhere;
+}
+.board-share,
+.board-share i {
+  display: block;
+  height: 0.4375rem;
+}
+.board-share > i {
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--on);
+}
+.board-share > i > i {
+  background: var(--stop);
+}
+.board-picture {
+  min-width: 0;
+  scroll-margin-block: 5rem 1rem;
+}
+.board-flow {
+  container-type: inline-size;
+}
+.board-flow > figcaption {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.board-ribbons {
+  --names: clamp(5.75rem, 31%, 8.75rem);
+  position: relative;
+  margin-top: 1rem;
+}
+.board-ribbons svg {
+  position: absolute;
+  top: 0;
+  width: calc(50% - var(--names) - 0.9375rem);
+  height: 100%;
+}
+.board-ribbons-from {
+  right: calc(50% + 0.4375rem);
+}
+.board-ribbons-to {
+  left: calc(50% + 0.4375rem);
+}
+.board-on-fill {
+  fill: var(--on);
+}
+.board-stop-fill {
+  fill: var(--stop);
+}
+.board-bar {
+  position: absolute;
+  left: calc(50% - 0.4375rem);
+  width: 0.875rem;
+  border-radius: 4px;
+  background: var(--color-ink);
+}
+.board-names li {
+  position: absolute;
+  width: var(--names);
+  transform: translateY(-50%);
+  font-size: 0.8125rem;
+  line-height: 1.0625rem;
+}
+.board-names-from li {
+  left: 0;
+  text-align: end;
+}
+.board-names-to li {
+  right: 0;
+}
+.board-names b {
+  font-weight: 400;
+  color: var(--color-slate);
+}
+.board-names [data-left],
+.board-names [data-left] b {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.board-lists {
+  display: none;
+}
+.board-lists p {
+  margin-top: 1rem;
+  font-weight: 600;
+}
+/* No room for two columns of names and a picture between them: the same numbers as two lists. */
+@container (max-width: 17rem) {
+  .board-ribbons {
+    display: none;
+  }
+  .board-lists {
+    display: block;
+  }
+}
+
+/* Needs a look */
+.board-look li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem 1.25rem;
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--color-line);
+}
+.board-look li:first-child {
+  border-top: 1px solid var(--color-line);
+}
+.board-look li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.board-look small {
+  display: block;
+  margin-top: 0.125rem;
+}
+.board-look a {
+  justify-self: start;
+  font-weight: 600;
+}
+
+/* Which page gets people started */
+.board-starts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 1.25rem;
+}
+.board-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem 1.125rem;
+}
+.board-start b {
+  font-weight: 600;
+}
+.board-start p b {
+  margin-inline-end: 0.375rem;
+}
+.board-track {
+  position: relative;
+  height: 2rem;
+  /* Room for the last number, which stands past the end of its line. */
+  margin-inline-end: 3.25rem;
+}
+.board-track > i {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--color-line);
+}
+.board-luck,
+.board-dot {
+  position: absolute;
+  top: 50%;
+  border-radius: 99rem;
+}
+.board-luck {
+  left: var(--lo);
+  width: calc(var(--hi) - var(--lo));
+  height: 0.3125rem;
+  margin-top: -0.15625rem;
+  background: var(--on);
+}
+.board-dot {
+  left: var(--at);
+  width: 0.8125rem;
+  height: 0.8125rem;
+  margin: -0.40625rem;
+  background: var(--stop);
+}
+.board-track > b {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--hi) + 0.5rem);
+  translate: 0 -50%;
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+.board-axis .board-track {
+  height: 1.5rem;
+  font-size: 0.8125rem;
+  color: var(--color-slate);
+}
+.board-axis .board-track > span {
+  position: absolute;
+  top: 0.25rem;
+  translate: -50% 0;
+}
+.board-axis .board-track > span:first-child {
+  translate: 0 0;
+}
+/* Big text on a narrow screen: the ends of the scale are enough, and the numbers between would run into each other. */
+.board-starts {
+  container-type: inline-size;
+}
+@container (max-width: 17rem) {
+  .board-axis .board-track > span:not(:first-child, :last-child) {
+    display: none;
+  }
+}
+.board-weeks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+  max-width: 40rem;
+  margin-top: 1.25rem;
+  padding: 1.125rem 1.25rem;
+  border-radius: 16px;
+  background: var(--color-mist);
+}
+.board-weeks label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 500;
+}
+.board-weeks output {
+  font-weight: 600;
+}
+.board-weeks input {
+  width: 100%;
+  height: 1.75rem;
+  accent-color: var(--color-jade);
+}
+.board-weeks p {
+  min-height: 3em;
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* And the rest */
+.board-three {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem 2.25rem;
+  margin-top: 1.25rem;
+}
+.board-three h3,
+.board-three h4 {
+  margin-bottom: 0.5rem;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.board-three h4 {
+  margin-top: 1rem;
+  font-size: 0.875rem;
+}
+.board-lines > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  padding-block: 0.375rem;
+  border-top: 1px solid var(--color-line);
+  font-size: 0.9375rem;
+}
+.board-lines dt {
+  overflow-wrap: anywhere;
+}
+.board-lines dd {
+  margin-inline-start: auto;
+  text-align: end;
+  font-weight: 600;
+}
+.board-people li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1.25rem;
+  padding-block: 0.625rem;
+  border-top: 1px solid var(--color-line);
+}
+.board-people a {
+  overflow-wrap: anywhere;
+}
+.board-foot {
+  max-width: 72ch;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-line);
+  font-size: 0.875rem;
+  color: var(--color-slate);
+}
+
+@media (min-width: 40rem) {
+  .board-look li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .board-start {
+    grid-template-columns: 13.5rem minmax(0, 1fr);
+    align-items: center;
+  }
+  .board-start p {
+    padding-block: 0.375rem;
+  }
+  .board-start p b {
+    display: block;
+    line-height: 1.3;
+  }
+  .board-start .board-track {
+    height: 100%;
+  }
+  .board-axis .board-track {
+    height: 1.5rem;
+  }
+  .board-people li {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.8fr);
+    align-items: baseline;
+  }
+  .board-people small {
+    text-align: end;
+  }
+}
+@media (min-width: 48rem) {
+  .board-two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  /* Pressing a page far down the list changes a picture that is still in sight. */
+  .board-picture {
+    position: sticky;
+    top: 5.5rem;
+  }
+  .board-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 39.99rem) {
+  .board-step {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+  }
+  .board-step b {
+    display: inline;
+    margin-inline-end: 0.375rem;
+  }
+  .board-dots-wide {
+    display: none;
+  }
+  .board-dots-narrow {
+    display: block;
+  }
+}
+
+/* Colours of the reader's own: what stopped or left is in the text's colour, and the rest in the quiet one. */
+@media (forced-colors: active) {
+  .board {
+    --on: GrayText;
+    --stop: CanvasText;
+    --looked: GrayText;
+  }
+  .board-dots .board-looked {
+    stroke-width: 3;
+  }
+  .board :is(.board-key i, .board-share > i, .board-share > i > i, .board-bar, .board-luck, .board-dot, .board-track > i) {
+    forced-color-adjust: none;
+  }
+  .board-bar {
+    background: CanvasText;
+  }
+  .board-track > i {
+    background: GrayText;
+  }
+  .board-page[aria-pressed="true"],
+  .board-ranges a[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

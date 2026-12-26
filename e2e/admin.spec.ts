@@ -14,7 +14,7 @@ const HUMAN = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like G
 /** Signs in as a new person, then (optionally) makes them an admin, landing on `next`. */
 async function signIn(page: Page, opts: { admin: boolean; next?: string }): Promise<string> {
   const email = uniqueEmail("admin");
-  const dest = opts.next ?? "/admin?range=all";
+  const dest = opts.next ?? "/admin/numbers?range=all";
   const next = opts.admin ? `/dev/admin?role=admin&next=${enc(dest)}` : dest;
   await page.goto(`/auth/dev?email=${enc(email)}&next=${enc(next)}`);
   return email;
@@ -35,13 +35,13 @@ async function read(page: Page): Promise<Record<(typeof ALL)[number], number>> {
 
 test.describe("Admin panel", () => {
   test("anyone who is not an admin gets a plain 404, signed out or in", async ({ page }) => {
-    for (const path of ["/admin", "/admin/accounts", "/admin/accounts/anything"]) {
+    for (const path of ["/admin", "/admin/numbers", "/admin/accounts", "/admin/accounts/anything"]) {
       const res = await page.goto(path);
       expect(res?.status(), `signed out ${path}`).toBe(404);
-      await expect(page.getByText("Overview", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("All numbers", { exact: true })).toHaveCount(0);
     }
     await signIn(page, { admin: false, next: "/account" });
-    for (const path of ["/admin", "/admin/accounts", "/admin/accounts/anything"]) {
+    for (const path of ["/admin", "/admin/numbers", "/admin/accounts", "/admin/accounts/anything"]) {
       const res = await page.goto(path);
       expect(res?.status(), `signed in ${path}`).toBe(404);
       await expect(page.getByRole("link", { name: "Accounts" })).toHaveCount(0);
@@ -50,7 +50,7 @@ test.describe("Admin panel", () => {
 
   test("an admin sees the overview, and its numbers move by what was added", async ({ page }) => {
     await signIn(page, { admin: true });
-    await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "All numbers" })).toBeVisible();
     await expect(page.getByRole("link", { name: "All time" })).toHaveAttribute("aria-current", "page");
     const before = await read(page);
 
@@ -89,7 +89,7 @@ test.describe("Admin panel", () => {
     await expect(page.getByRole("link", { name: "7 days" })).toHaveAttribute("aria-current", "page");
     expect(await stat(page, "roadmaps-total")).toBeGreaterThanOrEqual(6);
     await page.getByRole("link", { name: "30 days" }).click();
-    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page).toHaveURL(/\/admin\/numbers$/);
   });
 
   test("accounts: search, pages and a read-only account page", async ({ page }) => {
@@ -127,27 +127,29 @@ test.describe("Admin panel", () => {
     await expect(page.getByText("No accounts match.")).toBeVisible();
   });
 
-  test("page views are counted without a cookie, skip robots and the admin, and show up", async ({ page, baseURL }) => {
+  test("page views are counted without a cookie, skip robots, the admin pages and an admin's own look, and show up", async ({ page, request, baseURL }) => {
     const origin = new URL(baseURL!).origin;
     await signIn(page, { admin: true });
     const before = await stat(page, "views-total");
 
-    const post = (path: string, headers: Record<string, string> = {}) =>
-      page.request.post("/api/pv", { data: JSON.stringify({ p: path, r: "www.google.com" }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN, ...headers } });
+    // `request` is nobody's browser. `page.request` is the admin's.
+    const post = (path: string, headers: Record<string, string> = {}, from = request) =>
+      from.post("/api/pv", { data: JSON.stringify({ p: path, r: "www.google.com" }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN, ...headers } });
 
     const id = stamp();
     // One real view, with an id and a query that must not be stored.
     expect((await post(`/roadmap/0b5f6e1e-9d4c-4a43-8e1f-0e8f3f1a2b3c?email=a@b.c&x=${id}`)).status()).toBe(204);
-    // None of these count: a robot, the admin panel, the API, another site's page, and no origin at all.
+    // None of these count: an admin's own view, a robot, the admin panel, the API, another site's page, and no origin at all.
+    expect((await post("/pricing", {}, page.request)).status()).toBe(204);
     expect((await post("/pricing", { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" })).status()).toBe(204);
     expect((await post("/admin")).status()).toBe(204);
     expect((await post("/api/health")).status()).toBe(204);
     expect((await post("/pricing", { origin: "https://example.com" })).status()).toBe(204);
-    expect((await page.request.post("/api/pv", { data: JSON.stringify({ p: "/pricing" }), headers: { "content-type": "text/plain", "user-agent": HUMAN } })).status()).toBe(204);
+    expect((await request.post("/api/pv", { data: JSON.stringify({ p: "/pricing" }), headers: { "content-type": "text/plain", "user-agent": HUMAN } })).status()).toBe(204);
 
     await expect
       .poll(async () => {
-        await page.goto("/admin?range=all");
+        await page.goto("/admin/numbers?range=all");
         return (await stat(page, "views-total")) - before;
       })
       .toBe(1);
@@ -159,18 +161,18 @@ test.describe("Admin panel", () => {
     await expect(page.getByRole("region", { name: "Page views", exact: true })).not.toContainText("a@b.c");
   });
 
-  test("a view sent from a portfolio host counts as a portfolio, stored without the person's name", async ({ page, baseURL }) => {
+  test("a view sent from a portfolio host counts as a portfolio, stored without the person's name", async ({ page, request, baseURL }) => {
     const port = new URL(baseURL!).port;
     await signIn(page, { admin: true });
     const before = { portfolio: await stat(page, "views-portfolio"), total: await stat(page, "views-total") };
     const origin = `http://someone.localhost:${port}`;
     const send = (path: string) =>
-      page.request.post("/api/pv", { data: JSON.stringify({ p: path, r: "" }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN } });
+      request.post("/api/pv", { data: JSON.stringify({ p: path, r: "" }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN } });
     expect((await send("/")).status()).toBe(204);
     expect((await send("/an-exhbt-slug-1")).status()).toBe(204);
     await expect
       .poll(async () => {
-        await page.goto("/admin?range=all");
+        await page.goto("/admin/numbers?range=all");
         return [(await stat(page, "views-portfolio")) - before.portfolio, (await stat(page, "views-total")) - before.total];
       })
       .toEqual([2, 2]);
@@ -183,7 +185,8 @@ test.describe("Admin panel", () => {
     await signIn(page, { admin: true });
     const before = await stat(page, "views-total");
     await context.clearCookies();
-    const sent = page.waitForRequest((r) => r.url().endsWith("/api/pv") && r.method() === "POST");
+    // Pricing's own beacon: Safari can send the admin page's late, after this has begun to listen.
+    const sent = page.waitForRequest((r) => r.url().endsWith("/api/pv") && r.method() === "POST" && (r.postData() ?? "").includes('"/pricing"'));
     await page.goto("/pricing");
     const req = await sent;
     expect(JSON.parse(req.postData() ?? "{}")).toMatchObject({ p: "/pricing" });
@@ -294,9 +297,9 @@ test.describe("Admin panel", () => {
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
     };
-    await page.goto("/admin?range=all");
+    await page.goto("/admin/numbers?range=all");
     await scan("overview");
-    await page.goto("/admin?range=7d");
+    await page.goto("/admin/numbers?range=7d");
     await scan("overview 7d");
     await page.goto("/admin/accounts");
     await scan("accounts");

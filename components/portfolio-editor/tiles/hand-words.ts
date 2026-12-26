@@ -16,7 +16,7 @@ const THE: Record<TileShows, string> = { graph: "the graph", picture: "the pictu
 /** What a tile tells at a size. */
 function tells(z: TileSize, see: TileShows): string {
   if (z === 1) return see === "number" ? "the number" : "the title";
-  if (see === "graph") return z === 2 ? "the graph\u2019s shape" : z === 3 ? "the graph you can touch" : "the graph and the steps";
+  if (see === "graph") return z === 2 ? "the graph\u2019s shape" : z === 3 ? "the whole graph" : "the graph and the steps";
   return z === 2 || (z === 3 && see === "picture") ? THE[see] : `${THE[see]} and the steps`;
 }
 

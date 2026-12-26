@@ -23,7 +23,7 @@ export default async function NewRoadmapPage({ searchParams }: { searchParams: P
     }
   }
   return (
-    <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
+    <div className="min-h-[calc(100svh-var(--site-head))] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
       <div className="mx-auto max-w-[40rem]">
         <h1 className="text-[1.1rem] font-bold tracking-[-0.01em] text-graphite">Your free roadmap</h1>
         {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}

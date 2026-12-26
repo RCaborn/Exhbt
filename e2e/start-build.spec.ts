@@ -82,6 +82,10 @@ for (const [on, viewport] of SIZES) {
       await expect(building).toBeVisible();
       expect(await page.evaluate(() => [...document.querySelectorAll("h1")].filter((h) => h.checkVisibility()).length), "one main heading").toBe(1);
       await expect(log(page).first()).toHaveText(/^Read \d+ pages?, [\d,]+ words$/);
+      // Their link is said whole, however long it is.
+      const reserved = page.locator('.start-log li[data-line="link"] > span:last-child');
+      await expect(reserved).toHaveText(`${link}.exhbt.co.uk is reserved for you`);
+      expect(await reserved.evaluate((el) => el.scrollWidth - el.clientWidth), "the link's line isn't cut off").toBeLessThanOrEqual(0);
       await expect(page.getByText("Writing up your project")).toBeVisible();
       // The numbers in their file are marked on its own page while they wait.
       await expect(main(page).locator("[data-piece] > p").last()).toHaveText(/^Found /, { timeout: 15_000 });
