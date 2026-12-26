@@ -7,12 +7,15 @@ const THINGS =
   /^(?:number|order|water|paper|layer|computer|container|printer|sensor|motor|reactor|river|tower|trailer|filter|factor|letter|litter|cluster|quarter|semester|chapter|centimeter|meter|timer|counter|buffer|polymer|transistor|resistor|capacitor|conductor|inductor|rotor|error|vector|sector|colou?r|flavor|odor|floor|door|liquor|corridor|visor|tutor group|plant|variant|coolant|sealant|deodorant|restaurant|elephant|event|treatment|experiment|segment|element|component|ingredient|solvent|current|percent|document|agent|department|apartment|environment|statement|comment|monument|fragment|pigment|continent|incident|accident|moment|parent material|quadrant|constant|list|playlist|checklist|cyst|mist|twist|amphibian|median|other|user agent|tier|barrier|carrier|courier|pier|supplier|identifier|power|flower|shower|cover|over|under|after|date order|corner|border|folder|powder|cylinder|gender|cider|spider|tiger|badger|burger|finger|trigger|poster|plaster|monster|rooster|hamster|lobster|register|toaster|router|server|transmitter|receiver|converter|heater|cooler|boiler|beaker|breaker|marker|sticker|cracker|tracker|rubber|fibre|fiber|timber|chamber|member state|bumper|copper|pepper|stopper|wrapper|slipper|jumper|answer|soil layer|winter|summer|weather|leather|feather|gather|altogether|amplifier|inverter|converter|propell[eo]r|compressor|thruster|lander|crater|glacier|boulder|hanger|oyster|cantilever|lever|laser|mortar|conveyor|crusher|extruder|blower|chiller|dimmer|mower|digger|loader|bulldozer|excavator|tractor|shredder|toner|adapter|adaptor|connector|collector|detector|projector|reflector|injector|ejector|separator|condenser|evaporator|absorber|damper|spacer|fastener|washer|staple[r]?|skewer|cooker|fryer|juicer|locker|drawer|counter ?top|cellar|pillar|collar|scooter|helicopter|steamer|freighter|tanker|cruiser|starter|exhaust manifold|muffler|carburett?or|purifier|humidifier|hopper|damper|girder|rafter|ladder|gutter|sewer|culvert|weather ?station|aquifer|geyser|meander|otter|beaver|badger|adder|plover|warbler|kingfisher|woodpecker|sandpiper|grasshopper|spoonbill|alder|juniper|clover|heather|burr?ower)$/i;
 /** "Climber", "cyclist", "assistant": the word a column gives those who took part, whatever they did. */
 export const personLike = (w: string): boolean => {
+  // Survey tools write "ResponseId" and "participantNo".
+  w = w.replace(/([a-z])(?=[A-Z][a-z]|ID\b)/g, "$1 ");
   const q = w
     .trim()
     .replace(/[\s_.]*(?:id|no|num\w*|code|ref|#)\.?$/i, "")
     .trim();
   return (
-    PERSON.test(w.trim()) ||
+    // "student_id" is "student id": an underscore is a letter to a pattern, and hid the word before it.
+    PERSON.test(w.trim().replace(/_+/g, " ")) ||
     (/^[a-z]{3,}(?:er|or|ist|ian|ant)$/i.test(q) &&
       // What ends in -ator is a machine but for a few: "generator", "radiator" and "ventilator" beside "operator".
       !(

@@ -61,10 +61,14 @@ export async function planOf(files: InFile[]): Promise<{ system: string; user: s
   return paperOf(await readAll(files));
 }
 
-/** The same from material already read. */
-export function paperOf(from: Material | Settled): { system: string; user: string; paper: Paper } {
+/** A typed-out table with this many rows can hold the records behind a finding, and a plan may point at it by its mark. */
+const MARKED = 10;
+
+/** The same from material already read. With `marks`, a small table that code can read row by row is headed as a long one is, "Table T1, 58 rows, from …", so that a plan can point at it. */
+export function paperOf(from: Material | Settled, { marks = false } = {}): { system: string; user: string; paper: Paper } {
   const m = "shown" in from ? from : settle(from),
-    all = m.grids ?? [],
+    // Only a plan that can point at a table has a use for the line that says two of them can be read as one.
+    all = (m.grids ?? []).filter((g) => !g.joined || (marks && m.tables.some((t) => t.n >= MARKED && place(t.from) === place(g.from)))),
     cut: string[] = [];
   let words = (m.wrote ?? m.text).trim();
   // A table lost with the middle of a long write-up is typed out with the small ones.
@@ -113,7 +117,14 @@ export function paperOf(from: Material | Settled): { system: string; user: strin
     };
   };
   // The longest small tables become cards first, until everything about the files fits.
-  const list = small.map((g) => ({ g, s: typed(g) })),
+  const marked = (g: Grid): string => {
+      const own = g.inText || !marks ? [] : m.tables.filter((t) => !t.turnedInto && !t.made && place(t.from) === place(g.from));
+      // The headings and the lines over them are no records.
+      return own.length === 1 && own[0]!.n >= MARKED && own[0]!.n >= (g.n - 1 - (own[0]!.over?.length ?? 0) - Number(!!own[0]!.above)) * 0.75
+        ? typed({ ...g, name: `Table ${own[0]!.id}, ${own[0]!.n} rows, from ${g.name}` })
+        : typed(g);
+    },
+    list = small.map((g) => ({ g, s: marked(g) })),
     size = (x: { s: string }[]) => x.reduce((a, q) => a + q.s.length + 2, 0);
   let made = cards(long, PLAN_LIMITS.filesChars);
   while (size(list) + made.text.length > PLAN_LIMITS.filesChars && list.length) {

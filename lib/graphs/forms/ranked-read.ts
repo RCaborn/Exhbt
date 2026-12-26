@@ -426,6 +426,14 @@ export function fewIn(words: string, tally: readonly { n: number }[], all: numbe
     }
   return best;
 }
+/** The first rows of a list, where the finding names just them and the title gives what they make together: "Stock, wrong items and orders not ready: 84%". */
+export function fewNamed(title: string, named: readonly string[], tally: readonly { name: string; n: number }[], all: number): number {
+  const k = named.length;
+  if (k < 2 || k > 8 || k >= tally.length || !tally.slice(0, k).every((q) => named.includes(q.name))) return 0;
+  const n = tally.slice(0, k).reduce((a, q) => a + q.n, 0),
+    share = (100 * n) / all;
+  return written(title).some((w) => (w.unit === "%" ? Math.abs(w.v - share) <= 0.55 * 10 ** -w.dp : w.v === n)) ? k : 0;
+}
 const PART: Record<string, number> = {
   "three quarters": 75,
   "two thirds": 66.7,

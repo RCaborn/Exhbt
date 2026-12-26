@@ -23,7 +23,7 @@ export function valuesOf(w: Work) {
     const inn: [Pt, number][] = [],
       o: Series = { name: s.name ?? null, kind: s.kind, colour: s.colour };
     if (s.shape) o.shape = s.shape;
-    if (s.dash) o.dashed = true;
+    if (s.dash) Object.assign(o, { dashed: true, dash: s.dash });
     if (s.bare && s.pieces && !s.two) {
       // a line cut at the edge of the axes ends where it was cut, not at a reading
       const tk = Y?.ticks?.map((t) => t.pos) ?? [],

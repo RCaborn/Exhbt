@@ -100,6 +100,7 @@ export type Table = {
   /** The write-up gives this many of them itself, so its word stands whatever anyone else calls a row. */ rowSaid?: boolean;
   /** What the rows hold, where each is a group: 51 pupils in 3 groups. */ holds?: { n: number; what: string };
   confirm?: boolean;
+  /** Two or three files of one shape, one under the other, that stay tables of their own beside this one. */ joined?: boolean;
   more?: number;
   made?: boolean;
   /** A wide table turned round: the columns that hold the thing, when, and the value. */ turned?: { thing: string; when: string; value: string };
@@ -209,37 +210,48 @@ function tickedNone(rows: readonly string[][], alone: readonly string[][], said:
   }
   return new Set(alone);
 }
-export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {
-  const notes: string[] = [];
+/** A row's first words. */
+const words = (r: string[]) =>
+  r
+    .slice(0, 3)
+    .map((c) => c.trim())
+    .find(Boolean) ?? "";
+/** The rows of a table that hold readings, apart from the units under its headings, the notes under it and its totals. */
+export function ownRows(
+  raw: RawTable,
+  said: Sentence[],
+): { rows: string[][]; given: (string | undefined)[] | null; alone: string[][]; sums: string[][]; left: string[] } {
   let rows = raw.rows;
   const width = raw.head.length,
     given = unitRow(rows[0] ?? [], raw.head, rows.slice(1));
   if (given) rows = rows.slice(1);
-  for (const q of raw.notes ?? []) notes.push(tame(q));
-  if (!rows.length || !width) return null;
   // A note under the table: one filled cell where the rest have several.
   const alone = width > 2 ? rows.filter((r) => r.filter((c) => c.trim()).length === 1) : [];
   const none = tickedNone(rows, alone, said);
   if (width > 2) rows = rows.filter((r) => none.has(r) || r.filter((c) => c.trim()).length > 1);
   // A name with nothing beside it is a row with no readings. A sentence is a note.
   // A total isn't a measurement. Its row is dropped wherever it sits.
-  const words = (r: string[]) =>
-    r
-      .slice(0, 3)
-      .map((c) => c.trim())
-      .find(Boolean) ?? "";
   const isTotal = (r: string[]) => TOTAL.test(words(r)) || ALL_OF.test(words(r));
   const totals = rows.filter(isTotal),
-    sums = totals.length && totals.length < rows.length / 3 ? totals : [],
+    sums = totals.length && totals.length < rows.length / 3 ? totals : [];
+  if (sums.length) rows = rows.filter((r) => !isTotal(r));
+  return { rows, given, alone, sums, left: totalsLeft(sums) };
+}
+/** What "How the data was read" says of the rows of totals. */
+export const totalsLeft = (sums: readonly string[][]): string[] =>
+  !sums.length
+    ? []
+    : sums.length === 1
+      ? [`The "${tame(words(sums[0]!)).slice(0, 24)}" row is left out.`]
+      : [`${sums.length} "${tame(words(sums[0]!)).slice(0, 24)}" rows are left out.`];
+export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | null {
+  const notes: string[] = [],
+    width = raw.head.length;
+  for (const q of raw.notes ?? []) notes.push(tame(q));
+  if (!raw.rows.length || !width) return null;
+  const { rows, given, alone, sums, left } = ownRows(raw, said),
     at: number[] = [];
-  if (sums.length) {
-    rows = rows.filter((r) => !isTotal(r));
-    notes.push(
-      totals.length === 1
-        ? `The "${tame(words(totals[0]!)).slice(0, 24)}" row is left out.`
-        : `${totals.length} "${tame(words(totals[0]!)).slice(0, 24)}" rows are left out.`,
-    );
-  }
+  notes.push(...left);
   const n = rows.length;
   if (n < 2) return null;
 
@@ -277,6 +289,19 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
         `${was.length === 1 ? "One value is" : `${was.length} values are`} written like "${tame(was[0]!).slice(0, 24)}" in "${name}" and read as the number.`,
       );
     } else if (near) col = typed(name, head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss, raw.order?.[c]);
+    // "3H" and "3W" are two classes, whatever else could be read into them.
+    if (!c && raw.part && col.type !== "date" && !(col.type === "group" && !col.num) && !col.ordered) {
+      const of = raw.part.length <= GROUP_MAX ? raw.part : null;
+      col = {
+        name,
+        short: name,
+        raw: cells,
+        dp: 0,
+        gaps: 0,
+        type: of ? "group" : "label",
+        ...(of ? { levels: [...of], lv: Int16Array.from(cells, (x) => of.indexOf(x)) } : {}),
+      };
+    }
     if (raw.codes?.[c] && raw.codes[c] !== head[c]) col.code = tame(raw.codes[c]!).slice(0, 64);
     if (raw.errors?.[c]) {
       col.errorOf = raw.errors[c];

@@ -29,3 +29,6 @@ export { copied, type Read } from "./copied";
 export { plain, recounted } from "./plain";
 export { paperOf, type Paper } from "./paper";
 export { PlanSchema, PLAN_RULES, PLAN_LIMITS, type Plan, type Copied, type Drawn } from "./plan";
+/** A student's own graph drawn again. These two look at the drawing before anybody sees it. `asTheirs` doesn't, and stays inside the engine. */
+export { redrawn, firstView, type View } from "./first";
+export type { Redrawn, Says } from "./as-theirs";

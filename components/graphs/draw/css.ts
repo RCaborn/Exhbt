@@ -48,7 +48,7 @@ export const GRAPH_CSS = `
 .gx{display:block;max-width:100%;height:auto;overflow:visible;font-family:${v("--g-font")};-webkit-user-select:none;user-select:none}
 .gx-t{fill:${v("--g-ink")}}
 .gx-b{font-weight:600}
-.gx-f{font-family:${v("--g-font-figures")};font-weight:600;letter-spacing:-.025em}
+.gx-f{font-family:${v("--g-font-figures")};font-weight:600}
 .gx-mute{fill:${v("--g-muted")}}
 .gx-halo{stroke:${v("--g-ground")};stroke-width:calc(${v("--g-halo")}*1.2);stroke-linejoin:round;paint-order:stroke}
 .gx-soft,.gx-s-soft{--c:${v("--g-soft")}}.gx-strong,.gx-s-strong{--c:${v("--g-strong")}}.gx-quiet,.gx-s-quiet{--c:${v("--g-quiet")}}.gx-ink,.gx-s-ink{--c:${v("--g-ink")}}.gx-pale,.gx-s-pale{--c:color-mix(in oklab,${v("--g-quiet")} 66%,${v("--g-ground")})}

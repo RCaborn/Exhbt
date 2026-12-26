@@ -49,6 +49,8 @@ const SMALL = new Set(
 /** What may follow "64 students" and still open a line when the count has gone: "in one school", "over two days", "measured at noon", "before and after". */
 const PLACE = "in|on|at|over|across|from|during|through",
   AFTER = `(?:(?:${PLACE}) (?!(?:total|all|each|every|turn|pairs|both)\\b)|before and after\\b|each ${W}ed\\b|${W}(?:ed|wn|ept|ilt|ut) (?:${PLACE}|before|after|with|into|by|under|to|twice|once|again)\\b)`;
+/** Another count of the same things, its noun left to the first one: "and 21 in 7D". */
+const SHARED = new RegExp(`(?:\\band|[,;]) (?!(?:19|20)\\d\\d\\b)${N} (?:${PLACE}|with|without|of|for|who|did|didn['\u2019]t|were|was|had)\\b`, "iu");
 /** A clause that leans on the words before it can't lose them. */
 const LEANS = /\b(?:others?|the rest|them|they|those|it|its|their)\b/i;
 
@@ -86,7 +88,7 @@ export function counted(
     of = m ? wordsOf(m[2]!) : [];
   if (m && has(seen, { n: value(m[1]!), of: stem(of[0]!) }) && of.every((w) => row.has(stem(w)))) {
     const left = line.slice(m[0].length);
-    if (left.split(/\s+/).length > 2 && !LEANS.test(left.split(/[,;:.]/)[0]!)) line = left;
+    if (left.split(/\s+/).length > 2 && !LEANS.test(left.split(/[,;:.]/)[0]!) && !SHARED.test(left)) line = left;
   }
   const again = !!inOver[0] && has([...countsIn(line, row), ...others], inOver[0]),
     one = new RegExp(`^${N} ([^.,<]+), one (${W}) (each|for each [^.,<]+)((?:, [^.<]+)?)\\.$`, "iu").exec(over),

@@ -47,6 +47,8 @@ export function derive(tables: Table[], all: Sentence[], said: Said[], refs: Ref
   }
   for (const t of tables) {
     if (w.tables.length > 38) break;
+    // The rows of one of its parts are a table already.
+    if (t.joined) continue;
     const q = folded(t, `T${w.tables.length + 1}`, said);
     if (!q) continue;
     if (timed(q).length === 2) pairs(q, w);

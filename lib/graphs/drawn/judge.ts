@@ -41,11 +41,14 @@ export function judge(g: Graph, F: Box, X: Axis | null, Y: Axis | null) {
     g.y!.min = r(F[1]);
     g.y!.max = r(F[3]);
   }
-  for (const A of [g.x, g.y])
-    for (const k of ["min", "max"] as const) {
-      const v = A?.[k];
-      if (typeof v === "number") A![k] = sig(v, 5);
-    }
+  for (const A of [g.x, g.y]) {
+    const [a, b] = [A?.min, A?.max];
+    if (typeof a !== "number" || typeof b !== "number") continue;
+    // As fine as the stretch between them needs: a scale from 233,080 to 233,130 is told by its last figures.
+    const n = 5 + Math.max(0, Math.min(8, Math.ceil(Math.log10(Math.max(Math.abs(a), Math.abs(b)) / Math.abs(b - a) || 1))));
+    A!.min = sig(a, n);
+    A!.max = sig(b, n);
+  }
   for (const [A, n] of [
     [X, "x"],
     [Y, "y"],

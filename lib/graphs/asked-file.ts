@@ -1,10 +1,18 @@
-import type { Numbers } from "./asked-numbers";
+import { nounIn, personFirst, rowsOwn, stepsAcross } from "./asked-along";
+import { isRest, type Numbers } from "./asked-numbers";
 import { type AskedPlan, bare, type Cant, isCant, listed, meant } from "./asked-plan";
 import { has } from "./col";
 import { mean, median } from "@/components/graphs/draw/scale";
-import { number } from "@/components/graphs/draw/text";
-import { plainName, squash } from "./num";
+import { date, number } from "@/components/graphs/draw/text";
+import { akin } from "./forms/asked";
+import { thereOrNot } from "./forms/yes-no";
+import { isUnit, monthOf, parseDay, plainName, squash } from "./num";
 import type { Paper } from "./paper";
+import { dayFits, hoursOf, momentsIn, timesOfDay } from "./asked-day";
+import { clockSaid, colons, timeOf, unclear } from "./clock";
+import { type Clock, written } from "./written";
+import { codedPeople, personLike } from "./person";
+import { namesRow } from "./serial";
 import type { Col, Table } from "./table";
 
 /** Readings drawn behind an average, at most. With more than this the averages stand alone. */
@@ -15,13 +23,45 @@ const READINGS = 600,
 type Entry = { i: number; k: number; row: number; at: number };
 
 /** The numbers code works out of a long file, as `file` asks: the rows left out, the step of a date, the split, and the sum. */
+/**
+ * Dots have one number for each thing compared. Where a second column splits each of them, words remembered in silence and with songs for each of two tasks, a row
+ * of the picture has a number for either, side by side: averaging one of the two columns away would mix what the plan keeps apart.
+ */
+export function splitBoth<P extends AskedPlan>(p: P, paper: Paper): P | Cant {
+  const q = p.file,
+    t =
+      ["dots", "shares"].includes(p.kind) && squash(q.table) && squash(q.x) && squash(q.by) && q.how !== "each" && q.y.length < 2
+        ? tableOf(paper.m.tables, q.table)
+        : undefined,
+    x = t && columnOf(t, q.x),
+    by = t && columnOf(t, q.by);
+  if (!t || !x || !by || x === by) return p;
+  const held = (a: Col, b: Col): boolean => {
+      const one = new Map<string, string>();
+      return a.raw.every((r, i) => {
+        const [k, v] = [bare(r), bare(b.raw[i] ?? "")];
+        if (!k || !v) return true;
+        if (!one.has(k)) one.set(k, v);
+        return one.get(k) === v;
+      });
+    },
+    few = (c: Col): boolean => kindsIn(c) === 2 || kindsIn(c) === 3;
+  // Each town lies in one region, so the towns are the rows whether the region is said or not.
+  if (held(x, by)) return { ...p, file: { ...q, by: "" } };
+  if (held(by, x)) return { ...p, file: { ...q, x: "" } };
+  if (p.kind === "dots" && (few(x) || few(by))) return { ...p, kind: "sides", across: [], file: few(by) ? { ...q, x: q.by, by: q.x } : q };
+  return {
+    cant: `"${p.kind}" has one ${p.kind === "dots" ? "number" : "share"} for each thing compared, and "${x.name}" with "${by.name}" makes ${kindsIn(x) * kindsIn(by)} of them. Name the things compared in "by" alone and leave x "", or ask for "sides" or "lines".`,
+  };
+}
 export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
   // One whole split into parts has nothing but its parts: they are the same whether they came as x or as by.
   const q = p.kind === "whole" && !p.file.x && p.file.y.length < 2 ? { ...p.file, x: p.file.by, by: "" } : p.file,
     t = tableOf(paper.m.tables, q.table);
   if (!t) return { cant: `There is no table called "${q.table}".` };
   const cols: Record<string, Col> = {},
-    Y: Col[] = [];
+    Y: Col[] = [],
+    text = ("wrote" in paper.m ? paper.m.wrote : undefined) ?? paper.m.text;
   for (const [said, part] of [...q.y.map((n) => [n, "y"] as const), ...(["x", "by", "over"] as const).map((n) => [q[n], n] as const)]) {
     if (!squash(said)) continue;
     const c = columnOf(t, said);
@@ -35,89 +75,230 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     if (part !== "y") cols[part] = c;
     else if (!Y.includes(c)) Y.push(c);
   }
-  const { x, by, over } = cols,
-    how = q.how || (Y.length ? "each" : "count"),
-    several = Y.length > 1;
-  if (!Y.length && how !== "count") return { cant: `"${how}" needs a column in y.` };
-  if (["lines", "cloud", "dates"].includes(p.kind) && !x) return { cant: `"${p.kind}" needs a column in x.` };
+  let clock: Clock | undefined, clockAt: Clock | undefined, day: Col | undefined;
+  if (!["count", "share"].includes(q.how) && Y.length && Y.every(isClock)) {
+    const as = clockSaid(
+      Y.flatMap((c) => c.raw),
+      `${p.measure}. ${Y.map((c) => c.name).join(". ")}`,
+      text,
+    );
+    if (!as) return unclear(Y[0]!.raw.find((r) => /:/.test(r)) ?? "");
+    Y.forEach((c, k) => (Y[k] = inClock(c, as)));
+    if (!squash(q.over) && !squash(q.times)) clock = as;
+  }
+  // "0:30", "1:00" and "2:00" along the bottom stand as far apart as they are.
+  if (cols.x && ["lines", "cloud"].includes(p.kind) && isClock(cols.x) && clockSaid(cols.x.raw, `${p.acrossName}. ${cols.x.name}`, text) === "min") {
+    cols.x = inClock(cols.x, "min");
+    clockAt = "min";
+  } else if (["lines", "cloud"].includes(p.kind) && !["count", "share", "sum"].includes(q.how)) {
+    const both = momentsIn(t, cols.x, cols.by);
+    if (both) {
+      cols.x = both.x;
+      delete cols.by;
+      if (both.by) cols.by = both.by;
+      day = both.day;
+    } else if (timesOfDay(cols.x)) {
+      // 06:00, 10:01 and 22:06 along the bottom stand as far apart as they are. Even steps keep their own names.
+      const c: Col = cols.x,
+        h = c.raw.map((s) => (squash(s) ? hoursOf(s) : NaN)),
+        l = [...new Set(h.filter((v) => !Number.isNaN(v)))].sort((a, b) => a - b),
+        gaps = l.slice(1).map((v, i) => v - l[i]!);
+      if (l.length > 2 && Math.max(...gaps) > Math.min(...gaps) * 1.02) {
+        cols.x = { ...c, type: "number", dp: 4, num: Float64Array.from(h) };
+        clockAt = "h";
+      }
+    }
+  }
+  // "5 min", "10 min" and "60 min": each step along the bottom has a column of its own.
+  const wide = p.kind === "lines" && (!cols.x || (!cols.by && !cols.x.num && cols.x.type !== "date")) ? stepsAcross(Y, p.acrossName, text) : null;
+  if (wide) {
+    if (cols.x && !cols.by) cols.by = cols.x;
+    delete cols.x;
+    if (wide.clockAt) clockAt = wide.clockAt;
+  }
+  // "Position 1", "Position 2" and "Position 3" are goes at one reading, where the plan asks for their average and speaks of none of them by itself.
+  let goes = wide ? null : goesIn(p, Y, cols);
+  const several = Y.length > 1 && !goes && !wide;
+  // A row holds two or three numbers side by side. With five rooms in x and two bands in by, the bands are the sides and each room is a row.
+  if (["pairs", "sides"].includes(p.kind) && !several && cols.x && cols.by && kindsIn(cols.x) > 3 && kindsIn(cols.by) < 4)
+    [cols.x, cols.by] = [cols.by, cols.x];
+  if (p.kind === "whole" && !several && cols.x && cols.by && wholesInX(t, cols.x, cols.by, Y[0], q.leaveOut, p, text))
+    [cols.x, cols.by] = [cols.by, cols.x];
+  const { x, by, over } = cols;
+  let how = q.how || (Y.length ? "each" : "count");
+  // A dated event has its name and its day, and nothing was measured.
+  if (!Y.length && how !== "count" && p.kind !== "dates") return { cant: `"${how}" needs a column in y.` };
+  if (p.kind === "dates" && !Y.length && !by) return { cant: 'Dated events need the column that names each event in "by".' };
+  if (["lines", "cloud", "dates"].includes(p.kind) && !x && !wide) return { cant: `"${p.kind}" needs a column in x.` };
   const words = ["count", "share"].includes(how) ? undefined : Y.find((c) => !c.num);
   if (words) return { cant: `The column "${words.name}" holds words, so it has no ${how === "each" ? "numbers to draw" : how}.` };
+  const dated = ["count", "share"].includes(how) ? undefined : Y.find((c) => c.type === "date"),
+    days = !!dated && how === "each" && !over && ["pairs", "sides"].includes(p.kind) && Y.every((c) => c.type === "date");
+  if (dated && !days)
+    return {
+      cant: `The column "${dated.name}" holds dates, and a scale of amounts has no place for them. Dates stand in x, or two columns of them are "pairs", such as a planned day and the actual one.`,
+    };
   if (several && ["cloud", "dates"].includes(p.kind)) return { cant: `"${p.kind}" takes one column in y, and there are ${Y.length}.` };
   const rate = rateOf(q, how, over);
   if (isCant(rate)) return rate;
 
-  const kept = leftIn(t, q.leaveOut);
-  if (isCant(kept)) return kept;
+  const left = leftIn(t, q.leaveOut, Y.length > 1 ? Y : []);
+  if (isCant(left)) return left;
+  const { gone } = left;
+  let kept = left.rows;
+  // Three questions about one thing, or one athlete's six sprints. Where several rows of the file stand together each is somebody, whose own average is their number.
+  const mine: { of: string[]; partly: number } = { of: [], partly: 0 };
+  if (goes) {
+    const places = new Set(kept.map((i) => [x, by].map((c) => bare(c?.raw[i] ?? "")).join("|"))).size;
+    if (kept.length >= 3 * places || (["pairs", "sides"].includes(p.kind) && x && kindsIn(x) > 3)) {
+      const one = rowsOwn(Y, kept, how, gone);
+      mine.of = Y.map((c) => headed({ ...c, unit: undefined }, t));
+      mine.partly = one.partly;
+      Y.splice(0, Y.length, one.col);
+      goes = null;
+    }
+  }
   // What names each row of the picture, and what runs across it. Columns side by side are the lines or the rows of a picture, or the numbers across each of its rows.
   const over1 = several && ["pairs", "sides", "whole"].includes(p.kind),
     sideways = ["lines", "pairs", "sides", "whole", "cloud", "dates"].includes(p.kind),
     across = !over1 && sideways ? x : undefined,
-    named = over1 ? (by ?? x) : (by ?? (across ? undefined : x));
+    called = over1 ? (by ?? x) : (by ?? (across ? undefined : x)),
+    // Two numbers for each of 27 students and no name for any of them, or only their codes: each row of the file is a row of the picture, and prints no name.
+    unnamed = over1 && how === "each" && (!called || onlyCodes(t, called, kept)),
+    named = unnamed ? undefined : called;
+  let half = 0;
+  if (unnamed) {
+    const whole = kept.filter((i) => Y.every((c) => has(c, i) && !gone(c, i)));
+    half = kept.length - whole.length;
+    kept = whole;
+    if (!kept.length) return { cant: "No row of the file has a number in every one of those columns." };
+  }
   if (several && !over1 && named)
     return { cant: `${Y.length} columns in y are ${Y.length} things compared already, so "${named.name}" can't split them too.` };
   if (over1 && by && x)
     return { cant: `With ${Y.length} columns in y the rows are named by one column, and there are two, "${x.name}" and "${by.name}".` };
-  const heads = several ? headings(Y, [...p.strong, p.note.on, p.title]) : [];
+  const heads = several ? headings(Y, [...p.strong, p.note.on, p.title], namesFor(q, text), [p.measure, p.finding, text]) : [];
   if (isCant(heads)) return heads;
   const N =
     several && !over1
       ? { names: heads, of: () => 0, inOrder: false }
-      : named
-        ? levelsOf(named, kept, [...p.strong, p.note.on, p.title])
-        : { names: [""], of: () => 0, inOrder: true };
+      : unnamed
+        ? placed(kept)
+        : named
+          ? levelsOf(named, kept, [...p.strong, p.note.on, p.title], namesFor(q, text))
+          : { names: [""], of: () => 0, inOrder: true };
   if (isCant(N)) return N;
   if (p.kind === "lines" && N.names.length > SPLIT)
     return {
       cant: `${named ? `The column "${named.name}" has ${N.names.length} values` : `There are ${N.names.length} columns in y`}, and lines are split into ${SPLIT} at most.`,
     };
   // With a mark for each row of the file there is no step to gather them by.
-  const A: Places | Cant | null = over1
-    ? { of: () => 0, dp: 0, steps: heads }
-    : across
-      ? p.kind === "lines" || p.kind === "cloud" || p.kind === "dates"
-        ? placesIn(across, how === "each" ? "" : q.step, kept)
-        : stepsIn(across, kept, [...p.strong, p.title])
-      : null;
+  const A: Places | Cant | null = wide
+    ? {
+        of: () => 0,
+        dp: wide.dp,
+        ...(wide.date ? { date: true } : {}),
+        ...(wide.steps ? { steps: wide.steps } : {}),
+        ...(wide.said ? { said: wide.said } : {}),
+      }
+    : over1
+      ? { of: () => 0, dp: 0, steps: heads }
+      : across
+        ? p.kind === "lines" || p.kind === "cloud" || p.kind === "dates"
+          ? placesIn(across, how === "each" ? "" : q.step, kept, namesFor(q, text))
+          : stepsIn(across, kept, [...p.strong, p.title], namesFor(q, text))
+        : null;
   if (A && isCant(A)) return A;
   if (p.kind === "cloud" && x && !x.num) return { cant: `The column "${x.name}" holds words, and a cloud needs numbers both ways.` };
 
   const rows = kept.flatMap((i) =>
-      (several ? Y : [undefined]).flatMap((_, k): Entry[] => {
+      (Y.length > 1 ? Y : [undefined]).flatMap((_, k): Entry[] => {
         const row = several && !over1 ? k : N.of(i),
-          at = over1 ? k : A ? A.of(i) : 0;
+          at = wide ? wide.v[k]! : over1 ? k : A ? A.of(i) : 0;
         return row < 0 || at === null ? [] : [{ i, k, row, at }];
       }),
     ),
     // What a rate is worked out of needs both its numbers.
     under = (i: number): number | null => (over ? (over.num && has(over, i) ? over.num[i]! : null) : 1),
-    top = ({ i, k }: Entry): number | null => (Y[k]?.num && has(Y[k]!, i) ? Y[k]!.num![i]! : null),
+    // Whether by the plan or by the write-up's own sum, "2.3 kg of 9.48 kg": what each rate was divided by.
+    per = (i: number): number | null =>
+      over
+        ? under(i)
+        : Y.length === 1 && Y[0]!.work
+          ? Number(/ of (\d[\d,]*(?:\.\d+)?)/.exec(Y[0]!.work.each[i] ?? "")?.[1]?.replace(/,/g, "")) || null
+          : null,
+    top = ({ i, k }: Entry): number | null => (Y[k]?.num && has(Y[k]!, i) && !gone(Y[k]!, i) ? Y[k]!.num![i]! : null),
     value = (e: Entry): number | null => {
       const v = top(e),
         u = under(e.i);
       return v === null || !u ? null : (v / u) * rate.times;
-    },
+    };
+  if (!rows.length) return { cant: "Nothing is left in the file once those rows are left out." };
+  const cells = groupsOf(rows);
+  // "One mark for each" where several stand in one place: the finding's own numbers say that the middle of them was meant, and every one of them is drawn behind it.
+  if (how === "each" && ["dots", "lines"].includes(p.kind)) how = middleMeant(cells, value, p) ?? how;
+  // Two wells at every strength, or three practices in a week: the same thing measured again, unless a column of the file says that they are different things.
+  const split1 = how === "each" && p.kind === "lines" ? apartBy(t, cells, [...Y, ...Object.values(cols)]) : null;
+  if (split1 === "") how = "average";
+  const empty = Y.length === 1 && !["count", "share"].includes(how) ? rows.filter((e) => top(e) === null).length : 0,
+    missed = goes || wide ? rows.filter((e) => top(e) === null).length : 0,
+    // A reading without its place along the bottom stands nowhere on the picture.
+    nowhere = A && across && !over1 ? kept.filter((i) => A.of(i) === null && !has(across, i) && (!Y.length || Y.some((c) => has(c, i)))).length : 0,
     nought = over ? new Set(rows.filter((e) => under(e.i) === 0 && top(e) !== null).map((e) => e.i)).size : 0,
-    unit = !over && rate.times === 1 && Y.every((c) => c.unit === Y[0]?.unit) ? Y[0]?.unit : undefined,
+    unit =
+      over || rate.times !== 1 || (wide && Y.some((c) => c.unit && wide.said?.some((s) => s.endsWith(c.unit!))))
+        ? undefined
+        : goes
+          ? Y.find((c) => c.unit)?.unit
+          : Y.every((c) => c.unit === Y[0]?.unit)
+            ? Y[0]?.unit
+            : undefined,
     most = (l: readonly (number | null)[]): number => Math.max(0, ...l.map((v) => Math.abs(v ?? 0))),
     // A number divided by another has as many figures as anybody asks for: five of them are enough to print from.
     fine = (l: readonly (number | null)[]): number =>
       over || rate.times !== 1 ? Math.max(0, Math.min(6, 4 - Math.floor(Math.log10(most(l) || 1)))) : Math.max(0, ...Y.map((c) => c.dp)),
+    codes = ("codes" in N ? N.codes : undefined) ?? A?.codes,
     base = {
       names: N.names,
       inOrder: N.inOrder,
+      ...(unnamed
+        ? {
+            unnamed: true as const,
+            ...(called ? { codeOf: Object.fromEntries(kept.map((i, k) => [bare(called.raw[i] ?? ""), String(k + 1)])) } : {}),
+          }
+        : {}),
+      ...(codes ? { codes } : {}),
+      ...(several ? { headed: Object.fromEntries(Y.map((c, k) => [bare(c.name), heads[k]!])) } : {}),
       from: t.from,
       ...(unit && how !== "count" && how !== "share" ? { column: unit } : {}),
-      called: { ...(x && !over1 ? { at: headed(x) } : {}), ...(Y.length === 1 && !over ? { v: headed(Y[0]!) } : {}) },
+      called: {
+        ...(x && !over1 ? { at: `${headed(x, t)}${!x.unit && x.num ? tailIn(x, kept) : ""}` } : wide?.called ? { at: wide.called } : {}),
+        ...(Y.length === 1 && !over && !mine.of.length ? { v: headed(Y[0]!, t) } : {}),
+      },
+      ...(clock ? { clock } : {}),
+      ...(clockAt ? { clockAt } : {}),
+      ...(day ? { moments: true as const } : {}),
+      ...(days ? { days: true as const } : {}),
       notes: [
         ...(t.recast ?? []),
-        ...(q.leaveOut.length
-          ? [`Left out: ${listed(q.leaveOut.map((l) => `${l.column} ${listed(l.values.map((v) => squash(v) || "blank"))}`))}.`]
-          : []),
+        ...leftSaid(t, q.leaveOut, Y.length > 1 ? Y : [], { x, by, along: p.kind === "lines" }),
         ...(over
           ? [
               `Each number is ${how === "each" ? "" : "the total of "}${listed(Y.map((c) => plainName(c.name)))} divided by ${how === "each" ? "" : "the total of "}${plainName(over.name)}${rate.times === 1 ? "" : `, times ${number(rate.times)}`}.`,
             ]
           : []),
+        ...(empty
+          ? [
+              `${number(empty)} ${empty === 1 ? "row has" : "rows have"} nothing under \u201c${headed({ ...Y[0]!, unit: undefined }, t)}\u201d, and ${empty === 1 ? "isn\u2019t" : "aren\u2019t"} drawn.`,
+            ]
+          : []),
+        ...(missed ? [`The file has no number for ${number(missed)} of the ${number(rows.length)} readings.`] : []),
+        ...(nowhere
+          ? [
+              `${number(nowhere)} ${nowhere === 1 ? "row has" : "rows have"} nothing under \u201c${headed({ ...across!, unit: undefined }, t)}\u201d, and ${nowhere === 1 ? "isn\u2019t" : "aren\u2019t"} drawn.`,
+            ]
+          : []),
+        ...(half ? [`Left out: ${number(half)} with only ${Y.length > 2 ? "some of the numbers" : "one of the two numbers"}.`] : []),
         ...(nought
           ? [
               `${number(nought)} ${nought === 1 ? "row has" : "rows have"} nought for ${plainName(over!.name)}, and a rate can't be worked out from ${nought === 1 ? "it" : "them"}.`,
@@ -125,20 +306,78 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
           : []),
       ],
     },
-    place = (v: number[]) => (A ? { at: { v, dp: A.dp, ...(A.date ? { date: true } : {}), ...(A.steps ? { steps: A.steps } : {}) } } : {});
-  if (!rows.length) return { cant: "Nothing is left in the file once those rows are left out." };
-  const cells = groupsOf(rows);
+    place = (v: number[]) =>
+      A
+        ? { at: { v, dp: A.dp, ...(A.date ? { date: true } : {}), ...(A.steps ? { steps: A.steps } : {}), ...(A.said ? { said: A.said } : {}) } }
+        : {};
+  const own =
+    over && ["average", "median", "sum"].includes(how)
+      ? ownRates(
+          cells.map((c) => c.is.map((e) => ({ v: top(e), u: under(e.i) }))),
+          how,
+          rate.times,
+          `${text}\n${p.finding}`,
+        )
+      : null;
+  if (own)
+    base.notes.splice(
+      base.notes.indexOf(base.notes.find((s) => s.startsWith("Each number is "))!),
+      1,
+      `Each reading is ${listed(Y.map((c) => plainName(c.name)))} divided by ${plainName(over!.name)}${rate.times === 1 ? "" : `, times ${number(rate.times)}`}. The numbers are the ${how === "median" ? "middle" : "average"} of those.${own.other ? ` The total of one divided by the total of the other gives other numbers.` : ""}`,
+    );
 
-  if (how === "each") {
-    const twice = p.kind === "cloud" || p.kind === "dates" ? undefined : cells.find((c) => c.is.length > 1);
-    if (twice)
-      return {
-        cant: `Several rows of the file share one place (${cells.filter((c) => c.is.length > 1).length} times), so one mark can't be drawn for each. Ask for "average", "median" or "sum".`,
-      };
-    const v = rows.map(value);
-    return { ...base, row: rows.map((r) => r.row), ...place(rows.map((r) => r.at)), v, dp: fine(v) };
+  // Each person's own average first, where the numbers of the write-up are the averages of those.
+  const first =
+    !over && Y.length === 1 && rate.times === 1 && (how === "average" || how === "median")
+      ? personFirst(t, cells, (k, i) => value({ i, k: 0, row: cells[k]!.row, at: cells[k]!.at }), how, `${p.title}. ${p.finding}. ${text}`, [
+          ...Y,
+          ...Object.values(cols),
+        ])
+      : null;
+  if (first) {
+    base.notes.push(`Each ${first.noun}\u2019s own ${how} comes first, and the numbers are the averages of those.`);
+    const every = first.own.flatMap((l, k) => l.map((v) => ({ row: cells[k]!.row, at: cells[k]!.at, v }))),
+      few = every.length <= READINGS,
+      l = few ? every : first.own.map((l, k) => ({ row: cells[k]!.row, at: cells[k]!.at, v: mean(l) }));
+    return {
+      ...base,
+      row: l.map((q) => q.row),
+      ...place(l.map((q) => q.at)),
+      v: l.map((q) => q.v),
+      dp: Math.min(fine(rows.map(value)) + 2, 6),
+      ...(few ? { how: "average" as const, readingIs: first.noun } : {}),
+    };
   }
-  if (!over && (how === "average" || how === "median") && rows.filter((r) => value(r) !== null).length <= READINGS) {
+  if (mine.of.length) {
+    const who = whose(t, cells, [...Y, ...Object.values(cols)]).readingIs ?? "row";
+    base.notes.push(
+      `Each ${who}\u2019s number is the ${how === "median" ? "middle" : "average"} of ${listed(mine.of)}.${mine.partly ? ` ${number(mine.partly)} ${mine.partly === 1 ? "has" : "have"} only some of them.` : ""}`,
+    );
+  }
+  if (p.kind === "dates" && !Y.length) {
+    if (N.names.length < rows.length)
+      return {
+        cant: `"${named!.name}" names ${N.names.length} things and the file has ${rows.length} dated events. Put the column that names each event in "by".`,
+      };
+    return { ...base, inOrder: true, row: rows.map((r) => r.row), ...place(rows.map((r) => r.at)), v: rows.map(() => 1), dp: 0 };
+  }
+  if (how === "each") {
+    const twice = p.kind === "cloud" || p.kind === "dates" ? [] : cells.filter((c) => c.is.length > 1);
+    // A machine that logs 1,368 readings along a stretch gives 8 of the places twice. The line goes through the average there.
+    if (twice.length && p.kind === "lines" && twice.length <= cells.length * 0.05) {
+      const v = cells.map((c) => {
+        const l = c.is.map(value).filter((x) => x !== null);
+        return l.length ? mean(l) : null;
+      });
+      base.notes.push(
+        `${twice.length === 1 ? "One place holds" : `${number(twice.length)} places hold`} ${twice.every((c) => c.is.length === 2) ? "two readings" : "more than one reading"}, and the line goes through their average there.`,
+      );
+      return { ...base, row: cells.map((c) => c.row), ...place(cells.map((c) => c.at)), v, dp: fine(rows.map(value)) };
+    }
+    if (twice.length)
+      return {
+        cant: `Several rows of the file share one place (${cells.filter((c) => c.is.length > 1).length} times), so one mark can't be drawn for each. Ask for "average", "median" or "sum", or put ${split1 ? `"${split1}", which tells them apart,` : "the column that tells them apart"} in "by".`,
+      };
     const v = rows.map(value);
     return {
       ...base,
@@ -146,17 +385,65 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
       ...place(rows.map((r) => r.at)),
       v,
       dp: fine(v),
-      ...(cells.some((c) => c.is.length > 1) ? { how } : {}),
+      ...(rows.some((r) => per(r.i)) ? { per: rows.map((r) => per(r.i)) } : {}),
     };
+  }
+  if ((own || !over) && how !== "sum" && (how === "average" || how === "median") && rows.filter((r) => value(r) !== null).length <= READINGS) {
+    const v = rows.map(value);
+    return {
+      ...base,
+      row: rows.map((r) => r.row),
+      ...place(rows.map((r) => r.at)),
+      v,
+      dp: fine(v),
+      ...(rows.some((r) => per(r.i)) ? { per: rows.map((r) => per(r.i)) } : {}),
+      ...(cells.some((c) => c.is.length > 1)
+        ? { how, ...(goes ? { ...(goes.one ? { readingIs: goes.one } : {}) } : whose(t, cells, [...Y, ...Object.values(cols)])) }
+        : {}),
+    };
+  }
+  // The parts of several wholes go from the most to the least, in one order for them all.
+  if (p.kind === "whole" && A?.loose && A.steps) {
+    const size = A.steps.map((_, k) =>
+        cells
+          .filter((c) => c.at === k)
+          .reduce((a, c) => a + (Y.length && how !== "count" ? c.is.reduce((q, e) => q + (top(e) ?? 0), 0) : c.is.length), 0),
+      ),
+      order = A.steps.map((_, k) => k).sort((a, b) => Number(isRest(A.steps![a]!)) - Number(isRest(A.steps![b]!)) || size[b]! - size[a]! || a - b),
+      to = new Map(order.map((k, i) => [k, i]));
+    A.steps = order.map((k) => A.steps![k]!);
+    for (const c of cells) c.at = to.get(c.at)!;
   }
   const each = { ...base, row: cells.map((c) => c.row), ...place(cells.map((c) => c.at)) };
   if (how === "share") {
-    const want = Y.map((c) => answersIn(c, kept, q.values)),
+    // An answer that nobody gave to one of six questions is no slip, as long as another of them has it.
+    const has1 = (c: Col, v: string): boolean => !isCant(answersIn(c, kept, [v])),
+      want = Y.map((c) =>
+        answersIn(
+          c,
+          kept,
+          q.values.filter((v) => has1(c, v) || !Y.some((o) => o !== c && has1(o, v))),
+        ),
+      ),
       lost = want.find(isCant);
     if (lost) return lost;
     const yes = (e: Entry) => [Y[e.k]!.raw[e.i] ?? "", wordOf(Y[e.k]!, e.i)].some((w) => (want[e.k] as Set<string>).has(bare(w)));
-    const part = cells.map((c) => c.is.filter(yes).length),
-      of = cells.map((c) => c.is.filter((e) => has(Y[e.k]!, e.i) || /[\p{L}\p{N}]/u.test(Y[e.k]!.raw[e.i] ?? "") || yes(e)).length);
+    const part = cells.map((c) => c.is.filter((e) => yes(e) && !gone(Y[e.k]!, e.i)).length),
+      held = cells.map((c) =>
+        c.is.filter((e) => !gone(Y[e.k]!, e.i) && (has(Y[e.k]!, e.i) || /[\p{L}\p{N}]/u.test(Y[e.k]!.raw[e.i] ?? "") || yes(e))),
+      ),
+      gave = held.map((l) => l.filter((e) => yes(e) || !gaveNone(Y[e.k]!, e.i))),
+      ours = sharesTold(part, held, gave, `${text}\n${p.finding}`) ? held : gave,
+      of = ours.map((l) => l.length),
+      silent = held.reduce((a, l) => a + l.length, 0) - of.reduce((a, n) => a + n, 0);
+    if (silent) each.notes = [...each.notes, `Left out: ${number(silent)} who gave no answer.`];
+    // A reader who counts the rows of the file finds one more than the picture has.
+    const nothing = Y.length === 1 ? rows.filter((e) => !gone(Y[0]!, e.i)).length - held.reduce((a, l) => a + l.length, 0) : 0;
+    if (nothing > 0)
+      each.notes = [
+        ...each.notes,
+        `${number(nothing)} ${nothing === 1 ? "row has" : "rows have"} nothing under \u201c${headed({ ...Y[0]!, unit: undefined }, t)}\u201d, and ${nothing === 1 ? "isn\u2019t" : "aren\u2019t"} counted.`,
+      ];
     // Only a picture of shares draws a part beside its whole. On a line or a list of dots the number is the share itself, out of a hundred.
     if (p.kind !== "shares") return { ...each, v: part.map((v, i) => (of[i] ? (100 * v) / of[i]! : null)), dp: 1 };
     return { ...each, v: part, of, dp: 0 };
@@ -166,6 +453,10 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     const read = c.is.filter((e) => top(e) !== null && under(e.i) !== null),
       l = read.map((e) => top(e)!),
       sum = l.reduce((a, b) => a + b, 0);
+    if (own) {
+      const r = c.is.map(value).filter((v): v is number => v !== null);
+      return r.length ? (how === "median" ? median(r) : mean(r)) : null;
+    }
     if (over) {
       const u = read.reduce((a, e) => a + under(e.i)!, 0);
       return u ? (sum / u) * rate.times : null;
@@ -174,6 +465,190 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     return (how === "sum" ? sum : how === "median" ? median(l) : mean(l)) * rate.times;
   });
   return { ...each, v, dp: over || how === "sum" ? fine(v) : Math.min(fine(v) + 2, 6) };
+}
+/**
+ * Whether the wholes stand in x and their parts in by. A plan says which only by its word for a mark, "age group", and by its percentages: 60% is Brand M's part of the
+ * over-55s, and never the over-55s' part of Brand M. The numbers go first.
+ */
+function wholesInX(t: Table, x: Col, by: Col, y: Col | undefined, leave: AskedPlan["file"]["leaveOut"], p: AskedPlan, text: string): boolean {
+  const left = leftIn(t, leave, []);
+  if (isCant(left)) return false;
+  const sum = new Map<string, number>(),
+    add = (k: string, v: number) => sum.set(k, (sum.get(k) ?? 0) + v);
+  for (const i of left.rows) {
+    const v = y ? (y.num && has(y, i) ? y.num[i]! : NaN) : 1,
+      [a, b] = [bare(x.raw[i] ?? ""), bare(by.raw[i] ?? "")];
+    if (Number.isNaN(v) || !a || !b) continue;
+    add(`${a}|${b}`, v);
+    add(`x ${a}`, v);
+    add(`by ${b}`, v);
+  }
+  const cells = [...sum].filter(([k]) => k.includes("|")),
+    share = (whole: "x" | "by") => cells.map(([k, v]) => (100 * v) / (sum.get(`${whole} ${k.split("|")[whole === "x" ? 0 : 1]}`) || NaN)),
+    hits = (whole: "x" | "by", said: string) => {
+      const l = share(whole);
+      return written(said).filter((w) => w.unit === "%" && l.some((v) => Math.abs(v - w.v) <= 0.5001 * 10 ** -w.dp)).length;
+    };
+  for (const said of [`${p.title}. ${p.finding}`, text]) {
+    const [a, b] = [hits("x", said), hits("by", said)];
+    if (a !== b) return a > b;
+  }
+  const called = (c: Col) => akin(p.oneIs, (c.say ?? c.name).replace(/_/g, " "));
+  return called(x) && !called(by);
+}
+/**
+ * Columns that are goes at one reading, "Position 1", "Position 2" and "Position 3" or "Grid line A" and "Grid line B": their headings differ by a number or a letter
+ * alone. A plan that asks for the average of what stands in one row can mean nothing but them; `one` is what each of the readings is from, where the heading says so.
+ */
+const AGAIN = /\b(?:trial|run|rep|repeat|replicate|reading|attempt|test|sample|measurement|take|go|try|shot|position|specimen)s?[\s#.-]*\d+\s*$/i;
+function goesIn(p: AskedPlan, Y: readonly Col[], cols: Record<string, Col>): { one?: string } | null {
+  const q = p.file;
+  if (Y.length < 2 || !["average", "median"].includes(q.how) || Y.some((c) => !c.num || c.type === "date")) return null;
+  // The write-up may say the unit of one of them alone: "position 2, 1.84 s".
+  if (new Set(Y.flatMap((c) => c.unit ?? [])).size > 1) return null;
+  const { x, by } = cols,
+    alone = (c: Col | undefined): boolean => !!c && new Set(c.raw.map(squash)).size === c.raw.length,
+    fits =
+      p.kind === "lines" ? !!x && (!!by || alone(x)) : p.kind === "dots" ? !!(x || by) : ["pairs", "sides"].includes(p.kind) ? !!x && !!by : false,
+    // Where the plan speaks of one of them, they are the things compared. With a column in by they can't be, and names for all of them say nothing.
+    names = Y.map((c) => c.name),
+    // "Reading 1" to "Reading 5" is no name of anything either.
+    own = Y.map((c) => q.called.find((k) => bare(k.value) === bare(c.name))?.name ?? ""),
+    numbered = own.every((t) => AGAIN.test(t)) && new Set(own.map((t) => bare(t.replace(/\d+/g, "")))).size === 1,
+    // Three questions that the plan calls by one name are one thing measured.
+    one = new Set(own.map(bare)).size === 1 && !!own[0],
+    spoken = [p.strong, [p.note.on], by || numbered || one ? [] : q.called.map((c) => c.value)].flat().some((s) => squash(s) && meant(names, s) >= 0);
+  if (!fits || spoken) return null;
+  if (one) return {};
+  const L = Y.map(
+      (c) =>
+        squash(c.name.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/_/g, " "))
+          .toLowerCase()
+          .match(/[a-z]+|\d+/g) ?? [],
+    ),
+    off = L[0]!.flatMap((_, i) => (new Set(L.map((l) => l[i])).size > 1 ? [i] : [])),
+    k = off[0] ?? -1;
+  if (new Set(L.map((l) => l.length)).size > 1 || off.length !== 1 || !L.every((l) => /^(?:\d{1,2}|[a-h])$/.test(l[k]!))) return null;
+  // A step in time isn't a go: "Week 1", "Week 2" and "Week 3" of a class are its course.
+  if (
+    L[0]!
+      .slice(0, k)
+      .some((w) => /^(?:t|time|day|week|month|year|hour|min|minute|sec|second|term|session|lesson|visit|phase|stage|dose|level)$/.test(w))
+  )
+    return null;
+  const word = L[0]!.slice(0, k).join(" ");
+  return /^[a-z]{4,}(?: [a-z]{4,})?$/.test(word) &&
+    !/\b(?:trial|test|reading|repeat|replicate|sample|value|result|score|mark|attempt|measurement|average|mean)s?\b/.test(word)
+    ? { one: word }
+    : {};
+}
+/** Each reading behind an average is one student's, or one patient's, where a column names somebody else for every one of them. A person measured twice in one place makes them readings again. */
+function whose(t: Table, cells: readonly { is: readonly Entry[] }[], used: readonly Col[]): { readingIs?: string } {
+  const c = t.cols.find(
+    (c) =>
+      !c.made &&
+      !used.some((u) => u.name === c.name) &&
+      personLike(c.name) &&
+      cells.every(({ is }) => is.every((e) => squash(c.raw[e.i] ?? "")) && new Set(is.map((e) => bare(c.raw[e.i]!))).size === is.length),
+  );
+  return c ? { readingIs: nounIn(c) } : {};
+}
+/** What a column is called that only counts the goes at one thing, or says where or when it was measured. A specimen is a thing of its own. */
+const SAME_AGAIN =
+  /\b(?:trial|run|rep|repeat|replicate|duplicate|triplicate|reading|attempt|take|go|try|shot|well|plate|date|time|id|no|number|notes?|comments?)\b/i;
+/**
+ * Which column tells the rows that share one place apart, "specimen". Empty where they are the same thing measured again: nothing tells them apart but a well, a date or
+ * the number of the go. Null where only a few places hold more than one, or one holds dozens.
+ */
+function apartBy(t: Table, cells: readonly { is: readonly Entry[] }[], used: readonly Col[]): string | null {
+  const L = cells.filter((c) => c.is.length > 1);
+  if (L.length < cells.length / 2 || cells.some((c) => c.is.length > 12)) return null;
+  const c = t.cols.find((c) => {
+    if (c.made || used.some((u) => u.name === c.name) || c.type === "date" || (c.type === "number" && c.dp > 0)) return false;
+    const all = c.raw.map((v) => bare(v)).filter(Boolean),
+      kinds = new Set(all).size;
+    // An id that no two rows share says nothing of what a row is.
+    if (kinds < 2 || kinds === all.length || SAME_AGAIN.test(plainName(c.name).replace(/_/g, " "))) return false;
+    return L.every(({ is }) => new Set(is.map((e) => bare(c.raw[e.i] ?? ""))).size === is.length);
+  });
+  return c ? c.name : "";
+}
+/** Whether a finding gives the average or the median of what stands together in one place. One figure alone fits too much, and so do two among dozens of places. */
+function middleMeant(cells: readonly { is: readonly Entry[] }[], value: (e: Entry) => number | null, p: AskedPlan): "average" | "median" | null {
+  const L = cells.filter((c) => c.is.length > 1).map((c) => c.is.map(value).filter((v): v is number => v !== null));
+  if (p.kind === "lines" && L.length <= cells.length * 0.05) return null;
+  const figures = cells.length > 12 ? 3 : 2,
+    W = written(`${p.title}. ${p.finding}`).filter((w) => w.text.replace(/\D/g, "").replace(/^0+/, "").length >= figures),
+    hits = (mid: (l: number[]) => number): number =>
+      L.filter((l) => l.length && W.some((w) => Math.abs(Math.abs(w.v) - Math.abs(mid(l))) <= 0.5001 * 10 ** -w.dp)).length,
+    [a, b] = [hits(mean), hits(median)];
+  return a || b ? (b > a ? "median" : "average") : null;
+}
+/** Somebody who gave no answer isn't in a share of the answers. "Don't know" is one, but "No reply from the shop" is a thing that happened to them. */
+const NO_ANSWER =
+  /^(?:n\/?a|not (?:applicable|answered|stated)|no (?:answer|response|reply)|prefer(?:s|red)? not to (?:say|answer)|skipped|blank|missing|refused)\b(?!\s+(?:from|by|within|after|until)\b)/i;
+/** The file's own words say so, or its key of codes left this one without a meaning, as 99 is for "No answer". */
+const gaveNone = (c: Col, i: number): boolean => (c.levels && c.lv && !squash(wordOf(c, i)) ? !has(c, i) : NO_ANSWER.test(wordOf(c, i)));
+/** Whether the write-up counts them in all the same: its own numbers are those of everybody asked, and not those of the people who answered. */
+function sharesTold(part: readonly number[], held: readonly (readonly unknown[])[], gave: readonly (readonly unknown[])[], text: string): boolean {
+  const said = written(text),
+    hits = (l: readonly (readonly unknown[])[], other: readonly (readonly unknown[])[]) =>
+      l.filter((q, i) => {
+        if (q.length === other[i]!.length || !q.length) return false;
+        const pct = (100 * part[i]!) / q.length,
+          not = (100 * part[i]!) / (other[i]!.length || 1);
+        return said.some(
+          (w) =>
+            (!w.dp && w.v === q.length) ||
+            (w.unit === "%" && Math.abs(pct - w.v) <= 0.5001 * 10 ** -w.dp && Math.abs(not - w.v) > 0.5001 * 10 ** -w.dp),
+        );
+      }).length;
+  return hits(held, gave) > hits(gave, held);
+}
+/** A column of times with a colon, which a table reads as words or as times of day. */
+const isClock = (c: Col): boolean => (!c.num || c.type === "date") && colons(c.raw);
+const inClock = (c: Col, as: Clock): Col => {
+  const { levels: _, lv: _2, unit: _3, ...rest } = c;
+  return { ...rest, type: "number", num: Float64Array.from(c.raw, (r) => timeOf(r, as) ?? NaN), dp: 4 };
+};
+/**
+ * The average of rates can be worked out two ways: each row's own rate and then their average, or one total divided by the other. The student's own numbers say
+ * which one is theirs. Where they show neither it is the average of the rows' own rates, which is what "average" says, and "sum" is one total over the other.
+ */
+function ownRates(cells: readonly { v: number | null; u: number | null }[][], how: string, times: number, text: string): { other: boolean } | null {
+  const both = cells.flatMap((c) => {
+      const l = c.flatMap(({ v, u }) => (v === null || !u ? [] : [{ v, u }]));
+      if (!l.length) return [];
+      const r = l.map(({ v, u }) => (v / u) * times);
+      return [{ own: how === "median" ? median(r) : mean(r), all: (l.reduce((a, q) => a + q.v, 0) / l.reduce((a, q) => a + q.u, 0)) * times }];
+    }),
+    apart = both.filter(({ own, all }) => Math.abs(own - all) > 1e-9 * Math.max(1, Math.abs(own))),
+    said = written(text).filter((w) => w.dp > 0 || Math.abs(w.v) >= 10),
+    hits = (f: (b: (typeof both)[number]) => number, g: (b: (typeof both)[number]) => number) =>
+      apart.filter((b) => said.some((w) => Math.abs(f(b) - w.v) <= 0.5001 * 10 ** -w.dp && Math.abs(g(b) - w.v) > 0.5001 * 10 ** -w.dp)).length,
+    mine = hits(
+      (b) => b.own,
+      (b) => b.all,
+    ),
+    whole = hits(
+      (b) => b.all,
+      (b) => b.own,
+    );
+  return (how === "sum" ? mine > whole : mine >= whole) ? { other: apart.length > 0 } : null;
+}
+/** The rows a plan leaves out that hold a number it measures, and how many stay. Another picture of the same table has to leave the same ones out. */
+export function leftOut(
+  tables: readonly Table[],
+  file: { table: string; y: string[]; leaveOut?: AskedPlan["file"]["leaveOut"] },
+): { gone: number; stay: number } {
+  const t = file.leaveOut?.length ? tableOf(tables, file.table) : undefined;
+  if (!t) return { gone: 0, stay: 0 };
+  const ys = file.y.map((n) => columnOf(t, n)).filter((c) => c !== undefined),
+    kept = leftIn(t, file.leaveOut!, ys.length > 1 ? ys : []);
+  if (isCant(kept)) return { gone: 0, stay: 0 };
+  const held = (i: number) => !ys.length || ys.some((c) => has(c, i)),
+    stay = kept.rows.filter((i) => !ys.length || ys.some((c) => has(c, i) && !kept.gone(c, i))).length;
+  return { gone: Array.from({ length: t.n }, (_, i) => i).filter(held).length - stay, stay };
 }
 /** What a rate is multiplied by. A share is out of a hundred whether the plan says so or not. */
 function rateOf(q: AskedPlan["file"], how: string, over: Col | undefined): { times: number } | Cant {
@@ -186,18 +661,90 @@ function rateOf(q: AskedPlan["file"], how: string, over: Col | undefined): { tim
   return times === 1 || (how === "share" && times === 100) ? { times: 1 } : { cant: `A ${how} of rows can't be multiplied by ${q.times}.` };
 }
 /** The headings of columns that stand side by side, as names. A unit they share is the measure's to say. */
-function headings(Y: readonly Col[], said: readonly string[]): string[] | Cant {
+function headings(
+  Y: readonly Col[],
+  said: readonly string[],
+  called: (value: string) => string | undefined,
+  sources: readonly string[],
+): string[] | Cant {
   const units = [...new Set(Y.map((c) => c.unit ?? ""))],
-    names = Y.map((c) => squash((c.say ?? plainName(c.name)).replace(/_/g, " ")));
+    letters = lettersNamed(
+      Y.map((c) => c.name),
+      sources,
+    ),
+    names = inWords(
+      Y.map((c) => called(c.name) ?? called(plainName(c.name)) ?? letters?.[Y.indexOf(c)] ?? squash((c.say ?? plainName(c.name)).replace(/_/g, " "))),
+    );
   if (units.length > 1 && units.every(Boolean))
     return {
       cant: `The columns in y are in different units (${listed(units)}), and one scale can't hold them. Ask for the one that proves the finding.`,
     };
   // The plan's own word for a column is the one a reader sees, where only one of its words can mean it.
   return names.map((n, k) => {
-    const mine = said.slice(0, -2).filter((s) => s && meant(names, s) === k);
+    // Its own heading, "A_TIME", is the file's word and nobody else's.
+    const mine = said.slice(0, -2).filter((s) => s && bare(s) !== bare(Y[k]!.name) && meant(names, s) === k);
     return mine.length === 1 ? squash(mine[0]!) : n;
   });
+}
+
+/**
+ * What "A_TIME" and "B_TIME" are of: "list layout (A) and calendar layout (B)" in the measure or the finding, or "one long scrolling list (A)" in the write-up. Only where
+ * headings differ by that letter alone, or by one word cut short, and one source names every one of them.
+ */
+export function lettersNamed(heads: readonly string[], sources: readonly string[]): string[] | null {
+  const parts = heads.map((h) =>
+      plainName(h)
+        .split(/[\s_-]+/)
+        .filter(Boolean),
+    ),
+    one = parts[0] ?? [];
+  if (heads.length < 2 || parts.some((q) => q.length !== one.length)) return null;
+  const apart = one.flatMap((_, k) => (parts.every((q) => q[k]!.toLowerCase() === one[k]!.toLowerCase()) ? [] : [k])),
+    at = apart[0] ?? -1;
+  if (apart.length !== 1) return null;
+  const letters = parts.map((q) => q[at]!.toUpperCase());
+  if (new Set(letters).size < letters.length) return null;
+  // "imp_sign" and "perf_sign" under "importance and performance": a heading cut short, and the one word of the measure or the finding that begins so.
+  if (letters.every((l) => /^\p{L}{3,}$/u.test(l) && !/^(?:PRE|POST)$/.test(l)))
+    for (const s of sources.slice(0, 2)) {
+      const words = [...new Set((s.match(/\p{L}{5,}/gu) ?? []).map((w) => w.toLowerCase()))],
+        full = letters.map((l) => words.filter((w) => w.startsWith(l.toLowerCase()) && w.length > l.length + 1)),
+        names = full.map((l) => (l.length === 1 ? l[0]!.replace(/^./, (c) => c.toUpperCase()) : ""));
+      if (names.every(Boolean)) return names;
+    }
+  if (!letters.every((l) => /^[A-D]$/.test(l))) return null;
+  for (const s of sources) {
+    const names = letters.map((l) => {
+      const before = new RegExp(
+        `([^.;:!?()\\n]{3,160}?)\\s*\\((?:(?:design|version|layout|condition|option|group|type|method|prototype|model)\\s+)?${l}\\)`,
+        "u",
+      ).exec(s)?.[1];
+      return before ? thingAt(before) : null;
+    });
+    if (names.every((n) => n) && new Set(names).size === names.length) return names as string[];
+  }
+  return null;
+}
+/** The thing a clause ends on: "the calendar layout" of "list layout (A) and the calendar layout", "calendar with filters" of "shows the week as a calendar with filters". */
+function thingAt(clause: string): string | null {
+  const words = squash(clause.split(/,\s/).at(-1)!).split(" "),
+    /* A name of five words at most, begun after a word that can't be in one. */ edge =
+      /^(?:is|was|are|were|be|as|than|of|on|in|to|at|by|and|or|with|from|using|used|called|against|versus|vs\.?|shows?|had|has)$/i;
+  for (let k = 0; k < words.length; k++) {
+    if (k && !edge.test(words[k - 1]!)) continue;
+    const l = words.slice(k);
+    while (l.length > 1 && /^(?:the|an?|my|our|their|its|one|this|that)$/i.test(l[0]!) && (!/^one$/i.test(l[0]!) || l.length > 2)) l.shift();
+    if (l.length && l.length < 6 && !edge.test(l[0]!) && l.some((w) => /\p{L}{3}/u.test(w))) return l.join(" ").replace(/^./, (c) => c.toUpperCase());
+  }
+  return null;
+}
+
+/** "PRE_SCORE" and "POST_SCORE" are "Before" and "After", and "GRIP LEFT" beside them is "Grip left". */
+function inWords(names: string[]): string[] {
+  const [a, b] = names.map((n) => /^(pre|post)(?=[\s-]|$)[\s-]*(.*)$/i.exec(n));
+  if (names.length === 2 && a && b && a[1]!.toLowerCase() === "pre" && b[1]!.toLowerCase() === "post" && a[2]!.toLowerCase() === b[2]!.toLowerCase())
+    return ["Before", "After"];
+  return names.map((n) => (/^[\p{Lu}\d\s-]+$/u.test(n) && /\p{Lu}{4}/u.test(n) ? n.charAt(0) + n.slice(1).toLowerCase() : n));
 }
 
 function tableOf(all: readonly Table[], said: string): Table | undefined {
@@ -227,23 +774,118 @@ function columnOf(t: Table, said: string): Col | undefined {
   return undefined;
 }
 /** A column's heading in words, with its unit: "Time, min". */
-const headed = (c: Col): string => {
-  const name = squash((c.say ?? plainName(c.name)).replace(/_/g, " "));
+const headed = (c: Col, t: Table): string => {
+  const said = squash((c.say ?? plainName(c.name)).replace(/_/g, " ")),
+    // "Q3 mins phone in bed" is question 3 of a survey. Beside nothing past Q4 it may be a quarter, and keeps its number.
+    asks = t.cols.some((x) => /^Q(?:[5-9]|\d\d)(?!\d)/i.test(x.name)),
+    name = asks ? said.replace(/^Q\d{1,3}[a-z]?[\s.:)-]+(\S)/i, (_, a: string) => a.toUpperCase()) : said;
   return c.unit && !name.includes(c.unit) ? `${name}, ${c.unit}` : name;
 };
 const wordOf = (c: Col, i: number): string => (c.levels && c.lv ? (c.levels[c.lv[i]!] ?? "") : squash(c.raw[i] ?? ""));
 
 /** The rows that stay once `leaveOut` is done. Every value it names has to be in the file. */
-function leftIn(t: Table, leave: AskedPlan["file"]["leaveOut"]): number[] | Cant {
+function leftIn(
+  t: Table,
+  leave: AskedPlan["file"]["leaveOut"],
+  beside: readonly Col[],
+): { rows: number[]; gone: (c: Col, i: number) => boolean } | Cant {
   let rows = Array.from({ length: t.n }, (_, i) => i);
+  const cells = new Map<Col, Set<string>>();
   for (const l of leave) {
     const c = columnOf(t, l.column);
     if (!c) return { cant: `The file has no column called "${l.column}", named in leaveOut.` };
-    const gone = answersIn(c, rows, l.values);
-    if (isCant(gone)) return gone;
-    rows = rows.filter((i) => !gone.has(bare(c.raw[i] ?? "")) && !(bare(wordOf(c, i)) && gone.has(bare(wordOf(c, i)))));
+    // Of six volunteers' columns only four have a "<LOQ". A value that some column named here holds is no slip where another lacks it.
+    const own = [...new Set([...c.raw.map(squash), ...rows.map((i) => wordOf(c, i))].filter(Boolean))],
+      there = l.values.filter(
+        (v) =>
+          !v.trim() ||
+          meant(own, v) >= 0 ||
+          own.some((a) => bare(a) === bare(v)) ||
+          !leave.some((o) => o !== l && o.values.some((w) => bare(w) === bare(v)) && columnOf(t, o.column)?.raw.some((a) => bare(a) === bare(v))),
+      ),
+      out = answersIn(c, rows, there);
+    if (isCant(out)) return out;
+    // In one of several columns side by side a value is left out by itself: volunteer 1 keeps the reading of an hour that volunteer 2 has none for.
+    if (beside.includes(c)) cells.set(c, out);
+    else rows = rows.filter((i) => !said1(c, i, out));
   }
-  return rows;
+  return { rows, gone: (c, i) => !!cells.get(c) && said1(c, i, cells.get(c)!) };
+}
+/** A column that code made, "yes where Q3 is 4 or 5", has no text of its own. */
+const said1 = (c: Col, i: number, out: ReadonlySet<string>): boolean =>
+  (c.raw.length > 0 && out.has(bare(c.raw[i] ?? ""))) ||
+  (!c.raw.length && out.has("") && !has(c, i)) ||
+  (!!bare(wordOf(c, i)) && out.has(bare(wordOf(c, i))));
+const low = (t: string): string => (/^\p{Lu}\p{Ll}*(?!\S)/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t),
+  either = (l: readonly string[]): string => (l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} or ${l.at(-1)}`);
+/** What was left out, in words. A blank in one of several columns side by side is nothing anybody left out. */
+function leftSaid(t: Table, leave: AskedPlan["file"]["leaveOut"], beside: readonly Col[], named: { x?: Col; by?: Col; along: boolean }): string[] {
+  const cells = (l: AskedPlan["file"]["leaveOut"][number]) => beside.some((c) => c === columnOf(t, l.column)),
+    all = Array.from({ length: t.n }, (_, i) => i),
+    // A trial that was wrong and too slow is left out once.
+    out1 = new Set<number>(),
+    // "Well B5" and "City of London" are things with a name. "Correct 0" is a code, and says something only as how many rows have it.
+    said = leave
+      .filter((l) => !cells(l))
+      .flatMap((l) => {
+        const c = columnOf(t, l.column),
+          out = c && answersIn(c, all, l.values);
+        if (!c || !out || isCant(out)) return [];
+        const mine = all.filter((i) => said1(c, i, out) && !out1.has(i)),
+          n = mine.length,
+          more = mine.length && out1.size && all.some((i) => out1.has(i) && said1(c, i, out)) ? " more" : "",
+          name = headed({ ...c, unit: undefined }, t),
+          given = l.values.map(squash).filter(Boolean),
+          rows = `${number(n)}${more} ${n === 1 ? "row" : "rows"}`,
+          words = given.every((v) => /\p{L}{4}/u.test(v) && !rangeOf(v, c)),
+          amounts = given.every((v) => rangeOf(v, c) || /^-?[\d.,]+$/.test(v)),
+          unit = c.unit && amounts ? ` ${c.unit}` : "";
+        if (!n) return [];
+        mine.forEach((i) => out1.add(i));
+        if (!given.length) return [`${rows} with nothing under \u201c${name}\u201d`];
+        if (given.every((v) => NO_ANSWER.test(v))) return [`${rows} where ${low(name)} is ${either(given.map((v) => `\u201c${v}\u201d`))}`];
+        if (c === named.by || (c === named.x && (named.along || !amounts)))
+          return [
+            words || c.type === "date"
+              ? listed(given)
+              : named.along && amounts && unit && !given.some((v) => rangeOf(v, c))
+                ? `${listed(given)}${unit}`
+                : `${name} ${listed(given)}`,
+          ];
+        if (words) return [`${rows} where ${low(name)} is ${either(given.map((v) => `\u201c${v}\u201d`))}`];
+        return [amounts ? `${rows} where ${low(name)} is ${either(given)}${unit}` : `${name} ${listed(given)}`];
+      }),
+    given = [...new Set(leave.filter(cells).flatMap((l) => l.values.map(squash).filter(Boolean)))];
+  return [
+    ...(said.length ? [`Left out: ${listed(said)}.`] : []),
+    ...(given.length ? [`Left out: what the file gives as ${listed(given.map((v) => `"${v}"`))}.`] : []),
+  ];
+}
+/** How many different things a column holds. */
+const kindsIn = (c: Col): number => new Set(c.raw.map(squash).filter(Boolean)).size;
+/** So many rows are named, and no more. */
+const NAMED = 16;
+/** A column that tells the rows apart and says nothing of any of them: a person's "P14", or a running number under "ID" where the rows are too many to be named. */
+function onlyCodes(t: Table, c: Col, rows: readonly number[]): boolean {
+  const raw = rows.map((i) => squash(c.raw[i] ?? ""));
+  return new Set(raw).size === raw.length && (codedPeople(raw, c.name) || (rows.length > NAMED && namesRow(t, c)));
+}
+/** The rows of the file by their place in it. The picture sorts them, and prints none of these numbers. */
+const placed = (rows: readonly number[]): { names: string[]; of: (i: number) => number; inOrder: boolean; codes?: { 0: string; 1: string } } => {
+  const at = new Map(rows.map((i, k) => [i, k]));
+  return { names: rows.map((_, k) => String(k + 1)), of: (i) => at.get(i) ?? -1, inOrder: false };
+};
+const NUM = "(-?\\d[\\d,]*(?:\\.\\d+)?)",
+  UNDER = new RegExp(`^(?:below|under|less than|lower than|shorter than|before|<) ?${NUM}(?!.*\\d)`, "i"),
+  OVER = new RegExp(`^(?:above|over|more than|greater than|higher than|longer than|after|>) ?${NUM}(?!.*\\d)`, "i"),
+  OUTSIDE = new RegExp(`^outside(?: of)? ${NUM}[^\\d-]*?(?:to|and|-|\u2013) ?${NUM}(?!.*\\d)`, "i");
+/** "Below 200", "above 3000" and "outside 200 to 3000" stand for every number of a column that is so. */
+function rangeOf(said: string, c: Col): ((v: number) => boolean) | null {
+  if (!c.num || c.type !== "number") return null;
+  const s = squash(said),
+    v = (t: string) => Number(t.replace(/,/g, "")),
+    [a, b, o] = [UNDER, OVER, OUTSIDE].map((re) => re.exec(s));
+  return a ? (x) => x < v(a[1]!) : b ? (x) => x > v(b[1]!) : o ? (x) => x < v(o[1]!) || x > v(o[2]!) : null;
 }
 /** The answers in a column that somebody lists, as the file writes them. A year stands for every day in it. */
 function answersIn(c: Col, rows: readonly number[], said: readonly string[]): Set<string> | Cant {
@@ -256,11 +898,21 @@ function answersIn(c: Col, rows: readonly number[], said: readonly string[]): Se
       out.add("");
       continue;
     }
+    const within = rangeOf(s, c);
+    if (within) {
+      for (const i of rows) if (has(c, i) && within(c.num![i]!)) out.add(bare(c.raw[i] ?? ""));
+      continue;
+    }
     const n = Number(s),
       hit = all.filter((a) => bare(a) === bare(s) || (s.trim() !== "" && Number.isFinite(n) && a !== "" && Number(a) === n)),
       year = !hit.length && c.type === "date" && /^\d{4}$/.test(s.trim()) ? all.filter((a) => new RegExp(`(?<!\\d)${s.trim()}(?!\\d)`).test(a)) : [],
       near = hit.length || year.length ? -1 : meant(all, s);
-    if (!hit.length && !year.length && near < 0) lost.push(s);
+    if (!hit.length && !year.length && near < 0) {
+      // "Not stated" is the codebook's word for the 9 that this table holds as no answer. Where there is none, there is none to leave out.
+      if (!NO_ANSWER.test(squash(s)) && !/^(?:unknown|not (?:known|given|recorded))$/i.test(squash(s))) lost.push(s);
+      else for (const i of rows) if (squash(c.raw[i] ?? "") && !squash(wordOf(c, i))) out.add(bare(c.raw[i]!));
+      continue;
+    }
     for (const a of [...hit, ...year, ...(near >= 0 ? [all[near]!] : [])]) out.add(bare(a));
   }
   return lost.length
@@ -277,7 +929,12 @@ function answersIn(c: Col, rows: readonly number[], said: readonly string[]): Se
  * The values a column splits the rows into, by the names the plan uses for them. A file writes "A" under "Steel" where a person says "Steel A", and "5" under
  * "band, GHz" for "5 GHz". The naming that most of the plan's own words agree with is the one a reader sees.
  */
-function levelsOf(c: Col, rows: readonly number[], said: readonly string[]): { names: string[]; of: (i: number) => number; inOrder: boolean } | Cant {
+function levelsOf(
+  c: Col,
+  rows: readonly number[],
+  said: readonly string[],
+  called: (value: string) => string | undefined = () => undefined,
+): { names: string[]; of: (i: number) => number; inOrder: boolean; codes?: { 0: string; 1: string } } | Cant {
   const raw = [...new Set(rows.map((i) => squash(c.raw[i] ?? "")).filter(Boolean))],
     first = new Map(rows.map((i) => [squash(c.raw[i] ?? ""), i] as const)),
     rank = (r: string) => (c.num && has(c, first.get(r)!) ? c.num[first.get(r)!]! : c.lv ? c.lv[first.get(r)!]! : 0),
@@ -316,32 +973,85 @@ function levelsOf(c: Col, rows: readonly number[], said: readonly string[]): { n
           ),
     at = new Map(raw.map((r, k) => [r, k])),
     // "1", "2" and "3", or "Y" and "N", say nothing by themselves: the column's own heading, or its unit, goes with them.
-    bareCodes = /\p{L}{3}/u.test(head) && whole.every((n) => /^(?:\d{1,3}|\p{L}|yes|no)$/iu.test(n)),
+    bareCodes = /\p{L}{3}/u.test(head) && whole.every((n) => /^(?:\d{1,3}(?:\.\d+)?|\p{L}|yes|no)$/iu.test(n)),
+    // "band_GHz" gives 2.4 and 5 their unit.
+    tail =
+      c.unit ??
+      /[_\s([]([^\s_()[\]]{1,8})[)\]]?$/
+        .exec(c.name)
+        ?.slice(1)
+        .find((u) => (isUnit(u) && /\p{Lu}|\//u.test(u)) || /^[kMGTm\u00b5n]?(?:Hz|W|V|A|J|N|Pa|Wh)$/.test(u)),
     Head = headed1[0]!.slice(0, headed1[0]!.length - raw[0]!.length).trim(),
+    // "0" and "1" under "Society" are "No society" and "Society".
+    codes1 = bareCodes ? thereOrNot(head, raw) : null,
     clear = !bareCodes
       ? whole
-      : whole.every((n) => /^(?:y|n|yes|no)$/i.test(n))
-        ? whole.map((n) => `${Head}: ${/^y/i.test(n) ? "yes" : "no"}`)
-        : c.unit
-          ? whole.map((n) => `${n} ${c.unit}`)
-          : whole.map((n) => `${Head} ${n}`);
+      : codes1
+        ? raw.map((r) => codes1[r as "0" | "1"])
+        : whole.every((n) => /^(?:y|n|yes|no)$/i.test(n))
+          ? whole.map((n) => `${Head}: ${/^y/i.test(n) ? "yes" : "no"}`)
+          : tail
+            ? whole.map((n) => `${n} ${tail}`)
+            : whole.map((n) => `${Head} ${n}`);
   // Among worded answers a bare number is one the codebook gives no word for, and as a rule it means that nobody answered.
   const odd = clear.filter((n) => /^-?\d{1,4}$/.test(n));
   if (odd.length && odd.length < clear.length && clear.every((n) => odd.includes(n) || /\p{L}{3}/u.test(n)))
     return {
       cant: `The column "${c.name}" holds ${listed(odd)} among its worded answers, and nothing says what ${odd.length > 1 ? "they stand" : "it stands"} for. If it means no answer, name it in leaveOut.`,
     };
-  return { names: clear, of: (i) => at.get(squash(c.raw[i] ?? "")) ?? -1, inOrder };
+  // The plan's own names for the codes, where no two of them are one.
+  // "03/03/2025" is a day as a file types it, and "3 Mar 2025" as a person reads it.
+  const typed = raw.map((r) => (/^\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}$/.test(r) ? parseDay(r) : null)),
+    days = c.type === "date" && typed.every((d) => d?.grain === "day") ? typed.map((d) => date(d!.d, "day")) : null,
+    years = new Set((days ?? []).map((d) => d.slice(-4))),
+    shown = days && clear.every((n, k) => bare(n) === bare(raw[k]!)) ? days.map((d) => (years.size === 1 ? d.slice(0, -5) : d)) : clear,
+    given = raw.map((r, k) => called(r) ?? called(wordOf(c, first.get(r)!)) ?? called(clear[k]!) ?? shown[k]!),
+    all = new Set(given.map(bare)).size === given.length ? given : shown;
+  return { names: all, of: (i) => at.get(squash(c.raw[i] ?? "")) ?? -1, inOrder, ...(codes1 ? { codes: codes1 } : {}) };
 }
-type Places = { of: (i: number) => number | null; dp: number; date?: boolean; steps?: string[] };
-const stepsIn = (c: Col, rows: readonly number[], said: readonly string[]): Places | Cant => {
-  const l = levelsOf(c, rows, [...said, ""]);
-  return isCant(l) ? l : { of: (i) => (l.of(i) < 0 ? null : l.of(i)), dp: 0, steps: l.names };
+/** A name in the plan stands for a value of the file, as long as it keeps the value's own numbers and brings in none that the write-up lacks. */
+function namesFor(q: AskedPlan["file"], text: string): (value: string) => string | undefined {
+  const figures = (s: string): string[] => s.match(/\d+(?:\.\d+)?/g) ?? [],
+    known = new Set(figures(text));
+  return (value) => {
+    const name = squash(q.called.find((c) => bare(c.value) === bare(value))?.name ?? "");
+    if (!name || name.length > 48) return undefined;
+    const own = figures(value),
+      day = parseDay(value);
+    if (day?.grain === "day" && dayFits(day.d, name)) return name;
+    // The number of a survey's question, "I_Q3", is no number of its answers'.
+    const asked = /^(?:[A-Za-z]{1,4}[_ .-])?(?:Q|item)[_ ]?\d{1,3}[a-z]?$/i.test(squash(value));
+    return own.every((n) => asked || figures(name).includes(n) || /^\d$/.test(value)) && figures(name).every((n) => own.includes(n) || known.has(n))
+      ? name
+      : undefined;
+  };
+}
+type Places = {
+  of: (i: number) => number | null;
+  dp: number;
+  date?: boolean;
+  steps?: string[];
+  /** The steps stand in no order of their own. */ loose?: true;
+  /** The steps as the file's headings write them, "5 min". */ said?: string[];
+  codes?: { 0: string; 1: string };
+};
+const stepsIn = (c: Col, rows: readonly number[], said: readonly string[], called?: (value: string) => string | undefined): Places | Cant => {
+  const l = levelsOf(c, rows, [...said, ""], called);
+  return isCant(l)
+    ? l
+    : {
+        of: (i) => (l.of(i) < 0 ? null : l.of(i)),
+        dp: 0,
+        steps: l.names,
+        ...(l.inOrder ? {} : { loose: true as const }),
+        ...(l.codes ? { codes: l.codes } : {}),
+      };
 };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** Where each row stands along the bottom: to scale for numbers and days, in the file's own order for names. */
-function placesIn(c: Col, step: string, rows: readonly number[]): Places | Cant {
+function placesIn(c: Col, step: string, rows: readonly number[], called?: (value: string) => string | undefined): Places | Cant {
   const gap = (i: number) => !c.num || !has(c, i);
   if (c.type === "date" && c.num) {
     // To the nearest thousandth of a second: a day's fraction for one o'clock comes out a hair before it.
@@ -364,10 +1074,44 @@ function placesIn(c: Col, step: string, rows: readonly number[]): Places | Cant 
   }
   if (step && step !== "year" && !(c.num && rows.every((i) => gap(i) || c.num![i]! % 1 === 0)))
     return { cant: `The column "${c.name}" holds no dates, so it has no "${step}".` };
-  if (c.num && rows.some((i) => !gap(i))) return { of: (i) => (gap(i) ? null : c.num![i]!), dp: c.dp };
-  const l = levelsOf(c, rows, ["", ""]);
+  if (c.num && rows.some((i) => !gap(i))) return inWordsOf(c, rows) ?? { of: (i) => (gap(i) ? null : c.num![i]!), dp: c.dp };
+  const l = levelsOf(c, rows, ["", ""], called);
   if (isCant(l)) return l;
   return { of: (i) => (l.of(i) < 0 ? null : l.of(i)), dp: 0, steps: l.names };
+}
+/** ", days" of a column that says "1 day", "7 days" and "28 days", where the scale prints 1, 7 and 28. */
+function tailIn(c: Col, rows: readonly number[]): string {
+  const own = new Set(
+    rows.flatMap((i) =>
+      has(c, i) ? [(/^[-\u2212]?\d[\d,]*(?:\.\d+)?\s?(\p{L}{1,12})$/u.exec(squash(c.raw[i] ?? ""))?.[1] ?? "").toLowerCase()] : [],
+    ),
+  );
+  if (!own.size || own.has("")) return "";
+  const long = [...own].sort((a, b) => b.length - a.length)[0]!;
+  return [...own].every((w) => w === long || `${w}s` === long) ? `, ${long}` : "";
+}
+/** "Apr" to "Mar" are steps with names, and no scale from 3 to 14. A month that is missing keeps its place, and its name where the others are months. */
+function inWordsOf(c: Col, rows: readonly number[]): Places | null {
+  if (c.type !== "order" || !c.levels) return null;
+  const l = rows.filter((i) => has(c, i)),
+    at = l.map((i) => c.num![i]!),
+    name = new Map(l.map((i) => [c.num![i]!, squash(c.raw[i] ?? "")]));
+  // "Week 3" says its own number, and so does "2019/20".
+  if (l.every((i) => squash(c.raw[i] ?? "").includes(String(Math.trunc(c.num![i]!))))) return null;
+  const own = [...name.keys()].sort((a, b) => a - b),
+    lo = own[0]!,
+    whole = at.every((v) => v % 1 === 0) && own.at(-1)! - lo < 60,
+    months = [...name.values()].every((s) => monthOf(s) >= 0 && /^[a-z]{3,9}\.?$/i.test(s)),
+    long = months && [...name.values()].some((s) => s.replace(".", "").length > 4),
+    steps = whole
+      ? Array.from(
+          { length: own.at(-1)! - lo + 1 },
+          (_, k) => name.get(lo + k) ?? (months ? (long ? LONG_MONTHS : MONTHS)[(((lo + k) % 12) + 12) % 12]! : ""),
+        )
+      : own.map((v) => name.get(v)!),
+    // A missing step without a name of its own would print as nothing at all.
+    full = steps.every(Boolean) ? steps : own.map((v) => name.get(v)!);
+  return { of: (i) => (has(c, i) ? (full === steps && whole ? c.num![i]! - lo : own.indexOf(c.num![i]!)) : null), dp: 0, steps: full };
 }
 function groupsOf(rows: readonly Entry[]): { row: number; at: number; is: Entry[] }[] {
   const all = new Map<string, { row: number; at: number; is: Entry[] }>();

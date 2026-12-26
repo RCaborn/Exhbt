@@ -44,7 +44,7 @@ const COUNTS =
 const PERSON =
     /(?:^|\s)(?:smoker|drinker|driver|member|user|owner|carer|worker|parent|student|veteran|graduate|commuter|beginner|swimmer|runner|player|vegetarian|vegan|citizen|resident|tenant|volunteer|customer|subscriber|manager|speaker)$/,
   STATE =
-    /(?:^|\s)(?:won|online|open|full|empty|sunny|rainy|cloudy|windy|wet|dry|pregnant|correct|late|early|sick|ill|well|asleep|awake|happy)$|^(?:on|off|playing|running|working|raining|snowing)$/;
+    /(?:^|\s)(?:won|online|open|full|empty|sunny|rainy|cloudy|windy|wet|dry|pregnant|correct|late|early|sick|ill|well|asleep|awake|happy|international|national|local|rural|urban|coastal|bilingual|single|native|organic)$|^(?:on|off|playing|running|working|raining|snowing)$/;
 /** What the two halves of a 0 and 1 column are called, "No posters" and "Posters", or null where the heading doesn't say what was there. */
 export function thereOrNot(head: string, levels: readonly string[]): { 0: string; 1: string } | null {
   if (levels.length !== 2 || !levels.includes("0") || !levels.includes("1")) return null;

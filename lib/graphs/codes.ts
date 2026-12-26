@@ -37,7 +37,7 @@ export function longFor(code: string, texts: readonly string[]): string | undefi
       return /[.;:()]/.test(s) || s.split(" ").length > 7 ? undefined : s;
     };
   for (const t of texts)
-    for (const m of t.matchAll(new RegExp(`\\(${c}\\)|,? or ${c}(?![\\w])`, "g"))) {
+    for (const m of t.matchAll(new RegExp(`\\(${c}(?:[,;:] [^()]{1,120})?\\)|,? or ${c}(?![\\w])`, "g"))) {
       const s = fit(t.slice(Math.max(0, m.index - 90), m.index));
       if (s) return s;
     }

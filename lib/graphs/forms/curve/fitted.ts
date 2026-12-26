@@ -26,9 +26,10 @@ import {
   EDGE,
   LEAD,
   type Axis,
+  inTitle,
 } from "../kit";
 import { leftRoom, nameRoom } from "@/components/graphs/draw/plane";
-import { decadeTicks, logTicks, startsAt } from "@/components/graphs/draw/scale";
+import { decadeTicks, logTicks, startsAt, withPlaces } from "@/components/graphs/draw/scale";
 import { plainName } from "../../num";
 import { crossing, filter, fits, kelvin, type Curve, type Family } from "./model";
 import { fittedIn, met, readsOf, type Found } from "./findfit";
@@ -214,6 +215,30 @@ function loud(g: Graph, l: Lot): { big: string; words: string; more?: string } |
   }
   if (more) return { big: more, words: falls(l) ? "it falls as the other rises" : "they rise together" };
   return heardAt(g, "r2") ? { big: `R\u00b2 ${number(l.c!.r2, 2)}`, words: "how near the line they lie, out of 1" } : null;
+}
+
+/** The numbers of the fit that say what `loud` says: where the title gives one of them, that one stays large. */
+const OWN: Record<Family, RegExp> = {
+  straight: /^(?:per|perunit|r|r2)(?:part)?(?::|$)/,
+  exp: /^(?:half|k|rate|each)(?:part)?:/,
+  quad: /^(?:at|econ|top)(?:part)?:/,
+  arr: /^(?:ea:|ten$)/,
+  sat: /^(?:km|top|half)(?:part)?:|^(?:times2?|gap)$/,
+  sig: /^(?:mid|top|half)(?:part)?:|^(?:times2?|gap)$/,
+  rise: /^(?:tau|top)(?:part)?:|^part63$/,
+  power: /^(?:n:|twice$)/,
+  filt: /^(?:cut|design)(?:part)?:|^off(?:hz)?$/,
+  log: /^(?:per|perunit|r|r2|k|n)(?:part)?(?::|$)/,
+};
+/**
+ * "Current rose 13 to 112 mA", "4.9 times faster from 20.1 to 40.1": a title about the readings at the two ends, or how many times one is the other, and not about a
+ * number of the fit. Those are then the large ones, and what the fit gives stands beside its line in the letters of any other word.
+ */
+function byEnds(g: Graph): { first: boolean; last: boolean; times: boolean } | null {
+  const keys = (g.r.facts ?? []).filter((f) => g.r.title.includes(`{${f.id}}`)).map((f) => f.key ?? ""),
+    has = (k: RegExp) => keys.some((q) => k.test(q));
+  if (several(g) || has(OWN[famOf(g)]) || !has(/^(?:first|last|ratiox?):/)) return null;
+  return { first: has(/^first:/), last: has(/^last:/), times: has(/^ratiox?:/) };
 }
 
 /* ---------------- making it ---------------- */
@@ -641,6 +666,9 @@ export const fitted: Kind = {
       ends = set<number[]>(g, "ends", []);
     const zero = !logY && fam !== "filt" && vlo >= 0 && (vlo < vhi * 0.55 || ["exp", "sat", "rise", "sig"].includes(fam)),
       lead = loud(g, L[0]!),
+      two = byEnds(g),
+      /** What the fit gives: the large words of the picture, unless the title is about the readings themselves. */
+      top1 = (text: string) => (two ? { text, weight: "b" as const } : { text, size: big, weight: "f" as const }),
       crowd = !many && !!lead && all.length > 60 && !["exp", "quad", "filt"].includes(fam) && !SPOT[fam],
       roof = nameRoom(s, g.title("y")) + (stair ? z * 2.1 : crowd ? (s.phone ? z * 4.4 : z * 2.2) : 0),
       H1 = s.phone ? 250 : 330,
@@ -693,7 +721,7 @@ export const fitted: Kind = {
       x = (
         inv ? Object.assign((v: number) => turnedX(1 / kelvin(v, kel)), { back: turnedX.back, lo: xlo, hi: xhi, log: false }) : straightX
       ) as Axis["at"];
-    const xt = inv
+    const xt1 = inv
       ? ticks(xlo, xhi, 5)
           .reverse()
           .map((t) => ({ v: t.v, text: t.text }))
@@ -702,6 +730,19 @@ export const fitted: Kind = {
           ? decadeTicks(xlo, xhi).filter((t) => t.v >= xlo * 0.9 && t.v <= xhi * 1.1)
           : logTicks(xlo, xhi, s.phone ? 4 : 7)
         : ticks(nx0, nx1, s.phone ? 4 : 7);
+    // "From 20.1 to 40.1 \u00b0C", "light went 100 to 900": where the readings begin and end, if the title says so.
+    const xt = withPlaces(
+      xt1,
+      L.flatMap((l) => {
+        const X1 = l.on.map((d) => d.x);
+        return (
+          [
+            ["fromx", Math.min(...X1)],
+            ["tox", Math.max(...X1)],
+          ] as const
+        ).flatMap(([key, v]) => (inTitle(g, `${key}:${l.k}`) ? [{ v, text: number(v, g.col("x")?.dp ?? 0) }] : []));
+      }).filter((q, i, all) => all.findIndex((p) => p.v === q.v) === i),
+    ).sort((a, b) => x(a.v) - x(b.v));
     leftAxis(s, y, yt, left, right, g.title("y"), 0, { grid: true });
     s.line("ground", `M${r1(left)} ${r1(foot)}H${r1(right)}`, "gx-axis");
     const marks: { x: number; y: number; k: number; shade: "strong" | "soft" | "quiet" }[] = [],
@@ -867,9 +908,13 @@ export const fitted: Kind = {
             s.write("finding", [{ text: t }], p[0] + (up ? -8 : 8), p[1] - z * LEAD - 4, up ? "end" : "start", { halo: true });
         });
       if (up)
-        words(lead.words, { x: corner[Math.max(1, n)]?.[0] ?? left, y: corner[Math.max(1, n)]?.[1] ?? top }, { big: lead.big, prefer: [-1, -0.4] });
+        words(
+          two ? `${lead.big} ${lead.words}` : lead.words,
+          { x: corner[Math.max(1, n)]?.[0] ?? left, y: corner[Math.max(1, n)]?.[1] ?? top },
+          { ...(two ? {} : { big: lead.big }), prefer: [-1, -0.4] },
+        );
       else {
-        const b = s.write("finding", [{ text: lead.big, size: big, weight: "f" }], corner[0]![0] + 6, corner[0]![1] - big * LEAD - 6, "start", {
+        const b = s.write("finding", [top1(lead.big)], corner[0]![0] + 6, corner[0]![1] - (two ? z * LEAD + 9 : big * LEAD + 6), "start", {
           halo: true,
         });
         s.write("finding", [{ text: lead.words, weight: "b" }], b.x + b.w + 8, corner[0]![1] - z * LEAD - 9, "start", { halo: true });
@@ -890,7 +935,7 @@ export const fitted: Kind = {
         const px = x(v0),
           text = s.phone ? fitRows(s, lead.words, 130, "b", 2) : [lead.words],
           lines = [
-            { text: lead.big, size: big, weight: "f" as const },
+            top1(lead.big),
             ...text.map((q) => ({ text: q, weight: "b" as const })),
             ...(keys[1] && valueOf(g, only, "at") !== null ? [{ text: `peak at ${print(g, only, "at")}`, tone: "muted" as const }] : []),
           ],
@@ -921,7 +966,7 @@ export const fitted: Kind = {
           s.write(
             "finding",
             [
-              { text: lead.big, size: big, weight: "f" },
+              top1(lead.big),
               { text: "measured", weight: "b" },
               ...(cal ? wrap(cal, "r").map((text) => ({ text })) : []),
               ...wrap(s.phone ? "3 dB down" : "at 3 dB down, half the power", "r").map((text) => ({ text, tone: "muted" as const })),
@@ -942,10 +987,10 @@ export const fitted: Kind = {
         s.line("guides>finding", `M${r1(left)} ${r1(y(p[1]))}H${r1(x(p[0]))}V${r1(foot)}`, "gx-guide");
         s.room.line([x(p[0]), y(p[1])], [x(p[0]), foot], 1);
         pin(s, "finding", x(p[0]), y(p[1]));
-        words(lead.words, { x: x(p[0]), y: y(p[1]) }, { big: lead.big, bold: true, prefer: [1, 0.6] });
+        words(lead.words, { x: x(p[0]), y: y(p[1]) }, { big: lead.big, bold: true, prefer: [1, 0.6], ...(two ? { big: "" } : {}) });
       }
     } else if (crowd && lead) {
-      const b = s.write("finding", [{ text: lead.big, size: big, weight: "f" }], left + 6, top - (s.phone ? z * 4 : big * LEAD + 6), "start"),
+      const b = s.write("finding", [top1(lead.big)], left + 6, top - (s.phone ? z * 4 : big * LEAD + 6), "start"),
         text = [lead.words, lead.more].filter(Boolean).join(fam === "power" ? ", " : ". ");
       s.write(
         "finding",
@@ -956,13 +1001,21 @@ export const fitted: Kind = {
     } else if (lead && !many) {
       const q = paths[0]!.pts,
         at = q[Math.round(q.length * (fam === "arr" ? 0.45 : falls(only) ? 0.62 : 0.4))] ?? [left, top];
-      words(
-        [s.phone && ux(g) === "%" ? lead.words.replace(/ more .*$/, " more") : lead.words, lead.more]
+      const say1 = [s.phone && ux(g) === "%" ? lead.words.replace(/ more .*$/, " more") : lead.words, lead.more]
           .filter(Boolean)
           .join(fam === "power" ? ", " : ". "),
-        { x: at[0], y: at[1] },
-        { big: lead.big, prefer: falls(only) !== inv ? [0.8, -1] : [-0.8, -1] },
-      );
+        prefer: [number, number] = falls(only) !== inv ? [0.8, -1] : [-0.8, -1];
+      if (two?.times) {
+        const e = [...only.on].sort((a, b) => a.x - b.x),
+          n = Math.max(e.at(-1)!.y / e[0]!.y, e[0]!.y / e.at(-1)!.y);
+        words(
+          `from ${short(e[0]!.x)} to ${say(e.at(-1)!.x, g.col("x")?.dp ?? 0, ux(g))}`,
+          { x: at[0], y: at[1] },
+          { big: `${number(n, 1)}\u00d7`, bold: true, prefer },
+        );
+        // What the slope gives, on the other side of the line.
+        near(s, "finding", `${lead.big} ${say1}`, { x: at[0], y: at[1], r: 6 }, box, { far: 160, prefer: [-prefer[0], -prefer[1]] });
+      } else words(two ? `${lead.big} ${say1}` : say1, { x: at[0], y: at[1] }, { ...(two ? {} : { big: lead.big }), prefer });
     } else if (many) {
       const e = paths.map((p) => p.pts.at(-1)!);
       L.forEach((l, k) =>
@@ -973,7 +1026,30 @@ export const fitted: Kind = {
         ),
       );
     }
-    if (inv && only.on.length <= 12) {
+    if (two && (two.first || two.last)) {
+      const e = [...only.on].sort((a, b) => a.x - b.x),
+        dp = g.col("y")?.dp ?? 1;
+      // "Rose 13 to 112 mA": what it came to is the large one, and where it began the bold one.
+      for (const [d, on] of [
+        [e.at(-1)!, two.last],
+        [e[0]!, two.first],
+      ] as const)
+        if (on) {
+          const t = say(d.y, dp, uy(g)),
+            big1 = d === e.at(-1) || !two.last;
+          if (
+            !near(
+              s,
+              "finding",
+              big1 ? "" : t,
+              { x: x(d.x), y: y(d.y), r: 5 },
+              { x: left, y: 0, w: s.w - left, h: foot },
+              { ...(big1 ? { big: t } : { bold: true }), far: 60, prefer: [d === e[0] ? 0.4 : -0.6, -1] },
+            )
+          )
+            under(s, `${cap(yWord(g))} at ${say(d.x, g.col("x")?.dp ?? 0, ux(g))}: ${t}`);
+        }
+    } else if (inv && only.on.length <= 12) {
       const e = [...only.on].sort((a, b) => a.x - b.x);
       for (const d of [e[0]!, e.at(-1)!])
         near(s, "groups", short(d.y), { x: x(d.x), y: y(d.y), r: 5 }, { x: left, y: top, w: s.w - left, h: H1 }, { far: 40 });
@@ -1034,7 +1110,9 @@ export const fitted: Kind = {
       fam = famOf(g),
       many = several(g),
       far = set(g, "far", 0),
-      head = `${number(n, 0)}${far ? ` of ${number(n + far + L.reduce((k, l) => k + l.off.length, 0), 0)}` : ""} ${low(rows)}, one dot each`;
+      // One the fit leaves out is still there to see, as an open dot.
+      open = L.reduce((k, l) => k + l.off.length, 0),
+      head = `${number(far ? n : n + open, 0)}${far ? ` of ${number(n + far + open, 0)}` : ""} ${low(rows)}, one dot each`;
     if (fam === "filt") return brief ? "Dots are measured, the line is calculated." : `${head}. The line is what the design should do.`;
     if (fam === "arr" && brief && L[0]) {
       const v = tenMore(g, L[0]);

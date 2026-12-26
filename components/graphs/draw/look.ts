@@ -43,6 +43,9 @@ const CALLED: Record<Shape, string> = {
   tri: "triangle",
   tridown: "triangle",
 };
+/** What the marks beside a count are called: "31 dots". Nothing where a theme's two shades have two shapes, for the line over the picture names them both. */
+export const besideCount = (look: Pick<Look, "soft" | "strong">): string =>
+  CALLED[look.soft] === CALLED[look.strong] ? plural(CALLED[look.soft], 2) : "";
 /** The words for a drawing's marks: each of them, two of them, and all of them. `large` is what its larger ones are, "averages" or "medians", where those are of the small ones. */
 export type Marks = {
   one: string;

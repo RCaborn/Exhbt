@@ -1,4 +1,5 @@
 import { BIG, cap, EDGE, fitRows, flag, flank, fronted, held, lighter, noteLine, under, upright } from "./kit";
+import { besideCount } from "./look";
 import { pile, r1, radius } from "./marks";
 import { folded, inTitle, stepsOf } from "./order";
 import type { Box } from "./place";
@@ -109,8 +110,9 @@ export function strips(s: Scene, g: Graph) {
     bolder = (q: Row): "b" | "r" => (fold ? "r" : sets.length < 3 || !leads?.length || leads.includes(q.k) ? "b" : "r");
   // The first count says what is counted: "31 dots", and 30 under it.
   const countW = Math.max(...sets.map((q) => s.m(q.count, z, "r"))),
-    wordy = says && !dated && !tail && sets.length > 1 && !!sets[0]?.count;
-  if (wordy) sets[0]!.count += " dots";
+    counted = besideCount(s.look),
+    wordy = says && !!counted && !dated && !tail && sets.length > 1 && !!sets[0]?.count;
+  if (wordy) sets[0]!.count += ` ${counted}`;
   const nameW1 =
     Math.min(
       170,

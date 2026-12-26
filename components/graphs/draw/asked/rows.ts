@@ -2,8 +2,9 @@ import { fine, fitRows } from "@/lib/graphs/forms/kit";
 import type { Mark } from "@/lib/graphs/forms/types";
 import { r1 } from "../marks";
 import { footAxis, nameRoom, nameRows, tickSize } from "../plane";
-import { dateTicks, nice, ownEnds, scale, ticks, type Scale, type Tick } from "../scale";
+import { dateTicks, endTicks, ownEnds, scale, type Scale, type Tick } from "../scale";
 import type { Graph, Line, Scene, Shade } from "../scene";
+import { isAll, isRest } from "@/lib/graphs/asked-numbers";
 import { dateShow, number } from "../text";
 import {
   darkRows,
@@ -12,20 +13,33 @@ import {
   faint,
   limitOf,
   marksOf,
+  midGap,
+  midSaid,
+  midsOf,
+  midWord,
+  crowd,
+  crowded,
+  crowdKey,
   names,
+  niceOn,
   noteAt,
   noted,
+  partKey,
   pooled,
   said,
   shade,
   shapeOf,
   share,
+  show,
   steps,
+  ticksOn,
+  toldParts,
   unitOf,
   type One,
 } from "./marks";
 import { cutSaid } from "./foot";
 import { hatch, limitSaid } from "./lines";
+import { rowsSaid } from "./pointed";
 
 /**
  * Everything that is a list of names: one number each, two each, the parts of a whole, or a part of each whole. A name stands to the left of its row, or over it
@@ -36,11 +50,12 @@ type Row = { id: number; name: string; is: One[]; dark: boolean };
 type Placed = Row & { y: number; band: [number, number] };
 const DASHES = 100;
 
-/** The rows from the top: in their own order where it means something, and otherwise by size. */
+/** The rows from the top: in their own order where it means something, and otherwise by size, with "Other" at the foot. */
 function rowsOf(g: Graph, all: readonly One[]): Row[] {
   const shape = shapeOf(g),
     parts = shape === "whole" && names(g).length === 1,
-    list = parts ? steps(g) : names(g),
+    // Rows that are only counted, 27 students of one class, stand without a name.
+    list = parts ? steps(g) : g.r.set?.unnamed ? names(g).map(() => "") : names(g),
     dark = parts ? darkSteps(g) : darkRows(g),
     rows = list
       .map((name, id): Row => ({ id, name, is: all.filter((m) => (parts ? m.at === id : m.row === id)), dark: dark.includes(id) }))
@@ -60,7 +75,11 @@ function rowsOf(g: Graph, all: readonly One[]): Row[] {
   // What was there before stands first.
   if (!parts && rows.length === 2 && rows.filter((r) => /^before\b/i.test(r.name)).length === 1)
     return rows.sort((a) => (/^before\b/i.test(a.name) ? -1 : 1));
-  return (g.r.set?.inOrder || g.col("v")?.type === "date") && !parts ? rows : rows.sort((a, b) => size(b) - size(a) || a.id - b.id);
+  // "Other" stands at the foot, and the row for all of them together after it, where there are three groups or more to be set beside it.
+  const last = (r: Row): number => (rows.length > 3 && !r.dark && isAll(r.name) ? 2 : isRest(r.name) ? 1 : 0);
+  return (g.r.set?.inOrder || g.col("v")?.type === "date") && !parts
+    ? rows
+    : rows.sort((a, b) => last(a) - last(b) || size(b) - size(a) || a.id - b.id);
 }
 
 /** A share in words. One that rounds to nought is still there. */
@@ -99,7 +118,7 @@ function listed(
     room = s.tall ? (s.tall - o.head - 6) / rows.length : 0;
   let y = o.head;
   const put = rows.map((r, i): Placed => {
-    const h = room || (over ? size[i]!.h + 4 + o.high : Math.max(size[i]!.h + 8, o.high)),
+    const h = room || (over ? size[i]!.h + 4 + o.high : Math.max(size[i]!.h ? size[i]!.h + 8 : 0, o.high)),
       mid = over && !room ? y + size[i]!.h + 4 + (o.up ?? o.high / 2) : y + (room ? h / 2 : (o.up ?? h / 2));
     if (named) s.write(r.dark ? "finding" : "groups", text[i]!, 0, over ? y : mid - size[i]!.h / 2, "start");
     const from = y;
@@ -146,27 +165,57 @@ function measureNamed(s: Scene, g: Graph): number {
   return nameRoom(s, text) + s.head;
 }
 /** The scale the lengths are on. From nought wherever a length is read as an amount, and on the measure's own ends where it has them. */
-function amounts(g: Graph, values: readonly number[]): { lo: number; hi: number; zero: boolean } {
+type Reach = {
+  lo: number;
+  hi: number;
+  zero: boolean;
+  /** The measure's own ends, "1 to 7". */ own?: true;
+  /** Readings above it stand off the scale. */ past?: number;
+};
+/**
+ * One guess of 603 among fifty under 120 presses all the others into a tenth of the picture. The scale stops above the others, and the far one is named where it
+ * leaves (offScale). Only a reading may be off the scale, never an average or a limit, and never more than one in thirty.
+ */
+function farOne(readings: readonly number[], held: readonly number[]): number | null {
+  const l = [...readings].sort((a, b) => b - a),
+    floor = Math.min(0, l.at(-1) ?? 0);
+  if (l.length < 12) return null;
+  for (let k = 1; k <= Math.max(1, Math.floor(l.length / 30)); k++) {
+    const next = l[k]!;
+    if (l[0]! - floor > 2 * (next - floor) && l[k - 1]! - floor > 1.6 * (next - floor) && held.every((v) => v <= next)) return next;
+  }
+  return null;
+}
+function amounts(g: Graph, values: readonly number[], readings: readonly number[] = []): Reach {
   // Days have no nought to start from.
-  if (g.col("v")?.type === "date") return { lo: Math.min(...values), hi: Math.max(...values), zero: false };
-  const lim = limitOf(g),
-    V = [...values, ...(lim ? [lim.low, lim.high] : [])],
+  const lim = limitOf(g);
+  if (g.col("v")?.type === "date") {
+    const all = [...values, ...(lim?.on === "values" ? [lim.low, lim.high] : [])];
+    return { lo: Math.min(...all), hi: Math.max(...all), zero: false };
+  }
+  const held = [...values, ...(lim ? [lim.low, lim.high] : [])],
+    past = readings.length ? farOne(readings, held) : null;
+  if (past !== null) {
+    const e = amounts(g, [...values, ...readings.filter((v) => v <= past)]);
+    return e.own ? e : { ...e, hi: niceOn(g, e.lo, e.hi, 5)[1], past };
+  }
+  const V = [...held, ...readings],
     lo = Math.min(...V),
     hi = Math.max(...V),
     own = ownEnds(g.name("v"), V);
-  if (own && own[0] > 0) return { lo: own[0], hi: own[1], zero: false };
-  if (own) return { lo: 0, hi: own[1], zero: true };
+  if (own && own[0] > 0) return { lo: own[0], hi: own[1], zero: false, own: true };
+  if (own) return { lo: 0, hi: own[1], zero: true, own: true };
   if (lo < 0) return { lo: lo * 1.05, hi: Math.max(hi * 1.05, 0), zero: true };
   // Two numbers for each row are read by the gap between them, so a scale of near ones may leave nought out. One number is read by its length, and may not.
   if (["pairs", "sides"].includes(shapeOf(g)) && lo > 0.45 * hi) {
-    const [a, b] = nice(lo - (hi - lo) * 0.08, hi, 5);
+    const [a, b] = niceOn(g, lo - (hi - lo) * 0.08, hi, 5);
     return { lo: Math.max(0, a), hi: b, zero: a <= 0 };
   }
   return { lo: 0, hi, zero: true };
 }
-/** The numbers or the days along the foot of a list. */
-const marksAlong = (g: Graph, e: { lo: number; hi: number }, n: number): Tick[] =>
-  g.col("v")?.type === "date" ? dateTicks(e.lo, e.hi, n, dateShow(g.val("v"))) : ticks(e.lo, e.hi, n);
+/** The numbers or the days along the foot of a list. A rating scale has every step of it. */
+const marksAlong = (g: Graph, e: Reach, n: number): Tick[] =>
+  e.own ? endTicks([e.lo, e.hi]) : g.col("v")?.type === "date" ? dateTicks(e.lo, e.hi, n, dateShow(g.val("v"))) : ticksOn(g, e.lo, e.hi, n);
 const numbersOf = (g: Graph, m: One, b: boolean, s: Scene): Line => ({
   text: said(g, m),
   weight: b ? "b" : "r",
@@ -249,7 +298,13 @@ export function dots(s: Scene, g: Graph): Mark[] {
     total = whole ? all.reduce((a, m) => a + (m.v ?? 0), 0) : 0,
     text = (m: One) => (whole && unitOf(g) !== "%" && total ? `${said(g, m)} (${percent((100 * m.v!) / total)})` : said(g, m)),
     readings = pooled(g) ? g.val("v") : [],
-    e = amounts(g, [...all.flatMap((m) => (m.v === null ? [] : [m.v])), ...readings.filter((v): v is number => v !== null)]),
+    e = amounts(
+      g,
+      all.flatMap((m) => (m.v === null ? [] : [m.v])),
+      readings.filter((v): v is number => v !== null),
+    ),
+    // Dots without numbers are read off a scale.
+    axis = !e.zero || (readings.length > 0 && !s.tall),
     top = measureNamed(s, g),
     lim = limitHigh(s, g),
     tail =
@@ -260,14 +315,18 @@ export function dots(s: Scene, g: Graph): Mark[] {
       16 +
       // Room for what the dark ones make together, beside the longest of them.
       (whole && g.r.set?.together && s.words && !s.phone && !s.tall ? s.m("100% together", s.tag, "b") + 30 : 0),
+    // The average of them all has a line down through the rows, and its number over them.
+    many1 = readings.length ? crowd(g) : null,
+    mid = midsOf(g)[0],
+    over1 = mid && s.words ? s.tag * 1.24 + 8 : 0,
     p = listed(s, g, rows, {
       tail: readings.length ? 10 : tail,
-      head: top + lim,
+      head: top + lim + over1,
       ...(readings.length && s.words ? { high: s.phone ? 42 : 54, up: s.phone ? 28 : 36 } : { high: s.phone ? 24 : 34 }),
       gap: noteGap(s, g, rows),
-      axis: !e.zero,
+      axis,
     }),
-    x = scale(e.lo, e.hi, p.left + 4, p.right - 4),
+    x = scale(e.lo, e.hi, p.left + 4, p.right - (e.past === undefined ? 4 : 26)),
     base = e.zero ? 0 : e.lo,
     out: Mark[] = [];
   for (const r of p.rows) {
@@ -277,9 +336,31 @@ export function dots(s: Scene, g: Graph): Mark[] {
       at = x(m.v!);
     if (readings.length) {
       const pts = m.from.flatMap((i): [number, number][] =>
-        readings[i] === null || readings[i] === undefined ? [] : [[x(readings[i]!), r.y + jitter(i) * (s.phone ? 7 : 11)]],
+        readings[i] === null || readings[i] === undefined || readings[i]! > (e.past ?? Infinity)
+          ? []
+          : [[x(readings[i]!), r.y + jitter(i) * (s.phone ? 7 : 11)]],
       );
-      faint(s, tone, pts, s.phone ? 1.7 : 2);
+      if (many1)
+        crowded(
+          s,
+          tone,
+          [...new Set(m.from.flatMap((i) => (readings[i] === null || readings[i] === undefined ? [] : [readings[i]!])))]
+            .filter((v) => v <= (e.past ?? Infinity))
+            .map((v) => ({ x: x(v), y: r.y, n: many1.n.get(crowdKey(m.row, m.at, v)) ?? 1 })),
+          many1.most,
+          s.phone ? 9 : 11,
+          s.phone ? 1.7 : 2,
+        );
+      else faint(s, tone, pts, s.phone ? 1.7 : 2);
+      offScale(
+        s,
+        g,
+        m.from.map((i) => readings[i] ?? null),
+        e,
+        p.right,
+        r.y,
+        tone,
+      );
       fine(s, layer, tone, `M${r1(at)} ${r1(r.y - TICK(s))}V${r1(r.y + TICK(s))}`, 3);
     } else {
       if (e.zero) fine(s, layer, tone, `M${r1(x(base))} ${r1(r.y)}H${r1(at)}`, r.dark ? 2.6 : 2);
@@ -294,9 +375,16 @@ export function dots(s: Scene, g: Graph): Mark[] {
     out.push({ x: at, y: r.y, k: m.k, shade: tone });
   }
   s.h = s.tall ?? p.foot + 6;
-  if (!e.zero && s.words) s.h = footAxis(s, x, ticks(e.lo, e.hi, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
-  if (!e.zero) cutSaid(s, g, e, ticks(e.lo, e.hi, s.phone ? 4 : 6));
+  if (axis && s.words) s.h = footAxis(s, x, marksAlong(g, e, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
+  if (!e.zero && !e.own) cutSaid(s, g, e, marksAlong(g, e, s.phone ? 4 : 6));
   if (whole) together(s, g, p, x);
+  if (mid) {
+    const at = x(mid.v),
+      line: Line = { text: `${midWord(g) === "median" ? "Median" : "Average"} ${midSaid(g, mid)}`, weight: "b" },
+      w = s.size([line]).w;
+    if (s.words) s.write("finding", [line], Math.max(0, Math.min(at - w / 2, s.w - w - 4)), top + lim - 4, "start");
+    fine(s, "finding", "strong", `M${r1(at)} ${r1(p.top - 4)}V${r1(p.foot)}`, 1.6);
+  }
   limitDown(s, g, x, p, top - 2);
   noteBy(
     s,
@@ -304,13 +392,25 @@ export function dots(s: Scene, g: Graph): Mark[] {
     all,
     (m, i) => {
       const r = p.rows.find((q) => q.is.includes(m));
-      return r ? { x: x(i === undefined ? m.v! : readings[i]!), y: r.y + (i === undefined ? 0 : jitter(i) * (s.phone ? 7 : 11)) } : null;
+      return r ? { x: x(i === undefined ? m.v! : readings[i]!), y: r.y + (i === undefined || many1 ? 0 : jitter(i) * (s.phone ? 7 : 11)) } : null;
     },
     p,
   );
   if (e.zero) downLine(s, "ground", x(0), p.top, p.foot, "gx-axis");
   tallEnough(s);
   return out;
+}
+/** What a row has beyond the end of the scale: an arrow at the edge, with its number. */
+function offScale(s: Scene, g: Graph, readings: readonly (number | null)[], e: Reach, right: number, y: number, tone: "soft" | "strong"): void {
+  const off = readings.filter((v): v is number => v !== null && v > (e.past ?? Infinity)).sort((a, b) => b - a);
+  if (!off.length) return;
+  fine(s, "marks", tone, `M${r1(right - 14)} ${r1(y)}H${r1(right - 2)}m-5 -5l5 5l-5 5`, 1.8);
+  s.room.hold({ x: right - 16, y: y - 6, w: 16, h: 12 }, "mark");
+  if (!s.words) return;
+  // A median of whole guesses may need a decimal, and the guess itself has none.
+  const own = (v: number): string => (Number.isInteger(v) ? show(g, v).replace(/\.0+(?!\d)/, "") : show(g, v)),
+    text = off.length === 1 ? `${own(off[0]!)}, off the scale` : `${off.length} off the scale, up to ${own(off[0]!)}`;
+  s.write("marks", [{ text, tone: "muted", size: tickSize(s) }], right, y - 8 - tickSize(s) * 1.24, "end", { halo: true });
 }
 /** Half the height of the upright mark that shows an average among its readings. */
 const TICK = (s: Scene): number => (s.phone ? 10 : 13);
@@ -335,6 +435,8 @@ function together(s: Scene, g: Graph, p: Plot, x: Scale): void {
   s.write("finding", [{ text: said1, weight: "b" }], at + 11, (a + b) / 2 - s.tag * 0.62, "start", { halo: true });
 }
 
+/** How high the first line of some words is, so that it can stand level with its mark. */
+const firstRow = (s: Scene, t: readonly Line[]): number => (t[0]?.size ?? s.tag) * 1.24;
 /** Two numbers for each name. A pair is one thing twice, so a line joins its marks. Two sides are two things, and only the faint line of their row runs through them. */
 export function pairs(s: Scene, g: Graph): Mark[] {
   const all = marksOf(g),
@@ -345,13 +447,25 @@ export function pairs(s: Scene, g: Graph): Mark[] {
     lead = darkSteps(g)[0] ?? sides.length - 1,
     tone = (at: number): Exclude<Shade, "ink"> => (at === lead ? "strong" : sides.length === 3 && at === (lead === 2 ? 1 : 2) ? "quiet" : "soft"),
     readings = pooled(g) ? g.val("v") : [],
-    e = amounts(g, [...all.flatMap((m) => (m.v === null ? [] : [m.v])), ...readings.filter((v): v is number => v !== null)]);
+    e = amounts(
+      g,
+      all.flatMap((m) => (m.v === null ? [] : [m.v])),
+      readings.filter((v): v is number => v !== null),
+    ),
+    // Answers that lie on one another stand under the row, a lane for each side.
+    pile = readings.length && !s.tall ? crowd(g) : null,
+    rm = s.phone ? 8 : 10,
+    lane = (at: number | null): number => 15 + rm + (at ?? 0) * (rm * 2 + 2),
+    axis = many || !e.zero || !!e.own || (readings.length > 0 && !s.tall);
   let top = measureNamed(s, g);
   top = shadesNamed(
     s,
     sides.map((name, at) => ({ name, shade: tone(at) })),
     top,
   );
+  // The averages the title gives stand in a row of their own over everybody's.
+  const mids = midsOf(g),
+    crown = mids.length ? (s.tall ? Math.min(s.words ? 48 : 22, s.tall * 0.26) : s.phone ? 58 : 68) : 0;
   const lim = limitHigh(s, g),
     // Among readings, and where there are three, the numbers stand over their marks instead of beside them.
     above = s.words && (readings.length > 0 || sides.length > 2),
@@ -360,41 +474,128 @@ export function pairs(s: Scene, g: Graph): Mark[] {
         s,
         all.filter((m) => m.v !== null).map((m) => said(g, m)),
       ) + 14,
+    // "0.14 s slower" of one row: the number only the title had stands at the end of that row.
+    wanted = many
+      ? []
+      : (s.words ? rowsSaid(g) : []).map((q) => ({ ...q, big: { text: q.big, weight: "f", size: s.phone ? 21 : 25 } satisfies Line })),
+    worded = wanted.map((q) => s.size([q.big, { text: q.text }])),
+    more = wanted.length ? 14 + Math.max(...worded.map((q) => q.w)) : 0,
+    // In a small tile the marks need the room more than these words do, and a row there may be less than two lines high.
+    fits =
+      s.w - sided(s, rows).left - more - 2 * each >= s.w * (s.tall ? 0.3 : 0.22) &&
+      (!s.tall || (s.tall - top - lim - crown - 6) / rows.length >= Math.max(0, ...worded.map((q) => q.h))),
+    apart = fits ? wanted : [],
     p = listed(s, g, rows, {
-      tail: many ? 10 : each + 4,
-      head: top + lim,
-      ...(many ? { high: s.phone ? 13 : 15 } : above ? { high: s.phone ? 42 : 54, up: s.phone ? 28 : 36 } : { high: s.phone ? 24 : 36 }),
+      tail: many ? 10 : each + 4 + (apart.length ? more : 0),
+      head: top + lim + crown,
+      ...(many
+        ? { high: Math.max(rows.length > 160 ? 3.6 : 5, Math.min(s.phone ? 13 : 15, 660 / rows.length)) }
+        : above
+          ? { high: pile ? (s.phone ? 28 : 36) + lane(sides.length - 1) + rm + 4 : s.phone ? 42 : 54, up: s.phone ? 28 : 36 }
+          : { high: s.phone ? 24 : 36 }),
       gap: many ? null : noteGap(s, g, rows),
-      axis: !e.zero,
+      axis,
     }),
     x = scale(e.lo, e.hi, p.left + (many ? 6 : each), p.right - 4),
+    // How far apart the rows really stand: in a small tile much closer than on the page.
+    pitch = (p.foot - p.top) / Math.max(1, rows.length),
     out: Mark[] = [];
+  if (mids.length) {
+    const y = top + lim + crown * (s.words ? 0.36 : 0.5),
+      R = s.phone || s.tall ? 6.4 : 7.6,
+      l = [...mids].sort((a, b) => a.v - b.v),
+      [lo, hi] = [l[0]!, l.at(-1)!];
+    if (joined) fine(s, "finding", "strong", `M${r1(x(lo.v))} ${r1(y)}H${r1(x(hi.v))}`, 3.2);
+    for (const q of [...l].sort((a, b) => Number(a.at === lead) - Number(b.at === lead))) {
+      s.marks("finding", tone(q.at!), [[x(q.v), y]], R, { halo: true });
+      s.room.dot(x(q.v), y);
+      out.push({ x: x(q.v), y, k: all.length + mids.indexOf(q), shade: tone(q.at!) });
+    }
+    const gap = midGap(g, mids);
+    if (s.words && gap) {
+      // Neither average was given, only how far apart they are, and that stands at the end of its line.
+      const t: Line[] = [{ text: gap, weight: "f", size: s.phone ? 21 : 25 }, { text: "on average" }],
+        { w } = s.size(t),
+        right = x(hi.v) + R + 7 + w <= s.w;
+      s.write("finding", t, right ? x(hi.v) + R + 7 : x(lo.v) - R - 7, y - firstRow(s, t) / 2, right ? "start" : "end", { halo: true });
+    } else if (s.words) {
+      const lines = (q: (typeof l)[number]): Line[] =>
+        q.at === lead
+          ? [{ text: midSaid(g, q), weight: "f", size: s.phone ? 21 : 25 }, { text: midWord(g) === "median" ? "median" : "on average" }]
+          : [{ text: midSaid(g, q), weight: "b", size: s.tag * 1.15 }];
+      // Three averages stand too close for a side each, so the middle one's number is over its dot.
+      for (const q of l) {
+        const t = lines(q),
+          { w, h } = s.size(t),
+          mid1 = q !== lo && q !== hi,
+          left = q === lo && x(q.v) - R - 7 - w >= 0;
+        if (mid1) s.write("finding", t.slice(0, 1), x(q.v), y - R - 4 - s.size(t.slice(0, 1)).h, "middle", { halo: true });
+        else if (left) s.write("finding", t, x(q.v) - R - 7, y - firstRow(s, t) / 2, "end", { halo: true });
+        else if (q === hi && x(q.v) + R + 7 + w <= s.w) s.write("finding", t, x(q.v) + R + 7, y - firstRow(s, t) / 2, "start", { halo: true });
+        else s.write("finding", t, Math.min(Math.max(x(q.v), w / 2), s.w - w / 2), y - R - 4 - h, "middle", { halo: true });
+      }
+    }
+  }
   for (const r of p.rows) {
     const is = r.is.filter((m) => m.v !== null).sort((a, b) => a.v! - b.v!),
       lo = is[0]!,
       hi = is.at(-1)!;
     if (!joined || is.length < 2) {
       s.line("ground", `M${r1(x(e.lo))} ${r1(r.y)}H${r1(x(e.hi))}`, "gx-grid");
-      s.room.line([x(e.lo), r.y], [x(e.hi), r.y], 1);
+      // The pointer of a note may cross the row's own faint line: a reading stands a little over it or under it.
+      if (!readings.length) s.room.line([x(e.lo), r.y], [x(e.hi), r.y], 1);
     }
     if (readings.length)
       for (const m of is)
-        faint(
-          s,
-          m.at === lead ? "strong" : "soft",
-          m.from.flatMap((i): [number, number][] => (readings[i] === null ? [] : [[x(readings[i]!), r.y + jitter(i) * (s.phone ? 6 : 10)]])),
-          s.phone ? 1.5 : 1.8,
-        );
+        if (pile)
+          crowded(
+            s,
+            m.at === lead ? "strong" : "soft",
+            [...new Set(m.from.flatMap((i) => (readings[i] === null || readings[i] === undefined ? [] : [readings[i]!])))]
+              .filter((v) => v <= (e.past ?? Infinity))
+              .map((v) => ({ x: x(v), y: r.y + lane(m.at), n: pile.n.get(crowdKey(m.row, m.at, v)) ?? 1 })),
+            pile.most,
+            rm,
+            s.phone ? 1.5 : 1.8,
+          );
+        else
+          faint(
+            s,
+            m.at === lead ? "strong" : "soft",
+            m.from.flatMap((i): [number, number][] =>
+              readings[i] === null || readings[i]! > (e.past ?? Infinity) ? [] : [[x(readings[i]!), r.y + jitter(i) * (s.phone ? 6 : 10)]],
+            ),
+            s.phone ? 1.5 : 1.8,
+          );
+    if (readings.length)
+      offScale(
+        s,
+        g,
+        is.flatMap((m) => m.from.map((i) => readings[i] ?? null)),
+        e,
+        s.w,
+        r.y,
+        "soft",
+      );
     if (joined && is.length > 1) {
-      fine(s, "groups", "soft", `M${r1(x(lo.v!))} ${r1(r.y)}H${r1(x(hi.v!))}`, many ? 1.6 : r.dark ? 2.6 : 2);
+      fine(s, "groups", "soft", `M${r1(x(lo.v!))} ${r1(r.y)}H${r1(x(hi.v!))}`, many ? Math.max(0.6, Math.min(1.6, pitch * 0.34)) : r.dark ? 2.6 : 2);
       s.room.line([x(lo.v!), r.y], [x(hi.v!), r.y], 2);
     }
     for (const m of [...is].sort((a, b) => Number(a.at === lead) - Number(b.at === lead))) {
-      s.marks(m.at === lead ? "finding" : "groups", tone(m.at!), [[x(m.v!), r.y]], many ? 3.6 : s.phone ? 4.8 : 5.4, { halo: true });
+      const R = many ? Math.max(0.9, Math.min(3.6, pitch * 0.4)) : s.phone ? 4.8 : 5.4,
+        // Somebody who scored the same twice has both marks in one place, and the one underneath shows round the other.
+        under1 = m.at !== lead && is.some((q) => q !== m && Math.abs(x(q.v!) - x(m.v!)) < 1.5);
+      s.marks(m.at === lead ? "finding" : "groups", tone(m.at!), [[x(m.v!), r.y]], under1 ? R + Math.min(3, R * 0.8) : R, { halo: true });
       s.room.dot(x(m.v!), r.y);
       out.push({ x: x(m.v!), y: r.y, k: m.k, shade: tone(m.at!) });
     }
     if (many || !s.words) continue;
+    for (const q of apart.filter((o) => o.row === r.id)) {
+      const lines: Line[] = [q.big, { text: q.text }],
+        // Two such rows close together have room for the numbers alone.
+        l = apart.length > 1 && s.size(lines).h > r.band[1] - r.band[0] ? lines.slice(0, 1) : lines;
+      s.write("finding", l, above ? p.right + 14 : x(hi.v!) + 10 + s.m(said(g, hi), s.tag, "b") + 14, r.y - s.size(l).h / 2, "start", { halo: true });
+    }
     if (above) {
       overMarks(
         s,
@@ -409,8 +610,8 @@ export function pairs(s: Scene, g: Graph): Mark[] {
     s.write(hi.at === lead ? "finding" : "groups", [numbersOf(g, hi, hi.at === lead, s)], x(hi.v!) + 10, r.y - s.tag * 0.62, "start", { halo: true });
   }
   s.h = s.tall ?? p.foot + 6;
-  if (s.words && (many || !e.zero)) s.h = footAxis(s, x, marksAlong(g, e, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
-  if (!e.zero) cutSaid(s, g, e, marksAlong(g, e, s.phone ? 4 : 6));
+  if (s.words && axis) s.h = footAxis(s, x, marksAlong(g, e, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
+  if (!e.zero && !e.own) cutSaid(s, g, e, marksAlong(g, e, s.phone ? 4 : 6));
   limitDown(s, g, x, p, top - 2);
   noteBy(
     s,
@@ -418,7 +619,9 @@ export function pairs(s: Scene, g: Graph): Mark[] {
     all,
     (m, i) => {
       const r = p.rows.find((q) => q.is.includes(m));
-      return r ? { x: x(i === undefined ? m.v! : readings[i]!), y: r.y + (i === undefined ? 0 : jitter(i) * (s.phone ? 6 : 10)) } : null;
+      return r
+        ? { x: x(i === undefined ? m.v! : readings[i]!), y: r.y + (i === undefined ? 0 : pile ? lane(m.at) : jitter(i) * (s.phone ? 6 : 10)) }
+        : null;
     },
     p,
   );
@@ -485,14 +688,15 @@ export function shares(s: Scene, g: Graph): Mark[] {
 function partsOf(s: Scene, g: Graph, r: Row, left: number, right: number) {
   const total = r.is.reduce((a, m) => a + (m.v ?? 0), 0),
     w = right - left - 4 - 7 * (steps(g).length - 1),
-    dark = darkSteps(g);
+    dark = darkSteps(g),
+    told = toldParts(g);
   let from = left + 2;
   const parts = steps(g).flatMap((name, k) => {
     const m = r.is.find((q) => q.at === k);
     if (!m?.v) return [];
     const pct = (100 * m.v) / total,
       long = (w * pct) / 100,
-      on = dark.includes(k),
+      on = told.size ? told.has(partKey(g, m)) : dark.includes(k),
       both: Line[] = [
         { text: name, size: tickSize(s), ...(on ? { weight: "b" as const } : {}), row: true },
         { text: unitOf(g) === "%" ? said(g, m) : percent(pct), weight: on ? "b" : "r" },
@@ -514,10 +718,15 @@ export function wholes(s: Scene, g: Graph): Mark[] {
   const all = marksOf(g),
     parts = steps(g),
     dark = darkSteps(g),
-    light = parts.map((_, k) => k).filter((k) => !dark.includes(k)),
+    told = toldParts(g),
+    light = parts.map((_, k) => k).filter((k) => told.size || !dark.includes(k)),
     // With no part picked out, a whole that is has all of its parts dark.
-    tone = (k: number, row: number): Shade =>
-      dark.includes(k) || (!dark.length && darkRows(g).includes(row)) ? "strong" : light.indexOf(k) % 2 ? "quiet" : "soft",
+    tone = (m: One): Shade =>
+      (told.size ? told.has(partKey(g, m)) : dark.includes(m.at!) || (!dark.length && darkRows(g).includes(m.row)))
+        ? "strong"
+        : light.indexOf(m.at!) % 2
+          ? "quiet"
+          : "soft",
     top = measureNamed(s, g),
     p = listed(s, g, rows, { tail: 4, head: top, high: s.phone ? 84 : 92, up: s.phone ? 52 : 58, gap: noteGap(s, g, rows) }),
     out: Mark[] = [];
@@ -527,10 +736,10 @@ export function wholes(s: Scene, g: Graph): Mark[] {
       const n = Math.max(1, Math.round(t.pct)),
         layer = t.on ? "finding" : "groups",
         d = Array.from({ length: n }, (_, i) => `M${r1(t.from + ((i + 0.5) * t.long) / n)} ${r1(r.y - half)}V${r1(r.y + half)}`).join("");
-      fine(s, layer, tone(t.k, r.id), d, Math.min(3, ((p.right - p.left) / 100) * 0.5));
+      fine(s, layer, tone(t.m), d, Math.min(3, ((p.right - p.left) / 100) * 0.5));
       s.room.hold({ x: t.from, y: r.y - half, w: t.long, h: half * 2 }, "mark");
       if (s.words) s.write(layer, t.both, t.at, r.y - half - t.size.h - 3, "start");
-      out.push({ x: t.from + t.long / 2, y: r.y, k: t.m.k, shade: tone(t.k, r.id) });
+      out.push({ x: t.from + t.long / 2, y: r.y, k: t.m.k, shade: tone(t.m) });
     }
   }
   s.h = s.tall ?? p.foot + 6;
@@ -556,9 +765,12 @@ function columns(s: Scene, g: Graph): Mark[] {
     colNames = turned ? steps(g) : names(g),
     darkR = turned ? darkRows(g) : darkSteps(g),
     darkC = turned ? darkSteps(g) : darkRows(g),
-    // Dark where both its names are, and where only one kind of name is dark, all along it.
+    told = toldParts(g),
+    // Dark where the title gives its number. Otherwise where both its names are dark, and where only one kind of name is, all along it.
     strong = (r: number, c: number) =>
-      (darkR.length > 0 || darkC.length > 0) && (!darkR.length || darkR.includes(r)) && (!darkC.length || darkC.includes(c)),
+      told.size
+        ? told.has(turned ? `${rowNames[r]}|${colNames[c]}` : `${colNames[c]}|${rowNames[r]}`)
+        : (darkR.length > 0 || darkC.length > 0) && (!darkR.length || darkR.includes(r)) && (!darkC.length || darkC.includes(c)),
     total = names(g).map((_, k) => all.filter((m) => m.row === k).reduce((a, m) => a + (m.v ?? 0), 0)),
     share1 = (m: One) => (100 * m.v!) / total[m.row]!,
     rows = rowNames.map((name, id): Row => ({ id, name, is: all.filter((m) => (turned ? m.row : m.at) === id), dark: darkR.includes(id) })),
@@ -566,14 +778,22 @@ function columns(s: Scene, g: Graph): Mark[] {
     gap = s.phone ? 10 : 22,
     wide1 = (s.w - left - gap * (colNames.length - 1)) / colNames.length,
     top = measureNamed(s, g),
-    heads = colNames.map((n, c): Line[] =>
-      fitRows(s, n, wide1, darkC.includes(c) ? "b" : "r", 3).map((text) => ({
-        text,
-        size: tickSize(s),
-        weight: darkC.includes(c) ? "b" : "r",
-        row: true,
-      })),
-    ),
+    // What the bold parts of each whole make together, where the title is about that.
+    sum = (c: number): string | null =>
+      turned || !g.r.set?.together || darkR.length < 2
+        ? null
+        : percent(all.filter((m) => m.row === c && darkR.includes(m.at!) && m.v !== null).reduce((a, m) => a + share1(m), 0)),
+    heads = colNames.map((n, c): Line[] => [
+      ...fitRows(s, n, wide1, darkC.includes(c) ? "b" : "r", 3).map(
+        (text): Line => ({ text, size: tickSize(s), weight: darkC.includes(c) ? "b" : "r", row: true }),
+      ),
+      ...(sum(c)
+        ? [
+            { text: sum(c)!, size: s.phone ? 21 : 25, weight: "f" as const },
+            { text: "in bold rows", size: tickSize(s), tone: "muted" as const },
+          ]
+        : []),
+    ]),
     head = Math.max(...heads.map((h) => s.size(h).h)),
     text = (m: One) => (unitOf(g) === "%" ? said(g, m) : percent(share1(m))),
     value = wide(

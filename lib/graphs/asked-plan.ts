@@ -8,9 +8,6 @@ export const AskedSchema = z.object({
   kind: z.enum(ASKED_KINDS),
   title: z.string(),
   measure: z.string(),
-  rows: z.array(z.object({ name: z.string(), values: z.array(z.string()) })),
-  across: z.array(z.string()),
-  acrossName: z.string(),
   file: z.object({
     table: z.string(),
     /** The columns measured: none to count rows, several where each thing compared has a column of its own. */
@@ -23,8 +20,13 @@ export const AskedSchema = z.object({
     how: z.enum(["", "each", "average", "median", "sum", "count", "share"]),
     values: z.array(z.string()),
     step: z.string(),
+    /** What a reader calls the values of x and by that are codes or short forms. */
+    called: z.array(z.object({ value: z.string(), name: z.string() })),
     leaveOut: z.array(z.object({ column: z.string(), values: z.array(z.string()) })),
   }),
+  rows: z.array(z.object({ name: z.string(), values: z.array(z.string()) })),
+  across: z.array(z.string()),
+  acrossName: z.string(),
   scale: z.string(),
   limit: z.object({ low: z.string(), high: z.string(), name: z.string(), on: z.string() }),
   strong: z.array(z.string()),

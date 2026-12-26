@@ -55,15 +55,25 @@ export function footAxis(
 ) {
   const z = tickSize(s),
     gap = o.gap ?? 6;
+  const spot = (t: Tick) => {
+      const w = s.m(t.text, z, t.named ? "b" : "r");
+      return { w, cx: Math.max(w / 2, Math.min(s.w - w / 2, x(t.v))) };
+    },
+    kept = ts.filter((t) => t.named).map(spot);
   let reach = -Infinity;
   for (const t of ts) {
     const at = x(t.v),
-      w = s.m(t.text, z, "r"),
-      cx = Math.max(w / 2, Math.min(s.w - w / 2, at));
+      { w, cx } = spot(t);
     if (o.grid !== undefined) s.line("ground", `M${r1(at)} ${r1(o.grid)}V${r1(foot)}`, "gx-grid");
     s.line("ground", `M${r1(at)} ${r1(foot + gap)}v5`, "gx-tick");
-    if (s.words && t.text && cx - w / 2 > reach + 9) {
-      s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], cx, foot + gap + 7, "middle");
+    if (s.words && t.text && cx - w / 2 > reach + 9 && (t.named || !kept.some((k) => Math.abs(k.cx - cx) < (k.w + w) / 2 + 9))) {
+      s.write(
+        "ground",
+        [{ text: t.text, size: z, tick: true, ...(t.named ? { tone: "ink" as const, weight: "b" as const } : { tone: "muted" as const }) }],
+        cx,
+        foot + gap + 7,
+        "middle",
+      );
       reach = cx + w / 2;
       o.shown?.push(t.v);
     }

@@ -1,4 +1,4 @@
-import { squash } from "./num";
+import { esc, squash } from "./num";
 import type { Col, Table } from "./table";
 import type { Sentence } from "./text";
 
@@ -74,6 +74,13 @@ const codeAt = (c: Col, i: number): string => {
   return c.num ? String(c.num[i]) : raw;
 };
 
+/** Where a line says a column's whole name, as the file writes it or with spaces for its joins. */
+const saidAt = (c: Col, s: string): number => {
+  const parts = squash(c.name.replace(/\([^)]*\)|\[[^\]]*\]/g, " "))
+    .split(/[\s_.-]+/)
+    .filter(Boolean);
+  return parts.join("").length < 3 ? -1 : s.search(new RegExp(`(?<!\\w)${parts.map(esc).join("[\\s_.-]+")}(?!\\w)`, "i"));
+};
 /** Turns each column of codes into its words, where the heading, the caption, a line under the table or a sentence about the column gives them. */
 export function readKeys(t: Table, near: string[], all: Sentence[]): void {
   for (const c of t.cols) {
@@ -95,26 +102,43 @@ export function readKeys(t: Table, near: string[], all: Sentence[]): void {
         q.type !== "date" &&
         q.type !== "order" &&
         [...codesOf(q, t.n).keys()].sort().join() === [...codes.keys()].sort().join(),
-    ).length;
+    );
     const about = (s: string) =>
-      words.some((w) => new RegExp(`\\b${w}`, "i").test(s)) || (!alike && /=|\bkey\b|\bcoded?\b|\bmeans?\b|\bstands? for\b/i.test(s));
+      words.some((w) => new RegExp(`\\b${w}`, "i").test(s)) || (!alike.length && /=|\bkey\b|\bcoded?\b|\bmeans?\b|\bstands? for\b/i.test(s));
     let key = covers(own) ? own : null,
       from = "heading";
+    // "cond_emp: 1 = employed, 2 = unemployed" is no word on cond_prior, whose own line comes next. A line that says this column's whole name goes first, from
+    // that name to the next one's.
+    const mine = (s: string): { to: Map<string, string>; at: number } | null => {
+        const at = saidAt(c, s);
+        if (at < 0) return null;
+        const next = Math.min(
+            ...t.cols
+              .filter((q) => q !== c && !q.made)
+              .map((q) => saidAt(q, s.slice(at + 1)))
+              .filter((k) => k >= 0),
+            s.length,
+          ),
+          q = keyIn(s.slice(at, at + 1 + next));
+        return covers(q) ? q : null;
+      },
+      others = (s: string): boolean => alike.some((q) => saidAt(q, s) >= 0),
+      lines = [...near.map((s) => ["table", s] as const), ...all.map((s) => ["write-up", s.text] as const)];
     if (!key)
-      for (const s of near) {
-        const q = keyIn(s);
-        if (covers(q) && about(s)) {
+      for (const [where, s] of lines) {
+        const q = mine(s);
+        if (q) {
           key = q;
-          from = "table";
+          from = where;
           break;
         }
       }
     if (!key)
-      for (const s of all) {
-        const q = keyIn(s.text);
-        if (covers(q) && about(s.text)) {
+      for (const [where, s] of lines) {
+        const q = keyIn(s);
+        if (covers(q) && about(s) && !others(s)) {
           key = q;
-          from = "write-up";
+          from = where;
           break;
         }
       }

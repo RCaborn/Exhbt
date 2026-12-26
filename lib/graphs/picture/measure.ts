@@ -820,7 +820,20 @@ function lines(c: Ctx): Read {
         way = bent
           ? [...t.y].map((y, k) => ({ x: t.from + k + 0.5, y })).filter((v, k) => !Number.isNaN(v.y) && (k % 5 === 0 || k > t.y.length - 3))
           : own.map((d) => ({ x: d.x, y: d.y }));
-      if (bent) (c.ways ??= new Map()).set(i, way);
+      if (bent) {
+        // Within a marker the trace follows the marker's own edge, so there the line goes through its middle.
+        const free = way.filter((v) => own.every((d) => Math.abs(d.x - v.x) > f.r + 2)),
+          off = free.some((v) => {
+            const k = own.findIndex((d) => d.x > v.x),
+              [m, n] = [own[k - 1], own[k]];
+            return m && n && Math.abs(m.y + ((v.x - m.x) / (n.x - m.x)) * (n.y - m.y) - v.y) > Math.max(2, 1.2 * t.half);
+          });
+        if (off)
+          (c.ways ??= new Map()).set(
+            i,
+            [...free, ...own.map((d) => ({ x: d.x, y: d.y }))].sort((m, n) => m.x - n.x),
+          );
+      }
       shapes.push({ set: i + 1, kind: "line", at: way, half: t.half, loose: bent, dashed: dashed(q, t) });
     }
   }

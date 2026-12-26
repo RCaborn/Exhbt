@@ -47,8 +47,11 @@ export function spaced(y: readonly number[], high: readonly number[], top: numbe
   return out;
 }
 
-/** `lines` holds each line's marks from left to right, as fractions of the plot, with y down. `rows` is how many rows each name takes. */
-export function waysOf(lines: readonly At[][], rows: readonly number[]): Way {
+/**
+ * `lines` holds each line's marks from left to right, as fractions of the plot, with y down. `rows` is how many rows each name takes. `strict` lets no line to a name
+ * pass a mark of another line, for a drawing where every line can have a look of its own and be named in a key.
+ */
+export function waysOf(lines: readonly At[][], rows: readonly number[], strict = false): Way {
   const px = lines.map((l) => l.map((p) => ({ ...p, x: p.x * WIDE, y: p.y * TALL }))),
     high = rows.map((n) => n * ROW),
     /** Whether names in a column at the right, each level with its mark, would all stand where they point. */
@@ -63,7 +66,7 @@ export function waysOf(lines: readonly At[][], rows: readonly number[]): Way {
         -14,
         TALL + 10,
       );
-      return at.every((p, k) => Math.abs(y[k]! - p!.y) <= ROW && clear(px, k, p!));
+      return at.every((p, k) => Math.abs(y[k]! - p!.y) <= ROW && clear(px, k, p!, strict));
     },
     back = (at: (At | undefined)[]): At[] => at.map((p) => ({ ...p!, x: p!.x / WIDE, y: p!.y / TALL })),
     of = (pick: (l: At[]) => At | undefined) => px.map((l) => (l.length ? pick(l) : undefined)),
@@ -96,13 +99,14 @@ export function waysOf(lines: readonly At[][], rows: readonly number[]): Way {
 }
 
 /** Whether a level line from a mark to the right edge passes behind the marks of one step at most, and runs along no line for more than a crossing. */
-function clear(lines: readonly At[][], k: number, p: At): boolean {
+function clear(lines: readonly At[][], k: number, p: At, strict: boolean): boolean {
   const to = WIDE + 6;
   // Marks at one step are one crossing, however many lines meet there.
   const met = new Set<number>();
   for (const [j, l] of lines.entries()) {
     for (const [i, q] of l.entries()) {
       if (j === k && q.i === p.i) continue;
+      if (strict && j !== k && q.x > p.x + 5 && Math.abs(q.y - p.y) < 7) return false;
       if (l.length <= 40 && q.x > p.x + 5 && Math.abs(q.y - p.y) < 5 && met.add(q.step).size > 1) return false;
       const b = l[i + 1];
       if (!b) continue;

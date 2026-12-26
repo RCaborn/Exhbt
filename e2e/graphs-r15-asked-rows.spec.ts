@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { ask, wrote } from "./fixtures/graphs/cases/r15-asked-kit";
+import { ask, besideWhich, wrote } from "./fixtures/graphs/cases/r15-asked-kit";
 import { is } from "./graphs";
 
 test("r15-asked-rows", async () => {
@@ -256,9 +256,9 @@ The first bridge opened in 1849. It was widened in 1928 and rebuilt on 14 March 
     oneIs: "kind",
   });
   is(
-    "lines that all end at one height are named at their highest",
-    ["Kelp, 60%", "Wrack, 50%", "Barnacle, 65%"].every((t) => shore.words.includes(t)),
-    shore.cant || shore.words.slice(0, 300),
+    "lines that all end at one height are each named beside their own line",
+    !!shore.g && besideWhich(shore.g).length === 3 && besideWhich(shore.g).every((n) => n.inside && n.nearest === n.name),
+    shore.cant || JSON.stringify(besideWhich(shore.g!)),
   );
   is(
     "a full stop after a number leaves the title",

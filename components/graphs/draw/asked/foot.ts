@@ -1,4 +1,5 @@
-import { isLog, unitOf } from "./marks";
+import { clockText } from "@/lib/graphs/clock";
+import { clockOf, isLog, unitOf } from "./marks";
 import { footAxis, tickSize } from "../plane";
 import { r1 } from "../marks";
 import type { Scale, Tick } from "../scale";
@@ -74,18 +75,23 @@ export function cutSaid(
   which = "The scale",
   unit: string | undefined = unitOf(g),
 ): void {
+  // The numbers of a scale of money or of percentages have their sign already.
+  const bare = (t: string): string => t.replace(/[%£$€]/g, "");
   if (g.col("v")?.type === "date" || !(e.lo > 0 || e.hi < 0) || !s.words || s.tall) return;
   if (e.hi < 0) return under(s, `${which} stops below zero.`);
   const at = e.lo,
     on = ts.find((t) => Math.abs(t.v - at) <= (e.hi - e.lo) * 1e-6),
     // Between two printed numbers it is said to the nearest that a reader can tell apart.
     dp = Math.max(0, -Math.floor(Math.log10((e.hi - e.lo) / 20))),
+    as = which === "The upright scale" || which === "The scale" ? clockOf(g) : clockOf(g, true),
     text = withUnit(
       on
-        ? on.text
-        : number(at, Math.min(dp, 6))
-            .replace(/(\.\d*?)0+$/, "$1")
-            .replace(/\.$/, ""),
+        ? bare(on.text)
+        : as
+          ? clockText(at, as)
+          : number(at, Math.min(dp, 6))
+              .replace(/(\.\d*?)0+$/, "$1")
+              .replace(/\.$/, ""),
       unit,
     );
   under(s, `${which} starts at ${on ? "" : "about "}${text}, not zero.`);

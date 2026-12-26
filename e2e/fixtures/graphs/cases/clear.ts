@@ -68,8 +68,10 @@ export function faults(L: Laid, wide = 1): string[] {
   const out: string[] = [],
     T = wordsOf(L.svg, guess(wide)),
     P = linesOf(L.svg),
-    W = L.width,
-    H = L.height,
+    // A tile whose words had no room is drawn larger and brought down (draw/core.ts), so its places are in the drawing's own units.
+    box = /viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/.exec(L.svg),
+    W = box ? Number(box[1]) : L.width,
+    H = box ? Number(box[2]) : L.height,
     r = Math.round;
   T.forEach((a, i) => {
     if (a.x < -0.6 || a.x + a.w > W + 0.6) out.push(`OUT "${a.t}" ${r(a.x)} to ${r(a.x + a.w)} of ${W}`);

@@ -63,7 +63,8 @@ function unitOf(g: Checked, l: Luck): { unit: string; times: number; dp: number 
     return /\bhours?\b/i.test(`${g.recipe.names.scale ?? ""} ${g.recipe.names[l.b] ?? ""}`)
       ? { unit: "min", times: 60, dp: 0 }
       : { unit: "s", times: 60, dp: 1 };
-  return { unit: c?.unit ?? "", times: 1, dp: c?.dp ?? 0 };
+  // A graph drawn as it was asked for keeps its unit beside its columns.
+  return { unit: c?.unit ?? (g.recipe.form === "asked" ? String(g.recipe.set?.unit ?? "") : ""), times: 1, dp: c?.dp ?? 0 };
 }
 const measureOf = (g: Checked, l: Luck): string => {
     const n = g.recipe.names;
@@ -85,13 +86,13 @@ export function found(d: Pick<Dealt, "as" | "dealt" | "every">, way: Luck["way"]
     link = way === "partners",
     big = link ? (as === "slope" || !as ? "as steep a line as this one" : "as strong a link as this one") : `a ${what} as big as this one`;
   if (d.every) {
-    const all = way === "signs" ? "ways the coins can fall" : "ways to deal them";
+    const all = way === "signs" ? "ways the coins can fall" : "ways to shuffle them";
     return `${count(d.as)} of the ${count(n)} ${all} ${d.as === 1 ? "gives" : "give"} ${big}, counting the way it really happened${end}.`;
   }
-  if (!d.as) return `None of ${count(n)} deals made ${big}.`;
+  if (!d.as) return `None of ${count(n)} tries made ${big}.`;
   return link
-    ? `In ${count(d.as)} of ${count(n)} deals there was ${big}${end}.`
-    : `In ${count(d.as)} of ${count(n)} deals the ${what} was as big as this one${end}.`;
+    ? `In ${count(d.as)} of ${count(n)} tries there was ${big}${end}.`
+    : `In ${count(d.as)} of ${count(n)} tries the ${what} was as big as this one${end}.`;
 }
 
 /** Both of them in small letters, or both as they stand. */
@@ -135,8 +136,7 @@ function asks(g: Checked, l: Luck, d: Dealt, h: Hand): string {
     const x = low(short(g.recipe.names[l.a] ?? l.a, 6, "the first measure")),
       y = low(short(g.recipe.names[l.b] ?? l.b, 6, "the second measure")),
       again = l.as === "slope" ? "draw the line again" : "see how strong the link is",
-      hand = (what: string) =>
-        `So deal the ${what} out again${one === "reading" ? " at random" : ` among the ${many}`}, ${again}, and do that ${often}.`;
+      hand = (what: string) => `So shuffle the ${what}${one === "reading" ? " at random" : ` among the ${many}`}, ${again}, and do that ${often}.`;
     return fits([
       one === "reading"
         ? `If ${x} had nothing to do with ${y}, any one ${y} could as well have gone with any other ${x}. ${hand(`${y} readings`)}`
@@ -148,12 +148,12 @@ function asks(g: Checked, l: Luck, d: Dealt, h: Hand): string {
   }
   const same = `If ${quoted([a, b]).join(" and ")} were really no different,`;
   if (l.way === "signs") {
-    const rest = `each ${one}\u2019s two readings could as well have been swapped. To deal again, toss a coin for each ${one}, swap the two on heads and find the ${l.as === "mean" ? "average" : "middle"} change. Do that ${often}.`;
+    const rest = `each ${one}\u2019s two readings could as well have been swapped. To try it, toss a coin for each ${one}, swap the two on heads and find the ${l.as === "mean" ? "average" : "middle"} change. Do that ${often}.`;
     return fits([`${same} ${rest}`, `${same.replace("were really no", "were no")} ${rest}`, `If the two were really no different, ${rest}`]);
   }
   const what = low(short(measureOf(g, l), 5, "reading")),
     mids = l.as === "mean" ? "averages" : "middles",
-    rest = `So deal the ${h.way === "labels" ? count(h.a.length + h.b.length) : ""} ${many} out again into two groups of the same sizes, measure the gap between their ${mids}, and do that ${often}.`;
+    rest = `So shuffle the ${h.way === "labels" ? count(h.a.length + h.b.length) : ""} ${many} into two groups of the same sizes, measure the gap between their ${mids}, and do that ${often}.`;
   return fits([
     `${same} any ${one}\u2019s ${what} could as well have come from either group. ${rest}`,
     `${same} any ${one} could as well have been in either group. ${rest}`,

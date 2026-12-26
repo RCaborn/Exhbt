@@ -1,5 +1,5 @@
 import { cell } from "@/components/graphs/draw/text";
-import { APART, SILENT, portion, caseOf, count as counts, extras, fewest, fewIn, kindOf, wordOf, type Counted } from "./ranked-read";
+import { APART, SILENT, portion, caseOf, count as counts, extras, fewest, fewIn, fewNamed, kindOf, wordOf, type Counted } from "./ranked-read";
 import { said } from "./cross";
 import {
   about,
@@ -27,6 +27,7 @@ import {
   titleOf,
   under,
   word,
+  inTitle,
 } from "./kit";
 import type { Column, Form, Graph, Made, Mark, Material, Offer, Scene, Shade, Table, Told, Vouched } from "./types";
 import type { Line } from "@/components/graphs/draw/scene";
@@ -90,9 +91,17 @@ function rank(g: Graph): Rank {
     all = several ? Math.max(set(g, "people", 0), rows[0]?.n ?? 0) : every.reduce((a, q) => a + q.n, 0),
     few = several ? 0 : Math.min(set(g, "few", 0), Math.max(0, rows.length - 1)),
     keys = keysIn(g),
+    /** "Stock, wrong items and orders not ready: 84%": the title adds up by name the very rows the line is ruled under. */
+    byName =
+      [...new Set([...set<string[]>(g, "hot", []), ...(g.r.strongs ?? [])])].sort().join("|") ===
+      rows
+        .slice(0, few)
+        .map((q) => q.name)
+        .sort()
+        .join("|"),
     sum =
       few > 0 &&
-      keys.some((k) => /^(?:few|top%?:|kinds:rest|rest)/.test(k)) &&
+      keys.some((k) => /^(?:few|top%?:|kinds:rest|rest)/.test(k) || (byName && /^together/.test(k))) &&
       !keys.some((k) => /^(?:n|share):/.test(k) && (g.r.strongs ?? []).includes(k.slice(k.indexOf(":") + 1)));
   const said = g.r.origin === "code" ? (g.r.strongs ?? []) : [...new Set([...set<string[]>(g, "hot", []), ...(g.r.strongs ?? [])])],
     named = rows.filter((q) => said.includes(q.name)),
@@ -189,14 +198,18 @@ function hotIn(names: readonly string[], told: Told): string[] {
         told.strong,
       );
 }
-function build(c: Counted, t: Table, told: Told, m: Material): Made {
+function build(c0: Counted, t: Table, told: Told, m: Material): Made {
+  // Where the counts add up to just as many as there are, each is in one category only, and what the first few make together can be said.
+  const c: Counted = c0.people && !c0.silent && c0.tally.reduce((a, q) => a + q.n, 0) === c0.people ? { ...c0, people: undefined } : c0;
   const text = m.wrote ?? m.text,
     [kind, many] = kindOf(c, t, told.rowIs, told.rowsAre),
     one = caseOf(c, t, m),
     order = c.tally.map((q) => q.name),
     all = c.tally.reduce((a, q) => a + q.n, 0),
     real = c.tally.filter((q) => !APART.test(q.name)),
-    few = c.people ? 0 : fewIn(told.title, real, all) || fewIn(text, real, all) || fewest(real, all);
+    few = c.people
+      ? 0
+      : fewNamed(told.title, hotIn(order, told), real, all) || fewIn(told.title, real, all) || fewIn(text, real, all) || fewest(real, all);
   const is = c.rows.map((r) => r.i),
     own = t.cols.find((q) => !q.made && q.type === "label" && q.name !== c.name && new Set(q.raw).size === t.n),
     id = c.id ?? own?.name,
@@ -308,11 +321,13 @@ function draw(s: Scene, g: Graph): void {
     x0 = over ? 2 : nameW + (s.phone ? 9 : 16),
     end = s.w - EDGE,
     pL = end - 138;
+  // "38% of 187 picking errors": the title's own number is the large one, and the count stands beside it.
+  const byShare = (r: Row): boolean => !q.several && q.lead.has(r.k) && inTitle(g, `share:${r.name}`);
   const label = (r: Row): Line[] => {
     const h = q.lead.has(r.k),
       t = number(r.n),
       share = pc(r.n, q.all);
-    return q.several && !r.silent
+    return (q.several && !r.silent) || byShare(r)
       ? [{ text: share, size: h && one ? big : z, weight: h && one ? "f" : h ? "b" : "r" }]
       : [{ text: t, size: h && one ? big : z, weight: h && one ? "f" : h ? "b" : "r" }];
   };
@@ -387,7 +402,7 @@ function draw(s: Scene, g: Graph): void {
         })(),
       );
     else if (lead && one && !q.several && e + 44 < (panel ? pL - 12 : end)) {
-      const w = beside(s, "groups", [{ text: pc(r.n, q.all), tone: "muted" }], e + 7, c + 1);
+      const w = beside(s, "groups", [{ text: byShare(r) ? number(r.n) : pc(r.n, q.all), tone: "muted" }], e + 7, c + 1);
       e = w.x + w.w;
     }
     steps.push({ y: c, n: r.n });

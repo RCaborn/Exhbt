@@ -1,3 +1,4 @@
+import { raised } from "@/lib/graphs/raised-words";
 import { date, isDay, day, month, number, places, type DateShow } from "./text";
 
 export type Scale = { (v: number): number; back: (px: number) => number; lo: number; hi: number; log: boolean };
@@ -15,7 +16,14 @@ export function scale(lo: number, hi: number, a: number, b: number, log = false)
   return f;
 }
 
-export type Tick = { v: number; text: string };
+/** The scale's own ticks with those of the places a title names among them. One of the scale's at the same place gives way. */
+export const withPlaces = (T: readonly Tick[], own: readonly { v: number; text: string }[]): Tick[] =>
+  own.length && own.length <= 3
+    ? [...T.filter((t) => !own.some((a) => Math.abs(a.v - t.v) < 1e-9 || a.text === t.text)), ...own.map((a): Tick => ({ ...a, named: true }))].sort(
+        (a, b) => a.v - b.v,
+      )
+    : [...T];
+export type Tick = { v: number; text: string; /** A place the title names: written before the others, and bold. */ named?: true };
 const step = (span: number, n: number) => {
   const raw = span / Math.max(1, n),
     p = 10 ** Math.floor(Math.log10(raw)),
@@ -73,7 +81,10 @@ export function decadeTicks(lo: number, hi: number): Tick[] {
   if (!(lo > 0) || !Number.isFinite(hi)) return out;
   const a = Math.round(Math.log10(lo)),
     b = Math.round(Math.log10(hi));
-  for (let p = a; p <= b; p += Math.ceil((b - a + 1) / MOST_TICKS)) out.push({ v: 10 ** p, text: number(10 ** p, p < 0 ? -p : 0) });
+  // Thirteen noughts after the point are read by nobody, and past ten steps every second one is enough.
+  const far = a < -4 || b > 9,
+    by = Math.max(b - a > 9 ? 2 : 1, Math.ceil((b - a + 1) / MOST_TICKS));
+  for (let p = a + ((b - a) % by); p <= b; p += by) out.push({ v: 10 ** p, text: far && p ? raised(`10^${p}`) : number(10 ** p, p < 0 ? -p : 0) });
   return out;
 }
 /** How many times more each step is than the last, when the steps multiply (16, 64, 256): 4 here, and 0 when they don't. */
@@ -87,6 +98,8 @@ export const wide = (v: readonly number[]) => v.length > 1 && Math.min(...v) > 0
 
 const ASKED =
   /\b(?:rat(?:ed?|ings?)|scor(?:ed?|es?)|scale|likert|marks?|marked|stars?|points?|agree\w*|felt|feel\w*|how|satisf\w*|confiden\w*|comfort\w*|importan\w*|lik(?:ed|ing)|liking|ease|pain|mood|stress|trust|enjoy\w*|difficult\w*|quality|clarity)\b/i;
+/** Answers are whole numbers: four in five of ten or more. */
+const answered = (V: readonly number[]): boolean => V.length >= 10 && V.filter(Number.isInteger).length >= 0.8 * V.length;
 /** The scale a measure names for itself, "1 to 7", "1 (very sad) to 10 (very happy)" or "out of 10", where every number is on it. Two answers near its middle look as near each other as they are. */
 export function ownEnds(words: string, V: readonly number[]): [number, number] | null {
   const a = [
@@ -96,9 +109,13 @@ export function ownEnds(words: string, V: readonly number[]): [number, number] |
       !/(?:weeks?|days?|years?|terms?|rounds?|ages?|aged|lessons?|sessions?|trials?|months?|stages?|levels?|phases?|sites?|groups?|rooms?|parts?|runs?|from|table|figure)\s*$/i.test(
         words.slice(0, m.index),
       ) &&
-      (ASKED.test(words) || /\($/.test(words.slice(0, m.index).trimEnd())),
+      (ASKED.test(words) || /\($/.test(words.slice(0, m.index).trimEnd()) || (/,$/.test(words.slice(0, m.index).trimEnd()) && answered(V))),
   );
-  const b = a ? null : /(?:\bout of|\(\s?\/|\s\/)\s?(\d{1,3})(?=\s*(?:$|[),.;]|points?\b|marks?\b|stars?\b))/i.exec(words),
+  const b = a
+      ? null
+      : /(?:\bout of|\(\s?\/|\s\/)\s?(\d{1,3})(?=\s*(?:$|[),.;]|points?\b|marks?\b|stars?\b|(?:for|in|by|before|after|at|on|per|and)\b))/i.exec(
+          words,
+        ),
     [lo, hi] = a ? [Number(a[1]), Number(a[2])] : b ? [0, Number(b[1])] : [0, 0];
   return hi >= 4 && hi <= 100 && V.length > 0 && V.every((v) => v >= lo && v <= hi) ? [lo, hi] : null;
 }
@@ -134,6 +151,18 @@ export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Ti
   const push = (v: number, text: string) => {
     if (v >= lo - 1e-9 && v <= hi + 1e-9) out.push({ v, text });
   };
+  // Over a few days a midnight is said by its day, and the hours stand between: "12:00", "4 Mar", "12:00".
+  const named = (v: number, secs = false): string =>
+    show === "moment" && Math.abs(v - Math.round(v)) < 1e-9
+      ? `${day(Math.round(v)).getUTCDate()} ${month(day(Math.round(v)).getUTCMonth())}`
+      : clock(v, secs);
+  if (show === "moment" && span >= 2 && span < 7) {
+    const h = [6, 12].find((k) => (span * 24) / k <= n + 0.5);
+    if (h) {
+      for (let i = Math.ceil((lo * 24) / h - 1e-6); i * h <= hi * 24 + 1e-6; i++) push((i * h) / 24, named((i * h) / 24));
+      return out;
+    }
+  }
   if ((show === "time" || show === "moment") && span < 2) {
     const mins = span * 1440,
       s = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360].find((k) => mins / k <= n) ?? 720;
@@ -144,7 +173,7 @@ export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Ti
           return out;
         }
     }
-    for (let i = Math.ceil((lo * 1440) / s - 1e-6); i * s <= hi * 1440 + 1e-6; i++) push((i * s) / 1440, clock((i * s) / 1440, false));
+    for (let i = Math.ceil((lo * 1440) / s - 1e-6); i * s <= hi * 1440 + 1e-6; i++) push((i * s) / 1440, named((i * s) / 1440));
     return out;
   }
   const a = day(lo),
@@ -152,8 +181,10 @@ export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Ti
     y0 = a.getUTCFullYear(),
     y1 = b.getUTCFullYear(),
     months = (y1 - y0) * 12 + b.getUTCMonth() - a.getUTCMonth();
-  if (span < 45) {
-    const s = [1, 2, 7, 14].find((k) => span / k <= n) ?? 14;
+  // Six to nine weeks hold the first of one or two months, and a scale with one name on it, or none, says nothing.
+  const firsts = Array.from({ length: months + 1 }, (_, k) => utc(y0, a.getUTCMonth() + k)).filter((d) => d >= lo - 1e-9 && d <= hi + 1e-9);
+  if (span < 45 || (span < 100 && firsts.length < 3)) {
+    const s = [1, 2, 7, 14].find((k) => span / k <= n) ?? (span < 45 ? 14 : 28);
     for (let d = Math.ceil(lo); d <= hi; d += s) {
       const t = day(d);
       push(d, `${t.getUTCDate()} ${month(t.getUTCMonth())}`);

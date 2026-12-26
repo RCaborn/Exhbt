@@ -240,7 +240,10 @@ export function byPair(t: Table, a: Col, b: Col, noun: string): Cross {
     dp: 0,
     notes: gone
       ? [
-          `${gone} ${gone === 1 ? single(noun) : noun} ${gone === 1 ? "has" : "have"} no answer ${[a, b]
+          `${gone} ${/^readings?$/.test(noun) ? (gone === 1 ? "row" : "rows") : gone === 1 ? single(noun) : noun} ${gone === 1 ? "has" : "have"} no answer ${[
+            a,
+            b,
+          ]
             .filter((c) => all.some((i) => !has(c, i)))
             .map((c) => sayCol(t, c.name))
             .map((n) => (isQuestion(n) ? `to \u201c${n}\u201d` : `under ${n}`))

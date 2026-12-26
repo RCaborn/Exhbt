@@ -12,7 +12,7 @@ import type { Fact, PlotData, Recipe, Stated } from "../recipe";
 import { PLOT_LIMITS } from "../limits";
 import { has, sayCol } from "../col";
 import type { Col, Table } from "../table";
-import { written } from "../written";
+import { type Written, written } from "../written";
 import { read1 } from "./ones";
 import type { Checked, Column, Form, Made, Mark, Told, Vouched } from "./types";
 
@@ -160,7 +160,7 @@ const unitKey = (u: string): string => {
     l = n.toLowerCase().replace(/s$/, "");
   return Object.keys(LONG_UNIT).find((k) => LONG_UNIT[k]!.replace(/s$/, "") === l) ?? n;
 };
-const unitsAgree = (said?: string, own?: string): boolean => {
+export const unitsAgree = (said?: string, own?: string): boolean => {
   if (!said) return own !== "%";
   if (!own) return said !== "%" && !/^[£$€]/.test(said);
   // "840 degrees" of a column in °C.
@@ -244,6 +244,12 @@ export function portionAgain(text: string, f: Vouched, of: boolean): string | nu
   return now === null ? null : q.holds(now) ? text : of ? `${Math.round(now)}%` : null;
 }
 
+/** A length of time the title doesn't speak of as one: in "12 Acts gave protection and 5 took it away" the 5 counts Acts, although 5 years is the longest gap too. */
+function unsaidTime(f: Vouched, words: string): boolean {
+  const [unit] = /^(?:year|month|week|day|hour|minute|second|decade)(?=s?\b)/i.exec(f.says) ?? [];
+  return !!unit && !new RegExp(`\\b${unit}(?:s|ly)?\\b`, "i").test(words);
+}
+
 /** What the groups of a picture are called. A list of thousands of names is no list of groups. */
 export const callings = (d: PlotData | null | undefined): string[] =>
   (d?.cols ?? []).flatMap((c) => (c.levels && c.levels.length <= 60 ? c.levels : []));
@@ -255,9 +261,15 @@ export class Ties {
     /** The write-up, for numbers the picture doesn't hold. */ private readonly text: string,
     private readonly table = "",
     /** What the picture's groups are called, "100 mm" and "Year 2" among them: a number in a name is no number of the picture's. */ private readonly names: readonly string[] = [],
+    /** Which of the picture's numbers one number of the words can't be, by the words round it. */ private readonly bars: (
+      f: Vouched,
+      w: Written,
+      words: string,
+    ) => boolean = () => false,
   ) {}
   private near(words: string, at: number, end: number, says: string): number {
-    const mine = content(says),
+    // A unit that the fact says twice still counts once: "5.75 m from the window wall 5.75 m" is no nearer to another "m" for it.
+    const mine = content(says).filter((w, k, all) => w.w.length > 2 || all.findIndex((x) => x.w === w.w) === k),
       l = content(words.slice(0, at)).reverse(),
       r = content(words.slice(end)),
       part = (list: ReturnType<typeof content>) =>
@@ -275,19 +287,45 @@ export class Ties {
       whole: string | undefined;
     // "60-64" is the name of a step, and neither of its ends is a number of the picture.
     const done: [number, number][] = [
-        ...words.matchAll(/(?<![\w.,])[\u00a3$\u20ac]?\d[\d,.]*k?[-\u2013][\u00a3$\u20ac]?\d(?:[\d,.]*\d)?k?(?![\w%])/g),
+        // "18-24s" are the people of the step "18-24".
+        ...words.matchAll(/(?<![\w.,])[\u00a3$\u20ac]?\d[\d,.]*k?[-\u2013][\u00a3$\u20ac]?\d(?:[\d,.]*\d)?k?(?=s\b|(?![\w%]))/g),
       ]
         .filter((m) => {
           const t = m[0].replace("-", "\u2013");
-          return this.vouched.some((v) => ` ${v.says} `.replace(/,/g, " ").includes(` ${t} `));
+          // The file may write the step with a hyphen.
+          return this.vouched.some((v) =>
+            ` ${v.says} `
+              .replace(/,/g, " ")
+              .replace(/(?<=\d)-(?=[\u00a3$\u20ac]?\d)/g, "\u2013")
+              .includes(` ${t} `),
+          );
         })
         .map((m): [number, number] => [m.index, m.index + m[0].length])
         .concat(
+          // "Over-55s" and "65 and over" are the steps "55+" and "65+".
+          this.names.flatMap((n) => {
+            const from = /^(\d+)\s?\+$/.exec(n.trim())?.[1];
+            return from
+              ? [
+                  ...words.matchAll(
+                    new RegExp(`(?<![\\w.,])(?:over[- ]${from}s?|${from}(?:\\+|s? (?:and|or) (?:over|older|above)))(?![\\w%])`, "gi"),
+                  ),
+                ].map((m): [number, number] => [m.index, m.index + m[0].length])
+              : [];
+          }),
           this.names
             .filter((n) => /\d/.test(n) && /[a-z]{2}/i.test(n))
             .flatMap((n) =>
               [
-                ...words.matchAll(new RegExp(`(?<![\\w.,])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\s\u00a0]+/g, "\\s?")}(?!\\w)`, "gi")),
+                ...words.matchAll(
+                  new RegExp(
+                    `(?<![\\w.,])${n
+                      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+                      .replace(/[\s\u00a0]+/g, "[\\s-]?")
+                      .replace(/s$/, "s?")}(?!\\w)`,
+                    "gi",
+                  ),
+                ),
               ].map((m): [number, number] => [m.index, m.index + m[0].length]),
             ),
         ),
@@ -354,21 +392,32 @@ export class Ties {
       }
       const fits = this.vouched.filter(
           (f) =>
+            !this.bars(f, w, words) &&
             unitsAgree(w.unit, f.unit) &&
             Math.abs(Math.abs(f.value) - Math.abs(w.v)) <=
               Math.min(step * 0.5, /\d\.\d/.test(typed) ? Infinity : Math.max(Math.abs(w.v) * 0.12, 1e-9)) + 1e-9 &&
             (w.v >= 0 || f.value < 0),
         ),
-        best = fits.map((f, k) => ({ f, k, n: this.near(words, w.at, w.end, f.says) })).sort((a, b) => b.n - a.n || a.k - b.k)[0]?.f;
+        best = fits
+          .map((f, k) => ({ f, k, n: this.near(words, w.at, w.end, f.says) }))
+          .sort((a, b) => Number(unsaidTime(a.f, words)) - Number(unsaidTime(b.f, words)) || b.n - a.n || a.k - b.k)[0]?.f;
       if (best) {
         hold(best);
         whole = best.whole;
         of = best.of;
         continue;
       }
-      const there = written(this.text).find(
-        (q) => Math.abs(Math.abs(q.v) - Math.abs(w.v)) < 1e-9 && unitsAgree(w.unit, q.unit === "%" ? "%" : w.unit),
-      );
+      const own = written(this.text),
+        there =
+          own.find((q) => Math.abs(Math.abs(q.v) - Math.abs(w.v)) < 1e-9 && unitsAgree(w.unit, q.unit === "%" ? "%" : w.unit)) ??
+          // "78%" is the write-up's 77.9% said shorter, and "17%" its 17.4%. Under ten a rounding that moves it by more than two parts in a hundred is another number.
+          own.find(
+            (q) =>
+              q.dp > w.dp &&
+              q.unit === w.unit &&
+              Math.abs(Number(Math.abs(q.v).toFixed(w.dp)) - Math.abs(w.v)) < 1e-9 &&
+              Math.abs(Math.abs(q.v) - Math.abs(w.v)) <= (Math.abs(w.v) >= 10 ? 0.05 : 0.02) * Math.abs(q.v),
+          );
       if (!there) {
         loose.push(typed);
         continue;
@@ -656,17 +705,25 @@ export function near(
   text: string,
   to: { x: number; y: number; r?: number },
   within: Box,
-  o: { bold?: boolean; big?: string; max?: number; far?: number; prefer?: [number, number] } = {},
+  o: {
+    bold?: boolean;
+    big?: string;
+    max?: number;
+    far?: number;
+    prefer?: [number, number];
+    /** Marks that the words mustn't seem to name. */ others?: readonly (readonly [number, number])[];
+  } = {},
 ): boolean {
   const max = o.max ?? (s.phone ? 130 : 190),
     w = o.bold ? ("b" as const) : ("r" as const),
     make = (m: number): Line[] => [
       ...(o.big ? [{ text: o.big, size: s.phone ? 21 : 25, weight: "f" as const }] : []),
-      ...fitRows(s, text, m, w, 4).map((t) => ({ text: t, weight: w })),
+      ...(text ? fitRows(s, text, m, w, 4).map((t) => ({ text: t, weight: w })) : []),
     ];
   return !!s.callout(layer, [max, max * 0.7, max * 1.6].map(make), { r: 4, ...to }, within, {
     far: o.far ?? 90,
     ...(o.prefer ? { prefer: o.prefer } : {}),
+    ...(o.others ? { others: o.others, nearest: true } : {}),
     only: true,
   });
 }
@@ -694,3 +751,5 @@ export function answers(s: Scene, f: Form, g: Graph, marks: readonly Mark[], fir
 }
 /** The title as it reads, its numbers in place. */
 export const titleOf = (g: Graph): string => fill(g.r.title, g.r);
+/** Whether the title gives this very number: then it is the one to print large, and not another way of saying it. */
+export const inTitle = (g: Graph, key: string): boolean => (g.r.facts ?? []).some((f) => f.key === key && g.r.title.includes(`{${f.id}}`));

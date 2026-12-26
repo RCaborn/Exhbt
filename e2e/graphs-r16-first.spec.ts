@@ -5,8 +5,9 @@ import { layout, type Checked } from "../components/graphs/draw";
 import { figure } from "../components/graphs/draw/figure";
 import { firstView, offShape, redrawn, sameAsTheirs } from "../lib/graphs/first";
 import { readFile, type RawTable } from "../lib/graphs/read";
+import { seenIn } from "../lib/graphs/seen";
 import { asked, askedOf } from "./fixtures/graphs/cases/r16-first-kit";
-import { ask, withFile, wrote } from "./fixtures/graphs/cases/r15-asked-kit";
+import { ask, besideWhich, withFile, wrote } from "./fixtures/graphs/cases/r15-asked-kit";
 import { is } from "./graphs";
 import { everyGraph } from "./fixtures/graphs/cases/r16-shape-kit";
 import { SHAPED } from "./fixtures/graphs/cases/where";
@@ -123,12 +124,18 @@ test("which picture opens first, with a data file and the student's own graph in
   }
 
   /* Names where the lines stand apart. */
-  const drawn = layout(g, 720).scene.shown!;
+  const namesOn = (c: Checked) => {
+      const { scene, svg } = layout(c, 720),
+        all = seenIn(scene.shown!, svg).named;
+      return { all, right: scene.shown!.frame[2], xs: all.map((n) => Math.max(...n.marks.map((k) => scene.shown!.marks[k]!.x))) };
+    },
+    beside = besideWhich(g);
   is(
-    "six lines that end together are named at their peaks",
-    drawn.named.length === 6 && drawn.named.every((n) => n.by === "mark" && n.x < drawn.frame[2] - 60),
+    "six lines that end together are each named beside their own line",
+    beside.length === 6 && beside.every((n) => n.inside && n.nearest === n.name),
+    ...beside.map((n) => `${n.name} beside ${n.nearest}`),
   );
-  is("and the page says so", /Each volunteer is named at their peak/.test(plainView.words), plainView.words.slice(0, 200));
+  is("so that no sentence has to say where the names stand", !/named at/.test(plainView.words), plainView.words.slice(0, 200));
   // The heading over the names says what they are: a line is called a site only where the student calls it one.
   const apart = await wrote("| Site | 1 | 2 | 3 |\n|---|---|---|---|\n| North | 10 | 14 | 30 |\n| South | 12 | 13 | 15 |\n"),
     two = ask(apart, {
@@ -146,7 +153,8 @@ test("which picture opens first, with a data file and the student's own graph in
   is(
     "lines that end apart are named at their ends",
     !!two.g &&
-      layout(two.g, 720).scene.shown!.named.every((n) => Math.abs(n.x - layout(two.g!, 720).scene.shown!.frame[2]) < 1) &&
+      namesOn(two.g).all.length === 2 &&
+      namesOn(two.g).xs.every((x) => Math.abs(x - namesOn(two.g!).right) < 1) &&
       /Each line is one site/.test(two.words),
     two.cant,
   );
@@ -182,7 +190,7 @@ test("which picture opens first, with a data file and the student's own graph in
     const { html } = figure(q.g, [720], { id: "little" });
     is(
       "and none of them is written as nought",
-      !/<td>0\.?0*<\/td>/.test(html) && /<td>\d(?:\.\d)?e\u2212\d/.test(html),
+      !/<td>0\.?0*<\/td>/.test(html) && /<td>\d(?:\.\d)?\u00a0\u00d7\u00a010\u207b[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]/.test(html),
       (html.match(/<td>[^<]*/g) ?? []).slice(0, 5).join(" "),
     );
   }

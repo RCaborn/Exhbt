@@ -164,7 +164,7 @@ export const powers: Kin = {
         names: { name: cap(one), x: l.y ? lettered(l.x, l.y, m) : l.x.name, y: l.y ? spelt(l.y, m) : "Reading", row: one, rows: many },
         set: { kind: "powers", from: q.from, to: q.to, theory: q.theory },
         y: ["y"],
-        notes: ["Each slope is fitted to the bold dots. The faint ones weren't used for it."],
+        notes: ["Each slope printed here is worked out from the bold dots."],
       },
       told,
       m.wrote ?? m.text,

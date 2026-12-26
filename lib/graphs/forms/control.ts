@@ -186,7 +186,16 @@ const dpOf = (g: Graph, d = read(g)): number => {
   while (q < own && w < 30 * 10 ** -q) q++;
   return Math.min(q, Math.max(own, 1));
 };
-const limitDp = (g: Graph) => (kindOf(g) === "c" ? 1 : Math.max(dpOf(g), Math.min(1, (g.col("v")?.dp ?? 0) + 1)));
+/** And enough that no point stands on the other side of a limit as it is printed: 25.0088 is over a limit of 25.0086, and under one that says 25.009. */
+const limitDp = (g: Graph, d = read(g)): number => {
+  const least = kindOf(g) === "c" ? 1 : Math.max(dpOf(g, d), Math.min(1, (g.col("v")?.dp ?? 0) + 1)),
+    told = (dp: number) =>
+      d.P.every((p) => {
+        const [hi, lo] = [Number(p.hi.toFixed(dp)), p.lo === null ? null : Number(p.lo.toFixed(dp))];
+        return p.v > p.hi + 1e-9 === p.v > hi + 1e-9 && (lo === null || p.v < p.lo! - 1e-9 === p.v < lo - 1e-9);
+      });
+  return [least, least + 1, least + 2].find(told) ?? least;
+};
 const val = (g: Graph, v: number, dp = dpOf(g)) => say(v, dp, unitOf(g)),
   called = (g: Graph) => low(g.name("v")),
   ownHead = (g: Graph) => g.headed(g.name("v"), share(g) ? "%" : unitOf(g));
@@ -640,7 +649,7 @@ export const control: Form = {
       xbar = kindOf(g) === "xbar" && P.some((p) => p.all.length > 1);
     if (short)
       return xbar
-        ? `Each large dot averages ${size} small ones. Dashed lines mark the usual range.`
+        ? `Each large dot averages ${P.every((p) => p.all.length === size) ? `${size} small ones` : "the small ones at its place"}. Dashed lines mark the usual range.`
         : `One dot a ${w}, in order. Dashed lines mark its usual range.`;
     return `${number(P.length)} ${WHOLE(g)} in order, ${xbar ? `each large dot the average of ${size}${set(g, "item", "") ? ` ${set(g, "item", "")}` : ""}` : "one dot each"}. Between the dashed lines is the usual variation.`;
   },

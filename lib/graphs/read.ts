@@ -40,6 +40,10 @@ export type RawTable = {
   comma?: boolean;
   /** Read back out of a graph, so the person must be asked "Is this your graph?" */
   confirm?: boolean;
+  /** Two or three files of one shape, one under the other, that stay tables of their own beside this one. */
+  joined?: boolean;
+  /** The parts that a table was put together from, in their order. Its first column says which of them a row is from. */
+  part?: string[];
   /** Where each reading stood on that graph. */
   rings?: Rings;
   /** How that graph was drawn: its kind, its scales, its order and its lines. */
@@ -74,6 +78,8 @@ export type Grid = {
   lines?: string[];
   /** It stands in the words of the write-up, which are sent as they are. */
   inText?: boolean;
+  /** One line that says how two or three others can be read as one table. Those are sent as they are. */
+  joined?: boolean;
   /** The words over it in the document. */
   caption?: string;
   /** Its cells use a decimal comma. */

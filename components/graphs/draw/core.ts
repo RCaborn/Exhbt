@@ -27,7 +27,7 @@ import {
   saysNumber,
   unit,
   type Measure,
-  maySay,
+  linesLeft,
   saidOnly,
 } from "./text";
 import { conditions, match } from "./slice";
@@ -369,8 +369,8 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     height: s.h,
     hits: s.hits,
     zoom: s.zoom,
-    said: said.filter((t) => maySay(t, r.hushed)),
-    more: [...more, ...s.asides].filter((t) => maySay(t, r.hushed)),
+    said: linesLeft(said, r.hushed),
+    more: linesLeft([...more, ...s.asides], r.hushed),
     scene: s,
   };
   // A tile whose words have no room is drawn larger and brought down to its box. Where that isn't enough its marks stand alone.
@@ -486,6 +486,8 @@ export function counts(g: Checked, n: number, short: boolean | "least" = false, 
     o = marks.whisk ? rowsOf(g).cols.find((c) => c.name === g.recipe.y[0])?.out : undefined;
   return o ? saidOnly(whiskerSaid(o, t, short, g.recipe.small === "run", g.recipe.each === "median" ? "median" : "average"), g.recipe.hushed) : t;
 }
+/** A row called by one of these is a number that was read, so a dot that stands for several of them is none. */
+const READING = /^(?:reading|measurement|observation|result|value|score|rating|figure|number|sample)$/i;
 function counted0(g: Checked, n: number, short: boolean | "least", always: boolean, marks: Marks): string {
   const means = always ? undefined : g.recipe.names.means;
   if (means) {
@@ -501,14 +503,16 @@ function counted0(g: Checked, n: number, short: boolean | "least", always: boole
   if (r.form === "whole") return drawable(r, rowsOf(g)) ? first().wholeCount(new Graph(r, rowsOf(g)), !!short, marks.one) : "";
   if (r.form === "few" || r.form === "shares") return "";
   if (!r.names.row) return short || always ? "" : is;
-  const rows = (k: number) => (k === 1 ? r.names.row! : (r.names.rows ?? plural(r.names.row!, k))),
+  const /* "15 readings shown" of fifteen averages counts what isn't there. */ mean =
+      m.is && m.is !== "unsure" && !r.holds && !r.only && !r.thin && !marks.large && READING.test(r.names.row) ? m.is : "",
+    rows = (k: number) => (mean ? plural(mean, k) : k === 1 ? r.names.row! : (r.names.rows ?? plural(r.names.row!, k))),
     of = Number(/^\d[\d,]*/.exec(r.holds ?? "")?.[0].replace(/,/g, "") ?? NaN);
   // "54 swimmers in 3 age bands", and "70 readings from 14 swatches" where each thing was measured more than once.
   const many = `${r.holds && !(of < n) ? `${r.holds} in ` : ""}${number(n)} ${rows(n)}${of < n ? ` from ${r.holds}` : ""}${r.only ? ` ${r.only}` : ""}`;
   const /* "each dot an average" */ mid = is.replace(/^Each (.+) is (.+)\.$/, "each $1 $2"),
     shown = short === "least" || always || r.holds || r.only || r.thin ? "" : " shown",
     /* A student's own average is still one dot for that student. Only a row called a reading, whose dot is an average of several, is neither. */ own1 =
-      !r.holds && !r.only && !r.thin && !/^(?:reading|measurement|observation|result|value|score|rating|figure|number|sample)$/i.test(r.names.row);
+      !r.holds && !r.only && !r.thin && !READING.test(r.names.row);
   // In a table of a few rows a row is a name or a point, and in a wide one each thing is a line.
   if (r.small) {
     const lines = r.small === "run" && r.by ? (rowsOf(g).cols.find((c) => c.name === r.by)?.levels?.length ?? 0) : 0;

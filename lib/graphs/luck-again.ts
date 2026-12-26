@@ -80,7 +80,7 @@ export function luckAgain(was: Checked, g: Checked): { g: Checked; told?: string
       : { g }
     : off(
         offAfter(
-          `${d.every ? `${d.as} of the ${d.dealt.length} ways to deal the readings out again now do` : `When the readings are dealt out again at random, ${d.as} of 1,000 deals now do`} as well as what you found, so luck alone could do this`,
+          `${d.every ? `${d.as} of the ${d.dealt.length} ways to shuffle the readings now do` : `When the readings are shuffled at random, ${d.as} of 1,000 tries now do`} as well as what you found, so luck alone could do this`,
         ),
       );
 }

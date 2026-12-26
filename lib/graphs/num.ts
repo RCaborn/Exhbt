@@ -40,6 +40,10 @@ const SIZED: Record<string, [string, number]> = book({
   mg: ["mass", 0.001],
   g: ["mass", 1],
   kg: ["mass", 1000],
+  Hz: ["frequency", 1],
+  kHz: ["frequency", 1000],
+  MHz: ["frequency", 1e6],
+  GHz: ["frequency", 1e9],
   "£": ["pounds", 1],
   GBP: ["pounds", 1],
   "£m": ["pounds", 1e6],
@@ -137,6 +141,13 @@ const PLAIN = [
   "kbit/s",
   "Mbit/s",
   "Gbit/s",
+  "OD",
+  "mOD",
+  "mOD/min",
+  "OD600",
+  "RFU",
+  "U/ml",
+  "U/mL",
 ];
 const KNOWN = new Set(["pM", "nM", "µM", "mM", "cm-1", ...Object.keys(SIZED), ...PLAIN]);
 /** One letter is a unit only where a unit is written: in brackets, after a slash, or right after a number. */

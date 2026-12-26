@@ -26,6 +26,7 @@ import {
   titleOf,
   under,
   word,
+  inTitle,
 } from "./kit";
 import { gives, says, wrote } from "./cloud-kit";
 import { edgeOf, type Edge } from "./edge-of";
@@ -398,6 +399,10 @@ function draw(s: Scene, g: Graph): void {
       ...fitRows(s, text, w, "r", 3).map((text) => ({ text })),
     ];
   let L: Lay, marks: Mark[];
+  // "Scored 23%, outside 3%": the title's own numbers are the large ones, and the counts stand under them.
+  const inPct = pitch(g) && (inTitle(g, "in%") || inTitle(g, "out%")),
+    many1 = (hits: number, n: number) => (inPct && n ? `${number((100 * hits) / n)}%` : `${q.n ? hits : 0} of ${n}`),
+    under1 = (hits: number, n: number, text: string) => (inPct && n ? `${hits} of ${n}, ${text}` : text);
   if (pitch(g)) {
     const top = 24;
     L = lay(g, EDGE, s.w - EDGE, top, s.phone ? 300 : 400);
@@ -405,9 +410,8 @@ function draw(s: Scene, g: Graph): void {
     marks = field(s, g, L, rad);
     s.write("ground", [{ text: "goal", size: sz, tone: "muted" }], L.x(PITCH.wide / 2 + PITCH.goal / 2) + 8, L.y(0) - sz * LEAD - 2);
     s.h = L.box.y + L.box.h + 6;
-    const inside = `${q.inN}`,
-      A = says1(`${q.inH} of ${inside}`, `from inside the area ${did(g)}`, 122, true),
-      B = says1(`${q.outH} of ${q.outN}`, g.brief ? "from outside it" : `from outside it ${did(g)}`, 150, false),
+    const A = says1(many1(q.inH, q.inN), under1(q.inH, q.inN, `from inside the area ${did(g)}`), 122, true),
+      B = says1(many1(q.outH, q.outN), under1(q.outH, q.outN, g.brief ? "from outside it" : `from outside it ${did(g)}`), 150, false),
       a = L.x(PITCH.wide / 2 - PITCH.area[0] / 2);
     const side: Box = { x: L.box.x + 6, y: L.y(0) + 8, w: a - L.box.x - 14, h: L.y(PITCH.area[1]) - L.y(0) },
       low1: Box = { x: L.box.x + 6, y: L.y(PITCH.area[1]) + 8, w: L.box.w - 12, h: L.box.y + L.box.h - L.y(PITCH.area[1]) - 8 };
@@ -415,8 +419,8 @@ function draw(s: Scene, g: Graph): void {
       okB = !s.phone && okA && corner(s, B, low1, "finding", "foot");
     if (!okA || !okB) {
       const half = s.w / 2 - 10,
-        P = okA ? null : says1(`${q.inH} of ${inside}`, "from inside the area", half, true),
-        Q = says1(`${q.outH} of ${q.outN}`, "from outside it", half, false);
+        P = okA ? null : says1(many1(q.inH, q.inN), under1(q.inH, q.inN, "from inside the area"), half, true),
+        Q = says1(many1(q.outH, q.outN), under1(q.outH, q.outN, "from outside it"), half, false);
       if (P) s.write("finding", P, 0, s.h + 4);
       s.write("finding", Q, P ? s.w / 2 + 4 : 0, s.h + 4);
       s.h += 4 + Math.max(P ? s.size(P).h : 0, s.size(Q).h);

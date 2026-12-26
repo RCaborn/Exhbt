@@ -33,6 +33,7 @@ import {
   EDGE,
   LEAD,
   plural,
+  inTitle,
 } from "../kit";
 import { thingsIn } from "../things";
 import { decadeTicks, logTicks } from "@/components/graphs/draw/scale";
@@ -209,6 +210,11 @@ function through(c: Curve): At[] {
 }
 
 /** Where one kind of point stands on a curve. Null where the curve has none. */
+/** Whether a line ends lower than it began. */
+const falls1 = (c: Curve): boolean => {
+  const T = through(c);
+  return T.length > 1 && T.at(-1)!.y < T[0]!.y;
+};
 function place(c: Curve, kind: string, at?: number): { i: number; x: number; y: number } | null {
   const T = through(c),
     n = T.length,
@@ -1450,6 +1456,27 @@ export const line: Kind = {
             : `${cap(paired(q) ? `${C.find((c) => c.k === q.of)?.name ?? ""}, ${q.words}` : q.words)}: ${sayPin(g, q)}`,
         );
     }
+    // "Fell from 21.6 to 17.3": an end, a top or a low that the title gives, where no reading is marked.
+    if (s.words)
+      for (const c of C.slice(0, 20))
+        for (const [key, kind] of [
+          ["most", "max"],
+          ["least", "min"],
+          ["last", "end"],
+        ] as const) {
+          const q = inTitle(g, `${key}:${c.k}`) ? place(c, kind) : null;
+          if (!q || F.some((p) => p.of === c.k && p.x === q.x && p.y === q.y)) continue;
+          const text = say(q.y, g.col("y")?.dp ?? 0, uy);
+          if (
+            !near(s, "finding", "", { x: x(q.x), y: y(q.y), r: 5 }, plot, {
+              big: text,
+              far: 70,
+              prefer: kind === "max" ? [0, -1] : kind === "min" ? [0, 1] : [-0.3, falls1(c) ? -1 : 1],
+            }) &&
+            !near(s, "finding", text, { x: x(q.x), y: y(q.y), r: 5 }, plot, { bold: true, far: 110 })
+          )
+            under(s, `${many ? `${c.name}, ` : ""}${kind === "max" ? "highest" : kind === "min" ? "lowest" : "at the end"}: ${text}`);
+        }
     {
       const lit = new Set(set<number[]>(g, "lit", []));
       if (lit.size)

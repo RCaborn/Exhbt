@@ -247,12 +247,35 @@ const NAMES: Record<string, Record<string, Line>> = {
     pct: "{0}, change from first to last in percent",
     times: "{0}, how many times the smaller end the larger is",
     rows: "How many there are in all",
+    total: "What all the rows add up to",
     chosen: "How many the finding is about",
     steps: "How many places along the bottom",
     up: "How many went up from the first number to the second",
     down: "How many went down from the first number to the second",
-    past: "How many are past the limit",
-    short: "How many are short of the limit",
+    past: (_, v) => (rest(v) ? "How many are at the limit or past it" : "How many are past the limit"),
+    short: (_, v) => (rest(v) ? "How many are at the limit or short of it" : "How many are short of the limit"),
+    in: "How many are within the two limits",
+    out: "How many are outside the two limits",
+    apart: (_, v) => `How far apart the two are${rest(v) ? ` at ${rest(v)}` : ""}`,
+    move: (_, v) => `${moved(v)}, how far apart the two readings are`,
+    movepct: (_, v) => `${moved(v)}, change in percent`,
+    movetimes: (_, v) => `${moved(v)}, how many times the smaller reading the larger is`,
+    limit: (g, v) => (rest(v) ? `The ${rest(v) === "low" ? "lower" : "upper"} limit` : "The limit"),
+    cross: (g, v) => `${rest(v) ? `${rest(v)}, where` : "Where"} it reaches the limit`,
+    mid: (g, v) => (rest(v) ? `${rest(v)}, ${at(g, "mid", "average")}` : `The ${at(g, "mid", "average")} of them all`),
+    midgap: (g, v) => `${rest(v)}, how far apart the two ${at(g, "mid", "average")}s are`,
+    midpct: (g, v) => `${rest(v)}, change between the two ${at(g, "mid", "average")}s in percent`,
+    midtimes: (g, v) => `${rest(v)}, how many times the smaller ${at(g, "mid", "average")} the larger is`,
+    midmore: "How much more the average of one line moved than the other's",
+    high: (g, v) => (rest(v) ? `${rest(v)}, highest` : "Highest"),
+    low: (g, v) => (rest(v) ? `${rest(v)}, lowest` : "Lowest"),
+    more: "How much more one of the two changed than the other",
+    link: (g, v) => {
+      const n = rest(v).replace(/:(?:up|down)$/, "");
+      if (n === "r" || n === "rank") return `How closely the two go together (${n === "r" ? "r" : "rank correlation"})`;
+      if (n.startsWith("r2")) return "How much of the variation the line explains";
+      return `Change in ${low(g.name("v")) || "the height"} for every ${n} more along the bottom`;
+    },
   },
   ranges: {
     est: (g, v) => `${rest(v)}, ${low(g.name("est")).replace(/, with range$/, "")}`,
@@ -370,6 +393,7 @@ const NAMES: Record<string, Record<string, Line>> = {
     cross: "Links between the groups that go through {0}",
     share: "Share of the links between the groups that go through {0}",
     rest: "Links between the groups without {0}",
+    sides: "Groups the names stand in",
     crossing: "Links between the groups",
     crossingShare: "Share of links that run between the groups",
     insideShare: "Share of links that stay inside a group",
@@ -958,6 +982,11 @@ const NAMES: Record<string, Record<string, Line>> = {
   },
 };
 const ENDS: Record<string, string> = { low: "the lower limit", high: "the upper limit" };
+/** "Bikes, 3 to 9": whose two readings a change is between, and where they stand. */
+const moved = (v: Vouched): string => {
+  const [row, a, b] = rest(v).split("|");
+  return [row, `${a} to ${b}`].filter(Boolean).join(", ");
+};
 const rest = (v: Vouched) => v.key.split(":").slice(1).join(":").trim();
 const nth = (v: Vouched, i: number) => v.key.split(":")[i] ?? "";
 const pair = (v: Vouched) => rest(v).split("|").filter(Boolean).join(" and ");

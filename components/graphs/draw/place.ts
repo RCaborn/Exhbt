@@ -244,6 +244,7 @@ export class Room {
         number,
         number,
       ])[];
+      /** The same with a pointer: a short one between two dots is easily missed. */ nearest?: boolean;
       /** Words off the level line they name, with a pointer to it. They keep well clear of all else they could be about, and with "hung" they hang straight over or under their point, with -1 only over it and with 1 only under. */ off?:
         | boolean
         | "hung"
@@ -317,7 +318,7 @@ export class Room {
           if (c >= cost) continue;
           if (led && (c += this.astray(b, to.y)) >= cost) continue;
           // With no line to say whose they are, words belong to the mark they stand nearest to.
-          if (o.others?.length && !(o.line && drawn > 9)) {
+          if (o.others?.length && (o.nearest || !(o.line && drawn > 9))) {
             const away = (px: number, py: number) => Math.hypot(Math.max(x - px, 0, px - x - s.w), Math.max(y - py, 0, py - y - s.h)),
               mine = away(to.x, to.y);
             if (o.others.some(([px, py]) => away(px, py) < mine + 5)) continue;

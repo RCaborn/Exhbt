@@ -121,7 +121,7 @@ export function tidied(text: string, across: readonly string[]): string {
   return less !== t && /[A-Za-z]{3}/.test(less.split(",")[0]!) ? less : t;
 }
 /** Commas outside brackets part a measure from its unit. */
-function pieces(s: string): string[] {
+export function pieces(s: string): string[] {
   const out = [""];
   let deep = 0;
   for (const [i, c] of [...s].entries()) {
@@ -133,6 +133,8 @@ function pieces(s: string): string[] {
   return out.map(squash).filter(Boolean);
 }
 
+/** "The list layout (A) against the calendar layout (B)": letters that name two things, and are no amps. */
+export const lettered = (s: string): boolean => /[([]A[)\]]/.test(s) && /[([]B[)\]]/.test(s);
 export function measured(text: string): Measured {
   const s = squash(text),
     p = pieces(s);
@@ -147,13 +149,14 @@ export function measured(text: string): Measured {
   }
   // A unit in brackets at the end, or before the last few words: "Distance along the beach (m)".
   const b = /^(.{2,}?)\s*[([]([^()[\]]{1,24})[)\]]\s*(.*)$/.exec(s),
-    u = b ? unitIn(b[2]!) : null;
+    u = b && !(b[2] === "A" && lettered(s)) ? unitIn(b[2]!) : null;
   if (b && COUNTED.test(b[2]!)) return { name: squash(`${b[1]} ${b[3]}`) };
   if (b && u) return { name: squash(`${b[1]} ${b[3]}`), ...u };
   const end = /^(.{3,}\S)\s+in\s+(\S+)$/i.exec(s),
     v = end ? unitIn(end[2]!) : null;
   if (end && v?.unit) return { name: end[1]!, ...v };
-  if (/^(?:percentage|percent|per cent|%)\s+\w/i.test(s)) return { name: s, unit: "%" };
+  if (/^(?:percentage|percent|per cent|%)\s+\w|\b(?:as|in) (?:an? |the )?(?:percentage|percent|per cent|%) of\b|\bas % of\b/i.test(s))
+    return { name: s, unit: "%" };
   return { name: s };
 }
 /** How many times the graph's own number a typed one is: "£42,000" over a column in £k is 1,000 times what stands there, and "£42k" is itself. */

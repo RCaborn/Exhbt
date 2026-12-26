@@ -376,7 +376,7 @@ function draw(s: Scene, g: Graph): void {
       else s.below.push(`The ${l.length} ${small ? "smaller" : "larger"} ${many(g)} average ${number(v, 2)}.`);
     }
   if (!hot)
-    near(s, "finding", `average of all ${q.R.length}`, { x: L.x.at(q.all), y: top + 16, r: 2 }, box, {
+    near(s, "finding", s.phone ? "weighted average" : `weighted average of all ${q.R.length}`, { x: L.x.at(q.all), y: top + 16, r: 2 }, box, {
       big: number(q.all, 2),
       far: 120,
       prefer: [1, 0],
@@ -411,7 +411,7 @@ function draw(s: Scene, g: Graph): void {
   void z;
   under(
     s,
-    `Chance alone would put 95 in 100 ${many(g)} between the dashed lines, if they all measured one thing. ${hot ? "They meet at" : "The line down the middle is"} the average of all ${q.R.length}, ${number(q.all, 2)}.`,
+    `Chance alone would put 95 in 100 ${many(g)} between the dashed lines, if they all measured one thing. ${hot ? "They meet at" : "The line down the middle is"} the weighted average of all ${q.R.length}, ${number(q.all, 2)}.`,
     true,
   );
   if (fav && g.brief) under(s, `Further ${fav[0] === ">" ? "right" : "left"} favours ${fav.slice(1)}.`, true);

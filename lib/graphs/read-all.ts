@@ -16,6 +16,7 @@ import { holdsTimes } from "./times";
 import { readCodebooks } from "./codebook";
 import { namedByCount } from "./gates";
 import { nameCodes, nameHeadings } from "./codes";
+import { stacked } from "./stacked";
 import { meanings } from "./traced";
 
 /** Everything the choice is made from: the tables, the words, and every number worked out or stated. */
@@ -32,8 +33,11 @@ export type Material = Work & {
   }[];
   /** The write-up alone. A notebook's own notes stand in when there is no other. */ wrote?: string;
   /** Tables of nothing but names and times, which have no number to draw. behind.ts looks in them when the copied numbers are times. */ unread?: RawTable[];
+  /** The student's own graphs that could be read off the report, each with how it was drawn (rings.ts). What we draw of the same numbers keeps that shape (eye.ts). */
+  graphs?: RawTable[];
 };
 
+const place = (f: { file: string; part?: string }): string => `${f.file}|${f.part ?? ""}`;
 export async function readAll(files: InFile[]): Promise<Material> {
   const read = [];
   for (const f of files) read.push(await readFile(f));
@@ -46,8 +50,14 @@ export async function readAll(files: InFile[]): Promise<Material> {
       .filter(Boolean)
       .join("\n\n"),
     all = sentences(prose);
-  const raw = read
-      .flatMap((r) => r.tables)
+  // Files of one shape are one table kept in parts.
+  const stacks = stacked(
+      read.flatMap((r) => r.tables),
+      all,
+    ),
+    whole = new Set(stacks.filter((s) => !s.all.joined).flatMap((s) => s.parts)),
+    parts = new Set([...whole].map((t) => place(t.from)));
+  const raw = [...read.flatMap((r) => r.tables).filter((t) => !whole.has(t)), ...stacks.map((s) => s.all)]
       .map(gather)
       .sort((a, b) => Number(a.from.kind === "doc-table") - Number(b.from.kind === "doc-table")),
     said = statedNumbers(
@@ -57,9 +67,11 @@ export async function readAll(files: InFile[]): Promise<Material> {
     tables: Table[] = [],
     from = new Map<Table, RawTable>();
   for (const r of raw) {
-    if (tables.length >= READ_LIMITS.tables - 2) break;
+    // A table that is put together from two others takes no other table's place.
+    if (!r.joined && tables.filter((t) => !t.joined).length >= READ_LIMITS.tables - 2) continue;
     const t = toTable(r, `T${tables.length + 1}`, all);
     if (t) {
+      if (r.joined) t.joined = true;
       tables.push(t);
       from.set(t, r);
     }
@@ -113,9 +125,10 @@ export async function readAll(files: InFile[]): Promise<Material> {
     sentences: all,
     text,
     problems: read.flatMap((r) => r.problems),
-    grids: read.flatMap((r) => r.grids ?? []),
+    grids: [...read.flatMap((r) => r.grids ?? []).filter((g) => !parts.has(place(g.from))), ...stacks.map((s) => s.grid)],
     wrote,
     ...(unread.length ? { unread } : {}),
+    ...(read.some((r) => r.tables.some((t) => t.theirs)) ? { graphs: read.flatMap((r) => r.tables.filter((t) => t.theirs)) } : {}),
     ...(raw.some((r) => r.lines) ? { maps: raw.flatMap((r) => (r.lines ? [{ file: r.from.file, lines: r.lines }] : [])) } : {}),
   };
 }
