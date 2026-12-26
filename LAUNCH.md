@@ -202,6 +202,14 @@ Do these first:
 
 The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (top-level `vars`), and the production build step in `.github/workflows/deploy.yml` must set it too, because pages are built with it (the value is read at build time). That removes the preview bar and lets search engines index the public pages. The preview Worker (`env.preview`) leaves it unset, so it keeps the bar and stays hidden. Without the flag a site always stays hidden.
 
+## Turning on what is still off
+
+Each of these is a runtime variable. To turn one on for everyone, add it as `on` to the top-level `vars` in `wrangler.jsonc` and merge. Until then a founder can try each at `/admin/try`.
+
+- `EXHBT_GRAPHS`: the new graphs.
+- `EXHBT_REFRESH`: "Refresh your page".
+- `EXHBT_PLANETS`: Home opens on 12,000 planets. It waits for `EXHBT_GRAPHS`, so turn that on first or with it. Check it at `https://www.exhbt.co.uk/api/health?only=planets`.
+
 ## Search engines
 
 Google may still show the old "We would like to show you a description here but the site won't allow us" line. It dates from the private preview, when robots.txt blocked everything. robots.txt is open now, and every public page has its own description, a canonical address and a link preview image. Google has to fetch the pages again to notice.

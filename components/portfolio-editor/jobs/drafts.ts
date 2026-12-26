@@ -142,7 +142,7 @@ export type CardCache = Map<string, { home: HomeProject; href: string | null; pr
  * and the link's address are the same, so a key typed in the intro draws no card again (the card is memoised).
  */
 export function jobPageOf(
-  link: Pick<JobPage, "company" | "roleTitle" | "slug" | "matched">,
+  link: Pick<JobPage, "company" | "roleTitle" | "slug" | "matched" | "opened">,
   draft: JobDraft,
   live: Map<string, HomeProject>,
   person: { name: string; username: string | null; photoUrl: string | null; base: string },
@@ -166,9 +166,12 @@ export function jobPageOf(
     }
     return [{ id: p.exhbtId, reason: p.reason, project: card.project, ...(card.tile ? { tile: card.tile } : {}), ...tiles[p.exhbtId] }];
   });
+  const displayName = person.name.trim() || person.username || "";
   return {
     link: { company: link.company, roleTitle: link.roleTitle, intro: draft.intro },
-    displayName: person.name.trim() || person.username || "",
+    displayName,
+    // The line at the foot that tells the employer, where their page has it (decision 0059).
+    ...(link.opened ? { counted: displayName } : {}),
     photoUrl: person.photoUrl,
     theme,
     items,

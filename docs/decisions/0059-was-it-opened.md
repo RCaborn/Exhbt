@@ -1,4 +1,4 @@
-Status: built, behind a switch that is off (`EXHBT_OPENED`). An admin can try it at `/admin/try` (0054).
+Status: accepted, and on for everyone since 26 Dec 2026 (`EXHBT_OPENED` in `wrangler.jsonc`)
 Date: 25 Dec 2026
 Amends: 0008 and 0021 (a job link's opening was only ever added to a number) and 0054 (one more part an admin can try first).
 
@@ -11,7 +11,7 @@ A student who sends a job link wants to know whether anybody opened it. Until no
 ## What it does
 
 - **The student sees the day and the time.** One sentence for each link ("Opened on Thursday at 14:12, and again yesterday at 09:30"), and fourteen days on a line: a ring for a day they copied the link, a filled dot for a day it was opened. `/job-links/opened` has all their links. The rail, its sheet, the Job links menu and the link's own page say it in place of "3 views".
-- **The employer is told.** One line at the foot of the page: "Maya Clarke can see when this page is opened, but not who opened it." It is the whole name, because the first word of one can be "Dr", "J." or a surname. The student is told that the page says so. A page whose openings aren't kept has no line and no beacon, and its markup is what it was.
+- **The employer is told.** One line at the foot of the page: "Maya Clarke can see when this page is opened, but not who opened it." It is the whole name, because the first word of one can be "Dr", "J." or a surname. The student is told that the page says so, and sees the line for themselves: the editor and the preview show the page as the employer gets it, without the script that counts. A page whose openings aren't kept has no line and no beacon, and its markup is what it was.
 - **We say "copied", never "sent".** We know that Copy link was pressed. We don't know what they did next.
 
 ## What we keep, and why so little
@@ -53,8 +53,8 @@ delete from events where name = 'job_link_times_began';
 
 The privacy and cookie pages say what is kept whether the switch is on or not, because an admin's links are counted already.
 
-## What waits for the founders
+## What the founders said, and what waits
 
-- The privacy page's words, which Rory reads before this goes live.
-- Turning it on for everyone. Max's list on the Pricing page gains a line that day, and not before (`planFeatures` in `lib/entitlements.ts`).
+- Rory read the privacy page's words on 25 Dec 2026: "I approve the opened links... make live!" And later that evening, about every finished part: "You have approval to put all things live to all when they are done!" Max's list on the Pricing page says "See when each link was opened" while the switch is on (`planFeatures` in `lib/entitlements.ts`).
+- A solicitor hasn't read the words yet.
 - Whether a student should be able to turn it off for one link. They can't now.

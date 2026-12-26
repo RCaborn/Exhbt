@@ -74,3 +74,4 @@ Newest last. Add a line here when you add a decision.
 - [0055](0055-refresh-your-page.md): A page is offered a new look, and changes only when its owner says so
 - [0056](0056-a-draft-fits-the-page.md): A draft fits the page as it comes
 - [0059](0059-was-it-opened.md): A job link shows when it was opened
+- [0060](0060-home-opens-on-the-planets.md): Home opens on one project's graph of 12,000 dots, behind a switch

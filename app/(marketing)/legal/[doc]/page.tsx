@@ -506,6 +506,10 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             <strong>New parts, team only (exhbt-try-home).</strong> Set only for a member of the Exhbt team, so this
             browser can open the new public pages we are still testing. It lasts a day.
           </li>
+          <li>
+            <strong>New parts, team only (exhbt-try-planets).</strong> Set only for a member of the Exhbt team, so
+            this browser can open Home with a new first screen we are still testing. It lasts a day.
+          </li>
         </ul>
         <h2>Cloudflare&rsquo;s security cookie</h2>
         <p>

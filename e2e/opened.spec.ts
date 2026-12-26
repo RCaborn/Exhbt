@@ -204,12 +204,16 @@ test("a robot, a browser that asks not to be tracked and a press made by a scrip
 
 test("a page that isn't counted has no line, sends nothing and says views as before; the owner's preview is never counted", async ({ page, browser, baseURL }) => {
   const f = withLinks("plain");
+  // The part off, in the student's browser and in the employer's: the tests' server has it on for everyone, as the live site has.
+  const partOff = (p: Page) => p.request.get("/dev/pages?set=story.tiles", { maxRedirects: 0 });
+  await partOff(page);
   await openEditor(page, f);
   await expect(row(page, new RegExp(`^${NORTHFIELD} Live 0 views$`))).toBeVisible();
   await expect(rail(page).getByRole("link", { name: SEE_OPENED })).toHaveCount(0);
   expect((await page.request.get("/job-links/opened")).status()).toBe(404);
   const employer = await someoneElse(browser, baseURL);
   const visitor = await reader(employer);
+  await partOff(visitor);
   await arrive(visitor, `/p/${f.username}/northfield-analyst`);
   await expect(visitor.locator("[data-counted]")).toHaveCount(0);
   expect(await (await visitor.request.get(`/p/${f.username}/northfield-analyst`)).text()).not.toMatch(/opened\.js|data-counted|can see when this page/);
@@ -218,14 +222,22 @@ test("a page that isn't counted has no line, sends nothing and says views as bef
   await visitor.clock.runFor(60_000);
   expect(await sent(visitor)).toEqual([]);
   await employer.close();
-  // Nor the page the owner is drawn in the editor, where it is on for them.
+  // The page the owner is drawn in the editor, where it is on for them, has the employer's line and nothing that counts.
   await page.request.get("/dev/admin?role=admin", { maxRedirects: 0 });
   await page.request.get("/dev/pages?set=opened", { maxRedirects: 0 });
   await page.reload();
   await waitReady(page);
   await row(page, new RegExp(`^${NORTHFIELD}`)).click();
   await expect(page.locator("[data-canvas=job]")).toBeVisible();
-  await expect(page.locator("[data-counted]")).toHaveCount(0);
+  await expect(page.locator("[data-canvas=job] [data-counted]")).toHaveText(toldEmployer("Maya Clarke"));
+  await expect(page.locator('script[src*="opened.js"]')).toHaveCount(0);
+  // Nor has the owner's preview, which says that this is what the employer would see.
+  const ids = await page.evaluate(() => [...document.querySelectorAll("[data-canvas=job] a[href*='/job-links/']")].map((a) => a.getAttribute("href")!));
+  const id = ids.map((h) => h.match(/\/job-links\/([0-9a-f-]{36})/)?.[1]).find(Boolean);
+  expect(id, "the job's own page is linked from its bar").toBeTruthy();
+  const preview = await (await page.request.get(`/job-links/${id}/preview`)).text();
+  expect(preview).toContain(toldEmployer("Maya Clarke"));
+  expect(preview).not.toContain("opened.js");
 });
 
 test("a link that is turned off, and one whose owner's plan has no job links, can't be opened or counted", async ({ page, browser, baseURL }) => {

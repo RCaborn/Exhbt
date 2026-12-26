@@ -45,8 +45,9 @@ export type LoadedJobLink = {
   /** Set when the page is one of tiles (JobLink's `matched`): the person as their own page has them, for the page's top, their words further down and the way to get in touch. */
   about?: JobPageAbout;
   /**
-   * On the public page of a link whose owner is shown when it is opened (decision 0059): the owner's first name, for the line
-   * at the page's foot that says so. Absent everywhere else: a page that isn't counted, the owner's preview, the editor.
+   * Set when the link's owner is shown that it is opened (decision 0059): the owner's name, for the line at the page's foot
+   * that says so. The editor and the owner's preview have it too, because they show the page as the employer gets it. Only
+   * the public page also carries what counts an opening (JobLinkPage).
    */
   counted?: string;
   /** Where portfolio links point: "" on alex.exhbt.co.uk, "/p/alex" in development and previews. */
@@ -135,8 +136,12 @@ export async function loadJobLink(username: string, slug: string): Promise<Loade
   const loaded = await assemble(found.link, found.username);
   if (!loaded) return null;
   if (isVisit(await headers())) await getStore().incrementJobLinkViews(found.link.id);
-  // The owner is shown when it is opened (decision 0059), so the page says so and tells us. Nothing else on it changes.
-  return (await isCounted(found.link.userId)) ? { ...loaded, counted: loaded.displayName } : loaded;
+  return withLine(loaded, found.link.userId);
+}
+
+/** The owner is shown when the link is opened (decision 0059), so the page says so. Nothing else on it changes. */
+async function withLine(loaded: LoadedJobLink, ownerId: string): Promise<LoadedJobLink> {
+  return (await isCounted(ownerId)) ? { ...loaded, counted: loaded.displayName } : loaded;
 }
 
 /**
@@ -167,7 +172,8 @@ export async function loadJobLinkPreview(id: string, userId: string): Promise<Lo
   if (!link || link.userId !== userId) return null;
   const { username } = await store.getPortfolioProfile(userId);
   if (!username) return "empty";
-  return (await assemble(link, username)) ?? "empty";
+  const loaded = await assemble(link, username);
+  return loaded ? withLine(loaded, userId) : "empty";
 }
 
 /**

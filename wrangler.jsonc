@@ -29,8 +29,9 @@
     "EXHBT_TOOL_HOST": "1",
     // On for everyone since 24 Dec 2026 (Rory: "Push those 7 live for all"): the start (decision 0045), the eight themes
     // (0047), a folder of projects (0048), projects as stories (0053), tiles with a page for each job (0050, 0049), and the
-    // new Home and public pages (0051). EXHBT_GRAPHS, EXHBT_REFRESH and EXHBT_OPENED aren't here, so the new graphs (0046),
-    // "Refresh your page" (0055) and job links that show when they've been opened (0059) are off for everyone but an admin trying them (0054). To switch one off in a hurry, set it to off in
+    // new Home and public pages (0051). Since 26 Dec also job links that show when they've been opened (0059; Rory: "You have approval
+    // to put all things live to all when they are done!"). EXHBT_GRAPHS, EXHBT_REFRESH and EXHBT_PLANETS aren't here, so the new graphs (0046),
+    // "Refresh your page" (0055) and Home with 12,000 planets (0060) are off for everyone but an admin trying them (0054). To switch one off in a hurry, set it to off in
     // the Worker's dashboard: that holds until the next deploy from main, which sets it back to this value.
     // e2e/live-switches.spec.ts pins this list.
     "EXHBT_START": "on",
@@ -39,6 +40,7 @@
     "EXHBT_STORY": "on",
     "EXHBT_TILES": "on",
     "EXHBT_HOME": "on",
+    "EXHBT_OPENED": "on",
     // Stripe price ids for Premium and Max (not secret). Test mode, Dec 2026.
     // Amounts and intervals live in lib/entitlements.ts. Keys stay Worker secrets.
     "STRIPE_PRICE_PREMIUM": "price_1UlT4uC2xhMb0SNGd8uxfIWe",

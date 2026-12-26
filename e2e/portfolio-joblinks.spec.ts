@@ -70,7 +70,7 @@ async function openPickMenu(page: Page) {
 }
 
 test.describe("The rail", () => {
-  test("at 1440: Your portfolio first, then each job link with Live or Off and its views, then New job link and the live links left", async ({ page }) => {
+  test("at 1440: Your portfolio first, then each job link with Live or Off and when it was opened, then New job link and the live links left", async ({ page, browser, baseURL }) => {
     const f = withLinks("rail");
     await openEditor(page, f);
     await expect(rail(page)).toBeVisible();
@@ -80,14 +80,18 @@ test.describe("The rail", () => {
     await expect(rows.first()).toContainText("Your exhbt");
     await expect(rows.first()).toHaveAttribute("aria-current", "true");
     for (const name of [NORTHFIELD, COUNCIL]) {
-      await expect(row(page, new RegExp(`^${name} Live 0 views$`))).toBeVisible();
+      await expect(row(page, new RegExp(`^${name} Live Not opened yet$`))).toBeVisible();
     }
     const limit = ENTITLEMENTS.max.jobLinksActive;
     await expect(rail(page).getByRole("link", { name: "New job link" })).toHaveAttribute("href", "/job-links/new");
     await expect(rail(page).locator("[data-job-left]")).toHaveText(`${limit - 2} of ${limit} live links left`);
 
-    // An employer opens Northfield's page: the view is counted, and the rail says so once the page is loaded again.
-    expect((await page.request.get(`/p/${f.username}/northfield-analyst`)).status()).toBe(200);
+    // An employer opens Northfield's page, and the page says so (public/opened.js): the rail tells when, once it is loaded again.
+    const employer = await browser.newContext({ baseURL });
+    const path = `/p/${f.username}/northfield-analyst`;
+    expect((await employer.request.get(path)).status()).toBe(200);
+    expect((await employer.request.post("/api/opened", { headers: { origin: new URL(baseURL!).origin }, data: JSON.stringify({ p: path }) })).status()).toBe(204);
+    await employer.close();
     // Turned off on the link's own settings page: Off in the rail, and one more live link left.
     await choosePage(page, COUNCIL);
     const settings = page.locator(`${JOB_CANVAS} [data-job-bar]`).getByRole("link", { name: /^Link settings/ });
@@ -97,8 +101,8 @@ test.describe("The rail", () => {
     await expect(page.getByText("Off", { exact: true })).toBeVisible();
     await page.goto("/portfolio");
     await waitReady(page);
-    await expect(row(page, new RegExp(`^${NORTHFIELD} Live 1 view$`))).toBeVisible();
-    await expect(row(page, new RegExp(`^${COUNCIL} Off 0 views$`))).toBeVisible();
+    await expect(row(page, new RegExp(`^${NORTHFIELD} Live Opened today, \\d\\d:\\d\\d$`))).toBeVisible();
+    await expect(row(page, new RegExp(`^${COUNCIL} Off Not opened yet$`))).toBeVisible();
     await expect(rail(page).locator("[data-job-left]")).toHaveText(`${limit - 1} of ${limit} live links left`);
   });
 

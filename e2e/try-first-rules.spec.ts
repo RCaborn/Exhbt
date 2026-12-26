@@ -116,7 +116,7 @@ test.describe("What can reach what", () => {
   test("no public page reads any of them: it would have to be made again for every visitor", () => {
     // Everything but the signed-in pages, the start itself, the routes that serve them and the tests' own pages.
     const pages = [...filesIn("app").filter((f) => !/^app\/(\(app\)|\(start\)|api|auth|dev)\//.test(f)), "app/api/health/route.ts"];
-    for (const p of ["app/(marketing)/page.tsx", "app/(marketing)/pricing/page.tsx", "app/(portfolio)/p/[username]/page.tsx", "app/start/page.tsx", "app/(front)/new/page.tsx", "app/(front)/new/start/page.tsx", "app/(front)/new/start/own/page.tsx", "app/not-found.tsx", "app/layout.tsx", "app/sitemap.ts"]) expect(pages).toContain(p);
+    for (const p of ["app/(marketing)/page.tsx", "app/(marketing)/pricing/page.tsx", "app/(portfolio)/p/[username]/page.tsx", "app/start/page.tsx", "app/(front)/new/page.tsx", "app/(front)/new/planets/page.tsx", "app/(front)/new/start/page.tsx", "app/(front)/new/start/own/page.tsx", "app/not-found.tsx", "app/layout.tsx", "app/sitemap.ts"]) expect(pages).toContain(p);
     const ways = pages.map((p) => reached(p, "server")).flatMap((from) => [READS_THE_PASS, READS_HOMES_PASS, READS_THE_CHOICE].filter((f) => from.has(f)).map((f) => wayTo(from, f)));
     expect(ways).toEqual([]);
   });
