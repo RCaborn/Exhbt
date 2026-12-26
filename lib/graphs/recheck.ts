@@ -280,7 +280,9 @@ function misfit(r: Recipe, d: PlotData): string | null {
   if (new Set(d.cols.map((c) => c.name)).size !== d.cols.length) return "Two columns share a name.";
   for (const c of d.cols) {
     if ((c.v ?? c.text)?.length !== d.rows || (c.text && c.text.length !== d.rows)) return `${c.name} doesn't have a value for each row.`;
-    if (c.levels && c.v?.some((v) => v !== null && !c.levels![v])) return `${c.name} has a group with no name.`;
+    // The student's own graph drawn again (decision 0058) with one set has one group, and their graph gave it no name.
+    const unnamed = r.set?.theirs === true && c.levels?.length === 1 && c.levels[0] === "";
+    if (c.levels && c.v?.some((v) => v !== null && (c.levels![v] === undefined || (!c.levels![v] && !unnamed)))) return `${c.name} has a group with no name.`;
     if (c.type === "date" && c.v?.some((v) => v !== null && !(v >= FIRST_DAY && v <= LAST_DAY))) return `${c.name} has a day no calendar holds.`;
     if (c.at && (c.at.length !== c.levels?.length || c.at.some((v, i) => i > 0 && !(v > c.at![i - 1]!)) || !stepsFit(c.levels, c.at))) return `${c.name} doesn't say where each step stands.`;
   }
