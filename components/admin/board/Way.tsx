@@ -54,6 +54,7 @@ export function Way({ way }: { way: WayData }) {
           went on
         </span>
         <span>{dotNote(unit)}</span>
+        {way.uncounted && <span>Some people who gave an email weren&rsquo;t counted on the way.</span>}
       </figcaption>
       )}
     </figure>

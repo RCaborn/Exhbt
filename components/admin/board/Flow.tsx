@@ -1,5 +1,5 @@
 import { HiddenTable } from "@/components/charts/ChartFrame";
-import { aroundTitle, ribbons, type Around, type Ribbon } from "@/lib/board/leaving";
+import { againSaid, aroundTitle, ribbons, type Around, type Ribbon } from "@/lib/board/leaving";
 import { n } from "@/lib/board/say";
 
 /** Heights are worked out in sixteenths of a rem, so the picture grows with the reader's text. */
@@ -47,7 +47,7 @@ export function Flow({ around }: { around: Around }) {
           </div>
         ))}
       </div>
-      {around.again > 0 && <p className="board-small">{around.again === 1 ? "1 view was" : `${n(around.again)} views were`} the same page loaded again.</p>}
+      {around.again > 0 && <p className="board-small">{againSaid(around)}</p>}
       <HiddenTable title={title} table={table} />
     </figure>
   );

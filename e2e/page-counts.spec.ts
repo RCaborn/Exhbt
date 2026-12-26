@@ -1,15 +1,18 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { pressFrom, viewFrom, type Sent } from "../lib/page-counts";
 import { warm } from "./helpers";
-import { connection, go, open, ready, switchOn } from "./start";
+import { cleanStart, newStart, startReducer, whoOf, type StartAction } from "../lib/start/state";
+import { connection, go, open, openOn, ready, switchOn, uniqueLink } from "./start";
 
 /**
  * Page views as a browser sends them and as they are kept (decision 0061). The store is shared by the whole run, so a walk
- * is read from what the browser sent, put through the server's own rule (viewFrom), and the rows are looked for by a name
- * in the link that only this test has. The rules themselves are in e2e/page-counts-rules.spec.ts.
+ * is read from what the browser sent, put through the server's own rule (viewFrom), and the rows are looked for by a site
+ * that sent them which only this test has. The rules themselves are in e2e/page-counts-rules.spec.ts.
  */
 const HUMAN = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 const HOST = "localhost";
+/** A site nobody else came from. */
+const site = () => `${stamp()}.example`;
 const stamp = () => `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 type Row = { name: string; userId: string | null; props: Record<string, unknown>; at: string };
 const rows = async (request: APIRequestContext, since: string): Promise<Row[]> => (await request.get(`/dev/events?pages=${encodeURIComponent(since)}`)).json();
@@ -35,9 +38,9 @@ test("Home, Pricing, the example and the start: a row for each, with the one bef
   await page.setExtraHTTPHeaders(connection(info));
   await switchOn(page.context());
   const since = new Date().toISOString();
-  const via = stamp();
+  const referrer = site();
   const { kept } = watch(page);
-  await page.goto(`/?via=${via}`);
+  await page.goto("/?via=poster-leeds", { referer: `https://${referrer}/` });
   await expect.poll(() => kept().length).toBe(1);
   const menu = async () => void (isMobile && (await page.getByRole("button", { name: /menu/i }).first().click()));
   await menu();
@@ -64,7 +67,7 @@ test("Home, Pricing, the example and the start: a row for each, with the one bef
   await expect.poll(() => kept().length).toBe(9);
   await page.waitForTimeout(500);
   const walk = [
-    view("/", "", { via }),
+    view("/", "", { referrer, via: "poster-leeds" }),
     view("/pricing", "/"),
     view("/demo", "/pricing"),
     view("/build", "/demo"),
@@ -77,11 +80,44 @@ test("Home, Pricing, the example and the start: a row for each, with the one bef
   expect(kept()).toEqual(walk);
 
   // And in the store: each of them, under nobody.
-  await expect.poll(async () => (await rows(request, since)).filter((r) => r.props.via === via).length).toBe(1);
+  await expect.poll(async () => (await rows(request, since)).filter((r) => r.props.referrer === referrer).length).toBe(1);
   const all = await rows(request, since);
   for (const row of walk) expect(all.map((r) => r.props), JSON.stringify(row)).toContainEqual(row);
   expect(all.filter((r) => r.userId !== null)).toEqual([]);
+  // By the hour, so a view's time can't be laid beside the moment an account was made.
+  expect(all.filter((r) => !r.at.endsWith(":00:00.000Z"))).toEqual([]);
   expect(JSON.stringify(all)).not.toMatch(/zebedee|quillfeather/i);
+});
+
+test("the start loaded again says the very step it was on, at every one, and is no new visit", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await page.setExtraHTTPHeaders(connection(info));
+  await switchOn(page.context());
+  const now = new Date();
+  const link = uniqueLink("again");
+  const next = { do: "next", now } as const;
+  const said: StartAction[][] = [[{ do: "name", name: "Zebedee" }, next], [{ do: "heading", heading: "data" }, next], [{ do: "not-studying" }, next], [{ do: "work-later" }, next], [{ do: "link", link, typed: true }, { do: "link-said", link, said: "free" }, next]];
+  const { sent, kept } = watch(page);
+  // The first question holds nothing yet, so it is only opened.
+  for (const [i, step] of ["name", "heading", "studying", "work", "link", "account"].entries()) {
+    await page.goto("/icon.svg");
+    if (i) await openOn(page, cleanStart(said.slice(0, i).flat().reduce(startReducer, newStart(whoOf(null), crypto.randomUUID())))!);
+    else await open(page);
+    await expect.poll(() => kept().at(-1), step).toEqual(view(`/build/${step}`, "/build"));
+    sent.length = 0;
+    // As a phone does by itself when somebody goes to their email and back.
+    await page.reload();
+    await expect(page.locator(".start[data-ready]")).toBeAttached({ timeout: 60_000 });
+    await expect.poll(kept, step).toEqual([view("/build", `/build/${step}`), view(`/build/${step}`, "/build")]);
+  }
+});
+
+test("the link in our email brings somebody back, and isn't somebody new", async ({ page }, info) => {
+  await page.setExtraHTTPHeaders(connection(info));
+  await switchOn(page.context());
+  const { kept } = watch(page);
+  await page.goto("/build?step=make&for=0b5f6e1e-9d4c-4a43-8e1f-0e8f3f1a2b3c", { referer: "https://mail.google.com/" });
+  await expect.poll(() => kept()[0]).toEqual(view("/build", "?"));
 });
 
 test("a page that isn't there says so, however somebody comes to it", async ({ page }) => {
@@ -117,23 +153,23 @@ for (const [asks, script] of [
 test("an admin's own look isn't kept, and somebody else's is", async ({ page, request, baseURL }) => {
   test.setTimeout(120_000);
   const since = new Date().toISOString();
-  const [mine, theirs, everyones] = [stamp(), stamp(), stamp()];
-  const seen = async () => (await rows(request, since)).map((r) => r.props.via).filter((v) => [mine, theirs, everyones].includes(String(v)));
-  const email = `counts-${mine}@example.com`;
+  const [mine, theirs, everyones] = [site(), site(), site()];
+  const seen = async () => (await rows(request, since)).map((r) => r.props.referrer).filter((v) => [mine, theirs, everyones].includes(String(v)));
+  const email = `counts-${stamp()}@example.com`;
   // The page that makes an admin is built before anything is open: built later, it cuts off what the next page is loading.
   await request.get("/dev/admin");
   await page.goto(`/auth/dev?email=${email}&next=/account`);
-  await page.goto(`/pricing?via=${theirs}`);
+  await page.goto("/pricing", { referer: `https://${theirs}/` });
   await expect.poll(seen).toEqual([theirs]);
   await page.goto("/dev/admin?role=admin&next=/account");
-  // The page of their account may still be sending its own, so theirs is the one with the name in the link.
+  // The page of their account may still be sending its own, so theirs is the one with the site.
   const asked = page.waitForRequest((r) => r.url().endsWith("/api/pv") && !!r.postData()?.includes(mine));
-  await page.goto(`/pricing?via=${mine}`);
-  expect(JSON.parse((await asked).postData() ?? "{}")).toMatchObject({ p: "/pricing", v: mine });
+  await page.goto("/pricing", { referer: `https://${mine}/` });
+  expect(JSON.parse((await asked).postData() ?? "{}")).toMatchObject({ p: "/pricing", r: mine });
   // A press of theirs to the other host isn't either.
   const origin = new URL(baseURL!).origin;
   await page.request.post("/api/pv", { data: JSON.stringify({ f: "/legal/terms", t: "/unsubscribed" }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN } });
-  await request.post("/api/pv", { data: JSON.stringify({ p: "/pricing", v: everyones }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN } });
+  await request.post("/api/pv", { data: JSON.stringify({ p: "/pricing", r: everyones }), headers: { origin, "content-type": "text/plain", "user-agent": HUMAN } });
   await expect.poll(seen).toEqual([theirs, everyones]);
   const all = await rows(request, since);
   expect(all.filter((r) => r.name === "page_next" && r.props.to === "/unsubscribed")).toEqual([]);
@@ -160,19 +196,19 @@ test("the route keeps nothing forged, nothing too long and nothing from another 
   await post(`${JSON.stringify({ p: "/pricing", v: no })}${" ".repeat(200_000)}`);
   for (const junk of ["", "null", "7", '"/pricing"', "[]", "{", "{}", '{"p":7}', '{"t":7,"f":"/"}', '{"t":"/build"}']) await post(junk);
   // Kept, with what was made up taken out of it.
-  const yes = [stamp(), stamp(), stamp()] as const;
-  await post({ p: `/roadmap/0b5f6e1e-9d4c-4a43-8e1f-0e8f3f1a2b3c?email=amara@example.com&k=${no}`, v: yes[0], n: "Amara Okafor", u: no });
-  await post({ p: "/amara-okafor", v: yes[1], m: "Amara" });
-  await post({ p: "/my-dissertation", v: yes[2] }, { origin: `http://amara.localhost:${port}` });
+  const yes = [site(), site(), site()] as const;
+  await post({ p: `/roadmap/0b5f6e1e-9d4c-4a43-8e1f-0e8f3f1a2b3c?email=amara@example.com&k=${no}`, r: yes[0], v: no, n: "Amara Okafor", u: no });
+  await post({ p: "/amara-okafor", r: yes[1], v: "zebedee-quillfeather", m: "Amara" });
+  await post({ p: "/my-dissertation", r: yes[2], v: "07700900123" }, { origin: `http://amara.localhost:${port}` });
   await post({ p: "/universities", f: `/roadmap/${no}`, v: no });
-  await expect.poll(async () => (await rows(request, since)).filter((r) => (yes as readonly unknown[]).includes(r.props.via)).length).toBe(3);
+  await expect.poll(async () => (await rows(request, since)).filter((r) => (yes as readonly unknown[]).includes(r.props.referrer)).length).toBe(3);
   const all = await rows(request, since);
-  const of = (via: string) => all.find((r) => r.props.via === via)!.props;
-  expect(of(yes[0])).toEqual(view("/roadmap/:id", "", { via: yes[0] }));
-  expect(of(yes[1])).toEqual(view("/:other", "", { via: yes[1] }));
-  expect(of(yes[2])).toEqual({ path: "/:page", is_portfolio: true, from: "", referrer: "", via: yes[2] });
+  const of = (from: string) => all.find((r) => r.props.referrer === from)!.props;
+  expect(of(yes[0])).toEqual(view("/roadmap/:id", "", { referrer: yes[0] }));
+  expect(of(yes[1])).toEqual(view("/:other", "", { referrer: yes[1] }));
+  expect(of(yes[2])).toEqual({ path: "/:page", is_portfolio: true, from: "", referrer: yes[2] });
   expect(all.map((r) => r.props)).toContainEqual(view("/universities", "/roadmap/:id"));
-  expect(JSON.stringify(all)).not.toMatch(new RegExp(`${no}|amara|okafor|dissertation|0b5f6e1e`, "i"));
+  expect(JSON.stringify(all)).not.toMatch(new RegExp(`${no}|amara|okafor|dissertation|0b5f6e1e|zebedee|07700900123`, "i"));
 });
 
 test.describe("on two hosts", () => {
@@ -243,11 +279,13 @@ test.describe("on two hosts", () => {
     expect(viewFrom(theirs[0]!.body, "www.exhbt.co.uk")).toEqual(view("/start", "portfolio"));
     await other.locator('input[name="role"]').first().fill("Marmalade historian");
     await other.locator('form[action="/roadmap/new"] button[type="submit"]').first().click();
-    // The browser sends that form by itself, so it isn't a press: the page it opens is counted, without the job.
+    // The browser sends that form by itself. The press is counted all the same, without the job.
+    await expect.poll(() => theirs.length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
+    expect(theirs[1]!.body).toEqual({ f: "/start", t: "/roadmap/new" });
     await expect(other).toHaveURL(/\/roadmap\/new\?role=/, { timeout: 60_000 });
     // The development server answers that page's own scripts with a 404 here, so only a finished build gets as far as counting it.
-    if (process.env.E2E_BUILT) await expect.poll(() => theirs.length, { timeout: 60_000 }).toBe(2);
-    expect(theirs.slice(1).map((s) => s.body.p)).toEqual(theirs.slice(1).map(() => "/roadmap/new"));
+    if (process.env.E2E_BUILT) await expect.poll(() => theirs.length, { timeout: 60_000 }).toBe(3);
+    expect(theirs.slice(2).map((s) => s.body.p)).toEqual(theirs.slice(2).map(() => "/roadmap/new"));
     expect(JSON.stringify([sent, theirs])).not.toMatch(/zebedee|quillfeather|marmalade/i);
   });
 });
@@ -258,7 +296,7 @@ test("the privacy and cookie pages say what is kept", async ({ page }) => {
   await expect(counted).toContainText("when a page loads we count one view, with the page address (no search terms or personal links), which of our pages you came from, the site that sent you and the name in the link you pressed, if we gave it one.");
   await expect(counted).toContainText("Each step of starting an exhbt is counted as a page, by the step’s name and never with your answers.");
   await expect(counted).toContainText("A press that takes you between www.exhbt.co.uk and app.exhbt.co.uk is counted too, with those two pages.");
-  await expect(counted).toContainText("We use no cookie, store no IP address or browser details, and do not tie a view to your account. We skip it if your browser sends Do Not Track or Global Privacy Control.");
+  await expect(counted).toContainText("We keep the hour and not the minute. We set no cookie, store no IP address or browser details, and do not tie a view to your account. If you’re logged in, your log-in cookie lets us leave out the Exhbt team’s own views, and nothing of it is kept with the count. We skip it if your browser sends Do Not Track or Global Privacy Control.");
   await page.goto("/legal/cookies");
   await expect(page.getByText(/^Cloudflare Web Analytics gives us basic visit counts/)).toContainText(
     "We also count page views ourselves, anonymously: the page, which of our pages you came from, the site that sent you and the name in our link if it has one, with no cookie and no IP address stored. If you’re logged in, your log-in cookie also lets us leave out the Exhbt team’s own page views.",

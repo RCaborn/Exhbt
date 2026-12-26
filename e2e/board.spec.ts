@@ -106,7 +106,7 @@ test("Home, Pricing, the start and away: the board says exactly that", async ({ 
   expect(more((b) => b.step("Started an exhbt").got)).toBe(1);
   expect(more((b) => b.step("Started an exhbt").stopped)).toBe(0);
   expect(more((b) => b.step("Got to “Where you’re heading”").stopped)).toBe(1);
-  for (const [name, n] of [["Home", 1], ["Pricing", 1], ["The start", 1], ["Start: your name", 1], ["Start: where you’re heading", 1], ["The example", 1]] as const) expect(more((b) => b.views(name)), name).toBe(n);
+  for (const [name, n] of [["Home", 1], ["Pricing", 1], ["The start", 1], ["Start: where you’re heading", 1], ["The example", 1]] as const) expect(more((b) => b.views(name)), name).toBe(n);
   const pricing = await around(page, "Pricing");
   expect(pricing.from("Home") - (pricingBefore?.from("Home") ?? 0)).toBe(1);
   expect(pricing.to("The start") - (pricingBefore?.to("The start") ?? 0)).toBe(1);
@@ -134,7 +134,15 @@ test("ranges, a page pressed by keyboard, the slider, and a link that opens on o
   await expect(page.locator('.board-page[aria-pressed="true"]')).toHaveCount(1);
   const name = (await second.locator("span").first().textContent())!;
   await expect(page.locator(".board-flow figcaption")).toContainText(name);
-  await page.goto(`/admin?range=all&page=${enc("/demo")}#pages`);
+  // The choice stays through a page loaded again and another period.
+  await expect(page).toHaveURL(/[?&]page=/);
+  const chosen = page.locator('.board-page[aria-pressed="true"] > span').first();
+  await page.reload();
+  await expect(chosen).toHaveText(name);
+  await ranges.getByRole("link", { name: "7 days" }).click();
+  await expect(page).toHaveURL(/\/admin\?page=[^&]+$/);
+  await expect(chosen).toHaveText(name);
+  await page.goto(`/admin?range=all&page=${enc("/demo")}#picture`);
   await expect(page.locator('.board-page[aria-pressed="true"]')).toContainText("The example");
   // Somebody started from Pricing in the test above, so there is a rate to work from.
   const slider = page.getByRole("slider", { name: /^Visits a week/ });
@@ -144,6 +152,73 @@ test("ranges, a page pressed by keyboard, the slider, and a link that opens on o
   await page.keyboard.press("Home");
   await expect(slider).toHaveAttribute("aria-valuetext", /^1 visits? a week\. More than two years until/);
   expect(many).not.toContain("More than two years");
+});
+
+test("on a phone a press brings the picture up, on the page already chosen too, and a link to one page lands on its picture", async ({ page, request }) => {
+  await admin(page);
+  // Enough pages for a list that is longer than it first shows.
+  const paths = ["/pricing", "/demo", "/universities", "/what-is-an-exhbt", "/how-to-read-an-exhbt", "/legal/terms", "/legal/privacy", "/legal/cookies", "/login", "/start", "/demo/galaxy-distances"];
+  const events = paths.map((path) => ({ name: "page_view", props: { path, referrer: "", is_portfolio: false, from: "" } }));
+  expect((await request.post("/dev/events", { data: { tag: `board${Date.now()}`, events } })).ok()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin");
+  const picture = page.locator("#picture figcaption");
+  const first = page.locator(".board-page").first();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  for (let i = 0; i < 2; i++) {
+    await first.scrollIntoViewIfNeeded();
+    await first.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await first.click();
+    await expect(picture).toBeInViewport();
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(picture).not.toBeInViewport();
+  }
+  await page.goto(`/admin?page=${enc("/legal/cookies")}#picture`);
+  await expect(picture).toBeInViewport();
+  await expect(picture).toContainText("Cookies");
+
+  // By keyboard, "Show all" goes on to the first line it brought.
+  await page.goto("/admin");
+  const shown = await page.locator(".board-page").count();
+  const all = page.getByRole("button", { name: /^Show all \d+$/ });
+  await all.focus();
+  await page.keyboard.press("Enter");
+  await expect(all).toHaveCount(0);
+  expect(await page.locator(".board-page").evaluateAll((bs) => bs.indexOf(document.activeElement as HTMLElement))).toBe(shown);
+});
+
+test("the top says how many things need a look, and the menu says which page is open", async ({ page }) => {
+  await admin(page);
+  expect((await page.request.post("/dev/board?waiting=1")).ok()).toBe(true);
+  await page.goto("/admin");
+  const items = await page.locator("[data-look]").count();
+  const line = page.locator("header a[href='#look']");
+  await expect(line).toHaveText(items === 1 ? /^(1 thing needs a look|Nobody can pay|Paying may not work|Stripe’s price .*|Anybody can open .*)$/ : new RegExp(`^(${items} things need|(Nobody can pay|Paying may not work|Stripe’s price .*|Anybody can open .*), and ${items - 1} more things? needs?) a look$`));
+  await line.click();
+  await expect(page.getByRole("heading", { name: "Needs a look" })).toBeInViewport();
+  const menu = page.getByRole("navigation", { name: "Admin" });
+  for (const [path, name] of [["/admin", "Board"], ["/admin/numbers", "All numbers"], ["/admin/accounts", "Accounts"], ["/admin/try", "Try what’s next"]] as const) {
+    await page.goto(path);
+    await expect(menu.locator("[aria-current]")).toHaveText([name]);
+    await expect(menu.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+  }
+});
+
+test("somebody who left their work for later got their exhbt, and an admin trying the start is nobody", async ({ page, browser }) => {
+  await admin(page);
+  const before = (await board(page)).step("Gave an email, got their exhbt").got;
+  const finish = async (p: Page) => expect((await p.request.post("/dev/events", { data: { tag: `board${Date.now()}`, events: [{ name: "build_done", props: { project: false }, mine: true }] } })).ok()).toBe(true);
+  await finish(page);
+  expect((await board(page)).step("Gave an email, got their exhbt").got).toBe(before);
+  const context = await browser.newContext();
+  const student = await context.newPage();
+  const email = uniqueEmail("board-later");
+  await student.goto(`/auth/dev?email=${enc(email)}&next=${enc("/account")}`);
+  await finish(student);
+  await context.close();
+  expect((await board(page)).step("Gave an email, got their exhbt").got).toBe(before + 1);
+  await page.goto(`/admin/accounts?q=${enc(email)}`);
+  await expect(page.getByRole("row", { name: new RegExp(email.replace(/[+.]/g, "\\$&")) })).toContainText("Built their exhbt, no project in it");
 });
 
 test("who is waiting, on the board, in their own list and in words", async ({ page }) => {
@@ -172,6 +247,10 @@ test("nothing runs off the side from 320 to 1440 or with the text at twice its s
     await page.addStyleTag({ content: `html{font-size:${size}!important}` });
     const out = await page.locator(".board").evaluate((b) => [...b.querySelectorAll("*")].filter((e) => !e.closest(".sr-only, svg") && e.getBoundingClientRect().width > 0 && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map((e) => `${e.className} ${e.textContent!.slice(0, 30)}`));
     expect(out, `${width} at ${size}`).toEqual([]);
+    // Nor do the numbers under the starts chart run into each other.
+    const scale = await page.locator(".board-axis .board-track > span").evaluateAll((ss) => ss.map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => [r.left, r.right]));
+    expect(scale.length, `${width} at ${size}`).not.toBe(1);
+    for (const [i, [left]] of scale.entries()) if (i) expect(left, `${width} at ${size}`).toBeGreaterThan(scale[i - 1]![1]!);
   }
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });

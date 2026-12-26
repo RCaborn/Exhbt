@@ -37,13 +37,15 @@ const DID: Record<string, string> = {
 };
 /** These two say what became of it, which the event alone doesn't. */
 const DRAFTED = ["exhbt_drafted", "build_done", "build_next"];
+/** The start builds an exhbt with or without a project in it, so these don't say there ever was one. */
+const BUILT = ["build_done", "build_next"];
 
 /** Whether an event is something they did, and has words. */
 export const saysSomething = (name: string): boolean => Object.hasOwn(DID, name) || DRAFTED.includes(name);
 
 export type Did = { lastEvent: string | null; projects: number; published: number; roadmaps: number };
 export function lastDid({ lastEvent, projects, published, roadmaps }: Did): string {
-  if (lastEvent && DRAFTED.includes(lastEvent)) return projects === 0 ? "Drafted a project, since deleted" : published >= projects ? `Has ${many(published, "project", "projects")} published` : published ? "Drafted another project" : "Drafted a project, not published";
+  if (lastEvent && DRAFTED.includes(lastEvent)) return projects === 0 ? (BUILT.includes(lastEvent) ? "Built their exhbt, no project in it" : "Drafted a project, since deleted") : published >= projects ? `Has ${many(published, "project", "projects")} published` : published ? "Drafted another project" : "Drafted a project, not published";
   const said = lastEvent && Object.hasOwn(DID, lastEvent) ? DID[lastEvent] : undefined;
   if (said && lastEvent !== "signup_completed") return said;
   if (published) return `Has ${many(published, "project", "projects")} published`;

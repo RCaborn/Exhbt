@@ -5,7 +5,7 @@ import { isCountedPath } from "./page-views";
 /**
  * WHAT ONE PAGE VIEW KEEPS (decisions 0021 and 0061), worked out here from what a browser sends to /api/pv. Nothing is
  * believed as it comes: a page is one from our own list (./our-pages.ts), a site is a plain name, and a link's name is
- * one word. No cookie, address, browser, account or number that would join two views is kept.
+ * one we gave. No cookie, address, browser, account or number for a visit is kept.
  *
  *   path         the page. A person's own page is "/" or "/:page" with is_portfolio, never under their name
  *   from         the page of ours they were on just before; "" for none, "?" when it was ours but we can't tell which
@@ -69,8 +69,17 @@ export function cleanFrom(from: unknown, referrer: unknown, portfolioHost: boole
   return parseHost(h).kind === "portfolio" ? PERSONS_PAGE : UNKNOWN_PAGE;
 }
 
-/** A name we gave a link: small letters, digits and hyphens, 24 at most. Anything else is no name. */
-export const cleanVia = (raw: unknown): string => (typeof raw === "string" && /^[a-z0-9-]{1,24}$/.test(raw) ? raw : "");
+/**
+ * The names we have given links, as in ?via=poster-leeds. Add one here before its link goes out: small letters, digits and
+ * hyphens, 24 at most, and never a person's name. Anybody can write a word after ?via=, so only these are kept.
+ */
+export const LINK_NAMES: readonly string[] = ["poster-leeds"];
+export const cleanVia = (raw: unknown): string => (typeof raw === "string" && LINK_NAMES.includes(raw) ? raw : "");
+
+/** Views and presses are kept by the hour, so a time can't be laid beside the moment somebody made an account. Both stores ask here. */
+const BY_THE_HOUR = ["page_view", "page_next"];
+export const hourOf = (at: string | number = Date.now()): string => `${new Date(at).toISOString().slice(0, 13)}:00:00.000Z`;
+export const keptAt = (name: string): string | null => (BY_THE_HOUR.includes(name) ? hourOf() : null);
 
 /** The view to keep, or null. `host` is the page's own, from the request's Origin. */
 export function viewFrom(sent: Sent, host: string): PageView | null {

@@ -22,6 +22,7 @@ import { accountPlan, cleanQuery, VISITORS_EVENTS, type AdminAccountDetail, type
 import { saysSomething } from "./board/people";
 import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbers } from "./admin-supabase";
 import { claimOnce } from "./claim-once";
+import { keptAt } from "./page-counts";
 import { storableFetch } from "./storable";
 
 export type RoadmapRecord = {
@@ -1238,7 +1239,8 @@ function supabaseStore(): Store {
     },
     async logEvent(name, userId, props = {}) {
       // Analytics must never break a user flow.
-      const { error } = await db.from("events").insert({ name, user_id: userId, props });
+      const at = keptAt(name);
+      const { error } = await db.from("events").insert({ name, user_id: userId, props, ...(at && { created_at: at }) });
       if (error) console.error("event log failed", error.message);
     },
     async countRecentEvents(name, ipHash, hours) {
@@ -2786,7 +2788,7 @@ function memoryStore(): Store {
       m.aiCalls.push({ ...c, at: new Date().toISOString() });
     },
     async logEvent(name, userId, props = {}) {
-      m.events.push({ name, userId, props, at: new Date().toISOString() });
+      m.events.push({ name, userId, props, at: keptAt(name) ?? new Date().toISOString() });
     },
     async countRecentEvents(name, ipHash, hours) {
       const after = Date.now() - hours * 3_600_000;

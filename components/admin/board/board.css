@@ -352,6 +352,15 @@
 .board-axis .board-track > span:first-child {
   translate: 0 0;
 }
+/* Big text on a narrow screen: the ends of the scale are enough, and the numbers between would run into each other. */
+.board-starts {
+  container-type: inline-size;
+}
+@container (max-width: 17rem) {
+  .board-axis .board-track > span:not(:first-child, :last-child) {
+    display: none;
+  }
+}
 .board-weeks {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
