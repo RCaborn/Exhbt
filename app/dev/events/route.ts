@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { hourOf } from "@/lib/page-counts";
 import { getStore, isSupabaseConfigured, memorySnapshot, type AICall, type EventName } from "@/lib/store";
 
 /**
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
   const since = new URL(req.url).searchParams.get("pages");
   if (since) {
     getStore();
-    const rows = memorySnapshot()!.events.filter((e) => (e.name === "page_view" || e.name === "page_next") && e.at >= since);
+    const rows = memorySnapshot()!.events.filter((e) => (e.name === "page_view" || e.name === "page_next") && e.at >= hourOf(since));
     return NextResponse.json(rows.map((e) => ({ name: e.name, userId: e.userId, props: e.props, at: e.at })));
   }
   const tag = new URL(req.url).searchParams.get("tag");

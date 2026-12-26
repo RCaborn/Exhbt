@@ -29,7 +29,7 @@ test("the counting on a real database", async () => {
   sql(`insert into events (name, props) values ('page_view', '{"path":"/pricing","referrer":"","is_portfolio":false}')`);
   const began = count();
   const www = "www.exhbt.co.uk", app = "app.exhbt.co.uk";
-  expect((await post(www, { p: "/", m: 0, r: "www.linkedin.com", v: "launch-post" })).status).toBe(204);
+  expect((await post(www, { p: "/", m: 0, r: "www.linkedin.com", v: "poster-leeds" })).status).toBe(204);
   await post(www, { p: "/pricing", m: 0, f: "/" });
   await post(www, { f: "/pricing", t: "/build" });
   await post(app, { p: "/build", m: 0, r: "www.exhbt.co.uk" });
@@ -44,6 +44,10 @@ test("the counting on a real database", async () => {
   const kept = sql("select name || ' ' || coalesce(user_id::text,'nobody') || ' ' || props::text from events where name in ('page_view','page_next') order by id");
   for (const l of kept.split("\n")) say(l);
   for (const no of [boss, student, "example.com"]) expect(kept).not.toContain(no);
+  const times = sql(`select count(*) || ' of them, ' || count(*) filter (where created_at = date_trunc('hour', created_at)) || ' on the hour' from events where name in ('page_view','page_next')`);
+  say("times:", times);
+  expect(times).toBe(`${began + 6} of them, ${6} on the hour`);
+  expect(kept).toContain('"poster-leeds"');
   const views = await s.adminRows(boss, "pageViews", null), presses = await s.adminRows(boss, "pagePresses", null);
   expect(views.rows).toHaveLength(began + 5);
   expect(views.rows.filter((v) => v.from === null)).toHaveLength(1);

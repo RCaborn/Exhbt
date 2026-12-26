@@ -74,6 +74,7 @@ test.describe("The page frame", () => {
     const account = `/admin/accounts/${enc(`dev-seed-${tag}-3@example.com`)}`;
     for (const w of WIDTHS) {
       await check(page, "/admin?range=all", w, "admin");
+      await check(page, "/admin/numbers?range=all", w, "admin numbers");
       await check(page, "/admin/accounts", w, "admin accounts");
       await check(page, account, w, "an admin account");
       await check(page, "/admin/try", w, "try what's next");

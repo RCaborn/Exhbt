@@ -1,6 +1,6 @@
 Status: accepted
 Date: 16 Nov 2026
-Amended by: 0054 (one page of it, `/admin/try`, turns a new part on for the admin asking; an admin's own Account page links to the panel, and nobody else's does) and 0061 (what a page view keeps: the page before, the name in our link, the start's steps and presses to our other host)
+Amended by: 0054 (one page of it, `/admin/try`, turns a new part on for the admin asking; an admin's own Account page links to the panel, and nobody else's does) and 0061 (what a page view keeps: the page before, the name in our link, the start's steps and presses to our other host; and `/admin` opens on a board, with this overview at `/admin/numbers`)
 
 # Admin panel and anonymous page views
 

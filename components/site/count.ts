@@ -27,28 +27,33 @@ function send(what: object) {
   if (!nav.sendBeacon?.(url, body)) void fetch(url, { method: "POST", body, keepalive: true, mode: "no-cors" });
 }
 
-/** How somebody came to the first page of this document. The page before is known where a browser says it: from this same host. */
-function arrival(path: string): object {
+/** How somebody came to the first page of this document, or null when only the start can say. The page before is known where a browser says it: from this same host. */
+function arrival(path: string): object | null {
   // From a job link's page that is counted (decision 0059) nothing goes: beside the time it was opened, a name such as an employer's own mail would say who opened it.
   if (document.querySelector("[data-counted]")) return {};
   const query = new URLSearchParams(arrived);
   const how = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
-  // Loaded again, so the page before was itself. The start's address says which of its screens was up.
-  if (how === "reload") return { f: path === "/build" ? `${path}/${query.get("step")}` : path };
+  // Loaded again, so the page before was itself. The start knows which of its screens was up, and says so (components/start/Start.tsx).
+  if (how === "reload") return path === "/build" ? null : { f: path };
   // The browser's Back, from we don't know where.
   if (how === "back_forward") return { f: "?" };
   const from = (document.referrer && new URL(document.referrer)) as Partial<URL>;
-  return from.origin === location.origin ? { f: from.pathname } : { r: from.hostname, v: query.get("via") };
+  if (from.origin === location.origin) return { f: from.pathname };
+  // An address with a step in it is one we gave them, such as the link in our email: they are back, and not somebody new.
+  return query.has("step") ? { f: "?" } : { r: from.hostname, v: query.get("via") };
 }
 
-export function countPage(path: string) {
+/** `was`: the page before, from the start, for when it was loaded again. */
+export function countPage(path: string, was?: string) {
   // Not twice for one showing: a step comes up again when something that was open over it closes.
   if (path === last) return;
   const before = last;
   last = path;
   gone = false;
   try {
-    send({ p: path, m: +!!document.querySelector("[data-missing]"), ...(before ? { f: before } : arrival(path)) });
+    const from = before || was ? { f: before || was } : arrival(path);
+    if (from) send({ p: path, m: +!!document.querySelector("[data-missing]"), ...from });
+    else last = "";
   } catch {
     // Counting never breaks a page.
   }
