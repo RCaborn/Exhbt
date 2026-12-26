@@ -88,7 +88,7 @@ test.describe("Is this your graph? What a second reader found", () => {
     // A screen reader is told that the graph has been read, in a place that was there from the start.
     await expect(s.getByTestId("redraw-heard")).toHaveText(/^Read\. \d+ points to check\.$/);
     await expect(s.getByTestId("redraw-heard")).toHaveAttribute("role", "status");
-    await expect(s.locator(".xe-redraw-ask .xe-redraw-say")).toHaveText(/ If one is wrong, press “No, keep mine” and your picture stays\. After a yes you can still go back to it\.$/);
+    await expect(s.locator(".xe-redraw-ask .xe-redraw-say + [data-testid='redraw-wrong']")).toHaveText("If one is wrong, press “No, keep mine” and your picture stays. After a yes you can still go back to it.");
     // The caption has a number the graph doesn't show: ours has another title, and the sheet says so before the yes.
     const note = s.getByTestId("redraw-note");
     await expect(note).toHaveCount(1);

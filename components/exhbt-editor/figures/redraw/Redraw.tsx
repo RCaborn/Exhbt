@@ -282,8 +282,10 @@ function Pair({ read, notes, theme, busy, said, failed, may, onMay, onYes, onNo 
         onPointerLeave={(e) => e.pointerType === "mouse" && setPicked(-1)}
       >
         <div className="xe-redraw-ask">
-          <p className="xe-redraw-say">
-            {WORDS.read(n, read.figure)} {WORDS.wrong}
+          <p className="xe-redraw-say">{WORDS.read(n, read.figure)}</p>
+          {/* What to do when a ring is off: a sentence of its own, straight after. */}
+          <p className="xe-redraw-wrong" data-testid="redraw-wrong">
+            {WORDS.wrong}
           </p>
           {/* What ours' own words will be, said here at the top where it is read before the yes. */}
           {notes.map((t) => (
