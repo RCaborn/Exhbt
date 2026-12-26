@@ -158,8 +158,8 @@ for (const size of SIZES) {
       await expect(told).toHaveText([GYM]);
 
       // The numbers behind the graph open under it. A table wider than the sheet scrolls in its own box and pushes nothing else sideways.
-      await s.getByRole("button", { name: "See the numbers" }).first().click();
-      const numbers = s.locator(".graph .gx-sr").first();
+      const see = s.getByRole("button", { name: "See the numbers" }).first(), numbers = s.locator(`[id="${await see.getAttribute("aria-controls")}"]`);
+      await see.click();
       await expect(numbers.locator("table").first()).toBeVisible();
       expect(await numbers.evaluate((e) => getComputedStyle(e).overflowX === "auto" && e.getBoundingClientRect().right <= e.closest("dialog")!.getBoundingClientRect().right + 1)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
