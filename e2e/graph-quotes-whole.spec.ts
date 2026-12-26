@@ -3,8 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { standsOn, wholeQuote } from "../components/exhbt-editor/figures/graph/edit";
-import type { PlotData } from "../lib/graphs/plot";
-import type { Recipe } from "../lib/graphs/recipe";
+import type { PlotData, Recipe } from "../lib/graphs/recipe";
 
 // "Where its numbers came from" quotes the student's write-up. The engine keeps 60 letters either side of a number (lib/graphs/forms/kit.ts), so a quote could
 // begin inside a word and run into the next sentence. The sheet now shows the sentence the number is in, or whole words with "…" where one was cut. No page is opened.

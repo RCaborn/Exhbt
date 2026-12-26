@@ -126,9 +126,10 @@ export function placeOf(from: Source): string {
 
 /**
  * Whether the rows were read from several files as one table: "before.csv and after.csv", "a.csv, b.csv and c.csv", "a.csv and 3 more" (lib/graphs/stacked.ts).
- * One file may be called "salt and pepper.csv", so each name has to end as a file's does. Sheets read together are still one file.
+ * One file may be called "salt and pepper.csv", so the name before the "and" has to end as a file's does, and so has the one after it. A name may have a
+ * comma of its own ("Results, May.csv"), so nothing is read off the commas. Sheets read together are still one file.
  */
-export const fromSeveral = (from: Source): boolean => from.kind !== "sheet" && /\.\w{1,6}(?:, [^,]+\.\w{1,6})* and (?:[^,]+\.\w{1,6}|\d+ more)$/.test(from.file.trim());
+export const fromSeveral = (from: Source): boolean => from.kind !== "sheet" && /\.[A-Za-z]\w{0,5} and (?:.*\.[A-Za-z]\w{0,5}|\d+ more)$/.test(from.file.trim());
 
 const shown = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? date(Date.parse(v) / 864e5, "day") : v);
 /** The row a copied number is in, "row 3%", for a table of a few rows. */

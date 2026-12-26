@@ -12,15 +12,11 @@ import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
 import type { GraphSection } from "./edit";
 import type { Choice } from "./from-files";
+import { few, readOf } from "./picked";
 import { wordsOf } from "./words";
 
 /** What a file may be, as the engine reads them, each to its own limits on size and on what it unpacks to (lib/graphs/read.ts, READ_LIMITS). */
-/** As many files as one graph is read from here. */
-const MOST_FILES = 8;
 const TYPES = ".csv,.tsv,.txt,.md,.xlsx,.xlsm,.xls,.ods,.docx,.pptx,.pdf,.ipynb,.json,.geojson,.sav,.zsav,.dta,.rds,.rdata,.rda,.mat";
-
-/** Up to three names in full. A table with a column for every week would otherwise read out all of them. */
-const few = (names: string[]) => (names.length > 3 ? `${names[0]}, ${names[1]} and ${names.length - 2} more` : names.join(" and "));
 
 /**
  * A graph from another file, or from one sentence with its number in it. Both are read in the browser and never sent
@@ -29,7 +25,7 @@ const few = (names: string[]) => (names.length > 3 ? `${names[0]}, ${names[1]} a
  */
 export function NewGraph({ id, question, button = "Use another file" }: { id: string; question?: string; button?: string }) {
   const env = useEnv(), ui = useUi(), store = useStore(), s = useSection(id), label = useDoc((d) => labelOf(d, id)).toLowerCase();
-  const [found, setFound] = useState<{ choices: Choice[]; ask: string | null } | null>(null), [busy, setBusy] = useState(false), [why, setWhy] = useState(""), [answer, setAnswer] = useState("");
+  const [found, setFound] = useState<{ choices: Choice[]; ask: string | null } | null>(null), [busy, setBusy] = useState(false), [why, setWhy] = useState(""), [answer, setAnswer] = useState(""), [over, setOver] = useState("");
   const pick = useRef<HTMLInputElement>(null), field = useId();
   const like = s?.kind === "graph" && s.recipe ? (s as GraphSection) : undefined;
 
@@ -56,6 +52,7 @@ export function NewGraph({ id, question, button = "Use another file" }: { id: st
       const next = data.section;
       store.patch(id, () => ({ ...next, id }), `use another file for ${label}`);
       setFound(null);
+      setOver("");
       ui.say("The new graph is in. Check it before you publish.");
     } catch {
       setWhy("Couldn't reach the server. Try again in a moment.");
@@ -70,6 +67,7 @@ export function NewGraph({ id, question, button = "Use another file" }: { id: st
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            setOver("");
             if (answer.trim()) void look([{ name: "Your answer.txt", bytes: new TextEncoder().encode(answer) }]);
           }}
         >
@@ -104,13 +102,16 @@ export function NewGraph({ id, question, button = "Use another file" }: { id: st
         className="sr-only"
         tabIndex={-1}
         onChange={async (e) => {
-          const picked = [...(e.target.files ?? [])].slice(0, MOST_FILES);
+          const { read: picked, said } = readOf([...(e.target.files ?? [])]);
           e.target.value = "";
+          // More than are read together: the ones left out are named, so nobody takes the graph for all of them.
+          setOver(said);
           if (picked.length) await look(await Promise.all(picked.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
         }}
       />
       <div aria-live="polite">
         {busy && <p>Reading it.</p>}
+        {over && <p data-left-out>{over}</p>}
         {why && <p className="text-error">{why}</p>}
       </div>
       {!!found?.choices.length && (
