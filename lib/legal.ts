@@ -5,7 +5,7 @@
 export const LEGAL_UPDATED = {
   privacy: "2026-12-25",
   terms: "2026-12-25",
-  cookies: "2026-12-25",
+  cookies: "2026-12-26",
 } as const;
 
 export type LegalKey = keyof typeof LEGAL_UPDATED;
