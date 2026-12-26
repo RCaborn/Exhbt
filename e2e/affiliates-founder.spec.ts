@@ -143,7 +143,8 @@ test("nobody but an admin has the list, and an admin trying affiliates has every
   expect((await page.request.get("/affiliates", { maxRedirects: 0 })).status()).toBe(404);
   await page.goto("/admin/try");
   await page.getByRole("button", { name: `Turn on ${AFFILIATE_REWARD} for whoever sends a student` }).click(FIRST);
-  await expect.poll(async () => (await page.request.get("/affiliates", { maxRedirects: 0 })).status(), FIRST).toBe(200);
+  // Asked again if the test's own server drops the line while it makes the page.
+  await expect(async () => expect((await page.request.get("/affiliates", { maxRedirects: 0 })).status()).toBe(200)).toPass(FIRST);
   await page.goto("/affiliates");
   // Search is told nothing while only an admin can see it.
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
