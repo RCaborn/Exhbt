@@ -4,12 +4,15 @@
  * (components/site/SiteLink.tsx).
  *
  *   senderIn     the name in an address, or null
+ *   asSender     the same, from the value by itself: a page's own query, a form's field
  *   carry        an address with the name in it, unless it has one
  *   dropSender   an address without it
  */
 const WITH = /([?&])with=([a-z0-9-]{3,20})(?=[&#]|$)&?/;
 
 export const senderIn = (address: string | null | undefined): string | null => WITH.exec(address ?? "")?.[2] ?? null;
+
+export const asSender = (said: unknown): string | null => (typeof said === "string" ? senderIn(`?with=${said}`) : null);
 
 export function carry(to: string, sender: string | null): string {
   if (!sender || senderIn(to)) return to;

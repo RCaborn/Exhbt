@@ -18,7 +18,7 @@ import { getStore } from "@/lib/store";
 import { startPageOnNew } from "@/lib/themes-here-server";
 import { hangFirst } from "@/lib/tiles/first-hang";
 import { TRY_START_COOKIE } from "@/lib/try-first";
-import { carry, senderIn } from "@/lib/with";
+import { asSender, carry } from "@/lib/with";
 
 const OFF = "This isn’t available yet.";
 const NOT_SAVED = "We couldn’t save your answers just now. They’re still in this browser. Try again in a moment.";
@@ -171,7 +171,7 @@ export async function emailStartLink(address: unknown, buildId: unknown, sender?
   const refused = await emailLimits(email.data);
   if (refused) return { ok: false, error: refused.error };
   try {
-    return { ok: true, ...(await sendMagicLink(email.data, carry(await backWithPass(buildId), senderIn(`?with=${String(sender ?? "")}`)), { start: true })) };
+    return { ok: true, ...(await sendMagicLink(email.data, carry(await backWithPass(buildId), asSender(sender)), { start: true })) };
   } catch (e) {
     console.error("the start's sign-in email failed", (e as Error).message);
     return { ok: false, error: "We couldn’t send the email just now. Your answers are safe in this browser. Try again in a minute." };
