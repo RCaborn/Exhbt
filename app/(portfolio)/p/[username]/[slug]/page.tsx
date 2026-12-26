@@ -8,6 +8,7 @@ import { PrintAddress, ProjectPager } from "@/components/portfolio/ProjectNav";
 import { TeamByline } from "@/components/portfolio/TeamByline";
 import { JobLinkPage } from "@/components/portfolio/themes/pages";
 import { exhbtSummary } from "@/lib/exhbt/blocks";
+import { graphFiles } from "@/lib/graph-store";
 import { MARKETING_HOST, parseHost, portfolioHost } from "@/lib/hosts";
 import { jobLinkFor } from "@/lib/job-link-request";
 import { jobLinkBackTarget } from "@/lib/job-links";
@@ -96,7 +97,7 @@ export default async function PortfolioProject({ params, searchParams }: Params)
         checkedOn={checkedOnLabel(it.publishedAt)}
         team={it.team.length > 0 ? <TeamByline team={it.team} /> : undefined}
         saveAsPdf
-        dress={projectDress(p.theme)}
+        dress={projectDress(p.theme, await graphFiles(it.doc, { id: it.id, userId: p.userId }))}
         back={back ? { href: back.href, label: `Back to ${back.company}` } : undefined}
         // On alex.exhbt.co.uk a relative guide link would stay on the portfolio host.
         checksHref={p.base ? undefined : `https://${MARKETING_HOST}${CHECKS_GUIDE}`}
