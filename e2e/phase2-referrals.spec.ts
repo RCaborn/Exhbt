@@ -154,7 +154,7 @@ test.describe("Affiliates (decision 0062)", () => {
     await expect(page).toHaveURL(new RegExp(`/\\?with=${name}$`), FIRST);
     expect(await cookieOf(page)).toBeUndefined();
     // From page to page, by the site's own links.
-    await press(page.getByRole("banner").getByRole("link", { name: "Pricing" }).first());
+    await press(page.getByRole("contentinfo").getByRole("link", { name: "Pricing" }));
     await expect(page).toHaveURL(new RegExp(`/pricing\\?with=${name}$`), FIRST);
     await press(page.getByRole("link", { name: "Log in" }).first());
     await expect(page).toHaveURL(/\/login\?/, FIRST);
