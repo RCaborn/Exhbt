@@ -34,10 +34,10 @@ export const GraphAskSchema = z.object({
 export type GraphAsk = z.infer<typeof GraphAskSchema>;
 
 /** What a graph section keeps beside its plain chart. */
-export type GraphExtras = { recipe?: Recipe; twin?: string; other?: Recipe; said?: string; ask?: GraphAsk };
+export type GraphExtras = { recipe?: Recipe; twin?: string; other?: Recipe; said?: string; ask?: GraphAsk; /** The student's own picture it was read from (decision 0058). */ mine?: object };
 const EXTRAS = ["recipe", "twin", "other", "said", "ask"] as const;
 /** The ones no visitor is ever sent. */
-const OWN = ["other", "said", "ask"] as const;
+const OWN = ["other", "said", "ask", "mine"] as const;
 const without = <T extends object>(section: T, keys: readonly string[]): T => (keys.some((k) => k in section) ? (Object.fromEntries(Object.entries(section).filter(([k]) => !keys.includes(k))) as T) : section);
 
 /** A graph section as it was before recipes: its plain chart alone. The other graph, the yes, the questions and the marked words go too. */
@@ -47,6 +47,9 @@ export function withoutOwn<T extends GraphExtras>(section: T): T {
   const s = without(section, OWN), recipe = s.recipe && luckForReaders(s.recipe);
   return recipe === s.recipe ? s : { ...s, recipe };
 }
+
+/** A graph section without the student's own picture it was read from (decision 0058), which no visitor is ever sent. The plain chart may keep it in the working copy, so this is asked apart from the recipe. */
+export const withoutMine = <T extends object>(section: T): T => without(section, ["mine"]);
 
 /** A graph section without the other graph of its pair. */
 export const withoutOther = <T extends GraphExtras>(section: T): T => without(section, ["other"]);
