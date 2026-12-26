@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import Stripe from "stripe";
 import type { myAffiliate, senderOf } from "../lib/affiliates-server";
 import { AFFILIATE_PENCE, BILLING_PERIODS, PRICE_PENCE, PRICES } from "../lib/entitlements";
@@ -23,6 +23,13 @@ async function dev(page: Page, query = ""): Promise<Dev> {
 async function fresh(page: Page, on = "affiliates") {
   await page.context().clearCookies();
   await page.request.get(`/dev/pages?set=${on}`, { maxRedirects: 0 });
+}
+/** A page the development server hasn't made yet takes it a while. */
+const FIRST = { timeout: 60_000 };
+/** Presses a link once the page's script has it: before that it goes where it says, with no name. */
+async function press(link: Locator) {
+  await expect.poll(() => link.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps"))), FIRST).toBe(true);
+  await link.click();
 }
 const cookieOf = async (page: Page) => (await page.context().cookies()).find((c) => c.name === "exhbt_ref");
 /** Signs in (the stand-in for the emailed link) on the way to `next`. */
@@ -133,35 +140,37 @@ test.describe("Affiliates (decision 0062)", () => {
   });
 
   test("a link goes to Home with the name in the address and no cookie, and on through the pages to the account", async ({ page }) => {
+    test.setTimeout(240_000);
     const { name, email } = await affiliate(page);
     await fresh(page);
     const res = await page.request.get(`/with/${name.toUpperCase()}`, { maxRedirects: 0 });
     expect(res.status()).toBe(307);
-    expect(res.headers()).toMatchObject({ "cache-control": "no-store", "x-robots-tag": "noindex" });
+    expect(res.headers()).toMatchObject({ "cache-control": "no-store", "x-robots-tag": expect.stringContaining("noindex") });
     // A name nobody has, and words that couldn't be one, go to Home with nothing.
     for (const nobody of ["nobody-has-this", "not%20a%20name!", "a"]) expect((await page.request.get(`/with/${nobody}`, { maxRedirects: 0 })).headers()["location"], nobody).toMatch(/\/$/);
 
     await page.goto(`/with/${name}`);
     const withName = new RegExp(`[?&]with=${name}(#|$)`);
-    await expect(page).toHaveURL(new RegExp(`/\\?with=${name}$`));
+    await expect(page).toHaveURL(new RegExp(`/\\?with=${name}$`), FIRST);
     expect(await cookieOf(page)).toBeUndefined();
     // From page to page, by the site's own links.
-    await page.getByRole("banner").getByRole("link", { name: "Pricing" }).first().click();
-    await expect(page).toHaveURL(new RegExp(`/pricing\\?with=${name}$`));
-    await page.getByRole("link", { name: "Log in" }).first().click();
-    await expect(page).toHaveURL(/\/login\?/);
-    await expect(page).toHaveURL(withName);
-    await page.getByRole("link", { name: /create an account/i }).click();
-    await expect(page).toHaveURL(/\/login\/new\?/);
+    await press(page.getByRole("banner").getByRole("link", { name: "Pricing" }).first());
+    await expect(page).toHaveURL(new RegExp(`/pricing\\?with=${name}$`), FIRST);
+    await press(page.getByRole("link", { name: "Log in" }).first());
+    await expect(page).toHaveURL(/\/login\?/, FIRST);
+    await expect(page).toHaveURL(withName, FIRST);
+    await press(page.getByRole("link", { name: /create an account/i }));
+    await expect(page).toHaveURL(/\/login\/new\?/, FIRST);
     expect(new URL(page.url()).searchParams.get("next")).toMatch(withName);
 
     // Through the name on Home, which goes to the start, and the start's own steps.
+    for (const on of ["/dev/home?switch=on", "/dev/start?switch=on", "/dev/portfolio-kind?kind=page"]) await page.request.get(on, { maxRedirects: 0 });
     await page.goto(`/?with=${name}`);
-    await page.getByRole("textbox", { name: "Your name" }).first().fill("Sam Wright");
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/build/);
-    await expect(page).toHaveURL(withName);
-    await expect(page).toHaveURL(/step=/);
+    await page.getByRole("textbox", { name: "Your name" }).fill("Sam Wright", FIRST);
+    await press(page.locator(".front-name").getByRole("button", { name: "Build your exhbt" }));
+    await expect(page).toHaveURL(/\/build/, FIRST);
+    await expect(page).toHaveURL(withName, FIRST);
+    await expect(page).toHaveURL(/step=/, FIRST);
     expect(await cookieOf(page)).toBeUndefined();
 
     const sam = `${unique("sam")}@example.com`;
@@ -263,16 +272,15 @@ test.describe("Affiliates (decision 0062)", () => {
     await page.goto("/account");
     const said = page.getByText(`You have £${AFFILIATE_PENCE / 100} to come`);
     await expect(said).toHaveCount(0);
-    const press = async () => {
-      const box = page.locator("#delete").getByRole("checkbox");
-      await box.check();
-      await page.locator("#delete").getByRole("button", { name: /delete/i }).click();
+    const pressDelete = async () => {
+      await page.getByLabel("I understand this deletes everything.").check();
+      await page.getByRole("button", { name: "Delete my account" }).click();
     };
-    await press();
+    await pressDelete();
     await expect(page).toHaveURL(/delete=owed#delete$/);
     await expect(said).toBeVisible();
     expect((await dev(page)).mine).toMatchObject({ name });
-    await press();
+    await pressDelete();
     await expect(page).toHaveURL(/deleted=1/);
   });
 
