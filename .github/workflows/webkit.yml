@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe adminboard fixsaf"
+run-name: "probe adminboard fixsaf2"
 on:
   workflow_dispatch:
 concurrency:
