@@ -40,3 +40,23 @@ test("two measures that go together can't be sent as a graph of nothing either, 
   const loose = await from("footfall.csv", cloud(0)), free = loose.find((g) => g.recipe.x && (g.recipe.form === "nothing" || g.recipe.form === "cloud"));
   if (free) expect(as(free, { form: "nothing", title: "Footfall had nothing to do with takings" })).toMatchObject({ ok: true });
 });
+
+test("among three groups the two the marked gap is between are asked, so one far group can't hide behind two alike", async () => {
+  const G = ["Before", "After", "With the card"];
+  const three = (card: number, after = 0) => `${["Shop,Group,Takings", ...Array.from({ length: 90 }, (_, i) => `S${i + 1},${G[i % 3]},${400 + wobble(i) * 6 + (i % 3 === 2 ? card : i % 3 === 1 ? after : 0)}`)].join("\n")}\n`;
+  const marks = async (text: string) => (await from("takings.csv", text)).find((g) => g.recipe.form === "marks" && g.recipe.by && !g.recipe.x && !g.recipe.small);
+  // Before and After alike, and "With the card" 900 higher: the graph marks the gap between Before and With the card.
+  const far = await marks(three(900));
+  expect(far, "the engine draws the three groups as marks").toBeTruthy();
+  const gap = far!.recipe.facts.find((f) => f.id === far!.recipe.mark)!;
+  expect(gap.parts?.map((id) => far!.recipe.facts.find((f) => f.id === id)?.where)).toEqual(["Group = Before", "Group = With the card"]);
+  expect(as(far!, {})).toMatchObject({ ok: true });
+  expect(as(far!, { form: "nothing", title: "The card made no difference to takings" })).toEqual({ ok: false, why: DIFFER });
+  // All three alike: the marked pair doesn't differ, and the graph may say so.
+  const alike = await marks(three(3));
+  expect(alike).toBeTruthy();
+  expect(as(alike!, { form: "nothing", title: "The card made no clear difference to takings" })).toMatchObject({ ok: true });
+  // Every pair apart was refused before, and still is.
+  const all = await marks(three(900, 200));
+  expect(as(all!, { form: "nothing", title: "The card made no difference to takings" })).toEqual({ ok: false, why: DIFFER });
+});

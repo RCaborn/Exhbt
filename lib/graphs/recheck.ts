@@ -270,7 +270,8 @@ export const sizeOf = (f: Fact, all: Fact[]): Fact | undefined =>
 /**
  * Whether the rows of a "nothing" graph clearly differ, by the rule the engine makes one with (lib/graphs/facts.ts): two measures go together more than
  * chance would have them, or every two groups stand further apart than twice the standard error of their gap, by their averages and by their middles.
- * One pair that doesn't is enough to pass, because the graph may be about that pair.
+ * Among more than two groups the graph is about one pair, the two its marked number is the gap between, and those two are asked. Where it marks no such
+ * pair, one pair that doesn't differ is enough to pass.
  */
 function differs(g: Graph): boolean {
   const r = g.r, y = g.val(r.y[0]!), x = r.x ? g.val(r.x) : null;
@@ -278,8 +279,18 @@ function differs(g: Graph): boolean {
     const both = y.flatMap((v, i) => (v !== null && x[i] !== null ? [[x[i]!, v] as const] : [])), X = both.map((p) => p[0]), Y = both.map((p) => p[1]);
     return both.length > 2 && Math.abs(both.length <= 20_000 ? rankLink(X, Y) : (fitLine(X, Y)?.r ?? 0)) >= 2 / Math.sqrt(both.length);
   }
-  const by = g.col(r.by), each = (by?.levels ?? []).flatMap((_, k) => stats(y.filter((v, i): v is number => v !== null && by!.v![i] === k)) ?? []).filter((s) => s.n > 1);
+  const by = g.col(r.by), each = (by?.levels ?? []).flatMap((name, k) => {
+    const s = stats(y.filter((v, i): v is number => v !== null && by!.v![i] === k));
+    return s && s.n > 1 ? [{ ...s, name }] : [];
+  });
   const apart = (a: (typeof each)[number], b: (typeof each)[number]) => Math.min(Math.abs(b.mean - a.mean), Math.abs(b.median - a.median)) >= 2 * Math.sqrt(a.sd ** 2 / a.n + b.sd ** 2 / b.n);
+  // "Before" against "With the card": the two groups the marked gap is between, each named by the one condition its number has.
+  const names = g.data.cols.map((c) => c.name), groupOf = (id: string) => {
+    const cs = conditions(r.facts.find((f) => f.id === id)?.where, names) ?? [], c = cs.length === 1 ? cs[0]! : undefined;
+    return c && c.op === "=" && (c.col || r.by) === r.by ? each.find((e) => e.name === c.value) : undefined;
+  };
+  const [a, b, ...more] = (r.facts.find((f) => f.id === r.mark)?.parts ?? []).map(groupOf);
+  if (a && b && a !== b && !more.length) return apart(a, b);
   return each.length > 1 && each.every((a, i) => each.every((b, j) => i === j || apart(a, b)));
 }
 
