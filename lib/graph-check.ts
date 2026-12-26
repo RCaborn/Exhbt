@@ -29,7 +29,7 @@ export const RECIPE_LIMITS = {
   /** Any one piece of text. */
   textChars: 400,
   /** Decimal places a column may keep. */
-  places: 10,
+  places: 24,
 } as const;
 
 export type GraphChecked = {
@@ -51,10 +51,16 @@ const no = (why: string): GraphRefused => ({ ok: false, why });
 const HOSTILE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\uffff]/;
 const bad = (s: string) => HOSTILE.test(s) || !s.isWellFormed();
 
+/**
+ * The largest number a graph holds. A column keeps its values in units of its last decimal place, so an error that shrinks from 0.2 to a millionth of a billionth
+ * is stored as numbers past what a whole number holds exactly. They are drawn as the file has them; what is further off than this comes from no file.
+ */
+const MOST = 1e30;
+
 /** The first thing wrong with any text or number in `v`, however deep, or null. */
 function wrongIn(v: unknown, depth = 0): string | null {
   if (typeof v === "string") return bad(v) ? "It holds characters that can't be shown." : v.length > RECIPE_LIMITS.textChars ? "One of its texts is too long." : null;
-  if (typeof v === "number") return Number.isFinite(v) && Math.abs(v) <= Number.MAX_SAFE_INTEGER ? null : "One of its numbers can't be drawn.";
+  if (typeof v === "number") return Math.abs(v) <= MOST ? null : "One of its numbers can't be drawn.";
   if (!v || typeof v !== "object") return null;
   if (depth > 6) return "It isn't in the right shape.";
   for (const [k, q] of Object.entries(v)) {

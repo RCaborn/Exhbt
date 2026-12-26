@@ -1,8 +1,9 @@
 import type { Checked } from "@/components/graphs/draw";
 import { asRead } from "../graph-as-read";
+import { checkGraph } from "../graph-check";
 import { aboutTitle, titleBears, type GraphAsk } from "../graph-recipe";
 import { fitEye, fitPaper, fitReason, PICTURE } from "../graph-wire";
-import { quotesFor } from "../graph-words";
+import { looseNumbers, quotesFor } from "../graph-words";
 import { FOUND_ASK, planOf, type Paper } from "../graphs";
 import { AskedSchema } from "../graphs/asked";
 import { askedPaper } from "../graphs/asked-paper";
@@ -59,8 +60,16 @@ export function graphSteps() {
         if ("cant" in asked) cant = asked.cant;
         else lines = asked.told ?? [];
         const drawn = candidates(paper.m, paper, plan, asked);
-        list = drawn.filter(({ g }) => !details?.shown(g)).map((c, i) => ({ ...c, letter: PICTURE.letters[i]! }));
-        if (drawn.length && !list.length) cant = NAMES;
+        const open = drawn.filter(({ g }) => !details?.shown(g)), turned: string[] = [];
+        if (drawn.length && !open.length) cant = NAMES;
+        list = open
+          .flatMap((c) => {
+            const g = sayable(c.g, paper!), why = turnedAway(g, paper!);
+            if (why) turned.push(why);
+            return why ? [] : [{ ...c, g }];
+          })
+          .map((c, i) => ({ ...c, letter: PICTURE.letters[i]! }));
+        if (open.length && !list.length) cant = turned[0]!;
         const seen = list.length ? fitEye(questionOf(plan, paper, list)) : null;
         if (seen) return { shown: list.map(({ letter, g }) => ({ letter, g })), question: seen };
       } catch (e) {
@@ -84,7 +93,9 @@ export function graphSteps() {
         const own = toldOf(c.told, lines), title = printed(c.g).title;
         return [...lines.filter((l) => aboutTitle(l) && titleBears(l, title) && !own.includes(l)).map(fitTold).filter(Boolean), ...own].slice(0, TOLD.most);
       };
-      return { graph: keepable(took.g, other?.g, paper.text, { told: toldOn(took), toldOther: toldOn(other) }) };
+      const why = turnedAway(took.g, paper);
+      if (why) return { cant: fitReason(why) };
+      return { graph: keepable(took.g, other?.g, paper, { told: toldOn(took), toldOther: toldOn(other) }) };
     },
   };
 }
@@ -142,8 +153,30 @@ export function toldOf(told: string | undefined, lines: readonly string[]): stri
 const TOLD = { most: 4, chars: 400 };
 const fitTold = (t: string): string => (t.length <= TOLD.chars ? t : (t.slice(0, TOLD.chars + 1).match(/^[\s\S]*[.!?](?=\s)/)?.[0] ?? ""));
 
-function keepable(shown: Checked, other: Checked | undefined, writeUp: string, said: { told: string[]; toldOther: string[] } = { told: [], toldOther: [] }): ToKeep {
-  const quotes = [...new Set([shown, other].flatMap((g) => (g ? quotesFor(g.recipe, g.data, writeUp) : [])))].slice(0, 12);
+/** The sentences that bear out the numbers typed into a graph's words, and how many rows a file has where the line on how much was measured counts them. */
+function proofs(g: Checked, paper: Paper): string[] {
+  const quotes = quotesFor(g.recipe, g.data, paper.text), rows = new Set([...paper.m.tables, ...paper.grids].map((t) => t.n));
+  const counted = looseNumbers(g.recipe, g.data, quotes).filter((q) => q.field === "tested" && rows.has(q.n));
+  return [...quotes, ...new Set(counted.map((q) => `The table has ${q.n} rows.`))];
+}
+/** The graph without its line on how much was measured, where that has a number nobody can show. The picture doesn't stand on it. */
+function sayable(g: Checked, paper: Paper): Checked {
+  if (!g.recipe.tested || !looseNumbers(g.recipe, g.data, proofs(g, paper)).some((q) => q.field === "tested")) return g;
+  const { tested: _gone, ...recipe } = g.recipe;
+  void _gone;
+  return { ...g, recipe };
+}
+/**
+ * Why the server would turn this graph away, or nothing. It asks everything again before a graph is kept (lib/graph-store.ts), and a student never hears of
+ * one it refuses. So the same questions are asked here, before Haiku looks: another picture may stand, and otherwise the plan has its second try.
+ */
+function turnedAway(g: Checked, paper: Paper): string | null {
+  const quotes = proofs(g, paper).slice(0, 12), r = checkGraph(asRead(g.recipe, g.data), g.data, { quotes, strict: quotes.length > 0 });
+  return r.ok ? null : /^Nothing in the write-up/.test(r.why) ? r.why : BROKE;
+}
+
+function keepable(shown: Checked, other: Checked | undefined, paper: Paper, said: { told: string[]; toldOther: string[] } = { told: [], toldOther: [] }): ToKeep {
+  const quotes = [...new Set([shown, other].flatMap((g) => (g ? proofs(g, paper) : [])))].slice(0, 12);
   const ask: GraphAsk = { questions: [], marked: [], ...(quotes.length ? { quotes } : {}), ...(said.told.length ? { told: said.told } : {}), ...(other && said.toldOther.length ? { toldOther: said.toldOther } : {}) };
   return { recipe: asRead(shown.recipe, shown.data), rows: shown.data, ...(other ? { other: asRead(other.recipe, other.data), otherRows: other.data } : {}), ask };
 }

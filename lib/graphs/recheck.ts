@@ -3,6 +3,7 @@ import { isSided } from "@/components/graphs/draw/sided";
 import { conditions, dayOf, match, type Condition } from "@/components/graphs/draw/slice";
 import { date, fill } from "@/components/graphs/draw/text";
 import { scaleOf } from "@/lib/graph-cells";
+import { bears } from "./backed";
 import { formOf } from "./forms";
 import { portionAgain, Ties } from "./forms/kit";
 import type { Form, Vouched } from "./forms/types";
@@ -177,8 +178,11 @@ const alone = (t: string) => {
   const all = written(t), [w] = all;
   return w && all.length === 1 && !t.slice(0, w.at).trim() && !t.slice(w.end).trim() ? w : null;
 };
-/** The sentence has the stated number, as the words of the graph were read: "42K" and "42,000" are one. */
-const quotes = ({ value, quote }: Stated) => written(quote).some((w) => Math.abs(Math.abs(w.v) - Math.abs(value)) <= 1e-9 * Math.max(1, Math.abs(value)));
+/** The sentence has the stated number, by the rule that found it there (backed.ts): "42K" and "42,000" are one, and so are "10 seconds" and the write-up's 9.9. */
+const quotes = ({ text, quote }: Stated) => {
+  const w = alone(text);
+  return !!w && bears(quote, w);
+};
 /** Whether a text gives a form's number: rounded to the place it is written to, in the number's own unit, or as a share in words that still holds ("nearly half"). */
 function gives(t: string, v: Vouched): boolean {
   const share = portionAgain(t, v, false);
@@ -386,7 +390,8 @@ function quoted({ text, quote, pm }: Recipe["stated"][number]): boolean {
   const figures = (t: string) => [...t.matchAll(/\d+(?:,\d{3})*(?:\.\d+)?|\.\d+/g)].map((m) => Number(m[0].replace(/,/g, ""))),
     [n] = figures(text);
   if (pm !== undefined && !figures(quote).includes(pm)) return false;
-  return n === undefined || figures(quote).includes(n) || written(quote).some((w) => w.v === n);
+  const w = alone(text);
+  return n === undefined || figures(quote).includes(n) || written(quote).some((q) => q.v === n) || (!!w && bears(quote, w));
 }
 /** A number worked out from the rows and the write-up's own, said to be the same: they are, to the places the write-up gives and in its unit. */
 function agree(g: Graph, f: Fact, s: Recipe["stated"][number], exact: number[]): boolean {

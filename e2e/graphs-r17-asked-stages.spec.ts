@@ -58,7 +58,7 @@ test("The words of 'How it was done' for each shape that can be asked for (stage
       ],
       "file-average-lines": [
         "marks: 48 readings, one faint dot each: 24 for Plain and 24 for Fed.",
-        "groups: One line each for Plain and Fed, through the average at each week.",
+        "groups: One line each for Plain and Fed, through the averages.",
         "guides: The line across marks “Fair height, 20 cm”.",
         "finding: Bold: Fed, from 7.5 cm at week 1 to 28.0 cm at week 4.",
       ],

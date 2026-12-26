@@ -269,8 +269,8 @@ export function chartTexts(raw: Chart): string[] {
   }
 }
 
-/** One number as a graph prints it, with its sign, its currency and a short unit: "£1,965", "1:03", "3.58 m", "20 °C". */
-const PRINTED = String.raw`[−–-]?\s?[£$€]?\s?\d[\d,.:/]*(?:\s?(?:%|°\p{L}?|\p{L}{1,4}[²³\d]?(?:\/\p{L}{1,4}[²³\d]?)?))?`;
+/** One number as a graph prints it, with its sign, its currency and a short unit: "£1,965", "1:03", "3.58 m", "20 °C", "7.4 × 10⁻⁴". */
+const PRINTED = String.raw`[−–-]?\s?[£$€]?\s?\d[\d,.:/]*(?:\s?×\s?10[⁻⁰¹²³⁴-⁹]+)?(?:\s?(?:%|°\p{L}?|\p{L}{1,4}[²³\d]?(?:\/\p{L}{1,4}[²³\d]?)?))?`;
 const READING = new RegExp(String.raw`^(?:(?:under|over|about) )?${PRINTED}(?:\s?(?:to|of|–|-|±)\s?${PRINTED})?(?:\s\(${PRINTED}\))?$`, "iu");
 /** Whether a cell is only a reading: "44 of 396 (11%)", "0:38". It is a number the graph shows, and no word anybody wrote. */
 export const isReading = (cell: string): boolean => READING.test(cell.trim());

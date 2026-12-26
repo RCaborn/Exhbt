@@ -127,6 +127,15 @@ const inHundredths = (q: Written, w: Written, text: string): boolean =>
   /\p{L}[^\d\n]{0,14}$/u.test(text.slice(Math.max(0, q.at - 40), q.at)) &&
   !NO_SHARE.test(text.slice(0, q.at));
 
+/**
+ * Whether a sentence gives this number, as `backed` reads one: as it stands, said shorter ("43%" of its 43.2%) or in hundredths ("84%" of its 0.84). Its unit isn't
+ * asked for, because a table's is in the head and the sentence is one row. Whoever checks a stored graph asks this, so that no proof found here is refused there.
+ */
+export const bears = (sentence: string, w: Written): boolean =>
+  written(sentence).some(
+    (q) => Math.abs(Math.abs(q.v) - Math.abs(w.v)) <= 1e-9 * Math.max(1, Math.abs(w.v)) || shorter(q, w) || inHundredths(q, w, sentence),
+  );
+
 const content = (s: string): Word[] => wordsOf(s).filter((w) => !w.small && w.n === undefined);
 
 /** Where the write-up gives the number `w` of `words`, or undefined where it doesn't. `only` narrows the places that will do. */

@@ -499,11 +499,12 @@ function inPercent(p: Pick<AskedPlan, "kind" | "title" | "finding" | "measure" |
   if (!said.some((w) => w.unit === "%" && has(w, 100)) || said.some((w) => !w.unit && w.dp > 0 && has(w, 1))) return null;
   const dp = Math.max(0, n.dp - 2),
     bare1 = squash(
-      p.measure.replace(
-        /[,;]?\s*[([]?\s*(?:from )?0\s*(?:to|[-\u2013])\s*1\s*[)\]]?|[,;]?\s*[([]?\b(?:as )?(?:an? )?(?:fraction|decimal)\b[)\]]?/gi,
-        " ",
-      ),
-    );
+      p.measure
+        .replace(/[,;]?\s*[([]?\s*(?:from )?0\s*(?:to|[-\u2013])\s*1\s*[)\]]?/gi, " ")
+        // "The fraction of the bed covered" is a share of it still, and "cover, as a fraction" is cover alone.
+        .replace(/\b(?:decimal )?fraction(?=\s+(?:of|that|which)\b)/gi, "share")
+        .replace(/[,;]?\s*[([]?\b(?:as )?(?:an? )?(?:fraction|decimal)\b[)\]]?/gi, " "),
+    ).replace(/\s+(?=[,;.])/g, "");
   n.v = n.v.map((v) => (v === null ? null : Number((v * 100).toFixed(dp))));
   n.dp = dp;
   n.unit = "%";

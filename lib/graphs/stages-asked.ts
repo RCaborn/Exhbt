@@ -329,7 +329,7 @@ function lines(k: Kit): Says {
             ? `${/\d:\d/.test(p) ? "at" : /^\d{1,2} \p{L}/u.test(p) ? "on" : "in"} ${p}`
             : m.at !== null && yearSaid(g, m.at)
               ? `in ${p}`
-              : `at ${!along1 || (again && size(along1) > 1) ? "" : `${along1} `}${p}`;
+              : `at ${!along1 || (again && size(along1) > 1) ? p : counted(along1, p)}`;
     },
     marked = setting<string[]>(g, "darkAt", []).flatMap(
       (p) => real.find((m) => (dark.length ? dark.includes(m.row) : true) && place(g, m.at) === p) ?? [],
@@ -374,9 +374,9 @@ function lines(k: Kit): Says {
     return {
       marks: readings(k),
       groups: [
-        lot && size(step) < 4 && `${lot.slice(0, -1)}, through the ${mid} at each ${step}.`,
-        many > 1 && size(step) < 5 && `Each line joins the ${mid}s at each ${step}.`,
-        many === 1 && size(step) < 5 && `The line joins the ${mid} at each ${step}.`,
+        lot && `${lot.slice(0, -1)}, through the ${mid}s.`,
+        // "In order of", and not "at each": the step is what the scale is called, such as "days after opening".
+        step && size(step) < 5 && `${many === 1 ? "The line joins the" : "Each line joins its"} ${mid}s in order of ${step}.`,
         many === 1 ? `The line joins the ${mid}s.` : `Each line joins the ${mid}s of one group.`,
       ],
       guides: limits(w),
@@ -631,6 +631,13 @@ function own(k: Kit): Says {
       ...few,
     ],
   };
+}
+
+/** "at week 5", and "at 8 months from the start" or "at 1 day after opening" where the scale's name says what is counted along it. */
+function counted(name: string, p: string): string {
+  const m = /^((?:\p{L}+ )?\p{L}+?)(ies|(?<=ss|sh|ch|x)es|(?<![suiSUI])s)(?=$| (?:after|since|from|before|past|until|into|of|in|to)\b)/u.exec(name);
+  if (!m || !/^[\d.,]+$/.test(p)) return `${name} ${p}`;
+  return `${p} ${p === "1" ? m[1]! + (m[2] === "ies" ? "y" : "") + name.slice(m[0].length) : name}`;
 }
 
 export function asked(w: Told): Says {

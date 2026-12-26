@@ -15,7 +15,8 @@ import type { PlotData, Recipe } from "./graphs/recipe";
 export const QUOTES = { most: 12, chars: 400 } as const;
 
 const SPELT = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-const FIGURE = /\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
+/** ".006" is a number too, as a p-value is written. */
+const FIGURE = /\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|(?<![\d\p{L}])\.\d+/gu;
 const figures = (s: string) => [...s.matchAll(FIGURE)].map((m) => ({ n: Number(m[0].replace(/,/g, "")), at: m.index, text: m[0] }));
 /** Every number in a text, spelt ones up to twelve included. */
 const numbers = (s: string) => [...figures(s).map((f) => f.n), ...[...s.toLowerCase().matchAll(/[a-z]+/g)].flatMap((w) => { const k = SPELT.indexOf(w[0]); return k < 0 ? [] : [k]; })];
@@ -59,6 +60,22 @@ function borne(r: Recipe, rows: PlotData | undefined, strict: boolean): Set<numb
 
 export type LooseNumber = { field: "title" | "note" | "chance" | "tested" | "only" | "guide" | "stated"; n: number; /** The number and the word after it, as the text has them. */ words: string };
 
+/**
+ * What the line on how much was measured may count without a sentence: how many the graph shows, all its wholes together, and two other numbers of the
+ * line added up ("30 samples: 16 top field, 14 river field"). The engine wrote the line by the same rule (unproven, lib/graphs/asked-draw.ts).
+ */
+function counts(rows: PlotData, borneOut: readonly number[]): Set<number> {
+  const col = (name: string) => rows.cols.find((c) => c.name === name), v = col("v")?.v ?? [], of = col("of");
+  return new Set([
+    rows.rows,
+    v.filter((x) => x !== null).length,
+    ...rows.cols.flatMap((c) => (c.levels ? [c.levels.length] : [])),
+    new Set(col("at")?.v ?? []).size,
+    ...(of?.v ? [of.v.reduce<number>((a, x) => a + (x ?? 0), 0) / 10 ** (of.dp ?? 0)] : []),
+    ...borneOut.flatMap((a, i) => borneOut.slice(i + 1).map((b) => a + b)),
+  ]);
+}
+
 /** Each number typed into the graph's words, or taken from the write-up without its sentence, that neither the graph nor one of these sentences bears out. */
 export function looseNumbers(recipe: Recipe, rows?: PlotData, quotes: readonly string[] = []): LooseNumber[] {
   const said = new Set(quotes.flatMap(numbers)), of = [borne(recipe, rows, true), borne(recipe, rows, false)] as const;
@@ -75,7 +92,13 @@ export function looseNumbers(recipe: Recipe, rows?: PlotData, quotes: readonly s
   const own = formOf(recipe.form);
   if (own && rows) {
     const ties = new Ties(own.facts(new Graph(recipe, rows)), [...quotes, ...recipe.stated.map((s) => s.quote), ...Object.values(recipe.names)].join("\n"), recipe.table);
-    return stated.concat(wordsOf(recipe).flatMap(([field, text]) => ties.tie(fill(text, recipe)).loose.flatMap((t) => figures(t).slice(0, 1).map((f) => ({ field, n: f.n, words: t })))));
+    return stated.concat(wordsOf(recipe).flatMap(([field, text]) => {
+      // A number of the write-up's ("{S1}") has its own sentence, which the check reads by itself (recheck). A table's row there has no unit: that stands in its head.
+      const words = fill(text.replace(/\{S\w+\}/g, " "), recipe), loose = ties.tie(words).loose.flatMap((t) => figures(t).slice(0, 1).map((f) => ({ field, n: f.n, words: t })));
+      if (field !== "tested" || !loose.length) return loose;
+      const lost = new Set(loose.map((q) => q.n)), may = counts(rows, figures(words).map((f) => f.n).filter((n) => !lost.has(n)));
+      return loose.filter((q) => !may.has(q.n));
+    }));
   }
   return stated.concat(wordsOf(recipe).flatMap(([field, text]) => {
     // "{F1}" is filled in by code.
