@@ -1,5 +1,6 @@
 import { ledTo, pagesOf, sinceItBegan, type Flow } from "../page-flow";
 import { nameOf, quoted } from "./names";
+import { clearlyMost, wilson } from "./luck";
 import { twoFigures, visitsNeeded, type Weeks } from "./weeks";
 
 /**
@@ -9,18 +10,8 @@ import { twoFigures, visitsNeeded, type Weeks } from "./weeks";
 
 /** Pages with a button that leads to the start. A new first page goes in here, and in lib/our-pages.ts. */
 export const WAYS_IN: readonly string[] = ["/", "/start", "/what-is-an-exhbt", "/how-to-read-an-exhbt", "/pricing", "/universities", "/demo", "/demo/small-planets", "/demo/power-demand", "/demo/galaxy-distances", "/demo/volunteer-rota"];
-const isStart = (page: string): boolean => page === "/build" || page.startsWith("/build/");
-
-/** 95% of the time, the true share is in here (Wilson's range, which holds for few views and for none who started). */
-export function wilson(k: number, of: number): { lo: number; hi: number } {
-  if (of <= 0) return { lo: 0, hi: 1 };
-  const z = 1.959964,
-    p = k / of,
-    d = 1 + (z * z) / of,
-    mid = (p + (z * z) / (2 * of)) / d,
-    half = (z * Math.sqrt((p * (1 - p)) / of + (z * z) / (4 * of * of))) / d;
-  return { lo: k === 0 ? 0 : Math.max(0, mid - half), hi: k === of ? 1 : Math.min(1, mid + half) };
-}
+/** Where a start begins. The ads page asks somebody who comes from a student's page for a job, and its field leads to a roadmap: the start it has for them. */
+const startsAt = (from: string, page: string): boolean => page === "/build" || page.startsWith("/build/") || (from === "/start" && page === "/roadmap/new");
 
 export type Starter = { page: string; name: string; started: number; views: number; share: number; lo: number; hi: number };
 
@@ -35,7 +26,7 @@ export function starters(all: Flow): Starter[] {
       const { next, again } = ledTo(flow, page);
       const shown = Math.max(0, views - again);
       // Two tabs can start twice from one view.
-      const started = Math.min(shown, next.filter((x) => isStart(x.page)).reduce((sum, x) => sum + x.n, 0));
+      const started = Math.min(shown, next.filter((x) => startsAt(page, x.page)).reduce((sum, x) => sum + x.n, 0));
       return { page, name: nameOf(page), started, views: shown, share: shown ? started / shown : 0, ...wilson(started, shown) };
     })
     .filter((s) => s.views > 0);
@@ -43,13 +34,8 @@ export function starters(all: Flow): Starter[] {
   return (enough.length > 1 ? enough : every).sort((a, b) => b.share - a.share || b.views - a.views || (a.page < b.page ? -1 : 1));
 }
 
-/** The page whose range lies clear above every other's, or null while luck could account for it. */
-export function clearWinner(of: readonly Starter[]): Starter | null {
-  const [best, ...others] = [...of].sort((a, b) => b.lo - a.lo);
-  return best && others.length && others.every((o) => o.hi < best.lo) ? best : null;
-}
 export function startsTitle(of: readonly Starter[]): string {
-  const best = clearWinner(of);
+  const best = clearlyMost(of);
   return best ? `${quoted(best.page)} gets the largest share started` : "Which page gets people started? Too early to say";
 }
 
@@ -63,10 +49,12 @@ export function axisEnd(of: readonly Starter[]): { end: number; ticks: number[] 
 
 /* ---------------- How long a split test takes ---------------- */
 
-/** What the slider starts at and runs between, or null when nobody has started yet. */
-export function weeksOf(of: readonly Starter[], visits: number, days: number): Weeks | null {
-  const views = of.reduce((sum, s) => sum + s.views, 0);
-  const needed = views ? visitsNeeded(of.reduce((sum, s) => sum + s.started, 0) / views) : null;
+/**
+ * What the slider starts at and runs between, or null while there is no rate to work from. `visits` came to one of our pages
+ * first and `started` of them went on to start, however many pages they saw on the way: a split test shares out visits.
+ */
+export function weeksOf({ visits, started }: { visits: number; started: number }, days: number): Weeks | null {
+  const needed = visits ? visitsNeeded(started / visits) : null;
   if (!needed) return null;
   // Two figures: the days so far are never a whole week, so a rate to the visit would only look exact.
   const real = Math.max(1, twoFigures((visits * 7) / Math.max(1, days)));

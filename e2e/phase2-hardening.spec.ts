@@ -196,7 +196,7 @@ test.describe("Privacy policy and terms", () => {
 
   test("both pages say a page view is kept without an IP address, and the host's log is told to keep none for it either", async ({ page }) => {
     await page.goto("/legal/privacy");
-    await expect(page.getByText(/^Anonymous page-view counts:/)).toContainText("We use no cookie, store no IP address or browser details, and do not tie a view to your account.");
+    await expect(page.getByText(/^Anonymous page-view counts:/)).toContainText("We keep the hour and not the minute. We set no cookie, store no IP address or browser details, and do not tie a view to your account.");
     await page.goto("/legal/cookies");
     await expect(page.getByText(/^Cloudflare Web Analytics gives us basic visit counts/)).toContainText("with no cookie and no IP address stored");
     // Cloudflare writes a line for each request unless told not to, and says that the visitor's address can stand in it.

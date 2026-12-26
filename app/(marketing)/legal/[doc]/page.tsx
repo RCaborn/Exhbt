@@ -106,9 +106,10 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             terms or personal links), which of our pages you came from, the site that sent you and the name in the
             link you pressed, if we gave it one. {start && <>Each step of starting an exhbt is counted as a page, by
             the step&rsquo;s name and never with your answers. </>}A press that takes you between {MARKETING_HOST} and{" "}
-            {APP_HOST} is counted too, with those two pages. We use no cookie, store no IP address or browser
-            details, and do not tie a view to your account. We skip it if your browser sends Do Not Track or Global
-            Privacy Control.
+            {APP_HOST} is counted too, with those two pages. We keep the hour and not the minute. We set no cookie, store no
+            IP address or browser details, and do not tie a view to your account. If you&rsquo;re logged in, your log-in
+            cookie lets us leave out the Exhbt team&rsquo;s own views, and nothing of it is kept with the count. We skip
+            it if your browser sends Do Not Track or Global Privacy Control.
           </li>
           <li>If you join the waitlist or write to us as a university: your email and what you tell us.</li>
         </ul>

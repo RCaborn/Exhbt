@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import type * as Admin from "../lib/admin-supabase";
+import type * as Store from "../lib/store";
 
 // The admin board's reads from the live kind of database (decision 0061): the real client over a stand-in for its answers,
 // so what is asked for and what is made of it are both seen. The in-memory store is read by e2e/board.spec.ts.
@@ -55,4 +56,31 @@ test("the people in a list are asked for by id, and the last thing each did is t
   expect(rows).toMatchObject([{ id: "a", exhbts: 2, published: 1, lastEvent: "job_link_created", lastActive: at(22) }]);
   expect(asked[0]!.searchParams.get("id")).toBe("in.(a,b)");
   expect(asked[0]!.searchParams.get("or")).toBeNull();
+});
+
+test("a view and a press are written with the hour, and anything else with the database's own time", async () => {
+  const [url, key, real] = [process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, globalThis.fetch];
+  const wrote: { name: string; created_at?: string }[] = [];
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "http://database.invalid";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "key";
+  globalThis.fetch = async (_, init) => {
+    wrote.push(JSON.parse(String(init!.body)));
+    return new Response(null, { status: 201 });
+  };
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const store = (require("../lib/store") as typeof Store).getStore();
+    await store.logEvent("page_view", null, { path: "/" });
+    await store.logEvent("page_next", null, { from: "/", to: "/build" });
+    await store.logEvent("signup_completed", "a");
+  } finally {
+    globalThis.fetch = real;
+    if (url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = url;
+    if (key === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = key;
+  }
+  expect(wrote.map((w) => w.name)).toEqual(["page_view", "page_next", "signup_completed"]);
+  for (const w of wrote.slice(0, 2)) expect(w.created_at, w.name).toMatch(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/);
+  expect(wrote[2]).not.toHaveProperty("created_at");
 });

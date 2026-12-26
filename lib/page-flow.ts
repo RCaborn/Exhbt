@@ -6,7 +6,7 @@ import { QUESTIONS, STEPS, type Step } from "./start/steps";
  * WHERE PEOPLE GO AND WHERE THEY LEAVE, worked out from the rows (decision 0061): what came before a page, where it led,
  * how many left from it, and what isn't known. Sums and no words, so the board says them and the tests run them.
  *
- * Views can't be joined into a visit. Everything here adds up single steps, so say "23 views went on to Pricing", never
+ * No row says which visit it belongs to. Everything here adds up single steps, so say "23 views went on to Pricing", never
  * "23 people". A press to our other host and the view it opens are two rows: the press names both pages, and the view says
  * "?". So a press is where a page led and what came before the next, and it is taken off the views that say "?".
  */

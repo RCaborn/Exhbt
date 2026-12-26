@@ -1,6 +1,7 @@
 import type { AdminRowMap } from "../admin-types";
 import type { View } from "../page-flow";
-import { PERSONS_PAGE, UNKNOWN_PAGE } from "../page-counts";
+import { NO_SUCH_PAGE, PERSONS_PAGE, UNKNOWN_PAGE } from "../page-counts";
+import { pageOf } from "../page-flow";
 import { nameOf, quoted } from "./names";
 import { list, many, n } from "./say";
 import { siteName } from "./rest";
@@ -58,8 +59,8 @@ export function unfinishedPeople(profiles: AdminRowMap["profiles"], made: Readon
 export const unfinished = (ids: readonly string[]): Say | null =>
   ids.length
     ? {
-        say: `${many(ids.length, "person", "people")} signed up in the last 30 days and made nothing`,
-        why: `${ids.length === 1 ? "The account is" : "The accounts are"} over a day old, with no project and no roadmap.`,
+        say: `${many(ids.length, "person", "people")} signed up in the last 30 days and ${ids.length === 1 ? "has" : "have"} no project or roadmap`,
+        why: `${ids.length === 1 ? "The account is" : "The accounts are"} over a day old.`,
         link: ids.length === 1 ? "Who it is" : "Who they are",
         href: "/admin/accounts?show=unfinished",
       }
@@ -87,24 +88,33 @@ export const unconfirmed = (ids: readonly string[]): Say | null =>
 
 /** Fewer than this many is somebody's typing. */
 export const MISSING_FROM = 3;
+/**
+ * Pages that weren't there. Our own that led to one come first, since a wrong link is what we can mend. Left out: the same
+ * page loaded again, and a student's address with no page, which is every link that is only reserved.
+ */
 export function missing(views: readonly View[], when: string, range: string): Say | null {
-  const gone = views.filter((v) => v.missing);
+  const gone = views.filter((v) => v.missing && !v.isPortfolio && v.from !== pageOf(v) && v.from !== NO_SUCH_PAGE);
   if (gone.length < MISSING_FROM) return null;
-  const from = new Map<string, number>();
+  const count = (of: readonly string[]) => {
+    const by = new Map<string, number>();
+    for (const x of of) by.set(x, (by.get(x) ?? 0) + 1);
+    return [...by].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  };
   const ours = (v: View) => Boolean(v.from) && v.from !== UNKNOWN_PAGE && v.from !== PERSONS_PAGE;
-  for (const v of gone) {
-    const where = v.from === UNKNOWN_PAGE || v.from === null ? "a page of ours we can’t name" : v.from ? (v.from === PERSONS_PAGE ? nameOf(v.from).toLowerCase() : quoted(v.from)) : v.via ? `our link “${v.via}”` : v.referrer ? siteName(v.referrer) : "an address typed or kept";
-    from.set(where, (from.get(where) ?? 0) + 1);
-  }
-  const all = [...from].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-  const top = all.length > 4 ? all.slice(0, 3) : all;
+  const wrong = count(gone.filter(ours).map((v) => quoted(v.from!)));
+  const all = [
+    ...wrong,
+    ...count(gone.filter((v) => !ours(v)).map((v) => (v.from === UNKNOWN_PAGE || v.from === null ? "a page of ours we can’t name" : v.from ? nameOf(v.from).toLowerCase() : v.via ? `our link “${v.via}”` : v.referrer ? siteName(v.referrer) : "an address typed or kept"))),
+  ];
+  // Every page of ours is named, however many others there are.
+  const top = all.length > 4 ? all.slice(0, Math.max(3, wrong.length)) : all;
   const rest = gone.length - top.reduce((sum, [, c]) => sum + c, 0);
-  const broken = gone.filter(ours).length;
+  const page = count(gone.map(pageOf))[0]![0];
   return {
-    say: `Somebody got “not found” ${n(gone.length)} times ${when}`,
-    why: `${broken ? "One of our own links is wrong. " : ""}${list([...top.map(([w, c]) => `${n(c)} from ${w}`), ...(rest ? [`${n(rest)} from elsewhere`] : [])])}. The address isn’t kept.`,
+    say: `People got “not found” ${n(gone.length)} times ${when}`,
+    why: `${wrong.length ? `A link on ${list(wrong.map(([w]) => w))} is wrong. ` : ""}${list([...top.map(([w, c]) => `${n(c)} from ${w}`), ...(rest ? [`${n(rest)} from elsewhere`] : [])])}. The address isn’t kept.`,
     link: "See what led there",
-    href: `/admin?range=${range}&page=${encodeURIComponent("/:other")}#pages`,
+    href: `/admin?range=${range}&page=${encodeURIComponent(page)}#picture`,
   };
 }
 
@@ -128,4 +138,12 @@ export function inOrder(found: Partial<Record<(typeof WORST_FIRST)[number], Say 
     const s = found[id];
     return s ? [{ id, say: s.say, why: s.why, link: s.link, href: s.href }] : [];
   });
+}
+
+/** The line at the top of the board, where the list itself is far down. Files anybody can open and paying that doesn't work are said there in words. */
+export function lookLine(items: readonly LookItem[]): string {
+  const [first] = items;
+  if (!first) return "";
+  if (first.id !== "bucket" && first.id !== "payments") return `${many(items.length, "thing needs", "things need")} a look`;
+  return `${first.say}${items.length > 1 ? `, and ${many(items.length - 1, "more thing needs", "more things need")} a look` : ""}`;
 }

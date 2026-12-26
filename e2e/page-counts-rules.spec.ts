@@ -5,7 +5,7 @@ import { VISITORS_EVENTS } from "../lib/admin-types";
 import { demoExhbts } from "../lib/exhbt";
 import { LEGAL_UPDATED } from "../lib/legal";
 import { NO_SUCH_PAGE, OUR_PAGES } from "../lib/our-pages";
-import { cleanFrom, cleanPath, cleanVia, pressFrom, viewFrom } from "../lib/page-counts";
+import { cleanFrom, cleanPath, cleanVia, hourOf, keptAt, LINK_NAMES, pressFrom, viewFrom } from "../lib/page-counts";
 import { cameBefore, countingBegan, ledTo, linksPressed, missingPages, pagesOf, sinceItBegan, sitesThatSent, startSteps, whereMostStop, type Flow, type View } from "../lib/page-flow";
 import { isCountedPath } from "../lib/page-views";
 import { STEPS } from "../lib/start/steps";
@@ -90,9 +90,19 @@ test.describe("what a row can say", () => {
     for (const f of [undefined, null, 7, {}, ["/pricing"]]) expect(from(f)).toBe("");
   });
 
-  test("a link's name is one short word of small letters, digits and hyphens, or nothing", () => {
-    for (const ok of ["poster-leeds", "a", "2027", "a".repeat(24)]) expect(cleanVia(ok)).toBe(ok);
-    for (const no of ["", "Poster", "poster leeds", "a@b.c", "a_b", "a".repeat(25), "<b>", "é", 7, null, undefined, ["poster"]]) expect(cleanVia(no), String(no)).toBe("");
+  test("a link's name is one we have given, or nothing", () => {
+    expect(LINK_NAMES.length).toBeGreaterThan(0);
+    for (const ours of LINK_NAMES) {
+      expect(ours).toMatch(/^[a-z0-9-]{1,24}$/);
+      expect(cleanVia(ours)).toBe(ours);
+    }
+    for (const no of ["", "zebedee-quillfeather", "07700900123", "u-8f3ab2c1", "Poster-leeds", "poster leeds", "a@b.c", "a".repeat(25), "<b>", 7, null, undefined, ["poster-leeds"]]) expect(cleanVia(no), String(no)).toBe("");
+  });
+
+  test("a view and a press are kept by the hour, and nothing an account does is", () => {
+    for (const name of ["page_view", "page_next"]) expect(keptAt(name), name).toMatch(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/);
+    expect([keptAt("signup_completed"), keptAt("job_link_opened")]).toEqual([null, null]);
+    expect(hourOf("2027-06-09T23:59:59.999Z")).toBe("2027-06-09T23:00:00.000Z");
   });
 
   test("a row holds its page, the one before, the site and the link's name, and nothing else that was sent", () => {

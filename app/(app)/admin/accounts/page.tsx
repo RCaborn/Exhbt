@@ -51,19 +51,19 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
       <div>
         <DataTable
           caption="Accounts"
-          head={["Email", "Created", "Plan", "Username", "Roadmaps", "Projects", "Last did", "Last activity"]}
-          numeric={[4, 5]}
+          head={["Email", "Last did", "Created", "Plan", "Username", "Roadmaps", "Projects", "Last activity"]}
+          numeric={[5, 6]}
           empty="No accounts match."
           rows={data.rows.map((a) => [
             <Link key={a.id} href={`/admin/accounts/${encodeURIComponent(a.id)}`} className="link">
               {a.email}
             </Link>,
+            lastDid({ lastEvent: a.lastEvent, projects: a.exhbts, published: a.published, roadmaps: a.roadmaps }),
             when(a.createdAt),
             `${PLAN_NAMES[a.plan]}${a.comp ? " (comp)" : ""}`,
             a.username ?? "-",
             num(a.roadmaps),
             num(a.exhbts),
-            lastDid({ lastEvent: a.lastEvent, projects: a.exhbts, published: a.published, roadmaps: a.roadmaps }),
             when(a.lastActive),
           ])}
         />

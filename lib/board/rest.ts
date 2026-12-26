@@ -37,7 +37,7 @@ function lines(names: readonly string[], rest: string): Line[] {
   const others = all.slice(top.length).reduce((sum, [, c]) => sum + c, 0);
   return [...top, ...(others ? ([[rest, others]] as [string, number][]) : [])].map(([name, c]) => ({ name, value: n(c) }));
 }
-/** What sent the visits that came to us new, and the names in our own links. Together they are every one of those visits. */
+/** What sent the visits that came to us new, and the names in our own links. Together they are every one of those visits. Somebody back from our own email isn't new, and says so (components/site/count.ts). */
 export function cameFrom(views: readonly View[]): { sites: Line[]; links: Line[] } {
   const first = arrivals(views);
   return {

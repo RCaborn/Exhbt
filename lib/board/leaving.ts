@@ -1,6 +1,9 @@
+import { PERSONS_PAGE } from "../page-counts";
 import { cameBefore, ledTo, pagesOf, sinceItBegan, type Flow, type PageCount, type PageSum } from "../page-flow";
+import { clearlyMost, wilson } from "./luck";
 import { nameOf, quoted } from "./names";
-import { list, n, share } from "./say";
+import { many, n, share } from "./say";
+import { startedIn } from "./way";
 
 /**
  * WHERE THEY GO AND WHERE THEY LEAVE (decision 0061): the pages by views, the share that left from each, and for one page
@@ -18,31 +21,52 @@ export const LEAVING_IS_FINE: Readonly<Record<string, string>> = {
   "/build/account": "They go to their email or to Google here, and come back to a new page.",
   "/build/build": "This is the end of the start.",
   "/build/done": "This is the end of the start.",
-  "/start": "People who come from a student’s page are asked for a job here, and going on from that form isn’t counted.",
   "/check-email": "They go to their email from here.",
   "/unsubscribed": "They came from an email and are done.",
   portfolio: "People come to read one student’s work.",
   "/:other": "An address of ours with no page behind it.",
 };
 
-export type PageRow = PageSum & { name: string; share: string; most: boolean; why?: string };
-
-/** The page, or pages, where the largest share left, of those with enough views. A tie names them all. */
-export function leaveMost(pages: readonly PageSum[]): PageSum[] {
-  const asked = pages.filter((p) => p.views >= ENOUGH && p.left > 0 && !LEAVING_IS_FINE[p.page]);
-  const most = Math.max(0, ...asked.map((p) => p.left / p.views));
-  return asked.filter((p) => p.left / p.views === most);
+/**
+ * The start's page comes up and its first question with it, so on the list they are one: "The start". What went from one to
+ * the other is left out, and the rest is said of the page.
+ */
+export function foldStart({ views, presses }: Flow): Flow {
+  const as = (page: string) => (page === "/build/name" ? "/build" : page);
+  return {
+    presses: presses.map((p) => ({ ...p, from: as(p.from), to: as(p.to) })),
+    views: views.map((v) => ({ ...v, path: as(v.path), from: v.from && as(v.from) })).filter((v) => v.path !== "/build" || v.from !== "/build"),
+  };
 }
 
-export function pageRows(flow: Flow): PageRow[] {
+export type PageRow = PageSum & { name: string; share: string; most: boolean; /** Why it is never named, in a few words. */ aside?: string; why?: string };
+
+/** The page where the largest share left, of those with enough views, when luck alone couldn't have put it first. */
+export const leaveMost = (pages: readonly PageSum[]): PageSum | null => clearlyMost(pages.filter((p) => p.views >= ENOUGH && !LEAVING_IS_FINE[p.page]).map((p) => ({ ...p, ...wilson(p.left, p.views) })));
+
+/** The dots count somebody who went off to another page and never came back as stopping at a step. Here they went on, so the two numbers differ, and this says why. */
+function stepWhy(stopped: number, left: number): string | undefined {
+  const more = stopped - left;
+  return more > 0 ? `${many(more, "more visit", "more visits")} went to another page and didn’t come back to the start, so the dots above say ${n(stopped)}.` : undefined;
+}
+
+export function pageRows(all: Flow): PageRow[] {
+  const flow = foldStart(all);
   const pages = pagesOf(flow);
-  const most = new Set(leaveMost(pages).map((p) => p.page));
-  return pages.map((p) => ({ ...p, name: nameOf(p.page), share: share(p.left, p.views), most: most.has(p.page), ...(LEAVING_IS_FINE[p.page] && { why: LEAVING_IS_FINE[p.page] }) }));
+  const most = leaveMost(pages)?.page;
+  // Who stopped at the email is worked out from who came back (./way.ts), so its two numbers differ for another reason.
+  const stops = new Map(startedIn(all).steps.filter((s) => s.step !== "account").map((s) => [s.step === "name" ? "/build" : `/build/${s.step}`, s.stopped]));
+  return pages.map((p) => {
+    const fine = LEAVING_IS_FINE[p.page];
+    const aside = fine ? "as you’d expect" : p.views < ENOUGH ? "too few views to say" : undefined;
+    const why = fine ?? stepWhy(stops.get(p.page) ?? 0, p.left);
+    return { ...p, name: nameOf(p.page), share: share(p.left, p.views), most: p.page === most, ...(aside && { aside }), ...(why && { why }) };
+  });
 }
 
 export function leavingTitle(rows: readonly PageRow[]): string {
-  const most = rows.filter((r) => r.most);
-  return most.length > 0 && most.length < 4 ? `People leave most from ${list(most.map((r) => quoted(r.page)))}` : "Where they go, and where they leave";
+  const most = rows.find((r) => r.most);
+  return most ? `People leave most from ${quoted(most.page)}` : "Where they go, and where they leave";
 }
 
 /** One side of a page's picture: a name, how many, and whether it is the side's dark band. */
@@ -59,12 +83,19 @@ function bands(pages: readonly PageCount[]): Band[] {
 
 /** What came before a page and what came after it. `known` is the page's own sum, where the caller has it. */
 export function aroundPage(all: Flow, page: string, known?: PageSum): Around {
-  const flow = sinceItBegan(all);
+  const flow = foldStart(sinceItBegan(all));
   const sum = known ?? pagesOf(flow).find((p) => p.page === page) ?? { page, views: 0, left: 0 };
   const { before, outside, unknown, again } = cameBefore(flow, page);
   const from: Band[] = [...(outside ? [{ id: "outside", name: "From outside", n: outside }] : []), ...bands(before), ...(unknown ? [{ id: "?", name: "Ours, not known which", n: unknown }] : [])];
   const to = bands(ledTo(flow, page).next);
   return { page, views: sum.views, left: sum.left, again, before: from, after: [...(sum.left ? [{ id: "left", name: "Left Exhbt", n: sum.left, left: true as const }] : []), ...to] };
+}
+
+/** What is in neither side: moves from the page to itself. Every student's page is one page here, and so is every project, so one can lead to another. */
+export function againSaid({ page, again }: Pick<Around, "page" | "again">): string {
+  if (!again) return "";
+  if (page === PERSONS_PAGE || page.includes(":")) return `${many(again, "view", "views")} came from another page like it, or ${again === 1 ? "was" : "were"} the same page loaded again.`;
+  return `${many(again, "view was", "views were")} the same page loaded again.`;
 }
 
 /** The sentence over a page's picture. */

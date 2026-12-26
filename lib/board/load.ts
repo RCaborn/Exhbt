@@ -10,11 +10,11 @@ import { openBuckets, stripeState } from "../health";
 import { countingBegan, type Flow } from "../page-flow";
 import { getStore, LIVE_SUBSCRIPTION_STATUSES } from "../store";
 import { aroundPage, leavingTitle, pageRows, type Around, type PageRow } from "./leaving";
-import { failedCalls, inOrder, LOOK_BACK_DAYS, missing, openBucket, payments, unconfirmed, unconfirmedPeople, unfinished, unfinishedPeople, waiting, waitingPeople, type LookItem } from "./look";
+import { failedCalls, inOrder, lookLine, LOOK_BACK_DAYS, missing, openBucket, payments, unconfirmed, unconfirmedPeople, unfinished, unfinishedPeople, waiting, waitingPeople, type LookItem } from "./look";
 import { londonMidnight, saidAs, sinceOf, daysCovered, dayOfMonth, type BoardRange, type Period } from "./period";
 import { aiLines, cameFrom, makingLines, moneyLines, subsOf, type Line } from "./rest";
 import { starters, startsTitle, weeksOf, type Starter } from "./starts";
-import { afterEmail, arrivals, headline, underHeadline, wayOf, type Way } from "./way";
+import { afterEmail, headline, landed, underHeadline, wayOf, type Way } from "./way";
 import type { Weeks } from "./weeks";
 
 /**
@@ -28,7 +28,7 @@ export type Board = {
   countedSince: string | null;
   way: Part<{ way: Way; title: string; under: string }>;
   leaving: Part<{ title: string; pages: PageRow[]; around: Record<string, Around> }>;
-  look: { items: LookItem[]; unread: string[] };
+  look: { line: string; items: LookItem[]; unread: string[] };
   starts: Part<{ title: string; starters: Starter[]; weeks: Weeks | null }>;
   from: Part<{ sites: Line[]; links: Line[] }>;
   money: Part<Line[]>;
@@ -60,7 +60,7 @@ export type ListName = (typeof LISTS)[number];
 export const isList = (v: unknown): v is ListName => (LISTS as readonly unknown[]).includes(v);
 export const LIST_TITLES: Record<ListName, string> = {
   waiting: "A project drafted over two days ago, and nothing published",
-  unfinished: "Signed up in the last 30 days and made nothing",
+  unfinished: "Signed up in the last 30 days, with no project or roadmap",
   unconfirmed: "Paid, and may not have had the email confirming it",
 };
 const lookBack = (now: number) => new Date(londonMidnight(now, LOOK_BACK_DAYS)).toISOString();
@@ -88,17 +88,22 @@ export async function loadBoard(range: BoardRange, now = Date.now()): Promise<Bo
 
   // Views from before the counting began can't say where people went, so a range that holds some is counted from that day.
   const began = views?.rows.some((v) => v.from === null) ? (countingBegan(views.rows) ?? new Date(now).toISOString()) : null;
-  const period: Period = { range, since, began };
-  const from = began ?? since;
+  // A range too long to read whole is counted from its oldest view that was. Older presses would lead from pages it knows nothing of.
+  const read = views?.truncated ? views.rows.reduce((min, v) => (Date.parse(v.at) < Date.parse(min) ? v.at : min), new Date(now).toISOString()) : null;
+  const from = [began, read].flatMap((x) => x ?? []).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? since;
+  const period: Period = { range, since, began: from === since ? null : from };
   const inIt = (at: string | null) => !from || Boolean(at && Date.parse(at) >= Date.parse(from));
   const inRange = (at: string) => !since || Date.parse(at) >= Date.parse(since);
   const when = saidAs({ range, began: null });
-  const flowOf = (v: Flow["views"], p: Flow["presses"]): Flow => ({ views: v.filter((x) => x.from !== null), presses: p });
+  const flowOf = (v: Flow["views"], p: Flow["presses"]): Flow => ({ views: v.filter((x) => x.from !== null), presses: read ? p.filter((x) => Date.parse(x.at) >= Date.parse(read)) : p });
 
   const money = subs && subsOf(subs.rows, LIVE_SUBSCRIPTION_STATUSES);
-  const way = part([views, presses, events, exhbts, subs], ([v, p, ev, ex]) => {
-    const finished = ev.flatMap((e) => (e.name === "build_done" && e.project && e.userId && inIt(e.at) ? [e.userId] : []));
-    const made = wayOf(flowOf(v, p), afterEmail(finished, money!.paying, new Set(ex.filter((e) => e.publishedAt).map((e) => e.userId))));
+  const way = part([views, presses, events, exhbts, subs, profiles], ([v, p, ev, ex, , pr]) => {
+    // An admin's views aren't counted, so nor is their trying the start.
+    const team = new Set(pr.filter((x) => x.role === "exhbt_admin").map((x) => x.id));
+    const finished = ev.flatMap((e) => (e.name === "build_done" && e.userId && !team.has(e.userId) && inIt(e.at) ? [e.userId] : []));
+    const has = { paying: money!.paying, projects: new Set(ex.map((e) => e.userId)), published: new Set(ex.filter((e) => e.publishedAt).map((e) => e.userId)) };
+    const made = wayOf(flowOf(v, p), afterEmail(finished, has));
     return { way: made, title: headline(made, period), under: underHeadline(made, period) };
   });
   const leaving = part([views, presses], ([v, p]) => {
@@ -109,31 +114,28 @@ export async function loadBoard(range: BoardRange, now = Date.now()): Promise<Bo
   const starts = part([views, presses], ([v, p]) => {
     const flow = flowOf(v, p);
     const of = starters(flow);
-    return { title: startsTitle(of), starters: of, weeks: weeksOf(of, arrivals(flow.views).length, daysCovered(period, countingBegan(flow.views), now)) };
+    return { title: startsTitle(of), starters: of, weeks: weeksOf(landed(flow), daysCovered(period, countingBegan(flow.views), now)) };
   });
 
   const paying = stripe && payments(stripe);
   const unread = [!events && "failed AI calls and confirmations", !exhbts && "who is waiting", (!profiles || !roadmaps) && "who never finished", !views && "pages that aren’t there", !stripe && "Stripe", !open && "whether files are private"].filter((x): x is string => Boolean(x));
-  const look = {
-    unread,
-    items: inOrder({
-      bucket: open && openBucket(open),
-      payments: paying?.bad ? paying : null,
-      "test-mode": paying && !paying.bad ? paying : null,
-      unconfirmed: events && unconfirmed(unconfirmedPeople(events.rows, now)),
-      ai: events && failedCalls(events.rows, FAILURE_ROWS, FAILURE_WORDS, now),
-      missing: views && missing(views.rows, saidAs(period), range),
-      waiting: exhbts && waiting(waitingPeople(exhbts.rows, now)),
-      unfinished: profiles && exhbts && roadmaps && unfinished(unfinishedPeople(profiles.rows, madeSomething(exhbts.rows, roadmaps.rows), now)),
-    }),
-  };
+  const items = inOrder({
+    bucket: open && openBucket(open),
+    payments: paying?.bad ? paying : null,
+    "test-mode": paying && !paying.bad ? paying : null,
+    unconfirmed: events && unconfirmed(unconfirmedPeople(events.rows, now)),
+    ai: events && failedCalls(events.rows, FAILURE_ROWS, FAILURE_WORDS, now),
+    missing: views && missing(views.rows, saidAs(period), range),
+    waiting: exhbts && waiting(waitingPeople(exhbts.rows, now)),
+    unfinished: profiles && exhbts && roadmaps && unfinished(unfinishedPeople(profiles.rows, madeSomething(exhbts.rows, roadmaps.rows), now)),
+  });
 
   return {
     range,
     countedSince: began && dayOfMonth(began),
     way,
     leaving,
-    look,
+    look: { line: lookLine(items), items, unread },
     starts,
     from: part([views], ([v]) => cameFrom(v.filter((x) => x.from !== null))),
     money: part([subs], () => moneyLines(money!, PLAN_NAMES)),

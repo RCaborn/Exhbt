@@ -83,6 +83,8 @@ export async function POST(req: NextRequest) {
     if (from === "/build/account" && emails < people) {
       const id = `dev-${PEOPLE}${++emails}@example.com`;
       const when = began - step * 20_000;
+      // Back by the link in our email, which says it is ours.
+      for (const [path, before] of [["/build", "?"], ["/build/build", "/build"], ["/build/done", "/build/build"]]) m.events.push({ name: "page_view", userId: null, at: at(when - 60_000), props: { path, referrer: "", is_portfolio: false, from: before } });
       m.events.push({ name: "signup_completed", userId: id, at: at(when), props: {} }, { name: "build_done", userId: id, at: at(when - 60_000), props: { project: true } });
       const paid = emails % 9 === 0;
       project(id, when - 60_000, paid && emails % 18 === 0);
