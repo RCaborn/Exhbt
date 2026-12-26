@@ -13,8 +13,8 @@ import { HOME, signUpToEditor } from "./portfolio-editor";
  * playwright.prod.config.ts). Every other spec turns a part on for its own browser.
  */
 
-test("the live site has the start, the themes, the folder, stories, tiles, the new Home and opened job links on, and new graphs, Refresh your page and the planets off", () => {
-  expect(liveParts()).toEqual({ EXHBT_START: "on", EXHBT_THEMES: "on", EXHBT_FOLDER: "on", EXHBT_STORY: "on", EXHBT_TILES: "on", EXHBT_HOME: "on", EXHBT_OPENED: "on" });
+test("the live site has the start, the themes, the folder, stories, tiles, the new Home, opened job links and Refresh your page on, and new graphs and the planets off", () => {
+  expect(liveParts()).toEqual({ EXHBT_START: "on", EXHBT_THEMES: "on", EXHBT_FOLDER: "on", EXHBT_STORY: "on", EXHBT_TILES: "on", EXHBT_HOME: "on", EXHBT_OPENED: "on", EXHBT_REFRESH: "on" });
 });
 
 test.describe("The site as everyone gets it, with nothing of development's", () => {
@@ -33,7 +33,7 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
   };
 
   test("the health page says what is on", async ({ request }) => {
-    for (const [part, says] of Object.entries({ start: "on", themes: "on", folder: "on", story: "on", tiles: "on", home: "on", graphs: "off", refresh: "off", opened: "on", planets: "off", portfolio: "page", editor: "page" })) {
+    for (const [part, says] of Object.entries({ start: "on", themes: "on", folder: "on", story: "on", tiles: "on", home: "on", graphs: "off", refresh: "on", opened: "on", planets: "off", portfolio: "page", editor: "page" })) {
       expect(await (await request.get(`/api/health?only=${part}`)).json(), part).toEqual({ [part]: says });
     }
   });
