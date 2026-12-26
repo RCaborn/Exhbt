@@ -66,9 +66,11 @@ const source = (r: Recipe, cols: string[], data: PlotData): string => `${from(r,
 function from(r: Recipe, cols: string[]): string {
   const { kind, file, part } = r.from, names = [...new Set(cols.map((c) => c.replace(/ \((?:average|median) [^)]*\)$/, "")))].map((c, i) => (i ? low(c) : c));
   if (kind === "typed" || (!file && !part)) return "These numbers are in the write-up";
-  // Sheets with the same columns are read as one table, and the engine names them itself: “Before” and “After”, or “Site A” and 3 more (stacked.ts). One sheet comes bare, whatever it is called.
-  const several = !!part && /^“.*”(?:, | and )/.test(part);
-  const at = [part && kind === "sheet" ? (several ? `the sheets ${part}` : `the sheet “${part}”`) : part, file].filter(Boolean).join(" of ");
+  // Sheets with the same columns are read as one table, and the engine names them itself: “Before” and “After”, or “Site A” and 3 more (stacked.ts).
+  // A graph kept before that holds the bare names, "3H and 3W", and is told apart as it always was.
+  const several = !!part && /^“.*”(?:, | and )/.test(part), bare = several ? [] : (part?.split(/ and |, /) ?? []);
+  const sheets = several ? `the sheets ${part}` : `the ${bare.length > 1 ? "sheets" : "sheet"} ${bare.map((b) => `“${b}”`).join(" and ")}`;
+  const at = [part && kind === "sheet" ? sheets : part, file].filter(Boolean).join(" of ");
   // A count of the rows themselves has no measured column to name.
   if (!names.length) return `${cap(r.names.rows ?? "These numbers")} come from ${at}`;
   return `${cap(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!)} ${names.length > 1 ? "come" : "comes"} from ${at}`;
