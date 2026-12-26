@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { pageEdge } from "@/components/ui/page-frame";
 import { requireAdmin } from "@/lib/admin";
+import { affiliatesHere } from "@/lib/pages-here-server";
 
 // Out of search results and out of the page's own listing: the panel is for the team only.
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
@@ -14,7 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <div className={pageEdge}>
         <nav aria-label="Admin" className="max-w-[64rem] flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.95rem] font-semibold">
           <span className="text-graphite">Admin</span>
-          <AdminNav />
+          <AdminNav affiliates={await affiliatesHere()} />
         </nav>
       </div>
       {children}

@@ -126,9 +126,10 @@ export function toolHostEnabled(): boolean {
  * Paths that belong on the app host: sign-in, roadmaps, exhbts, the portfolio, job links, team invites and the account.
  * /auth is included too: the sign-in cookie is host-only, so a confirm link opened on www
  * would set it there and the next page would open on app without a session.
- * /start stays on www: it is an ad landing page, not the tool.
+ * /start stays on www: it is an ad landing page, not the tool. So does /affiliates itself, which is for a stranger to read
+ * (decision 0062); joining and the dashboard under it need a session.
  */
-const TOOL_PATHS = ["/login", "/roadmap", "/auth", "/account", "/exhbts", "/portfolio", "/job-links", "/team"];
+const TOOL_PATHS = ["/login", "/roadmap", "/auth", "/account", "/exhbts", "/portfolio", "/job-links", "/team", "/affiliates/join", "/affiliates/dashboard"];
 
 /** The start's page, a tool path only while its switch isn't off (lib/start-switch.ts): off, www answers 404 for it as it always has. */
 const START_PATHS = ["/build"];

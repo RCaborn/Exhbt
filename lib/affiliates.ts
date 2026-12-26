@@ -23,6 +23,7 @@ import type { Affiliate, Referral } from "./store";
  * (lib/pages-here-server.ts), and wraps what it reads in ifReady, for a database that hasn't had the change yet.
  *   recordSender    sign-in's three roads: saves who sent a new account, and gives back where to go next
  *   remember        keeps the sender in a cookie, after a clear Yes, and forgetSender takes it out (app/api/with)
+ *   sentBy          the line on the page they land on: "Maya sent you"
  *   linkOpened      somebody opened /with/<name>; startOpened, the start from one
  *   senderOf        Billing: who sent this person, and whether it can still change
  *   saySender       Billing: they typed a name, or took it out
@@ -34,9 +35,6 @@ import type { Affiliate, Referral } from "./store";
  *   shownToPay      what the Paid button carries: exactly the rows on the page
  *   markPaid        the Paid button
  */
-
-/** The version of the terms somebody agrees to as they join. */
-export const AFFILIATE_TERMS = "2026-12-26";
 
 const DAY = 86_400_000;
 /** A student pays within this of making their account. */

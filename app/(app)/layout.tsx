@@ -5,6 +5,7 @@ import { SiteTopNav } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { ForgetStart } from "@/components/start/ForgetStart";
 import { getCurrentUser } from "@/lib/auth";
+import { affiliatesHere } from "@/lib/pages-here-server";
 import { portfolioServed } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { startOpen } from "@/lib/start-switch-server";
@@ -37,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <PaymentsOpen open={open}>{children}</PaymentsOpen>
         </div>
       </AppShell>
-      <SiteFooter />
+      <SiteFooter affiliates={await affiliatesHere()} />
       <LastSaves />
       {(await startOpen()) && <ForgetStart />}
     </>

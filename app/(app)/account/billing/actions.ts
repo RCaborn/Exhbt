@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
+import { saySender } from "@/lib/affiliates-server";
 import { priceEach, type Plan } from "@/lib/entitlements";
 import { getCurrentUser, siteOrigin } from "@/lib/auth";
 import { LEGAL_UPDATED } from "@/lib/legal";
+import { affiliatesHere } from "@/lib/pages-here-server";
 import { checkoutPriceProblem, publicStripeReason } from "@/lib/payments";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES, setPlanForDevelopment } from "@/lib/store";
@@ -27,6 +29,16 @@ async function signedIn() {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${PAGE}`);
   return user;
+}
+
+/** "Did somebody send you?" (decision 0062). What was wrong with the name comes back to the field. Nothing typed takes the sender out. */
+export async function saySenderAction(_: string | null, form: FormData): Promise<string | null> {
+  const user = await signedIn();
+  if (!(await affiliatesHere())) return null;
+  const said = await saySender(user.id, form.get("sender"));
+  if (!said.ok) return said.error;
+  revalidatePath(PAGE);
+  return null;
 }
 
 /**

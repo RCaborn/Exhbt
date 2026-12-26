@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Card } from "@astryxdesign/core/Card";
+import { Sender } from "@/components/affiliates/Sender";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/Field";
@@ -10,10 +11,12 @@ import { PortfolioPreview } from "@/components/billing/PortfolioPreview";
 import { Page, PageSection } from "@/components/ui/Page";
 import { portfolioHost } from "@/lib/hosts";
 import { isAdmin } from "@/lib/admin";
+import { ifReady, NOT_READY, senderOf } from "@/lib/affiliates-server";
 import { getCurrentUser } from "@/lib/auth";
 import { PLAN_NAMES, PRICES, billingPeriod, planFeatures, priceEach, type Plan } from "@/lib/entitlements";
 import { CONTACT_EMAIL } from "@/lib/business";
 import { CHANGE_OF_MIND_DAYS, START_NOW_NEEDED, START_NOW_REQUEST } from "@/lib/legal";
+import { affiliatesHere } from "@/lib/pages-here-server";
 import { openedSwitch } from "@/lib/pages-switch-server";
 import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN, publicStripeReason } from "@/lib/payments";
 import { getPlan } from "@/lib/plan";
@@ -73,6 +76,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const newThemes = (await themesHere()).on;
   const reserves = await startOpen();
   const opened = await openedSwitch();
+  // Who sent them, asked while they can still buy a first plan (decision 0062). Null while affiliates aren't here.
+  const sender = plan === "free" && open && (await affiliatesHere()) ? ((await ifReady(senderOf(user.id))) ?? "not ready") : null;
   const paidNow = status === "success" && (plan === "premium" || plan === "max");
   // An address reserved on Free (decision 0045) is theirs already, so nobody is asked to choose one twice.
   const named = profile?.username ?? (paidNow ? (await store.getPortfolioProfile(user.id)).username : null);
@@ -162,6 +167,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             // the terms come once, directly above the plan buttons (reg 14(2) and reg 36(1) of the Consumer Contracts
             // Regulations 2013). Each button posts the form to Checkout for its own plan. noValidate: the action checks
             // the tick and Billing says why it refused, as the page's other refusals do.
+            <>
+            {sender === "not ready" ? <p className="hint mb-4">{NOT_READY}</p> : sender && <Sender key={sender.is.name} name={sender.is.name} canChange={sender.is.canChange} />}
             <form noValidate>
               <ul className="grid gap-4 sm:grid-cols-2">
                 {/* Each plan is an Astryx Card at its resting elevation, so the theme's satin finish reaches it (decision 0034). */}
@@ -209,6 +216,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                 </div>
               </div>
             </form>
+            </>
           )}
           <p className="mt-6 text-sm text-graphite">
             If you move to a smaller plan, nothing is deleted. Your exhbt shows as many published projects as that plan

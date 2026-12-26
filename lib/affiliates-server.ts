@@ -1,15 +1,16 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { affiliatesSwitch } from "./affiliates-switch-server";
-import { AFFILIATE_TERMS, DAYS_HELD, DAYS_TO_PAY, joinProblem, nameFrom, nameProblem, nextPayday, notASale, paymentsIn, standing, stateOf, TAKEN, voidReason, type Charge } from "./affiliates";
+import { DAYS_HELD, DAYS_TO_PAY, joinProblem, nameFrom, nameProblem, nextPayday, notASale, paymentsIn, standing, stateOf, TAKEN, voidReason, type Charge } from "./affiliates";
 import { runInBackground } from "./background";
 import { AFFILIATE_PENCE } from "./entitlements";
 import { APEX } from "./hosts";
+import { AFFILIATE_TERMS } from "./legal";
 import { allowView, asksNotToBeCounted, isVisit } from "./page-views";
 import { sign, verify } from "./signed";
 import { getStore, isSupabaseConfigured, type Affiliate, type AffiliatePerson, type EventName, type PaidRow, type Referral, type Sale } from "./store";
 import { stripe } from "./stripe";
-import { dropSender, senderIn } from "./with";
+import { asSender, dropSender, senderIn } from "./with";
 
 /**
  * Affiliates: everything that asks the database, Stripe or the request. The rules, and a line on each of these, are in
@@ -61,6 +62,18 @@ export async function remember(name: string): Promise<void> {
 async function remembered(): Promise<string | null> {
   const [word, name, at] = ((await verify((await cookies()).get(COOKIE)?.value)) ?? "").split("|");
   return word === "with" && Date.now() - Number(at) < REMEMBERED_S * 1000 ? name! : null;
+}
+
+/** The student's side of a page they came to by a link: who sent them, and whether they said to remember it. Null for a name nobody has. */
+export async function sentBy(said: unknown): Promise<{ name: string; kept: boolean } | null> {
+  const name = asSender(said);
+  try {
+    const a = name && (await affiliatesSwitch()) ? await findOpen(name) : null;
+    return a && { name: a.name, kept: (await remembered()) === a.name };
+  } catch (e) {
+    console.error(`[affiliates] sender not read: ${(e as Error).message}`);
+    return null;
+  }
 }
 
 async function findOpen(name: string): Promise<Affiliate | null> {
@@ -294,7 +307,9 @@ export async function foundersList(by: string, now = new Date(), ask = firstChar
       const { ready, off, pence, manyInAMonth } = standing(theirs, stateOf(p), now);
       const used = theirs.map((r) => cards.get(r.id)).filter((c) => c !== undefined);
       const sameCard = used.filter((c) => used.indexOf(c) !== used.lastIndexOf(c)).length;
-      return { ...p, state: stateOf(p), ready, off, waitingPence: pence.waiting, paidPence: pence.paid, pence: pence.due, reference: await referenceFor(ready), look: { sameCard, inAMonth: manyInAMonth } };
+      /** How many of their students paid, and still count. */
+      const students = theirs.filter((r) => r.earnedAt && !r.voidedAt).length;
+      return { ...p, state: stateOf(p), students, ready, off, waitingPence: pence.waiting, paidPence: pence.paid, pence: pence.due, reference: await referenceFor(ready), look: { sameCard, inAMonth: manyInAMonth } };
     }),
   );
   return { payday: nextPayday(now), toPay: list.filter((p) => p.pence > 0).sort((a, b) => b.pence - a.pence), everyone: list, unchecked: unchecked.size };

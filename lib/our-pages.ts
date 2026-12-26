@@ -11,6 +11,7 @@ export const OUR_PAGES: readonly string[] = [
   "/", "/what-is-an-exhbt", "/how-to-read-an-exhbt", "/pricing", "/universities", "/unsubscribed", "/start",
   "/demo", "/demo/small-planets", "/demo/power-demand", "/demo/galaxy-distances", "/demo/volunteer-rota",
   "/legal/privacy", "/legal/terms", "/legal/cookies",
+  "/affiliates", "/affiliates/terms", "/affiliates/join", "/affiliates/dashboard",
   "/build", ...STEPS.map((step) => `/build/${step}`),
   "/login", "/login/new", "/login/link", "/login/password", "/login/reset", "/check-email",
   "/roadmap", "/roadmap/new", "/roadmap/saved", "/roadmap/*",
