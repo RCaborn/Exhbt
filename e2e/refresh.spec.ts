@@ -1166,6 +1166,45 @@ test.describe("The Look menu's lines", () => {
     await expect(menu.locator("[data-theme-chosen]"), "it opens on the look they have").toBeFocused();
   });
 
+  test("on Free, in the one look their plan has, the menu lists all eight with theirs ticked", async ({ page }) => {
+    const menu = page.locator("[data-themes-menu]");
+    const themes = menu.getByRole("group", { name: "Themes" });
+    const eight = ["Exhbt", "Plate", "Field", "Drawing", "Night", "Ledger", "Logbook", "Gallery"];
+    const listed = () => themes.locator(".pe-theme-name").allTextContents();
+    const ticked = () => themes.getByRole("radio", { checked: true }).evaluateAll((all) => all.map((e) => e.closest("label")!.querySelector(".pe-theme-name")!.textContent));
+    const look = () => bar(page).getByRole("button", { name: "Look", exact: true }).click();
+
+    // A page that started on it, as every new account's does: there is no other look to show them, so no line.
+    await openRefresh(page, await earlierPage("freshfree", "exhbt2", { plan: "free" }));
+    await look();
+    await expect(themes).toBeVisible();
+    await expect(lines(page)).toHaveCount(0);
+    expect(await listed()).toEqual(eight);
+    expect(await ticked()).toEqual(["Exhbt"]);
+    // They try one that comes with another plan, and their own is there to go back to.
+    await menu.locator('.pe-theme[data-look-option="plate"]').click();
+    expect(await ticked()).toEqual(["Plate"]);
+    await menu.locator('.pe-theme[data-look-option="exhbt2"]').click();
+    expect(await ticked()).toEqual(["Exhbt"]);
+    await expect(menu.locator("[data-theme-chosen]")).toContainText("On your page");
+
+    // A page from before that has taken it: the way back is over the same list.
+    await openRefresh(page, await earlierPage("usedfree", "studio", { plan: "free" }));
+    await look();
+    await expect(themes).toBeVisible();
+    expect(await listed(), "while the line shows it, it isn't in the list too").toEqual(eight.slice(1));
+    await page.keyboard.press("Escape");
+    await press(offer(page), "Show me");
+    await bothDrawn(page, "exhbt2");
+    await use(page, "Exhbt");
+    await expect(said(page, "Your page has its new look.")).toBeVisible();
+    await look();
+    await expect(lines(page).getByRole("listitem")).toHaveCount(1);
+    await expect(lines(page)).toContainText("Go back to it");
+    expect(await listed()).toEqual(eight);
+    expect(await ticked()).toEqual(["Exhbt"]);
+  });
+
   test("a new look is in the menu once: with every one of them theirs, the line has them and there is no list", async ({ page }) => {
     await openRefresh(page, await earlierPage("menuonce", "bloom"));
     await bar(page).getByRole("button", { name: "Look", exact: true }).click();

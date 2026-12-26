@@ -5,7 +5,7 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { ThemeSwatch } from "@/components/portfolio/ThemeSwatch";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
-import { dayBefore, frontFirst, looksFor } from "@/lib/updates";
+import { dayBefore, frontFirst, looksBeside } from "@/lib/updates";
 import { lookOf } from "../home-props";
 import { usePortfolioApi, usePortfolioData, usePortfolioState } from "../runtime";
 import { useAnswers } from "./answers";
@@ -20,7 +20,7 @@ export function RefreshLines(): ReactNode {
   const answers = useAnswers();
   const { show, opening } = useShowLooks();
   const { newThemes, locks } = data.builder;
-  const looks = looksFor(newThemes, locks).filter((t) => t.id !== page.themeId);
+  const looks = looksBeside(newThemes, locks, page.themeId);
   const before = dayBefore(page);
   if (!before && looks.length === 0) return null;
   return (

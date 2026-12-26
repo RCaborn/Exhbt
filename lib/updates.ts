@@ -76,6 +76,8 @@ export function offerNow(offer: Update | null | undefined, page: CustomiseState,
 
 /** The new looks they can put on: of the ones this page was sent, those their plan has. */
 export const looksFor = (given: readonly PortfolioTheme[], locks: Readonly<Record<string, unknown>>): PortfolioTheme[] => given.filter((t) => t.set === "new" && !locks[t.look]);
+/** Those they can change to: every one but the look they are in. On Free there is often none, and then nothing says there is. */
+export const looksBeside = (given: readonly PortfolioTheme[], locks: Readonly<Record<string, unknown>>, worn: string): PortfolioTheme[] => looksFor(given, locks).filter((t) => t.id !== worn);
 
 /** The order a refresh shows them in: the first three are nothing like each other. */
 const FRONT = ["plate", "night2", "gallery", "field", "drawing", "exhbt2", "ledger2", "logbook"];

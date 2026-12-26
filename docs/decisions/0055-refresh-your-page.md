@@ -50,7 +50,7 @@ The offer waits while the first steps, the note about the new names (0044) or "Y
 - "Your page hasn't changed." is said only when the server has answered and hasn't taken it. The message doesn't say the page is as it was, because words typed since stay.
 - When a save's answer never comes, the page may have changed or not. All three then say "We couldn't check that your page was saved. Press Retry." If the site was updated while the editor was open, the bar has Reload and no Retry, and the message says "Press Reload."
 
-**The Look menu has two lines.** "New looks" opens the same two copies. "Your page before 24 December" is there once a page has been refreshed, with "Go back to it". On a phone they are in the Look sheet, behind the three dots. A new look is in the menu once: with the lines there, the list under them has only the looks that come with another plan.
+**The Look menu has two lines.** "New looks" opens the same two copies. "Your page before 24 December" is there once a page has been refreshed, with "Go back to it". On a phone they are in the Look sheet, behind the three dots. A new look is in the menu once: with "New looks" there, the list under it has only the looks that come with another plan. Somebody whose plan has no look but the one they are in, as on Free, has no such line. Their list has all eight, with theirs ticked.
 
 All of it is in `components/portfolio-editor/refresh/`. Every editor fetches the small part that asks whether the switch is on and draws the offer's place, about 3 KB zipped with the loading view's. The rest is fetched only for someone who has it on, and the two copies only when they are opened. If the rest can't be fetched, the editor is as it is with the switch off.
 
