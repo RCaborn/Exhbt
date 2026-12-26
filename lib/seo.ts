@@ -44,6 +44,8 @@ type MarketingPage = {
 };
 
 export const HOME_TITLE = "Exhbt: your own website, built from your projects";
+/** Home's title as it is now; `HOME_TITLE` is Home as it was before 24 December 2026. */
+export const HOME_TITLE_NOW = `Your personal website · ${SITE_NAME}`;
 
 export const MARKETING_PAGES: Record<MarketingKey, MarketingPage> = {
   home: {

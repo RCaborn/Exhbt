@@ -3,7 +3,7 @@ import { demoExhbts } from "../lib/exhbt";
 import { MARKETING_HOST, portfolioHost } from "../lib/hosts";
 import { AS_IT_WAS, asItWas } from "./as-it-was";
 import { buildAhead, NO_ONES_ID } from "./helpers";
-import { MARKETING_PAGES, jobTitleFrom, marketingMetadata, marketingSitemapPages, serialiseJsonLd, sitemapXml, type MarketingKey } from "../lib/seo";
+import { HOME_TITLE_NOW, MARKETING_PAGES, jobTitleFrom, marketingMetadata, marketingSitemapPages, serialiseJsonLd, sitemapXml, type MarketingKey } from "../lib/seo";
 
 /**
  * Search and link previews: canonical, Open Graph, Twitter and JSON-LD on the home page, a portfolio
@@ -68,7 +68,7 @@ async function seed(request: APIRequestContext, username: string, extra = "") {
 
 test.describe("marketing pages", () => {
   // `as`: Home as it is, and as it was before 24 December 2026 (decision 0051).
-  for (const [as, title] of [["it is", "Turn coursework into a page for employers · Exhbt"], ["it was", "Exhbt: your own website, built from your projects"]] as const)
+  for (const [as, title] of [["it is", HOME_TITLE_NOW], ["it was", "Exhbt: your own website, built from your projects"]] as const)
     test.describe(`as ${as}`, () => {
       if (as === "it was") test.use({ storageState: AS_IT_WAS });
       test("the home page has a title that says what it is, a canonical, a card and JSON-LD", async ({ request }) => {
