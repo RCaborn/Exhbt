@@ -23,6 +23,9 @@ import { getStore, isGraphRowsFile, isSupabaseConfigured, supabaseAdmin, type St
 
 const SOURCE_NAME = "draft-source.txt";
 const AI_NAME = "ai-version.json";
+/** What the AI has answered about a graph whose page may have been left (holdAnswer, lib/graph-planning.ts). */
+const GRAPH_NAME = "graph-answers.json";
+const OURS: readonly (string | undefined)[] = [SOURCE_NAME, AI_NAME, GRAPH_NAME];
 const bytesOf = (s: string) => new TextEncoder().encode(s);
 const nameOf = (f: StoredFile) => f.path.split("/").pop();
 
@@ -51,7 +54,7 @@ async function getObject(file: StoredFile): Promise<string | null> {
  * Teammates are never given these (lib/team.ts): the source text includes the owner's own notes, and a teammate's
  * own project starts with no graph to draw the rows on.
  */
-export const isDraftHelperFile = (f: StoredFile) => isGraphRowsFile(f) || (f.kind === "source" && (nameOf(f) === SOURCE_NAME || nameOf(f) === AI_NAME));
+export const isDraftHelperFile = (f: StoredFile) => isGraphRowsFile(f) || (f.kind === "source" && OURS.includes(nameOf(f)));
 
 const every = async (userId: string, exhbtId: string, name: string): Promise<StoredFile[]> =>
   (await getStore().listFiles(userId, exhbtId)).filter((f) => f.kind === "source" && nameOf(f) === name);
@@ -104,6 +107,34 @@ export async function loadAiVersion(userId: string, exhbtId: string): Promise<Ai
   const f = await find(userId, exhbtId, AI_NAME);
   const raw = f ? await getObject(f) : null;
   return { ...readAiVersion(raw), ...(f && (raw === null || !isJsonObject(raw)) ? { unread: true as const } : {}) };
+}
+
+/** The AI's answers about one draft's graph, by step, and when the first of them came. */
+export type GraphAnswers = { draft: string; at: number; answers: Record<string, unknown> };
+/** As long as the browser keeps its half (lib/graph-waiting.ts). Nothing runs by the clock here, so an old one goes when it is next looked for, or when the person makes another graph (dropOldGraphAnswers). */
+const ANSWERS_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
+export const saveGraphAnswers = (userId: string, exhbtId: string, kept: GraphAnswers): Promise<void> => write(userId, exhbtId, GRAPH_NAME, "application/json", JSON.stringify(kept));
+const answersOf = async (userId: string, exhbtId?: string) => (await getStore().listFiles(userId, exhbtId)).filter((f) => f.kind === "source" && nameOf(f) === GRAPH_NAME);
+export async function loadGraphAnswers(userId: string, exhbtId: string): Promise<GraphAnswers | null> {
+  const [f] = await answersOf(userId, exhbtId);
+  return f ? unlessOld(userId, f) : null;
+}
+async function unlessOld(userId: string, f: StoredFile): Promise<GraphAnswers | null> {
+  const raw = await getObject(f);
+  if (!raw || !isJsonObject(raw)) return null;
+  const { draft, at, answers } = JSON.parse(raw) as Partial<GraphAnswers>;
+  if (typeof draft !== "string" || typeof at !== "number" || !answers || typeof answers !== "object") return null;
+  if (Math.abs(Date.now() - at) < ANSWERS_KEPT_MS) return { draft, at, answers };
+  await deleteFile(userId, f.id);
+  return null;
+}
+/** The graph is made, or there is none: its answers go. With no project named, those of every project of theirs go, as they log out. */
+export async function dropGraphAnswers(userId: string, exhbtId?: string): Promise<void> {
+  for (const f of await answersOf(userId, exhbtId)) await deleteFile(userId, f.id);
+}
+/** Those of any project of theirs that are past their seven days. */
+export async function dropOldGraphAnswers(userId: string): Promise<void> {
+  for (const f of await answersOf(userId)) await unlessOld(userId, f);
 }
 
 /** Keeps what to ask the person when no graph could be drawn (decision 0046). False when there is no AI version to keep it with, or it can't be read just now. */

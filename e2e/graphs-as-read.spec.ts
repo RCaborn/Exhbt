@@ -12,6 +12,7 @@ import { checkGraph, checkGraphs, newGraphSection, RECIPE_LIMITS } from "../lib/
 import { graphSteps } from "../lib/graph-maker/steps";
 import { isSaid, readRecipe, sayRight } from "../lib/graph-recipe";
 import type { PlotData, Recipe } from "../lib/graphs/recipe";
+import { eyeFor, ROAD_PLANS } from "./graph-roads";
 import { FIXTURES, is } from "./graphs";
 
 // "Time for 10 swings comes from pendulum_runs.csv" is read by anyone who presses "See the numbers", and by a screen reader. It has to stop
@@ -99,14 +100,16 @@ test("every road into the editor marks its rows: a new graph, one from another f
     is(`${id} as ${o.name}: untouched rows stay so`, !byHand(m.section.recipe!, rowsOf(m.section.recipe)!));
   }
   for (const o of otherGraphs(typed)) expect(line(put(remade(typed, o.recipe)).section), o.name).toContain("by hand");
-  // The road a draft takes, with the answer Claude Haiku gave to this project.
-  const dir = join(FIXTURES, "roads", "falls-screening"), steps = graphSteps(), answers = JSON.parse(readFileSync(join(FIXTURES, "roads", "answers.json"), "utf8")) as Record<string, unknown>;
+  // The road a draft takes, with a plan for this project and an eye that takes the special picture of it.
+  const dir = join(FIXTURES, "roads", "falls-screening"), steps = graphSteps();
   await steps.paper(readdirSync(dir).map((name) => ({ name, bytes: new Uint8Array(readFileSync(join(dir, name))) })));
-  const made = steps.draw(answers["falls-screening"]);
-  if (!made.graph) throw new Error("no graph");
+  const seen = await steps.pictures(ROAD_PLANS["falls-screening"]);
+  if (!("shown" in seen)) throw new Error("nothing was drawn");
+  const made = steps.choose(eyeFor("B", seen.shown.length));
+  if (!("graph" in made)) throw new Error("no graph");
   const g = made.graph as unknown as { recipe: Recipe; rows: PlotData; other?: Recipe; otherRows?: PlotData };
   expect(g.recipe.asRead).toBe(markOfRows(g.rows));
-  if (g.other && g.otherRows) expect(g.other.asRead).toBe(markOfRows(g.otherRows));
+  expect(g.other!.asRead).toBe(markOfRows(g.otherRows!));
 });
 
 test("the last figure of a long number is part of its mark, and so is the row an empty cell is in", () => {

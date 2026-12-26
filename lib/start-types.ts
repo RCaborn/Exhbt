@@ -109,4 +109,6 @@ export type StartDraft = {
    * many wait for the person to check (thingsLeft, lib/exhbt/numbers.ts), which the last screen has to say.
    */
   numbers: { found: number; flagged: number; toCheck: number };
+  /** Whether this person gets the new graphs, so one is made from their files (decision 0046). Left out when they don't. */
+  graphs?: true;
 };
