@@ -1,4 +1,5 @@
 import { Graph, LineGraph } from "@/components/graphs/Graph";
+import { depthsOf } from "@/components/graphs/depths";
 import { drawLine } from "@/components/graphs/drawn";
 import type { ProjectDress } from "@/components/portfolio/page-ctx";
 import type { SectionOf } from "@/lib/exhbt/blocks";
@@ -19,6 +20,8 @@ export type GraphFiles = ReadonlyMap<string, { rows: PlotData; url: string | nul
  *
  * `files` are the graphs with too many rows to keep inside the project. Without its rows such a graph is drawn as its plain
  * chart, as is any whose numbers are protected.
+ *
+ * Under it stand "How it was done" and "Could it be luck?", where it has something true to say for them (decision 0057).
  */
 export function projectDress(theme: PortfolioTheme, files?: GraphFiles): ProjectDress {
   const today = plainDress(theme);
@@ -31,11 +34,11 @@ export function projectDress(theme: PortfolioTheme, files?: GraphFiles): Project
     ...today,
     chart: (data, s) => {
       const plain = today.chart(data), of = s && source(s);
-      return of ? <Graph {...of} fallback={plain} /> : plain;
+      return of ? <Graph {...of} depths={depthsOf(of.recipe, of.rows, theme, of)} fallback={plain} /> : plain;
     },
     line: (s, { after }) => {
       const of = source(s), drawn = of && drawLine(of.recipe, of.rows, theme);
-      return drawn && { node: <LineGraph {...of} after={after} />, edges: drawn.meets ? drawn.edges : [] };
+      return drawn && { node: <LineGraph {...of} depths={depthsOf(of.recipe, of.rows, theme, { line: true, rowsUrl: of.rowsUrl })} after={after} />, edges: drawn.meets ? drawn.edges : [] };
     },
   };
 }

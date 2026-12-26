@@ -43,7 +43,10 @@ const without = <T extends object>(section: T, keys: readonly string[]): T => (k
 /** A graph section as it was before recipes: its plain chart alone. The other graph, the yes, the questions and the marked words go too. */
 export const withoutRecipe = <T extends GraphExtras>(section: T): T => without(section, EXTRAS);
 /** A graph section without what is the owner's alone. The same object comes back when there is none of it. */
-export const withoutOwn = <T extends GraphExtras>(section: T): T => without(section, OWN);
+export function withoutOwn<T extends GraphExtras>(section: T): T {
+  const s = without(section, OWN), recipe = s.recipe && luckForReaders(s.recipe);
+  return recipe === s.recipe ? s : { ...s, recipe };
+}
 
 /** A graph section without the other graph of its pair. */
 export const withoutOther = <T extends GraphExtras>(section: T): T => without(section, ["other"]);
@@ -59,8 +62,8 @@ export function hashOf(v: unknown): string {
   return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
 }
 
-/** Looks and housekeeping: a change to one of these alone doesn't change what the graph says. */
-const LOOKS = { sketch: undefined, origin: undefined, misses: undefined, strong: undefined, strongs: undefined, flip: undefined, log: undefined, window: undefined };
+/** Looks and housekeeping: a change to one of these alone doesn't change what the graph says. Whether readers may ask "Could it be luck?" is a yes of its own (decision 0057). */
+const LOOKS = { luck: undefined, sketch: undefined, origin: undefined, misses: undefined, strong: undefined, strongs: undefined, flip: undefined, log: undefined, window: undefined };
 /** The mark of what a graph says: its numbers, its rows and its words. */
 export const rightMark = (recipe: Recipe): string => hashOf({ ...recipe, ...LOOKS });
 
@@ -100,11 +103,26 @@ export function rowsFileOf(recipe: unknown): string | null {
 }
 
 /**
+ * Whether readers may ask "Could it be luck?" under this graph: the deals allow it and the person has said that every row
+ * stands by itself (decision 0057). The engine's own word for it is `forReaders` in lib/graphs/luck.ts, whose sums a page
+ * loads only on a press, so it isn't called from here, where every page would carry them. A test holds the two together.
+ */
+export const luckOffered = (recipe?: Pick<Recipe, "luck">): boolean => recipe?.luck?.shown === true && recipe.luck.apart === true;
+/** The recipe as anyone but its owner may have it: with no trace of the question where readers can't ask it. The same object comes back when there is nothing to leave out. */
+export function luckForReaders<R extends Pick<Recipe, "luck">>(recipe: R): R {
+  if (!("luck" in recipe) || luckOffered(recipe)) return recipe;
+  const { luck: _own, ...rest } = recipe;
+  void _own;
+  return rest as R;
+}
+
+/**
  * The recipe as the live page keeps it. The checks it failed on the way and the sentences it was read against
- * are the person's own business: nothing draws them, so nobody else is sent them.
+ * are the person's own business: nothing draws them, so nobody else is sent them. Nor is "Could it be luck?" until they
+ * have let readers ask it.
  */
 export function publicRecipe(recipe: Recipe): Recipe {
-  return { ...recipe, misses: [], stated: recipe.stated.map((s) => ({ ...s, quote: "" })) };
+  return { ...luckForReaders(recipe), misses: [], stated: recipe.stated.map((s) => ({ ...s, quote: "" })) };
 }
 
 /** The tile's small drawing, as the server stored it (lib/graph-check.ts works it out when a project is saved). Null when there isn't one. */

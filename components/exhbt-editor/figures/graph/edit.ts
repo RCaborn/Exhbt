@@ -15,6 +15,9 @@ import { formOf, read } from "@/lib/graphs/forms";
 import { columnName, namedFacts } from "@/lib/graphs/forms/names";
 import type { MoreForm } from "@/lib/graphs/limits";
 import { saidCant } from "@/lib/graphs/cant";
+import { luckAgain } from "@/lib/graphs/luck-again";
+import { dealt, handOf, rare } from "@/lib/graphs/luck";
+import { askAgain } from "@/lib/graphs/luck-told";
 import { editedAgain, recounted } from "@/lib/graphs/recount";
 import { asWritten } from "@/lib/graphs/retell";
 import { stillChance } from "@/lib/graphs/still-chance";
@@ -679,8 +682,81 @@ const remember = (r: Recipe, b: Before | null) => {
   if (BEFORE.size > HELD) BEFORE.delete(BEFORE.keys().next().value!);
 };
 
-/** The section with its rows changed: every number that depends on them is worked out again. `moved` says where a row went when some were taken out, or -1. */
+/* ---------------- Could it be luck? (decision 0057) ---------------- */
+
+const NOT_ASKED = "Readers can't be offered that question for this graph.";
+/**
+ * The question as readers may be asked it, or undefined where they may not. A title that stopped claiming the gap switches it off, and the project can be saved and
+ * opened again before the title claims it once more. So where it is off, the title and the tries are looked at as they stand, and it comes back only by the
+ * student's own hand (`letAsk`). A gap that an edit has turned round stays off.
+ */
+export function mayAsk(recipe: Recipe, rows: PlotData | undefined): NonNullable<Recipe["luck"]> | undefined {
+  const { luck } = recipe;
+  if (!luck || luck.shown || !rows) return luck?.shown ? luck : undefined;
+  const now = asStands(recipe, rows).g.recipe.luck;
+  return now?.shown ? now : undefined;
+}
+const asStands = (recipe: Recipe, rows: PlotData) =>
+  luckAgain({ recipe: { ...recipe, title: "" }, data: BEFORE.get(wordsKey(recipe))?.rows ?? rows }, { recipe: unsaid({ ...recipe, luck: { ...recipe.luck!, shown: true } }), data: rows });
+/** Why readers may not be asked it, for the student. */
+export function whyNotAsk(recipe: Recipe, rows: PlotData): string {
+  const hand = handOf(recipe.luck!, rows), { told = "" } = asStands(recipe, rows);
+  if (hand && !rare(dealt(hand))) return "Luck alone could do this, so readers aren\u2019t offered the question.";
+  return hand && told.startsWith("The graph no longer claims") ? "Readers aren\u2019t offered the question, because the title doesn\u2019t say which of the two is more or less. When it does, you can offer it here." : told;
+}
+/** The student's yes, that every row stands by itself, or their taking it back. Nothing else ever says it for them. */
+export function letAsk(s: GraphSection, yes: boolean, rows: PlotData | undefined = rowsOf(s.recipe)): Made {
+  // Only the student's own press comes here with a yes.
+  const luck = yes ? s.recipe && mayAsk(s.recipe, rows) : s.recipe?.luck;
+  return luck ? { ok: true, section: { ...s, recipe: { ...s.recipe!, luck: saidOf(luck, yes) } } } : { ok: false, why: NOT_ASKED };
+}
+const saidOf = (luck: NonNullable<Recipe["luck"]>, yes?: boolean): NonNullable<Recipe["luck"]> => {
+  const { apart: _was, ...rest } = luck;
+  void _was;
+  return yes ? { ...rest, apart: true } : rest;
+};
+/**
+ * The recipe without the yes. An edit is worked out from the graph as it was before the edits it is in the middle of, whose rows aren't the ones the yes was given for,
+ * so the engine is never shown the yes: `retitled` and `withRows` say what becomes of it.
+ */
+const unsaid = (r: Recipe): Recipe => (r.luck?.apart === undefined ? r : { ...r, luck: saidOf(r.luck) });
+/** The yes put back on what came of an edit that left it standing. */
+const stillSaid = (m: Made, yes?: boolean): Made => (yes && m.ok && m.section.recipe?.luck ? { ...m, section: { ...m.section, recipe: { ...m.section.recipe, luck: saidOf(m.section.recipe.luck, true) } } } : m);
+/**
+ * What the question was about before a title was typed, by the rows it is asked of. A title is typed a word at a time, and halfway it claims nothing, so readers
+ * wouldn't be offered the question any more, for good. Whenever the title says again which side is more or less, they are. The same where an edit of the rows
+ * left the title untrue and the person puts it right. A title changes no row, so a yes goes on standing.
+ */
+const ASKED = new Map<string, Checked>();
+export function retitled(s: GraphSection, recipe: Recipe, rows: PlotData | undefined = rowsOf(recipe)): Made {
+  const here = s.recipe!, yes = here.luck?.apart;
+  if (!here.luck || !rows) return remade(s, recipe, rows);
+  const key = JSON.stringify([here.from, here.luck.a, here.luck.b, rows.cols]), first = ASKED.get(key) ?? BEFORE.get(wordsKey(here)), was: Checked = first?.recipe.luck ? { recipe: unsaid(first.recipe), data: "rows" in first ? first.rows : first.data } : { recipe: unsaid(here), data: rows };
+  ASKED.set(key, was);
+  if (ASKED.size > HELD) ASKED.delete(ASKED.keys().next().value!);
+  const next = luckAgain(was, { recipe: { ...recipe, luck: was.recipe.luck }, data: rows }), { luck } = next.g.recipe;
+  const made = stillSaid(remade(s, { ...recipe, luck }, rows), yes), told = next.told ?? (!luck!.shown && mayAsk({ ...recipe, luck }, rows) ? OFFER_AGAIN : undefined);
+  return made.ok && told && yes ? { ...made, told } : made;
+}
+const OFFER_AGAIN = "The title says which side is more or less again. To let readers ask \u201cCould it be luck?\u201d, tick its box once more.";
+
+/** What a graph was before the edits it is in the middle of, or as it is now. */
+const before = (here: Recipe, rows: PlotData): Before => {
+  const b = BEFORE.get(wordsKey(here));
+  return b ? { ...b, recipe: unsaid(b.recipe) } : { recipe: here, rows };
+};
+
+/**
+ * The section with its rows changed: every number that depends on them is worked out again. `moved` says where a row went when some were taken out, or -1.
+ * The student's yes was about these rows, each by itself: a row more or less takes it away, and another number in a row doesn't.
+ */
 export function withRows(s: GraphSection, recipe: Recipe, now: PlotData, moved?: (row: number) => number): Made {
+  const was = rowsOf(s.recipe), yes = s.recipe?.luck?.apart, bare = yes === undefined ? s : { ...s, recipe: unsaid(s.recipe!) };
+  const m = changedRows(bare, recipe === s.recipe ? bare.recipe! : unsaid(recipe), now, moved);
+  if (!m.ok || !yes || rowsOf(m.section.recipe)?.rows === was?.rows) return stillSaid(m, yes);
+  return m.section.recipe?.luck?.shown ? { ...m, told: single([m.told, askAgain].filter(Boolean).join(" ")) } : m;
+}
+function changedRows(s: GraphSection, recipe: Recipe, now: PlotData, moved?: (row: number) => number): Made {
   const was = rowsOf(s.recipe);
   if (!was || now.rows < 1) return { ok: false, why: "A graph needs at least one row." };
   now = noFiner(now, BEFORE.get(wordsKey(s.recipe!))?.rows ?? was);
@@ -692,12 +768,14 @@ export function withRows(s: GraphSection, recipe: Recipe, now: PlotData, moved?:
 }
 /** The same for one of the older forms. The line that a gap could be chance goes with the numbers it was worked out from (lib/graphs/still-chance.ts). */
 function oldRows(s: GraphSection, recipe: Recipe, was: PlotData, now: PlotData): Made {
-  const had: Before = BEFORE.get(wordsKey(s.recipe!)) ?? { recipe: s.recipe!, rows: was }, back = sameRows(had.rows, now);
+  const had = before(s.recipe!, was), back = sameRows(had.rows, now);
   const next = back ? { g: { recipe: had.recipe }, told: [] } : stillChance({ recipe: had.recipe, data: had.rows }, { recipe: { ...refigured(recipe, was, now), ...(had.recipe.chance ? { chance: had.recipe.chance } : {}) }, data: now });
-  const made = finished(s, next.g.recipe, recipe, now);
+  const asked = back ? { g: next.g } : luckAgain({ recipe: had.recipe, data: had.rows }, { recipe: { ...next.g.recipe, ...(had.recipe.luck ? { luck: had.recipe.luck } : {}) }, data: now });
+  const made = finished(s, asked.g.recipe, recipe, now);
   if (!made.ok) return made;
   remember(made.section.recipe!, back ? null : had);
-  return next.told.length ? { ...made, told: single(next.told.join(" ")) } : made;
+  const told = [...next.told, ...("told" in asked && asked.told ? [asked.told] : [])];
+  return told.length ? { ...made, told: single(told.join(" ")) } : made;
 }
 const finished = (s: GraphSection, r: Recipe, { names }: Recipe, rows: PlotData): Made => remade(s, { ...r, ...(r.thin ? { thin: { ...r.thin, shown: rows.rows, of: rows.rows } } : {}), names, data: { in: rows } }, rows);
 /**
@@ -708,7 +786,7 @@ const finished = (s: GraphSection, r: Recipe, { names }: Recipe, rows: PlotData)
  * put back brings back the words, the total and the sentences that went with it.
  */
 function ownRows(s: GraphSection, recipe: Recipe, was: PlotData, now: PlotData, moved: (row: number) => number = (k) => k): Made {
-  const bare = (r: Recipe): Recipe => lessOf(r, ["data"]), here = s.recipe!, had: Before = BEFORE.get(wordsKey(here)) ?? { recipe: here, rows: was };
+  const bare = (r: Recipe): Recipe => lessOf(r, ["data"]), here = s.recipe!, had = before(here, was);
   const renamed = had.renamed || recipe !== here;
   // A cell of code's own that the person has now typed in is theirs.
   const ours = (had.ours ?? []).flatMap((c) => { const row = moved(c.row); return row < 0 || heldIn(was, c.col, c.row) !== heldIn(now, c.col, row) ? [] : [{ ...c, row }]; });
