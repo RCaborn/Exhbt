@@ -3,8 +3,8 @@
 import "../../css/graph.css";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
-import { graphRows } from "@/app/(app)/exhbts/[id]/graph-actions";
 import { Graph, GraphStep } from "@/components/graphs/Graph";
+import { useKeptRows, type KeptRows } from "@/components/graphs/kept-rows";
 import { useForms } from "@/components/graphs/form-code";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
@@ -39,20 +39,9 @@ const LISTED = 5;
 const LuckPart = lazy(() => again(() => import("./LuckPart")).catch(() => ({ default: () => <p>This couldn&apos;t be fetched. Close the sheet and open it again.</p> })));
 
 /** The rows of a graph: the ones in the project, or the ones in its file once they have come. */
-function useRows(recipe: Recipe | undefined): { rows?: PlotData; state: "ready" | "coming" | "gone" } {
-  const { id } = useEnv(), file = rowsFileOf(recipe);
-  const [got, setGot] = useState<{ file: string; rows: PlotData | null } | null>(null);
-  useEffect(() => {
-    if (!file) return;
-    let off = false;
-    graphRows(id, file)
-      .catch(() => null)
-      .then((rows) => void (off || setGot({ file, rows })));
-    return () => void (off = true);
-  }, [id, file]);
-  if (!file) return { rows: rowsOf(recipe), state: "ready" };
-  if (got?.file !== file) return { state: "coming" };
-  return got.rows ? { rows: got.rows, state: "ready" } : { state: "gone" };
+function useRows(recipe: Recipe | undefined): KeptRows {
+  const file = rowsFileOf(recipe), kept = useKeptRows(file);
+  return file ? kept : { rows: rowsOf(recipe), state: "ready" };
 }
 
 /** The recipe as the sheet draws it: the same graph is on the page behind, and two drawings can't share their ids. */

@@ -1,8 +1,8 @@
 "use client";
 
 import "../../css/graph.css";
-import { lazy, Suspense, useEffect, useState } from "react";
-import { graphRows } from "@/app/(app)/exhbts/[id]/graph-actions";
+import { lazy, Suspense, useContext, useEffect, useState } from "react";
+import { rowsOnce, RowsFrom } from "@/components/graphs/kept-rows";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import { graphsLeft } from "@/lib/exhbt/blocks";
@@ -34,16 +34,13 @@ const names = (r: Recipe, kept?: PlotData | null) => {
 };
 /** The rows of the graphs that keep them in a file, by the file's id, fetched while the step is open: undefined while one is on its way, null where it couldn't be read. */
 function useKept(files: readonly string[], on: boolean): Record<string, PlotData | null> {
-  const { id } = useEnv(), [kept, setKept] = useState<Record<string, PlotData | null>>({}), key = files.join(" ");
+  const fetch = useContext(RowsFrom), [kept, setKept] = useState<Record<string, PlotData | null>>({}), key = files.join(" ");
   useEffect(() => {
-    if (!on) return;
+    if (!on || !fetch) return;
     let off = false;
-    for (const file of key ? key.split(" ") : [])
-      graphRows(id, file)
-        .catch(() => null)
-        .then((rows) => void (off || setKept((k) => (file in k ? k : { ...k, [file]: rows }))));
+    for (const file of key ? key.split(" ") : []) void rowsOnce(file, fetch).then((rows) => void (off || setKept((k) => (file in k ? k : { ...k, [file]: rows }))));
     return () => void (off = true);
-  }, [id, key, on]);
+  }, [fetch, key, on]);
   return kept;
 }
 

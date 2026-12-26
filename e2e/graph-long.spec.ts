@@ -3,7 +3,7 @@ import { emptyDoc, type ExhbtDoc, type SectionOf } from "../lib/exhbt/blocks";
 import { rowsFileOf } from "../lib/graph-recipe";
 import { expect, test } from "./editor-test";
 import { project, sectionOf } from "./graphs-reading";
-import { freshName, openNew, readStored, waitSaved } from "./page-editor";
+import { freshName, openNew, READY, readStored, seeAsVisitor, waitSaved } from "./page-editor";
 
 // A graph with more than 400 rows keeps them in a file of the project's. A visitor's page reads that file and draws the graph itself, as it does any
 // other (graphFiles, lib/graph-store.ts), so nothing in the editor or the publish step speaks of a plain version any more. Here is such a graph where it
@@ -46,6 +46,31 @@ test("a graph with more than 400 rows is the graph itself in the editor's sheet,
   await expect.poll(async () => { const g = kept(await readStored(page, id)); return !!g?.recipe && !!rowsFileOf(g.recipe); }, { timeout: 20_000 }).toBe(true);
   await expect(s).not.toContainText(/plain version|more than 400 rows/);
   await s.getByRole("button", { name: "Done" }).click();
+
+  // The page behind the sheet has the graph itself, and so has "See as a visitor". Opened again, the editor fetches the rows and draws it once more.
+  const card = page.locator(`${READY} article`).locator(".graph .gx-plot[data-main]");
+  await expect(card).toBeVisible();
+  await seeAsVisitor(page, true);
+  await expect(card).toBeVisible();
+  await expect(page.locator(`${READY} article [data-ask="how"]`)).toBeVisible({ timeout: 30_000 });
+  await seeAsVisitor(page, false);
+  await page.reload();
+  await expect(card).toBeVisible({ timeout: 60_000 });
+});
+
+test("a long graph whose rows can't be fetched is the plain chart in the editor, and the page around it is whole", async ({ page, request }) => {
+  const username = freshName("longgone"), section = { ...sectionOf("06"), id: "graph-1" };
+  const r = await request.post("/dev/parity", { data: { username, slug: "cache", plan: "max", look: "night2", rowFiles: true, doc: project(section) } });
+  expect(r.ok(), await r.text()).toBe(true);
+  const { id } = (await r.json()) as { id: string };
+  // The one server action this page sends before anything is pressed is the one that asks for the rows.
+  await page.route(`**/exhbts/${id}/edit`, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+  await page.goto(`/auth/dev?email=${username}@example.com&next=${encodeURIComponent(`/exhbts/${id}/edit`)}`);
+  await expect(page.locator(READY)).toBeAttached({ timeout: 60_000 });
+  const frame = page.locator(`${READY} [data-section-id="graph-1"]`);
+  await expect(frame).toContainText("1,207", { timeout: 30_000 });
+  await expect(frame.locator(".gx-plot")).toHaveCount(0);
+  await expect(page.locator(`${READY} h1`)).toBeVisible();
 });
 
 for (const look of ["night2", "mono"])

@@ -12,7 +12,9 @@ import { MARKETING_HOST } from "@/lib/hosts";
 import { drawnFlow, keptItems, pageItems } from "@/lib/exhbt/layouts";
 import type { PageCtx } from "@/components/portfolio/page-ctx";
 import { ProjectView, type Owner } from "@/components/portfolio/ProjectView";
+import { graphRows } from "@/app/(app)/exhbts/[id]/graph-actions";
 import { projectDressLazy } from "@/components/exhbt/project-dress-lazy";
+import { RowsFrom, type FetchRows } from "@/components/graphs/kept-rows";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { formatOf } from "@/lib/exhbt/formats";
 import { useAdapter } from "./adapter";
@@ -75,7 +77,7 @@ declare global {
 
 const devParam =(key: string) => (process.env.NODE_ENV !== "production" && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get(key) : null);
 
-type Visit = { store: Store; runtime: Runtime; files: FilesController; draft: ReturnType<typeof createDraftTools> };
+type Visit = { store: Store; runtime: Runtime; files: FilesController; draft: ReturnType<typeof createDraftTools>; rows: FetchRows };
 
 function startVisit(props: PageEditorProps): Visit {
   const store = createStore(props.initialDoc, {
@@ -88,7 +90,7 @@ function startVisit(props: PageEditorProps): Visit {
   const runtime = createRuntime(props, (path, ui) => jumpTo(path, ui, store.get()));
   const files = createFiles({ store, exhbtId: props.id, maxFileMb: props.maxFileMb, imageUrls: props.imageUrls, liveFileIds: props.liveFileIds, initialDoc: props.initialDoc });
   const draft = createDraftTools(store, props.id, props.draftTools);
-  return { store, runtime, files, draft };
+  return { store, runtime, files, draft, rows: (file) => graphRows(props.id, file) };
 }
 
 export function PageEditor(props: PageEditorProps) {
@@ -130,36 +132,38 @@ export function PageEditor(props: PageEditorProps) {
         <FilesContext value={visit.files}>
           <DraftToolsContext value={visit.draft}>
             <GrowContext value={grow}>
-              <div
-                ref={root}
-                data-editor="page"
-                data-ready={ready ? "true" : undefined}
-                className="xe-editor"
-                // Focus leaving the editor saves at once.
-                onBlur={(e) => {
-                  const to = e.relatedTarget as Node | null;
-                  if (!to || !e.currentTarget.contains(to)) void visit.runtime.save.get().flush();
-                }}
-              >
-                <TopBar />
-                <BackupOffer />
-                <Body />
-                <PublishSheet />
-                <CardSheet />
-                <WorkPanel />
-                <ChartSheet />
-                <FigureSheet />
-                <RedrawSheet />
-                <ReorderSheet />
-                <StepsSheet />
-                <PhoneBar />
-                <StatusLine />
-                <LiveRegion />
-                <ImagePicker />
-                <UndoKeys />
-                <Autosave />
-                {devParam("crash") === "change" && <CrashOnChange />}
-              </div>
+              <RowsFrom value={visit.rows}>
+                <div
+                  ref={root}
+                  data-editor="page"
+                  data-ready={ready ? "true" : undefined}
+                  className="xe-editor"
+                  // Focus leaving the editor saves at once.
+                  onBlur={(e) => {
+                    const to = e.relatedTarget as Node | null;
+                    if (!to || !e.currentTarget.contains(to)) void visit.runtime.save.get().flush();
+                  }}
+                >
+                  <TopBar />
+                  <BackupOffer />
+                  <Body />
+                  <PublishSheet />
+                  <CardSheet />
+                  <WorkPanel />
+                  <ChartSheet />
+                  <FigureSheet />
+                  <RedrawSheet />
+                  <ReorderSheet />
+                  <StepsSheet />
+                  <PhoneBar />
+                  <StatusLine />
+                  <LiveRegion />
+                  <ImagePicker />
+                  <UndoKeys />
+                  <Autosave />
+                  {devParam("crash") === "change" && <CrashOnChange />}
+                </div>
+              </RowsFrom>
             </GrowContext>
           </DraftToolsContext>
         </FilesContext>

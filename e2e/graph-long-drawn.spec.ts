@@ -61,5 +61,5 @@ test("neither the editor's sheet nor the publish step speaks of a plain version"
   const at = "components/exhbt-editor/figures/graph/";
   for (const f of ["GraphBody.tsx", "PublishGraphs.tsx"]) expect(readFileSync(at + f, "utf8"), f).not.toMatch(/plain version|data-publish-plain|more than 400 rows, so/);
   // The publish step draws a long graph from the rows in its file, as the page will.
-  expect(readFileSync(`${at}PublishGraphs.tsx`, "utf8")).toMatch(/graphRows\(id, file\)/);
+  expect(readFileSync(`${at}PublishGraphs.tsx`, "utf8")).toMatch(/rowsOnce\(file, fetch\)/);
 });
