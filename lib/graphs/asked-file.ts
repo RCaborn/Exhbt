@@ -30,8 +30,13 @@ type Entry = { i: number; k: number; row: number; at: number };
  * of the picture has a number for either, side by side: averaging one of the two columns away would mix what the plan keeps apart.
  */
 export function splitBoth<P extends AskedPlan>(p: P, paper: Paper): P | Cant {
-  const q = p.file,
-    t =
+  const q = p.file;
+  // Two groups after five minutes and after a week, with a column for each time: a line of two points for each group is a pair, first and later.
+  if (p.kind === "lines" && q.y.length === 2 && squash(q.table) && !squash(q.x)) {
+    const heads = q.y.map((y) => squash(q.called.find((c) => bare(c.value) === bare(y))?.name ?? y).replace(/_/g, " "));
+    if (twoTimes(heads)) return { ...p, kind: "pairs", across: [] };
+  }
+  const t =
       ["dots", "shares"].includes(p.kind) && squash(q.table) && squash(q.x) && squash(q.by) && q.how !== "each"
         ? tableOf(paper.m.tables, q.table)
         : undefined,
@@ -51,7 +56,7 @@ export function splitBoth<P extends AskedPlan>(p: P, paper: Paper): P | Cant {
   // Each town lies in one region, so the towns are the rows whether the region is said or not.
   if (held(x, by)) return { ...p, file: { ...q, by: "" } };
   if (held(by, x)) return { ...p, file: { ...q, x: "" } };
-  if (p.kind === "dots" && (few(x) || few(by))) return { ...p, kind: "sides", across: [], file: few(by) ? { ...q, x: q.by, by: q.x } : q };
+  if (p.kind === "dots" && (few(x) || few(by))) return { ...p, kind: "sides", across: [], file: few(by) ? otherWay(q) : q };
   return {
     cant: `"${p.kind}" has one ${p.kind === "dots" ? "number" : "share"} for each thing compared, and "${x.name}" with "${by.name}" makes ${kindsIn(x) * kindsIn(by)} of them. Name the things compared in "by" alone and leave x "", or ask for "sides" or "lines".`,
   };
@@ -329,6 +334,9 @@ function numbersIn(p: AskedPlan, paper: Paper, away: ReadonlySet<number>): Numbe
             : stepsIn(across, kept, [...p.strong, p.title], namesFor(calledIn(q, across, x, by), text))
           : null;
   if (A && isCant(A)) return A;
+  // Twelve stops of a walk are 1 to 12 in the one file, and how far out each stands is in the other: "0.4 km" for stop 2.
+  const far = A && across?.num && !A.steps && !A.date && ["lines", "cloud"].includes(p.kind) ? placesCalled(q, across, kept, t, paper) : null;
+  if (far?.at && A) Object.assign(A, { of: (i: number) => far.at!.get(across!.num![i]!) ?? null, dp: far.dp });
   if (p.kind === "cloud" && x && !x.num) return { cant: `The column "${x.name}" holds words, and a cloud needs numbers both ways.` };
 
   const rows = kept.flatMap((i) =>
@@ -389,17 +397,22 @@ function numbersIn(p: AskedPlan, paper: Paper, away: ReadonlySet<number>): Numbe
           }
         : {}),
       ...(codes ? { codes } : {}),
+      ...(far
+        ? { placed: { unit: far.unit, ...(far.at ? { as: Object.fromEntries([...far.at].map(([v, w]) => [bare(String(v)), String(w)])) } : {}) } }
+        : {}),
       ...(several ? { headed: Object.fromEntries(Y.map((c, k) => [bare(c.name), heads[k]!])) } : {}),
       from: t.from,
       ...(unit && how !== "count" && how !== "share" ? { column: unit } : {}),
       called: {
         ...(turned
           ? { at: headed(splitBy!, t) }
-          : x && !over1
-            ? { at: `${headed(x, t)}${!x.unit && x.num ? tailIn(x, kept) : ""}` }
-            : wide?.called
-              ? { at: wide.called }
-              : {}),
+          : far?.at
+            ? { at: far.called }
+            : x && !over1
+              ? { at: `${headed(x, t)}${!x.unit && x.num ? tailIn(x, kept) : ""}` }
+              : wide?.called
+                ? { at: wide.called }
+                : {}),
         ...(Y.length === 1 && !over && !mine.of.length ? { v: headed(Y[0]!, t) } : {}),
       },
       ...(clock ? { clock } : {}),
@@ -605,11 +618,22 @@ function numbersIn(p: AskedPlan, paper: Paper, away: ReadonlySet<number>): Numbe
   }
   // In a column of ticks, yes and no or 1 and 0, everybody has something: what is counted are the ticks.
   if (how === "count") {
-    const ticks = Y.length > 0 && Y.every((c) => ticksIn(c, kept));
+    const ticks = Y.length > 0 && Y.every((c) => ticksIn(c, kept)),
+      v = cells.map((c) => c.is.filter((e) => !Y.length || (ticks ? YES.test(squash(Y[e.k]!.raw[e.i] ?? "")) : has(Y[e.k]!, e.i))).length),
+      none = p.kind === "dots" && !A && !several && named ? withNone(t, named, paper) : null;
+    if (!none) return { ...each, v, dp: 0 };
+    const call = namesFor(q, text),
+      more = none.names.map((s) => call(s) ?? s);
     return {
       ...each,
-      v: cells.map((c) => c.is.filter((e) => !Y.length || (ticks ? YES.test(squash(Y[e.k]!.raw[e.i] ?? "")) : has(Y[e.k]!, e.i))).length),
+      names: [...each.names, ...more],
+      row: [...each.row, ...more.map((_, k) => each.names.length + k)],
+      v: [...v, ...more.map(() => 0)],
       dp: 0,
+      notes: [
+        ...each.notes,
+        `${listed(more)} ${more.length === 1 ? "is" : "are"} on the project\u2019s own list of ${number(none.of)} and ${more.length === 1 ? "has" : "have"} no row here, so the count is 0.`,
+      ],
     };
   }
   const v = cells.map((c): number | null => {
@@ -699,6 +723,7 @@ function turnsRound(Y: readonly Col[], split: Col, rows: readonly number[], call
  * alone. A plan that asks for the average of what stands in one row can mean nothing but them; `one` is what each of the readings is from, where the heading says so.
  */
 const AGAIN = /\b(?:trial|run|rep|repeat|replicate|reading|attempt|test|sample|measurement|take|go|try|shot|position|specimen)s?[\s#.-]*\d+\s*$/i;
+const IN_TIME = /^(?:t|time|day|week|month|year|hour|min|minute|sec|second|term|session|lesson|visit|phase|stage|dose|level)s?$/i;
 function goesIn(p: AskedPlan, Y: readonly Col[], cols: Record<string, Col>): { one?: string } | null {
   const q = p.file;
   if (Y.length < 2 || !["average", "median"].includes(q.how) || Y.some((c) => !c.num || c.type === "date")) return null;
@@ -710,9 +735,13 @@ function goesIn(p: AskedPlan, Y: readonly Col[], cols: Record<string, Col>): { o
       p.kind === "lines" ? !!x && (!!by || alone(x)) : p.kind === "dots" ? !!(x || by) : ["pairs", "sides"].includes(p.kind) ? !!x && !!by : false,
     // Where the plan speaks of one of them, they are the things compared. With a column in by they can't be, and names for all of them say nothing.
     names = Y.map((c) => c.name),
-    // "Reading 1" to "Reading 5" is no name of anything either.
+    // "Reading 1" to "Reading 5" is no name of anything either, and nor is "Part 1" to "Part 5" where each place has one of each: only across them is there an average.
     own = Y.map((c) => q.called.find((k) => bare(k.value) === bare(c.name))?.name ?? ""),
-    numbered = own.every((t) => AGAIN.test(t)) && new Set(own.map((t) => bare(t.replace(/\d+/g, "")))).size === 1,
+    counted = (t: string): boolean => {
+      const w = /^(\p{L}{3,})[\s#.-]*\d{1,2}$/u.exec(squash(t))?.[1];
+      return !!w && p.kind === "lines" && !by && !IN_TIME.test(w);
+    },
+    numbered = own.every((t) => AGAIN.test(t) || counted(t)) && new Set(own.map((t) => bare(t.replace(/\d+/g, "")))).size === 1,
     // Three questions that the plan calls by one name are one thing measured.
     one = new Set(own.map(bare)).size === 1 && !!own[0],
     spoken = [p.strong, [p.note.on], by || numbered || one ? [] : q.called.map((c) => c.value)].flat().some((s) => squash(s) && meant(names, s) >= 0);
@@ -728,12 +757,7 @@ function goesIn(p: AskedPlan, Y: readonly Col[], cols: Record<string, Col>): { o
     k = off[0] ?? -1;
   if (new Set(L.map((l) => l.length)).size > 1 || off.length !== 1 || !L.every((l) => /^(?:\d{1,2}|[a-h])$/.test(l[k]!))) return null;
   // A step in time isn't a go: "Week 1", "Week 2" and "Week 3" of a class are its course.
-  if (
-    L[0]!
-      .slice(0, k)
-      .some((w) => /^(?:t|time|day|week|month|year|hour|min|minute|sec|second|term|session|lesson|visit|phase|stage|dose|level)$/.test(w))
-  )
-    return null;
+  if (L[0]!.slice(0, k).some((w) => IN_TIME.test(w))) return null;
   const word = L[0]!.slice(0, k).join(" ");
   return /^[a-z]{4,}(?: [a-z]{4,})?$/.test(word) &&
     !/\b(?:trial|test|reading|repeat|replicate|sample|value|result|score|mark|attempt|measurement|average|mean)s?\b/.test(word)
@@ -904,7 +928,7 @@ function headings(
   // The plan's own word for a column is the one a reader sees, where only one of its words can mean it.
   return names.map((n, k) => {
     // Its own heading, "A_TIME", is the file's word and nobody else's.
-    const mine = said.slice(0, -2).filter((s) => s && bare(s) !== bare(Y[k]!.name) && meant(names, s) === k);
+    const mine = said.slice(0, -2).filter((s) => /\p{L}{2}/u.test(s) && bare(s) !== bare(Y[k]!.name) && meant(names, s) === k);
     return mine.length === 1 ? squash(mine[0]!) : n;
   });
 }
@@ -1274,23 +1298,45 @@ function levelsOf(
     all = new Set(given.map(bare)).size === given.length ? given : shown;
   return { names: all, of: (i) => at.get(squash(c.raw[i] ?? "")) ?? -1, inOrder, ...(codes1 ? { codes: codes1 } : {}) };
 }
-/** A name in the plan stands for a value of the file, as long as it keeps the value's own numbers and brings in none that the write-up lacks. */
+/**
+ * The same question with its two columns in each other's place. Where one code has two names the first is x's and the second by's (calledIn), so those two change places
+ * as well: left as they were, "Unemployed" would stand over the numbers of "Two previous convictions".
+ */
+export function otherWay(q: AskedPlan["file"]): AskedPlan["file"] {
+  const called = [...q.called],
+    first = new Map<string, number>();
+  called.forEach((c, k) => {
+    const was = first.get(bare(c.value));
+    if (was === undefined) first.set(bare(c.value), k);
+    else [called[was], called[k]] = [called[k]!, called[was]!];
+  });
+  return { ...q, x: q.by, by: q.x, called };
+}
 /**
  * A plan may give one code two names: "1" is "Low price" in one column and "Percentage off" in the other. Of each two the one goes to x and the other to by: the way round
- * in which the names share more words with the headings, and else in the order they are given.
+ * in which the names share more words with what the file's own key says of the code, and with the headings, and else in the order they are given.
  */
 function calledIn(q: AskedPlan["file"], c: Col, x: Col | undefined, by: Col | undefined): AskedPlan["file"] {
   if (!x || !by || x === by || (c !== x && c !== by)) return q;
   const words = (t: string): Set<string> => new Set(bare(t.replace(/_/g, " ")).split(" ").filter(Boolean)),
-    near = (name: string, col: Col): number => [...words(name)].filter((w) => words(`${col.name} ${col.say ?? ""}`).has(w)).length,
+    keyed = (col: Col, v: string): string => {
+      const i = col.raw.findIndex((r) => bare(r) === bare(v)),
+        w = i < 0 ? "" : wordOf(col, i);
+      return bare(w) === bare(v) ? "" : w;
+    },
+    near = (name: string, col: Col, v: string): number => {
+      const own = words(`${col.name} ${col.say ?? ""}`),
+        key = words(keyed(col, v));
+      return [...words(name)].reduce((n, w) => n + (key.has(w) ? 4 : 0) + (own.has(w) ? 1 : 0), 0);
+    },
     holds = (col: Col, v: string): boolean => col.raw.some((r) => bare(r) === bare(v)),
     twice = [...new Set(q.called.map((k) => bare(k.value)))].flatMap((v) => {
       const l = q.called.filter((k) => bare(k.value) === v);
       return l.length === 2 && holds(x, v) && holds(by, v) ? [l as [(typeof l)[0], (typeof l)[0]]] : [];
     });
   if (!twice.length) return q;
-  const straight = twice.reduce((n, [a, b]) => n + near(a.name, x) + near(b.name, by), 0),
-    crossed = twice.reduce((n, [a, b]) => n + near(b.name, x) + near(a.name, by), 0),
+  const straight = twice.reduce((n, [a, b]) => n + near(a.name, x, a.value) + near(b.name, by, b.value), 0),
+    crossed = twice.reduce((n, [a, b]) => n + near(b.name, x, b.value) + near(a.name, by, a.value), 0),
     other = new Set(twice.map(([a, b]) => (crossed > straight === (c === x) ? a : b)));
   return { ...q, called: q.called.filter((k) => !other.has(k)) };
 }
@@ -1322,7 +1368,8 @@ function namesFor(q: AskedPlan["file"], text: string, among: readonly string[] =
       day = parseDay(value);
     if (day?.grain === "day" && dayFits(day.d, name)) return name;
     // The number of a survey's question, "I_Q3", is no number of its answers'.
-    const asked = (codes && among.includes(value)) || /^(?:[A-Za-z]{1,4}[_ .-])?(?:Q|item)[_ ]?\d{1,3}[a-z]?$/i.test(squash(value));
+    const asked =
+      (codes && among.includes(value)) || /^(?:[A-Za-z]{1,4}[_ .-])?(?:Q|item)[_ ]?\d{1,3}[a-z]?(?:$|[_ .:-]+\p{L}{3})/iu.test(squash(value));
     return own.every((n) => asked || figures(name).includes(n) || /^\d$/.test(value)) && figures(name).every((n) => all.includes(n) || known.has(n))
       ? name
       : undefined;
@@ -1352,6 +1399,55 @@ const stepsIn = (c: Col, rows: readonly number[], said: readonly string[], calle
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+/**
+ * Who has no row at all in a file of links or sightings, where another table lists everybody: of 38 advisers one was asked by nobody, and a picture of "each of them" has
+ * to show a nought. Not where the list is mostly of others, such as all the birds of a county beside the few that were seen.
+ */
+function withNone(t: Table, c: Col, paper: Paper): { names: string[]; of: number } | null {
+  const own = new Set(c.raw.map((r) => bare(r)).filter(Boolean));
+  if (own.size < 5) return null;
+  for (const o of paper.m.tables) {
+    if (o === t || o.made || o.n < own.size) continue;
+    for (const key of o.cols) {
+      const all = key.raw.map((r) => bare(r));
+      if (all.some((v) => !v) || new Set(all).size !== all.length || ![...own].every((v) => all.includes(v))) continue;
+      const names = key.raw.filter((r) => !own.has(bare(r))).map(squash);
+      return names.length && names.length * 4 <= all.length ? { names, of: all.length } : null;
+    }
+  }
+  return null;
+}
+/**
+ * What another table of the project has for each place, where the plan names the places by it: a list of the stops with "1.3" km for stop 4, and "1.3 km" in the plan. Only
+ * where one column of one table has exactly those numbers for every place that is drawn; anything else a plan says of its places stays unproven.
+ */
+function placesCalled(
+  q: AskedPlan["file"],
+  c: Col,
+  rows: readonly number[],
+  t: Table,
+  paper: Paper,
+): { at?: Map<number, number>; dp: number; called: string; unit: string } | null {
+  const own = [...new Set(rows.flatMap((i) => (has(c, i) && c.num![i] !== null ? [c.num![i]!] : [])))];
+  if (own.length < 3) return null;
+  const said = own.map((v) => {
+      const name = q.called.find((k) => bare(k.value) === bare(String(v)))?.name ?? "",
+        w = written(name).filter((k) => k.unit);
+      return w.length === 1 ? w[0]! : null;
+    }),
+    unit = said[0]?.unit ?? "";
+  if (!unit || said.some((w) => !w || w.unit !== unit) || own.every((v, k) => v === said[k]!.v)) return null;
+  for (const o of paper.m.tables) {
+    if (o === t || o.made) continue;
+    for (const key of o.cols) {
+      const at = own.map((v) => key.raw.flatMap((r, i) => (squash(r) && Number(squash(r)) === v ? [i] : [])));
+      if (!at.every((l) => l.length === 1)) continue;
+      const d = o.cols.find((k) => k !== key && k.num && own.every((_, j) => k.num![at[j]![0]!] === said[j]!.v));
+      if (d) return { at: new Map(own.map((v, j) => [v, said[j]!.v])), dp: Math.max(...said.map((w) => w!.dp)), called: headed(d, o), unit };
+    }
+  }
+  return { dp: 0, called: "", unit };
+}
 /** Where each row stands along the bottom: to scale for numbers and days, in the file's own order for names. */
 function placesIn(c: Col, step: string, rows: readonly number[], called?: (value: string) => string | undefined): Places | Cant {
   const gap = (i: number) => !c.num || !has(c, i);

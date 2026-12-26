@@ -2,7 +2,8 @@ import { isAll, isRest, type Numbers } from "./asked-numbers";
 import { dayFits } from "./asked-day";
 import { madeOf } from "./stages-made";
 import { type AskedPlan, bare, type Cant, isCant, listed, meant } from "./asked-plan";
-import { fromFile, splitBoth } from "./asked-file";
+import { fromFile, otherWay, splitBoth } from "./asked-file";
+import { misplaced } from "./asked-places";
 import { timeOf, timeSaid } from "./clock";
 import { fromRows, unsaid as unsaidDay } from "./asked-rows";
 import type { Checked } from "@/components/graphs/draw";
@@ -16,7 +17,7 @@ import { median } from "@/components/graphs/draw/scale";
 import type { Graph } from "@/components/graphs/draw/scene";
 import { number, unit as withUnit } from "@/components/graphs/draw/text";
 import { inSteps, inTime } from "./in-time";
-import { inOwnUnit, limitSide, multiplying, noLine, runsDown, says, twoNames, unitOfHeading, unsaid, unshared } from "./asked-axes";
+import { crammed, inOwnUnit, limitSide, multiplying, noLine, runsDown, says, twoNames, unitOfHeading, unsaid, unshared } from "./asked-axes";
 import { momentOf } from "./asked-moment";
 import { markOf } from "./asked-one";
 import { raisedWords } from "./raised-words";
@@ -86,7 +87,7 @@ export function askedOf(
   if (!isCant(one) || !/^The title says /.test(one.cant)) return one;
   const { x, by } = p0.file;
   if (!["pairs", "sides"].includes(p0.kind) || !squash(p0.file.table) || !squash(x) || !squash(by)) return one;
-  const other = askedOnce(m, paper, { ...p0, across: [], file: { ...p0.file, x: by, by: x } }, theirs);
+  const other = askedOnce(m, paper, { ...p0, across: [], file: otherWay(p0.file) }, theirs);
   return isCant(other) ? one : other;
 }
 /**
@@ -173,6 +174,11 @@ function askedOnce(
     p.strong = p.strong.map(as);
     p.note = { ...p.note, on: as(p.note.on) };
   }
+  if (n.placed) {
+    const { as: to, unit: u } = n.placed;
+    if (to) p.note = { ...p.note, at: to[bare(p.note.at)] ?? p.note.at };
+    else if (measured(p.acrossName).unit === u) p.acrossName = "";
+  }
   if (n.headed) {
     const as = (s: string): string => n.headed![bare(s)] ?? s;
     p.strong = p.strong.map(as);
@@ -203,6 +209,8 @@ function askedOnce(
     p.note = told ? { text: "", on: "", at: "" } : { ...p.note, on: at(p.note.on) };
   }
   if (!copied) leftOutToo(p, n, text);
+  const moved = copied ? null : misplaced(n, paper);
+  if (moved) return { cant: moved };
   const few = tooFew(p.kind, n) ?? lone(p, n) ?? (copied ? null : coded(n));
   if (few) return { cant: few };
   // "Heart rate, bpm" and "Power, W" can't stand on one scale.
@@ -325,7 +333,10 @@ function askedOnce(
   // Octaves and dilutions stand an even step apart, as the names of steps do, and the scale says so.
   const feet = p.kind === "lines" && !p.scale && n.at && !n.at.steps && !n.at.date && !n.days ? n.at.v.filter((v): v is number => v !== null) : [];
   // A Bode plot has its frequencies on a scale of tens, whatever else the write-up says of it.
-  if (feet.length && (multiplying(feet) || (/\bbode\b/i.test(text) && Math.min(...feet) > 0 && Math.max(...feet) / Math.min(...feet) >= 100)))
+  if (
+    feet.length &&
+    (multiplying(feet) || crammed(feet) || (/\bbode\b/i.test(text) && Math.min(...feet) > 0 && Math.max(...feet) / Math.min(...feet) >= 100))
+  )
     set.log = "along";
   const base: Recipe = {
     v: 1,

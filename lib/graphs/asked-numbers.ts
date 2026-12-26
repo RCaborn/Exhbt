@@ -58,6 +58,11 @@ export type Numbers = {
   /** A day from one column of the file and a time from another stand as one moment along the bottom. */ moments?: true;
   /** The unit of the file's own column, where the numbers were worked out. */
   column?: string;
+  /**
+   * The plan names the places by other numbers than the file has for them, "0.4 km" for stop 2. `as` has each of them where another table bears that out, and the places
+   * are drawn there; without it nothing does, and the scale can't be called by that unit.
+   */
+  placed?: { unit: string; as?: Record<string, string> };
   /** What the file calls the two scales, in words. */
   called?: { at?: string; v?: string };
   /** "average" or "median" where each entry is a reading and the picture shows the middle of them. */

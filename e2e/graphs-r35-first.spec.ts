@@ -94,8 +94,8 @@ In 2005 the two were ${first} points apart. By 2025 the gap had closed to 7 poin
   const twins = await withFile("recall.csv", [[...rows[0]!.slice(0, 4), "recall_5min (seconds)"], ...rows.slice(1)], RECALL);
   is("nor picked from two that begin alike", /no column called "recall_5min"/.test(ask(twins, PAIRS).cant ?? ""), ask(twins, PAIRS).cant);
   is(
-    "two columns with nothing along the bottom are called pairs",
-    /use "pairs"/.test(ask(memory, { ...PAIRS, kind: "lines" }).cant ?? ""),
+    "two columns with nothing along the bottom, one for each time, are drawn first and later",
+    ask(memory, { ...PAIRS, kind: "lines" }).g?.recipe.set?.shape === "pairs",
     ask(memory, { ...PAIRS, kind: "lines" }).cant,
   );
 

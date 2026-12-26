@@ -199,6 +199,12 @@ export const runsDown = (measure: string, text: string): boolean =>
     text,
   );
 
+/** 20 Hz to 200 kHz: over a thousandfold, with half of the places or more in the first twentieth of a plain scale, where nobody could tell them apart. */
+export function crammed(steps: readonly number[]): boolean {
+  const l = [...new Set(steps)].sort((a, b) => a - b),
+    [lo, hi] = [l[0] ?? 0, l.at(-1) ?? 0];
+  return l.length > 5 && lo > 0 && hi / lo >= 1000 && l.filter((v) => v <= hi / 20).length * 2 >= l.length;
+}
 /** Steps that each multiply the last by about the same number, such as octaves or a dilution series: at least five of them. To scale, the first few would stand on each other. */
 export function multiplying(steps: readonly number[]): boolean {
   const at = [...new Set(steps)].sort((a, b) => a - b),

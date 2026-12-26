@@ -3,6 +3,7 @@ import { measured } from "@/lib/graphs/measure";
 import { normaliseUnit } from "@/lib/graphs/num";
 import { type Written, wordNumber, written } from "@/lib/graphs/written";
 import type { Graph } from "../scene";
+import { lettered, unit as withUnit } from "../text";
 import {
   beside,
   along,
@@ -480,12 +481,16 @@ function work(g: Graph): Told {
         l = r < 0 ? [] : along(g, all, r),
         [a, b] = from === undefined ? [l[0], l.at(-1)] : [from, to].map((p) => l.find((m) => place(g, m.at) === p)),
         after = /^\s*(?:percentage\s+)?points?\b/i.exec(title.slice(end))?.[0].trim() ?? "",
-        many = /times$/.test(kind);
+        many = /times$/.test(kind),
+        num = title.slice(at, end),
+        // "By 8 to 9 mm": the 8 has its unit only after the 9, and beside its line it needs one of its own.
+        u = unitOf(g),
+        own1 = !after && /^(?:move|gap)$/.test(kind) && /^[\d.,]+$/.test(num) && !clockOf(g) && lettered(u) ? withUnit(num, u) : num;
       if (a && b && a.k !== b.k)
         moves.push({
           a,
           b,
-          text: [title.slice(at, end), many ? "times" : after].filter(Boolean).join(" "),
+          text: [own1, many ? "times" : after].filter(Boolean).join(" "),
           say: many ? "" : b.v! < a.v! ? "lower" : "higher",
         });
     } else if (kind === "cross") {
