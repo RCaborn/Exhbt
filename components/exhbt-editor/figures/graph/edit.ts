@@ -221,8 +221,32 @@ export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quot
   return out;
 }
 function fromWords(q: Stated, text: string, said: boolean, quotes: readonly string[]): Stand {
-  const bare = q.text.replace(/[^\d.]/g, ""), sentence = q.quote.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim() || (bare && quotes.find((s) => new RegExp(`(?<![\\d.])${bare.replace(/\./g, "\\.")}(?!\\.?\\d)`).test(s.replace(/,(?=\d{3})/g, "")))) || "";
+  const bare = q.text.replace(/[^\d.]/g, ""), own = wholeQuote(q.quote.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim(), bare);
+  const sentence = own || (bare && quotes.find((s) => new RegExp(`(?<![\\d.])${bare.replace(/\./g, "\\.")}(?!\\.?\\d)`).test(s.replace(/,(?=\d{3})/g, "")))) || "";
   return { id: q.id, text, what: q.name ?? "", from: sentence || "Not found in your files. Check it.", ...(sentence ? { quoted: true } : { lost: true }), said };
+}
+
+/** How many letters either side of a number the engine may keep of the write-up (lib/graphs/forms/kit.ts keeps 60), less what joining its lines takes off. */
+const CUT = 45;
+/**
+ * A piece of the write-up as it can stand between quotation marks. The engine keeps so many letters either side of the number, so a piece can begin inside
+ * a word and run into the next sentence: "k it on the ones I'd kept. The people who later fell took 15.7 seconds, and the oth". This keeps the sentence the
+ * number is in, and where a sentence was cut it ends at a whole word with "…", which says there was more.
+ */
+export function wholeQuote(quote: string, number: string): string {
+  // The number as the write-up has it, with or without commas in its thousands, and never a part of a longer one.
+  const digits = number.replace(/[^\d.]/g, ""), found = digits ? new RegExp(`(?<![\\d.,])${[...digits].map((c) => (c === "." ? "\\." : c)).join(",?")}(?![\\d]|[.,]\\d)`).exec(quote) : null;
+  // A piece that was cut starts in the middle of a word: the rest of that word goes, and "…" says there was more.
+  const fromWord = (t: string, long: boolean) => (long && /^\p{Ll}/u.test(t) && /\s/.test(t) ? `\u2026 ${t.replace(/^\S*\s+/, "")}` : t);
+  const toWord = (t: string, long: boolean) => (long && /[\p{L}\d]$/u.test(t) && /\s/.test(t) ? `${t.replace(/\s+\S*$/, "")} \u2026` : t);
+  // A number spelt out ("Twelve") isn't found: every sentence stays, and only the cut ends go.
+  if (!found) return toWord(fromWord(quote, quote.length >= 2 * CUT), quote.length >= 2 * CUT);
+  let before = quote.slice(0, found.index), after = quote.slice(found.index + found[0].length);
+  const starts = [...before.matchAll(/[.!?]["\u201d\u2019)\]]?\s+(?=["\u201c\u2018(\[]?[\p{Lu}\d])/gu)].at(-1);
+  before = starts ? before.slice(starts.index + starts[0].length) : fromWord(before, before.length >= CUT);
+  const ends = /[.!?]["\u201d\u2019)\]]?(?=\s|$)/.exec(after);
+  after = ends ? after.slice(0, ends.index + ends[0].length) : toWord(after, after.length >= CUT);
+  return (before + found[0] + after).trim();
 }
 
 /* ---------------- Pick something out ---------------- */
