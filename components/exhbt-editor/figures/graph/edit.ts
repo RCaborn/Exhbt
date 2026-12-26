@@ -453,7 +453,8 @@ export const withoutRow = (rows: PlotData, i: number, r?: Recipe): PlotData => t
 export function rowOut(s: GraphSection, i: number): Made {
   const r = s.recipe!, rows = rowsOf(r);
   if (!rows) return { ok: false, why: "These rows are kept in a file. Change the file and use it again." };
-  const name = colOf(rows, "name"), who = name?.v?.[i], called = who === null || who === undefined ? "" : name!.levels![who]!;
+  // A column called "name" is a list of names in a tree or a network. In a newer form it can be plain numbers or words, and then nobody is called anything.
+  const name = colOf(rows, "name"), who = name?.v?.[i], called = who === null || who === undefined ? "" : (name!.levels?.[who] ?? "");
   if (r.form === "tree" && called) {
     const on = colOf(rows, "up")!.v!.filter((v) => v === who).length;
     if (on) return { ok: false, why: `${number(on)} ${on === 1 ? "row hangs" : "rows hang"} from ${called}. Move ${on === 1 ? "it" : "them"} to another branch or remove ${on === 1 ? "it" : "them"}, and then this row can go.` };
