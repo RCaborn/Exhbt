@@ -6,6 +6,7 @@ import { emailStartLinkAction } from "@/app/(start)/build/actions";
 import { Button } from "@/components/ui/Button";
 import { APEX } from "@/lib/hosts";
 import { backToBuild, type StartAccount } from "@/lib/start-types";
+import { carry, senderIn } from "@/lib/with";
 import { inAppBrowser } from "@/lib/start/in-app";
 import { hasWork, whoOf, type StartState } from "@/lib/start/state";
 import { leftForGoogle } from "./account-done";
@@ -79,7 +80,7 @@ const TRIP_FOR = 10_000;
 /** Sends the email. What went wrong, or null once it has gone. */
 async function send(stage: Stage, email: string): Promise<string | null> {
   try {
-    const sent = await inTime(emailStartLinkAction(email, stage.get().build.id), 20_000);
+    const sent = await inTime(emailStartLinkAction(email, stage.get().build.id, senderIn(location.search)), 20_000);
     if (!sent.ok) return sent.error;
     mails.set(stage, { email, devLink: sent.devLink });
     return null;
@@ -197,7 +198,7 @@ function useGoogle(s: StartState, stage: Stage) {
     leftForGoogle();
     // The sheet is a form already, so this one stands by itself. It posts to where every Google log-in starts (app/auth/google/route.ts).
     const form = Object.assign(document.createElement("form"), { method: "post", action: "/auth/google", hidden: true });
-    form.append(Object.assign(document.createElement("input"), { name: "next", value: backToBuild(stage.get().build.id) }));
+    form.append(Object.assign(document.createElement("input"), { name: "next", value: carry(backToBuild(stage.get().build.id), senderIn(location.search)) }));
     document.body.append(form);
     form.submit();
     form.remove();

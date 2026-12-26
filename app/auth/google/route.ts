@@ -4,6 +4,7 @@ import { startGoogleLogin } from "@/lib/google-login";
 import { googleLoginOffered } from "@/lib/google-login-server";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
+import { postedFromHere } from "@/lib/safe-next";
 import { isPhase2Enabled } from "@/lib/site";
 import { googleFailedPath } from "@/lib/start-landing";
 import { isSupabaseConfigured } from "@/lib/store";
@@ -40,19 +41,5 @@ export async function POST(req: NextRequest) {
     return url ? NextResponse.redirect(url, 303) : failed();
   } catch {
     return failed();
-  }
-}
-
-/**
- * Whether a post came from a page on this host. A browser sends Origin with every post; one from another site, or an
- * Origin that isn't an address ("null", sent from a sandboxed frame), is refused. A post with no Origin at all is not
- * from a page in a browser, so there is no other site to refuse.
- */
-function postedFromHere(origin: string | null, host: string): boolean {
-  if (origin === null) return true;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
   }
 }

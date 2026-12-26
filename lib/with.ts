@@ -1,0 +1,21 @@
+/**
+ * Who sent a visitor, carried in the address and nowhere else (decision 0062): ?with=<name>, from /with/<name> to the account.
+ * No cookie and nothing kept in the browser. Its own file, and this short, because every page's links read it
+ * (components/site/SiteLink.tsx).
+ *
+ *   senderIn     the name in an address, or null
+ *   carry        an address with the name in it, unless it has one
+ *   dropSender   an address without it
+ */
+const WITH = /([?&])with=([a-z0-9-]{3,20})(?=[&#]|$)&?/;
+
+export const senderIn = (address: string | null | undefined): string | null => WITH.exec(address ?? "")?.[2] ?? null;
+
+export function carry(to: string, sender: string | null): string {
+  if (!sender || senderIn(to)) return to;
+  const at = to.includes("#") ? to.indexOf("#") : to.length;
+  const path = to.slice(0, at);
+  return `${path}${path.includes("?") ? "&" : "?"}with=${sender}${to.slice(at)}`;
+}
+
+export const dropSender = (address: string): string => address.replace(WITH, "$1").replace(/[?&](?=#|$)/, "");

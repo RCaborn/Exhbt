@@ -6,7 +6,7 @@ import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { afterLogIn } from "@/lib/start-landing";
-import { recordReferralFromCookie } from "@/lib/referrals";
+import { recordSender } from "@/lib/affiliates-server";
 import { getStore, isSupabaseConfigured } from "@/lib/store";
 
 /**
@@ -50,8 +50,8 @@ export async function GET(req: NextRequest) {
     const source = via === "signup" || via === "login" ? via : "roadmap_email";
     await store.logEvent("signup_completed", user.id, { via: source });
   }
-  await recordReferralFromCookie(user.id, user.created_at ?? null);
-  return NextResponse.redirect(new URL(await afterLogIn(next, landing, user), url.origin));
+  const to = await recordSender(user, next);
+  return NextResponse.redirect(new URL(await afterLogIn(to, landing, user), url.origin));
 }
 
 /**

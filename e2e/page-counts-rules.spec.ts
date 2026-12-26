@@ -125,7 +125,7 @@ test.describe("what a row can say", () => {
   });
 
   test("neither row is a sign of what an account did", () => {
-    expect(VISITORS_EVENTS).toEqual(["page_view", "page_next", "job_link_opened"]);
+    expect(VISITORS_EVENTS).toEqual(["page_view", "page_next", "job_link_opened", "affiliate_opened", "affiliate_started"]);
   });
 });
 

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod/v4";
 import { Start } from "@/components/start/Start";
 import { canView } from "@/lib/access";
+import { startOpened } from "@/lib/affiliates-server";
 import { fitAim } from "@/lib/aim";
 import { getCurrentUser, type SessionUser } from "@/lib/auth";
 import { googleLoginOffered } from "@/lib/google-login-server";
@@ -39,10 +40,12 @@ const WAIT = `try{if(location.hash.startsWith(${JSON.stringify(GIVEN)})||localSt
  * The start (decision 0045), for anyone, signed in or not. It redirects nobody: what somebody has begun is in their
  * browser, which only the page can read, so it is handed what we know (StartKnown) and decides.
  */
-export default async function BuildPage({ searchParams }: { searchParams: Promise<{ from?: string; roadmap?: string | string[]; step?: string | string[] }> }) {
+export default async function BuildPage({ searchParams }: { searchParams: Promise<{ from?: string; roadmap?: string | string[]; step?: string | string[]; with?: string | string[] }> }) {
   if (!(await startOpen())) notFound();
-  const { from, roadmap, step } = await searchParams;
+  const { from, roadmap, step, with: sender } = await searchParams;
   const user = await getCurrentUser();
+  // Once for each visit: every address after the first has a step in it.
+  if (typeof sender === "string" && !step && !user) await startOpened(sender);
   const [account, open, google, roadmapJob] = await Promise.all([
     user ? startAccount(user) : null,
     paymentsOpen(),
