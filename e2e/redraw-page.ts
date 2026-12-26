@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Locator, type Page } from "./editor-test";
 import type { ExhbtDoc, SectionOf } from "../lib/exhbt/blocks";
-import { fullDoc } from "../lib/exhbt/sample";
+import { openBankingDoc } from "../lib/exhbt/sample";
 import { freshName, READY, waitSaved } from "./page-editor";
 import { picture, reportBytes } from "./redraw-kit";
+import { uniqueBytes } from "./unique-bytes";
 
 /*
  * What the page tests of "Is this your graph?" share (decision 0058): a published project of a fresh development user
@@ -33,10 +34,13 @@ async function asked<T>(ask: () => Promise<T>): Promise<T> {
 
 /** Stores one file of the signed-in person's, as the site's own upload does, and answers its id. */
 export async function store(page: Page, name: string, mime: string, kind: "image" | "source", bytes: Uint8Array | Buffer, exhbtId: string): Promise<string> {
+  // Each account's file is its own: the server matches files by content across accounts (e2e/unique-bytes.ts).
+  bytes = uniqueBytes(Buffer.from(bytes));
   const res = await asked(() => page.request.post("/api/files/upload-url", { data: { name, mime, bytes: bytes.length, kind, exhbtId } }));
   expect(res.status(), await res.text()).toBe(200);
   const ticket = (await res.json()) as { fileId: string; uploadUrl: string; headers: Record<string, string> };
-  expect((await asked(() => page.request.put(ticket.uploadUrl, { headers: ticket.headers, data: Buffer.from(bytes) }))).ok()).toBe(true);
+  const put = await asked(() => page.request.put(ticket.uploadUrl, { headers: ticket.headers, data: Buffer.from(bytes) }));
+  expect(put.status(), `the upload of ${name}`).toBe(200);
   return ticket.fileId;
 }
 
@@ -46,12 +50,26 @@ export type Opened = { id: string; url: string; username: string; before: ExhbtD
  * Opens the editor on a project with the picture on it. `graphs: false` leaves the new graphs switched off. `image`
  * changes the picture's section (a picture from before today has no kind). `report: null` stores no report.
  */
-export async function openPicture(page: Page, tag: string, opts: { graphs?: boolean; image?: (s: SectionOf<"image">) => SectionOf<"image">; report?: string | null; look?: string } = {}): Promise<Opened> {
+export async function openPicture(page: Page, tag: string, opts: { graphs?: boolean; image?: (s: SectionOf<"image">) => SectionOf<"image">; report?: string | null; look?: string; plan?: "premium" | "max" } = {}): Promise<Opened> {
+  // The test server keeps its projects in memory and starts again when its own memory runs short. A seeding it forgot
+  // half way is begun again, once, with a new person; nothing the tests assert is tried twice.
+  try {
+    return await seeded(page, tag, opts);
+  } catch (e) {
+    if (!/isn't yours|ECONNRESET|ECONNREFUSED|socket hang up|waiting on the predicate/.test(String(e))) throw e;
+    await new Promise((r) => setTimeout(r, 8000));
+    return seeded(page, `${tag}b`, opts);
+  }
+}
+
+async function seeded(page: Page, tag: string, opts: Parameters<typeof openPicture>[2] = {}): Promise<Opened> {
   await asked(() => page.request.get(`/dev/pages?set=${opts.graphs === false ? "off" : "graphs"}`, { maxRedirects: 0 }));
   const username = freshName(tag);
   const mine = (opts.image ?? ((s) => s))(picture({ ...SIZE }));
-  const doc: ExhbtDoc = { ...fullDoc, sections: [...fullDoc.sections.filter((s) => s.id !== "graph-2" && s.kind !== "image"), mine] };
-  const res = await asked(() => page.request.post("/dev/parity", { data: { username, slug: "redraw", doc, plan: "premium", ...(opts.look ? { look: opts.look } : {}) } }));
+  // One graph already, and words to spare: every word on a graph counts towards the page's 200 (wordCount, lib/exhbt/blocks.ts),
+  // and ours of six lines holds about 40 more than the caption did.
+  const doc: ExhbtDoc = { ...openBankingDoc, sections: [...openBankingDoc.sections.filter((s) => s.kind !== "image"), mine] };
+  const res = await asked(() => page.request.post("/dev/parity", { data: { username, slug: "redraw", doc, plan: opts.plan ?? "premium", ...(opts.look ? { look: opts.look } : {}) } }));
   expect(res.status(), await res.text()).toBe(200);
   const out = (await res.json()) as { id: string; url: string };
   await page.goto(`/auth/dev?email=${username}@example.com&next=${encodeURIComponent(`/exhbts/${out.id}/edit`)}`);

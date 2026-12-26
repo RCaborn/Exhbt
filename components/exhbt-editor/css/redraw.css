@@ -110,12 +110,13 @@
     /* A pale colour of theirs still shows on the sheet. */
     outline: 1px solid var(--color-line);
   }
-  /* Ours waits for the readings: its marks come up as they land. Under reduced motion they are simply there. */
+  /* Ours waits for the readings with its axes drawn (the drawing's "ground" layer): its marks and lines come up as they
+     land. Under reduced motion they are simply there. */
   @media (prefers-reduced-motion: no-preference) {
-    .xe-redraw[data-flies] .xe-redraw-ours .gx-plot svg [class*="gx-s-"] {
+    .xe-redraw[data-flies] .xe-redraw-ours .gx-plot svg [data-layer]:not([data-layer="ground"]) {
       transition: opacity var(--duration-medium, 300ms) var(--ease-standard, ease);
     }
-    .xe-redraw[data-flies]:not([data-landed]) .xe-redraw-ours .gx-plot svg [class*="gx-s-"] {
+    .xe-redraw[data-flies]:not([data-landed]) .xe-redraw-ours .gx-plot svg [data-layer]:not([data-layer="ground"]) {
       opacity: 0;
     }
   }

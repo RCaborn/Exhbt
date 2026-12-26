@@ -142,7 +142,8 @@ export function nearest(f: Pick<Frame, "pair" | "theirs" | "ours" | "rings" | "a
   return best;
 }
 
-const PAD = 24;
+/** Room round the pair for a ring that stands on its very edge. Less than the sheet's own padding, so the canvas never makes the sheet scroll sideways. */
+const PAD = 14;
 /** One frame of the canvas. */
 export function paint(f: Frame): void {
   const o = f.pair.getBoundingClientRect(), ctx = f.canvas.getContext("2d");

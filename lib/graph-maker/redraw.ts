@@ -46,8 +46,8 @@ export type TheirsRead = {
 export type TheirsCant = { cant: string };
 
 export const CANT = {
-  none: "We couldn't find a graph we can read where this picture was cut from. It may be a scan or a photo, which holds no lines or points to measure.",
-  checks: "Our drawing of it didn't pass our own checks, so it stays as your own picture.",
+  none: "We couldn’t find a graph we can read where this picture was cut from. It may be a scan or a photo, which holds no lines or points to measure.",
+  checks: "Our drawing of it didn’t pass our own checks, so it stays as your own picture.",
   broke: "Something went wrong while we read it.",
 } as const;
 

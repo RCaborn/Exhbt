@@ -1,12 +1,15 @@
+import { REDRAW_WORDS } from "@/lib/graph-redraw";
+
 /**
- * Every word of "Is this your graph?" (decision 0058), as the mock-up Rory accepted has them. The press on the page and
- * the way back are in lib/graph-redraw.ts (REDRAW_WORDS), where the rules that go with them are.
+ * The words of the sheet "Is this your graph?" (decision 0058), as the accepted mock-up has them, fetched with the sheet's
+ * contents. The few the editor itself carries (the two presses on the page, the sheet's name) are REDRAW_WORDS in
+ * lib/graph-redraw.ts.
  */
 const points = (n: number) => `${n} ringed ${n === 1 ? "point" : "points"}`;
 
 export const WORDS = {
-  title: "Is this your graph?",
-  reading: "Reading your graph.",
+  title: REDRAW_WORDS.title,
+  reading: REDRAW_WORDS.reading,
   /** "We read the 63 ringed points off Figure 5. Press any of them to check it." */
   read: (n: number, figure: string) => `We read the ${points(n)} off ${figure}. Press ${n === 1 ? "it" : "any of them"} to check it.`,
   yours: "Yours",
@@ -23,7 +26,6 @@ export const WORDS = {
   saving: "Putting it on your page.",
   notSaved: "We couldn’t put it on your page just now. Your picture is still there. Try again in a moment.",
   done: "Your graph is on your page in our style. Undo, or Use my picture again, puts your picture back.",
-  back: "Your own picture is back on your page.",
 
   cantTitle: "We can’t read this one",
   stays: "Your picture stays on your page as it is.",

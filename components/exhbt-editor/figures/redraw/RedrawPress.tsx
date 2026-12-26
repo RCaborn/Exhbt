@@ -7,7 +7,6 @@ import { useEnv, useRuntime } from "../../context";
 import { labelOf } from "../../labels";
 import { useDoc, useStoreInternal } from "../../store";
 import { useFlatUnderBar } from "../../under";
-import { WORDS } from "./words";
 
 /*
  * The two presses of "Is this your graph?" on the page itself (decision 0058), each a chip drawn over its part, so
@@ -56,7 +55,7 @@ export function MineBack({ sectionId }: { sectionId: string }): ReactNode {
         const next = mineAgain(store.get(), sectionId);
         if (!next) return;
         store.patchDoc(() => next, "use your own picture again");
-        uiApi.say(WORDS.back);
+        uiApi.say(REDRAW_WORDS.backSaid);
       }}
     >
       <Undo2 aria-hidden size={13} strokeWidth={2.25} />

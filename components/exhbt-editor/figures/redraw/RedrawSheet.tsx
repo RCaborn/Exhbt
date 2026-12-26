@@ -5,7 +5,7 @@ import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { again } from "../../again";
 import { useUiState } from "../../context";
 import { Sheet } from "../../ui/Sheet";
-import { WORDS } from "./words";
+import { REDRAW_WORDS as WORDS } from "@/lib/graph-redraw";
 
 /*
  * "Is this your graph?" (decision 0058), one of the editor's own sheets: a native dialog with the focus kept inside it,
@@ -21,8 +21,9 @@ export function RedrawSheet(): ReactNode {
   const last = useRef(sectionId);
   if (sectionId) last.current = sectionId;
   return (
-    // After a yes the press that opened it is gone with the picture: the focus goes to the way back on the graph that took its place.
-    <Sheet name="redraw" title={title} returnTo={() => document.querySelector<HTMLElement>(`[data-section-id="${last.current}"] [data-testid="redraw-back"]`)}>
+    // After a yes the press that opened it is gone with the picture: the focus goes to the way back on the graph that took its
+    // place. Otherwise it goes to the press itself, which Safari never focused when it was pressed.
+    <Sheet name="redraw" title={title} returnTo={() => document.querySelector<HTMLElement>(`[data-section-id="${last.current}"] :is([data-testid="redraw-back"], [data-testid="redraw-press"])`)}>
       {sectionId && (
         <Suspense fallback={<p role="status">{WORDS.reading}</p>}>
           <Redraw key={sectionId} sectionId={sectionId} onTitle={setTitle} />

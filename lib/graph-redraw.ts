@@ -17,12 +17,13 @@ import { sayRight } from "./graph-recipe";
 type Image = SectionOf<"image">;
 type Graph = SectionOf<"graph">;
 
-/** The words a person reads, here once. The sheet's own are in components/exhbt-editor/figures/redraw/words.ts. */
+/** The words the editor itself carries, here once: the two presses on the page, and the sheet's name before its contents are fetched. The rest are fetched with the sheet (components/exhbt-editor/figures/redraw/words.ts). */
 export const REDRAW_WORDS = {
   press: "Draw it in our style",
   back: "Use my picture again",
-  /** Under a redrawn graph in the editor, with the figure's name: "Read off Figure 5 in your report." */
-  readOff: (figure: string) => `Read off ${figure === NO_NAME ? "a graph" : figure} in your report.`,
+  backSaid: "Your own picture is back on your page.",
+  title: "Is this your graph?",
+  reading: "Reading your graph.",
 } as const;
 
 /** What a figure is called where its report gives it no number. */

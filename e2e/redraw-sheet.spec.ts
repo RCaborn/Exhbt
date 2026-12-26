@@ -32,6 +32,7 @@ test.describe("Is this your graph?", () => {
     });
     await expect(press(page)).toBeVisible();
     await expect(press(page)).toHaveText("Draw it in our style");
+    await press(page).scrollIntoViewIfNeeded();
     await shot(page, "page-before");
     await press(page).click();
     const s = sheet(page);
@@ -95,6 +96,7 @@ test.describe("Is this your graph?", () => {
     await expect(back(page)).toHaveText("Use my picture again");
     await expect(back(page)).toBeFocused();
     await expect(press(page)).toHaveCount(0);
+    await back(page).scrollIntoViewIfNeeded();
     await shot(page, "page-after");
     expect(await page.evaluate(() => window.__exhbtEditor!.undoLabel())).toBe("draw your graph in our style");
     await page.evaluate(() => window.__exhbtEditor!.undo());
@@ -187,7 +189,7 @@ test.describe("Is this your graph?", () => {
     answer = 422;
     await yes.click();
     await expect(s.getByRole("heading", { name: "We can’t read this one" })).toBeVisible();
-    await expect(s.locator(".xe-redraw-say")).toHaveText("Our drawing of it didn't pass our own checks, so it stays as your own picture. Your picture stays on your page as it is.");
+    await expect(s.locator(".xe-redraw-say")).toHaveText("Our drawing of it didn’t pass our own checks, so it stays as your own picture. Your picture stays on your page as it is.");
     await s.getByRole("button", { name: "Keep my picture" }).click();
     expect(await docNow(page)).toEqual(before);
     // The server answers again: the same press works.
@@ -265,8 +267,8 @@ test.describe("Is this your graph?", () => {
 
   for (const width of [390, 320]) {
     test(`at ${width} wide the sheet fills the screen, nothing runs off its side, and yes and no stay in reach`, async ({ page }) => {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 568 });
       await openPicture(page, `rdw${width}`);
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 568 });
       const s = await openRead(page);
       const box = await s.boundingBox();
       expect(box).toMatchObject({ x: 0, y: 0, width });
@@ -291,7 +293,7 @@ test.describe("pictures of the sheet in three looks", () => {
   for (const look of ["exhbt", "night", "ledger"]) {
     test(`${look}: laptop, phone and 320`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await openPicture(page, `rdlook${look}`, { look });
+      await openPicture(page, `rdlook${look}`, { look, plan: "max" });
       for (const [name, width, height] of [["laptop", 1280, 800], ["phone", 390, 844], ["narrow", 320, 568]] as const) {
         await page.setViewportSize({ width, height });
         const s = await openRead(page);
