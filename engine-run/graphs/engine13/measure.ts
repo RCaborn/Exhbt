@@ -121,7 +121,7 @@ export function tidied(text: string, across: readonly string[]): string {
   return less !== t && /[A-Za-z]{3}/.test(less.split(",")[0]!) ? less : t;
 }
 /** Commas outside brackets part a measure from its unit. */
-function pieces(s: string): string[] {
+export function pieces(s: string): string[] {
   const out = [""];
   let deep = 0;
   for (const [i, c] of [...s].entries()) {

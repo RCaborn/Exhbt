@@ -117,8 +117,13 @@ type Point = {
 function point(g: Graph, q: Net): Point {
   const keys = g.r.facts.filter((f) => g.r.title.includes(`{${f.id}}`)).map((f) => f.key ?? ""),
     T = titleOf(g),
-    key = keys.find((k) => /^(?:cross|share|rest|in|out|all|part|sum|slice):/.test(k)),
-    told = key ? q.names.indexOf(key.slice(key.indexOf(":") + 1)) : -1,
+    whose = (k: string): number => q.names.indexOf(k.slice(k.indexOf(":") + 1)),
+    held = (k: string): number => (whose(k) < 0 ? -1 : q.cross.length ? crossOf(q, whose(k)) : q.all[whose(k)]!.size),
+    // The finding is about whoever has the most of what the title counts: a small number beside it can be somebody else's by chance.
+    key = keys
+      .filter((k) => /^(?:cross|share|rest|in|out|all|part|sum|slice):/.test(k))
+      .reduce<string | undefined>((a, k) => (a === undefined || held(k) > held(a) ? k : a), undefined),
+    told = key ? whose(key) : -1,
     strong = (g.r.strongs ?? []).map((s) => q.names.indexOf(s)).find((k) => k >= 0) ?? -1,
     way = keys.some((k) => /^in:/.test(k)) ? "in" : keys.some((k) => /^out:/.test(k)) ? "out" : "all",
     load = set(g, "flow", false) || keys.some((k) => /^(?:sum|slice):/.test(k)),
@@ -402,6 +407,7 @@ export const net: Form = {
         );
       }
       out.push(
+        { key: "sides", value: q.sides.length, dp: 0, says: `${plural((H.side || "group").toLowerCase(), 2)} ${said}` },
         { key: "crossing", value: q.cross.length, dp: 0, says: `${L} between ${said} cross in all` },
         { key: "crossingShare", value: pc(q.cross.length, q.links.length), dp: 1, unit: "%", says: `share of ${L} between ${said} cross` },
         {

@@ -31,6 +31,11 @@ export function oneThing(said: string): string {
   return /[^sui]s$/i.test(head) ? "" : noun;
 }
 
+/** What a scale is of: "Time into the ride" is a time, and "Weeks since planting" are weeks. */
+const ofWhat = (at: string): string =>
+  at
+    .split(/[,(]/)[0]!
+    .split(/\s+(?:a|an|per|of|in|into|at|on|along|for|from|by|with|to|since|after|before|until|during|under|over|through|across|between)\s+/i)[0]!;
 /**
  * What one mark of a picture is, as far as it can be shown: the word for it, and whether that word is for the dots on a line. No word at all where the plan's own
  * is for something else, such as the theft in a count of thefts for each month.
@@ -74,7 +79,7 @@ export function markOf(p: AskedPlan, n: Numbers, at: string, paper: Paper): { ro
   if (p.kind !== "lines") return { row: !worked || named ? one : "" };
   if (several && named) return { row: one };
   // Beside a scale of months each dot is one month, and a file drawn row by row has one reading for each dot.
-  if (akin(one, at) || (!worked && /\breading$/i.test(one))) return { row: one, each: "dot" };
+  if (akin(one, ofWhat(at)) || (!worked && /\breading$/i.test(one))) return { row: one, each: "dot" };
   // "Patient", where patients are what is counted, is neither the line nor the dot.
   const place = oneThing(low(at.split(/[,(]/)[0]!));
   return STEPS.test(place) && !several ? { row: place.toLowerCase(), each: "dot" } : { row: "" };

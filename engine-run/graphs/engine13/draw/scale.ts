@@ -144,6 +144,18 @@ export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Ti
   const push = (v: number, text: string) => {
     if (v >= lo - 1e-9 && v <= hi + 1e-9) out.push({ v, text });
   };
+  // Over a few days a midnight is said by its day, and the hours stand between: "12:00", "4 Mar", "12:00".
+  const named = (v: number, secs = false): string =>
+    show === "moment" && Math.abs(v - Math.round(v)) < 1e-9
+      ? `${day(Math.round(v)).getUTCDate()} ${month(day(Math.round(v)).getUTCMonth())}`
+      : clock(v, secs);
+  if (show === "moment" && span >= 2 && span < 7) {
+    const h = [6, 12].find((k) => (span * 24) / k <= n + 0.5);
+    if (h) {
+      for (let i = Math.ceil((lo * 24) / h - 1e-6); i * h <= hi * 24 + 1e-6; i++) push((i * h) / 24, named((i * h) / 24));
+      return out;
+    }
+  }
   if ((show === "time" || show === "moment") && span < 2) {
     const mins = span * 1440,
       s = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360].find((k) => mins / k <= n) ?? 720;
@@ -154,7 +166,7 @@ export function dateTicks(lo: number, hi: number, n: number, show: DateShow): Ti
           return out;
         }
     }
-    for (let i = Math.ceil((lo * 1440) / s - 1e-6); i * s <= hi * 1440 + 1e-6; i++) push((i * s) / 1440, clock((i * s) / 1440, false));
+    for (let i = Math.ceil((lo * 1440) / s - 1e-6); i * s <= hi * 1440 + 1e-6; i++) push((i * s) / 1440, named((i * s) / 1440));
     return out;
   }
   const a = day(lo),

@@ -370,6 +370,7 @@ const NAMES: Record<string, Record<string, Line>> = {
     cross: "Links between the groups that go through {0}",
     share: "Share of the links between the groups that go through {0}",
     rest: "Links between the groups without {0}",
+    sides: "Groups the names stand in",
     crossing: "Links between the groups",
     crossingShare: "Share of links that run between the groups",
     insideShare: "Share of links that stay inside a group",

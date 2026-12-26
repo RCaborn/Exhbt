@@ -13,12 +13,12 @@ import { limitSide, multiplying, noLine, runsDown, twoNames, unsaid } from "./as
 import { momentOf } from "./asked-moment";
 import { markOf } from "./asked-one";
 import { raisedWords } from "./raised-words";
-import { asked as form } from "./forms/asked";
+import { akin, asked as form } from "./forms/asked";
 import { read } from "./forms";
 import { callings, low, Ties } from "./forms/kit";
 import type { Vouched } from "./forms/types";
 import { PLOT_LIMITS } from "./limits";
-import { afterNumber, measured } from "./measure";
+import { afterNumber, measured, pieces } from "./measure";
 import { esc, fitLine, isUnit, parseDay, squash } from "./num";
 import type { Paper } from "./paper";
 import type { RawTable } from "./read";
@@ -62,6 +62,13 @@ export function askedOf(
     copied = p.rows.some((r) => r.values.some((v) => squash(v))) || !p.file.table,
     n = copied ? fromRows(p, paper) : fromFile(p, paper);
   if (isCant(n)) return n;
+  // A cloud's measure names both its scales, and that is how they are told apart.
+  if (p.kind !== "cloud")
+    p.measure = measureOver(
+      p.measure,
+      [p.acrossName, p.kind === "lines" ? (n.called?.at ?? "") : ""],
+      !copied && ["average", "median"].includes(p.file.how) ? readingsEach(n) : [],
+    );
   if (
     !copied &&
     !["shares", "whole"].includes(p.kind) &&
@@ -79,6 +86,13 @@ export function askedOf(
     const as = (s: string): string => p.file.called.find((c) => bare(c.value) === bare(s) && meant(n.names, s) < 0)?.name ?? s;
     p.strong = p.strong.map(as);
     p.note = { ...p.note, on: as(p.note.on) };
+  }
+  if (n.moments) {
+    // A note on "4 March" at "10:13" is on that moment, and the scale is no longer of the hour alone.
+    const day = (s: string): string => p0.file.called.find((c) => bare(c.name) === bare(s))?.value ?? s;
+    if (parseDay(squash(day(p0.note.on)))) p.note = { ...p.note, on: "", at: `${squash(day(p0.note.on))} ${squash(p.note.at)}` };
+    if (/\b(?:hours?|time|clock)\b/i.test(p.acrossName)) p.acrossName = "";
+    if (squash(p.oneIs) && /^(?:day|date)$/i.test(squash(p.oneIs))) p.oneIs = "";
   }
   if (n.codes) {
     const called = (q: string): string => (/^[01]$/.test(squash(q)) ? n.codes![squash(q) as "0" | "1"] : q);
@@ -331,6 +345,50 @@ export function measureAlone(t: string): string {
     .join(" ")
     .trim();
   return /\p{L}{3}/u.test(out) ? (out === t.trim() ? t : out.replace(/[;.,]$/, "")) : t;
+}
+/** How many readings stand behind each average or median. */
+const readingsEach = (n: Numbers): number[] => {
+  const all = new Map<string, number>();
+  if (n.how) n.v.forEach((v, i) => v !== null && all.set(`${n.row[i]}|${n.at?.v[i] ?? ""}`, (all.get(`${n.row[i]}|${n.at?.v[i] ?? ""}`) ?? 0) + 1));
+  return [...all.values()];
+};
+const AGAINST = /^(?:by|against|versus|vs\.?|at (?:each|every)|for (?:each|every)|per)\s+(?:the\s+)?/i,
+  /** Two and up. */ COUNTS = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
+  MIDDLE = /^(?:the )?(?:average|mean|median)s? (?:of|from|over|across|per|for)\b/i;
+/**
+ * The measure without what the picture says in its own place. "By pNPP substrate in mM" is the scale along the bottom, and gave the enzyme's rates its mM. "Median of
+ * three readings per point" stands under the title, counted from the file: one of the points had two.
+ */
+export function measureOver(t: string, across: readonly string[], each: readonly number[]): string {
+  const parts = pieces(squash(t)),
+    names = across.flatMap((a) => [bare(measured(a).name), bare(squash(a.split(/[,(]/)[0]!))]).filter((a) => /\p{L}{3}/u.test(a)),
+    said = (s: string): boolean => {
+      const what = bare(measured(s).name);
+      return names.some((a) => a === what || akin(a, what));
+    },
+    // "Average of three answers from 1 to 7" is how one student's score is made, and stays: there are 60 students in each average, and no three of anything.
+    ours = (s: string): boolean => {
+      const n = COUNTS.flatMap((w, k) => (new RegExp(`\\b${w}\\b`, "i").test(s) ? [k + 2] : [])).concat(
+        (s.match(/(?<![\d.])\d{1,4}(?![\d.])/g) ?? []).map(Number),
+      );
+      return n.every((v) => v >= Math.min(...each) && v <= Math.max(...each));
+    },
+    over = (s: string): boolean => AGAINST.test(s) && said(s.replace(AGAINST, "")),
+    units = across.flatMap((a) => [measured(a).unit, measured(a).tail]).filter(Boolean),
+    kept = parts.filter(
+      (s, i) =>
+        !i ||
+        !(
+          over(s) ||
+          // "Against lead thickness, mm": the unit goes with what it is of.
+          (over(parts[i - 1]!) && units.includes(measured(`x, ${s}`).unit ?? measured(`x, ${s}`).tail)) ||
+          (each.length > 0 && MIDDLE.test(s) && !measured(`x, ${s}`).unit && ours(s))
+        ),
+    );
+  // "Reaction rate against substrate concentration", in one piece.
+  const m = /^(.{4,}?)\s+(?:against|versus|vs\.?)\s+(?:the\s+)?(.+)$/i.exec(kept[0]!);
+  if (m && names.length && said(m[2]!) && (m[1]!.match(/\(/g)?.length ?? 0) === (m[1]!.match(/\)/g)?.length ?? 0)) kept[0] = m[1]!;
+  return kept.length === parts.length && kept[0] === parts[0] ? t : kept.join(", ");
 }
 /** A count of rows under the name of a share, or of an average, is another number than the scale says. */
 const NO_COUNT = /^\W*(?:[\p{L}'\u2019-]+\s){0,2}(?:share|percentage|proportion|per ?cent|mean|average|median)\b/iu,

@@ -331,4 +331,25 @@ for (const [n, rows] of Object.entries(none)) {
     m.tables.flatMap((t) => f.offers(t, m).map((o) => o.says)).join(),
   );
 }
+
+/* Two offices and one adviser between them, in a title that gives no name. "Two" is the offices, and nobody with two links of their own. */
+{
+  const rows: Rows = [["asks", "asked", "asks office", "asked office"]],
+    L = Array.from({ length: 10 }, (_, i) => `L${i + 1}`),
+    H = Array.from({ length: 10 }, (_, i) => `H${i + 1}`);
+  L.forEach((n, i) => rows.push([n, L[(i + 1) % 10]!, "Leeds", "Leeds"], [n, L[(i + 3) % 10]!, "Leeds", "Leeds"]));
+  H.forEach((n, i) => rows.push([n, H[(i + 1) % 10]!, "Hull", "Hull"], [n, H[(i + 4) % 10]!, "Hull", "Hull"]));
+  // L4 is on ten of the thirteen links that cross, and L7 on two.
+  H.forEach((n) => rows.push(["L4", n, "Leeds", "Hull"]));
+  rows.push(["L7", "H2", "Leeds", "Hull"], ["L7", "H5", "Leeds", "Hull"], ["L9", "H6", "Leeds", "Hull"]);
+  const m = await material("links.csv", rows, "# Who asks whom\n\nOne adviser holds 10 of the 13 links between the two offices.");
+  for (const title of [
+    "Between the two offices one adviser holds 10 of the 13 links",
+    "Two offices are joined by one adviser, on 10 of the 13 links between them",
+    "One adviser holds 10 of the 13 links between the two offices",
+  ]) {
+    const g = drawn("net", m, { title, strong: [], rowIs: "adviser", rowsAre: "advisers" });
+    is(`"${title}" marks the one with ten`, !!g && /L4/.test(seen(g)) && !/L7/.test(seen(g)), g ? seen(g).slice(0, 260) : "not drawn");
+  }
+}
 end();

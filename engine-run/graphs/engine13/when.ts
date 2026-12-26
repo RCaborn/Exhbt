@@ -154,8 +154,13 @@ export function timesIn(cells: string[], gap: (s: string) => boolean): { kind: s
   } else {
     // Months with no year that turn over once run on into the next one.
     if (kind === "Month" && inFile && q.every((v) => v.at < 12)) {
-      const down = q.flatMap((v, i) => (i && v.at < q[i - 1]!.at ? [i] : []));
-      if (down.length === 1 && q[q.length - 1]!.at < q[0]!.at) q = q.map((v, i) => (i >= down[0]! ? { ...v, at: v.at + 12 } : v));
+      const on = (l: typeof q): typeof q | null => {
+          const down = l.flatMap((v, i) => (i && v.at < l[i - 1]!.at ? [i] : []));
+          return down.length === 1 && l[l.length - 1]!.at < l[0]!.at ? l.map((v, i) => (i >= down[0]! ? { ...v, at: v.at + 12 } : v)) : null;
+        },
+        // A file kept with its newest month first runs the same way read from its foot, as long as no month is missing.
+        back = on([...q].reverse());
+      q = on(q) ?? (back?.every((v, i) => !i || v.at - back[i - 1]!.at === back[1]!.at - back[0]!.at) ? back : q);
     }
     q.sort((a, b) => a.at - b.at);
     if (q.some((v) => v.w.loose) || kind === "Term") q = q.map((v, i) => ({ ...v, at: i }));

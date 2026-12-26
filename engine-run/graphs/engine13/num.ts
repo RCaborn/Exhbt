@@ -137,6 +137,13 @@ const PLAIN = [
   "kbit/s",
   "Mbit/s",
   "Gbit/s",
+  "OD",
+  "mOD",
+  "mOD/min",
+  "OD600",
+  "RFU",
+  "U/ml",
+  "U/mL",
 ];
 const KNOWN = new Set(["pM", "nM", "µM", "mM", "cm-1", ...Object.keys(SIZED), ...PLAIN]);
 /** One letter is a unit only where a unit is written: in brackets, after a slash, or right after a number. */

@@ -34,6 +34,7 @@ export type Numbers = {
   /** The numbers are times, printed "1:39": minutes and seconds, or hours and minutes. */
   clock?: "min" | "h";
   /** The same of a cloud's scale along the bottom. */ clockAt?: "min" | "h";
+  /** A day from one column of the file and a time from another stand as one moment along the bottom. */ moments?: true;
   /** The unit of the file's own column, where the numbers were worked out. */
   column?: string;
   /** What the file calls the two scales, in words. */

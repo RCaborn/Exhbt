@@ -4,8 +4,9 @@ import { has } from "./col";
 import { mean, median } from "./draw/scale";
 import { number } from "./draw/text";
 import { thereOrNot } from "./forms/yes-no";
-import { isUnit, plainName, squash } from "./num";
+import { isUnit, monthOf, plainName, squash } from "./num";
 import type { Paper } from "./paper";
+import { hoursOf, momentsIn, timesOfDay } from "./asked-day";
 import { clockSaid, colons, timeOf, unclear } from "./clock";
 import { type Clock, written } from "./written";
 import { codedPeople, personLike } from "./person";
@@ -41,7 +42,7 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
     if (part !== "y") cols[part] = c;
     else if (!Y.includes(c)) Y.push(c);
   }
-  let clock: Clock | undefined, clockAt: "min" | undefined;
+  let clock: Clock | undefined, clockAt: Clock | undefined, day: Col | undefined;
   if (!["count", "share"].includes(q.how) && Y.length && Y.every(isClock)) {
     const as = clockSaid(
       Y.flatMap((c) => c.raw),
@@ -56,6 +57,24 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
   if (cols.x && ["lines", "cloud"].includes(p.kind) && isClock(cols.x) && clockSaid(cols.x.raw, `${p.acrossName}. ${cols.x.name}`, text) === "min") {
     cols.x = inClock(cols.x, "min");
     clockAt = "min";
+  } else if (["lines", "cloud"].includes(p.kind) && !["count", "share", "sum"].includes(q.how)) {
+    const both = momentsIn(t, cols.x, cols.by);
+    if (both) {
+      cols.x = both.x;
+      delete cols.by;
+      if (both.by) cols.by = both.by;
+      day = both.day;
+    } else if (timesOfDay(cols.x)) {
+      // 06:00, 10:01 and 22:06 along the bottom stand as far apart as they are. Even steps keep their own names.
+      const c: Col = cols.x,
+        h = c.raw.map((s) => (squash(s) ? hoursOf(s) : NaN)),
+        l = [...new Set(h.filter((v) => !Number.isNaN(v)))].sort((a, b) => a - b),
+        gaps = l.slice(1).map((v, i) => v - l[i]!);
+      if (l.length > 2 && Math.max(...gaps) > Math.min(...gaps) * 1.02) {
+        cols.x = { ...c, type: "number", dp: 4, num: Float64Array.from(h) };
+        clockAt = "h";
+      }
+    }
   }
   const several = Y.length > 1;
   // A row holds two or three numbers side by side. With five rooms in x and two bands in by, the bands are the sides and each room is a row.
@@ -159,6 +178,7 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
       called: { ...(x && !over1 ? { at: headed(x) } : {}), ...(Y.length === 1 && !over ? { v: headed(Y[0]!) } : {}) },
       ...(clock ? { clock } : {}),
       ...(clockAt ? { clockAt } : {}),
+      ...(day ? { moments: true as const } : {}),
       notes: [
         ...(t.recast ?? []),
         ...leftSaid(t, q.leaveOut, several ? Y : []),
@@ -588,6 +608,7 @@ const stepsIn = (c: Col, rows: readonly number[], said: readonly string[], calle
   return isCant(l) ? l : { of: (i) => (l.of(i) < 0 ? null : l.of(i)), dp: 0, steps: l.names, ...(l.codes ? { codes: l.codes } : {}) };
 };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** Where each row stands along the bottom: to scale for numbers and days, in the file's own order for names. */
 function placesIn(c: Col, step: string, rows: readonly number[]): Places | Cant {
@@ -613,10 +634,33 @@ function placesIn(c: Col, step: string, rows: readonly number[]): Places | Cant 
   }
   if (step && step !== "year" && !(c.num && rows.every((i) => gap(i) || c.num![i]! % 1 === 0)))
     return { cant: `The column "${c.name}" holds no dates, so it has no "${step}".` };
-  if (c.num && rows.some((i) => !gap(i))) return { of: (i) => (gap(i) ? null : c.num![i]!), dp: c.dp };
+  if (c.num && rows.some((i) => !gap(i))) return inWordsOf(c, rows) ?? { of: (i) => (gap(i) ? null : c.num![i]!), dp: c.dp };
   const l = levelsOf(c, rows, ["", ""]);
   if (isCant(l)) return l;
   return { of: (i) => (l.of(i) < 0 ? null : l.of(i)), dp: 0, steps: l.names };
+}
+/** "Apr" to "Mar" are steps with names, and no scale from 3 to 14. A month that is missing keeps its place, and its name where the others are months. */
+function inWordsOf(c: Col, rows: readonly number[]): Places | null {
+  if (c.type !== "order" || !c.levels) return null;
+  const l = rows.filter((i) => has(c, i)),
+    at = l.map((i) => c.num![i]!),
+    name = new Map(l.map((i) => [c.num![i]!, squash(c.raw[i] ?? "")]));
+  // "Week 3" says its own number, and so does "2019/20".
+  if (l.every((i) => squash(c.raw[i] ?? "").includes(String(Math.trunc(c.num![i]!))))) return null;
+  const own = [...name.keys()].sort((a, b) => a - b),
+    lo = own[0]!,
+    whole = at.every((v) => v % 1 === 0) && own.at(-1)! - lo < 60,
+    months = [...name.values()].every((s) => monthOf(s) >= 0 && /^[a-z]{3,9}\.?$/i.test(s)),
+    long = months && [...name.values()].some((s) => s.replace(".", "").length > 4),
+    steps = whole
+      ? Array.from(
+          { length: own.at(-1)! - lo + 1 },
+          (_, k) => name.get(lo + k) ?? (months ? (long ? LONG_MONTHS : MONTHS)[(((lo + k) % 12) + 12) % 12]! : ""),
+        )
+      : own.map((v) => name.get(v)!),
+    // A missing step without a name of its own would print as nothing at all.
+    full = steps.every(Boolean) ? steps : own.map((v) => name.get(v)!);
+  return { of: (i) => (has(c, i) ? (full === steps && whole ? c.num![i]! - lo : own.indexOf(c.num![i]!)) : null), dp: 0, steps: full };
 }
 function groupsOf(rows: readonly Entry[]): { row: number; at: number; is: Entry[] }[] {
   const all = new Map<string, { row: number; at: number; is: Entry[] }>();
