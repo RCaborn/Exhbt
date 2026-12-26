@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { APEX } from "@/lib/hosts";
 import { addressPart, nameState } from "@/lib/link-suggest";
 import { givenHash } from "@/lib/start/given";
+import { carry, senderIn } from "@/lib/with";
 
 const MAX = 40;
 /** The example's address in ems, near enough until it is measured. Kept a hair wide, so it never runs over. */
@@ -68,7 +69,7 @@ export function NameForm({ to, action, example, note, children }: { to: string; 
     e.preventDefault();
     if (name) {
       countLeaving(to);
-      return location.assign(to + givenHash({ name, link: address }));
+      return location.assign(carry(to, senderIn(location.search)) + givenHash({ name, link: address }));
     }
     setAsked(true);
     field.current?.focus();

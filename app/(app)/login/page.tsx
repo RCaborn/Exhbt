@@ -12,6 +12,7 @@ import { homeHere } from "@/lib/home-here-server";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
+import { carry, senderIn } from "@/lib/with";
 
 export const metadata: Metadata = { title: "Log in", robots: { index: false } };
 // Drawn for each request, never at build time: whether Google is offered comes from Supabase on the live server (GoogleOrEmail).
@@ -42,10 +43,12 @@ const FAILED = {
  * Log in. Someone already logged in never sees the form: they go straight on to `next`. The header's "Log in" on the
  * marketing host leads here though the person may be logged in (sign-in cookies are host-only, lib/hosts.ts).
  */
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; confirm?: string }> }) {
-  const { next: rawNext, error, confirm } = await searchParams;
-  const next = safeNext(rawNext, landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
-  if (await getCurrentUser()) redirect(next);
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; confirm?: string; with?: string }> }) {
+  const { next: rawNext, error, confirm, with: sender } = await searchParams;
+  const known = safeNext(rawNext, landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
+  if (await getCurrentUser()) redirect(known);
+  // Google or an emailed link may make a new account here, and somebody may have sent them (decision 0062).
+  const next = carry(known, senderIn(`?with=${sender}`));
   const create = `/login/new?next=${encodeURIComponent(next)}`;
   const failed = error === "link" || error === "google" || error === "busy" ? error : undefined;
   return (

@@ -1,0 +1,539 @@
+import { expect, test } from "@playwright/test";
+import type { Charge } from "../lib/affiliates";
+import { AFFILIATE_PENCE, PRICE_PENCE } from "../lib/entitlements";
+import { calls, functions, lacking, on, stand, STORES, tables, type Which } from "./graphs-stores";
+
+/*
+ * Affiliates (decision 0062) on both stores: the memory one, and the live one over the stand-in for the database
+ * (./graphs-stores.ts), with and without the columns 20261226000000_affiliates.sql adds. It opens no page, and Stripe is
+ * a function handed in. The rules by themselves are e2e/affiliates-rules.spec.ts.
+ */
+
+/** The request these run in: its cookies, and the headers it came with. */
+const jar = new Map<string, { value: string; domain?: string; maxAge?: number }>();
+const sent = new Headers();
+stand("next/headers", {
+  headers: async () => sent,
+  cookies: async () => ({
+    get: (name: string) => jar.get(name),
+    set: ({ name, ...c }: { name: string; value: string; domain?: string; maxAge?: number }) => void (c.maxAge === 0 ? was.push({ name, ...c }) && jar.delete(name) : jar.set(name, c)),
+  }),
+});
+/** What was taken out, and how. */
+const was: { name: string; domain?: string }[] = [];
+/* eslint-disable @typescript-eslint/no-require-imports */
+const site = require("../lib/affiliates-server") as typeof import("../lib/affiliates-server");
+const { memorySnapshot } = require("../lib/store") as typeof import("../lib/store");
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+/** As pay_affiliates does, whose own SQL was run on a real Postgres before it was written here. */
+functions.set("pay_affiliates", ({ p_by, p_rows }) => {
+  const rows = p_rows as { id: string; ref: string; off: boolean }[], all = tables.get("referrals")!;
+  const hit = rows.map((t) => [t, all.find((r) => r.id === t.id && (t.off ? r.status === "credited" && r.voided_at && !r.taken_off : r.status === "earned"))] as const);
+  if (hit.some(([, r]) => !r) || !rows.some((t) => !t.off)) throw new Error("already paid");
+  for (const [t, r] of hit) Object.assign(r!, t.off ? { taken_off: t.ref } : { status: "credited", credited_at: new Date().toISOString(), credit_ref: t.ref, paid_by: p_by });
+});
+
+/** Every column the change adds. */
+const NEW = [
+  ...["affiliate_at", "affiliate_terms", "affiliate_name", "affiliate_closed_at", "affiliate_closed_by"].map((c) => `profiles.${c}`),
+  ...["customer_id", "pence", "reward", "plan", "voided_at", "void_why", "paid_by", "taken_off"].map((c) => `referrals.${c}`),
+];
+
+const DAY = 86_400_000;
+const ago = (days: number) => new Date(Date.now() - days * DAY);
+const good = async (): Promise<Charge> => ({ pence: PRICE_PENCE.premium, refunded: 0, disputed: false, card: null });
+
+let n = 0;
+/** A store with nobody of these in it but whom a test makes. Each name is new, so tests never meet. */
+function world(which: Which) {
+  const { store } = on(which);
+  const made = (id: string, days: number) => {
+    if (which === "supabase") return void tables.set("profiles", [...(tables.get("profiles") ?? []), { id, email: `${id}@x.test`, name: id, created_at: ago(days).toISOString(), affiliate_at: null, affiliate_name: null, affiliate_closed_at: null, affiliate_closed_by: null }]);
+    memorySnapshot()!.profiles.set(id, { userId: id, name: id, createdAt: ago(days).toISOString(), layout: {} } as never);
+  };
+  const person = (word: string, days = 1) => {
+    const id = `${word}-${++n}`;
+    made(id, days);
+    return id;
+  };
+  const affiliate = async (word = "maya") => {
+    const id = person(word, 400);
+    expect(await site.join(id, { name: id, adult: true, ad: true, visa: false })).toEqual({ ok: true });
+    return id;
+  };
+  const founder = (word = "founder") => {
+    const id = person(word, 400);
+    if (which === "supabase") tables.get("profiles")!.find((p) => p.id === id)!.role = "exhbt_admin";
+    else (memorySnapshot()!.admins ??= new Set()).add(id);
+    return id;
+  };
+  type Pay = Partial<Parameters<typeof site.recordSale>[0]>;
+  /** What the webhook does once the plan is saved. */
+  const pays = async (userId: string, over: Pay = {}) => {
+    const subscriptionId = over.subscriptionId ?? `sub_${userId}`;
+    await store.upsertSubscription({ userId, plan: over.plan ?? "premium", status: "active", customerId: `cus_${userId}`, subscriptionId, renewsAt: null, lastEventAt: null });
+    await site.recordSale({ userId, livemode: false, paid: true, pence: PRICE_PENCE.premium, currency: "gbp", plan: "premium", customerId: `cus_${userId}`, subscriptionId, at: new Date(), ...over });
+  };
+  /** A student this person sent, who paid so many days ago. */
+  const sold = async (sender: string, days: number, over: Pay = {}) => {
+    const id = person("sam", days + 1);
+    expect(await store.setReferrer(id, sender)).toBe(true);
+    await pays(id, { at: ago(days), ...over });
+    return id;
+  };
+  const row = async (id: string) => (await store.getReferral(id))!;
+  return { store, person, affiliate, founder, pays, sold, row };
+}
+
+test.beforeEach(() => {
+  process.env.EXHBT_AFFILIATES = "on";
+  jar.clear();
+  was.length = calls.length = 0;
+  lacking.clear();
+  for (const k of [...sent.keys()]) sent.delete(k);
+});
+test.afterAll(() => {
+  delete process.env.EXHBT_AFFILIATES;
+  delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+});
+
+for (const which of STORES)
+  test.describe(`On the ${which} store`, () => {
+    test("joining takes a name once, for one person", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const theo = w.person("theo");
+      const said = { adult: true, ad: true, visa: false };
+      expect(await site.join(theo, { ...said, name: maya })).toEqual({ ok: false, error: "Somebody has that one" });
+      expect(await site.nameTaken(maya)).toBe("Somebody has that one");
+      expect(await site.nameTaken(theo)).toBeNull();
+      expect(await site.join(theo, { ...said, visa: true, name: theo })).toMatchObject({ ok: false });
+      expect(await w.store.getAffiliate(theo)).toBeNull();
+      expect(await site.join(theo, { ...said, name: ` ${theo.toUpperCase()} ` })).toEqual({ ok: true });
+      expect(await site.join(theo, { ...said, name: `${theo}b` })).toEqual({ ok: false, error: "You have a link already." });
+      expect(await w.store.getAffiliate(theo)).toMatchObject({ name: theo, terms: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), closedAt: null });
+      expect(await w.store.findAffiliate(theo)).toMatchObject({ userId: theo });
+    });
+
+    test("a new account is saved with whoever sent it, once, and the address is tidy after", async () => {
+      const w = world(which);
+      const [maya, theo] = [await w.affiliate(), await w.affiliate("theo")];
+      const sam = w.person("sam");
+      const at = new Date().toISOString();
+      expect(await site.recordSender({ id: sam, created_at: at }, `/build?step=make&for=1&with=${maya}`)).toBe("/build?step=make&for=1");
+      expect(await w.row(sam)).toMatchObject({ referrerId: maya, status: "pending" });
+      // Their second visit, by somebody else's link.
+      expect(await site.recordSender({ id: sam, created_at: at }, `/build?with=${theo}`)).toBe("/build");
+      expect((await w.row(sam)).referrerId).toBe(maya);
+    });
+
+    test("nobody is saved for an old account, one's own link, a name nobody has or a closed one", async () => {
+      const w = world(which);
+      const [maya, theo, gone] = [await w.affiliate(), await w.affiliate("theo"), await w.affiliate("gone")];
+      const founder = w.founder();
+      await site.pause(founder, theo);
+      expect(await site.leave(gone)).toEqual({ ok: true });
+      const now = new Date().toISOString();
+      const cases: [id: string, madeAt: string, name: string][] = [
+        [w.person("old"), ago(2).toISOString(), maya],
+        [maya, now, maya],
+        [w.person("sam"), now, "nobody-has-this"],
+        [w.person("sam"), now, theo],
+        [w.person("sam"), now, gone],
+      ];
+      for (const [id, madeAt, name] of cases) {
+        expect(await site.recordSender({ id, created_at: madeAt }, `/build?with=${name}`), name).toBe("/build");
+        expect(await w.store.getReferral(id), `${id} by ${name}`).toBeNull();
+      }
+    });
+
+    test("Yes keeps the sender for thirty days, and nothing else does", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      sent.set("host", "www.exhbt.co.uk");
+      await site.remember("nobody-has-this");
+      expect(jar.size).toBe(0);
+      await site.remember(maya);
+      const kept = jar.get("exhbt_ref")!;
+      expect(kept).toMatchObject({ domain: ".exhbt.co.uk", maxAge: 30 * 86_400, httpOnly: true, sameSite: "lax", path: "/" });
+      // Signing up later with no name in the address, on the app's own host.
+      sent.set("host", "app.exhbt.co.uk");
+      const sam = w.person("sam");
+      await site.recordSender({ id: sam, created_at: new Date().toISOString() }, "/portfolio");
+      expect((await w.row(sam)).referrerId).toBe(maya);
+      // Taken out with the domain it was set for, or the browser would keep it.
+      expect(was).toEqual([expect.objectContaining({ name: "exhbt_ref", domain: ".exhbt.co.uk", path: "/" })]);
+      expect(jar.size).toBe(0);
+      // One that was altered says nothing, and nor does an old one.
+      const other = w.person("sam");
+      for (const value of [`${kept.value}x`, maya, "", "e30.e30"]) {
+        jar.set("exhbt_ref", { value });
+        await site.recordSender({ id: other, created_at: new Date().toISOString() }, "/portfolio");
+        expect(await w.store.getReferral(other), value).toBeNull();
+      }
+      const real = Date.now;
+      try {
+        Date.now = () => real() + 31 * DAY;
+        jar.set("exhbt_ref", kept);
+        await site.recordSender({ id: other, created_at: new Date(real() + 31 * DAY).toISOString() }, "/portfolio");
+      } finally {
+        Date.now = real;
+      }
+      expect(await w.store.getReferral(other)).toBeNull();
+      // On a developer's machine and on previews it is that host's alone.
+      sent.set("host", "localhost:3000");
+      await site.remember(maya);
+      expect(jar.get("exhbt_ref")!.domain).toBeUndefined();
+      await site.forgetSender();
+      expect(jar.size).toBe(0);
+    });
+
+    test("a name typed on Billing is saved, changed and taken out, until they pay", async () => {
+      const w = world(which);
+      const [maya, theo] = [await w.affiliate(), await w.affiliate("theo")];
+      const sam = w.person("sam", 80);
+      expect(await site.senderOf(sam)).toEqual({ name: null, canChange: true });
+      expect(await site.saySender(sam, `https://exhbt.co.uk/with/${maya}`)).toEqual({ ok: true });
+      expect(await site.senderOf(sam)).toEqual({ name: maya, canChange: true });
+      expect(await site.saySender(sam, theo)).toEqual({ ok: true });
+      expect((await w.row(sam)).referrerId).toBe(theo);
+      expect(await site.saySender(sam, "nobody-has-this")).toMatchObject({ ok: false, error: expect.stringContaining("Nobody has that name") });
+      expect((await w.row(sam)).referrerId).toBe(theo);
+      expect(await site.saySender(sam, "")).toEqual({ ok: true });
+      expect(await w.store.getReferral(sam)).toBeNull();
+      expect(await site.saySender(sam, maya)).toEqual({ ok: true });
+      await w.pays(sam);
+      expect((await w.row(sam)).status).toBe("earned");
+      for (const typed of [theo, ""]) expect(await site.saySender(sam, typed)).toMatchObject({ ok: false });
+      expect(await site.senderOf(sam)).toEqual({ name: maya, canChange: false });
+      expect((await w.row(sam)).referrerId).toBe(maya);
+
+      expect(await site.saySender(maya, maya)).toMatchObject({ ok: false, error: expect.stringContaining("That’s you") });
+      const old = w.person("old", 91);
+      expect(await site.saySender(old, maya)).toMatchObject({ ok: false, error: expect.stringContaining("90 days") });
+      expect(await site.senderOf(old)).toEqual({ name: null, canChange: false });
+      // Somebody who has paid for a plan before, and one we gave a plan to.
+      const [before, given] = [w.person("before"), w.person("given")];
+      for (const [id, sub] of [[before, "sub_old"], [given, "comp_1"]] as const) await w.store.upsertSubscription({ userId: id, plan: "premium", status: "canceled", customerId: null, subscriptionId: `${sub}${id}`, renewsAt: null });
+      expect(await site.saySender(before, maya)).toMatchObject({ ok: false });
+      expect(await site.saySender(given, maya)).toEqual({ ok: true });
+    });
+
+    test("a first year earns once, however often the event comes, and a second plan earns nothing", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const sam = w.person("sam");
+      await w.store.setReferrer(sam, maya);
+      const at = ago(0);
+      await w.pays(sam, { at });
+      const first = await w.row(sam);
+      expect(first).toMatchObject({ status: "earned", earnedAt: at.toISOString(), customerId: `cus_${sam}`, pence: PRICE_PENCE.premium, reward: AFFILIATE_PENCE, plan: "premium" });
+      await w.pays(sam, { at: new Date() });
+      await w.pays(sam, { subscriptionId: `sub_2${sam}`, plan: "max", pence: PRICE_PENCE.max });
+      expect(await w.row(sam)).toEqual(first);
+      expect(await w.store.listReferrals(maya)).toHaveLength(1);
+    });
+
+    test("a payment that isn't a sale leaves the student as they were", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const cases: [why: string, over: Parameters<typeof w.pays>[1], days?: number][] = [
+        ["a free first year", { pence: 0 }],
+        ["a sale of a pound", { pence: 100 }],
+        ["a Max at half price", { plan: "max", pence: PRICE_PENCE.max / 2 }],
+        ["money that hasn't come", { paid: false }],
+        ["an account of 91 days", {}, 91],
+      ];
+      for (const [why, over, days] of cases) {
+        const sam = w.person("sam", days);
+        await w.store.setReferrer(sam, maya);
+        await w.pays(sam, over);
+        expect((await w.row(sam)).status, why).toBe("pending");
+      }
+      // A free first year and then a paid one: that isn't their first. One that never went through doesn't use it up.
+      const [free, stopped] = [w.person("sam"), w.person("sam")];
+      for (const id of [free, stopped]) await w.store.setReferrer(id, maya);
+      await w.pays(free, { pence: 0 });
+      await w.pays(free, { subscriptionId: `sub_2${free}` });
+      expect((await w.row(free)).status).toBe("pending");
+      await w.store.upsertSubscription({ userId: stopped, plan: "premium", status: "incomplete_expired", customerId: null, subscriptionId: `sub_0${stopped}`, renewsAt: null });
+      await w.pays(stopped);
+      expect((await w.row(stopped)).status).toBe("earned");
+      // Somebody nobody sent.
+      const alone = w.person("sam");
+      await w.pays(alone);
+      expect(await w.store.getReferral(alone)).toBeNull();
+    });
+
+    // The memory store is refused on a finished site.
+    if (which === "supabase") test("a test payment counts in development and never on a finished site", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const [a, b] = [w.person("sam"), w.person("sam")];
+      for (const id of [a, b]) await w.store.setReferrer(id, maya);
+      const env = process.env as Record<string, string | undefined>, had = env.NODE_ENV;
+      try {
+        env.NODE_ENV = "production";
+        await w.pays(a, { livemode: false });
+        await w.pays(b, { livemode: true });
+      } finally {
+        if (had === undefined) delete env.NODE_ENV;
+        else env.NODE_ENV = had;
+      }
+      expect((await w.row(a)).status).toBe("pending");
+      expect((await w.row(b)).status).toBe("earned");
+    });
+
+    test("left: what is there is paid however small, and no more is earned. Paused: earned, held, and paid once open", async () => {
+      const w = world(which);
+      const founder = w.founder();
+      const [gone, paused] = [await w.affiliate("gone"), await w.affiliate("paused")];
+      const late = [w.person("sam"), w.person("sam")];
+      for (const [i, who] of [gone, paused].entries()) {
+        await w.sold(who, 31);
+        await w.store.setReferrer(late[i]!, who);
+      }
+      const due = async () => Object.fromEntries((await site.foundersList(founder, new Date(), good)).toPay.filter((p) => [gone, paused].includes(p.userId)).map((p) => [p.userId, p.pence]));
+      expect(await due()).toEqual({});
+      expect(await site.leave(gone)).toEqual({ ok: true });
+      await site.pause(founder, paused);
+      expect(await due()).toEqual({ [gone]: AFFILIATE_PENCE });
+      for (const id of late) await w.pays(id);
+      expect((await w.row(late[0]!)).status).toBe("pending");
+      expect((await w.row(late[1]!)).status).toBe("earned");
+      // Leaving doesn't end a pause, and coming back doesn't either.
+      for (const go of [site.leave, site.comeBack]) expect(await go(paused)).toMatchObject({ ok: false });
+      expect(await due()).toEqual({ [gone]: AFFILIATE_PENCE });
+      for (let i = 0; i < 4; i++) await w.sold(paused, 31);
+      await site.unpause(founder, paused);
+      expect(await due()).toEqual({ [gone]: AFFILIATE_PENCE, [paused]: 5 * AFFILIATE_PENCE });
+      expect(await site.comeBack(gone)).toEqual({ ok: true });
+      expect((await w.store.getAffiliate(gone))!.closedAt).toBeNull();
+    });
+
+    test("Stripe is asked before anybody is paid: a refund, a dispute and no answer each hold their own sale back", async () => {
+      const w = world(which);
+      const founder = w.founder();
+      const maya = await w.affiliate();
+      const sams: string[] = [];
+      for (let i = 0; i < 9; i++) sams.push(await w.sold(maya, 31));
+      const young = await w.sold(maya, 29);
+      const [refunded, disputed, silent, kind] = sams.map((s) => `cus_${s}`);
+      const asked: string[] = [];
+      const answers = async (customer: string): Promise<Charge> => {
+        asked.push(customer);
+        if (customer === silent) throw new Error("no answer");
+        return { ...(await good()), refunded: customer === refunded ? 900 : customer === kind ? 100 : 0, disputed: customer === disputed };
+      };
+      const theirs = async (ask = answers) => {
+        const list = await site.foundersList(founder, new Date(), ask);
+        return { ...list, maya: list.toPay.find((p) => p.userId === maya) };
+      };
+      const list = await theirs();
+      expect(list.unchecked).toBe(1);
+      expect(list.maya).toMatchObject({ pence: 6 * AFFILIATE_PENCE, reference: expect.stringMatching(/^EXHBT [2-9A-HJ-NP-Z]{6}$/) });
+      expect(asked).not.toContain(`cus_${young}`);
+      expect(await w.row(sams[0]!)).toMatchObject({ status: "earned", voidWhy: "refunded" });
+      expect(await w.row(sams[1]!)).toMatchObject({ status: "earned", voidWhy: "disputed" });
+      // The next time it answers. What was voided stays voided, with the reason it had, and isn't asked about.
+      asked.length = 0;
+      const next = await theirs(async (c) => (asked.push(c), good()));
+      expect(next).toMatchObject({ unchecked: 0, maya: { pence: 7 * AFFILIATE_PENCE } });
+      expect(asked).not.toContain(refunded);
+      expect(next.maya!.reference).not.toBe(list.maya!.reference);
+      expect((await theirs(good)).maya!.reference).toBe(next.maya!.reference);
+    });
+
+    test("a refund before thirty days is never due; one after it was paid comes out of the next payment", async () => {
+      const w = world(which);
+      const founder = w.founder();
+      const maya = await w.affiliate();
+      const [early] = [await w.sold(maya, 10)];
+      const sams: string[] = [];
+      for (let i = 0; i < 5; i++) sams.push(await w.sold(maya, 40));
+      const back = new Set([`cus_${early}`]);
+      const ask = async (c: string): Promise<Charge> => ({ ...(await good()), refunded: back.has(c) ? 900 : 0 });
+      const list = async (now = new Date()) => (await site.foundersList(founder, now, ask)).toPay.find((p) => p.userId === maya);
+      const first = (await list())!;
+      expect(first.ready.map((r) => r.referredId).sort()).toEqual([...sams].sort());
+      expect(await site.markPaid(founder, await site.shownToPay([first]))).toEqual({ ok: true });
+      expect(await list()).toBeUndefined();
+
+      back.add(`cus_${sams[0]}`);
+      for (let i = 0; i < 5; i++) await w.sold(maya, 35);
+      // Five ready and one to come off is under the least we pay, so it waits.
+      expect(await list()).toBeUndefined();
+      expect(await w.row(sams[0]!)).toMatchObject({ status: "credited", voidWhy: "refunded", creditRef: first.reference });
+      await w.sold(maya, 35);
+      const second = (await list())!;
+      expect(second).toMatchObject({ pence: 5 * AFFILIATE_PENCE, off: [{ referredId: sams[0] }] });
+      expect(await site.markPaid(founder, await site.shownToPay([second]))).toEqual({ ok: true });
+      expect((await w.row(sams[0]!)).takenOff).toBe(second.reference);
+      const mine = (await site.myAffiliate(maya))!;
+      expect(mine.payments.map((p) => [p.ref, p.students, p.pence]).sort()).toEqual([[first.reference, 5, 5 * AFFILIATE_PENCE], [second.reference, 6, 5 * AFFILIATE_PENCE]].sort());
+      expect(await list(new Date(Date.now() + 25 * DAY))).toBeUndefined();
+    });
+
+    test("Paid pays exactly what was shown, once, whoever presses first, and says who", async () => {
+      const w = world(which);
+      const [rory, alex] = [w.founder("one"), w.founder("two")];
+      const [maya, theo] = [await w.affiliate(), await w.affiliate("theo")];
+      for (let i = 0; i < 5; i++) for (const who of [maya, theo]) await w.sold(who, 31);
+      const people = async () => (await site.foundersList(rory, new Date(), good)).toPay.filter((p) => [maya, theo].includes(p.userId));
+      const shown = await site.shownToPay(await people());
+      // Ready since the page was opened, so not on it.
+      const later = await w.sold(maya, 31);
+      const both = await Promise.all([site.markPaid(rory, shown), site.markPaid(alex, shown)]);
+      expect(both.filter((r) => r.ok)).toHaveLength(1);
+      const [first, second] = both[0]!.ok ? [rory, both[1]!] : [alex, both[0]!];
+      expect(second).toEqual({ ok: false, error: expect.stringMatching(new RegExp(`^${first} marked these paid at \\d\\d:\\d\\d on \\d+ \\w+\\. Nothing has changed\\.$`)) });
+      const rows = [...(await w.store.listReferrals(maya)), ...(await w.store.listReferrals(theo))];
+      expect(rows.filter((r) => r.status === "credited")).toHaveLength(10);
+      expect(new Set(rows.filter((r) => r.status === "credited").map((r) => r.paidBy))).toEqual(new Set([first]));
+      expect(new Set(rows.map((r) => r.creditRef).filter(Boolean)).size).toBe(2);
+      expect((await w.row(later)).status).toBe("earned");
+      // Pressed again by the same person.
+      expect(await site.markPaid(first, shown)).toEqual({ ok: false, error: expect.stringMatching(/^You marked these paid at /) });
+      // A list with one paid row in it and one that isn't pays neither.
+      const mixed = await site.shownToPay([{ ready: [rows.find((r) => r.status === "credited")!, await w.row(later)], off: [], reference: "EXHBT MIXED" }]);
+      expect(await site.markPaid(rory, mixed)).toMatchObject({ ok: false });
+      expect((await w.row(later)).status).toBe("earned");
+      // Nothing but a list we signed, and nobody but a founder.
+      for (const made of ["", "pay|[]", `${shown.slice(0, -3)}abc`]) expect(await site.markPaid(rory, made)).toMatchObject({ ok: false });
+      await expect(site.markPaid(maya, shown)).rejects.toThrow("forbidden");
+      for (const only of [() => site.foundersList(maya), () => site.pause(maya, theo), () => site.unpause(maya, theo)]) await expect(only()).rejects.toThrow("forbidden");
+    });
+
+    test("two students on one card are marked, and so are many sales in one month", async () => {
+      const w = world(which);
+      const founder = w.founder();
+      const [maya, theo] = [await w.affiliate(), await w.affiliate("theo")];
+      const month = new Date("2027-03-20T12:00:00Z");
+      const at = new Date("2027-02-02T12:00:00Z");
+      const cards = new Map<string, string>();
+      for (let i = 0; i < 6; i++) await w.sold(maya, 1, { at });
+      for (let i = 0; i < 5; i++) cards.set(`cus_${await w.sold(theo, 1, { at })}`, i < 3 ? "one card" : `card ${i}`);
+      const { toPay } = await site.foundersList(founder, month, async (c) => ({ ...(await good()), card: cards.get(c) ?? c }));
+      expect(toPay.find((p) => p.userId === maya)!.look).toEqual({ sameCard: 0, inAMonth: 6 });
+      expect(toPay.find((p) => p.userId === theo)!.look).toEqual({ sameCard: 3, inAMonth: 0 });
+    });
+
+    test("their dashboard counts, and never says who", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      sent.set("user-agent", "Mozilla/5.0");
+      for (const opened of [site.linkOpened, site.linkOpened, site.startOpened]) expect((await opened(maya))!.userId).toBe(maya);
+      sent.set("user-agent", "WhatsApp/2.2");
+      expect((await site.linkOpened(maya))!.userId).toBe(maya);
+      expect(await site.linkOpened("nobody-has-this")).toBeNull();
+      const sams = [await w.sold(maya, 31), await w.sold(maya, 3), w.person("sam")];
+      await w.store.setReferrer(sams[2]!, maya);
+      await expect.poll(async () => (await site.myAffiliate(maya))!.counts).toEqual({ opened: 2, started: 1, accounts: 3, paid: 2 });
+      const mine = (await site.myAffiliate(maya))!;
+      expect(mine).toMatchObject({ name: maya, state: "open", pence: { waiting: AFFILIATE_PENCE, ready: AFFILIATE_PENCE, paid: 0, due: 0 }, payments: [] });
+      expect(mine.sales.map((s) => s.is).sort()).toEqual(["ready", "waiting"]);
+      for (const secret of [...sams, "cus_", "sub_"]) expect(JSON.stringify(mine)).not.toContain(secret);
+      expect(await site.myAffiliate(sams[0]!)).toBeNull();
+      expect(await site.owedTo(maya)).toBe(2 * AFFILIATE_PENCE);
+      expect(await site.owedTo(sams[0]!)).toBe(0);
+    });
+
+    test("a student who deletes their account takes nothing from the sender, and a sender who does leaves what was paid on record", async () => {
+      const w = world(which);
+      const founder = w.founder();
+      const maya = await w.affiliate();
+      const sams: string[] = [];
+      for (let i = 0; i < 5; i++) sams.push(await w.sold(maya, 31));
+      const [pending, theirs] = [w.person("sam"), w.person("sam")];
+      for (const id of [pending, theirs]) await w.store.setReferrer(id, maya);
+      await w.store.deleteUserData(sams[0]!);
+      await w.store.deleteUserData(pending);
+      const rows = await w.store.listReferrals(maya);
+      expect(rows).toHaveLength(6);
+      expect(rows.find((r) => r.customerId === `cus_${sams[0]}`)).toMatchObject({ referredId: null, status: "earned" });
+      const due = (await site.foundersList(founder, new Date(), good)).toPay.find((p) => p.userId === maya)!;
+      expect(due.pence).toBe(5 * AFFILIATE_PENCE);
+      expect(await site.markPaid(founder, await site.shownToPay([due]))).toEqual({ ok: true });
+
+      const said = JSON.stringify(await w.store.exportUserData(maya));
+      expect(said).toContain(due.reference);
+      for (const secret of [...sams, founder]) expect(said).not.toContain(secret);
+
+      await w.store.deleteUserData(maya);
+      const left = (await w.store.listReferrals()).filter((r) => r.creditRef === due.reference);
+      expect(left).toHaveLength(5);
+      expect(left.every((r) => r.referrerId === null && r.reward === AFFILIATE_PENCE && r.paidBy === founder)).toBe(true);
+      // The student who hadn't paid yet has nobody to earn for.
+      expect(await w.store.getReferral(theirs)).toBeNull();
+      expect(await w.store.findAffiliate(maya)).toBeNull();
+    });
+  });
+
+test.describe("A database that hasn't had the change", () => {
+  test.beforeEach(() => NEW.forEach((c) => lacking.add(c)));
+
+  test("with the switch off, nothing asks for a new column: signing in, a link, the webhook, deleting and the board", async () => {
+    process.env.EXHBT_AFFILIATES = "off";
+    const w = world("supabase");
+    const [sam, founder] = [w.person("sam"), w.founder()];
+    calls.length = 0;
+    expect(await site.recordSender({ id: sam, created_at: new Date().toISOString() }, "/build?step=make&with=maya")).toBe("/build?step=make");
+    expect(await site.linkOpened("maya")).toBeNull();
+    expect(await site.startOpened("maya")).toBeNull();
+    await site.recordSale({ userId: sam, livemode: true, paid: true, pence: 900, currency: "gbp", plan: "premium", customerId: "cus_1", subscriptionId: "sub_1", at: new Date() });
+    // Not a question of the database, let alone one that names a column.
+    expect(calls).toEqual([]);
+    // These run whatever the switch says, on the columns there have always been.
+    tables.set("referrals", [
+      { id: "1", referrer_id: sam, referred_id: "x", status: "pending", created_at: ago(1).toISOString() },
+      { id: "2", referrer_id: "y", referred_id: sam, status: "earned", created_at: ago(1).toISOString() },
+    ]);
+    expect(await w.store.exportUserData(sam)).toMatchObject({ referralsYouMade: [{ status: "pending" }], referralOnYourAccount: { status: "earned" } });
+    expect((await w.store.adminRows(founder, "referrals", null)).rows).toHaveLength(2);
+    await w.store.deleteUserData(sam);
+    expect(tables.get("referrals")).toEqual([expect.objectContaining({ id: "2", referred_id: null })]);
+    expect(tables.get("profiles")!.some((p) => p.id === sam)).toBe(false);
+  });
+
+  test("with it on, a page says the database isn't ready, and everybody else carries on", async () => {
+    const w = world("supabase");
+    const [sam, founder] = [w.person("sam"), w.founder()];
+    const notReady = { ok: false, error: site.NOT_READY };
+    expect(await site.ifReady(site.myAffiliate(sam))).toBeNull();
+    expect(await site.ifReady(site.senderOf(sam))).toBeNull();
+    expect(await site.ifReady(site.foundersList(founder))).toBeNull();
+    expect(await site.ifReady(site.nameTaken("maya"))).toBeNull();
+    expect(await site.join(sam, { name: "maya", adult: true, ad: true, visa: false })).toEqual(notReady);
+    expect(await site.saySender(sam, "maya")).toEqual(notReady);
+    expect(await site.leave(sam)).toEqual(notReady);
+    functions.set("was", functions.get("pay_affiliates")!);
+    functions.delete("pay_affiliates");
+    try {
+      expect(await site.markPaid(founder, await site.shownToPay([{ ready: [{ id: "1" } as never], off: [], reference: "EXHBT AAAAAA" }]))).toEqual(notReady);
+    } finally {
+      functions.set("pay_affiliates", functions.get("was")!);
+    }
+    expect(await site.owedTo(sam)).toBe(0);
+    // Signing in, a link and the webhook: none of them throws.
+    expect(await site.recordSender({ id: sam, created_at: new Date().toISOString() }, "/build?with=maya")).toBe("/build");
+    expect(await site.linkOpened("maya")).toBeNull();
+    await site.recordSale({ userId: sam, livemode: true, paid: true, pence: 900, currency: "gbp", plan: "premium", customerId: "cus_1", subscriptionId: "sub_1", at: new Date() });
+  });
+
+  test("another fault of the database is not taken for that: Stripe is told, and sends the event again", async () => {
+    lacking.clear();
+    const w = world("supabase");
+    const sam = w.person("sam");
+    const was = tables.get("referrals");
+    tables.set("referrals", null as never);
+    Object.defineProperty(tables, "get", { value: (k: string) => { if (k === "referrals") throw new Error("connection lost"); return Map.prototype.get.call(tables, k); }, configurable: true });
+    try {
+      await expect(site.recordSale({ userId: sam, livemode: true, paid: true, pence: 900, currency: "gbp", plan: "premium", customerId: "cus_1", subscriptionId: "sub_1", at: new Date() })).rejects.toThrow("connection lost");
+    } finally {
+      delete (tables as { get?: unknown }).get;
+      tables.set("referrals", was ?? []);
+    }
+  });
+});

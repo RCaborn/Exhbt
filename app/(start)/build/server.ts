@@ -18,6 +18,7 @@ import { getStore } from "@/lib/store";
 import { startPageOnNew } from "@/lib/themes-here-server";
 import { hangFirst } from "@/lib/tiles/first-hang";
 import { TRY_START_COOKIE } from "@/lib/try-first";
+import { carry, senderIn } from "@/lib/with";
 
 const OFF = "This isn’t available yet.";
 const NOT_SAVED = "We couldn’t save your answers just now. They’re still in this browser. Try again in a moment.";
@@ -160,9 +161,9 @@ export type StartEmailed = { ok: true; devLink?: string } | { ok: false; error: 
  * Emails a link to log in with that comes back to the start. The same email and the same limits as "Email me a link"
  * (requestLink, app/(app)/login/actions.ts), and the same answer whether or not the address has an account; but it
  * answers where it was asked instead of going to "Check your email", because the person's file is in this page.
- * `buildId` goes round with the link, so it is their own answers that it opens.
+ * `buildId` goes round with the link, so it is their own answers that it opens; and so does `sender`, whoever sent them (decision 0062).
  */
-export async function emailStartLink(address: unknown, buildId: unknown): Promise<StartEmailed> {
+export async function emailStartLink(address: unknown, buildId: unknown, sender?: unknown): Promise<StartEmailed> {
   if (!(await startOpen())) return { ok: false, error: OFF };
   const email = z.email().safeParse(String(address ?? "").trim().toLowerCase());
   if (!email.success) return { ok: false, error: "Type an email address, like alex@example.com." };
@@ -170,7 +171,7 @@ export async function emailStartLink(address: unknown, buildId: unknown): Promis
   const refused = await emailLimits(email.data);
   if (refused) return { ok: false, error: refused.error };
   try {
-    return { ok: true, ...(await sendMagicLink(email.data, await backWithPass(buildId), { start: true })) };
+    return { ok: true, ...(await sendMagicLink(email.data, carry(await backWithPass(buildId), senderIn(`?with=${String(sender ?? "")}`)), { start: true })) };
   } catch (e) {
     console.error("the start's sign-in email failed", (e as Error).message);
     return { ok: false, error: "We couldn’t send the email just now. Your answers are safe in this browser. Try again in a minute." };

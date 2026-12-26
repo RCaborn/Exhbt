@@ -129,8 +129,6 @@ export default defineConfig({
       // and keeps it whatever the default says. e2e/editor-admin-switch.spec.ts tests the classic editor for everyone, per browser.
       EXHBT_EDITOR: "page",
       // "Use a link" on job links may read this server's own /dev/listing page (never in production).
-      // Referrals are off in production; this turns them on here, with the Stripe credit recorded, not sent (lib/referrals.ts).
-      EXHBT_REFERRALS_TEST: "1",
       // Deleting an account cancels a paid plan through a recorded stand-in, not Stripe (lib/account-delete.ts; never in production).
       EXHBT_STRIPE_CANCEL_TEST: "1",
       EXHBT_LISTING_TEST_ORIGIN: `http://localhost:${PORT}` },

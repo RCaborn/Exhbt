@@ -1,6 +1,6 @@
 # A throwaway run from night/gh-run.sh. The branch it is on is never merged.
 name: WebKit
-run-name: "probe adminboard fix2"
+run-name: "probe adminboard aff-roads"
 on:
   workflow_dispatch:
 concurrency:
@@ -9,13 +9,13 @@ permissions:
   contents: read
 jobs:
   probe:
-    name: "probe (${{ matrix.shard }} of 2)"
+    name: "probe (${{ matrix.shard }} of 4)"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1,2]
+        shard: [1,2,3,4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,4 +32,4 @@ jobs:
           heap=$(( total - 6144 > total / 2 ? total - 6144 : total / 2 ))
           
           export E2E_BUILT=1
-          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/page-counts-rules.spec.ts e2e/page-counts.spec.ts e2e/board.spec.ts e2e/board-rules.spec.ts e2e/board-stores.spec.ts e2e/admin.spec.ts e2e/phase2-hardening.spec.ts e2e/opened.spec.ts e2e/opened-rules.spec.ts e2e/job-link-views.spec.ts e2e/public-footers.spec.ts --shard=${{ matrix.shard }}/2 --retries=0 --reporter=list --global-timeout=4800000
+          NODE_OPTIONS="--max-old-space-size=${heap}" npx playwright test --project=desktop e2e/a11y.spec.ts e2e/account-delete.spec.ts e2e/admin.spec.ts e2e/admin-publish-numbers.spec.ts e2e/board.spec.ts e2e/board-stores.spec.ts e2e/data-safety.spec.ts e2e/front-bar.spec.ts e2e/front-example.spec.ts e2e/front-feed.spec.ts e2e/front-home.spec.ts e2e/front-pass.spec.ts e2e/front-plans.spec.ts e2e/front-pricing.spec.ts e2e/front-reading.spec.ts e2e/front-sign-in.spec.ts e2e/front-story.spec.ts e2e/front-universities.spec.ts e2e/google-login.spec.ts e2e/home.spec.ts e2e/landing.spec.ts e2e/live-switches.spec.ts e2e/new-names.spec.ts e2e/other-host.spec.ts e2e/page-counts.spec.ts e2e/page-counts-rules.spec.ts e2e/pages-switches.spec.ts e2e/pages-visitor.spec.ts e2e/password-login.spec.ts e2e/payments-closed.spec.ts e2e/phase1.spec.ts e2e/phase2-account.spec.ts e2e/phase2-billing.spec.ts e2e/phase2-billing-polish.spec.ts e2e/phase2-hardening.spec.ts e2e/phase2-referrals.spec.ts e2e/phase2-teammates.spec.ts e2e/public-footers.spec.ts e2e/reserved-links.spec.ts e2e/reserved-rules.spec.ts e2e/safe-next.spec.ts e2e/security-headers.spec.ts e2e/seo.spec.ts e2e/shell.spec.ts e2e/start-account.spec.ts e2e/start-build.spec.ts e2e/start-keep.spec.ts e2e/start-link.spec.ts e2e/start-numbers.spec.ts e2e/start-page.spec.ts e2e/start-quiet-wire.spec.ts e2e/start-save.spec.ts e2e/start-screens.spec.ts e2e/start-server.spec.ts e2e/start-speed.spec.ts e2e/start-state.spec.ts e2e/start-switch.spec.ts e2e/start-walk.spec.ts e2e/start-work.spec.ts e2e/themed-home.spec.ts e2e/themed-home-pages.spec.ts e2e/try-first.spec.ts e2e/try-first-pages.spec.ts e2e/try-first-rules.spec.ts e2e/try-first-themes.spec.ts e2e/try-first-folder.spec.ts e2e/universities.spec.ts e2e/ways-in.spec.ts e2e/whole-builds.spec.ts e2e/affiliates-rules.spec.ts e2e/affiliates-stores.spec.ts e2e/opened.spec.ts e2e/opened-server.spec.ts --shard=${{ matrix.shard }}/4 --retries=0 --reporter=list --global-timeout=4800000

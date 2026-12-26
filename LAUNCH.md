@@ -136,7 +136,7 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
 8. Optional, for a new-joiner discount later: **Product catalogue > Coupons**, then add a **promotion code**. Checkout already shows a box for codes.
 9. Open `/api/health`. Under `phase2`, every setting should be `true` and `stripe.ok` should be `true`. (This section doesn't change the overall `ok` until payments are meant to be live.)
 10. Try it in test mode: sign in, open `/account/billing`, choose Premium and pay with card `4242 4242 4242 4242`, any future date and any CVC. Back on the billing page the plan should read Premium within a minute. **Manage billing** should open Stripe's page, where you can cancel; the plan should go back to Free when the subscription ends.
-11. **Referrals stay off.** The code is built (decision 0020) but `REFERRALS_LIVE` in `lib/referrals.ts` is `false`. Before it goes on: Stripe is live, the cookie question in the decision is settled, and the cookie and privacy pages are updated. The credit uses Stripe's customer balance, so it needs no extra Stripe setup; the secret key must be allowed to write customers.
+11. **Affiliates stay off.** The rules and the money are built (decision 0062) and `EXHBT_AFFILIATES` is in no config file. Before it goes on: `supabase/migrations/20261226000000_affiliates.sql` is applied, the pages are built, the terms, cookie and privacy pages say what it does, and the live Stripe key may read charges.
 
 ---
 
@@ -207,7 +207,6 @@ The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (
 Each of these is a runtime variable. To turn one on for everyone, add it as `on` to the top-level `vars` in `wrangler.jsonc` and merge. Until then a founder can try each at `/admin/try`.
 
 - `EXHBT_GRAPHS`: the new graphs.
-- `EXHBT_REFRESH`: "Refresh your page".
 - `EXHBT_PLANETS`: Home opens on 12,000 planets. It waits for `EXHBT_GRAPHS`, so turn that on first or with it. Check it at `https://www.exhbt.co.uk/api/health?only=planets`.
 
 ## Search engines

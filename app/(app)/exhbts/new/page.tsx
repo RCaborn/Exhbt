@@ -111,7 +111,7 @@ async function DraftPage({ user, intoParam }: { user: SessionUser; intoParam?: s
   const list = kind === "page" ? <Back href="/portfolio">Your exhbt</Back> : <Back href="/exhbts">Your projects</Back>;
 
   return (
-    <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
+    <div className="min-h-[calc(100svh-var(--site-head))] bg-mist px-4 pt-10 pb-16 sm:px-8 sm:pt-14">
       <MatchPrompt />
       <div className="mx-auto max-w-[40rem]">
         {/* The way back up: to the chooser it was reached from, or, drafting into a teammate's exhbt, to the list. */}

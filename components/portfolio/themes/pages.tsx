@@ -26,9 +26,12 @@ async function HungHome(props: HomeProps & { theme: PortfolioTheme }) {
   return <HomeWithWall {...props} wall={{ tiles: await tilesFor(props.projects), draw: drawTile }} />;
 }
 
-/** The public page of a counted job link also carries what tells us it was opened (decision 0059). The editor's own drawing (./pages-lazy.tsx) never does. */
+/**
+ * The public page of a counted job link also carries what tells us it was opened (decision 0059). The owner's preview
+ * (`embedded`) and the editor's own drawing (./pages-lazy.tsx) never do, though they show the employer's line.
+ */
 export function JobLinkPage(props: JobPageProps) {
-  if (!props.data.counted) return <JobPage {...props} />;
+  if (!props.data.counted || props.embedded) return <JobPage {...props} />;
   return (
     <>
       <JobPage {...props} />

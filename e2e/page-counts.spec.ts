@@ -293,13 +293,13 @@ test.describe("on two hosts", () => {
 
 test("the privacy and cookie pages say what is kept", async ({ page }) => {
   await page.goto("/legal/privacy");
-  const counted = page.getByText(/^Anonymous page-view counts:/);
+  const counted = page.getByText(/^Page-view counts:/);
   await expect(counted).toContainText("when a page loads we count one view, with the page address (no search terms or personal links), which of our pages you came from, the site that sent you and the name in the link you pressed, if we gave it one.");
   await expect(counted).toContainText("Each step of starting an exhbt is counted as a page, by the step’s name and never with your answers.");
   await expect(counted).toContainText("A press that takes you between www.exhbt.co.uk and app.exhbt.co.uk is counted too, with those two pages.");
   await expect(counted).toContainText("We keep the hour and not the minute. We set no cookie, store no IP address or browser details, and do not tie a view to your account. If you’re logged in, your log-in cookie lets us leave out the Exhbt team’s own views, and nothing of it is kept with the count. We skip it if your browser sends Do Not Track or Global Privacy Control.");
   await page.goto("/legal/cookies");
   await expect(page.getByText(/^Cloudflare Web Analytics gives us basic visit counts/)).toContainText(
-    "We also count page views ourselves, anonymously: the page, which of our pages you came from, the site that sent you and the name in our link if it has one, with no cookie and no IP address stored. If you’re logged in, your log-in cookie also lets us leave out the Exhbt team’s own page views.",
+    "We also count page views ourselves: the page, which of our pages you came from, the site that sent you and the name in our link if it has one, with no cookie and no IP address stored. If you’re logged in, your log-in cookie also lets us leave out the Exhbt team’s own page views.",
   );
 });

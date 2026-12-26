@@ -61,6 +61,9 @@ test("the people in a list are asked for by id, and the last thing each did is t
 test("a view and a press are written with the hour, and anything else with the database's own time", async () => {
   const [url, key, real] = [process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, globalThis.fetch];
   const wrote: { name: string; created_at?: string }[] = [];
+  // A spec before this one in the same process may have loaded the store over its own stand-in (e2e/graphs-stores.ts), so it is loaded again here over the real client.
+  const at = require.resolve("../lib/store"), before = require.cache[at];
+  delete require.cache[at];
   process.env.NEXT_PUBLIC_SUPABASE_URL = "http://database.invalid";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "key";
   globalThis.fetch = async (_, init) => {
@@ -69,11 +72,13 @@ test("a view and a press are written with the hour, and anything else with the d
   };
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const store = (require("../lib/store") as typeof Store).getStore();
+    const store = (require(at) as typeof Store).getStore();
     await store.logEvent("page_view", null, { path: "/" });
     await store.logEvent("page_next", null, { from: "/", to: "/build" });
     await store.logEvent("signup_completed", "a");
   } finally {
+    if (before) require.cache[at] = before;
+    else delete require.cache[at];
     globalThis.fetch = real;
     if (url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     else process.env.NEXT_PUBLIC_SUPABASE_URL = url;

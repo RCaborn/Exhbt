@@ -1,0 +1,165 @@
+import { AFFILIATE_PENCE, PRICE_PENCE } from "./entitlements";
+import { APEX, usernameClaimProblem } from "./hosts";
+import type { Affiliate, Referral } from "./store";
+
+/**
+ * AFFILIATES: somebody shares their link, a new student pays for a first year, and the sender gets AFFILIATE_PENCE in their
+ * bank, once (decision 0062). A founder pays by bank transfer on the 1st and presses Paid.
+ *
+ * This file is the rules. It reads no request and no database, so the tests run it as it ships and a page may import it.
+ *   nameProblem     why a name can't be in a link, or null
+ *   nameFrom        the name in what somebody typed or pasted
+ *   nameShown       a link's name as a person's: "Maya", "Leeds Physics"
+ *   affiliateLink   the address to share
+ *   joinProblem     why somebody can't join, or null
+ *   stateOf         open, paused by a founder, or left
+ *   notASale        why a payment earns nobody anything, or null when it is a sale
+ *   voidReason      why a sale no longer counts, from its first charge at Stripe, or null
+ *   standing        what one person's sales come to: waiting, ready, paid, and what to pay them now
+ *   paymentsIn      each payment made to one person, newest first
+ *   nextPayday      the day the next payment goes out
+ *
+ * What asks the database, Stripe or the request is lib/affiliates-server.ts. A page asks affiliatesHere() first
+ * (lib/pages-here-server.ts), and wraps what it reads in ifReady, for a database that hasn't had the change yet.
+ *   recordSender    sign-in's three roads: saves who sent a new account, and gives back where to go next
+ *   remember        keeps the sender in a cookie, after a clear Yes, and forgetSender takes it out (app/api/with)
+ *   linkOpened      somebody opened /with/<name>; startOpened, the start from one
+ *   senderOf        Billing: who sent this person, and whether it can still change
+ *   saySender       Billing: they typed a name, or took it out
+ *   recordSale      the Stripe webhook: a first year has been paid for
+ *   join, leave, comeBack    their own doing
+ *   myAffiliate     their dashboard: counts and money, never who
+ *   owedTo          what they would lose by deleting their account now
+ *   foundersList    who is to be paid, once Stripe has been asked about refunds. pause and unpause are a founder's too
+ *   shownToPay      what the Paid button carries: exactly the rows on the page
+ *   markPaid        the Paid button
+ */
+
+/** The version of the terms somebody agrees to as they join. */
+export const AFFILIATE_TERMS = "2026-12-26";
+
+const DAY = 86_400_000;
+/** A student pays within this of making their account. */
+export const DAYS_TO_PAY = 90;
+/** A sale waits this long, past the days a student has to change their mind. */
+export const DAYS_HELD = 30;
+/** Nothing smaller goes out, but for somebody who has left. */
+export const LEAST_PENCE = 2500;
+/** The most a code may have taken off a plan's price: a pound. */
+const MOST_OFF = 100;
+/** More sales than this in a month, and a founder looks first. */
+const MANY_IN_A_MONTH = 5;
+
+/* ---------------- The name, and joining ---------------- */
+
+export const NAME_MAX = 20;
+/** Ours, on top of the names an exhbt's address keeps back (lib/hosts.ts). */
+const OURS = ["alex", "rory", "founder", "founders", "affiliate", "affiliates"];
+export const TAKEN = "Somebody has that one";
+
+export function nameProblem(name: string): string | null {
+  if (name.length < 3) return "At least 3 letters";
+  if (name.length > NAME_MAX) return `At most ${NAME_MAX} letters`;
+  const no = OURS.includes(name) ? TAKEN : usernameClaimProblem(name);
+  if (!no) return null;
+  return /^[a-z0-9]([a-z0-9]|-(?!-))*[a-z0-9]$/.test(name) ? TAKEN : "Letters, numbers and single hyphens only";
+}
+
+export const nameFrom = (typed: unknown): string => String(typed ?? "").trim().toLowerCase().replace(/^.*\/with\//, "").replace(/^@|[/?#].*$/g, "");
+
+export const nameShown = (name: string): string => name.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+
+export const affiliateLink = (name: string): string => `https://${APEX}/with/${name}`;
+
+export const ON_A_STUDENT_VISA = "Your visa bars being self-employed, so we can’t pay you for this. Your university’s visa team can tell you more.";
+
+export function joinProblem(said: { name: string; adult: boolean; ad: boolean; visa: boolean }): string | null {
+  if (said.visa) return ON_A_STUDENT_VISA;
+  if (!said.adult) return "Tick that you’re 18 or over.";
+  if (!said.ad) return "Tick that you’ll say it’s an ad.";
+  return nameProblem(said.name);
+}
+
+export type State = "open" | "paused" | "left";
+export const stateOf = (a: Pick<Affiliate, "userId" | "closedAt" | "closedBy">): State => (!a.closedAt ? "open" : a.closedBy === a.userId ? "left" : "paused");
+
+/* ---------------- What counts ---------------- */
+
+export type Payment = {
+  /** Real money, or a test's in development. */
+  real: boolean;
+  /** Checkout finished for a subscription, and the money has gone through. */
+  paid: boolean;
+  currency: string | null;
+  pence: number;
+  plan: "premium" | "max";
+  at: Date;
+  buyer: { userId: string; madeAt: Date; paidBefore: boolean };
+  sender: Pick<Affiliate, "userId" | "closedAt" | "closedBy">;
+};
+
+const leastFor = (plan: Payment["plan"]) => PRICE_PENCE[plan] - MOST_OFF;
+
+export function notASale(p: Payment): string | null {
+  if (!p.real) return "not real money";
+  if (!p.paid) return "nothing paid";
+  if (p.currency !== "gbp" || p.pence < leastFor(p.plan)) return "more than a pound off";
+  if (p.buyer.paidBefore) return "not their first year";
+  if (p.at.getTime() - p.buyer.madeAt.getTime() > DAYS_TO_PAY * DAY) return "the account is too old";
+  if (p.sender.userId === p.buyer.userId) return "their own link";
+  // A paused sender's sales are kept, and held: a founder may find that nothing was wrong.
+  if (stateOf(p.sender) === "left") return "the sender has left";
+  return null;
+}
+
+/** A sale's first charge. `card` is Stripe's mark for a card, the same wherever it is used. */
+export type Charge = { pence: number; refunded: number; disputed: boolean; card: string | null };
+
+export function voidReason(charge: Charge, plan: Referral["plan"]): "refunded" | "disputed" | null {
+  if (charge.disputed) return "disputed";
+  return charge.refunded > 0 && charge.pence - charge.refunded < leastFor(plan ?? "premium") ? "refunded" : null;
+}
+
+/* ---------------- What it comes to ---------------- */
+
+const groups = <T>(rows: T[], by: (r: T) => string): Map<string, T[]> => {
+  const all = new Map<string, T[]>();
+  for (const r of rows) all.set(by(r), [...(all.get(by(r)) ?? []), r]);
+  return all;
+};
+const total = (rows: Referral[]) => rows.reduce((sum, r) => sum + (r.reward ?? AFFILIATE_PENCE), 0);
+
+/** `rows` are one person's (Store.listReferrals). */
+export function standing(rows: Referral[], state: State, now = new Date()) {
+  const unpaid = rows.filter((r) => r.status === "earned" && !r.voidedAt);
+  const isReady = (r: Referral) => now.getTime() - Date.parse(r.earnedAt!) >= DAYS_HELD * DAY;
+  const ready = unpaid.filter(isReady);
+  const waiting = unpaid.filter((r) => !isReady(r));
+  /** Paid for, and refunded since: it comes out of the next payment. */
+  const off = rows.filter((r) => r.status === "credited" && r.voidedAt && !r.takenOff);
+  const paid = total(rows.filter((r) => r.status === "credited")) - total(rows.filter((r) => r.takenOff));
+  const owed = total(ready) - total(off);
+  const pays = state === "open" ? owed >= LEAST_PENCE : state === "left" && owed > 0;
+  const months = [...groups(rows.filter((r) => r.earnedAt && !r.voidedAt), (r) => r.earnedAt!.slice(0, 7)).values()];
+  const most = Math.max(0, ...months.filter((m) => m.some((r) => ready.includes(r))).map((m) => m.length));
+  return {
+    ready,
+    waiting,
+    off,
+    /** In pence. `earned` is all of it, and `due` is what to pay now. */
+    pence: { waiting: total(waiting), ready: owed, paid, earned: total(waiting) + owed + paid, due: pays ? owed : 0 },
+    /** Their busiest month among what is ready, when it is more than a founder should pay without looking. */
+    manyInAMonth: most > MANY_IN_A_MONTH ? most : 0,
+  };
+}
+
+export function paymentsIn(rows: Referral[]): { ref: string; at: string; students: number; pence: number }[] {
+  return [...groups(rows.filter((r) => r.status === "credited"), (r) => r.creditRef ?? "")]
+    .map(([ref, made]) => ({ ref, at: made[0]!.creditedAt!, students: made.length, pence: total(made) - total(rows.filter((r) => r.takenOff === ref)) }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** The 1st: today when it is one, else the next. */
+export function nextPayday(now = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + (now.getUTCDate() === 1 ? 0 : 1), 1));
+}

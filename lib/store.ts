@@ -295,7 +295,10 @@ export type EventName =
   | "intro_suggested"
   | "referral_recorded"
   | "referral_credited"
-  // Anonymous, and never under a user: a page view, and a press that leads to our other host (decisions 0021 and 0061, lib/page-counts.ts).
+  // Under the affiliate, and nothing of the visitor (decision 0062): their link was opened, and the start was opened from it. No props.
+  | "affiliate_opened"
+  | "affiliate_started"
+  // Never under a user: a page view, and a press that leads to our other host (decisions 0021 and 0061, lib/page-counts.ts).
   | "page_view"
   | "page_next"
   // A publish: n (how many of the person's exhbts have been published, this one included, counted as N1 and N2 count them:
@@ -362,20 +365,50 @@ export type SubscriptionRecord = {
   lastEventAt?: string | null;
 };
 
-/** A referral (decision 0020): pending until the referred person's first payment, then earned, then credited. */
-export type ReferralStatus = "pending" | "earned" | "credited";
-export type ReferralRecord = {
-  id: string;
-  referrerId: string;
-  /** Null once the referred person has deleted their account. */
-  referredId: string | null;
-  status: ReferralStatus;
-  createdAt: string;
-  earnedAt: string | null;
-  creditedAt: string | null;
-  /** Stripe's balance transaction id once credited. */
-  creditRef: string | null;
+/** Somebody who is paid for the students they send (decision 0062; the rules are lib/affiliates.ts). */
+export type Affiliate = {
+  userId: string;
+  /** In their link: /with/<name>. */
+  name: string;
+  joinedAt: string;
+  /** The version of the terms they agreed to. */
+  terms: string;
+  closedAt: string | null;
+  /** Themselves when they left, else the founder who paused them. */
+  closedBy: string | null;
 };
+/** An affiliate as the founders' list has them. */
+export type AffiliatePerson = Affiliate & { email: string; person: string | null };
+
+/** One row for each account somebody sent, ever: pending until its first year is paid for, then earned, then credited, which is paid out. */
+export type Referral = {
+  id: string;
+  /** Null once the sender has deleted their account. */
+  referrerId: string | null;
+  /** Null once the student has deleted theirs. */
+  referredId: string | null;
+  status: "pending" | "earned" | "credited";
+  createdAt: string;
+  /** When the student paid. */
+  earnedAt: string | null;
+  /** When a founder pressed Paid, who, and the bank reference. */
+  creditedAt: string | null;
+  paidBy: string | null;
+  creditRef: string | null;
+  /** Stripe's customer, to ask about refunds. */
+  customerId: string | null;
+  /** What the student paid, and what the sender gets for it. */
+  pence: number | null;
+  reward: number | null;
+  plan: "premium" | "max" | null;
+  voidedAt: string | null;
+  voidWhy: "refunded" | "disputed" | null;
+  /** Voided after it was paid: the reference of the later payment it came out of. */
+  takenOff: string | null;
+};
+export type Sale = { at: string; customerId: string; pence: number; reward: number; plan: "premium" | "max" };
+/** One sale on a list that is marked paid: paid under `ref`, or, `off`, taken out of what `ref` pays. */
+export type PaidRow = { id: string; ref: string; off: boolean };
 
 /** Statuses that keep a paid plan. past_due keeps it while Stripe retries the card. */
 export const LIVE_SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due"];
@@ -725,23 +758,30 @@ export interface Store {
   /** Requests to join waiting on this owner (outcome asked), oldest first; with `exhbtId`, only that exhbt's. */
   listJoinRequests(ownerId: string, exhbtId?: string): Promise<DuplicateMatch[]>;
 
-  /* referrals (decision 0020) */
-  /** The person's referral code, made on first ask. Never changes. */
-  getReferralCode(userId: string): Promise<string>;
-  /** Whose code this is, or null. */
-  findUserByReferralCode(code: string): Promise<string | null>;
-  /** Records that referrer brought in referred. False if referred already has a referrer, or they are the same account. */
-  recordReferral(referrerId: string, referredId: string): Promise<boolean>;
-  /** The referral where this person is the referred one. */
-  getReferralByReferred(referredId: string): Promise<ReferralRecord | null>;
-  /** Pending to earned, once. Returns the referral if it is earned afterwards (so a retry carries on), else null. */
-  markReferralEarned(referredId: string): Promise<ReferralRecord | null>;
-  /** Earned referrals waiting on this referrer being a Stripe customer. */
-  listEarnedReferrals(referrerId: string): Promise<ReferralRecord[]>;
-  /** Earned to credited, once. False if it had already moved on. */
-  markReferralCredited(id: string, creditRef: string): Promise<boolean>;
-  /** The referrer's own side, for the account box. Never says who the referred person is. */
-  referralSummary(referrerId: string): Promise<{ credited: number; waiting: number }>;
+  /*
+   * Affiliates (decision 0062). Each of these names columns that are new in 20261226000000_affiliates.sql, so nothing asks
+   * one while the switch is off (lib/affiliates-switch.ts). Who may do what is lib/affiliates-server.ts's to decide.
+   */
+  getAffiliate(userId: string): Promise<Affiliate | null>;
+  /** Whose link this name is in, closed or not. */
+  findAffiliate(name: string): Promise<Affiliate | null>;
+  listAffiliates(): Promise<AffiliatePerson[]>;
+  /** "in" when they have joined already, whatever their name is. */
+  joinAffiliates(userId: string, name: string, terms: string): Promise<"ok" | "taken" | "in">;
+  /** Closed by this person, or with null open again. */
+  closeAffiliate(userId: string, by: string | null): Promise<void>;
+  /** The row of the student sent. */
+  getReferral(referredId: string): Promise<Referral | null>;
+  /** Says who sent somebody, or with null that nobody did. False once they have paid: it can't change then. */
+  setReferrer(referredId: string, referrerId: string | null): Promise<boolean>;
+  /** Pending to earned, once: false for a second delivery of the same event, and when nobody sent them. */
+  earnReferral(referredId: string, sale: Sale): Promise<boolean>;
+  /** Everybody this person sent, oldest first, or everybody anybody sent. */
+  listReferrals(referrerId?: string): Promise<Referral[]>;
+  /** Refunded or disputed. The first reason stays. */
+  voidReferral(id: string, why: "refunded" | "disputed"): Promise<void>;
+  /** Every one of these rows, or none of them and false: somebody else has pressed Paid. */
+  payAffiliates(by: string, rows: PaidRow[]): Promise<boolean>;
 
   /* admin (decision 0021). Every method re-checks that `actorId` is an exhbt_admin and throws "forbidden" if not. */
   /** Whether this account's profiles.role is exhbt_admin. */
@@ -1292,15 +1332,16 @@ function supabaseStore(): Store {
       ]);
       // Referrals: only this person's side. Who they referred, and who referred them, stays out.
       const [referralsMade, referredBy, usage, ai] = await Promise.all([
-        db.from("referrals").select("status, created_at, earned_at, credited_at").eq("referrer_id", userId),
+        db.from("referrals").select("*").eq("referrer_id", userId),
         db.from("referrals").select("status, created_at").eq("referred_id", userId).maybeSingle(),
         sbEventsOf(db, userId),
         sbAiUsageOf(db, userId),
       ]);
       return {
         exportedAt: new Date().toISOString(),
-        profile: profile.data,
-        referralsYouMade: referralsMade.data,
+        // Not which founder paused them, if one did.
+        profile: withoutKeys(profile.data ?? {}, ["affiliate_closed_by"]) ?? profile.data,
+        referralsYouMade: ((referralsMade.data ?? []) as Record<string, unknown>[]).map(ownSide),
         referralOnYourAccount: referredBy.data,
         // Never an IP hash (audit P5): the hash of the connection a roadmap was built from stays out.
         roadmaps: ((roadmaps.data ?? []) as Record<string, unknown>[]).map((r) => withoutKeys(r, ["creator_ip_hash"]) ?? r),
@@ -1333,8 +1374,9 @@ function supabaseStore(): Store {
       if (address) check(await db.from("exhbt_invites").delete().eq("email", address.toLowerCase()));
       // Referrals: one still waiting on this person's first payment goes with them. An earned or
       // credited one stays with the link to them cleared (referred_id on delete set null), so the
-      // referrer keeps what they earned.
+      // referrer keeps what they earned. So do the ones this person sent, which can no longer earn anybody anything.
       check(await db.from("referrals").delete().eq("referred_id", userId).eq("status", "pending"));
+      check(await db.from("referrals").delete().eq("referrer_id", userId).eq("status", "pending"));
       // This person's usage events stay for the counts, with nothing in them that points back to them (audit Z4): the
       // keys naming an IP hash, an exhbt, a file, a roadmap or a Stripe subscription come out here (IDENTIFYING_EVENT_KEYS),
       // before the cascade clears user_id (on delete set null), after which they could not be found. AI calls keep only
@@ -2100,70 +2142,68 @@ function supabaseStore(): Store {
       return (check(await q.order("answered_at", { ascending: true })) as MatchRow[]).map(fromMatchRow);
     },
 
-    /* referrals */
-    async getReferralCode(userId) {
-      const read = async () =>
-        (check(await db.from("profiles").select("referral_code").eq("id", userId).maybeSingle()) as { referral_code: string | null } | null)
-          ?.referral_code ?? null;
-      const have = await read();
-      if (have) return have;
-      for (let i = 0; i < 5; i++) {
-        // Only fills an empty code, so two first visits can't give different codes.
-        const res = await db.from("profiles").update({ referral_code: newReferralCode() }).eq("id", userId).is("referral_code", null);
-        if (res.error && res.error.code !== "23505") throw new Error(res.error.message);
-        const now = await read();
-        if (now) return now;
-      }
-      throw new Error("Could not make a referral code.");
+    /* affiliates */
+    async getAffiliate(userId) {
+      const r = check(await db.from("profiles").select(AFFILIATE_COLS).eq("id", userId).maybeSingle()) as AffiliateRow | null;
+      return r?.affiliate_name ? fromAffiliateRow(r) : null;
     },
-    async findUserByReferralCode(code) {
-      const r = check(await db.from("profiles").select("id").eq("referral_code", code).maybeSingle()) as { id: string } | null;
-      return r?.id ?? null;
+    async findAffiliate(name) {
+      const r = check(await db.from("profiles").select(AFFILIATE_COLS).eq("affiliate_name", name).maybeSingle()) as AffiliateRow | null;
+      return r ? fromAffiliateRow(r) : null;
     },
-    async recordReferral(referrerId, referredId) {
-      if (referrerId === referredId) return false;
-      const res = await db.from("referrals").insert({ referrer_id: referrerId, referred_id: referredId });
-      if (!res.error) return true;
-      if (res.error.code === "23505") return false; // the referred account already has a referrer
-      throw new Error(res.error.message);
+    async listAffiliates() {
+      const rows = await everyRow<AffiliateRow & { email: string; name: string | null }>((a, b) =>
+        db.from("profiles").select(`${AFFILIATE_COLS}, email, name`).gte("affiliate_name", "").order("id").range(a, b),
+      );
+      return rows.map((r) => ({ ...fromAffiliateRow(r), email: r.email, person: r.name }));
     },
-    async getReferralByReferred(referredId) {
+    async joinAffiliates(userId, name, terms) {
+      const res = await db.from("profiles").update({ affiliate_name: name, affiliate_terms: terms, affiliate_at: new Date().toISOString() }).eq("id", userId).is("affiliate_name", null).select("id");
+      if (res.error?.code === "23505") return "taken";
+      return (check(res) as { id: string }[]).length ? "ok" : "in";
+    },
+    async closeAffiliate(userId, by) {
+      check(await db.from("profiles").update({ affiliate_closed_at: by && new Date().toISOString(), affiliate_closed_by: by }).eq("id", userId));
+    },
+    async getReferral(referredId) {
       const r = check(await db.from("referrals").select(REFERRAL_COLS).eq("referred_id", referredId).maybeSingle()) as ReferralRow | null;
       return r ? fromReferralRow(r) : null;
     },
-    async markReferralEarned(referredId) {
+    async setReferrer(referredId, referrerId) {
+      if (referrerId === referredId) return false;
+      if (referrerId === null) {
+        check(await db.from("referrals").delete().eq("referred_id", referredId).eq("status", "pending"));
+        return !(await this.getReferral(referredId));
+      }
+      const res = await db.from("referrals").insert({ referrer_id: referrerId, referred_id: referredId, status: "pending" });
+      if (!res.error) return true;
+      if (res.error.code !== "23505") throw new Error(res.error.message);
+      const rows = check(await db.from("referrals").update({ referrer_id: referrerId }).eq("referred_id", referredId).eq("status", "pending").select("id")) as { id: string }[];
+      return rows.length > 0;
+    },
+    async earnReferral(referredId, { at, customerId, pence, reward, plan }) {
       // One conditional update: only a pending row moves, so two deliveries change it once.
-      check(
-        await db
-          .from("referrals")
-          .update({ status: "earned", earned_at: new Date().toISOString() })
-          .eq("referred_id", referredId)
-          .eq("status", "pending")
-          .select("id"),
-      );
-      const r = check(await db.from("referrals").select(REFERRAL_COLS).eq("referred_id", referredId).maybeSingle()) as ReferralRow | null;
-      return r && r.status === "earned" ? fromReferralRow(r) : null;
-    },
-    async listEarnedReferrals(referrerId) {
       const rows = check(
-        await db.from("referrals").select(REFERRAL_COLS).eq("referrer_id", referrerId).eq("status", "earned").order("earned_at", { ascending: true }),
-      ) as ReferralRow[];
-      return rows.map(fromReferralRow);
-    },
-    async markReferralCredited(id, creditRef) {
-      const rows = check(
-        await db
-          .from("referrals")
-          .update({ status: "credited", credited_at: new Date().toISOString(), credit_ref: creditRef })
-          .eq("id", id)
-          .eq("status", "earned")
-          .select("id"),
+        await db.from("referrals").update({ status: "earned", earned_at: at, customer_id: customerId, pence, reward, plan }).eq("referred_id", referredId).eq("status", "pending").select("id"),
       ) as { id: string }[];
       return rows.length > 0;
     },
-    async referralSummary(referrerId) {
-      const rows = check(await db.from("referrals").select("status").eq("referrer_id", referrerId)) as { status: ReferralStatus }[];
-      return { credited: rows.filter((r) => r.status === "credited").length, waiting: rows.filter((r) => r.status !== "credited").length };
+    async listReferrals(referrerId) {
+      const rows = await everyRow<ReferralRow>((a, b) => {
+        const all = db.from("referrals").select(REFERRAL_COLS);
+        return (referrerId ? all.eq("referrer_id", referrerId) : all).order("created_at").order("id").range(a, b);
+      });
+      return rows.map(fromReferralRow);
+    },
+    async voidReferral(id, why) {
+      check(await db.from("referrals").update({ voided_at: new Date().toISOString(), void_why: why }).eq("id", id).is("voided_at", null));
+    },
+    async payAffiliates(by, rows) {
+      const { error } = await db.rpc("pay_affiliates", { p_by: by, p_rows: rows });
+      if (!error) return true;
+      // Two presses at the same moment can also end with Postgres stopping one of them (40P01), which changed nothing either.
+      if (error.message === "already paid" || error.code === "40P01") return false;
+      throw new Error(error.message);
     },
 
     /* admin */
@@ -2187,18 +2227,38 @@ function supabaseStore(): Store {
   };
 }
 
-const REFERRAL_COLS = "id, referrer_id, referred_id, status, created_at, earned_at, credited_at, credit_ref";
+const AFFILIATE_COLS = "id, affiliate_name, affiliate_at, affiliate_terms, affiliate_closed_at, affiliate_closed_by";
+type AffiliateRow = { id: string; affiliate_name: string; affiliate_at: string; affiliate_terms: string; affiliate_closed_at: string | null; affiliate_closed_by: string | null };
+const fromAffiliateRow = (r: AffiliateRow): Affiliate => ({
+  userId: r.id,
+  name: r.affiliate_name,
+  joinedAt: r.affiliate_at,
+  terms: r.affiliate_terms,
+  closedAt: r.affiliate_closed_at,
+  closedBy: r.affiliate_closed_by,
+});
+
+const REFERRAL_COLS =
+  "id, referrer_id, referred_id, status, created_at, earned_at, credited_at, paid_by, credit_ref, customer_id, pence, reward, plan, voided_at, void_why, taken_off";
 type ReferralRow = {
   id: string;
-  referrer_id: string;
+  referrer_id: string | null;
   referred_id: string | null;
-  status: ReferralStatus;
+  status: Referral["status"];
   created_at: string;
   earned_at: string | null;
   credited_at: string | null;
+  paid_by: string | null;
   credit_ref: string | null;
+  customer_id: string | null;
+  pence: number | null;
+  reward: number | null;
+  plan: Referral["plan"];
+  voided_at: string | null;
+  void_why: Referral["voidWhy"];
+  taken_off: string | null;
 };
-const fromReferralRow = (r: ReferralRow): ReferralRecord => ({
+const fromReferralRow = (r: ReferralRow): Referral => ({
   id: r.id,
   referrerId: r.referrer_id,
   referredId: r.referred_id,
@@ -2206,14 +2266,29 @@ const fromReferralRow = (r: ReferralRow): ReferralRecord => ({
   createdAt: r.created_at,
   earnedAt: r.earned_at,
   creditedAt: r.credited_at,
+  paidBy: r.paid_by,
   creditRef: r.credit_ref,
+  customerId: r.customer_id,
+  pence: r.pence,
+  reward: r.reward,
+  plan: r.plan,
+  voidedAt: r.voided_at,
+  voidWhy: r.void_why,
+  takenOff: r.taken_off,
 });
 
-/** Eight characters, no look-alikes (no 0, o, 1, l, i). Short enough to read out. */
-const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-function newReferralCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+/** What the export has of the students somebody sent: their own side of each, and never who. Asked for as *, so no new column is named before the database has it. */
+const SALE_KEYS = ["status", "created_at", "earned_at", "credited_at", "credit_ref", "reward", "voided_at", "void_why", "taken_off"];
+const ownSide = (r: Record<string, unknown>) => Object.fromEntries(SALE_KEYS.filter((k) => k in r).map((k) => [k, r[k]]));
+
+/** Every row of a table, a page at a time: PostgREST hands over 1000 at most. */
+async function everyRow<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const got = check(await page(rows.length, rows.length + 999)) as T[];
+    rows.push(...got);
+    if (got.length < 1000) return rows;
+  }
 }
 
 const FILE_COLS = "id, user_id, bucket, path, mime, bytes, kind, sha256";
@@ -2545,9 +2620,9 @@ type Mem = {
   members: Map<string, TeamMember>;
   invites: Map<string, TeamInvite>;
   matches: Map<string, DuplicateMatch>;
-  /** Referral codes by user id, and referrals by id (decision 0020). */
-  referralCodes: Map<string, string>;
-  referrals: Map<string, ReferralRecord>;
+  /** Affiliates by user id, and who sent whom by the row's id (decision 0062). */
+  affiliates: Map<string, Affiliate>;
+  referrals: Map<string, Referral>;
   /** Development and tests only: accounts whose role is exhbt_admin (the Supabase profiles.role). Set from /dev/admin. */
   admins?: Set<string>;
 };
@@ -2572,7 +2647,7 @@ const newMem = (): Mem => ({
   members: new Map(),
   invites: new Map(),
   matches: new Map(),
-  referralCodes: new Map(),
+  affiliates: new Map(),
   referrals: new Map(),
 });
 /** A file as the in-memory store keeps it: the record, the exhbt it's attached to, and when it was made. */
@@ -2629,7 +2704,7 @@ function memoryStore(): Store {
   m.members ??= new Map();
   m.invites ??= new Map();
   m.matches ??= new Map();
-  m.referralCodes ??= new Map();
+  m.affiliates ??= new Map();
   m.referrals ??= new Map();
   const files = () => m.files as Map<string, MemFile>;
   const isOpen = (i: TeamInvite) => !i.acceptedAt && !i.cancelledAt;
@@ -2826,7 +2901,7 @@ function memoryStore(): Store {
         profile: p ? { ...p } : null,
         referralsYouMade: refs
           .filter((x) => x.referrerId === userId)
-          .map((x) => ({ status: x.status, created_at: x.createdAt, earned_at: x.earnedAt, credited_at: x.creditedAt })),
+          .map((x) => ({ status: x.status, created_at: x.createdAt, earned_at: x.earnedAt, credited_at: x.creditedAt, credit_ref: x.creditRef, reward: x.reward, voided_at: x.voidedAt, void_why: x.voidWhy, taken_off: x.takenOff })),
         referralOnYourAccount: refs.filter((x) => x.referredId === userId).map((x) => ({ status: x.status, created_at: x.createdAt }))[0] ?? null,
         // Never an IP hash (audit P5), as the Supabase export.
         roadmaps: roadmaps.map((r) => withoutKeys(r, ["ipHash"]) ?? { ...r }),
@@ -2885,16 +2960,17 @@ function memoryStore(): Store {
       for (const [k, i] of m.invites) if (gone.has(i.exhbtId) || (address && i.email.toLowerCase() === address)) m.invites.delete(k);
       for (const [k, x] of m.matches) if (x.uploaderId === userId || x.ownerId === userId) m.matches.delete(k);
       for (const e of m.exhbts.values()) if (e.teamOf && gone.has(e.teamOf)) e.teamOf = null;
-      // Referrals: as the database does. Pending ones on this person go; earned or credited ones keep
-      // the referrer's record with the link to this person cleared; their own code and referrals go.
+      // Who sent whom: as the database does. A pending row goes with either side. An earned or paid one stays on record, with
+      // no link to the one who has gone.
       for (const [k, x] of m.referrals) {
-        if (x.referrerId === userId) m.referrals.delete(k);
-        else if (x.referredId === userId) {
-          if (x.status === "pending") m.referrals.delete(k);
-          else x.referredId = null;
-        }
+        if (x.referrerId !== userId && x.referredId !== userId && x.paidBy !== userId) continue;
+        if (x.status === "pending") m.referrals.delete(k);
+        if (x.referrerId === userId) x.referrerId = null;
+        if (x.referredId === userId) x.referredId = null;
+        if (x.paidBy === userId) x.paidBy = null;
       }
-      m.referralCodes.delete(userId);
+      m.affiliates.delete(userId);
+      for (const a of m.affiliates.values()) if (a.closedBy === userId) a.closedBy = null;
       // As the Supabase store does: usage events stay for the counts with no user and without the keys that point back
       // to the person (audit Z4), and AI calls stay for the costs with no user (both user_id on delete set null).
       m.events = m.events.filter((e) => !(e.userId === userId && (JOB_LINK_EVENTS as string[]).includes(e.name)));
@@ -3359,55 +3435,65 @@ function memoryStore(): Store {
         .map((x) => ({ ...x }));
     },
 
-    /* referrals */
-    async getReferralCode(userId) {
-      let code = m.referralCodes.get(userId);
-      if (!code) {
-        const taken = new Set(m.referralCodes.values());
-        do code = newReferralCode();
-        while (taken.has(code));
-        m.referralCodes.set(userId, code);
-      }
-      return code;
+    /* affiliates */
+    async getAffiliate(userId) {
+      const a = m.affiliates.get(userId);
+      return a ? { ...a } : null;
     },
-    async findUserByReferralCode(code) {
-      for (const [userId, c] of m.referralCodes) if (c === code) return userId;
-      return null;
+    async findAffiliate(name) {
+      const a = [...m.affiliates.values()].find((x) => x.name === name);
+      return a ? { ...a } : null;
     },
-    async recordReferral(referrerId, referredId) {
-      if (referrerId === referredId) return false;
-      if ([...m.referrals.values()].some((x) => x.referredId === referredId)) return false;
-      const id = crypto.randomUUID();
-      m.referrals.set(id, { id, referrerId, referredId, status: "pending", createdAt: new Date().toISOString(), earnedAt: null, creditedAt: null, creditRef: null });
-      return true;
+    async listAffiliates() {
+      return [...m.affiliates.values()].map((a) => ({ ...a, email: a.userId.replace(/^dev-/, ""), person: profile(a.userId).name }));
     },
-    async getReferralByReferred(referredId) {
+    async joinAffiliates(userId, name, terms) {
+      if (m.affiliates.has(userId)) return "in";
+      if (await this.findAffiliate(name)) return "taken";
+      m.affiliates.set(userId, { userId, name, terms, joinedAt: new Date().toISOString(), closedAt: null, closedBy: null });
+      return "ok";
+    },
+    async closeAffiliate(userId, by) {
+      const a = m.affiliates.get(userId);
+      if (a) Object.assign(a, { closedAt: by && new Date().toISOString(), closedBy: by });
+    },
+    async getReferral(referredId) {
       const r = [...m.referrals.values()].find((x) => x.referredId === referredId);
       return r ? { ...r } : null;
     },
-    async markReferralEarned(referredId) {
-      const r = [...m.referrals.values()].find((x) => x.referredId === referredId);
-      if (!r) return null;
-      if (r.status === "pending") {
-        r.status = "earned";
-        r.earnedAt = new Date().toISOString();
-      }
-      return r.status === "earned" ? { ...r } : null;
-    },
-    async listEarnedReferrals(referrerId) {
-      return [...m.referrals.values()].filter((x) => x.referrerId === referrerId && x.status === "earned").map((x) => ({ ...x }));
-    },
-    async markReferralCredited(id, creditRef) {
-      const r = m.referrals.get(id);
-      if (!r || r.status !== "earned") return false;
-      r.status = "credited";
-      r.creditedAt = new Date().toISOString();
-      r.creditRef = creditRef;
+    async setReferrer(referredId, referrerId) {
+      if (referrerId === referredId) return false;
+      const had = await this.getReferral(referredId);
+      if (had && had.status !== "pending") return false;
+      if (had) m.referrals.delete(had.id);
+      if (referrerId === null) return true;
+      const none = { earnedAt: null, creditedAt: null, paidBy: null, creditRef: null, customerId: null, pence: null, reward: null, plan: null, voidedAt: null, voidWhy: null, takenOff: null };
+      const id = had?.id ?? crypto.randomUUID();
+      m.referrals.set(id, { ...none, id, referrerId, referredId, status: "pending", createdAt: had?.createdAt ?? new Date().toISOString() });
       return true;
     },
-    async referralSummary(referrerId) {
-      const mine = [...m.referrals.values()].filter((x) => x.referrerId === referrerId);
-      return { credited: mine.filter((x) => x.status === "credited").length, waiting: mine.filter((x) => x.status !== "credited").length };
+    async earnReferral(referredId, { at, ...sale }) {
+      const r = [...m.referrals.values()].find((x) => x.referredId === referredId && x.status === "pending");
+      if (r) Object.assign(r, sale, { status: "earned", earnedAt: at });
+      return !!r;
+    },
+    async listReferrals(referrerId) {
+      return [...m.referrals.values()].filter((x) => !referrerId || x.referrerId === referrerId).map((x) => ({ ...x }));
+    },
+    async voidReferral(id, why) {
+      const r = m.referrals.get(id);
+      if (r && !r.voidedAt) Object.assign(r, { voidedAt: new Date().toISOString(), voidWhy: why });
+    },
+    async payAffiliates(by, rows) {
+      // As pay_affiliates does in the database: all of them, or none.
+      const can = ({ id, off }: PaidRow) => {
+        const r = m.referrals.get(id);
+        return off ? r?.status === "credited" && !!r.voidedAt && !r.takenOff : r?.status === "earned";
+      };
+      if (!rows.some((r) => !r.off) || new Set(rows.map((r) => r.id)).size !== rows.length || !rows.every(can)) return false;
+      const at = new Date().toISOString();
+      for (const { id, ref, off } of rows) Object.assign(m.referrals.get(id)!, off ? { takenOff: ref } : { status: "credited", creditedAt: at, creditRef: ref, paidBy: by });
+      return true;
     },
 
     /* admin */

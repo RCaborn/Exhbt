@@ -6,7 +6,7 @@ import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { afterLogIn, googleFailedPath } from "@/lib/start-landing";
-import { recordReferralFromCookie } from "@/lib/referrals";
+import { recordSender } from "@/lib/affiliates-server";
 import { keepRoadmapFor } from "@/lib/roadmap-keep";
 import { getStore } from "@/lib/store";
 
@@ -32,8 +32,8 @@ export async function GET(req: NextRequest) {
   await keepRoadmapFor(user.email, next, user.id);
   await store.claimPendingRoadmaps(user.email, user.id);
   await store.logEvent("signup_completed", user.id);
-  await recordReferralFromCookie(user.id, user.created_at ?? null);
-  return NextResponse.redirect(new URL(await afterLogIn(next, landing, user), url.origin));
+  const to = await recordSender(user, next);
+  return NextResponse.redirect(new URL(await afterLogIn(to, landing, user), url.origin));
 }
 
 /** The account the code logs in to, with the session started; null with no code or when the exchange fails. */
