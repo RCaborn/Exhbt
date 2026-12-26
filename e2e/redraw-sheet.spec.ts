@@ -246,8 +246,11 @@ test.describe("Is this your graph?", () => {
     const res = await page.goto(url);
     const html = await res!.text();
     expect(html).not.toContain(fileId);
-    await expect(page.locator("main svg.gx:visible")).toHaveCount(2);
-    await expect(page.locator("main").getByText(/^Read (off|from) .*figure 1 on page 2\.$/)).toHaveCount(1);
+    // Ours is the one graph of the new kind on the page (the seed's own graph is of the old kind, drawn another way),
+    // under the student's own title, and the page says where its numbers come from in the engine's words.
+    await expect(page.locator("main").getByRole("heading", { name: "Plasma ibuprofen for each volunteer" })).toBeVisible();
+    await expect(page.locator("main svg.gx:visible")).toHaveCount(1);
+    await expect(page.locator("main").getByText(/come from figure 1 on page 2 of /)).toHaveCount(1);
     await expect(page.getByText("Use my picture again")).toHaveCount(0);
     await shot(page, "visitor-after");
   });
