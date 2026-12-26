@@ -12,9 +12,9 @@ const newPages = (page: Page) => page.request.get("/dev/home?switch=on", { maxRe
 const cookieOf = async (page: Page) => (await page.context().cookies()).find((c) => c.name === "exhbt_ref");
 const footLink = (page: Page) => page.getByRole("contentinfo").getByRole("link", { name: "Affiliates" });
 
-test("switched off, there is nothing to see or reach: no page, no name in a footer, no word in the legal pages", async ({ page }) => {
+test("switched off, no page of it answers, for a stranger, an affiliate or an admin", async ({ page }) => {
   test.setTimeout(240_000);
-  const { name, email } = await affiliate(page, "&sales=40");
+  const { name, email } = await affiliate(page);
   // For a stranger, somebody with a link, and an admin who isn't trying it.
   for (const who of ["stranger", "affiliate", "admin"] as const) {
     await fresh(page, "off");
@@ -33,6 +33,11 @@ test("switched off, there is nothing to see or reach: no page, no name in a foot
     }
     if (who !== "stranger") await page.request.get("/dev/admin?role=user", { maxRedirects: 0 });
   }
+});
+
+test("switched off, no page says a word of it: no name in a footer, no line over Home, and the legal pages as they are today", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { name } = await affiliate(page);
   await fresh(page, "off");
   for (const key of ["affiliates", "affiliates-terms"]) expect((await page.request.get(`/og/${key}`)).status(), key).toBe(404);
   expect(await (await page.request.get("/sitemap.xml")).text()).not.toContain("affiliates");

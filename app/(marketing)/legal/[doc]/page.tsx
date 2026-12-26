@@ -107,7 +107,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
               <li>
                 If you become an affiliate: the name in your link, the day you joined, the terms you agreed to, how many
                 times your link was opened and an exhbt started from it, and what we have paid you. Anybody who opens
-                your link sees the name in it. We pay you by bank transfer and don&rsquo;t keep your bank details on Exhbt.
+                your link sees the name in it. We ask by email which account to pay, and don&rsquo;t keep your bank details on Exhbt.
               </li>
             </>
           ) : (
