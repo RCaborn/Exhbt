@@ -196,12 +196,23 @@ test.describe("How it was done, and Could it be luck?", () => {
         document.body.style.paddingBottom = "100vh";
         scrollBy({ top: r.getBoundingClientRect().top - 20, behavior: "instant" });
       });
-      expect(Math.round((await page.locator(".graph-asks").boundingBox())!.y)).toBe(20);
-      const was = await page.evaluate(() => scrollY);
+      const top = () => page.locator(".graph-asks").evaluate((r) => Math.round(r.getBoundingClientRect().top)), was = await top();
+      expect(was).toBeGreaterThan(0);
+      expect(was).toBeLessThan(40);
+      // With what follows the graph in sight, a browser that kept that still would send the pile and its button off the top.
       await luck(page).click();
       await expect(panel(page)).toBeVisible();
       await page.waitForTimeout(600);
-      expect(await page.evaluate(() => scrollY)).toBe(was);
+      expect(await top()).toBe(was);
+      await panel(page).getByRole("button", { name: "Close" }).click();
+      await expect(panel(page)).toHaveCount(0);
+      await page.waitForTimeout(300);
+      expect(await top()).toBe(was);
+      const see = page.locator(".graph .graph-see");
+      await see.click();
+      await expect(see).toHaveAttribute("aria-expanded", "true");
+      await page.waitForTimeout(300);
+      expect(await top()).toBe(was);
     }
   });
 
