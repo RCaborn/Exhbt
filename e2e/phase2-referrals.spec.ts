@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import Stripe from "stripe";
-import { BILLING_PERIODS, PRICES, REFERRAL_CREDIT, REFERRAL_CREDIT_PENCE } from "../lib/entitlements";
+import { BILLING_PERIODS, PRICES, AFFILIATE_REWARD, AFFILIATE_PENCE } from "../lib/entitlements";
 import { asItWas } from "./as-it-was";
 
 // Yearly prices, and referrals (decision 0020). Referrals are off in production; playwright.config.ts
@@ -219,13 +219,13 @@ test.describe("Referrals (decision 0020)", () => {
     expect(after.asReferred?.creditRef).toMatch(/^cbtxn_/);
     const forThem = after.credits.filter((c) => c.customerId === customer);
     expect(forThem).toHaveLength(1);
-    expect(forThem[0].amount).toBe(-REFERRAL_CREDIT_PENCE);
+    expect(forThem[0].amount).toBe(-AFFILIATE_PENCE);
 
     // The referrer's account page shows the link, the copy button and the count.
     await page.context().clearCookies();
     await signInAs(page, referrer, "/account");
     await expect(page.getByRole("heading", { level: 2, name: "Refer a friend" })).toBeVisible();
-    await expect(page.getByText(REFERRAL_CREDIT, { exact: false }).first()).toBeVisible();
+    await expect(page.getByText(AFFILIATE_REWARD, { exact: false }).first()).toBeVisible();
     await expect(page.getByTestId("referral-link")).toHaveText(new RegExp(`/r/${code}$`));
     await expect(page.getByRole("button", { name: "Copy referral link" })).toBeVisible();
     await expect(page.getByTestId("referral-count")).toHaveText("Credited so far: 1 friend.");

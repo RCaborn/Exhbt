@@ -9,7 +9,7 @@ import { KEEP_MS } from "@/lib/start/keep";
 import { folderSwitch, type FolderSwitch } from "@/lib/folder-switch";
 import { refreshSwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
-import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, billedLine, priceEach } from "@/lib/entitlements";
+import { BILLING_PERIODS, PLAN_NAMES, AFFILIATE_REWARD, billedLine, priceEach } from "@/lib/entitlements";
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
 /** The paid plans billed once a year, by name: each renewal of one has its own days to change your mind. */
@@ -97,7 +97,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             Referrals are not open yet. When they are, each account gets a short referral code. If you follow
             someone&rsquo;s referral link and sign up, we keep a record that links your new account to theirs, with its
             status, until your account is deleted. We tell the person who referred you only that a referral was
-            credited, never who you are. If they get {REFERRAL_CREDIT} credit when you first pay, that credit is
+            credited, never who you are. If they get {AFFILIATE_REWARD} credit when you first pay, that credit is
             applied to their own Stripe balance.
           </li>
           <li>{hashedWhen(start)}</li>

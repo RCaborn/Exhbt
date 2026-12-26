@@ -2,13 +2,13 @@ import "server-only";
 import { cookies } from "next/headers";
 import { sign, verify } from "@/lib/access";
 import { APEX, MARKETING_HOST } from "@/lib/hosts";
-import { REFERRAL_CREDIT, REFERRAL_CREDIT_PENCE } from "@/lib/entitlements";
+import { AFFILIATE_REWARD, AFFILIATE_PENCE } from "@/lib/entitlements";
 import { getStore, type ReferralRecord } from "@/lib/store";
 import { stripe } from "@/lib/stripe";
 
 /**
  * Referrals (decision 0020). Someone shares a link, /r/<code>; when the person they brought in
- * makes a first payment, the referrer gets REFERRAL_CREDIT as Stripe account credit.
+ * makes a first payment, the referrer gets AFFILIATE_REWARD as Stripe account credit.
  *
  * Built but OFF. Nothing here runs until REFERRALS_LIVE is true, which waits for Stripe being live
  * and for the cookie wording to be settled (decision 0020). Every entry point calls referralsLive().
@@ -117,15 +117,15 @@ export const stubbedCredits = () => (stub.__exhbtReferralCredits ??= []);
 async function creditBalance(customerId: string, referralId: string): Promise<string> {
   if (referralsTestMode()) {
     const list = stubbedCredits();
-    if (!list.some((c) => c.referralId === referralId)) list.push({ customerId, amount: -REFERRAL_CREDIT_PENCE, referralId });
+    if (!list.some((c) => c.referralId === referralId)) list.push({ customerId, amount: -AFFILIATE_PENCE, referralId });
     return `cbtxn_stub_${referralId}`;
   }
   const txn = await stripe().customers.createBalanceTransaction(
     customerId,
     {
-      amount: -REFERRAL_CREDIT_PENCE,
+      amount: -AFFILIATE_PENCE,
       currency: "gbp",
-      description: `Exhbt referral credit (${REFERRAL_CREDIT})`,
+      description: `Exhbt referral credit (${AFFILIATE_REWARD})`,
       metadata: { referral_id: referralId },
     },
     { idempotencyKey: `exhbt-referral-${referralId}` },

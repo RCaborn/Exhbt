@@ -9,7 +9,7 @@ import { CONTACT_EMAIL, contactMailto } from "@/lib/business";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { Page, PageSection } from "@/components/ui/Page";
-import { ENTITLEMENTS, PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
+import { ENTITLEMENTS, PLAN_NAMES, AFFILIATE_REWARD } from "@/lib/entitlements";
 import { referralLink, referralsLive } from "@/lib/referrals";
 import { getPlan } from "@/lib/plan";
 import { CopyLink } from "@/components/ui/CopyLink";
@@ -103,7 +103,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       {referral && (
         <PageSection id="refer" title="Refer a friend">
           <p>
-            When someone you send here makes their first payment, you get {REFERRAL_CREDIT} credit towards your next payment.
+            When someone you send here makes their first payment, you get {AFFILIATE_REWARD} credit towards your next payment.
           </p>
           <p className="mt-3 break-all font-mono text-sm" data-testid="referral-link">{referral.link}</p>
           <div className="mt-3">
