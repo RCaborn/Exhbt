@@ -93,6 +93,10 @@ test.describe("Is this your graph? What a second reader found", () => {
     const note = s.getByTestId("redraw-note");
     await expect(note).toHaveCount(1);
     await expect(note).toHaveText(/^We couldn’t use your caption as its title, so ours is called “[^”]+”\. A title can’t be long, or hold a number that isn’t on the graph\.$/);
+    // It names the title as ours prints it, with its number in it and no placeholder for one.
+    const named = /“([^”]+)”/.exec(await note.innerText())![1]!;
+    expect(named).not.toMatch(/[{}]/);
+    await expect(s.locator(".xe-redraw-ours")).toContainText(named);
     // It is said at the top, in sight before anything is scrolled.
     await expect(note).toBeInViewport({ ratio: 1 });
     await expect(s.getByText("Plasma ibuprofen after a 400 mg tablet")).toHaveCount(0);

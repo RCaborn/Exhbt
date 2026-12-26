@@ -9,6 +9,7 @@ import { sourceBytes } from "@/components/editor/PickedFigure";
 import { GraphBox } from "@/components/graphs/Graph";
 import { drawGraph, lookOf, WIDTHS } from "@/components/graphs/drawn";
 import { figure } from "@/components/graphs/draw/figure";
+import { fill } from "@/components/graphs/draw/text";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import { formatLimits, plain, wordCount, type Picked, type SectionOf } from "@/lib/exhbt/blocks";
@@ -180,7 +181,7 @@ export default function Redraw({ sectionId, onTitle }: { sectionId: string; onTi
   // would take past its word limit.
   const doc = store.get(), caption = image ? plain(image.caption).trim() : "", most = formatLimits(formatOf(doc)).totalWords;
   const after = image ? wordCount({ ...doc, sections: doc.sections.map((x) => (x.id === image.id ? { id: image.id, kind: "graph" as const, chart: state.chart } : x)) }) : 0;
-  const notes = [...(caption && state.titled !== 0 ? [WORDS.titled(state.graph.recipe.title)] : []), ...(after > most ? [WORDS.tooLong(after, most)] : [])];
+  const notes = [...(caption && state.titled !== 0 ? [WORDS.titled(fill(state.graph.recipe.title, state.graph.recipe))] : []), ...(after > most ? [WORDS.tooLong(after, most)] : [])];
   return (
     <>
       {status}
