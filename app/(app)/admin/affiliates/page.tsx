@@ -122,7 +122,7 @@ export default async function AdminAffiliates() {
             <DataTable
               caption="Payments marked in the last 40 days"
               head={["Name", "Paid", "Marked on", "By", "Reference", ""]}
-              rows={marked.map((m) => [m.toName, pounds(m.pence), dayOf(new Date(m.at)), m.by ?? "", m.ref, <UndoButton key="undo" reference={m.ref} sum={pounds(m.pence)} to={m.toName} />])}
+              rows={marked.map((m) => [m.toName, pounds(m.pence), dayOf(new Date(m.at)), m.by || "No name set", m.ref, <UndoButton key="undo" reference={m.ref} sum={pounds(m.pence)} to={m.toName} />])}
             />
           </PageSection>
         )}
