@@ -370,6 +370,10 @@ export const saidOnly = (text: string, hushed: readonly string[] = []): string =
         .join(" ")
     : text;
 
+/** Several lines without what may not be said: a line goes whole, or loses the sentence that was found untrue. */
+export const linesLeft = (lines: readonly string[], hushed: readonly string[] = []): string[] =>
+  hushed.length ? lines.filter((t) => maySay(t, hushed)).flatMap((t) => saidOnly(t, hushed) || []) : [...lines];
+
 /** One word or a few for several things: "part of the house" is "parts of the house". */
 export function plural(w: string, n: number): string {
   if (n === 1) return w;

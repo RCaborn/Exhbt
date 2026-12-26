@@ -2,11 +2,11 @@ import type { Numbers } from "./asked-numbers";
 import { type AskedPlan, bare, type Cant, isCant, listed, meant } from "./asked-plan";
 import { has } from "./col";
 import { mean, median } from "./draw/scale";
-import { number } from "./draw/text";
+import { date, number } from "./draw/text";
 import { thereOrNot } from "./forms/yes-no";
-import { isUnit, monthOf, plainName, squash } from "./num";
+import { isUnit, monthOf, parseDay, plainName, squash } from "./num";
 import type { Paper } from "./paper";
-import { hoursOf, momentsIn, timesOfDay } from "./asked-day";
+import { dayFits, hoursOf, momentsIn, timesOfDay } from "./asked-day";
 import { clockSaid, colons, timeOf, unclear } from "./clock";
 import { type Clock, written } from "./written";
 import { codedPeople, personLike } from "./person";
@@ -88,6 +88,12 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
   if (["lines", "cloud", "dates"].includes(p.kind) && !x) return { cant: `"${p.kind}" needs a column in x.` };
   const words = ["count", "share"].includes(how) ? undefined : Y.find((c) => !c.num);
   if (words) return { cant: `The column "${words.name}" holds words, so it has no ${how === "each" ? "numbers to draw" : how}.` };
+  const dated = ["count", "share"].includes(how) ? undefined : Y.find((c) => c.type === "date"),
+    days = !!dated && how === "each" && !over && ["pairs", "sides"].includes(p.kind) && Y.every((c) => c.type === "date");
+  if (dated && !days)
+    return {
+      cant: `The column "${dated.name}" holds dates, and a scale of amounts has no place for them. Dates stand in x, or two columns of them are "pairs", such as a planned day and the actual one.`,
+    };
   if (several && ["cloud", "dates"].includes(p.kind)) return { cant: `"${p.kind}" takes one column in y, and there are ${Y.length}.` };
   const rate = rateOf(q, how, over);
   if (isCant(rate)) return rate;
@@ -175,13 +181,14 @@ export function fromFile(p: AskedPlan, paper: Paper): Numbers | Cant {
       ...(codes ? { codes } : {}),
       from: t.from,
       ...(unit && how !== "count" && how !== "share" ? { column: unit } : {}),
-      called: { ...(x && !over1 ? { at: headed(x) } : {}), ...(Y.length === 1 && !over ? { v: headed(Y[0]!) } : {}) },
+      called: { ...(x && !over1 ? { at: headed(x, t) } : {}), ...(Y.length === 1 && !over ? { v: headed(Y[0]!, t) } : {}) },
       ...(clock ? { clock } : {}),
       ...(clockAt ? { clockAt } : {}),
       ...(day ? { moments: true as const } : {}),
+      ...(days ? { days: true as const } : {}),
       notes: [
         ...(t.recast ?? []),
-        ...leftSaid(t, q.leaveOut, several ? Y : []),
+        ...leftSaid(t, q.leaveOut, several ? Y : [], { x, by, along: p.kind === "lines" }),
         ...(over
           ? [
               `Each number is ${how === "each" ? "" : "the total of "}${listed(Y.map((c) => plainName(c.name)))} divided by ${how === "each" ? "" : "the total of "}${plainName(over.name)}${rate.times === 1 ? "" : `, times ${number(rate.times)}`}.`,
@@ -422,8 +429,11 @@ function columnOf(t: Table, said: string): Col | undefined {
   return undefined;
 }
 /** A column's heading in words, with its unit: "Time, min". */
-const headed = (c: Col): string => {
-  const name = squash((c.say ?? plainName(c.name)).replace(/_/g, " "));
+const headed = (c: Col, t: Table): string => {
+  const said = squash((c.say ?? plainName(c.name)).replace(/_/g, " ")),
+    // "Q3 mins phone in bed" is question 3 of a survey. Beside nothing past Q4 it may be a quarter, and keeps its number.
+    asks = t.cols.some((x) => /^Q(?:[5-9]|\d\d)(?!\d)/i.test(x.name)),
+    name = asks ? said.replace(/^Q\d{1,3}[a-z]?[\s.:)-]+(\S)/i, (_, a: string) => a.toUpperCase()) : said;
   return c.unit && !name.includes(c.unit) ? `${name}, ${c.unit}` : name;
 };
 const wordOf = (c: Col, i: number): string => (c.levels && c.lv ? (c.levels[c.lv[i]!] ?? "") : squash(c.raw[i] ?? ""));
@@ -458,13 +468,42 @@ function leftIn(
 }
 const said1 = (c: Col, i: number, out: ReadonlySet<string>): boolean =>
   out.has(bare(c.raw[i] ?? "")) || (!!bare(wordOf(c, i)) && out.has(bare(wordOf(c, i))));
+const low = (t: string): string => (/^\p{Lu}\p{Ll}*(?!\S)/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t),
+  either = (l: readonly string[]): string => (l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} or ${l.at(-1)}`);
 /** What was left out, in words. A blank in one of several columns side by side is nothing anybody left out. */
-function leftSaid(t: Table, leave: AskedPlan["file"]["leaveOut"], beside: readonly Col[]): string[] {
+function leftSaid(t: Table, leave: AskedPlan["file"]["leaveOut"], beside: readonly Col[], named: { x?: Col; by?: Col; along: boolean }): string[] {
   const cells = (l: AskedPlan["file"]["leaveOut"][number]) => beside.some((c) => c === columnOf(t, l.column)),
-    rows = leave.filter((l) => !cells(l)),
+    all = Array.from({ length: t.n }, (_, i) => i),
+    // "Well B5" and "City of London" are things with a name. "Correct 0" is a code, and says something only as how many rows have it.
+    said = leave
+      .filter((l) => !cells(l))
+      .flatMap((l) => {
+        const c = columnOf(t, l.column),
+          out = c && answersIn(c, all, l.values);
+        if (!c || !out || isCant(out)) return [];
+        const n = all.filter((i) => said1(c, i, out)).length,
+          name = headed({ ...c, unit: undefined }, t),
+          given = l.values.map(squash).filter(Boolean),
+          rows = `${number(n)} ${n === 1 ? "row" : "rows"}`,
+          words = given.every((v) => /\p{L}{4}/u.test(v) && !rangeOf(v, c)),
+          amounts = given.every((v) => rangeOf(v, c) || /^-?[\d.,]+$/.test(v)),
+          unit = c.unit && amounts ? ` ${c.unit}` : "";
+        if (!n) return [];
+        if (!given.length) return [`${rows} with nothing under \u201c${name}\u201d`];
+        if (c === named.by || (c === named.x && (named.along || !amounts)))
+          return [
+            words || c.type === "date"
+              ? listed(given)
+              : named.along && amounts && unit && !given.some((v) => rangeOf(v, c))
+                ? `${listed(given)}${unit}`
+                : `${name} ${listed(given)}`,
+          ];
+        if (words) return [`${rows} where ${low(name)} is ${either(given.map((v) => `\u201c${v}\u201d`))}`];
+        return [amounts ? `${rows} where ${low(name)} is ${either(given)}${unit}` : `${name} ${listed(given)}`];
+      }),
     given = [...new Set(leave.filter(cells).flatMap((l) => l.values.map(squash).filter(Boolean)))];
   return [
-    ...(rows.length ? [`Left out: ${listed(rows.map((l) => `${l.column} ${listed(l.values.map((v) => squash(v) || "blank"))}`))}.`] : []),
+    ...(said.length ? [`Left out: ${listed(said)}.`] : []),
     ...(given.length ? [`Left out: what the file gives as ${listed(given.map((v) => `"${v}"`))}.`] : []),
   ];
 }
@@ -482,6 +521,18 @@ const placed = (rows: readonly number[]): { names: string[]; of: (i: number) => 
   const at = new Map(rows.map((i, k) => [i, k]));
   return { names: rows.map((_, k) => String(k + 1)), of: (i) => at.get(i) ?? -1, inOrder: false };
 };
+const NUM = "(-?\\d[\\d,]*(?:\\.\\d+)?)",
+  UNDER = new RegExp(`^(?:below|under|less than|lower than|shorter than|before|<) ?${NUM}(?!.*\\d)`, "i"),
+  OVER = new RegExp(`^(?:above|over|more than|greater than|higher than|longer than|after|>) ?${NUM}(?!.*\\d)`, "i"),
+  OUTSIDE = new RegExp(`^outside(?: of)? ${NUM}[^\\d-]*?(?:to|and|-|\u2013) ?${NUM}(?!.*\\d)`, "i");
+/** "Below 200", "above 3000" and "outside 200 to 3000" stand for every number of a column that is so. */
+function rangeOf(said: string, c: Col): ((v: number) => boolean) | null {
+  if (!c.num || c.type !== "number") return null;
+  const s = squash(said),
+    v = (t: string) => Number(t.replace(/,/g, "")),
+    [a, b, o] = [UNDER, OVER, OUTSIDE].map((re) => re.exec(s));
+  return a ? (x) => x < v(a[1]!) : b ? (x) => x > v(b[1]!) : o ? (x) => x < v(o[1]!) || x > v(o[2]!) : null;
+}
 /** The answers in a column that somebody lists, as the file writes them. A year stands for every day in it. */
 function answersIn(c: Col, rows: readonly number[], said: readonly string[]): Set<string> | Cant {
   const all = [...new Set(rows.flatMap((i) => [squash(c.raw[i] ?? ""), wordOf(c, i)]).filter(Boolean))],
@@ -491,6 +542,11 @@ function answersIn(c: Col, rows: readonly number[], said: readonly string[]): Se
     // "" names the blanks, and a column without any has none to leave out.
     if (!s.trim()) {
       out.add("");
+      continue;
+    }
+    const within = rangeOf(s, c);
+    if (within) {
+      for (const i of rows) if (has(c, i) && within(c.num![i]!)) out.add(bare(c.raw[i] ?? ""));
       continue;
     }
     const n = Number(s),
@@ -585,8 +641,13 @@ function levelsOf(
       cant: `The column "${c.name}" holds ${listed(odd)} among its worded answers, and nothing says what ${odd.length > 1 ? "they stand" : "it stands"} for. If it means no answer, name it in leaveOut.`,
     };
   // The plan's own names for the codes, where no two of them are one.
-  const given = raw.map((r, k) => called(r) ?? called(wordOf(c, first.get(r)!)) ?? called(clear[k]!) ?? clear[k]!),
-    all = new Set(given.map(bare)).size === given.length ? given : clear;
+  // "03/03/2025" is a day as a file types it, and "3 Mar 2025" as a person reads it.
+  const typed = raw.map((r) => (/^\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}$/.test(r) ? parseDay(r) : null)),
+    days = c.type === "date" && typed.every((d) => d?.grain === "day") ? typed.map((d) => date(d!.d, "day")) : null,
+    years = new Set((days ?? []).map((d) => d.slice(-4))),
+    shown = days && clear.every((n, k) => bare(n) === bare(raw[k]!)) ? days.map((d) => (years.size === 1 ? d.slice(0, -5) : d)) : clear,
+    given = raw.map((r, k) => called(r) ?? called(wordOf(c, first.get(r)!)) ?? called(clear[k]!) ?? shown[k]!),
+    all = new Set(given.map(bare)).size === given.length ? given : shown;
   return { names: all, of: (i) => at.get(squash(c.raw[i] ?? "")) ?? -1, inOrder, ...(codes1 ? { codes: codes1 } : {}) };
 }
 /** A name in the plan stands for a value of the file, as long as it keeps the value's own numbers and brings in none that the write-up lacks. */
@@ -596,7 +657,9 @@ function namesFor(q: AskedPlan["file"], text: string): (value: string) => string
   return (value) => {
     const name = squash(q.called.find((c) => bare(c.value) === bare(value))?.name ?? "");
     if (!name || name.length > 48) return undefined;
-    const own = figures(value);
+    const own = figures(value),
+      day = parseDay(value);
+    if (day?.grain === "day" && dayFits(day.d, name)) return name;
     return own.every((n) => figures(name).includes(n) || /^\d$/.test(value)) && figures(name).every((n) => own.includes(n) || known.has(n))
       ? name
       : undefined;

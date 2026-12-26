@@ -12,11 +12,23 @@ const says = (name: string, heading: string): number => {
   return words(heading).filter((h) => own.some((w) => w === h || (h.length > 2 && w.startsWith(h)) || (w.length > 3 && h.startsWith(w)))).length;
 };
 
+const SIDE = "\\((across|along(?: the bottom)?|bottom|horizontal|x(?:[ -]axis)?|up|upright|vertical|y(?:[ -]axis)?)\\)",
+  BOTH = new RegExp(`^(.{3,}?)\\s*${SIDE}\\s*[;,.]?\\s*(?:(?:and|against|versus|vs\\.?)\\s+)?(.{3,}?)\\s*${SIDE}`, "i"),
+  ALONG = /^(?:across|along|bottom|horizontal|x)/i;
 /**
  * What the two scales of a cloud are called. "Growth against unemployment" is the upright scale first, as people write it, but the columns that were asked for settle it:
  * where the words fit the columns the other way round, they change places. A scale never carries the other one's name.
  */
 export function twoNames(measure: string, columns?: { up: string; along: string }): { up: string; along: string } | null {
+  // "Minutes on a phone in bed (across); sleep score, higher is worse (up)" says it itself.
+  const told = BOTH.exec(squash(measure));
+  if (told && ALONG.test(told[2]!) !== ALONG.test(told[4]!)) {
+    const [one, other] = [told[1]!, told[3]!].map((t) => {
+      const s = squash(t).replace(/^the /i, "");
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    });
+    return ALONG.test(told[2]!) ? { along: one!, up: other! } : { up: one!, along: other! };
+  }
   const [a, b] = measure.split(/\s+(?:against|versus|vs\.?|by)\s+/i).map((t) =>
     squash(t)
       .replace(/[,;]\s*(?:one|each)\b.*$/i, "")

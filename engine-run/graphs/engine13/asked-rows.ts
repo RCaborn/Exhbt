@@ -109,7 +109,7 @@ const dayOf = (raw: string, w: Written | null): Written | null => {
   return d && w && { ...w, v: d.d, dp: 0, text: "", unit: undefined };
 };
 /** The first date that stands nowhere in the source, in words. */
-function unsaid(all: readonly string[], paper: Paper): string | null {
+export function unsaid(all: readonly string[], paper: Paper): string | null {
   // "It opened in 1849." has a full stop that is no part of the date.
   const source = ` ${bare([paper.text, ...paper.cards, ...paper.grids.flatMap((g) => g.cells.map((r) => r.join(" ")))].join(" "))} `.replace(
       /\.(?= )/g,

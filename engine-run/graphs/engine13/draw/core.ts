@@ -27,7 +27,7 @@ import {
   saysNumber,
   unit,
   type Measure,
-  maySay,
+  linesLeft,
   saidOnly,
 } from "./text";
 import { conditions, match } from "./slice";
@@ -369,8 +369,8 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     height: s.h,
     hits: s.hits,
     zoom: s.zoom,
-    said: said.filter((t) => maySay(t, r.hushed)),
-    more: [...more, ...s.asides].filter((t) => maySay(t, r.hushed)),
+    said: linesLeft(said, r.hushed),
+    more: linesLeft([...more, ...s.asides], r.hushed),
     scene: s,
   };
   // A tile whose words have no room is drawn larger and brought down to its box. Where that isn't enough its marks stand alone.

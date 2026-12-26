@@ -71,6 +71,13 @@ export function pieces(svg: string): { all: Piece[]; till: Piece[] } {
 
 /** Nothing is drawn bold before the finding, so no line speaks of it before then. */
 const EARLY = /\b(?:bold|strong|strongest)\b/i;
+/** "30 wards, one dot each, and a fitted line." while the dots stand alone: the line is said once it is there. */
+const FIT = /,? and (?:an? |the )?(?:fitted|joined|straight) (?:lines?|curves?)(?=[.,])/i,
+  JOINS = /(?:^|(?<=[.!?] ))(?:(?:The|Each|Every) (?:line|curve)|Lines|Curves) (?:joins?|links?|runs? through)\b[^.]*\.\s?/g;
+export const unjoined = (line: string): string => line.replace(FIT, "").replace(JOINS, "").trim();
+/** Whether a line or a curve that joins marks is among what is drawn so far. */
+const joined = (l: readonly Piece[]): boolean =>
+  l.some((p) => p.step !== "ground" && p.tag === "path" && !/\bgx-(?:fill|m)\b/.test(p.cls) && run(/ d="([^"]*)"/.exec(p.html)?.[1] ?? "") >= 60);
 const DARK = /\bgx-(?:s-)?(?:strong|ink)\b/,
   /** Bold or large in the finished picture, and plain till then. */ LATE = /\bgx-late\b/,
   /** Lines too fine to be a stage of their own. */ FINE = /\bgx-(?:lead|grid|tick|under|ring-back|guide-back|open|window|veil)\b/;
@@ -164,7 +171,10 @@ export function stagesOf(g: Checked, at: readonly number[] = [340, 720], look?: 
     said = on.flatMap((at): Stage[] => {
       for (const t of says[at] ?? []) {
         if (typeof t !== "string") continue;
-        const line = asDrawn(t.trim(), marks, ownWords(g.recipe))
+        const drawn = STEPS.slice(0, STEPS.indexOf(at) + 1).flatMap((q) => held[q]),
+          told1 = at === "marks" && !joined(drawn) ? unjoined(t.trim()) : t.trim();
+        if (!told1) continue;
+        const line = asDrawn(told1, marks, ownWords(g.recipe))
           .replace(/ (\S+) \1(?= )/g, " $1")
           // A look whose marks are all strokes: the ones on their own, and the ones a line joins.
           .replace(/Each (\S+) is (one .+), each \1 its (.+)\.$/, "Each upright $1 is $2, the joined line its $3.")

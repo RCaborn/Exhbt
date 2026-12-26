@@ -1,9 +1,10 @@
 import type { Numbers } from "./asked-numbers";
+import { dayFits } from "./asked-day";
 import { madeOf } from "./stages-made";
 import { type AskedPlan, bare, type Cant, isCant, listed, meant } from "./asked-plan";
 import { fromFile } from "./asked-file";
 import { timeOf, timeSaid } from "./clock";
-import { fromRows } from "./asked-rows";
+import { fromRows, unsaid as unsaidDay } from "./asked-rows";
 import type { Checked } from "./draw";
 import { marksOf, share, type Shape } from "./draw/asked/marks";
 import { stepsOf } from "./draw/order";
@@ -617,7 +618,7 @@ function limitIn(
   if (!squash(low) && !squash(high)) return null;
   const across = on === "across",
     at = (t: string): number | null => {
-      if (across && n.at?.date) return parseDay(squash(t))?.d ?? null;
+      if (across ? n.at?.date : n.days) return parseDay(squash(t))?.d ?? null;
       const k = across && n.at?.steps ? meant(n.at.steps, t) : -1;
       const as = across ? n.clockAt : n.clock,
         time = as ? timeOf(t, as) : null;
@@ -639,10 +640,12 @@ function limitIn(
       name: `${squash(p.limit.name) || "This day"}, ${day.said}`,
       note: `The point for each ${day.kind} stands at the middle of it, and the upright line at ${day.said}.`,
     };
-  if (a === null || b === null) return { cant: `The limit "${low || high}" holds no number.` };
+  if (a === null || b === null) return { cant: `The limit "${low || high}" holds no ${(across ? n.at?.date : n.days) ? "date" : "number"}.` };
+  const gone = !across && n.days ? unsaidDay([low, high].map(squash).filter(Boolean), paper) : null;
+  if (gone) return { cant: gone };
   if (across && n.at?.steps && (meant(n.at.steps, low || high) < 0 || meant(n.at.steps, high || low) < 0))
     return { cant: `The limit is at "${low || high}", which is no place along the bottom.` };
-  if (across ? !n.at?.steps && !n.at?.date : true) {
+  if (across ? !n.at?.steps && !n.at?.date : !n.days) {
     const there = [
         ...written(`${text}\n${p.measure}`),
         ...paper.grids.flatMap((g) => g.cells.flat().flatMap((c) => cellNumbers(c, false, across ? n.clockAt : n.clock))),
@@ -690,14 +693,6 @@ function alone(text: string, mine: readonly number[], v: Numbers["v"]): number |
   return far(a!) > 2 * far(b!) ? a : undefined;
 }
 
-/** Whether a day, counted from 1970, is the one that words without a year speak of: "10 November", and at "02:00" where they give an hour. */
-function dayFits(v: number, said: string): boolean {
-  const t = new Date(Math.round(v * 1440) * 60_000),
-    month = t.toLocaleString("en-GB", { month: "short", timeZone: "UTC" }).slice(0, 3),
-    day = new RegExp(`(?<!\\d|:)0?${t.getUTCDate()}(?:st|nd|rd|th)?(?: of)? ${month}|${month}[a-z]* 0?${t.getUTCDate()}(?!\\d|:)`, "i").test(said),
-    hour = /(?<!\d)(\d{1,2}):(\d{2})/.exec(said);
-  return day && (!hour || (Number(hour[1]) === t.getUTCHours() && Number(hour[2]) === t.getUTCMinutes()));
-}
 const GAP = /\b(?:gaps?|missing|no (?:data|readings?|records?)|lost|stopped|break|off|dropped out|failed)\b/i,
   DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 /** The last reading before a gap that a note is about. "Early Wednesday" is no reading's own time, and one stretch of that day has no readings in it. */

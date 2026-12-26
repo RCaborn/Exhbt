@@ -133,6 +133,8 @@ export function pieces(s: string): string[] {
   return out.map(squash).filter(Boolean);
 }
 
+/** "The list layout (A) against the calendar layout (B)": letters that name two things, and are no amps. */
+const lettered = (s: string): boolean => /[([]A[)\]]/.test(s) && /[([]B[)\]]/.test(s);
 export function measured(text: string): Measured {
   const s = squash(text),
     p = pieces(s);
@@ -147,7 +149,7 @@ export function measured(text: string): Measured {
   }
   // A unit in brackets at the end, or before the last few words: "Distance along the beach (m)".
   const b = /^(.{2,}?)\s*[([]([^()[\]]{1,24})[)\]]\s*(.*)$/.exec(s),
-    u = b ? unitIn(b[2]!) : null;
+    u = b && !(b[2] === "A" && lettered(s)) ? unitIn(b[2]!) : null;
   if (b && COUNTED.test(b[2]!)) return { name: squash(`${b[1]} ${b[3]}`) };
   if (b && u) return { name: squash(`${b[1]} ${b[3]}`), ...u };
   const end = /^(.{3,}\S)\s+in\s+(\S+)$/i.exec(s),

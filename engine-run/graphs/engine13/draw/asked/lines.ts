@@ -3,7 +3,7 @@ import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
 import { r1 } from "../marks";
 import { dateTicks, decades, decadeTicks, ownEnds, scale, ticks, type Scale, type Tick } from "../scale";
 import type { Graph, Line, Scene } from "../scene";
-import { dateShow, unit as withUnit } from "../text";
+import { date, dateShow, unit as withUnit } from "../text";
 import type { Mark } from "../../forms/types";
 import { written } from "../../written";
 import { normaliseUnit } from "../../num";
@@ -435,6 +435,11 @@ export function limitSaid(g: Graph): string {
   if (g.r.set?.limitDay) return l.name.trim();
   // A day has no number to print beside its name.
   if (l.on === "across" && (g.col("at")?.type === "date" || (l.low === l.high && stepValues(g).includes(l.low)))) return l.name.trim();
+  if (l.on === "values" && g.col("v")?.type === "date") {
+    const show = dateShow([...g.val("v"), l.low, l.high]),
+      said = l.low === l.high ? date(l.high, show) : `${date(l.low, show)} to ${date(l.high, show)}`;
+    return l.name.trim() ? `${l.name.trim()}, ${said}` : said;
+  }
   const dp = Math.max(...[l.low, l.high].map((v) => (String(v).split(".")[1] ?? "").length)),
     as = l.on === "values" ? clockOf(g) : undefined,
     num = (v: number, bare = false) => {

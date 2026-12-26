@@ -31,4 +31,4 @@ export const STAGED = join(HERE, "stages-graphs.json.gz");
 /** The rules a plan is asked for by, as they were tried. */
 export const RULES = join(HERE, "r15-asked-rules.txt");
 /** The same rules beside the answers they were given. Not everybody has them. */
-export const TRIED = join(NIGHT, "graphs/asked/rules5.txt");
+export const TRIED = join(NIGHT, "graphs/asked/rules6.txt");

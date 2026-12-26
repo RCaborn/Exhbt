@@ -1349,17 +1349,13 @@ function curve(w: Told): Says {
   if (kind === "fitted") {
     const fam = w.set<string>("fam"),
       yard = w.set<string>("yard") ?? head(w.G.name("y")),
-      fit = end(
-        w
-          .of(/^The lines? (?:is|are)|project’s own fit/)
-          .split(/: /)[0]!
-          .replace(/ is the project’s own fit$/, " is the one the project fitted")
-          .replace(/ are the project’s own fits$/, " are the ones the project fitted"),
-      ),
+      fit = end(w.of(/^The lines? (?:is|are)\b/).split(/: /)[0]!),
+      // Whose line it is nobody can tell from the numbers: it is worked out here, from the dots in view.
+      lines = names.length > 1,
       per = /^([£$€]?[\d.,]+(?: ?\S+)?) (higher|lower) for every (.+?)\.?(?: r = .*)?$/.exec(f.join(" ")),
       num = w.numbers("finding")[0] ?? "";
     return {
-      groups: [fit, "The line is the one the project fitted."],
+      groups: [fit, lines ? "The lines are fitted to these dots." : "The line is fitted to these dots."],
       guides: [
         fam === "sat" && /^Top rate/.test(g[0] ?? "") && `The lines across are the top rate each one nears, ${g[0]!.replace(/^Top rate, /, "")}.`,
         fam === "sat" &&

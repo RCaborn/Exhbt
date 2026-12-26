@@ -8,7 +8,7 @@ import { formOf } from "../forms";
 import { CAUTION, doubtIn, once, saysChance } from "./doubt";
 import { asDrawn, ownWords, type Marks } from "./look";
 import { whiskerTold } from "./whisker";
-import { COUNTED_READINGS, CUTS, esc, fewer, fill, middleIn, number, READINGS, sentences, saidOnly, typeset, maySay } from "./text";
+import { COUNTED_READINGS, CUTS, esc, fewer, fill, linesLeft, middleIn, number, READINGS, sentences, saidOnly, typeset } from "./text";
 
 /**
  * The whole graph as it stands on a page: the title that says the result, the drawing, any small
@@ -100,14 +100,19 @@ function page(
       ? `sheet ${r.from.part}`
       : r.from.part;
   // A picture was measured, never opened as a table, and the reader is told so: "Read off a picture in report.docx, figure 2."
-  const off = r.from.file && /\.(?:png|jpe?g|webp|gif)$/i.test(r.from.file) ? `the picture ${r.from.file}` : `a picture in ${r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : "the report"}`;
-  const from = r.from.kind === "picture" ? `Read off ${off}.` : `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
+  const off =
+    r.from.file && /\.(?:png|jpe?g|webp|gif)$/i.test(r.from.file)
+      ? `the picture ${r.from.file}`
+      : `a picture in ${r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : "the report"}`;
+  const from =
+    r.from.kind === "picture"
+      ? `Read off ${off}.`
+      : `Read from ${r.from.kind === "typed" ? "the write-up" : r.from.file ? `${r.from.file}${place ? `, ${place}` : ""}` : place ? `the ${place}` : "the write-up"}.`;
   const keeps = drawings.slice(0, widths.length).flatMap((d) => d.scene.keep),
     marks = drawings[widths.length - 1]?.scene.marked(),
     spelt = said.map((t) => stop(formOf(r.form) ? asDrawn(t, marks, ownWords(r)) : t));
   // Rows left out are said where they can be seen. Where the rows came from and how a column was worked out wait behind one press.
-  const notes = (r.notes ?? [])
-      .filter((t) => maySay(t, r.hushed))
+  const notes = linesLeft(r.notes ?? [], r.hushed)
       .filter((t) => !/^The line leaves out/.test(t))
       .map((t) => t.replace(/(?<=^|\. )Each mark is /g, `Each ${r.form === "calendar" || !marks ? "line" : marks.one} is `)),
     seen1 = notes.filter((t) => SEEN.test(t) && !/worked out/.test(t) && !SUMS.test(t)),
@@ -319,8 +324,11 @@ function page(
   const html = `<div class="gx-box"><figure class="gx-figure" id="${id}"${brief ? ` data-brief${over1 ? `="${over1}"` : ""}` : ""}${o.sums === false ? " data-bare" : ""}${o.noteless ? " data-noteless" : ""}${thrift ? ` data-thrift="${thrift}"` : ""}${o.live ? " data-live" : ""}>
 <h3 class="gx-title" data-layer="finding">${parted(title, o.look?.wide)}</h3>${doubt}${over}
 <div class="gx-plot" data-main tabindex="0">${plots}</div>${minis ? `<div class="gx-minis" data-n="${r.minis.length}">${minis}</div>` : ""}
-<figcaption class="gx-foot">${line ? `<p data-tested>${esc(stop(cap(line)))}</p>` : ""}<p class="gx-told"><span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${more
-    .filter((t) => /[\p{L}\d]/u.test(t) && maySay(t, r.hushed))
+<figcaption class="gx-foot">${line ? `<p data-tested>${esc(stop(cap(line)))}</p>` : ""}<p class="gx-told"><span data-said${few ? ` data-few="${few}"` : ""}>${lines ? ` ${esc(lines)}` : ""}</span>${seen1.length ? `<span> ${esc(inView.join(" "))}</span>` : ""}</p><details class="gx-more"><summary>How the data was read</summary><ul>${linesLeft(
+    more,
+    r.hushed,
+  )
+    .filter((t) => /[\p{L}\d]/u.test(t))
     .map((t) => `<li>${esc(stop(t))}</li>`)
     .join("")}</ul></details></figcaption>
 <div class="gx-sr">${table(g)}</div></figure></div>`;

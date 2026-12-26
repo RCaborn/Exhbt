@@ -173,9 +173,12 @@ function farOne(readings: readonly number[], held: readonly number[]): number | 
 }
 function amounts(g: Graph, values: readonly number[], readings: readonly number[] = []): Reach {
   // Days have no nought to start from.
-  if (g.col("v")?.type === "date") return { lo: Math.min(...values), hi: Math.max(...values), zero: false };
-  const lim = limitOf(g),
-    held = [...values, ...(lim ? [lim.low, lim.high] : [])],
+  const lim = limitOf(g);
+  if (g.col("v")?.type === "date") {
+    const all = [...values, ...(lim?.on === "values" ? [lim.low, lim.high] : [])];
+    return { lo: Math.min(...all), hi: Math.max(...all), zero: false };
+  }
+  const held = [...values, ...(lim ? [lim.low, lim.high] : [])],
     past = readings.length ? farOne(readings, held) : null;
   if (past !== null) {
     const e = amounts(g, [...values, ...readings.filter((v) => v <= past)]);

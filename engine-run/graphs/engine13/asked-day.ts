@@ -69,3 +69,12 @@ export function momentsIn(t: Table, x: Col | undefined, by: Col | undefined): { 
     day: D,
   };
 }
+
+/** Whether a day, counted from 1970, is the one that words without a year speak of: "10 November", and at "02:00" where they give an hour. */
+export function dayFits(v: number, said: string): boolean {
+  const t = new Date(Math.round(v * 1440) * 60_000),
+    month = t.toLocaleString("en-GB", { month: "short", timeZone: "UTC" }).slice(0, 3),
+    day = new RegExp(`(?<!\\d|:)0?${t.getUTCDate()}(?:st|nd|rd|th)?(?: of)? ${month}|${month}[a-z]* 0?${t.getUTCDate()}(?!\\d|:)`, "i").test(said),
+    hour = /(?<!\d)(\d{1,2}):(\d{2})/.exec(said);
+  return day && (!hour || (Number(hour[1]) === t.getUTCHours() && Number(hour[2]) === t.getUTCMinutes()));
+}
