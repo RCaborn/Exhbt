@@ -232,8 +232,15 @@ function RightOrNot({ section, rows, waiting, list }: { section: GraphSection; r
   // What the words say, and what couldn't be found, are never behind a button.
   const first = list.filter((q, i) => q.said || q.lost || i < LISTED), shown = all || list.length - first.length < 3 ? list : first;
   const questions = waiting ? [...new Set([ask?.first, ...(ask?.questions ?? [])].filter((q): q is string => !!q))] : [];
+  // What the making of it changed or left out, for them alone, for as long as they haven't said it's right.
+  const told = waiting ? [...new Set(ask?.told ?? [])] : [];
   return (
     <section aria-label="Where its numbers came from">
+      {told.map((t) => (
+        <p key={t} data-graph-told>
+          {t}
+        </p>
+      ))}
       {questions.map((q) => (
         <p key={q} className="xe-graph-ask">
           {q}

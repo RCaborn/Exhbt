@@ -35,6 +35,8 @@ const NAMES = "This graph would print people's email addresses, phone numbers or
 export function graphSteps() {
   let paper: Paper | null = null;
   let list: Candidate[] = [];
+  /** What the engine said to the student about the plan as it was drawn, a line each. */
+  let lines: readonly string[] = [];
   let details: ReturnType<typeof detailsOf> | null = null;
   return {
     /** Reads the files. The paper to send, or null when there is no number in it, and then nothing is sent. */
@@ -46,6 +48,7 @@ export function graphSteps() {
     /** The plan drawn exactly as it was asked for, and the same numbers in other ways: at most four pictures. */
     async pictures(answer: unknown): Promise<Pictures> {
       list = [];
+      lines = [];
       const read = AskedSchema.safeParse(answer);
       if (!paper || !read.success) return { cant: "The answer wasn't a whole plan" };
       const plan = read.data;
@@ -54,6 +57,7 @@ export function graphSteps() {
       try {
         const asked = await askedGraph(paper.m, paper, plan);
         if ("cant" in asked) cant = asked.cant;
+        else lines = asked.told ?? [];
         const drawn = candidates(paper.m, paper, plan, asked);
         list = drawn.filter(({ g }) => !details?.shown(g)).map((c, i) => ({ ...c, letter: PICTURE.letters[i]! }));
         if (drawn.length && !list.length) cant = NAMES;
@@ -73,7 +77,8 @@ export function graphSteps() {
       const took = asLookedAt(list, read.data);
       if ("cant" in took) return { cant: fitReason(took.cant) };
       const clean = (letter: string) => read.data.pictures.some((p) => p.letter.trim().toUpperCase().endsWith(letter) && p.shows === "yes" && !p.untrue.length);
-      return { graph: keepable(took.g, list.find((c) => c.letter !== took.letter && clean(c.letter))?.g, paper.text) };
+      const other = list.find((c) => c.letter !== took.letter && clean(c.letter));
+      return { graph: keepable(took.g, other?.g, paper.text, { told: toldOf(took.told, lines), toldOther: toldOf(other?.told, lines) }) };
     },
   };
 }
@@ -113,8 +118,26 @@ function questionOf(plan: { finding: string; proof: string } & Parameters<typeof
   return { finding: plan.finding, proof: plan.proof, pictures: list.map(({ letter, g }) => ({ letter, words: printed(g) })), paper: last && "text" in last ? last.text : "" };
 }
 
-function keepable(shown: Checked, other: Checked | undefined, writeUp: string): ToKeep {
+/**
+ * What the engine says to the student alone about a picture (Candidate.told), as the lines it was made of: the engine joins them into one text, and the
+ * page shows each by itself. A line too long to keep ends at its last whole sentence that fits.
+ */
+export function toldOf(told: string | undefined, lines: readonly string[]): string[] {
+  let rest = (told ?? "").trim();
+  const out: string[] = [];
+  for (const l of lines) {
+    if (!l || !rest.startsWith(l)) continue;
+    out.push(l);
+    rest = rest.slice(l.length).trim();
+  }
+  if (rest) out.push(rest);
+  return out.map(fitTold).filter(Boolean).slice(0, TOLD.most);
+}
+const TOLD = { most: 4, chars: 400 };
+const fitTold = (t: string): string => (t.length <= TOLD.chars ? t : (t.slice(0, TOLD.chars + 1).match(/^[\s\S]*[.!?](?=\s)/)?.[0] ?? ""));
+
+function keepable(shown: Checked, other: Checked | undefined, writeUp: string, said: { told: string[]; toldOther: string[] } = { told: [], toldOther: [] }): ToKeep {
   const quotes = [...new Set([shown, other].flatMap((g) => (g ? quotesFor(g.recipe, g.data, writeUp) : [])))].slice(0, 12);
-  const ask: GraphAsk = { questions: [], marked: [], ...(quotes.length ? { quotes } : {}) };
+  const ask: GraphAsk = { questions: [], marked: [], ...(quotes.length ? { quotes } : {}), ...(said.told.length ? { told: said.told } : {}), ...(other && said.toldOther.length ? { toldOther: said.toldOther } : {}) };
   return { recipe: asRead(shown.recipe, shown.data), rows: shown.data, ...(other ? { other: asRead(other.recipe, other.data), otherRows: other.data } : {}), ask };
 }

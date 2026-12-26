@@ -30,6 +30,10 @@ export const GraphAskSchema = z.object({
   marked: z.array(line(120)).max(12),
   /** The sentences of the write-up that bear out the numbers typed into the graph's words (quotesFor, lib/graph-words.ts). */
   quotes: z.array(line(400)).max(12).optional(),
+  /** What the engine says to the person alone about the graph on show: a number of theirs that gave way, why readers aren't offered "Could it be luck?". Read before the yes. */
+  told: z.array(line(400)).max(4).optional(),
+  /** The same about the other graph of the pair, for when it is on show. */
+  toldOther: z.array(line(400)).max(4).optional(),
 });
 export type GraphAsk = z.infer<typeof GraphAskSchema>;
 
@@ -78,7 +82,11 @@ export const isSaid = (s: GraphExtras): boolean => s.said === undefined || (s.re
 export const sayRight = <T extends GraphExtras>(section: T): T => (section.recipe ? { ...section, said: rightMark(section.recipe) } : withoutRecipe(section));
 /** The section with the other graph of the pair on show, and the one that was on show kept as the other. The plain chart follows when the project is saved. */
 export const swapPair = <T extends GraphExtras>(section: T): T =>
-  section.recipe && section.other ? { ...section, recipe: section.other, other: section.recipe, said: section.said ?? rightMark(section.recipe) } : section;
+  section.recipe && section.other ? { ...section, recipe: section.other, other: section.recipe, said: section.said ?? rightMark(section.recipe), ...(section.ask ? { ask: toldSwapped(section.ask) } : {}) } : section;
+/** What the person is told goes with its graph. */
+function toldSwapped({ told, toldOther, ...ask }: GraphAsk): GraphAsk {
+  return { ...ask, ...(toldOther?.length ? { told: toldOther } : {}), ...(told?.length ? { toldOther: told } : {}) };
+}
 
 /** The mark of a plain chart, whether or not its numbers are protected: protecting one says nothing about whether it is right. */
 const plainMark = (chart: object): string => hashOf({ ...chart, protect: undefined });

@@ -177,8 +177,10 @@ export const newGraphSection = (id: string, g: GraphChecked, data: Recipe["data"
   ...graphSection(id, g, data),
   ...(more.other ? { other: more.other } : {}),
   said: "",
-  ask: askOf(more.ask, g.look),
+  ask: more.other ? askOf(more.ask, g.look) : withoutToldOther(askOf(more.ask, g.look)),
 });
+/** With no other graph there is nothing to say of one. */
+const withoutToldOther = (ask: GraphAsk): GraphAsk => (ask.toldOther ? (Object.fromEntries(Object.entries(ask).filter(([k]) => k !== "toldOther")) as GraphAsk) : ask);
 /** What the page asks, with these words added to the ones to look at. Anything that isn't in the right shape, or holds hidden characters, is left out. */
 export function askOf(ask: unknown, look: readonly string[] = []): GraphAsk {
   const own = GraphAskSchema.safeParse(ask), kept: GraphAsk = own.success && !wrongIn(own.data) ? own.data : { questions: [], marked: [] };
