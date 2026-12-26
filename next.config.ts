@@ -62,11 +62,36 @@ const ENGINE = /[\\/](?:lib|components)[\\/]graphs[\\/](?!form-code\.ts$).+\.ts$
 const BROWSER_ONLY = ["unpdf", "mammoth", "jszip"];
 const BROWSER_ONLY_FILES = ["lib/graph-maker/steps.ts", "lib/graph-maker/redraw.ts", "components/exhbt-editor/figures/graph/from-files.ts"];
 type Webpack = NonNullable<NextConfig["webpack"]>;
+type Rule = { oneOf?: Rule[]; issuerLayer?: unknown; use?: unknown; exclude?: unknown };
 function lighter(config: Parameters<Webpack>[0]) {
-  config.module.rules.push({ test: ENGINE, exclude: /node_modules/, layer: "shared" });
+  // Next picks a file's loader by who asks for it, and the same file through another loader is a second copy. Every rule that
+  // asks who it is for passes the engine by, so all of it goes through the one that doesn't.
+  const pass = (rules: Rule[]) => {
+    for (const r of rules) {
+      if (r?.oneOf) pass(r.oneOf);
+      if (r?.issuerLayer && r.use) r.exclude = [r.exclude ?? [], ENGINE].flat();
+    }
+  };
+  pass(config.module.rules);
+  config.module.rules.push({ test: ENGINE, layer: "shared" });
+  config.plugins.push({ apply: onlyOnce });
   for (const name of BROWSER_ONLY) config.resolve.alias[name] = false;
   for (const file of BROWSER_ONLY_FILES) config.resolve.alias[join(process.cwd(), file)] = false;
 }
+/** Two copies are worse than heavy: the engine's code for a kind of graph is loaded into one of them and asked for in the other. So the build stops. */
+function onlyOnce(compiler: { hooks: { compilation: { tap(name: string, fn: (c: Compiled) => void): void } } }) {
+  compiler.hooks.compilation.tap("OneEngine", (c) =>
+    c.hooks.finishModules.tap("OneEngine", (modules) => {
+      const seen = new Set<string>();
+      for (const { resource } of modules)
+        if (resource && ENGINE.test(resource)) {
+          if (seen.has(resource)) c.errors.push(new Error(`${resource} is in the server's build twice. See "lighter" in next.config.ts.`));
+          seen.add(resource);
+        }
+    }),
+  );
+}
+type Compiled = { errors: Error[]; hooks: { finishModules: { tap(name: string, fn: (modules: Iterable<{ resource?: string }>) => void): void } } };
 
 const nextConfig: NextConfig = {
   ...(forTests ? testBuild : {}),

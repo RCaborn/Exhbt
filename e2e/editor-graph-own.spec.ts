@@ -6,7 +6,7 @@ import type { APIRequestContext, Page } from "@playwright/test";
 import type { Checked } from "../components/graphs/draw";
 import { emptyDoc, normaliseDoc, text, type ExhbtDoc, type SectionOf } from "../lib/exhbt/blocks";
 import { checkGraph, newGraphSection } from "../lib/graph-check";
-import { isSaid, sayRight } from "../lib/graph-recipe";
+import { isSaid, publicRecipe, sayRight } from "../lib/graph-recipe";
 import { expect, test } from "./editor-test";
 import { FIXTURES } from "./graphs";
 import { docNow, freshName, openDoc, readStored, waitSaved } from "./page-editor";
@@ -93,7 +93,8 @@ for (const [id, kind, name, typed] of WALK)
     await step.getByRole("checkbox", { name: "This is my work, and the numbers are true" }).check();
     await step.getByRole("button", { name: "Publish changes", exact: true }).click();
     await expect(step.getByText("Your changes are live on your exhbt.")).toBeVisible();
-    await expect.poll(async () => { const p = (await readStored(page, at.id)).published; return p ? JSON.stringify(graphIn(normaliseDoc(p)).recipe) === JSON.stringify(kept.recipe) : false; }, { timeout: 20_000 }).toBe(true);
+    // The published copy is the same graph without what is the person's own: their file's name, the sentences quoted from their report.
+    await expect.poll(async () => { const p = (await readStored(page, at.id)).published; return p ? graphIn(normaliseDoc(p)).recipe : null; }, { timeout: 20_000 }).toEqual(publicRecipe(kept.recipe!));
     await page.goto(at.url);
     await expect(main(page).locator("svg.gx:visible")).toHaveCount(1);
     expect(errors).toEqual([]);

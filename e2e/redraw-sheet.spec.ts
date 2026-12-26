@@ -277,7 +277,7 @@ test.describe("Is this your graph?", () => {
     // under the student's own title, and the page says where its numbers come from in the engine's words.
     await expect(page.locator("main").getByRole("heading", { name: "Plasma ibuprofen for each volunteer" })).toBeVisible();
     await expect(page.locator("main svg.gx:visible")).toHaveCount(1);
-    await expect(page.locator("main").getByText(/come from figure 1 on page 2 of the report\./)).toHaveCount(1);
+    await expect(page.locator("main").getByText("come from figure 5 on page 2 of the report.")).toHaveCount(1);
     // The student's file is named nowhere on it: people name a report after themselves.
     expect(await page.locator("main").innerText()).not.toMatch(/report\.pdf/i);
     expect(html).not.toMatch(/report\.pdf/i);

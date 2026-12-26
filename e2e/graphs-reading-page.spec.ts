@@ -113,7 +113,7 @@ test.describe("a graph from a person's own rows", () => {
   test("See the numbers opens the table, which says where they were read from", async ({ page, request }) => {
     const at = await put(request, "exhbt2", { card: project(sectionOf("08")) });
     await page.goto(at.page("card"));
-    const see = page.getByRole("button", { name: "See the numbers" }), from = page.getByText("Date and daily takings come from cafe_takings_90days.csv.");
+    const see = page.getByRole("button", { name: "See the numbers" }), from = page.getByText("Date and daily takings come from the data file.");
     await expect(see).toBeVisible();
     const box = () => from.evaluate((e) => e.getBoundingClientRect().width);
     expect(await box()).toBeLessThanOrEqual(1);
