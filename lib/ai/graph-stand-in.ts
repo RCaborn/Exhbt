@@ -1,6 +1,6 @@
 import "server-only";
-import type { EyeAnswer, EyeQuestion } from "@/lib/graph-eye";
 import type { AskedPlan } from "@/lib/graphs/asked-plan";
+import type { EyeAnswer, EyeQuestion } from "@/lib/graphs/eye-ask";
 import { AIFailure } from "./failure";
 import type { GraphMessage } from "./graph-plan";
 
@@ -61,10 +61,10 @@ const EMPTY: AskedPlan = {
   kind: "none",
   title: "",
   measure: "",
+  file: { table: "", y: [], over: "", times: "", x: "", by: "", how: "", values: [], step: "", called: [], leaveOut: [] },
   rows: [],
   across: [],
   acrossName: "",
-  file: { table: "", y: [], over: "", times: "", x: "", by: "", how: "", values: [], step: "", leaveOut: [] },
   scale: "",
   limit: { low: "", high: "", name: "", on: "" },
   strong: [],

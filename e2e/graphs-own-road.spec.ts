@@ -11,7 +11,7 @@ import { graphSteps } from "../lib/graph-maker/steps";
 import { isSaid, rightMark, sayRight } from "../lib/graph-recipe";
 import { fitEye, fitPaper } from "../lib/graph-wire";
 import type { AskedPlan } from "../lib/graphs/asked-plan";
-import type { EyeAnswer } from "../lib/graph-eye";
+import type { EyeAnswer } from "../lib/graphs/eye-ask";
 import type { PlotData, Recipe } from "../lib/graphs/recipe";
 import { recounted } from "../lib/graphs/recount";
 import { eyeFor, ROAD_PLANS } from "./graph-roads";

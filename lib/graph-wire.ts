@@ -1,5 +1,5 @@
 import { tidyForSending } from "./folder/tidy";
-import type { EyeQuestion, EyeWords } from "./graph-eye";
+import type { EyeQuestion, Printed } from "./graphs/eye-ask";
 import { PLAN_LIMITS } from "./graphs/plan";
 
 /**
@@ -17,7 +17,7 @@ export type EyeStep = "eye" | "eye-again";
 export const isEye = (step: GraphStep): step is EyeStep => step === "eye" || step === "eye-again";
 
 /** One finished picture: its letter, the PNG in base64 and the words printed on it. */
-export type EyePicture = { letter: string; png: string; words: EyeWords };
+export type EyePicture = { letter: string; png: string; words: Printed };
 export type EyeAsked = { finding: string; proof: string; pictures: EyePicture[]; paper: string };
 
 /**
@@ -177,7 +177,7 @@ const inert = (t: string): string => t.replace(/<(\/?)\s*(finding|proof|printed_
 const said = (t: string, most: number): string => inert(tidied(ahead(t, most).replace(/\s+/g, " ")).replace(/ {2,}/g, " ").trim()).slice(0, most).trim();
 
 /** The words on a picture as they may be sent. Past the most there is room for, the names and numbers on the drawing itself give way: the picture shows them. */
-function fitWords({ title, over, on, under, behind }: EyeWords): EyeWords {
+function fitWords({ title, over, on, under, behind }: Printed): Printed {
   let room = PRINTED.chars;
   const fit = (l: readonly string[]) =>
     l.slice(0, PRINTED.lines).flatMap((t) => {

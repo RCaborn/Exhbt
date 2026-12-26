@@ -1,6 +1,5 @@
 import type { Checked } from "@/components/graphs/draw";
 import { asRead } from "../graph-as-read";
-import { EyeSchema, type EyeAnswer, type EyeQuestion } from "../graph-eye";
 import type { GraphAsk } from "../graph-recipe";
 import { fitEye, fitPaper, fitReason, PICTURE } from "../graph-wire";
 import { quotesFor } from "../graph-words";
@@ -8,6 +7,7 @@ import { FOUND_ASK, planOf, type Paper } from "../graphs";
 import { AskedSchema } from "../graphs/asked";
 import { askedPaper } from "../graphs/asked-paper";
 import { askedGraph, candidates, chosen, eyeAsk, printed, type Candidate } from "../graphs/eye";
+import { EyeSchema, type EyeAnswer, type EyeQuestion } from "../graphs/eye-ask";
 import type { InFile } from "../graphs/read";
 import { detailsOf } from "./private";
 

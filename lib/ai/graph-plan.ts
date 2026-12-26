@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod/v4";
 import { ASKED_RULES, askedAgain, AskedSchema } from "@/lib/graphs/asked";
-import { EYE_RULES, eyeMessage, EyeSchema, type EyeQuestion } from "@/lib/graph-eye";
+import { EYE_RULES, eyeMessage, EyeSchema, type EyeQuestion } from "@/lib/graphs/eye-ask";
 import { GRAPH_CALL_MS, isEye, type EyeStep, type GraphStep } from "@/lib/graph-wire";
 import { structuredCall, type CallLimits } from "./call";
 import { graphStandIn } from "./graph-stand-in";

@@ -10,8 +10,8 @@ import { FOUND_QUESTION } from "../lib/graph-question";
 import { fitEye, fitPaper, fitReason, PICTURE, pictureFits, pngSize, type EyeAsked, type GraphAsked } from "../lib/graph-wire";
 import { AI_MODEL } from "../lib/ai/model";
 import { ASKED_RULES, askedAgain } from "../lib/graphs/asked";
-import { EYE_RULES } from "../lib/graph-eye";
 import { printed } from "../lib/graphs/eye";
+import { EYE_RULES } from "../lib/graphs/eye-ask";
 import type { Checked } from "../components/graphs/draw";
 import { asNow, eyeFor, pngOf, ROAD_PLANS } from "./graph-roads";
 import { filesOf, FIXTURES, SAMPLES } from "./graphs";
@@ -315,7 +315,7 @@ test.describe("What comes out", () => {
     expect(FOUND_QUESTION).toBe(FOUND_ASK);
   });
 
-  test("the picture the eye took is kept, and the next one it called right is the one to change to", async () => {
+  test("of the pictures the eye called right the fuller one is kept, and the other is the one to change to", async () => {
     const steps = graphSteps(), dir = join(FIXTURES, "roads");
     await steps.paper(filesOf("drinking-fountains", dir));
     const made = await steps.pictures(ROAD_PLANS["drinking-fountains"]);
@@ -327,8 +327,9 @@ test.describe("What comes out", () => {
     };
     expect(forms).toEqual(["asked", "places"]);
     expect(take(eyeFor("B", 2))).toEqual(["places", "asked"]);
-    expect(take(eyeFor("A", 2))).toEqual(["asked", "places"]);
-    // Not one that doesn't show the finding, and not one with something untrue on it.
+    // Asked for the best, Haiku takes the plainest. Where it calls the fuller one right as well, that one opens (fuller, lib/graphs/eye.ts), and the plain one is the one to change to.
+    expect(take(eyeFor("A", 2))).toEqual(["places", "asked"]);
+    // Not one that doesn't show the finding, and not one with something untrue on it: then the one it took opens, with nothing to change to.
     const yes = eyeFor("A", 2), [a, b] = yes.pictures;
     expect(take({ ...yes, pictures: [a, { ...b, shows: "no" }] })).toEqual(["asked", undefined]);
     expect(take({ ...yes, pictures: [a, { ...b, untrue: [{ said: "Each dot is one borough", source: "nothing" }] }] })).toEqual(["asked", undefined]);

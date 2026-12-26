@@ -1,5 +1,5 @@
 import type { AskedPlan } from "../lib/graphs/asked-plan";
-import type { EyeAnswer } from "../lib/graph-eye";
+import type { EyeAnswer } from "../lib/graphs/eye-ask";
 
 /**
  * A plan for each project in e2e/fixtures/graphs/roads, as Haiku's would be in the question's present shape: the simplest graph
@@ -7,8 +7,9 @@ import type { EyeAnswer } from "../lib/graph-eye";
  */
 
 const EMPTY: AskedPlan = {
-  finding: "", proof: "One mark stands well above the rest.", kind: "dots", title: "", measure: "", rows: [], across: [], acrossName: "",
-  file: { table: "", y: [], over: "", times: "", x: "", by: "", how: "", values: [], step: "", leaveOut: [] },
+  finding: "", proof: "One mark stands well above the rest.", kind: "dots", title: "", measure: "",
+  file: { table: "", y: [], over: "", times: "", x: "", by: "", how: "", values: [], step: "", called: [], leaveOut: [] },
+  rows: [], across: [], acrossName: "",
   scale: "", limit: { low: "", high: "", name: "", on: "" }, strong: [], note: { text: "", on: "", at: "" }, oneIs: "", tested: "", also: ["O1"],
 };
 const typed = (title: string, measure: string, oneIs: string, rows: Record<string, string>): AskedPlan => ({ ...EMPTY, finding: title, title, measure, oneIs, rows: Object.entries(rows).map(([name, v]) => ({ name, values: [v] })) });
