@@ -37,9 +37,9 @@ export async function GET(req: NextRequest) {
 }
 
 /** The account the code logs in to, with the session started; null with no code or when the exchange fails. */
-async function loggedIn(code: string | null): Promise<{ id: string; email: string; created_at?: string } | null> {
+async function loggedIn(code: string | null): Promise<{ id: string; email: string; created_at?: string; email_confirmed_at?: string } | null> {
   if (!code) return null;
   const { data, error } = await (await supabaseServer()).auth.exchangeCodeForSession(code);
   const email = data.user?.email;
-  return !error && data.user && email ? { id: data.user.id, email, created_at: data.user.created_at } : null;
+  return !error && data.user && email ? { id: data.user.id, email, created_at: data.user.created_at, email_confirmed_at: data.user.email_confirmed_at } : null;
 }

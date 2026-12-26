@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import Stripe from "stripe";
 import type { Charge } from "../lib/affiliates";
 import { AFFILIATE_PENCE, PRICE_PENCE } from "../lib/entitlements";
 import { calls, functions, lacking, on, STORES, tables, type Which } from "./graphs-stores";
@@ -16,6 +17,7 @@ const asked = {
   headers: async () => sent,
   cookies: async () => ({
     get: (name: string) => jar.get(name),
+    has: (name: string) => jar.has(name),
     set: ({ name, ...c }: { name: string; value: string; domain?: string; maxAge?: number }) => void (c.maxAge === 0 ? was.push({ name, ...c }) && jar.delete(name) : jar.set(name, c)),
   }),
 };
@@ -25,6 +27,7 @@ const was: { name: string; domain?: string }[] = [];
 const request = require("next/headers") as Record<string, unknown>;
 const site = require("../lib/affiliates-server") as typeof import("../lib/affiliates-server");
 const { memorySnapshot } = require("../lib/store") as typeof import("../lib/store");
+const webhook = require("../app/api/stripe/webhook/route") as { POST(req: Request): Promise<Response> };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const real = { ...request };
@@ -39,9 +42,20 @@ functions.set("pay_affiliates", ({ p_by, p_rows }) => {
 
 /** Every column the change adds. */
 const NEW = [
-  ...["affiliate_at", "affiliate_terms", "affiliate_name", "affiliate_closed_at", "affiliate_closed_by"].map((c) => `profiles.${c}`),
+  ...["affiliate_at", "affiliate_terms", "affiliate_name", "affiliate_closed_at", "affiliate_paused"].map((c) => `profiles.${c}`),
   ...["customer_id", "pence", "reward", "plan", "voided_at", "void_why", "paid_by", "taken_off"].map((c) => `referrals.${c}`),
 ];
+
+/** What Stripe's Checkout sends us, signed, to the route itself. The subscription comes with it, so nothing is asked of Stripe. */
+async function stripeSays(type: string, o: { userId: string; bought: "premium" | "max"; now?: "premium" | "max"; pence: number; paid?: boolean }) {
+  Object.assign(process.env, { STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_PRICE_PREMIUM: "price_p", STRIPE_PRICE_MAX: "price_m" });
+  const created = Math.floor(Date.now() / 1000), metadata = { user_id: o.userId, plan: o.bought };
+  const subscription = { id: `sub_${o.userId}`, object: "subscription", customer: `cus_${o.userId}`, status: "active", metadata, items: { data: [{ price: { id: o.now === "max" ? "price_m" : "price_p" }, current_period_end: created + 365 * 86_400 }] } };
+  const session = { id: "cs_1", object: "checkout.session", mode: "subscription", client_reference_id: o.userId, metadata, payment_status: o.paid === false ? "unpaid" : "paid", amount_total: o.pence, currency: "gbp", subscription };
+  const payload = JSON.stringify({ id: `evt_${crypto.randomUUID()}`, object: "event", type, created, livemode: false, data: { object: session } });
+  const res = await webhook.POST(new Request("https://app.test/api/stripe/webhook", { method: "POST", body: payload, headers: { "stripe-signature": Stripe.webhooks.generateTestHeaderString({ payload, secret: "whsec_x" }) } }));
+  expect(res.status).toBe(200);
+}
 
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY);
@@ -52,7 +66,7 @@ let n = 0;
 function world(which: Which) {
   const { store } = on(which);
   const made = (id: string, days: number) => {
-    if (which === "supabase") return void tables.set("profiles", [...(tables.get("profiles") ?? []), { id, email: `${id}@x.test`, name: id, created_at: ago(days).toISOString(), affiliate_at: null, affiliate_name: null, affiliate_closed_at: null, affiliate_closed_by: null }]);
+    if (which === "supabase") return void tables.set("profiles", [...(tables.get("profiles") ?? []), { id, email: `${id}@x.test`, name: id, created_at: ago(days).toISOString(), affiliate_at: null, affiliate_name: null, affiliate_closed_at: null, affiliate_paused: false }]);
     memorySnapshot()!.profiles.set(id, { userId: id, name: id, createdAt: ago(days).toISOString(), layout: {} } as never);
   };
   const person = (word: string, days = 1) => {
@@ -137,6 +151,30 @@ for (const which of STORES)
       expect((await w.row(sam)).referrerId).toBe(maya);
     });
 
+    test("an account is new until a day after its first log-in, however long the first link waited", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const [late, old] = [w.person("sam", 9), w.person("old", 9)];
+      const now = new Date().toISOString();
+      await site.recordSender({ id: late, created_at: ago(9).toISOString(), email_confirmed_at: now }, `/build?with=${maya}`);
+      expect((await w.row(late)).referrerId).toBe(maya);
+      await site.recordSender({ id: old, created_at: ago(9).toISOString(), email_confirmed_at: ago(8).toISOString() }, `/build?with=${maya}`);
+      expect(await w.store.getReferral(old)).toBeNull();
+    });
+
+    test("signing up takes the cookie out, though the link has closed since; an old account's log-in leaves it", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      await site.remember(maya);
+      await site.leave(maya);
+      await site.recordSender({ id: w.person("old", 9), created_at: ago(9).toISOString() }, "/portfolio");
+      expect(jar.size).toBe(1);
+      const sam = w.person("sam");
+      await site.recordSender({ id: sam, created_at: new Date().toISOString() }, "/portfolio");
+      expect(jar.size).toBe(0);
+      expect(await w.store.getReferral(sam)).toBeNull();
+    });
+
     test("nobody is saved for an old account, one's own link, a name nobody has or a closed one", async () => {
       const w = world(which);
       const [maya, theo, gone] = [await w.affiliate(), await w.affiliate("theo"), await w.affiliate("gone")];
@@ -218,6 +256,14 @@ for (const which of STORES)
       expect(await site.senderOf(sam)).toEqual({ name: maya, canChange: false });
       expect((await w.row(sam)).referrerId).toBe(maya);
 
+      // The name as we show it to them, and the address their browser shows after the link.
+      const no = ++n, society = `leeds-physics-${no}`, leeds = w.person("leeds", 400);
+      expect(await site.join(leeds, { name: society, adult: true, ad: true, visa: false })).toEqual({ ok: true });
+      for (const typed of [`Leeds Physics ${no}`, ` leeds  physics ${no} `, `https://www.exhbt.co.uk/?with=${society}`, `www.exhbt.co.uk/pricing?asked=1&with=${society}#top`]) {
+        const kim = w.person("kim");
+        expect(await site.saySender(kim, typed), typed).toEqual({ ok: true });
+        expect((await w.row(kim)).referrerId, typed).toBe(leeds);
+      }
       expect(await site.saySender(maya, maya)).toMatchObject({ ok: false, error: expect.stringContaining("That’s you") });
       const old = w.person("old", 91);
       expect(await site.saySender(old, maya)).toMatchObject({ ok: false, error: expect.stringContaining("90 days") });
@@ -242,6 +288,42 @@ for (const which of STORES)
       await w.pays(sam, { subscriptionId: `sub_2${sam}`, plan: "max", pence: PRICE_PENCE.max });
       expect(await w.row(sam)).toEqual(first);
       expect(await w.store.listReferrals(maya)).toHaveLength(1);
+    });
+
+    test("what they bought is what counts, though they have moved to another plan by the time Stripe's word is read", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const [sam, cheap] = [w.person("sam"), w.person("sam")];
+      for (const id of [sam, cheap]) await w.store.setReferrer(id, maya);
+      await stripeSays("checkout.session.completed", { userId: sam, bought: "premium", now: "max", pence: PRICE_PENCE.premium });
+      expect(await w.row(sam)).toMatchObject({ status: "earned", plan: "premium", pence: PRICE_PENCE.premium });
+      // Max for the price of Premium is still too much off.
+      await stripeSays("checkout.session.completed", { userId: cheap, bought: "max", now: "max", pence: PRICE_PENCE.premium });
+      expect((await w.row(cheap)).status).toBe("pending");
+    });
+
+    test("money that takes days to arrive counts on the day it does", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const sam = w.person("sam");
+      await w.store.setReferrer(sam, maya);
+      await stripeSays("checkout.session.completed", { userId: sam, bought: "premium", pence: PRICE_PENCE.premium, paid: false });
+      expect((await w.row(sam)).status).toBe("pending");
+      await stripeSays("checkout.session.async_payment_succeeded", { userId: sam, bought: "premium", pence: PRICE_PENCE.premium });
+      expect((await w.row(sam)).status).toBe("earned");
+    });
+
+    test("somebody who paid while the link was open counts, however late we hear of it", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const [before, after] = [w.person("sam"), w.person("sam")];
+      for (const id of [before, after]) await w.store.setReferrer(id, maya);
+      const paidAt = new Date(Date.now() - 3_600_000);
+      expect(await site.leave(maya)).toEqual({ ok: true });
+      await w.pays(before, { at: paidAt });
+      await w.pays(after, { at: new Date(Date.now() + 1000) });
+      expect((await w.row(before)).status).toBe("earned");
+      expect((await w.row(after)).status).toBe("pending");
     });
 
     test("a payment that isn't a sale leaves the student as they were", async () => {
@@ -535,13 +617,17 @@ test.describe("A database that hasn't had the change", () => {
     const w = world("supabase");
     const sam = w.person("sam");
     const was = tables.get("referrals");
-    tables.set("referrals", null as never);
-    Object.defineProperty(tables, "get", { value: (k: string) => { if (k === "referrals") throw new Error("connection lost"); return Map.prototype.get.call(tables, k); }, configurable: true });
-    try {
-      await expect(site.recordSale({ userId: sam, livemode: true, paid: true, pence: 900, currency: "gbp", plan: "premium", customerId: "cus_1", subscriptionId: "sub_1", at: new Date() })).rejects.toThrow("connection lost");
-    } finally {
-      delete (tables as { get?: unknown }).get;
-      tables.set("referrals", was ?? []);
+    // The second is what the layer over the database says while it can't reach it.
+    const faults = [new Error("connection lost"), Object.assign(new Error("Could not query the database for the schema cache. Retrying."), { code: "PGRST002" })];
+    for (const fault of faults) {
+      tables.set("referrals", null as never);
+      Object.defineProperty(tables, "get", { value: (k: string) => { if (k === "referrals") throw fault; return Map.prototype.get.call(tables, k); }, configurable: true });
+      try {
+        await expect(site.recordSale({ userId: sam, livemode: true, paid: true, pence: 900, currency: "gbp", plan: "premium", customerId: "cus_1", subscriptionId: "sub_1", at: new Date() })).rejects.toThrow(fault.message);
+      } finally {
+        delete (tables as { get?: unknown }).get;
+        tables.set("referrals", was ?? []);
+      }
     }
   });
 });

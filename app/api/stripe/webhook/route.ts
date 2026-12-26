@@ -36,7 +36,9 @@ export async function POST(req: NextRequest) {
 
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      // The second is for a way of paying that takes days to clear: the first came with nothing paid yet.
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
         if (session.mode !== "subscription" || !session.subscription) break;
         // The session doesn't carry the subscription's period or price, so fetch it (unless it came expanded).
@@ -46,7 +48,8 @@ export async function POST(req: NextRequest) {
         const userId = await save(sub, session.client_reference_id, event.created);
         // Whoever sent them (decision 0062; does nothing while the switch is off). After the plan is saved, so a failure
         // here makes Stripe send the event again without losing the subscription.
-        const plan = planOf(sub);
+        const bought = session.metadata?.plan;
+        const plan = isPaidPlan(bought) ? bought : planOf(sub);
         if (userId && plan)
           await recordSale({
             userId,

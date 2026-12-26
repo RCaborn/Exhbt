@@ -25,8 +25,9 @@ const no = (error: string): { ok: false; error: string } => ({ ok: false, error 
 /* ---------------- A database without the new columns ---------------- */
 
 export const NOT_READY = "The database isn’t ready for this yet.";
-/** What Postgres and the layer over it say of a column, a table or a function that isn't there. */
-const isMissing = (e: unknown) => /does not exist|schema cache/.test((e as Error)?.message ?? "");
+/** What Postgres and the layer over it say of a column, a table or a function that isn't there. By its code: a database out of reach is told in much the same words, and that is no reason to let a sale go. */
+const MISSING = ["42703", "42P01", "PGRST202", "PGRST204", "PGRST205"];
+const isMissing = (e: unknown) => MISSING.includes((e as { code?: string })?.code ?? "");
 
 /** What a page reads, or null while the database hasn't had its change: the page then says NOT_READY. */
 export async function ifReady<T>(work: Promise<T>): Promise<{ is: T } | null> {
@@ -81,28 +82,28 @@ async function findOpen(name: string): Promise<Affiliate | null> {
   return a && stateOf(a) === "open" ? a : null;
 }
 
-/** An account this young is a new one: every link we email to a new account has run out by then. */
+/** An account is new for this long after its address was first confirmed, which is their first log-in. Not after it was made: that is when a link is first asked for, and they may open one days later. */
 const NEW_FOR_MS = DAY;
 /** Development has no account's age, so an address is new the first time it signs in. */
 const dev = globalThis as unknown as { __exhbtDevSeen?: Set<string> };
-function madeAt(user: { id: string; created_at?: string }): number {
-  if (user.created_at) return Date.parse(user.created_at);
+type SignedIn = { id: string; created_at?: string; email_confirmed_at?: string };
+function firstIn(user: SignedIn): number {
+  const at = user.email_confirmed_at ?? user.created_at;
+  if (at) return Date.parse(at);
   const seen = (dev.__exhbtDevSeen ??= new Set());
   return seen.has(user.id) ? 0 : (seen.add(user.id), Date.now());
 }
 
 /** `next` is where sign-in goes, with the sender in it when there is one. Nothing here may stop anybody signing in. */
-export async function recordSender(user: { id: string; created_at?: string }, next: string): Promise<string> {
+export async function recordSender(user: SignedIn, next: string): Promise<string> {
   try {
-    if (await affiliatesSwitch()) {
-      const isNew = Date.now() - madeAt(user) < NEW_FOR_MS;
-      const name = isNew ? (senderIn(next) ?? (await remembered())) : null;
+    if ((await affiliatesSwitch()) && Date.now() - firstIn(user) < NEW_FOR_MS) {
+      const name = senderIn(next) ?? (await remembered());
       const sender = name && (await findOpen(name));
       const store = getStore();
-      if (sender && sender.userId !== user.id && !(await store.getReferral(user.id)) && (await store.setReferrer(user.id, sender.userId))) {
-        await store.logEvent("referral_recorded", user.id);
-        await forgetSender();
-      }
+      if (sender && sender.userId !== user.id && !(await store.getReferral(user.id)) && (await store.setReferrer(user.id, sender.userId))) await store.logEvent("referral_recorded", user.id);
+      // It is for signing up, which they now have, whether or not it still named anybody.
+      if ((await cookies()).has(COOKIE)) await forgetSender();
     }
   } catch (e) {
     console.error(`[affiliates] sender not saved: ${(e as Error).message}`);
@@ -160,7 +161,8 @@ export const saySender = (userId: string, typed: unknown): Promise<Done> =>
 /* ---------------- A sale ---------------- */
 
 /**
- * From checkout.session.completed, once the plan is saved. An error here makes Stripe send the event again, which is safe:
+ * From Stripe's Checkout, once the plan is saved and `paid` says whether the money has come. `plan` is the one they bought,
+ * which may not be the one they have by now. An error here makes Stripe send the event again, which is safe:
  * a row earns once. A database without the columns can't have a sender in it, so that is no error.
  */
 export async function recordSale(p: { userId: string; livemode: boolean; paid: boolean; pence: number; currency: string | null; plan: Sale["plan"]; customerId: string | null; subscriptionId: string; at: Date }): Promise<void> {
@@ -198,14 +200,14 @@ export const join = (userId: string, said: { name: unknown; adult: boolean; ad: 
 export const nameTaken = async (name: string): Promise<string | null> => nameProblem(name) ?? ((await getStore().findAffiliate(name)) ? TAKEN : null);
 
 /** They stop: no new sale counts, and what is there is paid however small it is. Not out of a pause, or leaving would end one. */
-export const leave = (userId: string) => close(userId, "open", userId);
+export const leave = (userId: string) => close(userId, "open", "left");
 export const comeBack = (userId: string) => close(userId, "left", null);
-const close = (userId: string, from: "open" | "left", by: string | null): Promise<Done> =>
+const close = (userId: string, from: "open" | "left", to: "left" | null): Promise<Done> =>
   orNotReady(async () => {
     const store = getStore();
     const a = await store.getAffiliate(userId);
     if (a && stateOf(a) === "paused") return no(PAUSED);
-    if (a && stateOf(a) === from) await store.closeAffiliate(userId, by);
+    if (a && stateOf(a) === from) await store.closeAffiliate(userId, to);
     return a ? { ok: true } : no("You haven’t joined yet.");
   });
 
@@ -348,7 +350,7 @@ const at = (when: string) => {
 /** Paused: their link sends nobody, and nothing of theirs is paid until it is open again. */
 export async function pause(by: string, userId: string): Promise<void> {
   await onlyFounders(by);
-  await getStore().closeAffiliate(userId, by);
+  await getStore().closeAffiliate(userId, "paused");
 }
 export async function unpause(by: string, userId: string): Promise<void> {
   await onlyFounders(by);

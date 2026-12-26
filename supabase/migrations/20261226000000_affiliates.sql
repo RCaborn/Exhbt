@@ -11,14 +11,14 @@ do $$ begin
   end if;
 end $$;
 
--- Somebody who joined: when, which terms they agreed to, and the name in their link. Closed is by themselves (they left) or by
--- a founder (paused), and closed_by says which.
+-- Somebody who joined: when, which terms they agreed to, and the name in their link. Closed is by themselves (they left) or
+-- by a founder (paused). Which founder isn't kept: anybody can read all of their own row here.
 alter table profiles
   add column affiliate_at timestamptz,
   add column affiliate_terms text,
   add column affiliate_name text unique check (affiliate_name ~ '^[a-z0-9-]{3,20}$'),
   add column affiliate_closed_at timestamptz,
-  add column affiliate_closed_by uuid references profiles(id) on delete set null;
+  add column affiliate_paused boolean not null default false;
 
 -- A sale: Stripe's customer (to ask about refunds), what the student paid and what the sender gets, both in pence, and the
 -- plan. voided: refunded or disputed. paid_by: the founder who pressed Paid; credited_at is when and credit_ref the bank

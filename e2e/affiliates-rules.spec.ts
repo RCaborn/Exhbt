@@ -74,17 +74,15 @@ test.describe("The name, and joining", () => {
   });
 
   test("closed by themselves is left, and by anybody else is paused", () => {
-    const a = { userId: "a", closedAt: null, closedBy: null };
+    const a = { closedAt: null, paused: false };
     expect(stateOf(a)).toBe("open");
-    expect(stateOf({ ...a, closedAt: ago(1), closedBy: "a" })).toBe("left");
-    expect(stateOf({ ...a, closedAt: ago(1), closedBy: "founder" })).toBe("paused");
-    // The founder's own account has gone since.
-    expect(stateOf({ ...a, closedAt: ago(1), closedBy: null })).toBe("paused");
+    expect(stateOf({ ...a, closedAt: ago(1) })).toBe("left");
+    expect(stateOf({ ...a, closedAt: ago(1), paused: true })).toBe("paused");
   });
 });
 
 test.describe("What counts as a sale", () => {
-  const open = { userId: "maya", closedAt: null, closedBy: null };
+  const open = { userId: "maya", closedAt: null, paused: false };
   const sale: Payment = { real: true, paid: true, currency: "gbp", pence: PRICE_PENCE.premium, plan: "premium", at: NOW, buyer: { userId: "sam", madeAt: new Date(ago(3)), paidBefore: false }, sender: open };
   const but = (p: Partial<Payment>, buyer: Partial<Payment["buyer"]> = {}) => notASale({ ...sale, ...p, buyer: { ...sale.buyer, ...buyer } });
 
@@ -117,8 +115,10 @@ test.describe("What counts as a sale", () => {
   });
 
   test("not once the sender has left; while they are paused it is kept", () => {
-    expect(but({ sender: { ...open, closedAt: ago(1), closedBy: "maya" } })).toBe("the sender has left");
-    expect(but({ sender: { ...open, closedAt: ago(1), closedBy: "founder" } })).toBeNull();
+    expect(but({ sender: { ...open, closedAt: ago(1) } })).toBe("the sender has left");
+    // They paid while the link was open, and we hear of it after.
+    expect(but({ at: new Date(ago(2)), sender: { ...open, closedAt: ago(1) } })).toBeNull();
+    expect(but({ sender: { ...open, closedAt: ago(1), paused: true } })).toBeNull();
   });
 
   test("a refund or a dispute voids it, and a pound given back doesn't", () => {

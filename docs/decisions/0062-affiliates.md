@@ -16,16 +16,16 @@ They are in `lib/affiliates.ts`, whose top note says what each function is for.
 - **A sale**: a first plan, paid for in real money, at the full price of that plan or up to a pound under it, within 90 days of making the account, by somebody other than the sender. What the sender gets for it is written on the row that day, so a later change of the figure changes nothing already earned.
 - **Due** 30 days after the student paid. Paid once it comes to `LEAST_PENCE`, or whatever there is when they have left.
 - **A refund or a dispute** voids the sale. Stripe is asked about each sale when the founders' list is drawn, and again for 130 days after it, since a bank can dispute a payment for about 120. A sale voided after it was paid comes off the next payment. We never ask for money back. A sale Stripe can't answer for waits for the next time. A cancelled plan is not a refund, and a dispute we win still voids.
-- **Left or paused.** Somebody who leaves earns no more, and is paid what they have. Somebody a founder has paused goes on earning, and nothing is paid until a founder opens their link again. They can't leave to end a pause.
+- **Left or paused.** Somebody who leaves earns nothing from a payment made after that, and is paid what they have. Somebody a founder has paused goes on earning, and nothing is paid until a founder opens their link again. They can't leave to end a pause. Which founder paused them isn't kept, because a person can read all of their own row in the database.
 - **Paid** marks exactly the rows that were on the page, all of them or none, with who pressed and when (`pay_affiliates` in the database). Whoever presses second is told who was first.
 
 ## How a sender travels
 
 `exhbt.co.uk/with/<name>` goes to Home with `?with=<name>` in the address. Every link of ours takes it along (`components/site/SiteLink.tsx`), as do the start's steps, both log-in pages and the emailed link, until the account is made and it is saved there (`recordSender`). Nothing is kept in the browser on the way, so nothing has to be asked first.
 
-A press before a page's script has loaded loses the name, as does coming back another day. Two things mend that. Billing asks who sent them, until they pay. And one line on the page offers to remember for 30 days: only a Yes sets the cookie `exhbt_ref` (signed, httpOnly, `.exhbt.co.uk`), and No is as easy to press (`app/api/with`). Once the account is saved the cookie is taken out, with the domain it was set for.
+A press before a page's script has loaded loses the name, as does coming back another day. Two things mend that. Billing asks who sent them, until they pay. And one line on the page offers to remember for 30 days: only a Yes sets the cookie `exhbt_ref` (signed, httpOnly, `.exhbt.co.uk`), and No is as easy to press (`app/api/with`). Signing up takes the cookie out, with the domain it was set for, whether or not the link is still open.
 
-An account counts as new for a day after it was made. The first sender stays, whatever link comes later, unless the student changes it at Billing.
+An account counts as new for a day after its first log-in, when its address is confirmed. It is made earlier, when somebody first asks for a link, and they may open one days later. The first sender stays, whatever link comes later, unless the student changes it at Billing.
 
 The affiliate sees how many opened the link, started, made an account and paid. They never see who.
 

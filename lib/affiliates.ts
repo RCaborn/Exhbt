@@ -63,7 +63,12 @@ export function nameProblem(name: string): string | null {
   return /^[a-z0-9]([a-z0-9]|-(?!-))*[a-z0-9]$/.test(name) ? TAKEN : "Letters, numbers and single hyphens only";
 }
 
-export const nameFrom = (typed: unknown): string => String(typed ?? "").trim().toLowerCase().replace(/^.*\/with\//, "").replace(/^@|[/?#].*$/g, "");
+/** Also from the address a link leaves in the browser (?with=), and from the name as nameShown shows it. */
+export function nameFrom(typed: unknown): string {
+  const said = String(typed ?? "").trim().toLowerCase();
+  const name = /(?:\/with\/|[?&]with=)([^/?#&]*)/.exec(said)?.[1] ?? said.replace(/^@|[/?#].*$/g, "");
+  return name.trim().replace(/[\s-]+/g, "-");
+}
 
 export const nameShown = (name: string): string => name.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 
@@ -79,7 +84,7 @@ export function joinProblem(said: { name: string; adult: boolean; ad: boolean; v
 }
 
 export type State = "open" | "paused" | "left";
-export const stateOf = (a: Pick<Affiliate, "userId" | "closedAt" | "closedBy">): State => (!a.closedAt ? "open" : a.closedBy === a.userId ? "left" : "paused");
+export const stateOf = (a: Pick<Affiliate, "closedAt" | "paused">): State => (!a.closedAt ? "open" : a.paused ? "paused" : "left");
 
 /* ---------------- What counts ---------------- */
 
@@ -93,7 +98,7 @@ export type Payment = {
   plan: "premium" | "max";
   at: Date;
   buyer: { userId: string; madeAt: Date; paidBefore: boolean };
-  sender: Pick<Affiliate, "userId" | "closedAt" | "closedBy">;
+  sender: Pick<Affiliate, "userId" | "closedAt" | "paused">;
 };
 
 const leastFor = (plan: Payment["plan"]) => PRICE_PENCE[plan] - MOST_OFF;
@@ -106,7 +111,7 @@ export function notASale(p: Payment): string | null {
   if (p.at.getTime() - p.buyer.madeAt.getTime() > DAYS_TO_PAY * DAY) return "the account is too old";
   if (p.sender.userId === p.buyer.userId) return "their own link";
   // A paused sender's sales are kept, and held: a founder may find that nothing was wrong.
-  if (stateOf(p.sender) === "left") return "the sender has left";
+  if (stateOf(p.sender) === "left" && Date.parse(p.sender.closedAt!) <= p.at.getTime()) return "the sender has left";
   return null;
 }
 
