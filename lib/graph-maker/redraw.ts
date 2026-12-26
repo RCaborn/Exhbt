@@ -60,6 +60,17 @@ export const CANT = {
   broke: "Something went wrong while we read it.",
 } as const;
 
+/** The reader's sentence about dots beyond a box's lines. Its last words are true of the readings and untrue of ours where ours draws every one of the dots. */
+const LOOSE = /^((?:One loose dot stands|(\d+) loose dots stand) beyond the lines of the boxes\. The furthest dot each way counts as its group's lowest or highest), and any others are left out\.$/;
+/** What the sheet says beside ours, with that sentence put right for a drawing that leaves no dot out. */
+export function toldOf(told: readonly string[], recipe: Recipe): string[] {
+  const loose = (recipe.set as Record<string, unknown> | undefined)?.loose, drawn = Array.isArray(loose) ? loose.length / 2 : 0;
+  return [...new Set(told)].map((t) => {
+    const m = LOOSE.exec(t), n = m ? Number(m[2] ?? 1) : 0;
+    return m && n === drawn ? `${m[1]}. Ours draws ${n === 1 ? "it" : "every one of them"}.` : t;
+  });
+}
+
 const PARTS: Partial<Record<Theirs["cols"][number], Part>> = { v: "v", low: "lo", down: "lo", high: "hi", up: "hi", b0: "b0", b1: "b1", b2: "b2", b3: "b3", b4: "b4" };
 
 /** The rings of a table that came with how its graph was drawn, each tied to the reading it is. */
@@ -132,7 +143,7 @@ export async function redrawPdf(file: InFile, at: { page: number; box?: FigureBo
       graph: { recipe, ...(drawn.g.data ? { rows: drawn.g.data } : {}) },
       chart: checked.chart,
       titled: title === null ? -1 : k,
-      told: [...new Set([...drawn.told, ...(table.notes ?? [])])],
+      told: toldOf([...drawn.told, ...(table.notes ?? [])], recipe),
     };
   }
   return { cant: why };

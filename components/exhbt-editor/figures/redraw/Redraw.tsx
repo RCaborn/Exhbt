@@ -284,6 +284,12 @@ function Pair({ read, notes, theme, busy, said, failed, may, onMay, onYes, onNo 
           <p className="xe-redraw-say">
             {WORDS.read(n, read.figure)} {WORDS.wrong}
           </p>
+          {/* What ours' own words will be, said here at the top where it is read before the yes. */}
+          {notes.map((t) => (
+            <p key={t} className="xe-redraw-note" data-testid="redraw-note">
+              {t}
+            </p>
+          ))}
           <p className="xe-redraw-lab">{WORDS.yours}</p>
         </div>
         <div className="xe-redraw-yours">
@@ -341,9 +347,9 @@ function Pair({ read, notes, theme, busy, said, failed, may, onMay, onYes, onNo 
         </div>
         <canvas ref={canvas} aria-hidden />
       </div>
-      {notes.length + read.told.length > 0 && (
+      {read.told.length > 0 && (
         <ul className="xe-redraw-told" data-testid="redraw-told">
-          {[...notes, ...read.told].map((t) => (
+          {read.told.map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>

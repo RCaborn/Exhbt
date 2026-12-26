@@ -16,6 +16,15 @@
     color: var(--color-graphite);
     text-wrap: pretty;
   }
+  /* What the sheet has to say about ours' own words before the yes. */
+  .xe-redraw-note {
+    max-width: 44rem;
+    margin-top: 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    color: var(--color-ink);
+    text-wrap: pretty;
+  }
   .xe-redraw-lab {
     margin-top: 0.75rem;
     font: 600 0.8125rem/1.2 var(--font-sans);
@@ -29,6 +38,8 @@
   /* ---------- Theirs beside ours ---------- */
   .xe-redraw-pair {
     position: relative;
+    /* The canvas of rings stays under the sheet's own head and foot as the sheet scrolls. */
+    isolation: isolate;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "ask" "yours" "head" "ours";

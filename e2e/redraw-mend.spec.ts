@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { figure } from "../components/graphs/draw/figure";
 import { publicDoc, validateForPublish, type FigureBox, type SectionOf } from "../lib/exhbt/blocks";
 import { checkGraph, checkGraphs, newGraphSection } from "../lib/graph-check";
-import { CANT, redrawPdf, type TheirsCant, type TheirsRead } from "../lib/graph-maker/redraw";
+import { CANT, redrawPdf, toldOf, type TheirsCant, type TheirsRead } from "../lib/graph-maker/redraw";
 import { bare, drawnInstead, forVisitors, heldIn, NO_TITLE, speaksToStudent, THE_REPORT, titlesFor, toAnybody } from "../lib/graph-redraw";
 import { readFile } from "../lib/graphs/read";
 import { FIXTURES, is } from "./graphs";
@@ -159,6 +159,22 @@ test("a redrawn graph is held to the figure's own tick before it is published", 
   is("nor can the graph drawn from it", about(held).length === 1 && about(held)[0]!.path === "sections.0.mine.picked.shareOk", JSON.stringify(about(held)));
   is("and the message says what to do", about(held)[0]?.message === "This graph was drawn from a figure in your report. Use my picture again, tick that you may share it, then draw it again.");
   is("a graph drawn from a ticked figure publishes", about(free).length === 0);
+});
+
+test("the sheet doesn't say that dots are left out where ours draws every one", async () => {
+  const said = (n: string) => `${n} beyond the lines of the boxes. The furthest dot each way counts as its group's lowest or highest, and any others are left out.`;
+  const four = { set: { loose: [0, 0.44, 0, 6.3, 0, 0.98, 0, 5] } } as never, none = { set: {} } as never;
+  is("four dots, four drawn", toldOf([said("4 loose dots stand")], four)[0] === "4 loose dots stand beyond the lines of the boxes. The furthest dot each way counts as its group's lowest or highest. Ours draws every one of them.");
+  is("one dot, one drawn", toldOf([said("One loose dot stands")], { set: { loose: [1, 9.2] } } as never)[0] === "One loose dot stands beyond the lines of the boxes. The furthest dot each way counts as its group's lowest or highest. Ours draws it.");
+  is("where ours doesn't draw them all the reader's sentence stands", toldOf([said("4 loose dots stand")], none)[0] === said("4 loose dots stand") && toldOf([said("4 loose dots stand")], { set: { loose: [0, 1] } } as never)[0] === said("4 loose dots stand"));
+  is("the same sentence is said once", toldOf(["A.", "A.", "B."], none).join() === "A.,B.");
+  // On a real graph of boxes with loose dots.
+  let boxes = await redrawPdf(pdf("v2-row-over", "shapes"), { page: 1 }, ["Reaction times"]);
+  if ("cant" in boxes) boxes = await redrawPdf(pdf("v2-row-over", "shapes"), { page: 2 }, ["Reaction times"]);
+  expect("cant" in boxes ? boxes.cant : "").toBe("");
+  if ("cant" in boxes) return;
+  const loose = boxes.told.filter((t) => /loose dots? stands? beyond/.test(t));
+  is("v2-row-over says how many loose dots there are, and that ours draws them", loose.length === 1 && /Ours draws (?:it|every one of them)\.$/.test(loose[0]!) && !/left out/.test(loose[0]!), boxes.told.join(" / "));
 });
 
 test("the reasons a picture stays are plain, and say that it stays once", () => {

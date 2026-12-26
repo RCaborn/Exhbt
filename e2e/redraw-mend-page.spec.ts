@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./editor-test";
-import { text, type SectionOf } from "../lib/exhbt/blocks";
+import { text, wordCount, type SectionOf } from "../lib/exhbt/blocks";
 import { docNow, waitSaved } from "./page-editor";
 import { back, openPicture, openRead, press, sheet } from "./redraw-page";
 
@@ -56,7 +56,7 @@ const ringAndMark = (page: Page, end: 0 | 1) =>
   }, end);
 
 /** Picks the first set's first reading, then its last, and holds the ring on ours against the mark each time. */
-async function ringsOnMarks(page: Page, width: number): Promise<void> {
+async function ringsOnMarks(page: Page, width: number): Promise<number> {
   const s = sheet(page), readings = s.getByTestId("redraw-readings"), said = s.getByTestId("redraw-read");
   await readings.focus();
   await page.keyboard.press("Home");
@@ -73,7 +73,10 @@ async function ringsOnMarks(page: Page, width: number): Promise<void> {
     expect(Math.abs(off.x), `at ${width} wide the ring of V1's ${name} reading is ${off.x.toFixed(1)} px beside its mark (the drawing stands ${got.gap.toFixed(1)} px inside its box)`).toBeLessThanOrEqual(1);
     expect(Math.abs(off.y), `at ${width} wide the ring of V1's ${name} reading is ${off.y.toFixed(1)} px above or below its mark (the drawing stands ${got.gap.toFixed(1)} px inside its box)`).toBeLessThanOrEqual(1);
   }
+  return last.gap;
 }
+/** The first build was out by as much as the drawing stands inside its own box. A run in which it never does would prove nothing, so each test asks that it did. */
+const proves = (gaps: number[]) => expect(Math.max(...gaps), `the drawing stood ${gaps.map((g) => g.toFixed(1)).join(", ")} px inside its box at the widths tried: at one of them it has to stand well inside, or the first build's fault would pass here too`).toBeGreaterThan(3);
 
 test.describe("Is this your graph? What a second reader found", () => {
   test.describe.configure({ timeout: 300_000 });
@@ -87,27 +90,47 @@ test.describe("Is this your graph? What a second reader found", () => {
     await expect(s.getByTestId("redraw-heard")).toHaveAttribute("role", "status");
     await expect(s.locator(".xe-redraw-ask .xe-redraw-say")).toHaveText(/ If one is wrong, press “No, keep mine” and your picture stays\. After a yes you can still go back to it\.$/);
     // The caption has a number the graph doesn't show: ours has another title, and the sheet says so before the yes.
-    await expect(s.getByTestId("redraw-told").locator("li").first()).toHaveText(/^We couldn’t use your caption as its title, so ours is called “[^”]+”\. A title can’t be long, or hold a number that isn’t on the graph\.$/);
+    const note = s.getByTestId("redraw-note");
+    await expect(note).toHaveCount(1);
+    await expect(note).toHaveText(/^We couldn’t use your caption as its title, so ours is called “[^”]+”\. A title can’t be long, or hold a number that isn’t on the graph\.$/);
+    // It is said at the top, in sight before anything is scrolled.
+    await expect(note).toBeInViewport({ ratio: 1 });
     await expect(s.getByText("Plasma ibuprofen after a 400 mg tablet")).toHaveCount(0);
-    await ringsOnMarks(page, 1360);
+    const gaps = [await ringsOnMarks(page, 1360)];
     await shot(page, "mend-ring-1360");
     for (const width of [1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(400);
-      await ringsOnMarks(page, width);
+      gaps.push(await ringsOnMarks(page, width));
     }
+    proves(gaps);
+
+    // A page with little room left: the sheet says how many words it would have with ours, before the yes.
+    await s.getByRole("button", { name: "No, keep mine" }).click();
+    await expect(s).toBeHidden();
+    await page.evaluate(() => window.__exhbtEditor!.patchDoc((d) => ({ ...d, context: `${d.context} ${"and one more word here ".repeat(9)}`.trim() })));
+    const again = await openRead(page);
+    const long = again.getByTestId("redraw-note").nth(1);
+    await expect(long).toHaveText(/^With this graph your page would have \d+ words, and 200 is the most\. You can say yes and trim before you publish\.$/);
+    const told = Number(/\d+/.exec(await long.innerText())![0]);
+    expect(told).toBeGreaterThan(200);
+    await again.getByRole("button", { name: "Yes, that’s my graph" }).click();
+    await expect(again).toBeHidden({ timeout: SAVE_MS });
+    // The number it gave is the number the page then has.
+    expect(wordCount(await docNow(page))).toBe(told);
   });
 
   test("on a phone the ring on ours stands on its mark too", async ({ page }) => {
     await openPicture(page, "rmphone");
     await page.setViewportSize({ width: 390, height: 844 });
     await openRead(page);
-    await ringsOnMarks(page, 390);
+    const gaps = [await ringsOnMarks(page, 390)];
     await sheet(page).locator(".xe-redraw-ours").scrollIntoViewIfNeeded();
     await shot(page, "mend-ring-390");
     await page.setViewportSize({ width: 320, height: 568 });
     await page.waitForTimeout(400);
-    await ringsOnMarks(page, 320);
+    gaps.push(await ringsOnMarks(page, 320));
+    proves(gaps);
   });
 
   test("Escape, the close button and “No, keep mine” each stop a yes that is on its way, and nothing lands afterwards", async ({ page }) => {
@@ -212,5 +235,41 @@ test.describe("Is this your graph? What a second reader found", () => {
     await s.getByRole("button", { name: "Keep my picture" }).click();
     await expect(s).toBeHidden();
     expect(await docNow(page)).toEqual(before);
+  });
+});
+
+/** For a person to look at: run with REDRAW_SHOTS set to a folder. Not a test of anything. */
+test.describe("pictures of what was mended", () => {
+  test.skip(!SHOTS, "set REDRAW_SHOTS to a folder to take them");
+  test.describe.configure({ timeout: 300_000 });
+
+  test("the sheet with its notes and the figure's tick, on a laptop and on a phone", async ({ page }) => {
+    await openPicture(page, "rmshots", { image: (im) => ({ ...im, caption: text("Plasma ibuprofen after a 400 mg tablet"), picked: { ...im.picked!, shareOk: false } }) });
+    await page.evaluate(() => window.__exhbtEditor!.patchDoc((d) => ({ ...d, context: `${d.context} ${"and one more word here ".repeat(9)}`.trim() })));
+    for (const [name, width, height] of [["laptop", 1360, 900], ["phone", 390, 844], ["narrow", 320, 568]] as const) {
+      await page.setViewportSize({ width, height });
+      const s = await openRead(page);
+      await page.waitForTimeout(600);
+      await shot(page, `mend-notes-${name}`);
+      await s.getByRole("button", { name: "Yes, that’s my graph" }).click();
+      await expect(s.locator(".xe-redraw-status")).toHaveText("Tick that you may share this figure first.");
+      await s.evaluate((d) => d.scrollTo(0, d.scrollHeight));
+      await page.waitForTimeout(300);
+      await shot(page, `mend-tick-${name}`);
+      await s.evaluate((d) => d.scrollTo(0, Math.max(0, d.scrollHeight / 2 - 200)));
+      await page.waitForTimeout(300);
+      await shot(page, `mend-middle-${name}`);
+      await s.getByRole("button", { name: "No, keep mine" }).click();
+      await expect(s).toBeHidden();
+    }
+  });
+
+  test("a picture of two graphs on a phone, and the publishing sheet over a graph whose picture was never ticked", async ({ page }) => {
+    await openPicture(page, "rmshot2", { report: "../drawn/p27-two", image: (im) => ({ ...im, picked: { ...im.picked!, page: 1, box: undefined } }) });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await press(page).click();
+    await expect(sheet(page).getByRole("heading", { name: "We can’t read this one" })).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(500);
+    await shot(page, "mend-two-phone");
   });
 });
