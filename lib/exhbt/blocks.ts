@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 import { flowShown, FORMAT_LIMITS, FORMAT_RULES, FORMATS, formatOf, isFormat, isShown, shownSections, type Format, type Need } from "./formats";
-import { asChart, CHART_LIMITS, ChartSchema, chartIssues, chartTexts, isProtected, publicChart, untouchedChart, type Chart } from "./charts";
+import { asChart, CHART_LIMITS, ChartSchema, chartIssues, chartTexts, isReading, isProtected, publicChart, untouchedChart, type Chart } from "./charts";
 import { GraphAskSchema, isSaid, publicRecipe, readRecipe, withoutMine, withoutOwn, withoutRecipe, type GraphExtras } from "../graph-recipe";
 import type { Recipe } from "../graphs/recipe";
 import { safeHref } from "./safe-href";
@@ -667,7 +667,8 @@ export function sectionTexts(s: Section): string[] {
     case "findings":
       return s.items.map(plain);
     case "graph":
-      return chartTexts(s.chart);
+      // A graph drawn from the person's files keeps a plain table of itself, and its readings aren't words, no more than the values of any other graph are (decision 0009).
+      return s.recipe ? chartTexts(s.chart).filter((t) => !isReading(t)) : chartTexts(s.chart);
     case "image":
       return [plain(s.caption)];
     case "quote":

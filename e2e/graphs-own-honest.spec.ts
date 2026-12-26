@@ -131,7 +131,7 @@ test("the check sheet calls each number something a person would, never a list o
       expect(q.what, `${id}: ${q.text}`).not.toMatch(/\b(?:lost less below|gone, lost|cost lost|under over|ended, over)\b/);
     }
   }
-  expect(standsOn(sectionOf("226").recipe!, rowsOf(sectionOf("226").recipe)).some((q) => /food sales/i.test(q.what))).toBe(true);
+  expect(standsOn(sectionOf("226").recipe!, rowsOf(sectionOf("226").recipe)).some((q) => /food sales/i.test(q.text))).toBe(true);
 });
 
 test("the line of where the numbers came from names every column by the file's own words", () => {

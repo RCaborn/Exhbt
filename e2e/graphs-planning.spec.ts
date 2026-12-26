@@ -138,7 +138,7 @@ test.describe("What is sent", () => {
     const looks = (["eye", "eye-again"] as const).map((step) => ai.graphRequest({ step, question, pngs: { A: pngOf(720, 400), B: pngOf(720, 401) } }));
     expect([plan, again, ...looks].map((r) => r.system)).toEqual([ASKED_RULES, ASKED_RULES, EYE_RULES, EYE_RULES]);
     for (const r of [plan, again, ...looks]) expect([r.model, r.output_config.effort]).toEqual([AI_MODEL, "medium"]);
-    expect([plan, again, ...looks].map((r) => r.max_tokens)).toEqual([10_000, 10_000, 8_000, 8_000]);
+    expect([plan, again, ...looks].map((r) => r.max_tokens)).toEqual([12_000, 12_000, 8_000, 8_000]);
     expect(again.messages.map((m) => [m.role, m.content])).toEqual([["user", "x"], ["assistant", "{}"], ["user", askedAgain("There are 61 rows.")]]);
     // By itself where no answer came.
     expect(ai.graphRequest({ step: "again", material: "x" }).messages).toHaveLength(1);

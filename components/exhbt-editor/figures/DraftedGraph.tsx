@@ -5,8 +5,9 @@ import { useState, type ReactNode } from "react";
 import { draftedGraph } from "@/app/(app)/exhbts/[id]/figure-actions";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
 import { mergeUnverified } from "@/lib/exhbt/draft-blocks";
-import { FORMAT_RULES, formatOf, type PageKind } from "@/lib/exhbt/formats";
-import { insertBlock, pageItems } from "@/lib/exhbt/layouts";
+import { FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
+import { graphPlace } from "@/lib/exhbt/graph-in";
+import { insertBlock } from "@/lib/exhbt/layouts";
 import { leftToCheck, withNewNumbers } from "@/lib/exhbt/numbers";
 import { roomFor } from "@/lib/exhbt/sections";
 import { useEnv, useRuntime } from "../context";
@@ -34,42 +35,6 @@ function offersDraftedGraph(d: ExhbtDoc): boolean {
   if (d.sections.some((s) => s.kind === "graph" || (s.kind === "image" && (s.picked?.kind === "graph" || s.picked?.kind === "table")))) return false;
   const f = formatOf(d);
   return FORMAT_RULES[f].kinds.includes("graph") && roomFor(d.sections, "graph", f) > 0;
-}
-
-/**
- * Where the layout wants its graph, as a page place: in research before the first figure (a drafted
- * graph is the key figure, 0025); elsewhere before the first part that comes after a graph in the
- * layout's usual order (a case study's: straight after its findings and any graphs).
- */
-export function graphPlace(d: ExhbtDoc): number {
-  const items = pageItems(d);
-  const f = formatOf(d);
-  if (f === "research") {
-    const first = items.findIndex((it) => it.kind === "graph" || it.kind === "image");
-    if (first >= 0) return first;
-  }
-  const slots = slotsOf([...items.map((it) => it.kind), "graph"], f);
-  const mine = slots[slots.length - 1]!;
-  const after = slots.slice(0, -1).findIndex((k) => k > mine);
-  return after < 0 ? items.length : after;
-}
-
-/** Each kind's place in the layout's usual order, a `first` slot taken by the first of its kinds only (as lib/exhbt/layouts.ts sorts a layout switch). */
-function slotsOf(kinds: PageKind[], f: ReturnType<typeof formatOf>): number[] {
-  const template = FORMAT_RULES[f].template;
-  const taken = new Set<number>();
-  return kinds.map((kind) => {
-    for (let k = 0; k < template.length; k++) {
-      const slot = template[k]!;
-      if (!slot.kinds.includes(kind)) continue;
-      if (slot.first) {
-        if (taken.has(k)) continue;
-        taken.add(k);
-      }
-      return k;
-    }
-    return template.length;
-  });
 }
 
 function PutBack() {

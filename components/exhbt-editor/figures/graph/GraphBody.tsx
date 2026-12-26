@@ -227,7 +227,7 @@ function Part({ name, children }: { name: string; children: ReactNode }) {
 
 function RightOrNot({ section, rows, waiting, list }: { section: GraphSection; rows?: PlotData; waiting: boolean; list: Stand[] }) {
   const [all, setAll] = useState(false);
-  const r = section.recipe!, ask = section.ask, place = placeOf(r.from), typed = !!rows && byHand(r, rows);
+  const r = section.recipe!, ask = section.ask, place = r.from.file.trim() ? placeOf(r.from) : "your write-up", typed = !!rows && byHand(r, rows);
   // What the words say, and what couldn't be found, are never behind a button.
   const first = list.filter((q, i) => q.said || q.lost || i < LISTED), shown = all || list.length - first.length < 3 ? list : first;
   const questions = waiting ? [...new Set([ask?.first, ...(ask?.questions ?? [])].filter((q): q is string => !!q))] : [];

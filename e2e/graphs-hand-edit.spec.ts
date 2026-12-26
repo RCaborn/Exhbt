@@ -128,8 +128,8 @@ test("the count under a survey's title is true of every statement after one of t
 });
 
 test("the sheet calls each number and each column what the engine calls it", () => {
-  const what = (id: string) => standsOn(sectionOf(id).recipe!, rowsOf(sectionOf(id).recipe)).map((q) => q.what);
-  expect(what("226")).toContain("Food sales, what it took away");
+  const list = (id: string) => standsOn(sectionOf(id).recipe!, rowsOf(sectionOf(id).recipe)), what = (id: string) => list(id).map((q) => q.what);
+  expect(list("226").find((q) => q.text === "Food sales")?.what).toMatch(/^Budgeted £[\d,]+, Actual £[\d,]+, Added or taken away −£[\d,]+$/);
   expect(gridCols(sectionOf("226").recipe!, rowsOf(sectionOf("226").recipe)!).map((c) => c.name)).toEqual(expect.arrayContaining(["Budgeted", "Actual"]));
   for (const { id } of own) for (const w of what(id)) expect(w, id).not.toBe("Worked out from your rows");
 });

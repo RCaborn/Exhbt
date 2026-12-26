@@ -1,6 +1,7 @@
 import { byHalves, hadIt } from "./halves";
 import { toldApart } from "./told-apart";
 import { sameWord, wordsOf } from "../alike";
+import { backed, quoted, unitsAgree } from "../backed";
 import { cap, fitRows, short } from "@/components/graphs/draw/kit";
 import type { Box } from "@/components/graphs/draw/place";
 import { r1 } from "@/components/graphs/draw/marks";
@@ -24,6 +25,7 @@ export { upright, level, R, BIG } from "@/components/graphs/draw/kit";
 export { esc, plural, date, wrap } from "@/components/graphs/draw/text";
 export { low, inside, list } from "../laid";
 export { cellNumber } from "../num";
+export { quoted, unitsAgree } from "../backed";
 import { plainName } from "../num";
 
 /* ---------------- reading a table ---------------- */
@@ -154,20 +156,6 @@ const stepOf = (text: string, v: number): number => {
     k = m && typed && v ? Math.abs(v) / typed : 1;
   return 10 ** -(m?.[1] ?? m?.[2] ?? "").length * (Number.isFinite(k) ? k : 1);
 };
-/** "14 minutes" and a scale in "min" are one unit. */
-const unitKey = (u: string): string => {
-  const n = normaliseUnit(u),
-    l = n.toLowerCase().replace(/s$/, "");
-  return Object.keys(LONG_UNIT).find((k) => LONG_UNIT[k]!.replace(/s$/, "") === l) ?? n;
-};
-export const unitsAgree = (said?: string, own?: string): boolean => {
-  if (!said) return own !== "%";
-  if (!own) return said !== "%" && !/^[£$€]/.test(said);
-  // "840 degrees" of a column in °C.
-  if (normaliseUnit(said) === "\u00b0" && /^\u00b0/.test(normaliseUnit(own))) return true;
-  return unitKey(said) === unitKey(own) || unitFactor(said, own) === 1 /* "61.6 minutes" of a column in min */;
-};
-
 /** What follows the number of a time of day: "6 pm", "5 to 7 pm", "6 in the evening". */
 const CLOCK =
   /^(?::\d\d)?\s?(?:[ap]\.?m\b|o['\u2019]clock|(?:to|and|until|-|\u2013)\s?\d{1,2}(?::\d\d)?\s?[ap]\.?m\b|(?:in the (?:early )?(?:morning|afternoon|evening)|at night)\b)/i;
@@ -253,9 +241,6 @@ function unsaidTime(f: Vouched, words: string): boolean {
 /** What the groups of a picture are called. A list of thousands of names is no list of groups. */
 export const callings = (d: PlotData | null | undefined): string[] =>
   (d?.cols ?? []).flatMap((c) => (c.levels && c.levels.length <= 60 ? c.levels : []));
-/** What stands before a number that is no share: a chance, a correlation, a spread. */
-const NO_SHARE =
-  /(?<!\p{L})(?:p|r|r2|r\u00b2|rho|\u03c1|alpha|\u03b1|kappa|\u03ba|d|g|f|t|z|sd|se|correlation|coefficient|significance|probability)(?:[- ]?values?)?\s*(?:=|<|>|\u2264|\u2265|:|of|is|was|at)?\s*[-\u2212]?$/iu;
 export class Ties {
   readonly facts: Fact[] = [];
   readonly stated: Stated[] = [];
@@ -269,6 +254,7 @@ export class Ties {
       w: Written,
       words: string,
     ) => boolean = () => false,
+    /** What else a number may stand in, looked at after the write-up: the picture's own names, the cells of the tables. */ private readonly more = "",
   ) {}
   private near(words: string, at: number, end: number, says: string): number {
     // A unit that the fact says twice still counts once: "5.75 m from the window wall 5.75 m" is no nearer to another "m" for it.
@@ -348,7 +334,7 @@ export class Ties {
         if (
           /^\sof\b/.test(words.slice(q.end)) &&
           this.vouched.some((v) => shareOf(v) !== null) &&
-          !written(this.text).some((w) => w.unit === "%" && q.holds(Math.abs(w.v)))
+          !written(`${this.text}\n${this.more}`).some((w) => w.unit === "%" && q.holds(Math.abs(w.v)))
         ) {
           loose.push(q.text);
           done.push([q.at, q.end]);
@@ -411,30 +397,8 @@ export class Ties {
         of = best.of;
         continue;
       }
-      const own = written(this.text),
-        there =
-          own.find((q) => Math.abs(Math.abs(q.v) - Math.abs(w.v)) < 1e-9 && unitsAgree(w.unit, q.unit === "%" ? "%" : w.unit)) ??
-          // "78%" is the write-up's 77.9% said shorter, and "17%" its 17.4%. Under ten a rounding that moves it by more than two parts in a hundred is another number.
-          own.find(
-            (q) =>
-              q.dp > w.dp &&
-              q.unit === w.unit &&
-              Math.abs(Number(Math.abs(q.v).toFixed(w.dp)) - Math.abs(w.v)) < 1e-9 &&
-              Math.abs(Math.abs(q.v) - Math.abs(w.v)) <= (Math.abs(w.v) >= 10 ? 0.05 : 0.02) * Math.abs(q.v),
-          ) ??
-          // "84% of planned work" is the write-up's "SPI = 0.84". A chance of 0.84, or a correlation, is no share of anything, and neither is a bare 0.800 among the
-          // cells of a table: a word has to stand before it.
-          (w.unit === "%"
-            ? own.find(
-                (q) =>
-                  !q.unit &&
-                  q.dp > 1 &&
-                  Math.abs(q.v) < 2 &&
-                  Math.abs(100 * Math.abs(q.v) - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9 &&
-                  /\p{L}[^\d\n]{0,14}$/u.test(this.text.slice(Math.max(0, q.at - 40), q.at)) &&
-                  !NO_SHARE.test(this.text.slice(0, q.at)),
-              )
-            : undefined);
+      const own = backed(w, words, this.text),
+        there = own ?? backed(w, words, this.more);
       if (!there) {
         loose.push(typed);
         continue;
@@ -442,32 +406,12 @@ export class Ties {
       if (spelt) continue;
       const s = this.stated.find((q) => q.text === typed),
         id = s?.id ?? `S${this.stated.length + 1}`;
-      if (!s) this.stated.push({ id, text: typed, value: w.v, quote: quoted(this.text, there.at, there.end) });
+      if (!s) this.stated.push({ id, text: typed, value: w.v, quote: quoted(own ? this.text : this.more, there.at, there.end) });
       put(`{${id}}`);
     }
     said(words.length);
     return { words: out + words.slice(from), loose };
   }
-}
-/** The most letters of a write-up that are kept on either side of a number. */
-const ROUND = 110;
-/**
- * What the write-up says round a number, for the student to know it by: its sentence, or the row of the table it stands in. A long one is cut between two words, and
- * says so with an ellipsis.
- */
-export function quoted(text: string, at: number, end: number): string {
-  const line = text.lastIndexOf("\n", at - 1) + 1,
-    next = text.indexOf("\n", end),
-    stop = next < 0 ? text.length : next,
-    // "2.5 m." ends a sentence before a capital, and "approx. 3" doesn't.
-    ends = [...text.slice(line, stop).matchAll(/[.!?][\u201d\u2019"')\]]*\s+(?=[\p{Lu}\u201c\u2018"'(])/gu)].map((m) => line + m.index + m[0].length);
-  let a = Math.max(line, ...ends.filter((k) => k <= at)),
-    b = Math.min(stop, ...ends.filter((k) => k >= end));
-  const early = at - a > ROUND,
-    late = b - end > ROUND;
-  if (early) a = text.slice(0, at).search(new RegExp(`(?<=\\s)\\S[^\\n]{0,${ROUND}}$`)) >>> 0;
-  if (late) b = end + (/^[^\n]*(?=\s)/.exec(text.slice(end, end + ROUND))?.[0].length ?? 0);
-  return `${early ? "\u2026 " : ""}${squash(text.slice(a, b))}${late ? " \u2026" : ""}`;
 }
 /** One piece of words tied on its own. */
 export const bind = (words: string, facts: readonly Vouched[], text = ""): Bound & { facts: Fact[]; stated: Stated[] } => {

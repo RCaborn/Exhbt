@@ -248,4 +248,26 @@ test("round 37, small words and numbers a reader would stop at", async () => {
     );
     is("and so are two groups that don't add up to the title's whole", !!beds.g, refused(beds));
   }
+  /* Six people with the old sign and six others with the new one. That 1 and 5 make 6 is chance: they are shares of two groups. */
+  {
+    const r = ask(
+      await wrote(
+        "# New signs\n\nSix people tried the old window and six others the new one. Old window: 1 of 6 found the hours in ten seconds. New signs: 5 of 6 found them.",
+      ),
+      {
+        kind: "shares",
+        title: "5 of 6 found the hours with the new signs, against 1 of 6",
+        finding: "More people found the hours with the new signs.",
+        measure: "People who found the hours in ten seconds",
+        rows: [
+          ["Old window", "1", "6"],
+          ["New signs", "5", "6"],
+        ],
+        across: ["Found them", "Asked"],
+        strong: ["New signs"],
+        oneIs: "person",
+      },
+    );
+    is("two shares whose counts add up to one group's size are compared", !!r.g, r.cant);
+  }
 });

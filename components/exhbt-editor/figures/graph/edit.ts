@@ -116,10 +116,10 @@ export type Stand = {
 };
 
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** "Table 1 in report.md", "Sheet1 in results.xlsx", "results.csv". */
+/** "Table 1 in report.md", "Sheet1 in results.xlsx", "results.csv". Numbers with no file are ones our AI copied out of the write-up's own words, and nobody typed them in. */
 export function placeOf(from: Source): string {
   const part = from.part?.trim() ?? "", file = from.file.trim();
-  if (!file) return "Typed in by you";
+  if (!file) return "Your write-up";
   if (part) return `${from.kind === "sheet" ? part : upper(part)} in ${file}`;
   return file;
 }
@@ -202,12 +202,14 @@ export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quot
   r.minis.forEach((m) => add(m.fact, true));
   if (r.form === "few") r.y.forEach((id) => add(id, true));
   (r.steps ?? []).forEach((id) => add(id, false));
-  // Words with no number of the graph's in them: the first few the picture stands on, so there is always something to hold it up against.
-  if (G && !out.length) for (const v of namedFacts(G).slice(0, FIRST)) out.push({ id: v.key, text: withUnit(number(v.value, v.dp), v.unit), what: upper(v.name!.trim()), from: place, said: false });
-  // Rows copied out of a write-up are looked at one by one, as the form itself reads them out. The ones taken straight from a file are the file's.
-  if (G && !FILES.has(r.from.kind) && rows.rows <= COPIED) {
-    const { heads, rows: lines } = own.table(G);
-    lines.forEach((l, i) => out.push({ id: `row:${i}`, text: l[0] ?? "", what: l.slice(1).flatMap((t, k) => (t.trim() ? [`${heads[k + 1] ?? ""} ${t}`.trim()] : [])).join(", "), from: place, said: false }));
+  // Rows copied out of a write-up are looked at one by one, as the form itself reads them out. The ones taken straight from a file are the file's: where the
+  // words have no number of the graph's in them, a few stand here all the same, so there is always something to hold it up against.
+  if (G) {
+    const copied = !FILES.has(r.from.kind) && rows.rows <= COPIED;
+    if (copied || !out.length) {
+      const sheet = own.table(G), lines = copied ? sheet.rows.map((_, i) => i) : firstOf(sheet.rows, r.strongs ?? []);
+      for (const i of lines) out.push({ id: `row:${i}`, ...lineOf(sheet.heads, sheet.rows[i]!, !!r.set?.unnamed), from: place, said: false });
+    }
   }
   // A few rows are all numbers somebody copied, so each is there to be looked at.
   if (rows && (r.small || r.form === "shares") && rows.rows <= COPIED)
@@ -220,6 +222,18 @@ export function standsOn(r: Recipe, rows: PlotData | undefined = rowsOf(r), quot
         out.push({ id: `${y}:${i}`, text: withUnit(c.say?.[i]?.trim() || (c.v && c.type !== "date" ? number(Number(v), c.dp ?? 0) : v), c.unit), what: nameOf(r, y), from: `${place}, row ${keys.map((k) => cellText(colOf(rows, k), i)).filter(Boolean).join(", ") || i + 1}`, said: false });
       }
   return out;
+}
+/** The few rows of a long table worth a look: the ones the title picks out, its two ends, and then from the top. In the table's own order. */
+function firstOf(rows: string[][], strongs: readonly string[]): number[] {
+  // A row with nothing beside its first cell is a line of words under the table.
+  const all = rows.flatMap((l, i) => (l.filter((t) => t.trim()).length > 1 ? [i] : [])), named = all.filter((i) => strongs.includes(rows[i]![0] ?? ""));
+  return [...new Set([...named, ...all.slice(0, 1), ...all.slice(-1), ...all])].slice(0, FIRST).sort((a, b) => a - b);
+}
+/** A row of the form's own table as a line of the list, every number as the graph prints it. Where the table has one column of them its heading is over the graph. In a file of people without names a row starts with its first number. */
+function lineOf(heads: string[], l: string[], unnamed: boolean): Pick<Stand, "text" | "what"> {
+  const named = !!l[0]?.trim() && !(unnamed && heads[0]), one = named && heads.length === 2;
+  const cells = l.flatMap((t, k) => (t.trim() ? [`${one ? "" : heads[k] ?? ""} ${t}`.trim()] : []));
+  return { text: named ? l[0]! : cells[0] ?? "", what: cells.slice(1).join(", ") };
 }
 function fromWords(q: Stated, text: string, said: boolean, quotes: readonly string[]): Stand {
   const bare = q.text.replace(/[^\d.]/g, ""), own = wholeQuote(q.quote.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim(), bare);

@@ -44,8 +44,8 @@ export function graphRequest(message: GraphMessage) {
   const look = isEye(message.step);
   return {
     model: AI_MODEL,
-    // Ceilings, not costs. A plan is 400 to 900 tokens, and 30 rows of 40 numbers would take about 6,000. The look's is a guess until the paid check has measured one (decision 0029).
-    max_tokens: look ? 8_000 : 10_000,
+    // Ceilings, not costs. The longest measured on 26 December 2026 were 3,624 tokens for a plan, 1,925 for a second try and 1,012 for a look; decision 0029 asks for three times that.
+    max_tokens: look ? 8_000 : 12_000,
     // What both were tried and measured at.
     output_config: { effort: "medium" as const, format: zodOutputFormat(schemaFor(message.step)) },
     system: look ? EYE_RULES : ASKED_RULES,

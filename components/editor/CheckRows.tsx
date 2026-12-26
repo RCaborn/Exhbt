@@ -55,7 +55,7 @@ export function CheckRows({
   };
 
   const numberRow = (row: CheckRow) => {
-    const each = row.numbers.map(written);
+    const each = row.shown ?? row.numbers.map(written);
     const shown = each.join(" · ");
     const path = row.path;
     return (

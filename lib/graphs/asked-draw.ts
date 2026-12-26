@@ -1,3 +1,4 @@
+import { backed } from "./backed";
 import { isAll, isRest, type Numbers } from "./asked-numbers";
 import { dayFits } from "./asked-day";
 import { madeOf } from "./stages-made";
@@ -419,7 +420,7 @@ function byTheGap(title: string, G: Graph, text: string): { title: string; told:
       off = Math.abs(by - Math.abs(w.v));
     if (off <= 0.5 * step + 1e-9 || off > step + 1e-9) continue;
     out = out.slice(0, w.at + was.index) + number(by, w.dp) + out.slice(w.at + was.index + was[0].length);
-    if (written(text).some((q) => Math.abs(q.v) === Math.abs(w.v) && q.dp === w.dp))
+    if (backed(w, title, text, (q) => Math.abs(q.v) === Math.abs(w.v) && q.dp === w.dp))
       told.unshift(
         `Your write-up says ${was[0]}. The two figures for ${place(G, at)} are ${number(by, w.dp)} apart, so the title says that. Check which is right.`,
       );
@@ -476,7 +477,7 @@ function byTheFile(title: string, G: Graph, text: string): { title: string; told
     const at = w.at + mine.index;
     out = out.slice(0, at) + close[0] + out.slice(at + mine[0].length);
     // A slip of the planner's own is put right without a word: only what the student wrote is theirs to check.
-    if (written(text).some((q) => Math.abs(q.v) === Math.abs(w.v) && q.dp === w.dp))
+    if (backed(w, title, text, (q) => Math.abs(q.v) === Math.abs(w.v) && q.dp === w.dp))
       told.unshift(
         `Your write-up says ${withUnit(mine[0], unit)}. Your file gives ${withUnit(close[0]!, unit)}, so the title says that. Check which is right.`,
       );
@@ -557,10 +558,11 @@ export function worded(
   if (wrong) return { cant: `${wrong}. Say the one it is, or say something else.` };
   const ties = new Ties(
       bearing(amongMany(shown, likelier(shown, form.facts(shown), w.title, text), `${w.title}. ${w.note}`), `${w.title}. ${w.note}`, text),
-      `${text}\n${Object.values(base.names).join(". ")}\n${paper ? cardsText(paper) : ""}\n${placesOn(shown, w.title)}`,
+      text,
       "T1",
       callings(data),
       barred(shown),
+      [Object.values(base.names).join(". "), paper ? cardsText(paper) : "", placesOn(shown, w.title)].join("\n\n"),
     ),
     title = ties.tie(squash(w.title));
   // "1:39" is one time, which the ties above pass by.
@@ -600,13 +602,7 @@ function likelier(g: Graph, facts0: Vouched[], title: string, text: string): Vou
   const every = marksOf(g),
     meant1 = meantBy(g, title, every),
     byChance = new Set(every.filter((m) => m.v !== null && !meant1(m)).map((m) => `v:${names(g)[m.row] ?? ""}|${place(g, m.at)}`)),
-    there = written(text),
-    // As the ties read it: the same number, or "27%" for the write-up's 27.2.
-    given = written(title).filter((w) =>
-      there.some(
-        (q) => q.v === w.v || (q.dp > w.dp && q.unit === w.unit && Number(q.v.toFixed(w.dp)) === w.v && Math.abs(q.v - w.v) <= 0.02 * Math.abs(q.v)),
-      ),
-    ),
+    given = written(title).filter((w) => backed(w, title, text)),
     facts = facts0.filter(
       (f) =>
         !byChance.has(f.key.replace(/^[^\s:|]{1,3}:(?=v:)/, "")) ||
@@ -811,9 +807,8 @@ const placeSaid = (at: string, said: string): boolean => {
 
 /** The picture's numbers that words may be tied to. "Below 1" beside a value of 1.12 is the 1 the write-up speaks of, and not that value rounded. */
 function bearing(facts: Vouched[], words: string, text: string): Vouched[] {
-  const there = written(text),
-    said = written(words),
-    whole = said.filter((w) => w.dp === 0 && there.some((t) => t.v === w.v && t.dp === 0)),
+  const said = written(words),
+    whole = said.filter((w) => w.dp === 0 && backed(w, words, text, (t) => t.v === w.v && t.dp === 0)),
     // "Round-10 contributions at 10.5 tokens": the reading is said itself, with its decimals, and the 10 is no rounding of it.
     exact = (f: Vouched) => said.some((w) => w.dp > 0 && Math.abs(Math.abs(f.value) - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9);
   return facts.filter((f) => exact(f) || !whole.some((w) => Math.abs(f.value - w.v) > 0.03 * Math.abs(w.v) && Math.abs(f.value - w.v) <= 0.5));
@@ -929,7 +924,8 @@ const cardsText = (paper: Paper): string =>
         .map((r) => r.join(" "))
         .join("\n"),
     )
-    .join("\n")
+    // A blank line between two tables, so that neither's head is read as the other's.
+    .join("\n\n")
     .slice(0, 60_000);
 
 /** The codes a survey gives its questions, "I_Q3" and "Q7", say nothing to a reader. "Q1" to "Q4" may be the quarters of a year. */
@@ -954,7 +950,8 @@ function halves(title: string, v: Numbers["v"]): boolean {
 }
 /** One number by itself is no picture, and the title says it already. It is one beside a guideline, a plan or a share of a whole. */
 function lone(p: Pick<AskedPlan, "kind" | "limit" | "title">, n: Numbers): string | null {
-  if (p.kind === "whole" ? n.v.filter((v) => v).length < 3 : halves(p.title, n.v))
+  // "5 of 6 found it, against 1 of 6 before": two shares of two groups, each with its own whole, though the counts add up to six.
+  if (p.kind === "whole" ? n.v.filter((v) => v).length < 3 : !n.of?.some((o) => o !== null) && halves(p.title, n.v))
     return "A whole in two parts is one number, and the title says that already. Draw what is compared with it, or every trial or person by what was measured.";
   if (p.kind !== "dots" || n.how || n.v.filter((v) => v !== null).length !== 1) return null;
   const [low, high] = [p.limit.low, p.limit.high].map((t) => (squash(t) ? (written(t)[0]?.v ?? null) : null));
