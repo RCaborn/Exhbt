@@ -3,9 +3,11 @@ import Stripe from "stripe";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Payments, States } from "../components/affiliates/Dashboard";
-import type { Charge } from "../lib/affiliates";
+import { LEAST_PENCE, type Charge } from "../lib/affiliates";
 import { AFFILIATE_PENCE, PRICE_PENCE } from "../lib/entitlements";
 import { calls, functions, lacking, on, STORES, tables, type Which } from "./graphs-stores";
+
+const pounds = (n: number) => `£${(n * AFFILIATE_PENCE) / 100}`, LEAST = `£${LEAST_PENCE / 100}`;
 
 /*
  * Affiliates (decision 0062) on both stores: the memory one, and the live one over the stand-in for the database
@@ -541,7 +543,7 @@ for (const which of STORES)
       expect(first).toMatchObject({ day: "2027-01-01", isDue: true, maya: { pence: 5 * AFFILIATE_PENCE } });
       expect(again).toMatchObject({ day: "2027-01-01", isDue: true, maya: { late: true } });
       expect(again.maya!.reference).toBe(first.maya!.reference);
-      expect(says((await site.myAffiliate(maya, later))!)).toContain("£30 ready. £25 has been due since 1 January");
+      expect(says((await site.myAffiliate(maya, later))!)).toContain(`${pounds(6)} ready. ${pounds(5)} has been due since 1 January`);
       expect(await site.markPaid(founder, await site.shownToPay([again.maya!]))).toEqual({ ok: true });
       expect((await w.row(sixth)).status).toBe("earned");
       expect((await list(later)).maya).toBeUndefined();
@@ -565,18 +567,19 @@ for (const which of STORES)
       const dec = (day: string) => new Date(`2026-12-${day}T09:00:00Z`);
       const on = (who: string, day: string) => site.myAffiliate(who, new Date(`${day}T09:00:00Z`)).then((mine) => says(mine!));
       for (let i = 0; i < 5; i++) await w.sold(late, 1, { at: new Date("2026-11-23T09:00:00Z") });
-      expect(await on(late, "2026-12-26")).toContain("£25 ready, paid on 1 January|");
-      expect(await on(late, "2026-12-26")).toContain("1 January, 5 students, to come. We’ll email you to ask which account to pay it into., £25");
-      expect(await on(late, "2027-01-01")).toContain("£25 ready, paid on 1 January|");
+      expect(await on(late, "2026-12-26")).toContain(`${pounds(5)} ready, paid on 1 January|`);
+      expect(await on(late, "2026-12-26")).toContain(`1 January, 5 students, to come. We’ll email you to ask which account to pay it into., ${pounds(5)}`);
+      expect(await on(late, "2027-01-01")).toContain(`${pounds(5)} ready, paid on 1 January|`);
       // A founder is a day behind: it is still January's money.
-      expect(await on(late, "2027-01-02")).toContain("£25 ready, due since 1 January|");
-      expect(await on(late, "2027-01-02")).toContain("1 January, 5 students, due now. We’ll email you to ask which account to pay it into., £25");
+      expect(await on(late, "2027-01-02")).toContain(`${pounds(5)} ready, due since 1 January|`);
+      expect(await on(late, "2027-01-02")).toContain(`1 January, 5 students, due now. We’ll email you to ask which account to pay it into., ${pounds(5)}`);
 
       for (let i = 0; i < 4; i++) await w.sold(near, 1, { at: new Date("2026-11-16T09:00:00Z") });
-      expect(await on(near, "2026-12-26")).toContain("1 January, Under £25, so it waits, £20");
+      expect(await on(near, "2026-12-26")).toContain(`1 January, Under ${LEAST}, so it waits, ${pounds(4)}`);
+      expect(await on(near, "2026-12-26")).toContain(`${pounds(4)} ready. We pay from ${LEAST}|`);
       // The fifth is thirty days old before the 1st.
       await w.sold(near, 1, { at: new Date("2026-11-29T09:00:00Z") });
-      expect(await on(near, "2026-12-26")).toContain("£20 ready. £25 is paid on 1 January|£5 waiting for day 30|");
+      expect(await on(near, "2026-12-26")).toContain(`${pounds(4)} ready. ${pounds(5)} is paid on 1 January|${pounds(1)} waiting for day 30|`);
       expect(await on(near, "2026-12-26")).toContain("1 January, 5 students, to come.");
       expect(await on(near, "2026-12-26")).not.toContain("waits");
 
@@ -587,10 +590,10 @@ for (const which of STORES)
       await site.markPaid(founder, await site.shownToPay([first]));
       for (let i = 0; i < 6; i++) await w.sold(back, 1, { at: new Date("2026-11-25T09:00:00Z") });
       const second = (await site.foundersList(founder, dec("27"), refunds)).toPay.find((p) => p.userId === back)!;
-      expect(await on(back, "2026-12-27")).toContain("£25 ready, paid on 1 January|£5 already taken off, for a student who got their money back|");
-      expect(await on(back, "2026-12-27")).toContain("1 January, 6 students, less £5 for one who got their money back, to come.");
+      expect(await on(back, "2026-12-27")).toContain(`${pounds(5)} ready, paid on 1 January|${pounds(1)} already taken off, for a student who got their money back|`);
+      expect(await on(back, "2026-12-27")).toContain(`1 January, 6 students, less ${pounds(1)} for one who got their money back, to come.`);
       await site.markPaid(founder, await site.shownToPay([second]));
-      expect(await on(back, "2027-01-02")).toContain(`6 students, less £5 for one who got their money back, by bank transfer. The reference was ${second.reference}., £25`);
+      expect(await on(back, "2027-01-02")).toContain(`6 students, less ${pounds(1)} for one who got their money back, by bank transfer. The reference was ${second.reference}., ${pounds(5)}`);
     });
 
     test("a payment marked by mistake is taken back whole, by a founder, once, and not after a later one has taken money off for it", async () => {
