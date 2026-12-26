@@ -74,17 +74,19 @@ export default async function AffiliateDashboard() {
         <div className="aff-link">
           <p>{link.replace("https://", "")}</p>
           <div>
-            <CopyLink href={link} />
+            <CopyLink href={link} variant="ink" />
             <Button href="#qr">QR code</Button>
             <Button href="#words">Pictures and words</Button>
           </div>
         </div>
       )}
 
-      <div className="aff-two">
-        {sold && <Weeks sales={mine.sales} />}
-        <Path counts={mine.counts} />
-      </div>
+      {(sold || Object.values(mine.counts).some(Boolean)) && (
+        <div className="aff-two">
+          {sold && <Weeks sales={mine.sales} />}
+          <Path counts={mine.counts} />
+        </div>
+      )}
 
       {(mine.payments.length > 0 || mine.pence.ready !== 0) && <Payments mine={mine} />}
 
@@ -113,7 +115,7 @@ export default async function AffiliateDashboard() {
                 <li key={where}>
                   <h3>{where}</h3>
                   <p>{words}</p>
-                  <CopyLink href={words} label="Copy words" name={`Copy the words for ${where.charAt(0).toLowerCase()}${where.slice(1)}`} size="sm" />
+                  <CopyLink href={words} words label="Copy words" name={`Copy the words for ${where.charAt(0).toLowerCase()}${where.slice(1)}`} size="sm" />
                 </li>
               ))}
             </ul>

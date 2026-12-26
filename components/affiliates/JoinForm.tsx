@@ -75,8 +75,8 @@ export function JoinForm() {
         <CheckboxField name="adult" label="I’m 18 or over" />
         <CheckboxField name="ad" label="I’ll say it’s an ad" hint="We give you pictures and words with “Ad” already on them." />
         <CheckboxField name="visa" label="I’m on a Student visa" checked={visa} onChange={setVisa} />
+        <div role="status">{visa && <p className="aff-told">{ON_A_STUDENT_VISA}</p>}</div>
       </div>
-      <div role="status">{visa && <p className="aff-told">{ON_A_STUDENT_VISA}</p>}</div>
       {!visa && (
         <>
           {did?.at === "ticks" && <Notice status="error" title={did.error} />}

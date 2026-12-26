@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import "@/components/affiliates/affiliates.css";
@@ -28,13 +29,14 @@ const STATE = { open: "Open", paused: "Paused", left: "Left" } as const;
 const whyLook = ({ look: { sameCard, inAMonth } }: ToPay) =>
   [sameCard > 0 && `${sameCard} of their students paid with a card another of them used.`, inAMonth > 0 && `${inAMonth} students paid in one month.`].filter(Boolean).join(" ");
 
-function Person({ p }: { p: ToPay }) {
+function Person({ p, why, children }: { p: ToPay; why?: string; children?: ReactNode }) {
   return (
     <li>
       <div className="aff-who">
         <Link href={`/admin/accounts/${encodeURIComponent(p.userId)}`} className="link">{called(p)}</Link>
         <span>{shortLink(p.name)}</span>
         <span>{p.email}</span>
+        {why && <p>{why}</p>}
       </div>
       <dl>
         <div><dt>Students</dt><dd>{num(p.ready.length)}</dd></div>
@@ -44,6 +46,7 @@ function Person({ p }: { p: ToPay }) {
       <form action={pauseAction.bind(null, p.userId)}>
         <Button type="submit" size="sm" label={`Pause ${called(p)}`}>Pause</Button>
       </form>
+      {children}
     </li>
   );
 }
@@ -75,20 +78,18 @@ export default async function AdminAffiliates() {
           <>
             <ul className="aff-to-pay">{plain.map((p) => <Person key={p.userId} p={p} />)}</ul>
             <p className="aff-small">Email each of them for an account to pay. Make the transfers with these references, then press the button. It marks what is on this page and nothing newer.</p>
-            <PaidButton shown={await shownToPay(plain)} label={`I’ve paid ${plain.length === 1 ? called(plain[0]!) : `all ${plain.length}`}, ${pounds(sum(plain))}`} />
+            <PaidButton shown={await shownToPay(plain)} label={`I’ve paid ${pounds(sum(plain))} to ${people(plain.length)}`} />
           </>
         )}
       </PageSection>
       {first.length > 0 && (
         <PageSection id="look" title="Look before you pay">
-          <ul className="aff-looks">
+          <ul className="aff-to-pay">
             {await Promise.all(
               first.map(async (p) => (
-                <li key={p.userId}>
-                  <p>{whyLook(p)}</p>
-                  <ul className="aff-to-pay"><Person p={p} /></ul>
-                  <PaidButton shown={await shownToPay([p])} label={`Nothing’s wrong and I’ve paid ${called(p)}, ${pounds(p.pence)}`} second />
-                </li>
+                <Person key={p.userId} p={p} why={whyLook(p)}>
+                  <PaidButton shown={await shownToPay([p])} label={`I’ve paid them ${pounds(p.pence)}`} to={called(p)} />
+                </Person>
               )),
             )}
           </ul>
@@ -98,7 +99,7 @@ export default async function AdminAffiliates() {
         <PageSection id="everyone" title="Everyone with a link">
           <DataTable
             caption="Everyone with a link"
-            head={["Name", "Link", "Is", "Students", "Waiting", "Paid", ""]}
+            head={["Name", "Link", "State", "Students", "Waiting", "Paid", ""]}
             numeric={[3, 4, 5]}
             rows={everyone.map((p) => [
               <Link key="who" href={`/admin/accounts/${encodeURIComponent(p.userId)}`} className="link">{called(p)}</Link>,

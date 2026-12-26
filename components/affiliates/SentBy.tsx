@@ -15,13 +15,15 @@ export async function SentBy({ sender, ask, at }: { sender: string | string[] | 
   if (!sent) return null;
   const who = nameShown(sent.name);
   const next = `${at}?asked=1`;
+  const asks = !!ask && !sent.kept && !ask.asked;
   return (
     <aside aria-label="Who sent you" className="sent-by">
       <div>
         <p>
-          <b>{who} sent you.</b> {who} gets {AFFILIATE_REWARD} if you pay for a year. Your price is the same.
+          {/* The question says what they get, so it isn't said twice. */}
+          <b>{who} sent you.</b> {asks ? "" : `${who} gets ${AFFILIATE_REWARD} if you pay for a year. `}Your price is the same.
         </p>
-        {ask && (sent.kept || !ask.asked) && (
+        {ask && (sent.kept || asks) && (
           <form method="post" action="/api/with">
             <input type="hidden" name="with" value={sent.name} />
             <input type="hidden" name="next" value={next} />
@@ -32,7 +34,7 @@ export async function SentBy({ sender, ask, at }: { sender: string | string[] | 
               </>
             ) : (
               <>
-                <p id="sent-by-ask">Remember for 30 days that {who} sent me, so {who} gets {AFFILIATE_REWARD} if I pay. It takes one cookie.</p>
+                <p id="sent-by-ask">Remember for 30 days, with a cookie, that {who} sent me, so {who} gets {AFFILIATE_REWARD} if I pay.</p>
                 <div role="group" aria-labelledby="sent-by-ask">
                   <Button type="submit" name="yes" value="1" size="sm">Yes</Button>
                   <Button type="submit" name="yes" value="0" size="sm">No</Button>

@@ -120,7 +120,7 @@ export function Path({ counts }: { counts: Mine["counts"] }) {
           <div key={what}>
             <dt>{what}</dt>
             <dd>{n.toLocaleString("en-GB")}</dd>
-            <u aria-hidden style={{ width: `${(n / most) * 100}%` }} />
+            <u aria-hidden style={{ width: n && `max(3px, ${(n / most) * 100}%)` }} />
           </div>
         ))}
       </dl>

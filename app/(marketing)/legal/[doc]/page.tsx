@@ -569,8 +569,12 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             </p>
             <form method="post" action="/api/with">
               <input type="hidden" name="yes" value="0" />
-              <input type="hidden" name="next" value="/legal/cookies" />
+              <input type="hidden" name="next" value="/legal/cookies#cookie-removed" />
               <Button type="submit" size="sm">Remove this cookie</Button>
+              {/* This page is made once for everybody, so the address is what says it was pressed. */}
+              <p id="cookie-removed" className="mt-3 hidden target:block">
+                That cookie is gone from this browser.
+              </p>
             </form>
           </>
         ) : (

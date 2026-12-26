@@ -1,4 +1,4 @@
-Status: accepted, and switched off (`EXHBT_AFFILIATES`, in no config file). The rules, the money and the roads are built. The pages are not, and the database change is applied nowhere
+Status: accepted, and switched off (`EXHBT_AFFILIATES`, in no config file). The rules, the money and the pages are built. The database change is applied nowhere
 Date: 26 Dec 2026
 Replaces: 0020 (referrals, which paid in account credit and never went on)
 
@@ -39,6 +39,23 @@ The affiliate sees how many opened the link, started, made an account and paid. 
 
 Turned off again later, it stops new sales from being saved. The rows stay.
 
+## The pages
+
+- **`/affiliates`** is for anybody: what they get, a sum that moves with a slider, how it works, and the rules. Both footers name it. **`/affiliates/terms`** is what they agree to as they join. Its date is `AFFILIATE_TERMS` in `lib/legal.ts`, and it is saved on the account of whoever agrees.
+- **`/affiliates/join`** and **`/affiliates/dashboard`** need a log-in. The dashboard has what they have earned, their link, a QR code (`lib/qr.ts`), a picture and words that start with "Ad" (`lib/affiliate-posts.ts`), the counts and the payments.
+- **Over Home and Pricing** (`components/affiliates/SentBy.tsx`): who sent the visitor, what that person gets, and that the price is the same. Home also asks the one question about the cookie, with a Yes and a No of one size. The cookie page can take the cookie out.
+- **Billing** (`components/affiliates/Sender.tsx`): "Sent by Maya", with Change, or "Did somebody send you?", until the first plan is bought.
+- **`/admin/affiliates`**: who to pay, how much, the reference for each transfer, and one button that marks them. Somebody with two buyers on one card, or many in a month, stands apart with the reason and a button of their own.
+
+All of them sit in `app/(app)`, because an admin may try them there and a page made once for everybody can't ask who is reading (0054). So `/affiliates` isn't in `NEW_PAGES` (`lib/home-switch.ts`), and the line over Home shows only once it is on for everyone.
+
+An affiliate's bank details are asked for by email when there is something to pay. The site has no field for them.
+
 ## Before it goes on
 
-The pages, the terms affiliates agree to, and the cookie and privacy pages, which say today that referrals aren't open. They have to name the cookie, the counts of a link, and the customer number we keep with a sale after the student has gone. In development `GET /dev/pages?set=affiliates` switches it on for one browser, and `GET /dev/affiliates` says how the person logged in stands.
+1. The database change is applied.
+2. The live Stripe key may read charges.
+3. The dates in `lib/legal.ts` for the privacy and cookie pages, and `AFFILIATE_TERMS`, are set to that day: with the switch on those pages say different things.
+4. Somebody who knows the law has read the terms, the tax and Student visa lines, and the cookie line.
+
+In development `GET /dev/pages?set=affiliates` switches it on for one browser. `GET /dev/affiliates` says how the person logged in stands, and can give them sales to look at.

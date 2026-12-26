@@ -3437,6 +3437,8 @@ function memoryStore(): Store {
 
     /* affiliates */
     async getAffiliate(userId) {
+      // Development's word for a database that hasn't had its change, so its pages can be looked at (e2e/affiliates-pages.spec.ts).
+      if (userId.includes("nocolumns")) throw new Error("column profiles.affiliate_name does not exist");
       const a = m.affiliates.get(userId);
       return a ? { ...a } : null;
     },
@@ -3458,6 +3460,7 @@ function memoryStore(): Store {
       if (a) Object.assign(a, { closedAt: by && new Date().toISOString(), closedBy: by });
     },
     async getReferral(referredId) {
+      if (referredId.includes("nocolumns")) throw new Error("column referrals.customer_id does not exist");
       const r = [...m.referrals.values()].find((x) => x.referredId === referredId);
       return r ? { ...r } : null;
     },
