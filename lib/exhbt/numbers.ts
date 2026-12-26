@@ -26,12 +26,13 @@ export interface Left {
   read: boolean;
   we: boolean;
 }
-/** One row of the list to check. `path` is where "Show me" jumps to, or null. */
+/** One row of the list to check. `path` is where "Show me" jumps to, or null. `drawn`: they stand on the graph we drew from the person's files. */
 export interface CheckRow {
   kind: "missing" | "found" | "unknown" | "read" | "we";
   numbers: string[];
   path: string | null;
   quotes: string[];
+  drawn?: true;
 }
 
 /** A number by its value, so "14,200" and "14200" are one. An entry that isn't a number is itself. */
@@ -177,15 +178,25 @@ export function withNewNumbers(before: ExhbtDoc, after: ExhbtDoc, notFound: stri
 }
 
 /**
+ * Whether a number's place on the page is the graph we drew from the person's files. Code read it there or worked it out from them ("702" from
+ * 40 rows), so there may be no line of theirs to quote, and "we couldn't find it" would be untrue.
+ */
+function onOurGraph(doc: ExhbtDoc, path: string | null | undefined): boolean {
+  const at = /^sections\.(\d+)\.chart$/.exec(path ?? "")?.[1], s = at === undefined ? undefined : doc.sections[Number(at)];
+  return s?.kind === "graph" && !!s.recipe;
+}
+
+/**
  * The waiting numbers we couldn't find in the person's files: all that wait on a project without `checks`, and those with
- * no source on one with. When the sources can't be read (`null`) we don't know, so none is claimed.
+ * no source on one with, but for those on a graph of ours. When the sources can't be read (`null`) we don't know, so none is claimed.
  */
 export function notFoundLeft(doc: ExhbtDoc, sources: NumberSource[] | null): string[] {
   const left = leftToCheck(doc);
   if (!doc.checks) return left;
   if (!sources) return [];
   const found = new Set(sources.map((s) => key(s.value)));
-  return left.filter((n) => !found.has(key(n)));
+  const paths = left.length ? numberPaths(doc) : new Map<string, string>();
+  return left.filter((n) => !found.has(key(n)) && !onOurGraph(doc, paths.get(key(n))));
 }
 
 /** Each value on a graph as the graph prints it: "14,200", "7.9%", "4 min". */
@@ -236,13 +247,14 @@ export function checkRows(doc: ExhbtDoc, sources: NumberSource[] | null): CheckR
   if (!sources) return [...one("unknown", left), ...rest];
 
   const quoteOf = new Map(sources.map((s) => [key(s.value), s.quote]));
-  const missing = left.filter((n) => !quoteOf.has(key(n)));
+  const missing = left.filter((n) => !quoteOf.has(key(n)) && !onOurGraph(doc, paths.get(key(n))));
   const parts = new Map<string, CheckRow>();
   for (const n of left) {
     const quote = quoteOf.get(key(n));
-    if (quote === undefined) continue;
     const path = paths.get(key(n)) ?? null;
-    const row = parts.get(partOf(path)) ?? { kind: "found" as const, numbers: [], path, quotes: [] };
+    const drawn = onOurGraph(doc, path);
+    if (quote === undefined && !drawn) continue;
+    const row = parts.get(partOf(path)) ?? { kind: "found" as const, numbers: [], path, quotes: [], ...(drawn ? { drawn } : {}) };
     parts.set(partOf(path), row);
     row.numbers.push(n);
     // A line that shows two of them is shown once.

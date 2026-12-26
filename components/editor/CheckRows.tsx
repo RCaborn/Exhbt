@@ -69,6 +69,7 @@ export function CheckRows({
             </>
           )}
           {row.kind === "missing" && <span className="check-more">We couldn{doc.checks ? "’" : "'"}t find it in your files. Fix it in the text, or confirm it.</span>}
+          {row.drawn && <span className="check-more">On your graph, which we drew from your files.</span>}
           {row.quotes.map((q) => (
             <q key={q} className="check-more">
               <Quote text={q} numbers={row.numbers} />

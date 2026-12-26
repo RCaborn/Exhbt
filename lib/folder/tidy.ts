@@ -111,11 +111,13 @@ export function tidyForSending(text: string, code: boolean): string {
   return namesStudents(text) ? out.replace(LETTERED, "") : out;
 }
 
-/** A file's name as the AI may see it: no email address, no mobile, no run of seven digits or more. */
+/** A candidate number is often five or six digits: "40213_dissertation.xlsx". Six that read as a day or a month ("010324", "202403") are left. */
+const CANDIDATE = /(?<![\p{L}\d])[a-z]?(?!(?:(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d\d|\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:19|20)\d\d(?:0[1-9]|1[0-2]))(?!\d))\d{5,6}[a-z]?(?![\p{L}\d])/giu;
+/** A file's name as the AI may see it: no email address, no mobile, no candidate number, no run of seven digits or more. */
 export function tidyName(name: string): string {
   const dot = name.lastIndexOf(".");
   const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
-  const out = withoutMobiles(stem.replace(EMAIL, "")).replace(/[a-z]?\d{7,}[a-z]?/gi, "").replace(/([ _-])[ _-]+/g, "$1").replace(/\(\s*\)/g, "").replace(/^[ _.-]+|[ _.-]+$/g, "");
+  const out = withoutMobiles(stem.replace(EMAIL, "")).replace(/[a-z]{0,2}\d{7,}[a-z]?/gi, "").replace(CANDIDATE, "").replace(/([ _-])[ _-]+/g, "$1").replace(/\(\s*\)/g, "").replace(/^[ _.-]+|[ _.-]+$/g, "");
   return `${out || "file"}${ext}`;
 }
 

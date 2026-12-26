@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { RecipeSchema, type Recipe } from "./graphs/recipe";
+import { unnamed } from "./graphs/source";
 import { stableJson } from "./json";
 import type { Sketch } from "@/components/graphs/draw/sketch";
 
@@ -104,12 +105,14 @@ export const toldNow = (ask: GraphAsk | undefined, waiting: boolean, byHand: boo
  * holds the two together.
  */
 const TITLE_SAYS = /^([\s\S]*), so the title says that\b/;
+/** And one about a number of the title that only the write-up has: "The title says 25.1 s. That is in your write-up, and this graph doesn't show it." (eye.ts) */
+const NOT_SHOWN = /^The title says ([\s\S]*?)\. That is in your write-up, and this graph doesn\u2019t show it\./;
 const figures = (s: string): string[] => (s.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, ""));
 /** Whether a line is about the title: every picture of a pair stands under the one title, so such a line is true of each of them. */
 export const aboutTitle = (told: string): boolean => TITLE_SAYS.test(told);
-/** Whether a title, as it reads, still has the number a line says it has. A line that isn't about the title is true of any title. */
+/** Whether a title, as it reads, still has the number a line says it has. A line that says nothing of the title is true of any title. */
 export function titleBears(told: string, title: string): boolean {
-  const n = figures(TITLE_SAYS.exec(told)?.[1] ?? "").at(-1);
+  const n = figures((TITLE_SAYS.exec(told) ?? NOT_SHOWN.exec(told))?.[1] ?? "").at(-1);
   return n === undefined || figures(title).includes(n);
 }
 /** A graph's stored words as they read: each "{F1}" is the number tied there. */
@@ -158,10 +161,10 @@ export function luckForReaders<R extends Pick<Recipe, "luck">>(recipe: R): R {
 /**
  * The recipe as the live page keeps it. The checks it failed on the way and the sentences it was read against
  * are the person's own business: nothing draws them, so nobody else is sent them. Nor is "Could it be luck?" until they
- * have let readers ask it.
+ * have let readers ask it, nor what their file is called: people name one after themselves, or put a candidate number in it.
  */
 export function publicRecipe(recipe: Recipe): Recipe {
-  return { ...luckForReaders(recipe), misses: [], stated: recipe.stated.map((s) => ({ ...s, quote: "" })) };
+  return { ...luckForReaders(recipe), from: unnamed(recipe.from), misses: [], stated: recipe.stated.map((s) => ({ ...s, quote: "" })) };
 }
 
 /** The tile's small drawing, as the server stored it (lib/graph-check.ts works it out when a project is saved). Null when there isn't one. */

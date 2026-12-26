@@ -5,6 +5,7 @@ import { detailsIn, tidied } from "../graph-wire";
 import type { Paper } from "../graphs";
 import { askedPaper } from "../graphs/asked-paper";
 import { printed } from "../graphs/eye";
+import { unnamed } from "../graphs/source";
 
 /**
  * Whether a graph, or a line of words, would show somebody's email address, phone number or student number (decision 0046). The
@@ -27,7 +28,8 @@ export function detailsOf({ m }: Paper): { said: (words: string) => boolean; sho
   // A letter and seven digits is somebody's number only in work that names students, so each word is read after what says so.
   const before = namesStudents(askedPaper(m)) ? "students\n" : "";
   const said = (s: string) => tidied(before + s) !== before + s || /[\p{L}\p{N}._%+-]@[\p{L}\p{N}]/u.test(s) || cells.has(bare(s)) || s.split(/\s+/).some((w) => w.length > SHORT && cells.has(bare(w)));
-  const shown = (g: Checked) => rowsOf(g).cols.some((c) => columns.has(bare(c.name))) || [...stringsIn(g.recipe), ...stringsIn(rowsOf(g)), ...stringsIn(printed(g))].some(said);
+  // What the file is called stands on no graph and leaves with none (sourceSaid and unnamed, lib/graphs/source.ts), so a number in its name is no reason to go without.
+  const shown = (g: Checked) => rowsOf(g).cols.some((c) => columns.has(bare(c.name))) || [...stringsIn({ ...g.recipe, from: unnamed(g.recipe.from) }), ...stringsIn(rowsOf(g)), ...stringsIn(printed(g))].some(said);
   return { said, shown };
 }
 /** Inside a line, a candidate's number of four digits can't be told from a year. */

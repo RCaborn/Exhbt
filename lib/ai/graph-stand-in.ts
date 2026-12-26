@@ -61,7 +61,7 @@ const EMPTY: AskedPlan = {
   kind: "none",
   title: "",
   measure: "",
-  file: { table: "", y: [], over: "", times: "", x: "", by: "", how: "", values: [], step: "", called: [], leaveOut: [] },
+  file: { table: "", y: [], over: "", times: "", x: "", by: "", how: "", values: [], step: "", called: [], leaveOut: [], rowIs: "" },
   rows: [],
   across: [],
   acrossName: "",

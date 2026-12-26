@@ -8,7 +8,7 @@ import type { EyeAnswer } from "../lib/graphs/eye-ask";
 
 const EMPTY: AskedPlan = {
   finding: "", proof: "One mark stands well above the rest.", kind: "dots", title: "", measure: "",
-  file: { table: "", y: [], over: "", times: "", x: "", by: "", how: "", values: [], step: "", called: [], leaveOut: [] },
+  file: { table: "", y: [], over: "", times: "", x: "", by: "", how: "", values: [], step: "", called: [], leaveOut: [], rowIs: "" },
   rows: [], across: [], acrossName: "",
   scale: "", limit: { low: "", high: "", name: "", on: "" }, strong: [], note: { text: "", on: "", at: "" }, oneIs: "", tested: "", also: ["O1"],
 };
