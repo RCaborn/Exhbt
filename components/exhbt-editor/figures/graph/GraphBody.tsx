@@ -19,7 +19,7 @@ import { again } from "../../again";
 import { labelOf } from "../../labels";
 import { useDoc, useSection, useStore } from "../../store";
 import { Doubts } from "./Doubts";
-import { axesOf, canEditRows, cellIn, copiedRow, letAsk, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, retitled, rowMore, rowOut, rowsOf, standsOn, type GraphSection, type Made, type Stand } from "./edit";
+import { axesOf, canEditRows, cellIn, copiedRow, fromSeveral, letAsk, lookName, otherGraphs, pickable, pickedNow, pickOut, placeOf, remade, renamed, retitled, rowMore, rowOut, rowsOf, standsOn, type GraphSection, type Made, type Stand } from "./edit";
 import { NewGraph } from "./NewGraph";
 import { RowsGrid } from "./RowsGrid";
 import { TiedField } from "./TiedField";
@@ -310,11 +310,11 @@ function Others({ id, section, rows, onPick }: { id: string; section: GraphSecti
   const { theme } = useEnv(), name = useId();
   const others = useMemo(() => otherGraphs(section, rows), [section, rows]), recipe = section.recipe!;
   if (!others.length) {
-    const file = recipe.from.file.trim();
+    const file = recipe.from.file.trim(), several = fromSeveral(recipe.from);
     return (
       <Part name="Another graph">
-        <p>{file ? `The rows here are only the ones this graph needs, so to see the others that ${file} can give, use the same file again.` : "The rows here are only the ones this graph needs, so to see others, use a file with your numbers in it."}</p>
-        <NewGraph id={id} button={file ? "Use the same file" : "Use a file"} />
+        <p>{several ? `The rows here are only the ones this graph needs. They were read from ${file} as one table, so to see the others they can give, pick the same files again, all at once.` : file ? `The rows here are only the ones this graph needs, so to see the others that ${file} can give, use the same file again.` : "The rows here are only the ones this graph needs, so to see others, use a file with your numbers in it."}</p>
+        <NewGraph id={id} button={several ? "Use the same files" : file ? "Use the same file" : "Use a file"} />
       </Part>
     );
   }

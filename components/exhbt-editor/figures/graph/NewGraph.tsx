@@ -15,6 +15,8 @@ import type { Choice } from "./from-files";
 import { wordsOf } from "./words";
 
 /** What a file may be, as the engine reads them, each to its own limits on size and on what it unpacks to (lib/graphs/read.ts, READ_LIMITS). */
+/** As many files as one graph is read from here. */
+const MOST_FILES = 8;
 const TYPES = ".csv,.tsv,.txt,.md,.xlsx,.xlsm,.xls,.ods,.docx,.pptx,.pdf,.ipynb,.json,.geojson,.sav,.zsav,.dta,.rds,.rdata,.rda,.mat";
 
 /** Up to three names in full. A table with a column for every week would otherwise read out all of them. */
@@ -96,13 +98,15 @@ export function NewGraph({ id, question, button = "Use another file" }: { id: st
         ref={pick}
         type="file"
         accept={TYPES}
+        // Files with the same columns are read as one table, so several can be picked at once.
+        multiple
         aria-label="A file with your numbers"
         className="sr-only"
         tabIndex={-1}
         onChange={async (e) => {
-          const f = e.target.files?.[0];
+          const picked = [...(e.target.files ?? [])].slice(0, MOST_FILES);
           e.target.value = "";
-          if (f) await look([{ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }]);
+          if (picked.length) await look(await Promise.all(picked.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
         }}
       />
       <div aria-live="polite">
