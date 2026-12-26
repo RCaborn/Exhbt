@@ -3,7 +3,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Chart } from "@/components/charts/Chart";
 import type { Depths } from "@/components/graphs/depths";
-import { useKeptRows } from "@/components/graphs/kept-rows";
+import { useKeptRows } from "@/components/exhbt/kept-rows";
 import type { ProjectDress } from "@/components/portfolio/page-ctx";
 import type { ExhbtDoc, SectionOf } from "@/lib/exhbt/blocks";
 import { isProtected, type Chart as ChartData } from "@/lib/exhbt/charts";

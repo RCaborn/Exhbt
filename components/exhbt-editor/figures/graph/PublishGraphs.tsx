@@ -2,7 +2,7 @@
 
 import "../../css/graph.css";
 import { lazy, Suspense, useContext, useEffect, useState } from "react";
-import { rowsOnce, RowsFrom } from "@/components/graphs/kept-rows";
+import { rowsOnce, RowsFrom } from "@/components/exhbt/kept-rows";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { Button } from "@/components/ui/Button";
 import { graphsLeft } from "@/lib/exhbt/blocks";

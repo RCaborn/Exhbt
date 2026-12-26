@@ -14,7 +14,7 @@ import type { PageCtx } from "@/components/portfolio/page-ctx";
 import { ProjectView, type Owner } from "@/components/portfolio/ProjectView";
 import { graphRows } from "@/app/(app)/exhbts/[id]/graph-actions";
 import { projectDressLazy } from "@/components/exhbt/project-dress-lazy";
-import { RowsFrom, type FetchRows } from "@/components/graphs/kept-rows";
+import { RowsFrom, type FetchRows } from "@/components/exhbt/kept-rows";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { formatOf } from "@/lib/exhbt/formats";
 import { useAdapter } from "./adapter";
