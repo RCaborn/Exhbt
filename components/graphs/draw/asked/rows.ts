@@ -66,7 +66,10 @@ function rowsOf(g: Graph, all: readonly One[]): Row[] {
       shape === "shares"
         ? (share(g, r.is[0]!) ?? 0)
         : shape === "pairs"
-          ? at(r, 1) - at(r, 0)
+          ? // A row with only one of its numbers went neither up nor down, and stands after the others.
+            r.is.some((m) => m.v === null) || r.is.length < 2
+            ? -Infinity
+            : at(r, 1) - at(r, 0)
           : shape === "sides"
             ? at(r, lead)
             : shape === "whole" && !parts
@@ -290,6 +293,13 @@ function noteBy(s: Scene, g: Graph, all: readonly One[], at: (m: One, reading?: 
     );
 }
 
+/** Under the line that the lengths start from, where no scale says what it is. */
+function nought(s: Scene, at: number, foot: number): void {
+  const line: Line = { text: "0", tone: "muted", size: tickSize(s) },
+    { h } = s.size([line]);
+  s.write("ground", [line], at, foot + 3, "middle");
+  s.h = foot + h + 6;
+}
 /** One number for each name: a fine line from nought to its mark. The parts of one whole are the same, each with its share. */
 export function dots(s: Scene, g: Graph): Mark[] {
   const all = marksOf(g),
@@ -376,6 +386,7 @@ export function dots(s: Scene, g: Graph): Mark[] {
   }
   s.h = s.tall ?? p.foot + 6;
   if (axis && s.words) s.h = footAxis(s, x, marksAlong(g, e, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
+  else if (e.zero && s.words && !s.tall) nought(s, x(0), p.foot);
   if (!e.zero && !e.own) cutSaid(s, g, e, marksAlong(g, e, s.phone ? 4 : 6));
   if (whole) together(s, g, p, x);
   if (mid) {
@@ -526,13 +537,23 @@ export function pairs(s: Scene, g: Graph): Mark[] {
       // Three averages stand too close for a side each, so the middle one's number is over its dot.
       for (const q of l) {
         const t = lines(q),
-          { w, h } = s.size(t),
+          { w } = s.size(t),
+          one = t.slice(0, 1),
           mid1 = q !== lo && q !== hi,
           left = q === lo && x(q.v) - R - 7 - w >= 0;
         if (mid1) s.write("finding", t.slice(0, 1), x(q.v), y - R - 4 - s.size(t.slice(0, 1)).h, "middle", { halo: true });
         else if (left) s.write("finding", t, x(q.v) - R - 7, y - firstRow(s, t) / 2, "end", { halo: true });
         else if (q === hi && x(q.v) + R + 7 + w <= s.w) s.write("finding", t, x(q.v) + R + 7, y - firstRow(s, t) / 2, "start", { halo: true });
-        else s.write("finding", t, Math.min(Math.max(x(q.v), w / 2), s.w - w / 2), y - R - 4 - h, "middle", { halo: true });
+        else if (q === hi && x(q.v) + R + 7 + s.size(one).w <= s.w) {
+          // The number beside its dot, and its words under the two of them, up to the edge.
+          s.write("finding", one, x(q.v) + R + 7, y - firstRow(s, t) / 2, "start", { halo: true });
+          if (t[1]) s.write("finding", [t[1]], s.w, y - firstRow(s, t) / 2 + s.size(one).h, "end", { halo: true });
+        } else {
+          // Under its dot and never over it: what the shades are stands there.
+          const under1 = s.size(t).h + R + 4 <= crown * 0.64 ? t : one,
+            half = s.size(under1).w / 2;
+          s.write("finding", under1, Math.min(Math.max(x(q.v), half), s.w - half), y + R + 4, "middle", { halo: true });
+        }
       }
     }
   }
@@ -611,6 +632,7 @@ export function pairs(s: Scene, g: Graph): Mark[] {
   }
   s.h = s.tall ?? p.foot + 6;
   if (s.words && axis) s.h = footAxis(s, x, marksAlong(g, e, s.phone ? 4 : 6), p.foot, p.left, p.right, "", {});
+  else if (e.zero && s.words && !s.tall && !limitOf(g)) nought(s, x(0), p.foot);
   if (!e.zero && !e.own) cutSaid(s, g, e, marksAlong(g, e, s.phone ? 4 : 6));
   limitDown(s, g, x, p, top - 2);
   noteBy(
@@ -637,7 +659,7 @@ export function shares(s: Scene, g: Graph): Mark[] {
     top = measureNamed(s, g),
     lim = limitHigh(s, g),
     text = (m: One): [string, string] => {
-      const pct = `${number(share(g, m)!, g.r.set?.pct ? Number(g.r.set.dp ?? 0) : 0)}%`;
+      const pct = g.r.set?.pct ? `${number(share(g, m)!, Number(g.r.set.dp ?? 0))}%` : percent(share(g, m)!);
       return [pct, g.r.set?.pct ? (m.of ? `of ${number(m.of)}` : "") : m.of ? `${number(m.v!)} of ${number(m.of)}` : ""];
     },
     lines = (r: Row): Line[] => {
@@ -650,11 +672,13 @@ export function shares(s: Scene, g: Graph): Mark[] {
     tail = s.words ? Math.max(...rows.map((r) => s.size(lines(r)).w)) + 14 : 6,
     p = listed(s, g, rows, { tail, head: top + lim, high: s.phone ? 44 : 54, gap: noteGap(s, g, rows) }),
     x = scale(0, 100, p.left + 2, p.right - 2),
+    // One line for each of them in every row, or one for each per cent in every row: 67 people beside a hundred parts would be read as fewer.
+    each = !g.r.set?.pct && all.every((m) => !!m.of && m.of <= DASHES),
     out: Mark[] = [];
   for (const r of p.rows) {
     const m = r.is[0]!,
       pct = Math.max(0, Math.min(100, share(g, m)!)),
-      n = !g.r.set?.pct && m.of && m.of <= DASHES ? m.of : DASHES,
+      n = each ? m.of! : DASHES,
       on = Math.round((pct / 100) * n),
       half = Math.min(s.phone ? 11 : 14, (s.tall ? (p.foot - p.top) / p.rows.length : 60) * 0.34),
       at = (k: number) => x(((k + 0.5) * 100) / n),
@@ -728,7 +752,17 @@ export function wholes(s: Scene, g: Graph): Mark[] {
           ? "quiet"
           : "soft",
     top = measureNamed(s, g),
-    p = listed(s, g, rows, { tail: 4, head: top, high: s.phone ? 84 : 92, up: s.phone ? 52 : 58, gap: noteGap(s, g, rows) }),
+    // What the dark parts of each whole make together, where the title is about that: a bracket under them, as they stand side by side.
+    beside1 = [...dark].sort((a, b) => a - b),
+    sum = s.words && !s.tall && !!g.r.set?.together && dark.length > 1 && beside1.every((k, i) => !i || k === beside1[i - 1]! + 1),
+    size = s.phone ? 21 : 25,
+    p = listed(s, g, rows, {
+      tail: 4,
+      head: top,
+      high: (s.phone ? 84 : 92) + (sum ? size * 1.24 + 14 : 0),
+      up: s.phone ? 52 : 58,
+      gap: noteGap(s, g, rows),
+    }),
     out: Mark[] = [];
   for (const r of p.rows) {
     const half = s.tall ? ((p.foot - p.top) / p.rows.length) * 0.32 : s.phone ? 11 : 14;
@@ -741,6 +775,19 @@ export function wholes(s: Scene, g: Graph): Mark[] {
       if (s.words) s.write(layer, t.both, t.at, r.y - half - t.size.h - 3, "start");
       out.push({ x: t.from + t.long / 2, y: r.y, k: t.m.k, shade: tone(t.m) });
     }
+    const is = partsOf(s, g, r, p.left, p.right).parts.filter((t) => dark.includes(t.k));
+    if (!sum || is.length < 2) continue;
+    const [a, b, y] = [is[0]!.from, is.at(-1)!.from + is.at(-1)!.long, r.y + half + 6],
+      said1 = percent(is.reduce((q, t) => q + t.pct, 0));
+    s.line("finding", `M${r1(a)} ${r1(y)}v5H${r1(b)}v-5`, "gx-lead");
+    s.write("finding", [{ text: said1, size, weight: "f" }], a, y + 8, "start");
+    s.write(
+      "finding",
+      [{ text: "together", size: tickSize(s), tone: "muted" }],
+      a + s.m(said1, size, "f") + 6,
+      y + 8 + (size - tickSize(s)) * 0.95,
+      "start",
+    );
   }
   s.h = s.tall ?? p.foot + 6;
   noteBy(

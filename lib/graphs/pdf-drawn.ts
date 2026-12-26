@@ -53,8 +53,11 @@ export function drawnIn(graphs: Graph[], file: string, out: ReadFile): void {
 }
 
 type Figure = Omit<Graph, "blockers"> & { blockers?: string[] };
-const partOf = (g: Pick<Graph, "page" | "caption">): string => {
-  const no = /fig(?:ure|\.)?\s*(\d+(?:\.\d+)?)/i.exec(g.caption ?? "")?.[1];
+/** Which figure of the report it is, by the report's own number where its caption has one. */
+export const partOf = (g: Pick<Graph, "page" | "caption">): string => {
+  // "Figure 1: Figure 5. Tides at the pier": the first is the program's own count, and the second is what the report calls it.
+  const chain = /^\s*(?:fig(?:ure|\.)?\s*\d+(?:\.\d+)?\s*[:.]\s*)+(?=fig(?:ure|\.)?\s*\d)/i.exec(g.caption ?? "")?.[0].length ?? 0,
+    no = /fig(?:ure|\.)?\s*(\d+(?:\.\d+)?)/i.exec((g.caption ?? "").slice(chain))?.[1];
   return no ? `figure ${no} on page ${g.page}` : `page ${g.page}`;
 };
 

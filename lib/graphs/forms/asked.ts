@@ -4,6 +4,7 @@ import { places } from "../retell";
 import { limitSaid, lines, namedSaid } from "@/components/graphs/draw/asked/lines";
 import {
   along,
+  beside,
   clockOf,
   crowd,
   darkRows,
@@ -37,6 +38,7 @@ import { date, dateShow } from "@/components/graphs/draw/text";
 import { measured } from "../measure";
 import { unitFactor } from "../num";
 import { personLike } from "../person";
+import { countDenied } from "../asked-counts";
 import { answers, cap, low, number, plural, set, titleOf, inTitle } from "./kit";
 import { Graph } from "@/components/graphs/draw/scene";
 import { askedSteps } from "../stages-steps";
@@ -46,13 +48,21 @@ import type { Form, Mark, Readout, Scene, Sheet, Vouched } from "./types";
  * A graph drawn as Haiku asked for it (asked.ts). It never offers itself to a file: the plan names the kind, the rows and the measure, and this draws those or
  * nothing. Its numbers are worked out from its rows each time, in draw/asked/marks.ts.
  */
+/** Of two things of which neither came first, how much less the smaller is and how much more the larger is, in percent. */
+const eitherWay = (kind: "pct" | "midpct", name: string, says: string, a: number, b: number): Omit<Vouched, "name">[] => {
+  const gap = 100 * Math.abs(b - a);
+  return [
+    { key: `${kind}:${name}`, value: gap / Math.max(a, b), dp: 1, unit: "%", says: `${says} change less lower fewer` },
+    { key: `${kind}up:${name}`, value: gap / Math.min(a, b), dp: 1, unit: "%", says: `${says} change more higher greater` },
+  ];
+};
 const one = (g: Graph): string => g.name("row") || (shapeOf(g) === "lines" ? "line" : shapeOf(g) === "cloud" ? "dot" : "row");
 const whole1 = (g: Graph): boolean => shapeOf(g) === "whole" && names(g).length === 1;
-/** "medians of 28 to 29 people": how many readings stand behind each number of the picture, and whose they are where the file says so. */
+/** "the 28 to 29 people behind each median": how many readings stand behind each number of the picture, and whose they are where the file says so. */
 const behind = (g: Graph): string => {
   const n = marksOf(g).flatMap((m) => (m.v === null ? [] : [m.from.filter((i) => g.val("v")[i] !== null).length])),
     [lo, hi] = [Math.min(...n), Math.max(...n)];
-  return `${how(g)}s of ${lo === hi ? number(lo) : `${number(lo)} to ${number(hi)}`} ${plural(set<string>(g, "readingIs", "") || "reading", hi)}`;
+  return `the ${lo === hi ? number(lo) : `${number(lo)} to ${number(hi)}`} ${plural(set<string>(g, "readingIs", "") || "reading", hi)} behind each ${how(g)}`;
 };
 /** What one mark is, where the measure itself is an average: "group’s average", and never a person's. */
 const itsOwn = (g: Graph, n: string): string => {
@@ -62,7 +72,8 @@ const itsOwn = (g: Graph, n: string): string => {
     : `${n}${/(?:species|series)$/i.test(n) ? "’" : "’s"} ${of === "median" ? of : "average"}`;
 };
 /** Everything a share is out of, in the one word that fits it. */
-const counted = (g: Graph): string => (/\b(?:(?:dis)?agree|answer|sa(?:y|id)\b|chose|choos|respon|prefer)/i.test(g.name("v")) ? "answer" : "case");
+const counted = (g: Graph): string =>
+  set<string>(g, "readingIs", "") || (/\b(?:(?:dis)?agree|answer|sa(?:y|id)\b|chose|choos|respon|prefer)/i.test(g.name("v")) ? "answer" : "case");
 /** The units a person turns a long number into. */
 const LARGER = ["s", "min", "h", "cm", "m", "km", "kg"];
 /** What a mark is called: its row and its place, "Steel A, −20". */
@@ -131,7 +142,16 @@ export const asked: Form = {
     for (const m of days ? [] : shape === "cloud" ? real.filter(alone) : real) {
       const says = `${calledBy(g, m)} ${low(g.name("v"))}`;
       if (shape === "shares") {
-        out.push({ key: `share:${keyOf(g, m)}`, value: share(g, m)!, dp: 1, unit: "%", says });
+        const pct = share(g, m)!;
+        // The row prints 1% for 7 of 613, so the title may say 1% too.
+        out.push({
+          key: `share:${keyOf(g, m)}`,
+          value: pct,
+          dp: 1,
+          unit: "%",
+          says,
+          ...(set(g, "pct", false) || pct < 0.5 ? {} : { prints: Math.round(pct) }),
+        });
         if (!set(g, "pct", false)) out.push({ key: `v:${keyOf(g, m)}`, value: m.v!, dp: 0, says, ...(m.of ? { of: m.of } : {}) });
       } else
         out.push({
@@ -195,7 +215,9 @@ export const asked: Form = {
         out.push({ key: `small:${name}`, value: Math.round(Math.abs(b - a) * unit1), dp: 0, unit: small, says: `${name} difference change` });
       }
       if (a > 0 && b > 0 && !days) {
-        out.push({ key: `pct:${name}`, value: (100 * Math.abs(b - a)) / a, dp: 1, unit: "%", says: `${name} change` });
+        // Of two things side by side neither came first: "14% less than the label" is of the larger, and "16% more than was found" of the smaller.
+        if (beside(g)) out.push(...eitherWay("pct", name, name, a, b));
+        else out.push({ key: `pct:${name}`, value: (100 * Math.abs(b - a)) / a, dp: 1, unit: "%", says: `${name} change` });
         out.push({ key: `times:${name}`, value: Math.max(a, b) / Math.min(a, b), dp: 1, says: `${name} times` });
       }
     };
@@ -258,7 +280,8 @@ export const asked: Form = {
         if (line) moved.push(b.v - a.v);
         out.push({ key: `midgap:${name}`, value: Math.abs(b.v - a.v), dp: midDp, ...(unit ? { unit } : {}), says: `${says} difference change` });
         if (a.v > 0 && b.v > 0) {
-          out.push({ key: `midpct:${name}`, value: (100 * Math.abs(b.v - a.v)) / a.v, dp: 1, unit: "%", says: `${says} change` });
+          if (line) out.push({ key: `midpct:${name}`, value: (100 * Math.abs(b.v - a.v)) / a.v, dp: 1, unit: "%", says: `${says} change` });
+          else out.push(...eitherWay("midpct", name, says, a.v, b.v));
           out.push({ key: `midtimes:${name}`, value: Math.max(a.v, b.v) / Math.min(a.v, b.v), dp: 1, says: `${says} times` });
         }
       }
@@ -349,6 +372,21 @@ export const asked: Form = {
           ...(unit && unit !== "%" ? { unit } : {}),
           says: `points difference gap apart less more fewer higher lower ahead behind ${place(g, at)}`,
         });
+        // "84% of planned work by week 9": the one as a share of the other. Of two percentages that would be another sum.
+        if (unit !== "%" && a > 0 && b > 0) {
+          const [p, q] = twoLines(g).map((r) => names(g)[r]!);
+          for (const [x, y, one, other] of [
+            [p!, q!, a, b],
+            [q!, p!, b, a],
+          ] as const)
+            out.push({
+              key: `part:${x}|${y}|${place(g, at)}`,
+              value: (100 * one) / other,
+              dp: 1,
+              unit: "%",
+              says: `${x} share of ${y} ${place(g, at)}`,
+            });
+        }
       }
     }
     // "20.5 decibels quieter behind than in front", "cut dose by 30%" between two places the title names: two readings of one line, and how far apart they are.
@@ -381,9 +419,21 @@ export const asked: Form = {
   tile: draw,
   count(g, short) {
     const said1 = countOf(g, short);
-    return midsOf(g).length && shapeOf(g) === "lines"
-      ? [said1, midWord(g) === "overall" ? "Level lines are overall rates" : `Level lines are ${midWord(g)}s`].filter(Boolean).join(". ")
-      : said1;
+    const level = shapeOf(g) === "lines" ? midsOf(g).length : 0,
+      rate = midWord(g) === "overall";
+    if (!level) return said1;
+    return [
+      said1,
+      rate
+        ? level > 1
+          ? "Level lines are overall rates"
+          : "The level line is the overall rate"
+        : level > 1
+          ? `Level lines are ${midWord(g)}s of the stretch they cover`
+          : `The level line is the ${midWord(g)} of the stretch it covers`,
+    ]
+      .filter(Boolean)
+      .join(". ");
   },
   speak(g) {
     const mids = midsOf(g),
@@ -448,7 +498,7 @@ export const asked: Form = {
     return n && !/\d/.test(n) && n.split(/\s+/).length < 9 ? `${n} was the highest` : "The highest and the rest";
   },
   means(g, { title = "" }) {
-    const why = notTheEnd(g, title) ?? notThere(g, title);
+    const why = notTheEnd(g, title) ?? notThere(g, title) ?? countDenied(g, title);
     return why ? [{ rule: "M11", what: why }] : [];
   },
 };
@@ -467,8 +517,7 @@ function countOf(g: Graph, short: boolean): string {
     n = one(g),
     own = itsOwn(g, n);
   if (isTheirs(g)) return markSaid(g);
-  if (pooled(g))
-    return `${shape === "lines" ? "Lines" : "Large marks"} are ${behind(g)}, shown as ${short ? "" : "faint "}dots${crowd(g) ? ", larger where several agree" : ""}`;
+  if (pooled(g)) return `${short ? "Dots" : "Small dots"} are ${behind(g)}${crowd(g) ? ", larger where several agree" : ""}`;
   if (shape === "lines" && namedSaid(g)) return namedSaid(g);
   // With a single row nobody needs telling what a row is, and its two marks would be read as two of them.
   if (["pairs", "sides", "dots"].includes(shape) && names(g).length < 2) return "";
@@ -487,7 +536,7 @@ function countOf(g: Graph, short: boolean): string {
   if (shape === "sides") return `Each row is one ${n}`;
   if (shape === "shares")
     return marksOf(g).every((m) => !set(g, "pct", false) && !!m.of && m.of <= 100)
-      ? `Each thin line is one ${counted(g)}, coloured ones the share`
+      ? `Each thin line is one ${counted(g)}; the coloured ones make up the share`
       : "Each thin line is 1%";
   if (shape === "whole")
     return whole1(g)
@@ -606,7 +655,7 @@ export const akin = (a: string, b: string): boolean => {
 /** A number with all there is to say of it: "46 of 52 (88%)". */
 function sayAll(g: Graph, m: One): string {
   if (shapeOf(g) === "shares") {
-    const pct = `${number(share(g, m)!, set(g, "pct", false) ? set(g, "dp", 0) : 0)}%`;
+    const pct = set(g, "pct", false) ? `${number(share(g, m)!, set(g, "dp", 0))}%` : percent(share(g, m)!);
     return m.of ? (set(g, "pct", false) ? `${pct} of ${number(m.of)}` : `${number(m.v!)} of ${number(m.of)} (${pct})`) : pct;
   }
   const total = shapeOf(g) === "whole" && unitOf(g) !== "%" ? marksOf(g).reduce((a, q) => a + (q.row === m.row ? (q.v ?? 0) : 0), 0) : 0;

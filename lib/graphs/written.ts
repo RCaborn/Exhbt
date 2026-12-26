@@ -352,3 +352,22 @@ export function cellNumbers(raw: string, comma = false, clock?: Clock): Written[
     return [];
   return all;
 }
+
+const APART =
+    /^\s*(?:percentage[\s-]+points?|%[\s-]*points?|pp\b|(?:%|\S+)?\s*(?:more|less|fewer|higher|lower|quieter|louder|faster|slower|longer|shorter|larger|smaller|bigger|better|worse|cooler|warmer|times|apart|gap|difference|above|below|over|under)\b)/i,
+  MOVED =
+    /\b(?:by|rose|risen|fell|fallen|grew|grown|gained?|gains|lost|loses?|adds?|added|saved?|saves|dropped|drops?|cuts?|climbed|shrank|slipped)\s+(?:only |just |about |around |nearly |almost |over |some |roughly |a further )?$/i,
+  OF_CHANGE =
+    /\b(?:changes?|changed|gains?|gained|loss|losses|lost|growth|grown|rises?|falls?|drops?|increases?|decreases?|differences?|gaps?|savings?|saved|reductions?|added|extra)\b/i;
+/**
+ * Whether a number of a sentence says how far apart two readings are, or how far one moved, and is no reading itself: "20.5 dB quieter", "2.7 times", "rose 12.5 points", "beaten by 159 ms". Over a scale in %
+ * every number of points is one. Where what is measured is a change itself ("Weight lost, kg"), "lost 2.5 kg" is the reading.
+ */
+export function isDistance(words: string, w: Pick<Written, "at" | "end">, of: { unit?: string; measure?: string } = {}): boolean {
+  const after = words.slice(w.end);
+  return (
+    APART.test(after) ||
+    (of.unit === "%" && /^[\s-]*points?\b/i.test(after)) ||
+    (MOVED.test(words.slice(0, w.at)) && !OF_CHANGE.test(of.measure ?? ""))
+  );
+}

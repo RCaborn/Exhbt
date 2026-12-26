@@ -24,6 +24,7 @@ export type Middle = {
   midFrom?: number[];
   midTo?: number[];
   /** It is the middle of the marks, where each of those is an average already, and not of all the readings behind them. */ midMarks?: true;
+  /** Of pairs: a row with only one of its numbers counts in that one's average. */ midAll?: true;
 };
 /** One stretch of one line, or one of the two sides of the pairs. */
 type Part = { row: number; from: number; to: number };
@@ -48,6 +49,7 @@ export function middleSaid(p: AskedPlan, n: Numbers, text: string): Middle | nul
       (!w.unit || (n.unit ? w.unit === n.unit : unitFactor(w.unit, foot) === null || unitFactor(w.unit, own) !== null)) &&
       0.5 * 10 ** -w.dp <= 0.06 * Math.abs(w.v),
     wanted = written(`${p.finding}\n${p.title}`).filter(fits),
+    titled = written(p.title).filter(fits),
     sentences = text.split(/(?<=[.!?])\s+(?=[\p{Lu}\d(])|\n+/u).map((s) => ({ s, w: written(s).filter(fits) })),
     said = [`${p.finding} ${p.title} ${p.measure} ${p.proof}`, ...sentences.map((q) => q.s)];
   let best: { hits: Hit[]; mid: Middle["mid"]; way: Way; score: number } | null = null;
@@ -81,8 +83,16 @@ export function middleSaid(p: AskedPlan, n: Numbers, text: string): Middle | nul
       // Two different numbers of the finding, each borne out, and for a pair both its sides.
       const three = sentences.some((q) => new Set(q.w.filter((w) => hits.some((h) => h.is === w.v)).map((w) => w.v)).size > 2),
         good = hits.filter((h) => h.worded || h.exact || three),
-        told = new Set(good.flatMap((h) => (h.wanted ? [h.wanted.v] : [])));
-      if (told.size < 2 || (paired && good.length < way.parts.length)) continue;
+        told = new Set(good.flatMap((h) => (h.wanted ? [h.wanted.v] : []))),
+        // "Averages 66 pieces between 80 and 96 cm": one stretch of the only line, where the title gives its number and the word stands beside it.
+        lone =
+          !paired &&
+          n.names.length === 1 &&
+          way.parts.length === 1 &&
+          good.length === 1 &&
+          good[0]!.worded &&
+          titled.some((w) => w.v === good[0]!.wanted?.v);
+      if ((told.size < 2 && !lone) || (paired && good.length < way.parts.length)) continue;
       const score = told.size * 100 + good.filter((h) => h.exact).length * 10 - way.parts.length;
       if (!best || score > best.score) best = { hits: good, mid, way, score };
     }
@@ -96,7 +106,7 @@ export function middleSaid(p: AskedPlan, n: Numbers, text: string): Middle | nul
   const { mid, way } = best,
     hits = paired ? best.hits : needed(best.hits),
     dp = Math.min(4, Math.max(...hits.map((h) => h.dp)));
-  if (paired) return { mid, midDp: dp, midIs: hits.map((h) => h.is) };
+  if (paired) return { mid, midDp: dp, midIs: hits.map((h) => h.is), ...(n.every ? { midAll: true as const } : {}) };
   return {
     mid,
     midDp: dp,
@@ -231,7 +241,7 @@ function valuesOf(n: Numbers, part: Part, marks: boolean, paired: boolean): numb
     const sides = new Set(real.map((i) => at[i])).size,
       has = new Map<number, Set<number>>();
     for (const i of real) has.set(n.row[i]!, (has.get(n.row[i]!) ?? new Set()).add(at[i]!));
-    return real.filter((i) => at[i] === part.from && has.get(n.row[i]!)!.size === sides).map((i) => n.v[i]!);
+    return real.filter((i) => at[i] === part.from && (n.every || has.get(n.row[i]!)!.size === sides)).map((i) => n.v[i]!);
   }
   const mine = real.filter((i) => n.row[i] === part.row && at[i]! >= part.from - 1e-9 && at[i]! <= part.to + 1e-9);
   if (!marks) return mine.map((i) => n.v[i]!);
@@ -262,7 +272,7 @@ function stretchesOf(p: AskedPlan, n: Numbers, text: string): Way[] {
   if (every.length < 4) return [];
   const [lo, hi] = [every[0]!, every.at(-1)!],
     whole = cut(lo, hi);
-  if (whole.length > 1) out.push(whole);
+  if (whole.length) out.push(whole);
 
   // Before and after the moment on the picture: its own reading belongs to one of the two, and the numbers say to which.
   const L = p.limit.on === "across" ? placeOf(n, p.limit.low || p.limit.high) : null;
@@ -277,6 +287,8 @@ function stretchesOf(p: AskedPlan, n: Numbers, text: string): Way[] {
     return akin(m[1]!, `${p.acrossName} ${n.called?.at ?? ""}`) || (a > 1400 && b < 2200 && lo > 1400) ? [[a, b] as const] : [];
   });
   if (ranges.length > 1) out.push(ranges.slice(0, 6).flatMap(([a, b]) => cut(a, b)));
+  // "I compared group averages over periods 6 to 10": one stretch, the same for every line.
+  if (rows.length > 1) for (const [a, b] of ranges.slice(0, 6)) out.push(cut(a, b));
 
   // "The average of the 500 Hz and 1 kHz medians", "between 10 and 30 km": the same stretch of every line, by the unit of the scale.
   const foot = footOf(p, n);
@@ -325,7 +337,8 @@ function stretchesOf(p: AskedPlan, n: Numbers, text: string): Way[] {
     for (const f of firsts) out.push([...f, ...l]);
   }
   const both = n.how ? [false, true] : [false];
-  return out.filter((w) => w.length > 1).flatMap((parts) => both.map((marks) => ({ parts, marks })));
+  // Of several lines never one alone; where there is only one line, its stretch stands by itself.
+  return out.filter((w) => w.length > 1 || (w.length === 1 && rows.length === 1)).flatMap((parts) => both.map((marks) => ({ parts, marks })));
 }
 /** The unit of the scale along the bottom, "Hz" of "Octave band (Hz)". */
 const footOf = (p: AskedPlan, n: Numbers): string | undefined => measured(p.acrossName).unit ?? measured(n.called?.at ?? "").unit;

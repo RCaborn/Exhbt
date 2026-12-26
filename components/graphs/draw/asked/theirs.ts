@@ -142,7 +142,7 @@ export function markSaid(g: Graph): string {
       : // Only a line with marks shows where its readings are.
         kinds.has("line with marks")
         ? `Each point on the line is one reading${err}`
-        : `The line runs as yours does${err}`;
+        : `The line runs as it does in the report${err}`;
   if (kinds.has("pieces"))
     return lies(g) ? "Each piece is as long as its number, one after the other" : "Each piece is as long as its number, one on the other";
   if (kinds.has("bars")) return `Each bar is as long as its number${err}`;

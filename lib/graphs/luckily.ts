@@ -8,7 +8,7 @@ import { testsSaid, type Test } from "./luck-tests";
 import { aloneOrNot, maybePractice } from "./luck-apart";
 import { dealable, inFile, type InFile } from "./luck-asked";
 import { sharedBy } from "./luck-shared";
-import { TIMES } from "./luck-time";
+import { twoTimes } from "./luck-time";
 import type { PlotData } from "./recipe";
 import { claimsGap } from "./sure";
 import { nullWords, type Sentence } from "./text";
@@ -241,7 +241,7 @@ export function luckily(drawn: Checked, m: Around): Asked {
   )
     return {};
   if (l.way === "partners" && setInSteps(data.cols.find((c) => c.name === l.a)?.v ?? [])) return { told: STEPS };
-  if ((l.way === "labels" || l.way === "shares") && [...q.names, ...(found ? [found.own.a, found.own.b] : [])].some((n) => TIMES.test(n)))
+  if ((l.way === "labels" || l.way === "shares") && (twoTimes(q.names) || (!!found && twoTimes([found.own.a, found.own.b]))))
     return {
       told: "Before and after, or two times of year, aren\u2019t two separate groups: other things change with time too. So readers aren\u2019t offered \u201cCould it be luck?\u201d here.",
     };

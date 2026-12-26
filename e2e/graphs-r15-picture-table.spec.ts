@@ -139,20 +139,16 @@ test("what comes out of a picture is a table like any other", async () => {
     JSON.stringify(got.questions),
   );
   const said = got.graph ? figure(got.graph, [720]).html : "";
-  is("the graph says it was read off a picture in the report", said.includes("Read off a picture in report.docx."), /Read [^<]*/.exec(said)?.[0]);
+  is("the graph says it was read off a picture in the report", said.includes("Read off a picture in the report."), /Read [^<]*/.exec(said)?.[0]);
   if (got.graph) {
     const from = (f: { file: string; part?: string }) =>
       /Read off [^<]*/.exec(figure({ ...got.graph!, recipe: { ...got.graph!.recipe, from: { kind: "picture", ...f } } }, [720]).html)?.[0];
     is(
       "with its place, when it has one",
-      from({ file: "report.docx", part: "figure 2" }) === "Read off a picture in report.docx, figure 2.",
+      from({ file: "report.docx", part: "figure 2" }) === "Read off a picture in the report, figure 2.",
       from({ file: "report.docx", part: "figure 2" }),
     );
-    is(
-      "a picture that is its own file goes by its name",
-      from({ file: "stock.png" }) === "Read off the picture stock.png.",
-      from({ file: "stock.png" }),
-    );
+    is("a picture that is its own file isn't called by its name", from({ file: "stock.png" }) === "Read off a picture.", from({ file: "stock.png" }));
     is("with no file it is the report's", from({ file: "" }) === "Read off a picture in the report.", from({ file: "" }));
   }
 });

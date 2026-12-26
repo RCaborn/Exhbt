@@ -47,7 +47,7 @@ test("r15-asked-file", async () => {
   is("every reading is kept behind it", avg.g?.data?.rows === 60, avg.g?.data?.rows);
   is(
     "and the line under the title says what the faint dots are",
-    /averages of [\d to]+ readings, shown as .*dots/.test(avg.words),
+    /(?:Small dots|Dots) are the [\d to]+ readings behind each average/.test(avg.words),
     avg.words.slice(0, 200),
   );
   is("nothing differs where the write-up's number is there", !avg.differs.length, avg.differs.join());

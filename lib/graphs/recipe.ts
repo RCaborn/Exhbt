@@ -165,6 +165,7 @@ export type ColumnCard = {
   max?: string;
   /** Decimal places the file itself writes, so a readout never prints more than was measured. */
   dp?: number;
+  /** A cell holds several answers: `levels` are the answers one by one, with how many rows have each. */ several?: true;
   /** For group columns: each value and how many rows have it, largest first, at most PLOT_LIMITS.cardLevels. */
   levels?: { value: string; n: number }[];
   /** A group column whose values are numbers, so it may also be an axis. */

@@ -280,13 +280,14 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     if (name === "__proto__") name = "proto"; // the one name no object can hold
     for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
     taken.add(name.toLowerCase());
-    const near = hedged(cells, said);
+    const half = halves(cells, said),
+      near = half ?? hedged(cells, said);
     let col = typed(name, head[c] ?? name, near ?? cells, !!raw.comma, notes, c === 0, loss, raw.order?.[c]);
     if (near && col.type === "number") {
       col.raw = cells;
       const was = cells.filter((x, i) => x !== near[i]);
       notes.push(
-        `${was.length === 1 ? "One value is" : `${was.length} values are`} written like "${tame(was[0]!).slice(0, 24)}" in "${name}" and read as the number.`,
+        `${was.length === 1 ? "One value is" : `${was.length} values are`} written like "${tame(was[0]!).slice(0, 24)}" in "${name}" and read as ${half ? "half way between the two" : "the number"}.`,
       );
     } else if (near) col = typed(name, head[c] ?? name, cells, !!raw.comma, notes, c === 0, loss, raw.order?.[c]);
     // "3H" and "3W" are two classes, whatever else could be read into them.
@@ -358,6 +359,22 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
   return t;
 }
 
+/** "3-4" among marks of 1 to 5, where the write-up says that one which fell between two was given both: three and a half. */
+function halves(cells: string[], said: Sentence[]): string[] | null {
+  const full = cells.filter((c) => !isGap(c)),
+    two = (c: string): string | null => {
+      const m = /^(\d{1,2})\s?[-\u2013/]\s?(\d{1,2})$/.exec(c);
+      return m && Number(m[2]) === Number(m[1]) + 1 ? `${m[1]}.5` : null;
+    };
+  if (full.length < 3 || !full.some(two) || !full.every((c) => two(c) || /^\d{1,2}(?:\.5)?$/.test(c))) return null;
+  return said.some((s) =>
+    /\bbetween (?:(?:the )?two\b|(?:\p{L}+ )?(?:grades?|steps?|scores?|marks?|points?)\b)|\bhalf[- ](?:grades?|steps?|marks?|points?|scores?)\b/iu.test(
+      s.text,
+    ),
+  )
+    ? cells.map((c) => two(c) ?? c)
+    : null;
+}
 const HEDGE =
   /^(?:about|around|approx(?:\.|imately)?|roughly|circa|ca?\.|nearly|almost|just (?:over|under)|maybe|probably|perhaps|i(?:'d)? (?:think|say|guess))\s*([£$€]?\s?\d[\d,]*(?:\.\d+)?\s?[a-z%°]{0,5})$|^([£$€]?\s?\d[\d,]*(?:\.\d+)?\s?[a-z%°]{0,5}?)\s?(?:-?ish|or so|approx\.?|ish\.?|roughly|\?)$/i;
 /** "about 40" and "25ish" among plain numbers, as the numbers they are. Null where there are none, where they are the most of the column, or where the write-up says such a cell was left out. */

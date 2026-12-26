@@ -109,16 +109,19 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
     return { cant: `Its dots are in ${T.sets.length} sets, too many to tell apart, so it stays as your own picture.` };
 
   /* Bars are read by their length, so ours start at nought wherever theirs started. Everything else keeps their ends. */
-  const told: string[] = [];
+  const told: string[] = [],
+    /** The same, for anybody who reads the page the graph ends up on. */ notes: string[] = [],
+    tell = (them: string, anybody: string) => (told.push(them), notes.push(anybody));
   let [lo, hi] = T.up.ends;
   const raised = long ? fromNought(T) : null;
   if (raised || (long && Math.abs(T.base ?? 0) > 0.01 * Math.abs(hi - lo))) {
     const from = T.base && Math.abs(T.base) > 0.01 * Math.abs(hi - lo) ? T.base : Math.abs(lo) < Math.abs(hi) ? lo : hi;
     // Read to the pixel, a scale from 0 can come out as from 0.0001.
-    if (Math.abs(from) > 0.01 * Math.abs(hi - lo))
-      told.push(
-        `Your bars start at ${number(Number(from.toPrecision(3)), decimals(String(Number(from.toPrecision(3)))))}. Ours start at 0, so twice the length is twice the amount.`,
-      );
+    if (Math.abs(from) > 0.01 * Math.abs(hi - lo)) {
+      const start = number(Number(from.toPrecision(3)), decimals(String(Number(from.toPrecision(3))))),
+        why = "so twice the length is twice the amount.";
+      tell(`Your bars start at ${start}. Ours start at 0, ${why}`, `The original bars start at ${start}. These start at 0, ${why}`);
+    }
     if (raised) [lo, hi] = raised.ends;
   }
   const scaled = (v: number): number => (T.up.scale === "tens" ? Math.log10(v) : v),
@@ -140,12 +143,12 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
     loose = (T.loose ?? []).flatMap((d) => [all.findIndex((r) => r.row === d.row), onUp(d)]);
   if (T.words?.length) {
     const some = T.words.slice(0, 3).map((w) => `"${w}"`),
-      more = T.words.length - some.length;
-    told.push(
-      `Your graph also says ${more ? `${some.join(", ")} and ${more} more` : some.length > 1 ? `${some.slice(0, -1).join(", ")} and ${some.at(-1)}` : some[0]}. Ours leaves ${T.words.length > 1 ? "them" : "it"} out.`,
-    );
+      more = T.words.length - some.length,
+      said = more ? `${some.join(", ")} and ${more} more` : some.length > 1 ? `${some.slice(0, -1).join(", ")} and ${some.at(-1)}` : some[0],
+      them = T.words.length > 1 ? "them" : "it";
+    tell(`Your graph also says ${said}. Ours leaves ${them} out.`, `The original graph also says ${said}. This one leaves ${them} out.`);
   }
-  if (T.uneven) told.push("Your boxes differ in width. Ours are all one width.");
+  if (T.uneven) tell("Your boxes differ in width. Ours are all one width.", "The original boxes differ in width. These are all one width.");
   const { cols, spotted } = columns(T, all, arms),
     head = (c: Theirs["cols"][number]) => table.head[T.cols.indexOf(c)] ?? "",
     upName = T.sets[0]!.drawn === "boxes" ? shared(["b0", "b2", "b4"].map((c) => head(c as "b0"))) : head("v"),
@@ -240,7 +243,7 @@ export function asTheirs(table: RawTable, says: Says = {}, paper: Paper | null =
     from: table.from,
     origin: "code",
     misses: [],
-    ...(told.length ? { notes: told } : {}),
+    ...(notes.length ? { notes } : {}),
     ...(dark.length ? { strongs: dark.map((k) => names[k]!) } : {}),
   };
   // Its own heading is the student's own words, numbers and all.

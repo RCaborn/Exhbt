@@ -45,7 +45,7 @@ export function fromRows(p: AskedPlan, paper: Paper): Numbers | Cant {
   if (typeof unread === "object") return unread;
   if (days && !["pairs", "sides"].includes(p.kind))
     return { cant: `"${cells1[0]}" is a date, and "${p.kind}" is drawn from numbers. Dated events are "dates".` };
-  const pct = isShare(p) || ofHundred(p, paper.text),
+  const pct = perCent(p, paper),
     values = p.rows.map((r) =>
       Array.from({ length: wide }, (_, j) => {
         const w = numberOf(r.values[j] ?? "", clockIn(j));
@@ -148,7 +148,33 @@ function datesOf(p: AskedPlan, paper: Paper): Numbers | Cant {
     notes: [],
   };
 }
-const isShare = (p: AskedPlan): boolean => measured(p.measure).unit === "%" && !p.rows.some((r) => Number(r.values[0]) > 100) && !countsOf(p);
+/**
+ * Whether the first number of a share is a percentage already, and its whole only says of how many. "7" of "1,579" can be either: the write-up knows which. Its
+ * own percentages are 0.4% where 7 is a count, and 7% where it isn't. Where it gives none, the heading the number stands under says it, and else it is a count: a
+ * percentage beside its whole is nearly always written with its sign.
+ */
+function perCent(p: AskedPlan, paper: Paper): boolean {
+  if (p.kind !== "shares") return false;
+  if (ofHundred(p, paper.text)) return true;
+  const unit = measured(p.measure).unit === "%",
+    rows = p.rows.map((r) => [numberOf(r.values[0] ?? ""), numberOf(r.values[1] ?? "")] as const);
+  if (rows.some(([a]) => a && a.v > 100)) return false;
+  if (!rows.every(([a, b]) => a && b && !a.unit && !b.unit && !a.dp && !b.dp && b.v > 0)) return unit;
+  const said = written(`${p.title}. ${p.finding}. ${paper.text}`).filter((w) => w.unit === "%"),
+    near = (x: number): boolean => said.some((w) => Math.abs(w.v - x) <= 0.5 * 10 ** -w.dp + 1e-9),
+    worked = rows.filter(([a, b]) => a!.v <= b!.v && near((100 * a!.v) / b!.v)).length,
+    ready = rows.filter(([a]) => said.some((w) => w.v === a!.v)).length;
+  if (worked !== ready) return ready > worked;
+  if (rows.some(([a, b]) => a!.v > b!.v)) return true;
+  return (
+    /%|\bper ?cent/i.test(
+      headingsOf(
+        paper,
+        p.rows.map((r) => r.values[0] ?? ""),
+      ),
+    ) && !worked
+  );
+}
 /** "37" of "100" beside a write-up that says 37%, in every row: hundredths, and no hundred of anything. */
 const ofHundred = (p: AskedPlan, text: string): boolean => {
   const said = written(text).filter((w) => w.unit === "%");
@@ -160,8 +186,6 @@ const ofHundred = (p: AskedPlan, text: string): boolean => {
     })
   );
 };
-/** "9" of "40": a count and its whole. A percentage beside its whole is nearly always written with its sign. */
-const countsOf = (p: AskedPlan): boolean => p.rows.every((r) => /^\d+$/.test(r.values[0] ?? "") && /^\d+$/.test(r.values[1] ?? ""));
 
 const numberOf = (raw: string, clock?: Clock): Written | null =>
   squash(raw) ? (clock && clocked(raw, clock)) || (cellNumbers(raw)[0] ?? written(raw)[0]) || null : null;

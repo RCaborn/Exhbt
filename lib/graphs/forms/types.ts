@@ -90,6 +90,8 @@ export type Made = { g: Checked } | { miss: string; ask?: string };
 
 /** One number the picture can vouch for. */
 export type Vouched = {
+  /** What the picture prints for it, where that is rounded further than `value`. */
+  prints?: number;
   /** Its own name, the same after any edit that leaves the row where it is: "est:In a society", "clear". */
   key: string;
   value: number;

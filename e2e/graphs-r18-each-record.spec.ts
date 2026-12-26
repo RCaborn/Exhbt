@@ -148,7 +148,7 @@ test("r18-each-record", async () => {
     is("the five rooms are the rows and the two bands their sides", names(o).length === 5 && names(o).includes("Loft"), o.cant || names(o).join());
     is(
       "the line under the title counts the readings",
-      /Large marks are medians of 10 readings, shown as (faint )?dots/.test(o.words),
+      /(?:Small dots|Dots) are the 10 readings behind each median/.test(o.words),
       o.words.slice(0, 200),
     );
   }
@@ -204,7 +204,7 @@ test("r18-each-record", async () => {
     const one = await draw([603]);
     is("one guess of 603 is named at the edge, off the scale", /603, off the scale/.test(one.words), one.cant || one.words.slice(0, 260));
     is("and the scale serves the rest", Math.max(...ticks(one.words)) <= 200 && ticks(one.words).length > 1, ticks(one.words).join());
-    is("it still counts in the median", /medians of 28 to 29 people/.test(one.words), one.words.slice(0, 200));
+    is("it still counts in the median", /the 28 to 29 people behind each median/.test(one.words), one.words.slice(0, 200));
     const some = await draw([603, 580, 610, 590]);
     is(
       "four of them are no slip, and the scale holds them",
@@ -228,10 +228,10 @@ test("r18-each-record", async () => {
           oneIs: "method",
           file: { table: "marks.csv", y: "mark", x: "method", how: "average" },
         });
-    is("each reading is one pupil's", /averages of 20 pupils, shown as/.test((await draw(rows)).words), (await draw(rows)).words.slice(0, 160));
+    is("each reading is one pupil's", /are the 20 pupils behind each average/.test((await draw(rows)).words), (await draw(rows)).words.slice(0, 160));
     is(
       "a pupil measured twice makes them readings",
-      /averages of 40 readings, shown as/.test((await draw(twice)).words),
+      /are the 40 readings behind each average/.test((await draw(twice)).words),
       (await draw(twice)).words.slice(0, 160),
     );
   }
@@ -287,7 +287,7 @@ test("r18-each-record", async () => {
         ask(m, { kind: "shares", title: "A lawyer made the difference", measure, oneIs: "group", across: ["Part", "Whole"], rows }).words;
     is(
       "a claim is a case",
-      /Each thin line is one case, coloured ones the share/.test(
+      /Each thin line is one case; the coloured ones make up the share/.test(
         of("Claims that succeeded", [
           ["With a lawyer", "28", "40"],
           ["Without", "12", "50"],
@@ -296,7 +296,7 @@ test("r18-each-record", async () => {
     );
     is(
       "and an opinion an answer",
-      /Each thin line is one answer, coloured ones the share/.test(
+      /Each thin line is one answer; the coloured ones make up the share/.test(
         of("People who agreed", [
           ["Staff", "30", "40"],
           ["Visitors", "21", "50"],

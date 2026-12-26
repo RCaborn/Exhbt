@@ -133,6 +133,7 @@ export function pieces(s: string): string[] {
   return out.map(squash).filter(Boolean);
 }
 
+const HEAVY = /\b(?:weigh\w*|mass|lift\w*|load\w*|force|thrust|body|squat\w*|deadlift\w*|press\w*|pull\w*)\b/i;
 /** "The list layout (A) against the calendar layout (B)": letters that name two things, and are no amps. */
 export const lettered = (s: string): boolean => /[([]A[)\]]/.test(s) && /[([]B[)\]]/.test(s);
 export function measured(text: string): Measured {
@@ -155,6 +156,13 @@ export function measured(text: string): Measured {
   const end = /^(.{3,}\S)\s+in\s+(\S+)$/i.exec(s),
     v = end ? unitIn(end[2]!) : null;
   if (end && v?.unit) return { name: end[1]!, ...v };
+  // "Cumulative £ by project week", "Value in pounds at the end of each week": money, said in the middle of the measure. Pounds of weight are no money.
+  const sign = /(?:^|[\s(])([£$€])(?=[\s,;:)]|$)/.exec(s)?.[1] ?? (/\bin pounds\b/i.test(s) && !HEAVY.test(s) ? "£" : undefined);
+  if (sign) return { name: s, unit: sign };
+  // "Mean response time in ms for correct trials".
+  const inside = /\bin\s+(%|[^\s,;:()]{2,})(?=\s*[,;:(]|\s+(?:at|by|for|on|over|each|from|after|before|during|across|against|with|to|of)\b)/i.exec(s),
+    own = inside ? unitIn(inside[1]!) : null;
+  if (own?.unit) return { name: s, unit: own.unit };
   if (/^(?:percentage|percent|per cent|%)\s+\w|\b(?:as|in) (?:an? |the )?(?:percentage|percent|per cent|%) of\b|\bas % of\b/i.test(s))
     return { name: s, unit: "%" };
   return { name: s };

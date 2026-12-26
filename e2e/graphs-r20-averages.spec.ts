@@ -247,7 +247,11 @@ test("r20-averages", async () => {
       const M = mids(q.g);
       is("each part has its own average", M.map((o) => o.says).join() === "8.6,14.0", M.map((o) => o.says).join());
       is("over its own lessons only", M[0]!.from === 1 && M[0]!.to === 5 && M[1]!.from === 6 && M[1]!.to === 10);
-      is("the line under the title says what the level lines are", /Level lines are averages/.test(flat(q.g)), flat(q.g).slice(0, 300));
+      is(
+        "the line under the title says what the level lines are",
+        /Level lines are averages of the stretch they cover/.test(flat(q.g)),
+        flat(q.g).slice(0, 300),
+      );
       const html = figure(q.g, [720], { id: "q" }).html,
         at = (word: string): number => Number(new RegExp(`<text[^>]* x="([\\d.]+)"[^>]*>(?:<tspan[^>]*>)?${word}<`).exec(html)?.[1] ?? NaN);
       // The plot is about 560 wide, and the first line ends just short of its middle.

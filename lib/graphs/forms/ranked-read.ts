@@ -3,6 +3,7 @@ import { counted, dayOf, monthAt, said, single } from "./cross";
 import { colOf, has, kept, low, namer, plural, sayCol, squash } from "./kit";
 import type { Material, Table } from "./types";
 import type { Col } from "../table";
+import { joined } from "../several";
 
 /**
  * Finding what a table counts: a line for each case, a cell that holds several themes, a column to tick for each answer, a line for each mention, or the
@@ -158,38 +159,6 @@ function listed(t: Table, c: Col, rows: readonly number[]): { sep: string; of: s
       return { sep, of: of.map((q) => q.filter((p, k) => q.findIndex((x) => fold(x) === fold(p)) === k)) };
   }
   return null;
-}
-/** "Rent, bills and food" was one answer to tick: parts that never stand without each other are put back together. */
-function joined(of: string[][]): string[][] {
-  const n = new Map<string, number>(),
-    two = new Map<string, number>();
-  for (const q of of)
-    q.forEach((p, k) => {
-      n.set(p, (n.get(p) ?? 0) + 1);
-      if (k) {
-        const key = `${q[k - 1]}\u0001${p}`;
-        two.set(key, (two.get(key) ?? 0) + 1);
-      }
-    });
-  const whole = new Set(
-    [...two]
-      .filter(([key, k]) => {
-        const [a, b] = key.split("\u0001") as [string, string];
-        return k >= 2 && /^[a-z]/.test(b) && n.get(a) === k && n.get(b) === k;
-      })
-      .map(([key]) => key),
-  );
-  return whole.size
-    ? of.map((q) =>
-        q.reduce<string[]>((a, p) => {
-          const last = a.at(-1),
-            end = last?.split(", ").at(-1);
-          if (last !== undefined && whole.has(`${end}\u0001${p}`)) a[a.length - 1] = `${last}, ${p}`;
-          else a.push(p);
-          return a;
-        }, []),
-      )
-    : of;
 }
 /** Columns of ticks: yes and no, 1 and 0, or the answer's own words where it was chosen and nothing where it wasn't. */
 function ticks(t: Table, rows: readonly number[]): Col[] {

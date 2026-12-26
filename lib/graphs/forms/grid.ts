@@ -1,4 +1,5 @@
 import { isQuestion } from "./answers";
+import { inTime } from "../in-time";
 import { finished } from "./finished";
 import {
   monthAt,
@@ -188,6 +189,14 @@ const takenFor = (t: string, name: string): boolean => {
     stem = w.slice(0, Math.max(3, w.length - 2)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`\\b(?:for|as|to be)\\s+(?:an?\\s+|the\\s+)?[\u201c\u2018"']?${stem}`, "i").test(t);
 };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** Names the way words speak of them: "Mar" among months is March, and "1660\u201369" is the 1660s. */
+export const spelt = (names: readonly string[]): string[] => {
+  const m = names.map(monthAt);
+  if (names.length > 1 && m.every((k) => k >= 0)) return m.map((k) => MONTHS[k]!);
+  const d = names.map((n) => /^((?:1[0-9]|20)(\d))0\s*[-\u2013]\s*(?:(?:1[0-9]|20)?\2)?9$/.exec(squash(n)));
+  return names.map((n, k) => (d[k] ? `${d[k]![1]}0s` : n));
+};
 function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
   const q = q0.turned ? gridOf(g) : q0,
     t = titleOf(g),
@@ -219,8 +228,8 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
     else if (/^(?:col|in)$/.test(what!) && q.C.includes(a!)) out.col.push(q.C.indexOf(a!));
     else if (what === "right" && !a) out.right = true;
   }
-  const R = said(q.R, t),
-    C = same(g) ? R : said(q.C, t),
+  const R = said(spelt(q.R), t),
+    C = same(g) ? R : said(spelt(q.C), t),
     strongs = (g.r.strongs ?? []).map((n) => q.R.indexOf(n)).filter((i) => i >= 0);
   if (same(g)) {
     if (kind(g) === "link") {
@@ -242,6 +251,11 @@ function focusOf(g: Graph, q0: Grid = gridOf(g)): Focus {
         if (a !== b) void (takenFor(t, q.R[b]!) || share(q, a, b) >= share(q, b, a) ? cell(a, b) : cell(b, a));
       }
     if (!out.runs.length && !out.row.length && R.length === 1) out.row = [R[0]!.k];
+  } else if (out.runs.length && R.length === 1 && C.length === 1 && q.R[R[0]!.k] !== q.C[C[0]!.k]) {
+    // "One March wedding in the 1660s, then at least three a decade": the square the title names, and those of its numbers that stand in its row or its column.
+    const [i, j] = [R[0]!.k, C[0]!.k];
+    out.runs = out.runs.filter((r) => r.i === i || (r.from <= j && r.to >= j));
+    cell(i, j);
   } else if (!out.runs.length) {
     // "Meg was asked 42 times": her name stands in both lists, and the title is about what came to her, not about what she gave herself.
     const own = R.length === 1 && C.length === 1 && squash(q.R[R[0]!.k]!).toLowerCase() === squash(q.C[C[0]!.k]!).toLowerCase();
@@ -745,8 +759,10 @@ function fromFile(o: Offer, told: Told, m: Material): Made {
       q = { ...q, R: q.C, C: q.R, cell: q.C.map((_, j) => q.R.map((_, i) => q.cell[i]![j]!)) };
       flipped = true;
     }
-    const nr = natural(q.R),
-      nc = natural(q.C);
+    // Decades and dates go down the side from the first to the last, whatever happened in them.
+    const inOrder = (l: readonly string[]): string[] | null => natural(l) ?? inTime(l)?.order.map((k) => l[k]!) ?? null,
+      nr = inOrder(q.R),
+      nc = inOrder(q.C);
     if (nr) q = reorder(q, nr, q.C);
     if (nc) q = reorder(q, q.R, nc);
     if (!nr) {
@@ -863,12 +879,14 @@ function facts(g: Graph): Vouched[] {
     what = ones(g),
     taken = same(g) && K !== "link",
     dp = g.col(part(g))?.dp ?? 0,
+    FR = spelt(q.R),
+    FC = spelt(q.C),
     rows = { key: "rows", value: q.R.length, dp: 0, says: `${rowsAre(g)} in all` };
   if (K === "value" || K === "link")
     return [
       ...q.at.flatMap((r, i) =>
         r.flatMap((v, j): Vouched[] =>
-          v === null ? [] : [{ key: `v:${q.R[i]}|${q.C[j]}`, value: v, dp, unit: g.col("v")?.unit, says: `${low(g.name("v"))} ${q.R[i]} ${q.C[j]}` }],
+          v === null ? [] : [{ key: `v:${q.R[i]}|${q.C[j]}`, value: v, dp, unit: g.col("v")?.unit, says: `${low(g.name("v"))} ${FR[i]} ${FC[j]}` }],
         ),
       ),
       rows,
@@ -917,7 +935,7 @@ function facts(g: Graph): Vouched[] {
         dp: 0,
         of: total(q.at[i]!),
         whole: `row:${q.R[i]}`,
-        says: `${what} ${q.R[i]} ${q.C[j]}`,
+        says: `${what} ${FR[i]} ${FC[j]}`,
       })),
       ...q.R.map((r, i) => ({ key: `row:${r}`, value: total(q.at[i]!), dp: 0, of: T, whole: "all", says: `${what} in all ${r}` })),
       ...q.C.map((c, j) => ({ key: `col:${c}`, value: total(column(q, j)), dp: 0, of: T, whole: "all", says: `${what} in all ${c}` })),
@@ -926,8 +944,8 @@ function facts(g: Graph): Vouched[] {
       for (const [i, j] of cells) {
         const a = total(q.at[i]!),
           b = total(column(q, j));
-        if (a >= 10) out.push({ key: `share:${q.R[i]}|${q.C[j]}`, value: share(q, i, j), dp: 1, unit: "%", says: `of ${q.R[i]} ${q.C[j]}` });
-        if (b >= 10) out.push({ key: `of:${q.R[i]}|${q.C[j]}`, value: (100 * q.at[i]![j]!) / b, dp: 1, unit: "%", says: `of ${q.C[j]} ${q.R[i]}` });
+        if (a >= 10) out.push({ key: `share:${q.R[i]}|${q.C[j]}`, value: share(q, i, j), dp: 1, unit: "%", says: `of ${FR[i]} ${FC[j]}` });
+        if (b >= 10) out.push({ key: `of:${q.R[i]}|${q.C[j]}`, value: (100 * q.at[i]![j]!) / b, dp: 1, unit: "%", says: `of ${FC[j]} ${FR[i]}` });
       }
     if (T >= 10 && !taken)
       out.push(...q.R.map((r, i) => ({ key: `part:${r}`, value: (100 * total(q.at[i]!)) / T, dp: 1, unit: "%", says: `of all ${what} ${r}` })));

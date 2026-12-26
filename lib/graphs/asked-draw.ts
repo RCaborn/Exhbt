@@ -1,4 +1,4 @@
-import type { Numbers } from "./asked-numbers";
+import { isAll, isRest, type Numbers } from "./asked-numbers";
 import { dayFits } from "./asked-day";
 import { madeOf } from "./stages-made";
 import { type AskedPlan, bare, type Cant, isCant, listed, meant } from "./asked-plan";
@@ -15,7 +15,8 @@ import { stepsOf } from "@/components/graphs/draw/order";
 import { median } from "@/components/graphs/draw/scale";
 import type { Graph } from "@/components/graphs/draw/scene";
 import { number, unit as withUnit } from "@/components/graphs/draw/text";
-import { inOwnUnit, limitSide, multiplying, noLine, runsDown, twoNames, unitOfHeading, unsaid } from "./asked-axes";
+import { inSteps, inTime } from "./in-time";
+import { inOwnUnit, limitSide, multiplying, noLine, runsDown, says, twoNames, unitOfHeading, unsaid, unshared } from "./asked-axes";
 import { momentOf } from "./asked-moment";
 import { markOf } from "./asked-one";
 import { raisedWords } from "./raised-words";
@@ -32,12 +33,30 @@ import type { RawTable } from "./read";
 import type { Material } from "./read-all";
 import type { Settled } from "./card";
 import { type PlotData, type Recipe, RecipeSchema } from "./recipe";
-import { cellNumbers, wordNumber, type Written, written } from "./written";
+import { cellNumbers, isDistance, wordNumber, type Written, written } from "./written";
 
 /** Words that speak of a scale in steps of tens or doublings. A half-life or a doubling time is a result, and says nothing of a scale. */
 const SPOKEN =
   /\b(?:log(?:arithmic)?[\s-]?(?:scaled?|scales|axis|axes|plots?|plotted|log)|semi-?log|logarithmic(?:ally)?|log\s?(?:10|2)|powers of ten|orders? of magnitude|scales? (?:of|in) (?:tens|doublings))\b|\blog[\u2081\u2082]/i;
 /** On a plain scale a value a thousand times smaller than the largest lies on the floor. */
+/**
+ * A cloud's two columns may be named together. Which of them runs along the bottom is said by the measure, "brightness against colour", or by the names given for the scales,
+ * and else it is the first. Where nothing names the scales they have the names that the plan gives the columns.
+ */
+function twoScales(p: AskedPlan): AskedPlan {
+  const { x, y, called } = p.file,
+    given = (c: string): string => squash(called.find((q) => bare(q.value) === bare(c))?.name ?? ""),
+    measure = twoNames(p.measure),
+    two = p.across.length === 2 ? { along: p.across[0]!, up: p.across[1]! } : measure;
+  let file = p.file;
+  if (!squash(x) && y.length === 2) {
+    const [a, b] = y as [string, string],
+      fit = (along: string, up: string): number => (two ? says(two.along, `${along} ${given(along)}`) + says(two.up, `${up} ${given(up)}`) : 0);
+    file = fit(b, a) > fit(a, b) ? { ...p.file, x: b, y: [a] } : { ...p.file, x: a, y: [b] };
+  }
+  const names = [file.x, file.y[0] ?? ""].map(given);
+  return { ...p, file, ...(!two && file.y.length === 1 && names.every(Boolean) ? { across: names } : {}) };
+}
 const wideApart = (all: readonly (number | null)[]): boolean => {
   const v = all.filter((q): q is number => q !== null && q > 0);
   return v.length > 1 && Math.max(...v) / Math.min(...v) > 1000;
@@ -63,9 +82,35 @@ export function askedOf(
       /** The title as it stands, where a number in it is the file's now. */ title?: string;
     }
   | Cant {
+  const one = askedOnce(m, paper, p0, theirs);
+  if (!isCant(one) || !/^The title says /.test(one.cant)) return one;
+  const { x, by } = p0.file;
+  if (!["pairs", "sides"].includes(p0.kind) || !squash(p0.file.table) || !squash(x) || !squash(by)) return one;
+  const other = askedOnce(m, paper, { ...p0, across: [], file: { ...p0.file, x: by, by: x } }, theirs);
+  return isCant(other) ? one : other;
+}
+/**
+ * The plan as it stands. "Songs cut recall by 3.3 words, and for patterns by only 0.7": how much a song took away can only be seen where each task has a row of its own, so a
+ * title whose numbers are nowhere gets a second look with the rows across (above). The numbers are the same ones either way.
+ */
+function askedOnce(
+  m: Material | Settled,
+  paper: Paper,
+  p0: AskedPlan,
+  theirs: readonly RawTable[] = [],
+):
+  | {
+      g: Checked;
+      differs: string[];
+      how?: Checked;
+      /** For the student. */ told?: string[];
+      /** The title as it stands, where a number in it is the file's now. */ title?: string;
+    }
+  | Cant {
   const split = splitBoth(p0, paper);
   if (isCant(split)) return split;
   p0 = split;
+  if (p0.kind === "cloud" && squash(p0.file.table)) p0 = twoScales(p0);
   // "Before (%)" and "After (%)" over a measure in % say their unit twice.
   const p = {
     ...p0,
@@ -108,8 +153,17 @@ export function askedOf(
     return {
       cant: `The measure is "${squash(p.measure)}", and a count of the file's rows is not that. Ask for the number the measure names, or name what is counted.`,
     };
-  n.names = n.names.map(capital);
-  if (n.at?.steps) n.at.steps = n.at.steps.map(capital);
+  const cut = new Map<string, string>(),
+    shorter = (l: string[]): string[] => {
+      // The names that the plan gives are its own words.
+      const given = l.some((q) => p.file.called.some((c) => bare(c.name) === bare(q))),
+        to = copied || given ? null : unshared(l, p.measure);
+      to?.forEach((q, k) => cut.set(bare(l[k]!), capital(q)));
+      return (to ?? l).map(capital);
+    };
+  n.names = n.unnamed ? n.names.map(capital) : shorter(n.names);
+  if (n.at?.steps) n.at.steps = shorter(n.at.steps);
+  inTurn(n);
   // A mark may be named by the file's code or by the name the plan gives that code.
   if (!copied && p.file.called.length) {
     const given = p.file.called,
@@ -123,6 +177,11 @@ export function askedOf(
     const as = (s: string): string => n.headed![bare(s)] ?? s;
     p.strong = p.strong.map(as);
     p.note = { ...p.note, on: as(p.note.on) };
+  }
+  if (cut.size) {
+    const as = (s: string): string => cut.get(bare(s)) ?? s;
+    p.strong = p.strong.map(as);
+    p.note = { ...p.note, on: as(p.note.on), at: as(p.note.at) };
   }
   if (n.moments) {
     // A note on "4 March" at "10:13" is on that moment, and the scale is no longer of the hour alone.
@@ -143,6 +202,7 @@ export function askedOf(
     const told = p.note.text.split(/[^\p{L}\p{N}]+/u).some((w) => w && n.codeOf![bare(w)] && /[a-z]/i.test(w));
     p.note = told ? { text: "", on: "", at: "" } : { ...p.note, on: at(p.note.on) };
   }
+  if (!copied) leftOutToo(p, n, text);
   const few = tooFew(p.kind, n) ?? lone(p, n) ?? (copied ? null : coded(n));
   if (few) return { cant: few };
   // "Heart rate, bpm" and "Power, W" can't stand on one scale.
@@ -153,6 +213,10 @@ export function askedOf(
     mixed = p.kind === "cloud" || p.kind === "dates" ? [] : [units(n.names), units(n.at?.steps ?? [])].find((u) => u.length > 1);
   if (mixed?.length)
     return { cant: `The numbers are in different units (${listed(mixed)}), and one scale can't hold them. Draw the one that proves the finding.` };
+  const parted = partsAre(p, n, copied);
+  if (isCant(parted)) return parted;
+  const { amounts } = parted;
+  if (p.kind === "whole" && n.at?.steps) inFront(n, p);
   const less = p.kind === "whole" ? n.v.findIndex((v) => v !== null && v < 0) : -1;
   if (less >= 0) return { cant: `A part of a whole can't be less than nought, and ${n.at?.steps?.[n.at.v[less]!] ?? "one"} is. Ask for "dots".` };
   const lim = limitIn(p, n, text, paper);
@@ -178,7 +242,7 @@ export function askedOf(
         ? p.across[1] || twoNames(p.measure, n.called?.at && n.called.v ? { up: n.called.v, along: n.called.at } : undefined)?.up
         : undefined,
     // Of a cloud's two measures the upright one's unit is the numbers' own.
-    unit = n.days || n.clock ? undefined : (n.unit ?? shortUnit(upright ? { ...p, measure: upright, rows: [] } : p, n.column)),
+    unit = n.days || n.clock || amounts ? undefined : (n.unit ?? shortUnit(upright ? { ...p, measure: upright, rows: [] } : p, n.column)),
     shares = p.kind === "shares",
     dp = (shares && !n.pct) || n.days ? 0 : n.clock ? n.dp : figuresOf(n, text, unit, p.title),
     data = dataOf(n),
@@ -259,7 +323,9 @@ export function askedOf(
   if (made) set.made = made;
   if (cloud && lim) set.limitOn = limitSide(p.limit.name, p.measure, names.v, names.at) ?? lim.on;
   // Octaves and dilutions stand an even step apart, as the names of steps do, and the scale says so.
-  if (p.kind === "lines" && !p.scale && n.at && !n.at.steps && !n.days && multiplying(n.at.v.filter((v): v is number => v !== null)))
+  const feet = p.kind === "lines" && !p.scale && n.at && !n.at.steps && !n.at.date && !n.days ? n.at.v.filter((v): v is number => v !== null) : [];
+  // A Bode plot has its frequencies on a scale of tens, whatever else the write-up says of it.
+  if (feet.length && (multiplying(feet) || (/\bbode\b/i.test(text) && Math.min(...feet) > 0 && Math.max(...feet) / Math.min(...feet) >= 100)))
     set.log = "along";
   const base: Recipe = {
     v: 1,
@@ -351,8 +417,6 @@ function byTheGap(title: string, G: Graph, text: string): { title: string; told:
  * A number of the title that the file all but gives: "1155 ms" where its own average is 1,153. The picture prints the file's, and a title beside it that says another
  * is the first thing a reader would catch. So the title says the file's as well, and the student is told which two numbers of theirs don't agree.
  */
-const APART =
-  /^\s*(?:%|\S+)?\s*(?:more|less|fewer|higher|lower|quieter|louder|faster|slower|longer|shorter|larger|smaller|bigger|better|worse|cooler|warmer|times|points?|apart|gap|difference|above|below|over|under)\b/i;
 function byTheFile(title: string, G: Graph, text: string): { title: string; told: string[] } {
   const every = form.facts(G),
     all = every.filter((f) => /^(?:v|mid):/.test(f.key)),
@@ -365,17 +429,19 @@ function byTheFile(title: string, G: Graph, text: string): { title: string; told
             (f, k) => f.key.startsWith("mid:") || !k || k === all.length - 1 || f.value === Math.max(...sizes) || f.value === Math.min(...sizes),
           ),
     unit = own[0]?.unit,
+    measure = G.name("v"),
     told: string[] = [];
   let out = title;
   for (const w of written(title).reverse()) {
     const mine = /\d[\d,]*(?:\.\d+)?/.exec(title.slice(w.at, w.end)),
       near1 = (f: Vouched, by: number) => Math.abs(Math.abs(f.value) - Math.abs(w.v)) <= by;
-    if (!mine || mine[0].replace(/\D/g, "").replace(/^0+/, "").length < 3 || (w.unit && unit && w.unit !== unit)) continue;
+    if (!mine || mine[0].replace(/\D/g, "").replace(/^0+/, "").length < 3 || (w.unit && unit && !unitsAgree(w.unit, unit))) continue;
     // Said as it is, in whatever figures: 1.2 thousand of 1,153 is no clash.
     if (every.some((f) => near1(f, 0.5 * 10 ** -w.dp + 1e-9))) continue;
     const close = [...new Set(own.filter((f) => near1(f, 0.005 * Math.abs(w.v))).map((f) => number(Math.abs(f.value), w.dp)))];
     // A year is what it is, "20.5 dB quieter" is how far apart two of them are, and two readings that both lie near say nothing.
-    if (close.length !== 1 || close[0] === mine[0] || (!w.unit && w.dp === 0 && w.v > 1900 && w.v < 2100) || APART.test(title.slice(w.end))) continue;
+    if (close.length !== 1 || close[0] === mine[0] || (!w.unit && w.dp === 0 && w.v > 1900 && w.v < 2100) || isDistance(title, w, { unit, measure }))
+      continue;
     const at = w.at + mine.index;
     out = out.slice(0, at) + close[0] + out.slice(at + mine[0].length);
     // A slip of the planner's own is put right without a word: only what the student wrote is theirs to check.
@@ -561,8 +627,20 @@ const NAMING =
  * Which of the picture's numbers one number of a title can't be, however well it fits. "Year 4" is a name, and no pupil's gain of 4 marks. The 10 of "7.4 out of 10" is
  * where the scale ends, whatever anybody scored. And an average isn't the one person's own reading that has the same digits, unless the title names that person.
  */
+/** Which way a title's words take a percentage: "14% less", "cut by 14%", "16% more than". */
+const LESSER =
+    "less|lower|fewer|smaller|below|under|cheaper|shorter|slower|lighter|weaker|thinner|narrower|quieter|cooler|colder|down|short|fell|falls?|drop(?:s|ped)?|cuts?|lost|loses?|reduc\\p{L}+|decreas\\p{L}+",
+  GREATER =
+    "more|higher|greater|larger|bigger|above|longer|faster|heavier|stronger|thicker|wider|louder|warmer|hotter|dearer|up|rose|rises?|gain\\p{L}*|increas\\p{L}+|extra";
+const wayOf = (words: string, w: Written): "up" | "down" | null => {
+  const after = new RegExp(`^\\s*%?\\s*(?:\\p{L}+\\s+){0,2}?(?:(${LESSER})|(${GREATER}))(?!\\p{L})`, "iu").exec(words.slice(w.end)),
+    before = new RegExp(`(?<!\\p{L})(?:(${LESSER})|(${GREATER}))(?:\\s+[^\\s.,;:]+){0,4}\\s+$`, "iu").exec(words.slice(0, w.at)),
+    m = after ?? before;
+  return m ? (m[1] ? "down" : "up") : null;
+};
 const barred = (g: Graph): ((f: Vouched, w: Written, words: string) => boolean) => {
   const measure = low(g.name("v")),
+    uppers = new Set(form.facts(g).flatMap((f) => (/pctup:/.test(f.key) ? [f.key] : []))),
     mids = midsOf(g),
     rows = names(g),
     // "Grade 4" is a reading where grades are what was measured. "Tokens per round" measures no round.
@@ -582,16 +660,55 @@ const barred = (g: Graph): ((f: Vouched, w: Written, words: string) => boolean) 
       !/^\s+(?:out\s+)?of\b/i.test(words.slice(w.end))
     )
       return true;
+    // The two of "two of four questions" counts the rows of the picture, and is no reading that happens to be near two.
+    const whole = /^\s+(?:out\s+)?of\s+(?:(?:the|its|all|these|those|our|my)\s+)*([\p{L}\d]+)/iu.exec(words.slice(w.end))?.[1]?.toLowerCase() ?? "",
+      all = /^\d+$/.test(whole) ? Number(whole) : wordNumber(whole);
+    if (
+      rows.length > 1 &&
+      all === rows.length &&
+      Number.isInteger(w.v) &&
+      !w.unit &&
+      f.of !== all &&
+      !/^(?:rows|steps|chosen|up|down|in|out|past|short|past:at|short:at)$/.test(f.key)
+    )
+      return true;
+    // The 5 of "4.5 out of 5" is where the scale ends, and not the five rows that went up.
+    if (/^(?:up|down|in|out|past|short|past:at|short:at)$/.test(f.key) && /\d\)?\s+(?:out\s+)?of\s+(?:(?:a|the|possible|maximum)\s+)*$/i.test(before))
+      return true;
     // How many rows or steps there are is a count of something: "four different clubs", "in six minutes". In "slopes near 1, 2 and 4" nothing is counted.
     if (/^(?:rows|steps|chosen)$/.test(f.key))
       return !/^[\s\u00a0-](?!(?:and|or|to|in|at|of|per|by|for|from|with|than|was|were|is|are)\b)(?:[\p{L}'\u2019-]+\s){0,2}[\p{L}'\u2019-]*(?:s|people|children|men|women|staff)\b/iu.test(
         words.slice(w.end),
       );
     const kind = /^(?:[^\s:|]{1,3}:(?=[a-z]+:))?([a-z]+):/.exec(f.key)?.[1];
-    if (!kind || !/^(?:v|at|high|low|gap|small|pct|times|share|apart|move|movepct|movetimes|mid|midgap|midpct|midtimes)$/.test(kind)) return false;
+    if (
+      !kind ||
+      !/^(?:v|at|high|low|gap|small|pct|pctup|times|share|apart|part|move|movepct|movetimes|mid|midgap|midpct|midpctup|midtimes)$/.test(kind)
+    )
+      return false;
+    // "84% of planned work" is a share of the line it names, and of nothing else.
+    if (kind === "part") {
+      const of = /^\s*%?\s+of\s+((?:\S+\s*){1,5})/i.exec(words.slice(w.end))?.[1]?.toLowerCase(),
+        other = f.key.split("|")[1] ?? "";
+      return !of || !(other.toLowerCase().match(/\p{L}{4,}/gu) ?? []).some((t) => of.includes(t.slice(0, Math.max(4, t.length - 2))));
+    }
+    // "27% of patients" is a share of them, and never how far one number is from another. "Cut 27% of the waste" is.
+    if (
+      /pct(?:up)?$/.test(kind) &&
+      /^\s*%?\s*of\b/i.test(words.slice(w.end)) &&
+      !/\b(?:cuts?|cutting|los(?:t|es?|ing)|sav(?:ed?|es|ing)|gain(?:s|ed)?|remov\p{L}+|t(?:ook|akes?)|shed|add(?:s|ed)?|drop(?:s|ped)?)\s+(?:(?:about|around|just|only|nearly|almost|over|up to)\s+)*$/iu.test(
+        before,
+      )
+    )
+      return true;
+    // "14% less" is of the larger of the two, and "16% more" of the smaller.
+    if (/^(?:mid)?pct(?:up)?$/.test(kind) && uppers.has(f.key.replace(/pct(?:up)?:/, "pctup:"))) {
+      const goes = wayOf(words, w);
+      if (goes && (goes === "up") !== kind.endsWith("up")) return true;
+    }
     const row1 = f.key.slice(f.key.indexOf(`${kind}:`) + kind.length + 1).split("|")[0]!;
     // "North fell 27% to 17%; South 23% to 19%": what stands in North's part of the title is no reading of South's, which has a part of its own.
-    if (rows.length > 1 && /^(?:v|high|low|gap|small|pct|times|move|movepct|movetimes)$/.test(kind) && rows.includes(row1)) {
+    if (rows.length > 1 && /^(?:v|high|low|gap|small|pct|pctup|times|move|movepct|movetimes)$/.test(kind) && rows.includes(row1)) {
       const said = partOf(words, w),
         named = namesIn(rows, said);
       if (named.length && !named.includes(row1) && namesIn(rows, words).includes(row1)) return true;
@@ -795,6 +912,60 @@ function lone(p: Pick<AskedPlan, "kind" | "limit">, n: Numbers): string | null {
   return "The picture has one number, and the title says that already. Draw what it is made of, every trial or every person, or what it is compared with.";
 }
 /**
+ * "Fossil fuels fell from 72% to 31%": coal, oil and gas, and no part is called so. The parts that bear out two of the title's numbers, each for another whole, where
+ * one set of them alone does. Where a part by itself bears one out, that is what the title is about.
+ */
+function bySums(
+  sides: readonly string[],
+  wholes: number,
+  dark: readonly number[],
+  W: readonly Written[],
+  share: (r: number, ks: readonly number[]) => number,
+  is: (v: number, w: Written) => boolean,
+): number[] | null {
+  const rows = Array.from({ length: wholes }, (_, r) => r),
+    borne = (ks: readonly number[]) => new Set(rows.flatMap((r) => W.find((w) => is(share(r, ks), w))?.v ?? [])).size,
+    some = sides.map((_, k) => k).filter((k) => rows.some((r) => share(r, [k]) > 0));
+  if (wholes < 2 || some.length < 3 || some.length > 8 || (dark.length && borne(dark)) || some.some((k) => borne([k]))) return null;
+  const sets: number[][] = [];
+  for (let m = 1; m < 2 ** some.length - 1; m++) {
+    const ks = some.filter((_, i) => m & (1 << i));
+    if (ks.length > 1 && borne(ks) > 1) sets.push(ks);
+  }
+  return sets.length === 1 && (!dark.length || sets[0]!.some((k) => dark.includes(k))) ? sets[0]! : null;
+}
+/**
+ * What the numbers of a whole's parts are. "Share of bulletin time, %" over the file's own seconds: they are amounts, the picture works each share out from them, and
+ * none of them wears a "%". Percentages that a table gives have to make a whole: of answers where a person could tick three, 62%, 41% and 35% are parts of nothing.
+ */
+function partsAre(p: AskedPlan, n: Numbers, copied: boolean): { amounts: boolean } | Cant {
+  if (p.kind !== "whole" || n.days || n.clock || (n.unit ?? shortUnit(p, n.column)) !== "%") return { amounts: false };
+  if (!copied && p.file.how !== "share" && (p.file.how === "count" || !p.file.y.length || n.column !== "%")) return { amounts: true };
+  const total = n.names.map((_, r) => n.v.reduce<number>((a, v, i) => a + (n.row[i] === r ? (v ?? 0) : 0), 0)),
+    slack = Math.max(0.5, 0.5 * 10 ** -n.dp * (n.at?.steps?.length ?? 1)) + 1e-9,
+    off = total.findIndex((t) => Math.abs(t - 100) > slack);
+  return off < 0
+    ? { amounts: false }
+    : {
+        cant: `The parts of "${n.names[off]}" add up to ${number(total[off]!, Math.min(n.dp, 1))}%, and those of a whole make 100%. If the numbers are counts, leave the % out of the measure, and each share is worked out from them. If they are percentages, give every part, or ask for "sides" or "dots", which compare each number by itself.`,
+      };
+}
+/** The parts the finding is about stand first, side by side and all from the same edge. Parts that a table lists in an order of its own keep it. */
+function inFront(n: Numbers, p: AskedPlan): void {
+  const sides = n.at!.steps!,
+    said = [...new Set(p.strong.map((s) => meant(sides, s)).filter((k) => k >= 0))],
+    dark = allOf(n, said, `${p.title}. ${p.finding}`);
+  if (!dark.length || dark.length === sides.length || n.names.length < 2 || (!n.at!.loose && (dark.length < 2 || runs(sides)))) return;
+  const order = [...dark, ...sides.map((_, k) => k).filter((k) => !dark.includes(k))],
+    to = new Map(order.map((k, i) => [k, i]));
+  n.at = {
+    ...n.at!,
+    steps: order.map((k) => sides[k]!),
+    v: n.at!.v.map((v) => (v === null ? null : to.get(v)!)),
+    ...(n.at!.said ? { said: order.map((k) => n.at!.said![k]!) } : {}),
+  };
+}
+/**
  * The parts of a whole that the title adds up. "Stock, wrong items and orders not ready: 84%" of a plan that picked out two of the three: the third is the one that makes
  * the 84. And "fossil fuels fell from 72% to 31%" is of coal, oil and gas, which stand side by side in both years.
  */
@@ -813,7 +984,13 @@ function allOf(n: Numbers, dark: number[], said: string): number[] {
     const more = sides.map((_, k) => k).filter((k) => !dark.includes(k) && W.some((w) => is(share(0, [...dark, k]), w)));
     return more.length === 1 ? [...dark, more[0]!].sort((a, b) => a - b) : dark;
   }
-  if (dark.length || n.names.length > 4) return dark;
+  if (n.names.length > 4) return dark;
+  const byName = bySums(sides, n.names.length, dark, W, share, is);
+  if (dark.length || byName) return byName ?? dark;
+  // "Politics and world" are two parts that the title names, and 58% is what they make together.
+  const together = namesIn(sides, said).map((q) => sides.indexOf(q));
+  if (together.length > 1 && together.length < sides.length && n.names.some((_, r) => W.some((w) => is(share(r, together), w))))
+    return together.sort((a, b) => a - b);
   const runs1: number[][] = [];
   for (let a = 0; a < sides.length; a++)
     for (let b = a + 2; b <= sides.length && b - a < sides.length; b++) {
@@ -858,12 +1035,34 @@ function shortUnit(p: AskedPlan, column?: string): string | undefined {
 function ownUnits(names: readonly string[]): string[] {
   const ends = names.map((n) => /\(([^()\d]{1,14})\)$/.exec(n)?.[1]?.trim() ?? ""),
     initials = names.every((n, k) => /^\p{Lu}$/u.test(ends[k]!) && squash(n).charAt(0).toUpperCase() === ends[k] && !/^(?:volt|amp)/i.test(n));
-  return ends.every(Boolean) && !initials && ends.some(isUnit) ? [...new Set(ends)] : [];
+  // "Chlorhexidine (A)", "CPC (B)": the letters are labels, and no amperes.
+  return ends.every(Boolean) && !initials && !lettered(names.join(" ")) && ends.some(isUnit) ? [...new Set(ends)] : [];
 }
 const inBrackets = (t: string): string[] =>
   [...t.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]!.trim()).filter((u) => isUnit(u) && !(/^[A-D]$/.test(u) && lettered(t)));
+/** Rows that are steps in time or stretches of a scale go from the first to the last, whatever their sizes are, and so do the numbers of a row. A row for the rest of them, or for them all, stays at the foot. */
+function inTurn(n: Numbers): void {
+  const turn = (names: readonly string[]): number[] | null => {
+    const foot = names.map((q) => isRest(q) || isAll(q)),
+      own = names.flatMap((_, k) => (foot[k] ? [] : [k])),
+      by = inSteps(own.map((k) => names[k]!));
+    return by && [...by.map((k) => own[k]!), ...names.flatMap((_, k) => (foot[k] ? [k] : []))];
+  };
+  const rows = n.unnamed ? null : turn(n.names);
+  if (rows) {
+    n.names = rows.map((k) => n.names[k]!);
+    n.row = n.row.map((r) => rows.indexOf(r));
+    n.inOrder = true;
+  }
+  const steps = n.at?.steps && turn(n.at.steps);
+  if (steps) {
+    n.at = { ...n.at!, steps: steps.map((k) => n.at!.steps![k]!), v: n.at!.v.map((v) => (v === null ? v : steps.indexOf(v))) };
+    delete n.at.loose;
+  }
+}
 /** Names that are steps, ages or amounts, already going one way. */
 export function runs(names: readonly string[]): boolean {
+  if (inSteps(names)?.every((k, i) => k === i)) return true;
   const at = stepsOf(names);
   return !!at && (at.every((v, i) => !i || v > at[i - 1]!) || at.every((v, i) => !i || v < at[i - 1]!));
 }
@@ -874,12 +1073,17 @@ const SAME = [
   ["men", "male", "males", "man"],
   ["children", "child", "kids"],
 ];
+/** "Rose from 1% to 6%", "fell from 37 to 11 of 50", "37 to 11". */
+const TURNED = /\bfrom\b[^,;]*\d[^,;]*\bto\b[^,;]*\d|\d\S*\s+to\s+[\u00a3$\u20ac\u2212-]?\d/i;
 /** Of the names the finding is about, those drawn dark: all of them where others stand beside them, and otherwise the one the title says first. */
 export function first(names: readonly string[], strong: readonly number[], title: string, v: readonly (number | null)[] = []): number[] {
+  // Of a before and an after, the finding is what came of it: "rose from 43% to 55%" is about the second audit, whichever of the two was picked out.
+  const when = names.length === 2 ? inTime(names) : null,
+    [was, came] = when?.story ? when.order : [-1, -1];
+  if (came! >= 0 && (strong.length === 2 || (strong.length === 1 && strong[0] === was && TURNED.test(title)))) return [came!];
   if (strong.length < names.length || names.length < 2) return strong.slice(0, 2);
-  // Of a before and an after, the finding is what came of it.
-  const was = names.map((n) => /^(?:before|pre|baseline|start|old)\b/i.test(n));
-  if (names.length === 2 && was[0] !== was[1]) return [was[0] ? 1 : 0];
+  const early = names.map((n) => /^(?:before|pre|baseline|start|old)\b/i.test(n));
+  if (names.length === 2 && early[0] !== early[1]) return [early[0] ? 1 : 0];
   const T = ` ${bare(title)} `,
     own = names.map((n) =>
       bare(n)
@@ -1073,6 +1277,7 @@ function weights(per: readonly (number | null)[]): PlotData["cols"][number] {
 const figures = (t: string): number => t.replace(/e.*$/i, "").replace(/\D/g, "").replace(/^0+/, "").length;
 
 /** The limit's two ends, each of them in the source. */
+const MONTH_YEAR = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (?:1[5-9]|20)\d\d\b/i;
 function limitIn(
   p: AskedPlan,
   n: Numbers,
@@ -1104,7 +1309,8 @@ function limitIn(
       low: day.at,
       high: day.at,
       on: "across",
-      name: `${squash(p.limit.name) || "This day"}, ${day.said}`,
+      // "Station reopens Dec 2021" needs no "12 December 2021" after it.
+      name: MONTH_YEAR.test(p.limit.name) ? squash(p.limit.name) : `${squash(p.limit.name) || "This day"}, ${day.said}`,
       note: `The point for each ${day.kind} stands at the middle of it, and the upright line at ${day.said}.`,
     };
   if (a === null || b === null) return { cant: `The limit "${low || high}" holds no ${(across ? n.at?.date : n.days) ? "date" : "number"}.` };
@@ -1117,12 +1323,17 @@ function limitIn(
         ...written(`${text}\n${p.measure}`),
         ...paper.grids.flatMap((g) => g.cells.flat().flatMap((c) => cellNumbers(c, false, across ? n.clockAt : n.clock))),
       ].map((w) => Math.abs(w.v)),
+      inPct = n.unit === "%" || measured(p.measure).unit === "%" || /\bper ?cent(?:age)?\b|%/i.test(p.measure),
       // Nought is where a loss begins, and 100% is the very thing that others are a percentage of.
       plainly = (v: number) =>
         !across &&
         (v === 0 ||
           (v === 100 &&
             (n.unit === "%" || measured(p.measure).unit === "%" || /(?:\bper ?cent(?:age)?|%) of\b/i.test(`${p.measure} ${p.across.join(" ")}`))) ||
+          // "The -3 dB point" is 70.7% of an amplitude, and half of a power: the very level the write-up names, on the scale of the picture.
+          written(text).some(
+            (w) => /^db$/i.test(w.unit ?? "") && [20, 10].some((k) => Math.abs((inPct ? 100 : 1) * 10 ** (w.v / k) - v) <= 0.003 * Math.abs(v)),
+          ) ||
           // "Half lost": the half of a number that the source gives, where the limit's own name says half.
           PARTS.some(([word, k]) => word.test(p.limit.name) && there.some((w) => w > 0 && sameTo(w * k, v, low || high)))),
       lost = [a, b].find((v) => !plainly(v) && !there.some((w) => Math.abs(w - Math.abs(v)) < 1e-9));
@@ -1165,9 +1376,19 @@ const sameTo = (v: number, w: number, raw: string): boolean => {
   const dp = /\.(\d+)/.exec(raw)?.[1]?.length ?? 0;
   return Math.abs(Math.abs(v) - Math.abs(w)) <= 0.5 * 10 ** -dp + 1e-9;
 };
+/** Words about one of the readings behind an average: "one cube failed low", "not seated square; still in the mean". */
+const ABOUT_ONE =
+    /\b(?:reading|(?:one|this|that|a single) \p{L}{3,}|(?:still|kept|left|counted|included) in|in (?:the )?(?:mean|average|median))\b/iu,
+  NOT_THERE =
+    /\b(?:miss(?:ed|ing)|lost|left (?:it |this |that )?out|excluded|blank|no|spilt|spoilt|spoiled|absent|broken?|untested|un(?:recorded|measured)|not (?:recorded|tested|measured|taken|read|available|given))\b/i,
+  LEFT_OUT =
+    /\b(?:left (?:it |this |that |them |one )?out|leav(?:e|es|ing) (?:it |this |that )?out|exclud(?:ed?|ing)|omitted|discarded|dropped|removed|not (?:used|counted|included))\b/i;
 /** The one reading that "very low reading, maybe a sensor fault" is about: the one that stands twice as far from the middle as any other. */
 function alone(text: string, mine: readonly number[], v: Numbers["v"]): number | undefined {
-  if (mine.length < 3 || !/\breading\b/i.test(text) || /\b(?:missing|lost|left out|blank|no)\b/i.test(text)) return undefined;
+  if (mine.length < 3 || !ABOUT_ONE.test(text) || NOT_THERE.test(text)) return undefined;
+  return farOff(mine, v);
+}
+function farOff(mine: readonly number[], v: Numbers["v"]): number | undefined {
   const mid = median(mine.map((i) => v[i]!)),
     far = (i: number) => Math.abs(v[i]! - mid),
     [a, b] = [...mine].sort((p, q) => far(q) - far(p));
@@ -1187,6 +1408,32 @@ function gapAt(n: Numbers, row: number, text: string, at: string): number | unde
   const on = (v: number) => (date !== undefined ? Math.floor(v) === Math.floor(date) : new Date(Math.round(v * 864e5)).getUTCDay() === day),
     holes = steps.flatMap((s, i) => (s > 1.8 * usual && (on(l[i]!) || on(l[i + 1]!)) ? [{ at: l[i]!, s }] : [])).sort((a, b) => b.s - a.s);
   return holes.length && (holes.length === 1 || holes[0]!.s > 1.5 * holes[1]!.s) ? holes[0]!.at : undefined;
+}
+/**
+ * A reading that the note and the write-up both say was left out, "one pasture reading at 9 minutes was far higher, so I left it out", leaves the average it stands behind
+ * too. Which one it is shows by itself: it stands twice as far from the middle as any other there.
+ */
+function leftOutToo(p: AskedPlan, n: Numbers, text: string): void {
+  if (!n.how || !LEFT_OUT.test(p.note.text)) return;
+  const to = noteAt({ kind: p.kind, note: { ...p.note, text: "One reading" } }, n),
+    row = n.names.indexOf(String(to.noteRow ?? "")),
+    at = typeof to.noteAt === "number" ? to.noteAt : undefined,
+    mine = n.v.flatMap((v, i) => (v !== null && n.row[i] === row && (at === undefined || n.at?.v[i] === at) ? [i] : [])),
+    i = mine.length > 2 ? farOff(mine, n.v) : undefined;
+  if (row < 0 || i === undefined) return;
+  // The write-up says so in the same breath as the place or the row.
+  const lines = text.split(/(?<=[.!?])\s+|\n+/),
+    words = [...(bare(n.names[row]!).match(/\p{L}{4,}/gu) ?? []), ...(p.note.at.match(/\d+(?:\.\d+)?/g) ?? [])],
+    told = lines.some(
+      (s, k) => LEFT_OUT.test(s) && words.some((w) => new RegExp(`(?<![\\p{L}\\d.])${esc(w)}`, "iu").test(`${lines[k - 1] ?? ""} ${s}`)),
+    );
+  if (!told) return;
+  const off = Number(n.v[i]!.toFixed(2));
+  n.notes = [
+    ...n.notes,
+    `One reading is left out, as the write-up says: ${number(off, (String(off).split(".")[1] ?? "").length)} (${[n.names[row], squash(p.note.at)].filter(Boolean).join(", ")}).`,
+  ];
+  n.v = n.v.map((v, k) => (k === i ? null : v));
 }
 /** Which mark the note is on: its row, its place along the bottom, and, where the note is about one reading behind an average, that reading. With no such mark there is no note. */
 export function noteAt(p: Pick<AskedPlan, "note" | "kind">, n: Numbers): NonNullable<Recipe["set"]> {
@@ -1230,6 +1477,8 @@ export function noteAt(p: Pick<AskedPlan, "note" | "kind">, n: Numbers): NonNull
           })[0]
         : undefined,
     mark = reading ?? nearly ?? (place === undefined && said !== undefined ? mine.find((i) => Math.abs(n.v[i]! - said) < 1e-9) : undefined);
+  // "One athlete slipped on this sprint" is about one of the readings, and a pointer at the average of them all would say it of that.
+  if (n.how && mine.length > 1 && reading === undefined && nearly === undefined && ABOUT_ONE.test(text) && !NOT_THERE.test(text)) return {};
   // A line and a cloud have many marks for one name, and the note is about one of them.
   if (reading === undefined && mark === undefined && place === undefined && mine.length > 1 && ["lines", "cloud"].includes(p.kind)) return {};
   // Its number is a blank ("still going on"): the row has another that the note can stand by.

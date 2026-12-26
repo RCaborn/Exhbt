@@ -8,6 +8,7 @@ import { linesOf } from "./lines";
 import { dayText, plainNumber } from "./num";
 import { tame, type Said } from "./text";
 import { has, type Col, type Table } from "./table";
+import { severalIn } from "./several";
 
 /** The material with its facts and stated numbers named, best first, and the engine's own ranking of views. */
 export type Settled = Material & {
@@ -125,7 +126,8 @@ function columnCard(t: Table, c: Col): ColumnCard {
       return l && !l.includes(String(v)) ? l : "";
     },
     say = (v: number) => lv(v) || (year ? String(v) : c.type === "date" ? dayText(v, c.grain ?? "day") : plainNumber(v, c.dp).replace("\u2212", "-"));
-  const count = c.levels?.map((value, k) => ({ value, n: c.lv!.reduce((a, v) => a + (v === k ? 1 : 0), 0) })).filter((l) => l.n);
+  const count = c.levels?.map((value, k) => ({ value, n: c.lv!.reduce((a, v) => a + (v === k ? 1 : 0), 0) })).filter((l) => l.n),
+    many = severalIn(c);
   return {
     name: c.name,
     type: c.type,
@@ -133,7 +135,11 @@ function columnCard(t: Table, c: Col): ColumnCard {
     n,
     gaps: t.n - n,
     ...(c.num && n && c.type !== "group" ? { min: say(lo), max: say(hi), dp: c.dp } : {}),
-    ...(count && c.type === "group" ? { levels: (c.ordered ? count : count.sort((a, b) => b.n - a.n)).slice(0, PLOT_LIMITS.cardLevels) } : {}),
+    ...(many
+      ? { several: true as const, levels: many.names.slice(0, 12).map((q) => ({ value: q.name, n: q.n })) }
+      : count && c.type === "group"
+        ? { levels: (c.ordered ? count : count.sort((a, b) => b.n - a.n)).slice(0, PLOT_LIMITS.cardLevels) }
+        : {}),
     ...(c.type === "group" && c.num ? { numeric: true } : {}),
     ...(c.made ? { made: c.made } : {}),
   };
@@ -196,7 +202,7 @@ export function cardText(m: Settled, card = cardOf(m)): string {
       .map((s) => tame(s!))
       .join(", ") || t.from.kind;
   const column = (c: ColumnCard, brief: boolean) =>
-    `  "${c.name}" ${c.type}${c.unit ? `, ${c.unit}` : ""}${c.levels ? `: ${c.levels.map((l) => `${tame(l.value).slice(0, 48)} (${l.n})`).join(", ")}` : c.min !== undefined ? `, ${c.min} to ${c.max}` : ""}${c.gaps ? `, ${c.gaps} gaps` : ""}${c.made && !brief ? `; made: ${tame(c.made)}` : c.made ? "; made" : ""}`;
+    `  "${c.name}" ${c.several ? "holds several answers in a cell, each counted by itself" : c.type}${c.unit ? `, ${c.unit}` : ""}${c.levels ? `: ${c.levels.map((l) => `${tame(l.value).slice(0, 48)} (${l.n})`).join(", ")}` : c.min !== undefined ? `, ${c.min} to ${c.max}` : ""}${c.gaps ? `, ${c.gaps} gaps` : ""}${c.made && !brief ? `; made: ${tame(c.made)}` : c.made ? "; made" : ""}`;
   const words = new Map(m.facts.map((f) => [f.id, f]));
   const build = (nf: number, ns: number, nt: number, brief: boolean) => {
     const out: string[] = [],

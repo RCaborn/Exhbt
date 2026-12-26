@@ -318,7 +318,8 @@ export function headingWords(name: string, all: readonly Sentence[]): string {
   const B = words(all),
     parts = squash(name).split(" "),
     said = (w: string) => B.n.has(w.toLowerCase());
-  if (parts.length > 5) return name;
+  // "How do you reach us?" is in whole words already.
+  if (parts.length > 5 || /\?$/.test(name.trim())) return name;
   const out = parts.map((w, i) => {
     const c = w.replace(/[^A-Za-z]/g, ""),
       k = c.toLowerCase();

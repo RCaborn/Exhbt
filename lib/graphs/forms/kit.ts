@@ -253,6 +253,9 @@ function unsaidTime(f: Vouched, words: string): boolean {
 /** What the groups of a picture are called. A list of thousands of names is no list of groups. */
 export const callings = (d: PlotData | null | undefined): string[] =>
   (d?.cols ?? []).flatMap((c) => (c.levels && c.levels.length <= 60 ? c.levels : []));
+/** What stands before a number that is no share: a chance, a correlation, a spread. */
+const NO_SHARE =
+  /(?<!\p{L})(?:p|r|r2|r\u00b2|rho|\u03c1|alpha|\u03b1|kappa|\u03ba|d|g|f|t|z|sd|se|correlation|coefficient|significance|probability)(?:[- ]?values?)?\s*(?:=|<|>|\u2264|\u2265|:|of|is|was|at)?\s*[-\u2212]?$/iu;
 export class Ties {
   readonly facts: Fact[] = [];
   readonly stated: Stated[] = [];
@@ -394,8 +397,9 @@ export class Ties {
           (f) =>
             !this.bars(f, w, words) &&
             unitsAgree(w.unit, f.unit) &&
-            Math.abs(Math.abs(f.value) - Math.abs(w.v)) <=
-              Math.min(step * 0.5, /\d\.\d/.test(typed) ? Infinity : Math.max(Math.abs(w.v) * 0.12, 1e-9)) + 1e-9 &&
+            (w.v === f.prints ||
+              Math.abs(Math.abs(f.value) - Math.abs(w.v)) <=
+                Math.min(step * 0.5, /\d\.\d/.test(typed) ? Infinity : Math.max(Math.abs(w.v) * 0.12, 1e-9)) + 1e-9) &&
             (w.v >= 0 || f.value < 0),
         ),
         best = fits
@@ -417,7 +421,20 @@ export class Ties {
               q.unit === w.unit &&
               Math.abs(Number(Math.abs(q.v).toFixed(w.dp)) - Math.abs(w.v)) < 1e-9 &&
               Math.abs(Math.abs(q.v) - Math.abs(w.v)) <= (Math.abs(w.v) >= 10 ? 0.05 : 0.02) * Math.abs(q.v),
-          );
+          ) ??
+          // "84% of planned work" is the write-up's "SPI = 0.84". A chance of 0.84, or a correlation, is no share of anything, and neither is a bare 0.800 among the
+          // cells of a table: a word has to stand before it.
+          (w.unit === "%"
+            ? own.find(
+                (q) =>
+                  !q.unit &&
+                  q.dp > 1 &&
+                  Math.abs(q.v) < 2 &&
+                  Math.abs(100 * Math.abs(q.v) - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9 &&
+                  /\p{L}[^\d\n]{0,14}$/u.test(this.text.slice(Math.max(0, q.at - 40), q.at)) &&
+                  !NO_SHARE.test(this.text.slice(0, q.at)),
+              )
+            : undefined);
       if (!there) {
         loose.push(typed);
         continue;

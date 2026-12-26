@@ -43,10 +43,11 @@ export const plan = (p: Some): AskedPlan =>
       step: "",
       called: [],
       leaveOut: [],
+      rowIs: "",
       ...p.file,
       ...(typeof p.file?.y === "string" ? { y: p.file.y ? [p.file.y] : [] } : {}),
     },
-    also: [],
+    also: p.also ?? [],
     limit: { low: "", high: "", name: "", on: "", ...p.limit },
     note: { text: "", on: "", at: "", ...p.note },
   });

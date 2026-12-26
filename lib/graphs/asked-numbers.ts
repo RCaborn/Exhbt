@@ -38,6 +38,7 @@ export type Numbers = {
     date?: boolean;
     steps?: string[];
     /** The steps as the source writes them, "2.5 m", in the order of their numbers. */ said?: string[];
+    /** The steps stand in no order of their own, so that they may stand in the finding's. */ loose?: true;
   };
   v: (number | null)[];
   of?: (number | null)[];
@@ -62,6 +63,7 @@ export type Numbers = {
   /** "average" or "median" where each entry is a reading and the picture shows the middle of them. */
   how?: "average" | "median";
   /** Whose each of those readings is, where every reading behind an average is somebody else's: "student". */ readingIs?: string;
+  /** A row with only one of its two numbers counts in that one's average, as it does in the write-up. */ every?: true;
   /** The numbers are days: a planned date and an actual one. */
   days?: true;
   /** The shares are percentages already, and `of` only says of how many. */

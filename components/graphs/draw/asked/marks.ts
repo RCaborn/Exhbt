@@ -3,7 +3,7 @@ import { date, dateShow, number, unit as withUnit } from "../text";
 import { mean, median, nice, ticks, type Tick } from "../scale";
 import type { Box } from "../place";
 import type { Graph, Layer, Scene, Shade } from "../scene";
-import { near } from "@/lib/graphs/forms/kit";
+import { near, titleOf } from "@/lib/graphs/forms/kit";
 import { r1 } from "../marks";
 
 /**
@@ -26,6 +26,15 @@ export type One = {
 
 export const setting = <T,>(g: Graph, key: string, other: T): T => (g.r.set?.[key] as T | undefined) ?? other;
 export const shapeOf = (g: Graph): Shape => setting<Shape>(g, "shape", "dots");
+/** "Before", "Year 2", "2021": names that say which of two came first. */
+const IN_TIME =
+  /^(?:before|after|pre|post|baseline|start|end|first|last|then|now)\b|\b(?:19|20)\d{2}\b|^(?:weeks?|days?|months?|years?|terms?|rounds?|sessions?|visits?)\b/i;
+/** Two things side by side, of which neither came first, so that "less" is of the larger and "more" of the smaller. */
+export const beside = (g: Graph): boolean =>
+  shapeOf(g) === "sides" ||
+  // Two rows of a list are side by side as well, unless they are what was there first and what came of it.
+  (shapeOf(g) === "dots" && !g.r.set?.inOrder && !names(g).some((n) => IN_TIME.test(n))) ||
+  (shapeOf(g) === "pairs" && /%\s+(?:\p{L}+\s+){0,3}(?:than|below|above)\b/iu.test(titleOf(g)));
 export const how = (g: Graph): string => setting(g, "how", "");
 export const pooled = (g: Graph): boolean => how(g) === "average" || how(g) === "median";
 export const names = (g: Graph): string[] => g.col("name")?.levels ?? [];
@@ -183,10 +192,10 @@ export function midsOf(g: Graph): Mid[] {
   }
   if (shapeOf(g) !== "lines") {
     const sides = steps(g).map((_, s) => new Map(all.filter((m) => m.at === s).map((m) => [m.row, m.v!]))),
-      both = names(g).flatMap((_, r) => (sides.every((q) => q.has(r)) ? [r] : []));
-    return both.length < 2 || sides.length < 2
-      ? []
-      : sides.map((q, s) => ({ row: -1, at: s, from: s, to: s, v: middle(both.map((r) => q.get(r)!)), n: both.length, is: is1[s] }));
+      every = setting(g, "midAll", false),
+      both = names(g).flatMap((_, r) => (sides.every((q) => q.has(r)) ? [r] : [])),
+      own = sides.map((q) => (every ? [...q.values()] : both.map((r) => q.get(r)!)));
+    return both.length < 2 || sides.length < 2 ? [] : own.map((l, s) => ({ row: -1, at: s, from: s, to: s, v: middle(l), n: l.length, is: is1[s] }));
   }
   const [of, from, to] = [setting<string[]>(g, "midOf", []), setting<number[]>(g, "midFrom", []), setting<number[]>(g, "midTo", [])],
     v = g.val("v"),

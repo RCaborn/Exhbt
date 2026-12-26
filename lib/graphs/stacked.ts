@@ -145,7 +145,8 @@ export function stacked(raw: readonly RawTable[], prose: Sentence[] = []): Stack
         notes: [
           ...new Set(parts.flatMap((t) => t.notes ?? [])),
           ...totalsLeft(each.flatMap((q) => q.sums)),
-          `${named.charAt(0).toUpperCase()}${named.slice(1)} have the same columns, so they are read as one table${head ? `, and \u201c${head}\u201d says which of them a row is from` : ""}.`,
+          // Nobody else is told what a file is called: people name one after themselves.
+          `${sheets ? `${named.charAt(0).toUpperCase()}${named.slice(1)}` : `${["", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][parts.length] ?? parts.length} files`} have the same columns, so they are read as one table${head ? `, and \u201c${head}\u201d says which of them a row is from` : ""}.`,
         ],
       },
       more = parts.reduce((n, t) => n + (t.more ? t.more - t.rows.length : 0), 0),

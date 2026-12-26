@@ -3,6 +3,7 @@ import { drawn, plural, rowsOf, type Checked } from "@/components/graphs/draw";
 import { figure } from "@/components/graphs/draw/figure";
 import { fill } from "@/components/graphs/draw/text";
 import { formOf, LIST, read } from "./forms/all";
+import { unitsAgree } from "./forms/kit";
 import type { Offer } from "./forms/types";
 import { graphOf } from "./graph5";
 import { luckily } from "./luckily";
@@ -13,6 +14,8 @@ import { rightWords } from "./proven";
 import { saidAs } from "./said-as";
 import { raisedWords } from "./raised-words";
 import { leftOut } from "./asked-file";
+import { measured } from "./measure";
+import { isDistance, written } from "./written";
 import type { RawTable } from "./read";
 import type { Material } from "./read-all";
 import type { Table } from "./table";
@@ -57,6 +60,7 @@ export type AskedAnswer =
       /** The plan as asked, where that has another shape than the student's own graph. */ other?: Checked;
       /** The title as it stands, where one of its numbers gave way to the file's own. */ title?: string;
       /** For the student, a sentence each: what is different from their own graph, or that none could be told to be this one. */ told?: string[];
+      /** Those of them that are about the title, which every picture of the plan stands under. */ titled?: string[];
     }
   | { cant: string };
 type AskedOf = (
@@ -71,14 +75,16 @@ export async function askedGraph(material: Material, paper: Paper, plan: EyePlan
     graphs = material.graphs ?? [];
   if (!askedOf) return { cant: "Nothing draws a plan as asked yet." };
   const asked = askedOf(material, paper, plan, graphs);
-  if ("cant" in asked || !graphs.length) return asked;
+  const titled = "told" in asked && asked.told?.length ? { titled: asked.told } : {};
+  if ("cant" in asked) return asked;
+  if (!graphs.length) return { ...asked, ...titled };
   const { firstView } = await import("./first"),
     { title, strong, note, tested, oneIs } = plan,
     { views, theirs, cant } = firstView([asked.g], graphs, { title, strong, note, tested, oneIs, text: material.wrote ?? material.text }),
     first = views[0];
   if (cant || !first) return { cant: HELD };
   const said = [...(asked.told ?? []), ...first.told],
-    told = { ...(said.length ? { told: said } : {}), ...(asked.title ? { title: asked.title } : {}) };
+    told = { ...(said.length ? { told: said } : {}), ...titled, ...(asked.title ? { title: asked.title } : {}) };
   if (!theirs) return { g: asked.g, ...told };
   return { g: first.g, keeps: true, ...(views[1] ? { other: views[1].g } : {}), ...told };
 }
@@ -88,11 +94,13 @@ const HELD =
 
 /* ---------------- 1. the pictures ---------------- */
 
+export type Tell = { about: "title" | "picture" | "luck"; says: string };
 export type Candidate = {
   /** "A" to "D": what Haiku calls it. */ letter: string;
   from: "asked" | "every record" | "special";
   g: Checked;
   /** For the student: why readers aren\u2019t offered \u201cCould it be luck?\u201d though they might look for it, and how it differs from their own graph. */ told?: string;
+  /** The same, line by line, with what each line is about: once the student has written another title, what was said of the old one is no longer true. */ tells?: Tell[];
   /** It keeps the shape of the student's own graph of these numbers. */ keeps?: true;
   /** The student's own graph of these numbers has another shape. This one is only for swapping to, and never opens first. */ waits?: true;
   /** Why the plan itself couldn't be drawn, where this is a special picture in its place: Haiku has to hear it before it plans again. */ instead?: string;
@@ -123,11 +131,21 @@ export function candidates(material: Material, paper: Paper, plan0: EyePlan, ask
     // A picture with the rows the plan leaves out is of other numbers.
     out = leftOut(material.tables, plan.file),
     same = (g: Checked) => (!out.gone || drawn(g) === out.stay) && !recounted(material, plan, g),
+    // Not where Haiku asked for it by its code and it says itself which rows it sets aside, nor where they are its two ends: from the budgeted profit to the actual one.
+    own1 = (g: Checked) => same(g) || (setsAside(g, plan) && !recounted(material, plan, g)),
     all: Omit<Candidate, "letter">[] = [
-      { from: "asked", g: first, ...(asked.keeps ? { keeps: true as const } : {}), ...(asked.told ? { told: asked.told.join(" ") } : {}) },
+      {
+        from: "asked",
+        g: first,
+        ...(asked.keeps ? { keeps: true as const } : {}),
+        tells: (asked.told ?? []).filter((says) => !asked.titled?.includes(says)).map((says): Tell => ({ about: "picture", says })),
+      },
       ...(asked.other ? [{ from: "asked" as const, g: own }] : []),
       ...(every ? [{ from: "every record" as const, g: raisedWords(every) }] : []),
-      ...[...named(material, paper, plan), ...special(material, plan, columnsOf(material, plan, every), addedUp(asked.g))].filter(same).map((g) => ({
+      ...[
+        ...named(material, paper, plan).filter(own1),
+        ...special(material, plan, columnsOf(material, plan, every), addedUp(asked.g)).filter(same),
+      ].map((g) => ({
         from: "special" as const,
         g: raisedWords(rightWords(g, material)),
       })),
@@ -140,15 +158,68 @@ export function candidates(material: Material, paper: Paper, plan0: EyePlan, ask
       return !seen.has(is) && !!seen.add(is);
     })
     .slice(0, MOST)
-    .map((c, k) => ({ letter: "ABCD"[k]!, ...withLuck(c, material), ...(asked.keeps && !c.keeps ? { waits: true as const } : {}) }));
+    .map((c, k) => ({
+      letter: "ABCD"[k]!,
+      ...withLuck(c, material, asked.titled ?? []),
+      ...(asked.keeps && !c.keeps ? { waits: true as const } : {}),
+    }));
 }
 
+/** Whether a picture has the rows that a plan leaves out as its two ends, or says which of them it doesn't count. */
+function setsAside(g: Checked, plan: EyePlan): boolean {
+  const said = (plan.file.leaveOut ?? []).flatMap((l) => l.values.filter((v) => v.trim()).map(clean)),
+    ends = [g.recipe.set?.from, g.recipe.set?.to, g.recipe.set?.thing].map((s) => clean(typeof s === "string" ? s : ""));
+  return (
+    (said.length > 0 && said.every((v) => ends.includes(v))) || (g.recipe.notes ?? []).some((n) => /\b(?:left out|set aside|counts as)\b/i.test(n))
+  );
+}
 /** Whether "Could it be luck?" may be asked of a picture is settled on the picture as it stands (luckily.ts), whichever kind it is. */
-function withLuck<C extends { g: Checked; told?: string }>(c: C, m: Material): C {
+function withLuck<C extends { g: Checked; tells?: Tell[] }>(
+  c: C,
+  m: Material,
+  titled: readonly string[],
+): Omit<C, "tells"> & Pick<Candidate, "told" | "tells"> {
   const { luck, told } = luckily(c.g, m),
     { luck: _, ...recipe } = c.g.recipe,
-    all = [c.told, told].filter(Boolean).join(" ");
-  return { ...c, g: { ...c.g, recipe: { ...recipe, ...(luck ? { luck } : {}) } }, ...(all ? { told: all } : {}) };
+    { tells: own = [], ...rest } = c,
+    tells: Tell[] = [
+      ...[...titled, ...notShown(c.g)].map((says): Tell => ({ about: "title", says })),
+      ...own,
+      ...(told ? [{ about: "luck" as const, says: told }] : []),
+    ];
+  return {
+    ...rest,
+    g: { ...c.g, recipe: { ...recipe, ...(luck ? { luck } : {}) } },
+    ...(tells.length ? { told: tells.map((t) => t.says).join(" "), tells } : {}),
+  };
+}
+/**
+ * A reading in the title that is in the write-up, in the graph's own unit, and that the graph doesn't show: "Fallers took 25.1 seconds" over averages of 15.7 and 12.3. It may well be right, so it stays, and
+ * the student is asked. How far apart two readings are, or how many times one is the other, needn't be printed.
+ */
+function notShown(g: Checked): string[] {
+  const r = g.recipe,
+    said = r.stated.filter((s) => r.title.includes(`{${s.id}}`));
+  if (!said.length) return [];
+  const y = r.y[0] ?? "",
+    measure = r.names[y] ?? y,
+    unit = g.data?.cols.find((c) => c.name === y)?.unit ?? measured(measure).unit,
+    title = fill(r.title, r),
+    p = printed(g),
+    seen = written([...p.on, ...p.over, ...p.under].join(" | "));
+  return said
+    .filter((s) => {
+      const at = title.indexOf(s.text),
+        w = written(s.text)[0];
+      return (
+        !!w &&
+        at >= 0 &&
+        (w.unit ? !!unit && unitsAgree(w.unit, unit) : !unit && w.dp > 0) &&
+        !isDistance(title, { at, end: at + w.end }, { unit, measure }) &&
+        !seen.some((q) => Math.abs(Math.abs(q.v) - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp + 1e-9)
+      );
+    })
+    .map((s) => `The title says ${s.text}. That is in your write-up, and this graph doesn\u2019t show it. Check that the two go together.`);
 }
 
 /** "24 of 108" in the student's own words and "26 of 111" on a picture are two counts of the same thing, and a picture that counts again is of other rows. */
@@ -222,6 +293,8 @@ function measures(material: Material, plan: EyePlan, o: Offer, g: Checked): bool
   // A plan that counts rows names no column of numbers: a picture is of the same thing when it has the columns that stand along it and split it.
   const by = own && !plan.file.y.length ? [plan.file.x, plan.file.by].filter(Boolean) : [];
   if (by.length > 1 && o.table === own!.id && by.every((n) => parts.includes(n))) return true;
+  // One that has the plan's one column and no other counts the same things as the plan does.
+  if (by.length === 1 && ["", "count"].includes(plan.file.how) && o.table === own!.id && parts.length && parts.every((n) => n === by[0])) return true;
   const wanted = y?.num ? [...y.num].filter(Number.isFinite).map((v) => ({ row: "", v, dp: y.dp ?? 0 })) : copied(plan),
     all = heldBy(material, o, g);
   return wanted.length > 0 && wanted.filter((n) => all.some((v) => near(n, v))).length * 2 >= wanted.length;
@@ -449,14 +522,41 @@ export function eyeAsk(plan: EyePlan, paper: Paper, list: readonly Candidate[]):
 /* ---------------- 3. the choice ---------------- */
 
 /** What is shown, and which lines were taken off it, or one line for Haiku on what was wrong. */
-export type Choice = { g: Checked; letter: string; off: string[]; told?: string } | { cant: string };
+export type Choice = { g: Checked; letter: string; off: string[]; told?: string; tells?: Tell[] } | { cant: string };
 /**
  * Whether a picture goes before the plain one: it draws every record or is of the project's own kind, it shows the finding, nothing on it is untrue, and it has the
  * limit the plain one has. Asked for the best, Haiku takes the plainest. Judges who saw 31 such pairs, and weren't told which was which, would have the student show
  * the fuller one in 26 of them; told to prefer the fuller one, Haiku only finds more fault with it. So it says what each picture shows, and this chooses.
  */
 const fuller = (c: Candidate, saw: EyeAnswer["pictures"][number] | undefined, plain: Checked | undefined): boolean =>
-  c.from !== "asked" && saw?.shows === "yes" && !saw.untrue.length && (!plain || !holdsLimit(plain) || holdsLimit(c.g));
+  c.from !== "asked" &&
+  saw?.shows === "yes" &&
+  !saw.untrue.length &&
+  (!plain || ((!holdsLimit(plain) || holdsLimit(c.g)) && !sameLines(c.g, plain) && !partsPair(c.g, plain)));
+/** Pictures that set one measure against another, as a cloud does. */
+const AGAINST: readonly string[] = [
+  "cloud",
+  "curve",
+  "funnel",
+  "volcano",
+  "agree",
+  "quarters",
+  "evens",
+  "placed",
+  "field",
+  "spots",
+  "places",
+  "orbit",
+  "thirds",
+];
+/** A cloud is there for what goes with what, and it draws every record already. Its two measures one under the other, each with a scale of its own, show less of that. */
+export const partsPair = (g: Checked, plain: Checked): boolean =>
+  plain.recipe.set?.shape === "cloud" && !AGAINST.includes(g.recipe.form) && !(g.recipe.form === "panels" && g.recipe.set?.as === "cloud");
+/** Lines over the very readings that the plan's own lines already show: nothing more is on them, and the plan's own print the numbers its title speaks of. */
+export const sameLines = (g: Checked, plain: Checked): boolean =>
+  plain.recipe.set?.shape === "lines" &&
+  (g.recipe.form === "time" || (g.recipe.form === "curve" && g.recipe.set?.kind === "line")) &&
+  (plain.data?.rows ?? 0) >= (g.data?.rows ?? 0);
 /** A limit, a target or a moment is drawn on it. */
 const holdsLimit = (g: Checked): boolean => typeof g.recipe.set?.low === "number" || g.recipe.guide?.kind === "level";
 /**
@@ -470,17 +570,23 @@ export function chosen(list: readonly Candidate[], answer: EyeAnswer): Choice {
   // Every picture has the same title, so what is wrong with it on one is wrong on all.
   const title = list[0] ? printed(list[0].g).title : "",
     lie = answer.pictures.flatMap((p) => p.untrue).find((u) => has(u.said, title) || (has(title, u.said) && clean(u.said).split(" ").length > 2));
-  const plain = list.find((c) => c.from === "asked")?.g,
-    // Of two fuller ones the best goes first, then the project's own kind.
-    rank = (c: Candidate): number => (fuller(c, of(c), plain) ? 4 + Number(c.from === "special") : 0) + (c.letter === best ? 2 : 0);
-  for (const c of lie ? [] : [...list].sort((a, b) => rank(b) - rank(a))) {
+  const own = list.find((c) => c.from === "asked"),
+    plain = own?.g,
+    apart = (c: Candidate): boolean => c !== own && !!plain && partsPair(c.g, plain),
+    // Of two fuller ones the best goes first, then the project's own kind. One that takes a cloud's two measures apart comes last, whatever is best.
+    rank = new Map(
+      list.map((c) => [c, apart(c) ? -1 : (!lie && fuller(c, of(c), plain) ? 4 + Number(c.from === "special") : 0) + (c.letter === best ? 2 : 0)]),
+    ),
+    // Where such a one shows the finding and the cloud a piece of it, the cloud is the piece the title speaks of: what goes with what.
+    enough = !!own && of(own)?.shows === "partly" && !of(own)!.untrue.length && list.some((c) => apart(c) && of(c)?.shows === "yes");
+  for (const c of lie ? [] : [...list].sort((a, b) => rank.get(b)! - rank.get(a)!)) {
     const saw = of(c);
-    if (c.waits || !(saw?.shows === "yes" || (c.keeps && saw?.shows === "partly"))) continue;
+    if (c.waits || !(saw?.shows === "yes" || ((c.keeps || (c === own && enough)) && saw?.shows === "partly"))) continue;
     const g = without(
       c.g,
       saw.untrue.map((u) => u.said),
     );
-    if (g) return { g, letter: c.letter, off: saw.untrue.map((u) => u.said), ...(c.told ? { told: c.told } : {}) };
+    if (g) return { g, letter: c.letter, off: saw.untrue.map((u) => u.said), ...(c.told ? { told: c.told, tells: c.tells } : {}) };
   }
   // What was wrong is said of the picture that would have opened.
   const instead = list.find((c) => c.instead)?.instead,

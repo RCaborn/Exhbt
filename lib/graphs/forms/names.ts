@@ -1,3 +1,4 @@
+import { beside } from "@/components/graphs/draw/asked/marks";
 import type { Graph } from "@/components/graphs/draw/scene";
 import { heads } from "./build-way";
 import { formOf } from "./index";
@@ -244,7 +245,8 @@ const NAMES: Record<string, Record<string, Line>> = {
     dark: "{0}, the dark parts together",
     all: "{0}, all its parts together",
     gap: "{0}, how far apart its two ends are",
-    pct: "{0}, change from first to last in percent",
+    pct: (g, v) => `${rest(v)}, ${beside(g) ? "how much less the smaller is" : "change from first to last"} in percent`,
+    pctup: "{0}, how much more the larger is in percent",
     times: "{0}, how many times the smaller end the larger is",
     rows: "How many there are in all",
     total: "What all the rows add up to",
@@ -257,6 +259,10 @@ const NAMES: Record<string, Record<string, Line>> = {
     in: "How many are within the two limits",
     out: "How many are outside the two limits",
     apart: (_, v) => `How far apart the two are${rest(v) ? ` at ${rest(v)}` : ""}`,
+    part: (_, v) => {
+      const [x, y, there] = rest(v).split("|");
+      return `${x ?? ""}, as a share of ${y ?? ""}${there ? ` at ${there}` : ""}`;
+    },
     move: (_, v) => `${moved(v)}, how far apart the two readings are`,
     movepct: (_, v) => `${moved(v)}, change in percent`,
     movetimes: (_, v) => `${moved(v)}, how many times the smaller reading the larger is`,
@@ -265,6 +271,7 @@ const NAMES: Record<string, Record<string, Line>> = {
     mid: (g, v) => (rest(v) ? `${rest(v)}, ${at(g, "mid", "average")}` : `The ${at(g, "mid", "average")} of them all`),
     midgap: (g, v) => `${rest(v)}, how far apart the two ${at(g, "mid", "average")}s are`,
     midpct: (g, v) => `${rest(v)}, change between the two ${at(g, "mid", "average")}s in percent`,
+    midpctup: (g, v) => `${rest(v)}, how much more the larger ${at(g, "mid", "average")} is in percent`,
     midtimes: (g, v) => `${rest(v)}, how many times the smaller ${at(g, "mid", "average")} the larger is`,
     midmore: "How much more the average of one line moved than the other's",
     high: (g, v) => (rest(v) ? `${rest(v)}, highest` : "Highest"),

@@ -1,4 +1,38 @@
 import { bare } from "./asked-plan";
+/** What a name can't end in once a word is taken off it: "Compaction on". */
+const HANGS = /(?:^|\s)(?:on|off|in|of|the|an?|with|without|to|from|by|for|at|and|or|no|not|per|under|over|than)$/i;
+/**
+ * "Pain neutral 10" and "Pain swear 10" of a "Pain rating out of 10" are "Neutral" and "Swear": a word that all the names have in front or at their end, and that the measure
+ * says as well, tells none of them apart. A unit stays with its number, "about 4 \u00b0C". Null where nothing can go.
+ */
+export function unshared(names: readonly string[], measure: string): string[] | null {
+  if (names.length < 2 || names.length > 8) return null;
+  const said = new Set(bare(measure).split(" ")),
+    w = names.map((n) => squash(n).split(" ")),
+    least = Math.min(...w.map((l) => l.length)),
+    all = (of: (l: string[]) => string): boolean => {
+      const one = [...new Set(w.map((l) => bare(of(l))))];
+      return one.length === 1 && one[0]!.length > 1 && said.has(one[0]!) && !isUnit(of(w[0]!));
+    };
+  let a = 0,
+    b = 0;
+  while (a < least - 1 && all((l) => l[a]!)) a++;
+  while (a + b < least - 1 && all((l) => l[l.length - 1 - b]!)) b++;
+  for (const [x, y] of [
+    [a, b],
+    [a, 0],
+    [0, b],
+  ] as const) {
+    const cut = w.map((l) =>
+      l
+        .slice(x, l.length - y)
+        .join(" ")
+        .replace(/^\(([^()]*)\)$/, "$1"),
+    );
+    if (x + y && cut.every((q) => /\p{L}{3}/u.test(q) && !HANGS.test(q)) && new Set(cut.map(bare)).size === cut.length) return cut;
+  }
+  return null;
+}
 import { measured } from "./measure";
 import { isUnit, squash, unitFactor } from "./num";
 
@@ -85,6 +119,8 @@ export function inOwnUnit(name: string, own?: string): string {
     end: q.index + q[0].trimEnd().length,
   }));
   for (const q of parts) {
+    // "Kg N/ha" is "kg/ha" and says of what.
+    if (q.text.replace(/\s+\p{Lu}[\p{L}\d]{0,4}(?=\s*(?:\/|$))/gu, "") === u) return name;
     const n = isUnit(q.text) || SPANS[one(q.text)] || LONG[one(q.text)] ? against(q.text, u) : null;
     if (n === 1) return name;
     if (n !== null) return name.slice(0, q.at) + u + name.slice(q.end);
@@ -111,7 +147,7 @@ const words = (t: string): string[] =>
     .split(" ")
     .filter((w) => w.length > 1 && !/^(?:of|the|and|on|in|per|for|to|by|vs|an?)$/.test(w));
 /** How many words of a heading a name says, a short one as the start of a long one too: "temp" in "temperature". */
-const says = (name: string, heading: string): number => {
+export const says = (name: string, heading: string): number => {
   const own = words(name);
   return words(heading).filter((h) => own.some((w) => w === h || (h.length > 2 && w.startsWith(h)) || (w.length > 3 && h.startsWith(w)))).length;
 };

@@ -91,6 +91,6 @@ test("what the readers take from a page for the sake of the shape, and what they
     const [t] = await shaped("a05-minus-months"),
       q = redrawn({ ...t!, theirs: { ...t!.theirs!, sets: t!.theirs!.sets.map((s) => ({ ...s, drawn: "line" as const })) } });
     const line = "g" in q ? formOf("asked")!.count(read(q.g), true) : said(q);
-    is("a line with no marks isn't said to have points", /runs as yours does/.test(line ?? ""), line);
+    is("a line with no marks isn't said to have points", /runs as it does in the report/.test(line ?? ""), line);
   }
 });

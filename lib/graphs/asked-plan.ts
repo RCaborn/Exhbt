@@ -23,6 +23,8 @@ export const AskedSchema = z.object({
     /** What a reader calls the values of x and by that are codes or short forms. */
     called: z.array(z.object({ value: z.string(), name: z.string() })),
     leaveOut: z.array(z.object({ column: z.string(), values: z.array(z.string()) })),
+    /** What one row of the file is, in the write-up's own word: "student", "lesson", "decision". */
+    rowIs: z.string(),
   }),
   rows: z.array(z.object({ name: z.string(), values: z.array(z.string()) })),
   across: z.array(z.string()),

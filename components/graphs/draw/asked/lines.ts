@@ -1,4 +1,4 @@
-import { fine, fitRows, near, titleOf } from "@/lib/graphs/forms/kit";
+import { fine, fitRows, near, titleOf, under } from "@/lib/graphs/forms/kit";
 import { footAxis, leftAxis, leftRoom, nameRoom } from "../plane";
 import { r1 } from "../marks";
 import { dateTicks, decades, decadeTicks, ownEnds, scale, ticks, withPlaces, type Scale, type Tick } from "../scale";
@@ -275,6 +275,12 @@ export function lines(s: Scene, g: Graph): Mark[] {
     those = tells?.side && lim0 ? all.filter((m) => m.v !== null && SIDES[tells.side!](m.v, lim0)) : [],
     few = those.length && those.length < all.filter((m) => m.v !== null).length ? new Set(those.map((m) => m.k)) : null,
     column = namedAt(g),
+    // How far a line moved up to its end is told beside its name, where no other line's number stands.
+    stepAt = new Map((column ? [] : (tells?.moves ?? [])).flatMap((q) => (last[q.b.row]?.k === q.b.k ? [[q.b.row, q] as const] : []))),
+    farOf = (q: { text: string; say: string }): string => `${q.text} ${q.say}`.trim(),
+    // Two of them are told at one size: beside a large one a small one would look the less important.
+    stepSize = s.phone ? 21 : 24,
+    loud = [...stepAt.values()].every((q) => s.m(farOf(q), stepSize, "f") <= most),
     // Beside the student's own graph, lines that cross have looks of their own, so that each can be followed.
     looks = frameOf(g) ? crossing(g, all, column?.way) : null,
     named0 = column ? tagsOf(s, g, column.way, column.rows, all, false, looks ?? undefined) : [],
@@ -283,6 +289,8 @@ export function lines(s: Scene, g: Graph): Mark[] {
       if (!m || (mids.length && list.length < 2)) return [];
       const b = dark.includes(r),
         end = atEnd(r),
+        step = stepAt.get(r),
+        far = step ? farOf(step) : "",
         text: Line[] = [
           ...(list.length > 1 ? fitRows(s, name, most, b ? "b" : "r", 3).map((t): Line => ({ text: t, weight: b ? "b" : "r", row: true })) : []),
           ...(mids.length
@@ -297,6 +305,11 @@ export function lines(s: Scene, g: Graph): Mark[] {
                 ]
               : []
             : [
+                ...(!step
+                  ? []
+                  : loud
+                    ? [{ text: far, weight: "f" as const, size: stepSize }]
+                    : fitRows(s, far, most, "b", 3).map((t): Line => ({ text: t, weight: "b" }))),
                 {
                   text: said(g, m),
                   weight: focus.get(r) === m.k ? ("f" as const) : first.has(m.k) ? ("b" as const) : ("r" as const),
@@ -596,7 +609,7 @@ export function lines(s: Scene, g: Graph): Mark[] {
         [0.5, 0.3, 0.7].some((t) =>
           near(s, "finding", say, at(t), box1, { far, prefer: [q.x > (left + right) / 2 ? -1 : 1, 0], ...(big ? { big: text } : { bold: true }) }),
         );
-    if (!put(90, true)) near(s, "finding", `${text} ${say}`.trim(), at(0.5), box1, { far: 90, bold: true });
+    if (stepAt.get(b.row)?.b !== b && !put(90, true)) near(s, "finding", `${text} ${say}`.trim(), at(0.5), box1, { far: 90, bold: true });
     for (const m of [p, q])
       if (last[m.m.row]?.k !== m.m.k || column) {
         if (near(s, "finding", said(g, m.m), { ...m, r: 4 }, box1, { far: 20, prefer: beside(m) })) named1.add(m.m.k);
@@ -620,11 +633,25 @@ export function lines(s: Scene, g: Graph): Mark[] {
         );
     if ((!k && put(90, true)) || put(60, false)) continue;
     // With no room beside the two readings, it stands between their two names.
-    const line: Line = { text: `${gap.text} apart`, weight: "b" },
+    const line: Line = { text: gap.share ? gap.text : `${gap.text} apart`, weight: "b" },
       { w, h } = s.size([line]),
       y1 = (hi.y + lo.y) / 2 - h / 2;
-    if ([hi, lo].every((m) => named.some((t) => t.m.k === m.m.k)) && right + 11 + w <= s.w && s.room.free({ x: right + 11, y: y1, w, h }, 2))
+    if ([hi, lo].every((m) => named.some((t) => t.m.k === m.m.k)) && right + 11 + w <= s.w && s.room.free({ x: right + 11, y: y1, w, h }, 2)) {
       s.write("finding", [line], right + 11, y1, "start", { halo: true });
+      continue;
+    }
+    // Where names stand in a column there, it goes under the lowest of them or over the highest, with a pointer of its own.
+    const said1 = right + 11 + w <= s.w ? line : { ...line, text: gap.text },
+      size = s.size([said1]),
+      down = Array.from({ length: 60 }, (_, i) => (hi.y + lo.y) / 2 - size.h / 2 + i * 4).filter((v) => v + size.h <= foot + 4),
+      up = Array.from({ length: 60 }, (_, i) => (hi.y + lo.y) / 2 - size.h / 2 - i * 4).filter((v) => v >= top - 6),
+      spot =
+        hi.x > right - 30 && right + 11 + size.w <= s.w
+          ? [...down, ...up].find((v) => s.room.free({ x: right + 9, y: v, w: size.w + 2, h: size.h }, 4))
+          : undefined;
+    if (spot === undefined) continue;
+    s.line("finding", `M${r1(hi.x + 2)} ${r1((hi.y + lo.y) / 2)}L${r1(right + 6)} ${r1(spot + size.h / 2)}`, "gx-lead gx-faded");
+    s.write("finding", [said1], right + 11, spot, "start", { halo: true });
   }
   for (const { hi, lo } of between)
     for (const m of [hi, lo])
@@ -764,7 +791,11 @@ export function limitName(s: Scene, g: Graph, o: { x: Scale; y: Scale; left: num
     box = { x: o.left + 2, y: o.top - 2, w: o.right - o.left, h: o.foot - o.top };
   if (!s.words) return;
   if (lim.on === "across") {
-    near(s, "guides", text, { x: o.x(lim.high), y: o.top + 12, r: 2 }, box, { far: 40 });
+    // On a phone the name takes a narrower column beside its line, and stands under the picture where there is none. A line that nobody names says nothing.
+    const to = { x: o.x(lim.high), y: o.top + 12, r: 2 };
+    const whole = (max: number): boolean => !fitRows(s, text, max, "r", 4).some((r) => r.endsWith("\u2026"));
+    if (!near(s, "guides", text, to, box, { far: 40 }) && !(whole(72) && whole(72 * 0.7) && near(s, "guides", text, to, box, { far: 40, max: 72 })))
+      under(s, `The upright line: ${text}.`);
     return;
   }
   const y = o.y(lim.high),
@@ -787,7 +818,10 @@ export function limitSaid(g: Graph): string {
     as = l.on === "values" ? clockOf(g) : undefined,
     num = (v: number, bare = false) => {
       if (as) return clockText(v, as);
-      const u = l.on === "values" ? String(g.r.set?.unit ?? "") : "";
+      const year = l.on === "across" ? yearSaid(g, v) : null;
+      if (year) return year;
+      // "Test frequency, Hz" along the bottom makes it "1,123 Hz".
+      const u = l.on === "values" ? String(g.r.set?.unit ?? "") : (/,\s([^\s,]{1,8})$/.exec(g.name("at"))?.[1] ?? "");
       return withUnit(plain(v, dp), bare && !/^[£$€]/.test(u) ? undefined : u || undefined);
     },
     name = l.name.trim();

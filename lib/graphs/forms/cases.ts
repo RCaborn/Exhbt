@@ -114,6 +114,12 @@ const after = (s: string): string =>
       .replace(/[,(].*$/, "")
       .trim(),
   );
+/** "Runs with a failed test" of runs is "with a failed test", and "failed runs" is "failed": the picture says "runs" itself. */
+export const ofLots = (said: string, one: string, lots: string, answer: string): string => {
+  const noun = `(?:${[lots, one].map((q) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
+    rest = said.replace(new RegExp(`^${noun}\\s+(?=\\S)`, "i"), "").replace(new RegExp(`(\\S)\\s+${noun}$`, "i"), "$1");
+  return new RegExp(`^${noun}$`, "i").test(rest) ? `with \u201c${answer}\u201d` : rest;
+};
 /** What the counted ones are called: the heading the write-up counts them under, or the answer itself. */
 const yesSaid = (p: Copied | null, levels: readonly string[] | undefined, yes: number, col: string): string => {
   const h = p && p.across.length === 2 ? after(p.across[0]!.name) : "";
@@ -356,7 +362,7 @@ function bundled(p: Copied, m: Material): Parts | null {
               ]),
               set: {
                 as: "bundles",
-                yes: after(p.across[0]!.name),
+                yes: ofLots(after(p.across[0]!.name), low(sayCol(t, B.name)), plural(low(sayCol(t, B.name)), 2), after(R.levels![yes]!)),
                 no: after(R.levels!.find((_, k) => k !== yes && !blank[k]) ?? "not"),
                 one: low(sayCol(t, B.name)),
                 lots: plural(low(sayCol(t, B.name)), 2),

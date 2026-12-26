@@ -1,9 +1,10 @@
-import { namesIn, titleOf, unitsAgree } from "@/lib/graphs/forms/kit";
+import { low, namesIn, titleOf, unitsAgree } from "@/lib/graphs/forms/kit";
 import { measured } from "@/lib/graphs/measure";
 import { normaliseUnit } from "@/lib/graphs/num";
 import { type Written, wordNumber, written } from "@/lib/graphs/written";
 import type { Graph } from "../scene";
 import {
+  beside,
   along,
   clockOf,
   darkRows,
@@ -43,7 +44,12 @@ export type Told = {
   }[];
   /** It counts the marks on one side of the limit. */ side?: Side;
   /** Its numbers are of the limit itself, and no reading's. */ limit: boolean;
-  /** How far apart two lines are at one place, in the title's own words: "30 points". */ gaps?: { a: One; b: One; text: string }[];
+  /** How far apart two lines are at one place, in the title's own words: "30 points", or how much of the other the one is: "84% of planned value". */ gaps?: {
+    a: One;
+    b: One;
+    text: string;
+    share?: true;
+  }[];
   /** How far one line moved between two of its readings: "17 beats", "30%". */ moves?: { a: One; b: One; text: string; say: string }[];
   /** A number of the title's that is nothing on the picture. */ other: boolean;
 };
@@ -87,6 +93,17 @@ function sayRe(name: string): RegExp | null {
     : null;
 }
 
+/** Words behind an amount that make it a size, and the headings of a scale on which that very size is a place: "5 cm apart" where the scale is the distance between two magnets. */
+const SIZES: Record<string, RegExp | undefined> = {
+  apart: /distance|apart|separat|spac|gap|between/i,
+  wide: /width|wide|breadth/i,
+  long: /length|long/i,
+  thick: /thick/i,
+  deep: /depth|deep|below/i,
+  high: /height|high|altitude|elevation|above/i,
+  tall: /height|tall/i,
+  across: /diameter|width|across|distance/i,
+};
 /** The places along the bottom that a title names, with where it names each. */
 export function placesSaid(g: Graph, title: string): { at: number; from: number }[] {
   const c = g.col("at"),
@@ -115,7 +132,8 @@ export function placesSaid(g: Graph, title: string): { at: number; from: number 
   }
   if (c.type === "date" || out.length) return out;
   // Numbers: "81 kVp" by its unit, "week 11" and "15 minutes" by what the scale counts, "1597" where the scale is in years.
-  const unit = measured(foot).unit,
+  // "35% slag" is a place along "Replacement with slag, % by mass".
+  const unit = measured(foot).unit ?? (/%|\bper ?cent\b/i.test(foot) ? "%" : undefined),
     up = unitOf(g),
     own = new Set((foot.match(/\p{L}{3,}/gu) ?? []).filter((w) => COUNTED.test(w)).map(one)),
     // The names of steps with one number in each: "Week 3", "FY2021".
@@ -137,8 +155,23 @@ export function placesSaid(g: Graph, title: string): { at: number; from: number 
   }
   // "Going from 75 to 85 tube volts": two places at once, where no reading is either number.
   for (const m of title.matchAll(/\b(?:from|between)\s+(\d+(?:\.\d+)?)\s*(?:to|and|[-\u2013])\s*(\d+(?:\.\d+)?)(?![\d.]*\d|\s?%)/gi)) {
-    const two = [Number(m[1]), Number(m[2])].map((v) => steps.find((s) => Math.abs(s.v - v) < 1e-9));
-    if (two[0] && two[1] && two[0] !== two[1] && !marksOf(g).some((q) => q.v !== null && [m[1], m[2]].some((t) => Math.abs(q.v! - Number(t)) < 1e-9)))
+    const two = [Number(m[1]), Number(m[2])].map((v) => steps.find((s) => Math.abs(s.v - v) < 1e-9)),
+      // "Between 80 and 96 cm": the unit is the scale's own, and none of the readings has it.
+      byUnit = written(title).some(
+        (w) =>
+          w.at >= m.index &&
+          w.at < m.index + m[0].length &&
+          !!w.unit &&
+          !!unit &&
+          unitsAgree(w.unit, unit) &&
+          !(up && normaliseUnit(up) === normaliseUnit(unit)),
+      );
+    if (
+      two[0] &&
+      two[1] &&
+      two[0] !== two[1] &&
+      (byUnit || !marksOf(g).some((q) => q.v !== null && [m[1], m[2]].some((t) => Math.abs(q.v! - Number(t)) < 1e-9)))
+    )
       out.push({ at: two[0].k, from: m.index + m[0].indexOf(m[1]!) }, { at: two[1].k, from: m.index + m[0].lastIndexOf(m[2]!) });
   }
   if (out.length > 1 && new Set(out.map((q) => q.at)).size > 1 && /\b(?:from|between)\s+\d/i.test(title)) return out;
@@ -157,6 +190,9 @@ export function placesSaid(g: Graph, title: string): { at: number; from: number 
         (yearSaid(g, w.v) !== null || !!c.levels);
     // "8 of 12 months" and "in all 12 months" count them.
     if (!w.unit && (/\b(?:of|all|every|each|both|other)\s+(?:the\s+)?$/i.test(before) || /^\s+of\b/.test(after))) continue;
+    // "Slits 0.25 mm apart" along a scale of positions: how far apart two things are, and no place on it.
+    const size = SIZES[/^[\s\u00a0]+(apart|wide|long|thick|deep|high|tall|across)\b/i.exec(after)?.[1]?.toLowerCase() ?? ""];
+    if (size && !size.test(foot)) continue;
     const mine =
       year ||
       (w.unit !== undefined && !!unit && unitsAgree(w.unit, unit) && (!(up && normaliseUnit(up) === normaliseUnit(unit)) || lone(w))) ||
@@ -170,7 +206,9 @@ export function placesSaid(g: Graph, title: string): { at: number; from: number 
 }
 
 /** Where a line crosses the one limit on its scale, along the straight stretch between two readings. Null where it never does, or more than once. */
-export function crossingOf(g: Graph, all: readonly One[], row: number): number | null {
+export const crossingOf = (g: Graph, all: readonly One[], row: number): number | null => crossingIn(g, all, row)?.x ?? null;
+/** That place, with the readings on each side of it. */
+function crossingIn(g: Graph, all: readonly One[], row: number): { x: number; from: number; to: number } | null {
   const lim = limitOf(g),
     c = g.col("at");
   if (
@@ -190,13 +228,13 @@ export function crossingOf(g: Graph, all: readonly One[], row: number): number |
     high = isLog(g) && own.every((m) => m.v! > 0) && lim.low > 0,
     X = (v: number) => (wide ? Math.log(v) : v),
     Y = (v: number) => (high ? Math.log(v) : v),
-    out: number[] = [];
+    out: { x: number; from: number; to: number }[] = [];
   own.forEach((b, i) => {
     const a = own[i - 1];
-    if (b.v === lim.low) out.push(b.at!);
+    if (b.v === lim.low) out.push({ x: b.at!, from: b.at!, to: b.at! });
     else if (a && (a.v! - lim.low) * (b.v! - lim.low) < 0) {
       const at = X(a.at!) + ((Y(lim.low) - Y(a.v!)) / (Y(b.v!) - Y(a.v!))) * (X(b.at!) - X(a.at!));
-      out.push(wide ? Math.exp(at) : at);
+      out.push({ x: wide ? Math.exp(at) : at, from: a.at!, to: b.at! });
     }
   });
   return out.length === 1 ? out[0]! : null;
@@ -336,7 +374,7 @@ export function rowsSaid(g: Graph): { row: number; big: string; text: string }[]
     all = marksOf(g),
     filled = (n: number): number => g.words(`${g.r.title.slice(0, n)}x`).length - 1;
   return [...g.r.title.matchAll(/\{(F\d+)\}/g)].flatMap((t) => {
-    const [, kind, name] = /^(?:[^\s:|]{1,3}:(?=[a-z]+:))?(gap|small|pct|times):([\s\S]+)$/.exec(facts.get(t[1]!) ?? "") ?? [],
+    const [, kind, name] = /^(?:[^\s:|]{1,3}:(?=[a-z]+:))?(gap|small|pctup|pct|times):([\s\S]+)$/.exec(facts.get(t[1]!) ?? "") ?? [],
       row = list.indexOf(name ?? ""),
       l = row < 0 ? [] : along(g, all, row).filter((m) => m.v !== null),
       up = (l.at(-1)?.v ?? 0) >= (l[0]?.v ?? 0);
@@ -345,7 +383,13 @@ export function rowsSaid(g: Graph): { row: number; big: string; text: string }[]
       big = title.slice(filled(t.index), end),
       // "24 days", where the title has the word after its number.
       points = /^\s*(?:(?:percentage\s+)?points?|days?|weeks?|months?|years?|hours?|minutes?|seconds?)\b/i.exec(title.slice(end))?.[0].trim();
-    return [{ row, big: points ? `${big} ${points}` : big, text: kind === "pct" ? (up ? "higher" : "lower") : kind === "times" ? "times" : "apart" }];
+    return [
+      {
+        row,
+        big: points ? `${big} ${points}` : big,
+        text: kind === "pctup" ? "higher" : kind === "pct" ? (up && !beside(g) ? "higher" : "lower") : kind === "times" ? "times" : "apart",
+      },
+    ];
   });
 }
 
@@ -384,7 +428,7 @@ function work(g: Graph): Told {
       end = filled(t.index + t[0].length),
       key = (facts.get(t[1]!) ?? "").replace(/^[^\s:|]{1,3}:(?=(?:v|high|low):)/, ""),
       [, kind, rest] =
-        /^(v|high|low|cross|past|short|in|out|limit|apart|move|movepct|movetimes|gap|pct|times|small)(?::([\s\S]*))?$/.exec(
+        /^(v|high|low|cross|past|short|in|out|limit|apart|part|move|movepct|movetimes|gap|pct|times|small)(?::([\s\S]*))?$/.exec(
           key.replace(/^[^\s:|]{1,3}:(?=gap:)/, ""),
         ) ?? [];
     // How far a line went, and how many there are, say nothing of any one place.
@@ -401,6 +445,10 @@ function work(g: Graph): Told {
       const two = twoLines(g).map((r) => all.find((m) => m.row === r && place(g, m.at) === rest)),
         word = /^\s*(?:percentage\s+)?points?\b/i.exec(title.slice(end))?.[0].trim() ?? (/\bpoints\b/i.test(title) ? "points" : "");
       if (two[0] && two[1]) gaps.push({ a: two[0], b: two[1], text: [title.slice(at, end), word].filter(Boolean).join(" ") });
+    } else if (kind === "part") {
+      const [x = "", y = "", there] = (rest ?? "").split("|"),
+        [a, b] = [x, y].map((n) => all.find((m) => m.row === list.indexOf(n) && place(g, m.at) === there));
+      if (a && b) gaps.push({ a, b, text: `${title.slice(at, end)} of ${low(y.replace(/\s*\([^()]*\)\s*$/, ""))}`, share: true });
     } else if (/^(?:move|movepct|movetimes|gap|pct|times|small)$/.test(kind)) {
       const [row1 = "", from, to] = (rest ?? "").split("|"),
         r = list.length === 1 ? 0 : list.indexOf(row1),
@@ -422,9 +470,22 @@ function work(g: Graph): Told {
     } else side = key as Side;
   }
   // A number that stands in the write-up and is one mark's as well.
-  const W = written(title);
+  const W = written(title),
+    foot = measured(g.name("at")).unit;
   W.forEach((w: Written, k) => {
     if (tied.some(([a, b]) => w.at >= a && w.at < b)) return;
+    // "Cut-off measured 1084 Hz" is the write-up's own reading of where the line crosses the limit: between the same two readings as ours, and close to it. A place where
+    // something was measured ("beyond 1.5 m") is no crossing.
+    if (w.unit && foot && unitsAgree(w.unit, foot) && !(unitOf(g) && normaliseUnit(unitOf(g)!) === normaliseUnit(foot))) {
+      const row = [...dark, ...list.map((_, r) => r)].find((r) => {
+        const c = crossingIn(g, all, r);
+        return !!c && w.v > c.from && w.v < c.to && Math.abs(w.v - c.x) <= 0.2 * (c.to - c.from);
+      });
+      if (row !== undefined && !crossed.some((c) => c.row === row)) {
+        crossed.push({ row, at: w.v, v: limitOf(g)!.low, text: title.slice(w.at, w.end), from: w.at });
+        return;
+      }
+    }
     // "At 80 to 96 cm" speaks of centimetres twice, and a reading of 80% is something else.
     const next = W[k + 1],
       unit = w.unit ?? (next && /^\s?(?:to|and|or|-|\u2013)\s?$/.test(title.slice(w.end, next.at)) ? next.unit : undefined);

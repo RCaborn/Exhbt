@@ -46,7 +46,34 @@ function bookIn(t: Table, others: readonly Table[]): Map<string, Entry> | null {
   }
   return [...out.values()].some((e) => e.to.size > 1) ? out : null;
 }
+/**
+ * A list of what each column of another table is, a row for each: "C1 | Patient identifiers on chart". Every code stands in it once, and what it says becomes the column's
+ * name in words. The list may hold more than that, such as a standard for each.
+ */
+function columnsNamed(b: Table, tables: readonly Table[]): void {
+  if (b.n < 2 || b.n > 60 || b.cols.length < 2 || b.cols.length > 6) return;
+  for (const t of tables) {
+    if (t === b) continue;
+    const of = (r: string) => t.cols.find((c) => key(c.name) === key(r)),
+      name = b.cols.find((c) => {
+        const v = c.raw.map(key);
+        return v.every(Boolean) && new Set(v).size === b.n && c.raw.filter(of).length >= Math.max(2, b.n * 0.6);
+      }),
+      says = b.cols.find(
+        (c) =>
+          c !== name &&
+          new Set(c.raw.map((r) => squash(r).toLowerCase())).size === b.n &&
+          c.raw.every((r) => /\p{L}{3}/u.test(r) && squash(r).length <= 90),
+      );
+    if (name && says)
+      name.raw.forEach((r, i) => {
+        const c = of(r);
+        if (c && !c.made && !c.say) c.say = squash(says.raw[i]!).replace(/[?.]$/, "");
+      });
+  }
+}
 export function readCodebooks(tables: readonly Table[]): void {
+  for (const b of tables) columnsNamed(b, tables);
   for (const b of tables) {
     const book = bookIn(b, tables);
     if (!book) continue;

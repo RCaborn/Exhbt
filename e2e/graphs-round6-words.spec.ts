@@ -1138,8 +1138,8 @@ test("words that stay true", async () => {
         title: "The green jug held most",
       });
     is(
-      "a file keeps its name",
-      [jug.plain, jug.every].every((g) => !g || !/cm\u00b3/.test(all2(g))) && press(jug.plain).join(" ").includes("water cm3.csv"),
+      "a file's own name isn't on the graph, nor is a unit made of it",
+      [jug.plain, jug.every].every((g) => !g || !/cm\u00b3|cm3/.test(all2(g))) && press(jug.plain).join(" ").includes("Read from the data file."),
       press(jug.plain),
     );
     for (const [t, want] of [
@@ -1789,7 +1789,7 @@ test("words that stay true", async () => {
       }).plain;
     is(
       '"Table of" is no table\'s number',
-      press(rooms).some((t) => /^Read from report\.md\b/.test(t)) && !/table of\b/i.test(press(rooms).join(" ")),
+      press(rooms).some((t) => /^Read from the report\.$/.test(t)) && !/table of\b/i.test(press(rooms).join(" ")),
       press(rooms),
     );
     const num = looked((await planOf([file("report.md", lib.replace("Table of", "Table 2. "))])).paper, {
@@ -1808,7 +1808,7 @@ test("words that stay true", async () => {
     }).plain;
     is(
       "a table's own number is kept",
-      press(num).some((t) => /^Read from report\.md, table 2\.$/.test(t)),
+      press(num).some((t) => /^Read from the report, table 2\.$/.test(t)),
       press(num),
     );
     const trips = [
@@ -1842,8 +1842,8 @@ test("words that stay true", async () => {
       };
     const year = press(await sheet("2025")),
       named = press(await sheet("Trips"));
-    is("a sheet called by a year is said to be a sheet", year.includes("Read from vans.xlsx, sheet 2025."), year);
-    is("a sheet with a name goes by it", named.includes("Read from vans.xlsx, Trips."), named);
+    is("a sheet called by a year is said to be a sheet", year.includes("Read from the data file, sheet 2025."), year);
+    is("a sheet with a name goes by it", named.includes("Read from the data file, Trips."), named);
     // One reading left out of the averages is called by its size, and a run by its number.
     const without = async (head: string, measure: string, sign: string, tail: string, rows: string[][], drop: string, prose: string) => {
       const mid = (k: string) => {
