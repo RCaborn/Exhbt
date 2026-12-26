@@ -3,7 +3,7 @@ import { figure } from "../components/graphs/draw/figure";
 import { redrawn } from "../lib/graphs/first";
 import { partOf } from "../lib/graphs/pdf-drawn";
 import { type Source } from "../lib/graphs/recipe";
-import { sourceSaid, unnamed } from "../lib/graphs/source";
+import { sourceSaid, unnamed, whereFrom } from "../lib/graphs/source";
 import { is } from "./graphs";
 import { ask, withFile } from "./fixtures/graphs/cases/r15-asked-kit";
 import { shaped } from "./fixtures/graphs/cases/r16-shape-kit";
@@ -11,6 +11,32 @@ import { shaped } from "./fixtures/graphs/cases/r16-shape-kit";
 /** Where a graph's numbers came from, as anybody may read it: never by a file's own name, which may be a person's name or a candidate number. Every project here is made up. */
 test("where a graph's numbers came from, as anybody may read it", async () => {
   const NAMED = "Anna Bell B1234567 final";
+  /* The same inside a sentence, "Time comes from the data file", beside the table of the numbers. */
+  for (const [from, says] of [
+    [{ kind: "typed", file: `${NAMED}.docx` }, "the write-up"],
+    [{ kind: "csv", file: `${NAMED}.csv` }, "the data file"],
+    [{ kind: "csv", file: `${NAMED} 1.csv and ${NAMED} 2.csv` }, "the data files"],
+    [{ kind: "sheet", file: `${NAMED}.xlsx`, part: "Trips" }, "the sheet \u201cTrips\u201d of the data file"],
+    [{ kind: "sheet", file: `${NAMED}.xlsx`, part: "Costs and sales" }, "the sheet \u201cCosts and sales\u201d of the data file"],
+    [
+      { kind: "sheet", file: `${NAMED}.xlsx`, part: "\u201cSpring\u201d and \u201cAutumn\u201d" },
+      "the sheets \u201cSpring\u201d and \u201cAutumn\u201d of the data file",
+    ],
+    [{ kind: "sheet", file: `${NAMED}.xlsx`, part: "\u201cSpring\u201d and 3 more" }, "the sheets \u201cSpring\u201d and 3 more of the data file"],
+    [{ kind: "sheet", file: `${NAMED}.xlsx` }, "the data file"],
+    [{ kind: "notebook", file: `${NAMED}.ipynb` }, "the notebook"],
+    [{ kind: "doc-table", file: `${NAMED}.docx`, part: "table 2" }, "table 2 of the report"],
+    [{ kind: "doc-table", file: `${NAMED}.docx`, part: "table of" }, "the report"],
+    [{ kind: "pdf-table", file: `${NAMED}.pdf`, part: "table 3 on page 4" }, "table 3 on page 4 of the report"],
+    [{ kind: "pdf-figure", file: `${NAMED}.pdf`, part: "figure 5 on page 2" }, "figure 5 on page 2 of the report"],
+    [{ kind: "pdf-figure", file: `${NAMED}.pdf` }, "a graph in the report"],
+    [{ kind: "picture", file: `${NAMED}.png` }, "a picture"],
+    [{ kind: "picture", file: `${NAMED}.docx`, part: "figure 2" }, "a picture in the report"],
+    [{ kind: "references", file: `${NAMED}.bib` }, "the references"],
+  ] as [Source, string][]) {
+    is(`comes from ${says}`, whereFrom(from) === says, whereFrom(from));
+    is(`and the visitor's copy says the same: ${says}`, whereFrom(unnamed(from)) === says, whereFrom(unnamed(from)));
+  }
   for (const [from, says] of [
     [{ kind: "typed", file: `${NAMED}.docx` }, "Read from the write-up."],
     [{ kind: "typed", file: "" }, "Read from the write-up."],

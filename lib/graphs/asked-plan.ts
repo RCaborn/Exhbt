@@ -61,12 +61,11 @@ export function meant(names: readonly string[], said: string): number {
     same = all.indexOf(q);
   if (!q || same >= 0) return same;
   const within = (a: string, b: string) => !!a && ` ${b} `.includes(` ${a} `),
-    one = (fits: (n: string, i: number) => boolean): number => {
-      const l = all.flatMap((n, i) => (fits(n, i) ? [i] : []));
-      return l.length === 1 ? l[0]! : -1;
-    },
-    near = one((n) => within(q, n) || within(n, q));
-  return near >= 0 || !figuresIn(said) ? near : one((_, i) => figuresIn(names[i]!) === figuresIn(said));
+    that = (fits: (n: string, i: number) => boolean): number[] => all.flatMap((n, i) => (fits(n, i) ? [i] : [])),
+    near = that((n) => within(q, n) || within(n, q)),
+    // Its numbers tell a name only where no words do: of two that hold it, neither is meant more than the other.
+    like = near.length || !figuresIn(said) ? near : that((_, i) => figuresIn(names[i]!) === figuresIn(said));
+  return like.length === 1 ? like[0]! : -1;
 }
 /** "A, B and C", with the rest of a long list counted. */
 export const listed = (l: readonly string[], most = 5): string => {

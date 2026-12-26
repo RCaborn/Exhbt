@@ -246,6 +246,29 @@ export const twoLines = (g: Graph): number[] => {
   return dark.length === 2 ? dark : names(g).length === 2 ? [0, 1] : [];
 };
 
+/** The places at which two lines both have a reading, in order. */
+export const bothAt = (g: Graph, two: readonly number[]): number[] => {
+  const all = marksOf(g).filter((m) => m.v !== null && m.at !== null),
+    has = two.map((r) => new Set(all.filter((m) => m.row === r).map((m) => m.at!)));
+  return [...(has[0] ?? [])].filter((at) => has.every((s) => s.has(at))).sort((a, b) => a - b);
+};
+/** "The gap closed from 27 to 7 points": how far apart the two lines were at first, and are at last. Not where the two numbers are places: "from 1845 to 1885". */
+export function gapTurned(g: Graph, title: string): { w: Written; at: number }[] {
+  const both = /\b(?:gaps?|apart|differences?|distance|lead)\b/i.test(title) ? bothAt(g, twoLines(g)) : [],
+    places = both.length > 1 ? placesSaid(g, title) : [],
+    all = both.length > 1 ? written(title) : [],
+    k = all.findIndex((a, i) => {
+      const b = all[i + 1];
+      return b && /\bfrom\s+\S{0,2}$/i.test(title.slice(0, a.at)) && /^\s*(?:\p{L}+\s+){0,2}to\s+\S{0,2}$/iu.test(title.slice(a.end, b.at));
+    });
+  return k < 0 || places.some((p) => [all[k]!.at, all[k + 1]!.at].includes(p.from))
+    ? []
+    : [
+        { w: all[k]!, at: both[0]! },
+        { w: all[k + 1]!, at: both.at(-1)! },
+      ];
+}
+
 /**
  * The numbers of a title that say how far apart its two lines are at a place it names beside them: "a gap of 27 points in 1845, 7 in 1885". A percentage is left out,
  * because "30% less" is another sum than 30 points.
@@ -255,6 +278,8 @@ export function gapsSaid(g: Graph, title: string): { w: Written; at: number }[] 
     unit = unitOf(g);
   if (shapeOf(g) !== "lines" || two.length !== 2 || !/\b(?:gaps?|apart|difference|behind|ahead|less|more|fewer|higher|lower|than)\b/i.test(title))
     return [];
+  const turned = gapTurned(g, title);
+  if (turned.length) return turned.filter(({ w }) => w.unit !== "%" && (!w.unit || unitsAgree(w.unit, unit)));
   const cuts = [0, ...[...title.matchAll(APART)].map((m) => m.index), title.length + 1],
     spots = placesSaid(g, title);
   return written(title).flatMap((w) => {

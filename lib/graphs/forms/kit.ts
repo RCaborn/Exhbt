@@ -389,7 +389,7 @@ export class Ties {
         };
       if (of !== undefined && w.v === of && /\bof\s(?:the |all |its )?$/.test(words.slice(0, w.at))) {
         of = undefined;
-        const all = whole && !spelt ? this.vouched.find((f) => f.key === whole) : undefined;
+        const all = whole ? this.vouched.find((f) => f.key === whole) : undefined;
         if (all) hold(all);
         continue;
       }
@@ -442,12 +442,32 @@ export class Ties {
       if (spelt) continue;
       const s = this.stated.find((q) => q.text === typed),
         id = s?.id ?? `S${this.stated.length + 1}`;
-      if (!s) this.stated.push({ id, text: typed, value: w.v, quote: squash(this.text.slice(Math.max(0, there.at - 60), there.end + 60)) });
+      if (!s) this.stated.push({ id, text: typed, value: w.v, quote: quoted(this.text, there.at, there.end) });
       put(`{${id}}`);
     }
     said(words.length);
     return { words: out + words.slice(from), loose };
   }
+}
+/** The most letters of a write-up that are kept on either side of a number. */
+const ROUND = 110;
+/**
+ * What the write-up says round a number, for the student to know it by: its sentence, or the row of the table it stands in. A long one is cut between two words, and
+ * says so with an ellipsis.
+ */
+export function quoted(text: string, at: number, end: number): string {
+  const line = text.lastIndexOf("\n", at - 1) + 1,
+    next = text.indexOf("\n", end),
+    stop = next < 0 ? text.length : next,
+    // "2.5 m." ends a sentence before a capital, and "approx. 3" doesn't.
+    ends = [...text.slice(line, stop).matchAll(/[.!?][\u201d\u2019"')\]]*\s+(?=[\p{Lu}\u201c\u2018"'(])/gu)].map((m) => line + m.index + m[0].length);
+  let a = Math.max(line, ...ends.filter((k) => k <= at)),
+    b = Math.min(stop, ...ends.filter((k) => k >= end));
+  const early = at - a > ROUND,
+    late = b - end > ROUND;
+  if (early) a = text.slice(0, at).search(new RegExp(`(?<=\\s)\\S[^\\n]{0,${ROUND}}$`)) >>> 0;
+  if (late) b = end + (/^[^\n]*(?=\s)/.exec(text.slice(end, end + ROUND))?.[0].length ?? 0);
+  return `${early ? "\u2026 " : ""}${squash(text.slice(a, b))}${late ? " \u2026" : ""}`;
 }
 /** One piece of words tied on its own. */
 export const bind = (words: string, facts: readonly Vouched[], text = ""): Bound & { facts: Fact[]; stated: Stated[] } => {

@@ -15,7 +15,7 @@ import type { PlotData, Recipe } from "../lib/graphs/recipe";
 import { eyeFor, ROAD_PLANS } from "./graph-roads";
 import { FIXTURES, is } from "./graphs";
 
-// "Time for 10 swings comes from pendulum_runs.csv" is read by anyone who presses "See the numbers", and by a screen reader. It has to stop
+// "Time for 10 swings comes from the data file" is read by anyone who presses "See the numbers", and by a screen reader. It has to stop
 // being said of numbers somebody typed over, and it must never be said of rows nobody touched. No page is opened.
 
 // True of a number, a name and a row more or less: a row called something else has changed, and no number in it has.
@@ -87,9 +87,9 @@ test("every road into the editor marks its rows: a new graph, one from another f
   expect(first.choices.length).toBeGreaterThan(0);
   for (const c of first.choices) expect(c.recipe.asRead).toBe(markOfRows(c.rows!));
   const s = sectionOf(first.choices[0]!), t = rowsOf(s.recipe)!.cols.find((c) => /swings/.test(c.name))!.name;
-  expect(line(s)).toMatch(/ from pendulum_runs\.csv\.$/);
+  expect(line(s)).toMatch(/ from the data file\.$/);
   const typed = put(cellIn(s, t, 2, "15.9")).section;
-  expect(line(typed)).toMatch(new RegExp(` from pendulum_runs\\.csv${HAND.replace(".", "\\.")}$`));
+  expect(line(typed)).toMatch(new RegExp(` from the data file${HAND.replace(".", "\\.")}$`));
   // Another file, over rows that had been typed over: they are the new file's now.
   const again = await graphsFrom([swings(RUNS.map(([a, b]) => [a!, b! + 1]))], typed), same = again.choices[0]!;
   expect(same.id).toBe("same");

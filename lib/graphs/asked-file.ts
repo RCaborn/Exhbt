@@ -201,7 +201,10 @@ function numbersIn(p: AskedPlan, paper: Paper, away: ReadonlySet<number>): Numbe
   // A dated event has its name and its day, and nothing was measured.
   if (!Y.length && how !== "count" && p.kind !== "dates") return { cant: `"${how}" needs a column in y.` };
   if (p.kind === "dates" && !Y.length && !by) return { cant: 'Dated events need the column that names each event in "by".' };
-  if (["lines", "cloud", "dates"].includes(p.kind) && !x && !wide) return { cant: `"${p.kind}" needs a column in x.` };
+  if (["lines", "cloud", "dates"].includes(p.kind) && !x && !wide)
+    return {
+      cant: `"${p.kind}" needs a column in x.${p.kind === "lines" && Y.length === 2 ? ' For one number in each of two columns, first and later, use "pairs".' : ""}`,
+    };
   const words = ["count", "share"].includes(how) ? undefined : Y.find((c) => !c.num);
   if (words) return { cant: `The column "${words.name}" holds words, so it has no ${how === "each" ? "numbers to draw" : how}.` };
   const dated = ["count", "share"].includes(how) ? undefined : Y.find((c) => c.type === "date"),
@@ -1002,7 +1005,10 @@ function columnSaid(t: Table, said: string): Col | undefined {
     );
     if (k >= 0) return t.cols[k];
   }
-  return undefined;
+  // "recall_5min" for "recall_5min (/30)": the heading without the brackets at its end, where no other column has the same.
+  const short = (s: string): string => squash(s.replace(/\s*[([][^()[\]]*[)\]]\s*$/, "").replace(/_/g, " ")).toLowerCase(),
+    near = short(said) ? t.cols.filter((c) => short(c.name) === short(said)) : [];
+  return near.length === 1 ? near[0] : undefined;
 }
 /** A column's heading in words, with its unit: "Time, min". */
 const headed = (c: Col, t: Table): string => {

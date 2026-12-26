@@ -1335,7 +1335,10 @@ function limitIn(
             (w) => /^db$/i.test(w.unit ?? "") && [20, 10].some((k) => Math.abs((inPct ? 100 : 1) * 10 ** (w.v / k) - v) <= 0.003 * Math.abs(v)),
           ) ||
           // "Half lost": the half of a number that the source gives, where the limit's own name says half.
-          PARTS.some(([word, k]) => word.test(p.limit.name) && there.some((w) => w > 0 && sameTo(w * k, v, low || high)))),
+          // And "half still members" is 50 on a scale of percentages.
+          PARTS.some(
+            ([word, k]) => word.test(p.limit.name) && [...there, ...(inPct ? [100] : [])].some((w) => w > 0 && sameTo(w * k, v, low || high)),
+          )),
       lost = [a, b].find((v) => !plainly(v) && !there.some((w) => Math.abs(w - Math.abs(v)) < 1e-9));
     if (lost !== undefined) return { cant: `The limit ${number(lost, 0) === String(lost) ? lost : low || high} is nowhere in the source.` };
   }

@@ -54,18 +54,19 @@ export const plan = (p: Some): AskedPlan =>
 export const wrote = (text: string): Promise<Material> => readAll([file("report.md", text)]);
 export const withFile = (name: string, rows: (string | number)[][], text: string): Promise<Material> =>
   readAll([csv(name, rows), file("report.md", text)]);
-export type Out = { g?: Checked; cant: string; differs: string[]; v: (number | null)[]; note: string; tested: string; words: string };
+export type Out = { g?: Checked; cant: string; differs: string[]; told: string[]; v: (number | null)[]; note: string; tested: string; words: string };
 /** The plan drawn, with its numbers, its note and all it says on a page ready to look at. */
 export function ask(m: Material, p: Some): Out {
   const { paper } = paperOf(m),
     q = askedOf(paper.m, paper, plan(p));
-  if ("cant" in q) return { cant: q.cant, differs: [], v: [], note: "", tested: "", words: "" };
+  if ("cant" in q) return { cant: q.cant, differs: [], told: [], v: [], note: "", tested: "", words: "" };
   const r = q.g.recipe,
     G = read(q.g);
   return {
     g: q.g,
     cant: "",
     differs: q.differs,
+    told: q.told ?? [],
     v: marksOf(G).map((x) => (x.v === null ? null : Math.round(x.v * 1000) / 1000)),
     note: r.note ? fill(r.note, r) : "",
     tested: r.tested ?? "",

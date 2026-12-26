@@ -433,7 +433,6 @@ function shares(k: Kit): Says {
     },
     of = (r: number) => real.find((m) => m.row === r),
     each = !pct && real.every((m) => m.of && m.of <= 100),
-    some = !pct && real.some((m) => m.of && m.of <= 100),
     seen = w.asSeen(every, "marks"),
     total = pct ? 0 : sum(real.map((m) => m.of ?? 0)),
     file = k.made === "share" && total ? `${k.n(total)} rows of the data file` : "",
@@ -442,14 +441,13 @@ function shares(k: Kit): Says {
   return {
     marks: [
       file && each && `${file}, one thin line each.`,
-      file && !some && `${file} in ${k.n(every.length)} rows, each thin line 1% of its row.`,
+      file && !each && `${file} in ${k.n(every.length)} rows, each thin line 1% of its row.`,
       each &&
         every.length < 5 &&
         `One thin line for everything counted: ${all(seen.map((t) => k.n(sizes[real.findIndex((m) => m.row === every.indexOf(t))] ?? 0)))}.`,
       each && "One thin line for everything counted.",
-      !some && every.length > 1 && `${k.n(every.length)} ${rows}, each thin line 1% of its row.`,
-      !some && "Each thin line is 1%.",
-      "Thin lines are everything counted, or 1% each where there are over 100.",
+      !each && every.length > 1 && `${k.n(every.length)} ${rows}, each thin line 1% of its row.`,
+      !each && "Each thin line is 1%.",
     ],
     groups: [
       every.length < 5 &&

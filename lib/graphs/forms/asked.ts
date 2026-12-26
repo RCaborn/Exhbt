@@ -32,7 +32,7 @@ import {
 } from "@/components/graphs/draw/asked/marks";
 import { isTheirs, markSaid, theirs } from "@/components/graphs/draw/asked/theirs";
 import { dots, pairs, percent, shares, wholes } from "@/components/graphs/draw/asked/rows";
-import { crossingOf, movesOf, notThere, placesSaid, type Side, SIDES, twoLines } from "@/components/graphs/draw/asked/pointed";
+import { crossingOf, gapTurned, movesOf, notThere, placesSaid, type Side, SIDES, twoLines } from "@/components/graphs/draw/asked/pointed";
 import { endsOf, notTheEnd } from "@/components/graphs/draw/asked/tops";
 import { date, dateShow } from "@/components/graphs/draw/text";
 import { measured } from "../measure";
@@ -326,7 +326,7 @@ export const asked: Form = {
       ["up", ends.filter(([a, b]) => b > a).length, "higher more up rose"],
       ["down", ends.filter(([a, b]) => b < a).length, "lower fewer less quicker down fell"],
     ] as const)
-      if (n && shape !== "lines") out.push({ key, value: n, dp: 0, says: `${says} ${one(g)}`, of: ends.length });
+      if (n && shape !== "lines") out.push({ key, value: n, dp: 0, says: `${says} ${one(g)}`, of: ends.length, whole: "rows" });
     // "Over the 13.9 mm limit" is of the limit, and of no reading that happens to be near it. And "near \u221238 \u00b0C" is where a line crosses it.
     if (lim && !clock && !days && (lim.on === "values" || (g.col("at")?.type === "number" && !clockOf(g, true)))) {
       const u = lim.on === "values" ? unit : foot;
@@ -357,10 +357,10 @@ export const asked: Form = {
         by = (at: number): number => Math.abs(two[0]!.find((m) => m.at === at)!.v! - two[1]!.find((m) => m.at === at)!.v!),
         // "Dropped up to 1.08 m between October and February": where the two are furthest apart.
         widest =
-          /\b(?:up to|at most|as much as|most|widest|biggest|largest|greatest)\b/i.test(titleOf(g)) && both.length > 2
+          /\b(?:up to|at most|as much as|most(?!\s+of\b)|widest|biggest|largest|greatest)\b/i.test(titleOf(g)) && both.length > 2
             ? [both.reduce((a, at) => (by(at) > by(a) ? at : a))]
             : [],
-        spots = [...placesSaid(g, titleOf(g)).map((p) => p.at), ...widest];
+        spots = [...placesSaid(g, titleOf(g)).map((p) => p.at), ...widest, ...gapTurned(g, titleOf(g)).map((p) => p.at)];
       for (const at of new Set(spots.length ? spots : end[0] === end[1] && end[0] !== undefined ? [end[0]!] : [])) {
         const [a, b] = two.map((l) => l.find((m) => m.at === at)?.v);
         if (typeof a !== "number" || typeof b !== "number") continue;

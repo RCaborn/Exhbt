@@ -295,7 +295,7 @@ function noteBy(s: Scene, g: Graph, all: readonly One[], at: (m: One, reading?: 
 
 /** Under the line that the lengths start from, where no scale says what it is. */
 function nought(s: Scene, at: number, foot: number): void {
-  const line: Line = { text: "0", tone: "muted", size: tickSize(s) },
+  const line: Line = { text: "0", tone: "muted", tick: true, size: tickSize(s) },
     { h } = s.size([line]);
   s.write("ground", [line], at, foot + 3, "middle");
   s.h = foot + h + 6;

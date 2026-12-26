@@ -3,6 +3,7 @@ import { keptWhole } from "@/components/charts/table-letters";
 import { byHand } from "@/lib/graph-as-read";
 import { sizeOf } from "@/lib/graphs/recheck";
 import type { Fact, PlotData, Recipe } from "@/lib/graphs/recipe";
+import { whereFrom } from "@/lib/graphs/source";
 import { partsRead, rowsCalled } from "./called";
 import { rowsOf, type Checked } from "./draw";
 import { shareCells } from "./draw/parts";
@@ -61,16 +62,15 @@ export const slicer = (G: Graph) => (cs: Condition[]): string => {
   return out.join(", ");
 };
 
-/** Where the readings behind the graph were: "Time for 10 swings and pendulum length come from pendulum_runs.csv", and whether any was typed over since. */
+/**
+ * Where the readings behind the graph were: "Time for 10 swings and pendulum length come from the data file", and whether any was typed over since. A file's own
+ * name is in no graph, in the editor or on a page: people name a file after themselves, and the editor names it beside the rows.
+ */
 const source = (r: Recipe, cols: string[], data: PlotData): string => `${from(r, cols)}${byHand(r, data) ? ", and some of the rows were changed by hand since" : ""}.`;
 function from(r: Recipe, cols: string[]): string {
-  const { kind, file, part } = r.from, names = [...new Set(cols.map((c) => c.replace(/ \((?:average|median) [^)]*\)$/, "")))].map((c, i) => (i ? low(c) : c));
-  if (kind === "typed" || (!file && !part)) return "These numbers are in the write-up";
-  // Sheets with the same columns are read as one table, and the engine names them itself: “Before” and “After”, or “Site A” and 3 more (stacked.ts).
-  // A graph kept before that holds the bare names, "3H and 3W", and is told apart as it always was.
-  const several = !!part && /^“.*”(?:, | and )/.test(part), bare = several ? [] : (part?.split(/ and |, /) ?? []);
-  const sheets = several ? `the sheets ${part}` : `the ${bare.length > 1 ? "sheets" : "sheet"} ${bare.map((b) => `“${b}”`).join(" and ")}`;
-  const at = [part && kind === "sheet" ? sheets : part, file].filter(Boolean).join(" of ");
+  const names = [...new Set(cols.map((c) => c.replace(/ \((?:average|median) [^)]*\)$/, "")))].map((c, i) => (i ? low(c) : c));
+  if (r.from.kind === "typed") return "These numbers are in the write-up";
+  const at = whereFrom(r.from);
   // A count of the rows themselves has no measured column to name.
   if (!names.length) return `${cap(r.names.rows ?? "These numbers")} come from ${at}`;
   return `${cap(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!)} ${names.length > 1 ? "come" : "comes"} from ${at}`;

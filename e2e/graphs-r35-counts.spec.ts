@@ -1,5 +1,7 @@
 import { test } from "@playwright/test";
 import { countsIn } from "../lib/graphs/asked-counts";
+import { fill } from "../components/graphs/draw/text";
+import { editedAgain } from "../lib/graphs/recount";
 import { is } from "./graphs";
 import { ask, wrote } from "./fixtures/graphs/cases/r15-asked-kit";
 
@@ -153,6 +155,65 @@ I took water from five streams. The guideline is 50 mg/L.
   is("four of five aren't", over("Four of five streams were over the nitrate guideline") !== "drawn");
   is("nor two of five: that many are under it", over("Two of five streams were over the nitrate guideline") !== "drawn");
   is("nor is every stream", over("Every stream was over the nitrate guideline") !== "drawn");
+
+  /* "Three of four agreed with their label": how near is near enough, code can't count, so it leaves that to the look. */
+  const LABELS = await wrote(`# Is the label right?
+
+| Cereal | Found | Label |
+|---|---|---|
+| Wheat biscuits | 12.1 | 12.0 |
+| Bran flakes | 8.6 | 8.8 |
+| Own-brand flakes | 6.9 | 8.0 |
+| Oats | 3.6 | 3.8 |
+
+Three of the four agreed with their label. The own brand held 1.1 mg less than it says.`),
+    label = (title: string): string => {
+      const q = ask(LABELS, {
+        kind: "sides",
+        title,
+        measure: "Iron, mg per 100 g",
+        across: ["Found", "Label"],
+        rows: [
+          ["Wheat biscuits", "12.1", "12.0"],
+          ["Bran flakes", "8.6", "8.8"],
+          ["Own-brand flakes", "6.9", "8.0"],
+          ["Oats", "3.6", "3.8"],
+        ],
+        oneIs: "cereal",
+      });
+      return q.g ? "drawn" : q.cant;
+    };
+  for (const title of [
+    "Three of four cereals agreed with their label; the own brand fell short",
+    "Three of four cereals held less iron than their label says",
+  ])
+    is(`drawn: ${title}`, label(title) === "drawn", label(title));
+  // "Two of four matched" is told of nowhere: neither in the write-up nor by the rows.
+  for (const title of [
+    "All four cereals held less iron than their label says",
+    "Two of four cereals held less iron than their label says",
+    "Two of four cereals matched their label",
+  ])
+    is(`not drawn: ${title}`, label(title) !== "drawn");
+
+  /* A row taken out by hand: the count and what it is out of go with it. */
+  for (const [title, then] of [
+    ["The new map was quicker for three of the five places", "The new map was quicker for three of the four places"],
+    ["The new map was quicker for 3 of 5 places", "The new map was quicker for 3 of 4 places"],
+  ] as const) {
+    const was = ask(m, { ...SIDES, title }).g!,
+      d = was.data!,
+      row = d.cols.find((c) => c.name === "name")!,
+      left = Array.from({ length: d.rows }, (_, i) => i).filter((i) => row.levels![row.v![i]!] !== "Cafe"),
+      levels = row.levels!.filter((l) => l !== "Cafe"),
+      cols = d.cols.map((c) =>
+        c === row
+          ? { ...c, levels, v: left.map((i) => levels.indexOf(row.levels![row.v![i]!]!)) }
+          : { ...c, ...(c.v ? { v: left.map((i) => c.v![i]!) } : {}) },
+      ),
+      after = editedAgain(was, { recipe: was.recipe, data: { ...d, rows: left.length, cols } });
+    is(`one place fewer: ${title}`, fill(after.g.recipe.title, after.g.recipe) === then, fill(after.g.recipe.title, after.g.recipe));
+  }
 
   /* Counts of something else are nobody's business here. */
   const read = (t: string, rows = 5, noun = "place") => countsIn(t, rows, noun).map((c) => `${c.n}`);

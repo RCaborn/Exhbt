@@ -54,9 +54,7 @@ const LESS =
     /\b(?:above|below|over|under|within|past|met|meets?|meeting|reach\p{L}*|miss\p{L}*|short of|beyond|inside|outside|target|standard|limit|guideline|threshold|pass\p{L}*|fail\p{L}*|exceed\p{L}*)\b/iu;
 /** Which way the words nearest a count go, in its own part of the title or, where that has none, in all of it. "Quicker" is less of a time and more of a speed. */
 function wayAt(title: string, c: Count, time: boolean | null): { way: Way; at: number } | null {
-  const cuts = [...title.matchAll(/[;:]|,(?!\d)|\b(?:and|but|while|whereas|though|although)\b/gi)].map((m) => m.index),
-    from = Math.max(0, ...cuts.filter((k) => k < c.at).map((k) => k + 1)),
-    to = Math.min(title.length, ...cuts.filter((k) => k >= c.end)),
+  const [from, to] = partOf(title, c),
     all = [...title.matchAll(new RegExp(`(?<!\\p{L})(?:(${LESS})|(${MORE})|(${QUICK})|(${SLOW}))(?!\\p{L})`, "giu"))].flatMap(
       (m): { way: Way; at: number }[] => {
         // "Up to 5" and "more than half" say how much, and which way of nothing.
@@ -79,6 +77,15 @@ function timed(g: Graph): boolean | null {
     /\b(?:times?|seconds?|minutes?|hours?|duration|delay|latency|wait(?:ing)?|taken)\b/i.test(name)
     ? true
     : null;
+}
+
+/** "Three of four agreed with the label": how near is near enough is for whoever looks at the picture, and nothing that code can count. */
+const SAME =
+  /\b(?:agree\p{L}*|match\p{L}*|same|equal\p{L}*|alike|similar\p{L}*|unchanged|steady|no (?:change|difference|gap)|close to|level with|in line with|did(?:n.t| not) (?:change|move|differ))\b/iu;
+/** The part of a title, between its commas and its "and"s, that a count stands in. */
+function partOf(title: string, c: Count): [from: number, to: number] {
+  const cuts = [...title.matchAll(/[;:]|,(?!\d)|\b(?:and|but|while|whereas|though|although)\b/gi)].map((m) => m.index);
+  return [Math.max(0, ...cuts.filter((k) => k < c.at).map((k) => k + 1)), Math.min(title.length, ...cuts.filter((k) => k >= c.end))];
 }
 
 /** Why a count in a title isn't the picture's own, or null. Only where each row has two numbers to go from and to, or a limit to be on one side of. */
@@ -117,6 +124,7 @@ export function countDenied(g: Graph, title: string): string | null {
     down = ends.filter(([a, b]) => b < a).length,
     time = timed(g);
   for (const c of said) {
+    if (SAME.test(title.slice(...partOf(title, c)))) continue;
     let good = two ? [up, down] : [];
     if (passed.length) good = [...good, ...passed];
     else {

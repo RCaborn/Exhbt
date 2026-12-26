@@ -56,7 +56,7 @@ test("a graph drawn in a PDF is read from the file and drawn beside theirs, and 
     if (!("live" in k) || !k.live) return;
     const live = k.live;
     const html = figure({ recipe: live.recipe!, data: live.recipe!.data && "in" in live.recipe!.data ? live.recipe!.data.in : undefined }, [680], { id: "t" }).html;
-    is("an employer is told it was read from a figure of the report", /How the data was read<\/summary><ul><li>Read (?:off|from) [^<]*figure 1 on page 2\.<\/li>/.test(html), /<details class="gx-more">[\s\S]*?<\/details>/.exec(html)?.[0]);
+    is("an employer is told it was read from a figure of the report", /How the data was read<\/summary><ul><li>Read off figure 5 on page 2 of the report\.<\/li>/.test(html), /<details class="gx-more">[\s\S]*?<\/details>/.exec(html)?.[0]);
     is("and never that every number is from a data file", !/every number|from the file|\.csv|\.xlsx/i.test(html.replace(/<svg[\s\S]*?<\/svg>/g, "")));
     is("and never the name of the student's file", !/report\.pdf/i.test(html) && !JSON.stringify(live).includes("report.pdf"));
 

@@ -67,7 +67,7 @@ test("no redrawn graph speaks to the student on a visitor's page, or names their
           if (/dissertation|20481|\.pdf/i.test(w)) faults.push(`${n} names the file: ${w.slice(0, 160)}`);
         }
         if (read.graph.recipe.title === NO_TITLE) faults.push(`${n} is headed "${NO_TITLE}"`);
-        if (!words.some((w) => /^Read (?:from|off) the report\b/.test(w))) faults.push(`${n} doesn't say it was read from the report`);
+        if (!words.some((w) => /^Read (?:from|off) (?:\S.* of |a graph in |a picture in )?the report\b/.test(w))) faults.push(`${n} doesn't say it was read from the report`);
       }
   console.log(`published and read as a visitor: ${tried}; refused: ${[...refused].map(([why, k]) => `${k} × ${why}`).join(" | ")}`);
   is("none of them does", faults.length === 0, ...faults.slice(0, 20));

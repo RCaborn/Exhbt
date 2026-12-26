@@ -9,15 +9,16 @@ import type { Source } from "./recipe";
 const SEVERAL = /^files$|\.[A-Za-z]\w{0,5} and (?:.*\.[A-Za-z]\w{0,5}|\d+ more)$/;
 const several = (from: Source): boolean => from.kind !== "sheet" && SEVERAL.test(from.file.trim());
 
+/** "Table 2", or nothing: "Table of daylight in the model" has no number, and "table of" is no place. */
+const placeIn = (from: Source): string => {
+  const part = from.part?.trim() ?? "";
+  return /^(?:table|figure) (?:of|for|showing|shows|with|to|on|by|in|from|below|above)$/i.test(part) ? "" : part;
+};
 /** The line under a graph: "Read from the data file, sheet 2025." */
 export function sourceSaid(from: Source): string {
-  // "Table of daylight in the model" has no number, and "table of" is no place. A sheet whose name is a number says that it is a sheet.
-  const part = from.part?.trim() ?? "",
-    place = /^(?:table|figure) (?:of|for|showing|shows|with|to|on|by|in|from|below|above)$/i.test(part)
-      ? ""
-      : from.kind === "sheet" && part && !/\p{L}/u.test(part)
-        ? `sheet ${part}`
-        : part,
+  // A sheet whose name is a number says that it is a sheet.
+  const part = placeIn(from),
+    place = from.kind === "sheet" && part && !/\p{L}/u.test(part) ? `sheet ${part}` : part,
     then = place ? `, ${place}` : "";
   switch (from.kind) {
     case "typed":
@@ -37,6 +38,33 @@ export function sourceSaid(from: Source): string {
       return /\.(?:png|jpe?g|webp|gif)$/i.test(from.file) ? "Read off a picture." : `Read off a picture in the report${then}.`;
     default:
       return `Read from the data file${several(from) ? "s" : ""}${then}.`;
+  }
+}
+
+/** The same inside a sentence, "Time and length come from the data file": a sheet stands in quotation marks there, and several read as one table have them already (stacked.ts). */
+export function whereFrom(from: Source): string {
+  const place = placeIn(from);
+  switch (from.kind) {
+    case "typed":
+      return "the write-up";
+    case "references":
+      return "the references";
+    case "notebook":
+      return "the notebook";
+    case "doc-table":
+    case "pdf-table":
+    case "pdf-figure":
+      return `${place ? `${place} ${from.kind === "pdf-figure" && !/\bpage\b/i.test(place) ? "in" : "of"} ` : from.kind === "pdf-figure" ? "a graph in " : ""}the report`;
+    case "picture":
+      return /\.(?:png|jpe?g|webp|gif)$/i.test(from.file) ? "a picture" : "a picture in the report";
+    default: {
+      const sheets = !place
+        ? ""
+        : /^\u201c.*\u201d(?:, | and )/.test(place)
+          ? `the sheets ${place} of `
+          : `the sheet \u201c${place.replace(/^\u201c|\u201d$/g, "")}\u201d of `;
+      return `${from.kind === "sheet" ? sheets : ""}the data file${several(from) ? "s" : ""}`;
+    }
   }
 }
 
