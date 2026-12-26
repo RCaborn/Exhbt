@@ -6,18 +6,6 @@ import type { Checked } from "./draw";
 /** The words round the pile of "Could it be luck?" (decision 0057). `each` says what a dot is; a press on one says its value (depths-press.ts). */
 export type DealtWords = Omit<Says, "check" | "press"> & { each: string };
 
-/**
- * The engine's words in a reader's. Its "deal" is a card player's, and an employer reads a business deal, so on a page a
- * deal is a try and the rows are shuffled. When lib/graphs/luck-says.ts says it that way itself, nothing here matches.
- */
-const plain = (t: string): string =>
-  t
-    .replace(/\bdeal (the .+?) out again\b/g, "shuffle $1")
-    .replace(/\bTo deal again, toss\b/g, "To try it, toss")
-    .replace(/\bways to deal them\b/g, "ways to shuffle them")
-    .replace(/\bdeals\b/g, "tries")
-    .replace(/\bdeal\b/g, "try");
-
 const PEOPLE = /(?:person|child|pupil|student|adult|(?:^|\b)(?:wo)?man|boy|girl|patient|volunteer|participant|respondent|employee|client|customer|claimant|member|athlete|(?:play|runn|swimm|cycl|ow|driv|rid|teach|learn|vot|work)er)$/i;
 
 /** What only the student knows, each a plain statement that is true or isn't. `one` and `many` are the engine's own names for the rows. */
@@ -41,7 +29,7 @@ export function luckWords(graph: Checked): (DealtWords & { sure: string[] }) | n
   const each = `Each dot is one of those ${n} ${d.every ? "ways" : "tries"}, not one ${one}.${d.as ? ` The bold one${d.as > 1 ? "s" : ""} came out as ${big} as the real one.` : ""} Press a dot to read it.`;
   // The answer first, in words that need no number and claim no proof. Where luck could do it, the engine's own sentence says so.
   const answer = !rare(d) ? "" : d.as ? "Luck alone rarely does this. " : "Luck alone hardly ever does this. ";
-  return { ...words, ...inStepOf(graph, l, data, d.real, says.scale), ask: plain(says.ask), found: answer + plain(says.found), each, sure: sureOf({ recipe, data }, l, one, many) };
+  return { ...words, ...inStepOf(graph, l, data, d.real, says.scale), found: answer + says.found, each, sure: sureOf({ recipe, data }, l, one, many) };
 }
 
 /** A slope as the graph says it: "2.5 points" for every 10% more, and not 0.25 for each 1%. */

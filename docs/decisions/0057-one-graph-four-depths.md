@@ -37,7 +37,7 @@ It never says a finding is proved, only how often luck does as well.
 
 ## Where it lives
 
-- The words and the thousand tries are the engine's: `lib/graphs/stages.ts`, `lib/graphs/luck-says.ts`, `lib/graphs/luck.ts`. `components/graphs/luck-words.ts` puts the answer first, says "try" for "deal", and holds the statements for the student. No AI writes any of them.
+- The words and the thousand tries are the engine's: `lib/graphs/stages.ts`, `lib/graphs/luck-says.ts`, `lib/graphs/luck.ts`. `components/graphs/luck-words.ts` puts the answer first and holds the statements for the student. The engine says "try" and "shuffle" itself now, so the site no longer rewords it (`e2e/graph-luck-plain.spec.ts`). No AI writes any of them.
 - `components/graphs/depths.ts` works them out on the server and sends them as text. `withoutOwn` in `lib/graph-recipe.ts` takes the question out of a public page that may not have it.
 - `components/graphs/depths-press.ts` is what the buttons do. It comes with the first press, at 6 KB zipped or less. Before a press a page with a graph carries about a fifth of a kilobyte more script.
 - The browser makes the tries from the rows it already has, with the server's own seed, so its dots and the server's sentence agree. `e2e/graphs-depths-rules.spec.ts` checks that for every graph kept for the tests.
