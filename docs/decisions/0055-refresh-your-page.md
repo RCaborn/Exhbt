@@ -1,4 +1,4 @@
-Status: built, behind a switch that is off (`EXHBT_REFRESH`). An admin can try it at `/admin/try` (0054).
+Status: accepted, and on for everyone since 26 Dec 2026 (`EXHBT_REFRESH` in `wrangler.jsonc`)
 Date: 24 Dec 2026
 Amends: 0047 (someone whose page is in an earlier look is offered a new one) and 0054 (one more part an admin can try first).
 
@@ -50,7 +50,7 @@ The offer waits while the first steps, the note about the new names (0044) or "Y
 - "Your page hasn't changed." is said only when the server has answered and hasn't taken it. The message doesn't say the page is as it was, because words typed since stay.
 - When a save's answer never comes, the page may have changed or not. All three then say "We couldn't check that your page was saved. Press Retry." If the site was updated while the editor was open, the bar has Reload and no Retry, and the message says "Press Reload."
 
-**The Look menu has two lines.** "New looks" opens the same two copies. "Your page before 24 December" is there once a page has been refreshed, with "Go back to it". On a phone they are in the Look sheet, behind the three dots. A new look is in the menu once: with the lines there, the list under them has only the looks that come with another plan.
+**The Look menu has two lines.** "New looks" opens the same two copies. "Your page before 24 December" is there once a page has been refreshed, with "Go back to it". On a phone they are in the Look sheet, behind the three dots. A new look is in the menu once: with "New looks" there, the list under it has only the looks that come with another plan. Somebody whose plan has no look but the one they are in, as on Free, has no such line. Their list has all eight, with theirs ticked.
 
 All of it is in `components/portfolio-editor/refresh/`. Every editor fetches the small part that asks whether the switch is on and draws the offer's place, about 3 KB zipped with the loading view's. The rest is fetched only for someone who has it on, and the two copies only when they are opened. If the rest can't be fetched, the editor is as it is with the switch off.
 
@@ -125,13 +125,13 @@ The cookie page names it, and every way of answering, while the switch is on for
 
 ## The switch
 
-`EXHBT_REFRESH` is a runtime variable. `on` is on, and anything else is off (`lib/refresh-switch.ts`). It isn't set on live. An admin can turn it on for themselves at `/admin/try` (0054), and in development `/dev/pages?set=story.tiles.refresh` turns it on for one browser.
+`EXHBT_REFRESH` is a runtime variable. `on` is on, and anything else is off (`lib/refresh-switch.ts`). It is `on` on live. While it was off an admin could turn it on for themselves at `/admin/try` (0054), and in development `/dev/pages?set=story.tiles.refresh` turns it on for one browser.
 
 It decides what is offered and never what is shown. Off, every page and every answer of the server is as it was. A page that has been refreshed stays as its owner left it, and so does its note, so the way back is in the Look menu again when the switch is on.
 
 **The code goes live at least a day before the switch does.** `normaliseLayout` drops every key it doesn't know, so a copy of the site from before this decision takes the note and the mark off a page the next time that page saves. While such a copy is still answering, a save it makes on a page with no mark, in the instant between the read and the write of a "Not now", could be written over.
 
-To switch it on for everyone, add its line to `vars` in `wrangler.jsonc`, say it is on in both lists in `e2e/live-switches.spec.ts`, and move the cookie page's date in `lib/legal.ts`, because that page then names the cookie.
+The code went live at 14:51 UTC on 25 December and the switch a day later. The cookie page names the cookie since then, and its date in `lib/legal.ts` is that day's.
 
 The saving and the mark were tried on a real, empty database on 25 Dec 2026, by the site's own load and save. No save was lost to an answer landing beside it.
 
