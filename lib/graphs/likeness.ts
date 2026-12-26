@@ -383,7 +383,10 @@ export function days(names: string[], lo: number, hi: number): Stretch[] | null 
       y = /\b((?:19|20)\d{2})\b/.exec(s)?.[1];
     let a: Stretch | null = null,
       m: RegExpExecArray | null;
-    const span = (y2: number, mo: number, k: number): Stretch => ({ lo: D(y2, mo, 1), hi: D(y2 + Math.floor((mo + k) / 12), (mo + k) % 12, 1) - 1 / 86400 });
+    const span = (y2: number, mo: number, k: number): Stretch => ({
+      lo: D(y2, mo, 1),
+      hi: D(y2 + Math.floor((mo + k) / 12), (mo + k) % 12, 1) - 1 / 86400,
+    });
     if ((m = /\b((?:19|20)\d{2})\s*(?:-|to)\s*((?:19|20)?\d{2})\b/.exec(s))) {
       const e = m[2]!.length === 2 ? Number(m[1]!.slice(0, 2) + m[2]) : Number(m[2]);
       a = { lo: D(Number(m[1]), 0, 1), hi: D(e + 1, 0, 1) - 1 / 86400 };

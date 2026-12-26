@@ -73,9 +73,9 @@ export async function removeFile(fileId: string): Promise<void> {
   }
 }
 
-/** Every stored file an exhbt doc points at: its image sections and a file as the work. */
+/** Every stored file an exhbt doc points at: its image sections, the picture a redrawn graph keeps for "Use my picture again" (decision 0058) and a file as the work. */
 export function fileIdsOf(doc: ExhbtDoc): string[] {
-  const ids = imagesOf(doc).map((i) => i.fileId);
+  const ids = [...imagesOf(doc).map((i) => i.fileId), ...doc.sections.flatMap((s) => (s.kind === "graph" && s.mine ? [s.mine.fileId] : []))];
   if (doc.evidence?.kind === "file" && doc.evidence.fileId) ids.push(doc.evidence.fileId);
   return ids;
 }

@@ -97,7 +97,10 @@ export async function randomFile(r: Rng, n = Math.round(20 * 10 ** (2 * r())), w
   }
   const m = await readAll([
     { name: "results.csv", bytes: new TextEncoder().encode(lines.join("\n")) },
-    { name: "report.md", bytes: new TextEncoder().encode("# Report\n\nThis is a short report on what I measured and how. The results are in the file.\n") },
+    {
+      name: "report.md",
+      bytes: new TextEncoder().encode("# Report\n\nThis is a short report on what I measured and how. The results are in the file.\n"),
+    },
   ]);
   return m;
 }
@@ -137,7 +140,9 @@ export function randomCopied(r: Rng, t: Table, how: Null): Copied | null {
     const figs = int(r, 2, 4),
       top = 10 ** figs;
     v = names.map(() =>
-      Array.from({ length: C }, () => (kind === "shares" ? int(r, 1, 60) : Math.floor(top / 10 + r() * (top * 0.9)) / 10 ** (figs > 2 ? dp : Math.min(1, dp)))),
+      Array.from({ length: C }, () =>
+        kind === "shares" ? int(r, 1, 60) : Math.floor(top / 10 + r() * (top * 0.9)) / 10 ** (figs > 2 ? dp : Math.min(1, dp)),
+      ),
     );
     if (kind === "shares") for (const q of v) if (q[0]! > q[1]!) q.reverse();
   } else {
@@ -154,7 +159,13 @@ export function randomCopied(r: Rng, t: Table, how: Null): Copied | null {
       Array.from({ length: C }, (_, j) => {
         const rows = order.filter((_, q) => g.lv![q] === i && (kind === "shares" || !g2 || !across.length || g2.lv![q] === j));
         if (kind === "shares")
-          return j ? (how === "range" ? int(r, 5, t.n / 2) : rows.length) : how === "range" ? int(r, 1, 5) : rows.filter((q) => f!.lv![q] === yes).length;
+          return j
+            ? how === "range"
+              ? int(r, 5, t.n / 2)
+              : rows.length
+            : how === "range"
+              ? int(r, 1, 5)
+              : rows.filter((q) => f!.lv![q] === yes).length;
         const q = rows
             .map((k) => x.num![k]!)
             .filter((w) => !Number.isNaN(w))

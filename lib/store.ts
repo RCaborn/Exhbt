@@ -10,6 +10,8 @@ import { thingsLeft } from "./exhbt/numbers";
 import { devBlobs } from "./files";
 import { checkGraphs, protectGraphs } from "./graph-check";
 import { plainLeft } from "./graph-recipe";
+// Every way of drawing, for whatever a server page draws of what is stored here.
+import "./graphs/forms/all";
 import type { PlotData } from "./graphs/recipe";
 import { graphsOn } from "./graphs-switch";
 import type { Plan } from "./entitlements";
@@ -239,7 +241,7 @@ export type UsernameLookup = { userId: string; username: string } | { redirectTo
 
 export type AICall = {
   userId: string | null;
-  step: "roadmap" | "exhbt_draft" | "exhbt_rewrite" | "originality" | "link_ranking" | "project_ideas" | "cv_read" | "file_transcribe" | "portfolio_intro" | "figure_pick" | "graph_plan" | "graph_again" | "graph_look";
+  step: "roadmap" | "exhbt_draft" | "exhbt_rewrite" | "originality" | "link_ranking" | "project_ideas" | "cv_read" | "file_transcribe" | "portfolio_intro" | "figure_pick" | "graph_plan" | "graph_again" | "graph_eye";
   model: string;
   inputTokens: number;
   outputTokens: number;

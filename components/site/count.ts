@@ -24,7 +24,7 @@ function send(what: object) {
   if (parseHost(hostname).kind === "portfolio") url = (hostname.endsWith(".localhost") ? `${protocol}//localhost:${port}` : `https://${MARKETING_HOST}`) + url;
   const body = JSON.stringify(what);
   // A string body goes as text/plain, which needs no cross-origin preflight.
-  if (!nav.sendBeacon?.(url, body)) void fetch(url, { method: "POST", body, keepalive: true, mode: "no-cors" });
+  if (!nav.sendBeacon?.(url, body)) void fetch(url, { method: "POST", body, keepalive: true, mode: "no-cors" }).catch(() => undefined);
 }
 
 /** How somebody came to the first page of this document, or null when only the start can say. The page before is known where a browser says it: from this same host. */

@@ -1,9 +1,10 @@
-import { readings, type Apart } from "./behind";
+import { apart, readings, type Apart } from "./behind";
 import { conditions, type Condition } from "@/components/graphs/draw/slice";
 import { dayText, plainNumber, withUnit, plainName } from "./num";
 import type { Behind, Copied, Split } from "./plan";
 import type { Material } from "./read-all";
 import { countedAs, many, nightOf, single } from "./reader";
+import type { Recipe } from "./recipe";
 import { has, sayCol, type Col, type Table } from "./table";
 
 /**
@@ -21,10 +22,12 @@ export const listed = (l: string[], most = 5) => {
   return more ? `${a.join(", ")} and ${more} more` : a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a.at(-1)}` : (a[0] ?? "");
 };
 /** A column's heading as words: "Autumn /40" is "Autumn, out of 40". */
-export const heading = (t: Table, c: Col) => cap(spaced(/\/\s*\d+/.test(c.name) ? c.name : sayCol(t, c.name)).replace(/\s*\/\s*(\d+)\b/, ", out of $1"));
+export const heading = (t: Table, c: Col) =>
+  cap(spaced(/\/\s*\d+/.test(c.name) ? c.name : sayCol(t, c.name)).replace(/\s*\/\s*(\d+)\b/, ", out of $1"));
 
 /** A line of a file isn't a thing, and nor is the word over its numbers. */
-const LINE = /^(?:row|line|entry|record|value|time|datum|data|cell|number|item|case|name|reading|date|index|id|who|whom|code|label|key|ref|initial|unit)s?$/i;
+const LINE =
+  /^(?:row|line|entry|record|value|time|datum|data|cell|number|item|case|name|reading|date|index|id|who|whom|code|label|key|ref|initial|unit)s?$/i;
 export type Rows = {
   /** What one mark is. */ row: string;
   /** The things measured, where each gave more than one mark: "24 areas". */ holds?: string;
@@ -41,7 +44,8 @@ export function rowsSaid(s: Apart, m: Material, /** Every group's count is one t
     /* Eleven swimmers timed in each of eight weeks are 88 readings, not 88 swimmers. Sessions numbered 1 to 3 for each player are sessions still. */ again =
       s.t.cols.some((c) => {
         const w = plainName(c.name).trim().toLowerCase();
-        if ((c.type !== "label" && c.type !== "group") || c.made || c.raw.length !== s.t.n || (single(w) || w) !== s.t.rowName.toLowerCase()) return false;
+        if ((c.type !== "label" && c.type !== "group") || c.made || c.raw.length !== s.t.n || (single(w) || w) !== s.t.rowName.toLowerCase())
+          return false;
         const n = [...rows].map((i) => c.raw[i]!.trim().toLowerCase()).filter(Boolean);
         return n.some((x) => /[a-z]/.test(x)) && new Set(n).size <= n.length / 2;
       }),
@@ -55,7 +59,11 @@ export function rowsSaid(s: Apart, m: Material, /** Every group's count is one t
     word = said ?? ((fits(named) ? named : "") || nightOf(s.t) || own(s.t, rows));
   // Measured more than once each, the marks are readings: 24 areas, before and after, are 48 of them.
   return all > used && word
-    ? { row: s.cells.every((x) => averaged(s.t, x.y)) ? "average" : "reading", holds: `${plainNumber(used, 0)} ${used === 1 ? word : many(word)}`, thing: word }
+    ? {
+        row: s.cells.every((x) => averaged(s.t, x.y)) ? "average" : "reading",
+        holds: `${plainNumber(used, 0)} ${used === 1 ? word : many(word)}`,
+        thing: word,
+      }
     : { row: word && all === used ? word : "reading", thing: word || "reading" };
 }
 
@@ -70,26 +78,25 @@ function own(t: Table, rows: Set<number>): string {
   return names.every(Boolean) && new Set(names).size === names.length ? single(w) || w : "";
 }
 const TIMED = /\b(?:time|day|week|month|year|hour|minute|second|date)s?\b/i;
-/** The part of the file these numbers are about, in words that follow what a row is: "93 readings from 2,400 s on". */
-export function onlySaid(b: Behind, t: Table): string | undefined {
-  const cs = b.only
-    ? conditions(
-        b.only,
-        t.cols.map((c) => c.name),
-      )
-    : null;
+/** The part of the file these numbers are about, in words that follow what a row is: "93 readings from 2,400 s on". `unit` is the measure's, for a column that has none of its own. */
+export function onlySaid(b: Behind, t: Table, unit?: string): string | undefined {
+  const l = t.left.length === 1 ? t.left[0]! : undefined,
+    cs: Condition[] | null = b.only
+      ? conditions(
+          b.only,
+          t.cols.map((c) => c.name),
+        )
+      : /* The one reading the write-up left out, known by its size. */ l?.col && b.y.includes(l.col)
+        ? [{ col: l.col, op: "!=", value: String(t.cols.find((q) => q.name === l.col)!.num![l.row]!) }]
+        : null;
   if (!cs?.length) return undefined;
   const out = cs
     .map((c) => {
       const g = t.cols.find((q) => q.name === c.col);
       if (!g) return "";
       const n = low(heading(t, g)),
-        num =
-          g.type === "date"
-            ? dayText(Date.parse(c.value) / 864e5, g.grain ?? "day")
-            : bare(c.value)
-              ? withUnit(plainNumber(Number(c.value), (c.value.split(".")[1] ?? "").length), g.unit)
-              : spaced(c.value),
+        write = (u?: string) => withUnit(plainNumber(Number(c.value), (c.value.split(".")[1] ?? "").length), u),
+        num = g.type === "date" ? dayText(Date.parse(c.value) / 864e5, g.grain ?? "day") : bare(c.value) ? write(g.unit) : spaced(c.value),
         named = g.type !== "date" && bare(c.value) ? `${n} ${num}` : num,
         timed = g.type === "date" || g.type === "order" || TIMED.test(g.name);
       // "interpreter = no" is the visits without one.
@@ -99,7 +106,17 @@ export function onlySaid(b: Behind, t: Table): string | undefined {
       // A column of noughts and ones is a mark somebody made against a row, so its heading is quoted: 282 clips marked "New".
       if (c.op === "=" && /^[01]$/.test(c.value) && g.levels?.length === 2 && g.levels.every((l) => /^[01]$/.test(l)))
         return `${c.value === "1" ? "" : "not "}marked "${spaced(g.name)}"`;
-      if (c.op === "!=") return `without ${named}`;
+      // One reading by its size: "without the £980 basket", or "without the height of 97 cm". A run or a week is called by its number: "without run 3".
+      if (c.op === "!=") {
+        const u = g.unit ?? unit ?? l?.sign;
+        return !b.y.includes(g.name) || !bare(c.value)
+          ? `without ${named}`
+          : /^[£$€]$/.test(u ?? "")
+            ? `without the ${write(u)} ${n}`
+            : !u && COUNTED_IN.test(n)
+              ? `without the one of ${num0(c.value)} ${COUNTED_IN.exec(n)![0]}`
+              : `without the ${n} of ${write(u)}`;
+      }
       if (c.op === "=") return bare(c.value) || g.type === "date" ? `at ${named}` : `for ${num}`;
       return timed && c.op === ">="
         ? `from ${num} on`
@@ -110,6 +127,9 @@ export function onlySaid(b: Behind, t: Table): string | undefined {
     .filter(Boolean);
   return out.length ? out.join(", ") : undefined;
 }
+/** The heading ends in what its numbers count: "waiting days". One of them is so many days. */
+const COUNTED_IN = /(?:seconds|minutes|hours|days|weeks|months|years|pounds|miles|metres|points|marks|steps|pages|words)$/,
+  num0 = (s: string): string => plainNumber(Number(s), (s.split(".")[1] ?? "").length);
 /** Whether a row is in a slice. A row with nothing in the column might have been, so it counts as in. */
 function within(t: Table, c: Condition, i: number): boolean {
   const g = t.cols.find((q) => q.name === c.col);
@@ -167,7 +187,8 @@ export function lostRows(b: Behind, s: Apart, c: Copied, thing: string, measure:
     sums = new Map<string, number>(),
     sum = (w: string, n: number) => sums.set(w, (sums.get(w) ?? 0) + n);
   for (let i = 0; i < t.n; i++) {
-    if (!t.keep[i] || used.has(i) || !cs.every((q) => within(t, q, i)) || (y0?.levels && has(y0, i) && !b.yes!.includes(y0.levels[y0.lv![i]!]!))) continue;
+    if (!t.keep[i] || used.has(i) || !cs.every((q) => within(t, q, i)) || (y0?.levels && has(y0, i) && !b.yes!.includes(y0.levels[y0.lv![i]!]!)))
+      continue;
     const first = t.cols.map((q) => (q.made ? "" : (q.raw[i]?.trim() ?? ""))).find((w) => /[a-z]/i.test(w)) ?? "",
       gaps = cols.filter((q) => !has(q, i) && !q.spans),
       gap = gaps[0];
@@ -260,6 +281,26 @@ export function meanSaid(t: Table, y: string[]): string {
     k = (q: RegExpExecArray | null) => (!q ? "" : q[1] ? "Mean" : q[2] ? "Average" : "Median");
   return w.length && w.every((q) => k(q) && k(q) === k(w[0]!)) ? k(w[0]!) : "";
 }
+/** What each copied number is of the file's own rows: the average of several readings or their median, by our own sums, or by the name of a column that holds them worked out already. "unsure" where some are averages and the rest one reading each. Nothing for readings, totals and shares, and nothing for one number written on every row. */
+export function middleOf(b: Behind | null | undefined, c: Copied, m: Material): Recipe["each"] {
+  const s = b && !b.miss ? apart(b, c, m) : null,
+    own = s?.cells.filter((q) => q.y && c.rows[q.i]?.cells[q.j]) ?? [];
+  if (!s || !own.length) return undefined;
+  const is = new Set(own.map((q) => q.stat));
+  if (own.some((q) => q.rows.length > 1)) {
+    const held = own.map((q) => new Set(q.rows.map((i) => q.y!.num?.[i]))),
+      /* The average of noughts and ones is a share. */ share = held.every((h) => [...h].every((v) => v === 0 || v === 1));
+    return is.size > 1 || share || !(is.has("mean") || is.has("median")) || held.every((h) => h.size < 2)
+      ? undefined
+      : own.some((q) => q.rows.length < 2)
+        ? "unsure"
+        : is.has("mean")
+          ? "average"
+          : "median";
+  }
+  const said = meanSaid(s.t, [...new Set(own.map((q) => q.y!.name))]);
+  return said === "Median" ? "median" : said || own.every((q) => averaged(s.t, q.y)) ? "average" : undefined;
+}
 /** How each mark was worked out, where the file doesn't hold it as it is drawn: an average of several, one reading less another, answers counted together, dates laid over a cycle. */
 export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing: string): string[] {
   const at = (n: string) => t.cols.find((q) => q.name === n),
@@ -276,7 +317,9 @@ export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing
             .replace(/^(".+") against (".+"), as a percentage/, "how far $1 is below $2, as a percentage")
             .replace(/^the change in/, "the fall in"),
     made = (q: Col) =>
-      round(q.made ?? "").replace(/\bfor each ([a-z]+)$/, (all, w: string) => (LINE.test(w) ? `for each ${thing === "reading" ? "one" : thing}` : all)),
+      round(q.made ?? "").replace(/\bfor each ([a-z]+)$/, (all, w: string) =>
+        LINE.test(w) ? `for each ${thing === "reading" ? "one" : thing}` : all,
+      ),
     part = cap(c.kind === "shares" ? c.across[0]!.name : c.measure);
   const avg = ys.map((q) => /^the average "(.+)" for each (.+?), (.+) and (.+)$/.exec(q.made ?? "")),
     fold = t.notes.map((n) => FOLDED.exec(n)).find(Boolean);
@@ -287,7 +330,7 @@ export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing
   else if (fold && ys.every((q) => !q.made)) out.push(`Each mark is the average of one ${fold[1]}'s ${fold[2]}.`);
   else
     for (const q of ys)
-      if (q.made && !b.cut) out.push(b.yes ? `${part} counts the ${many(who)} ${made(q).replace(/^yes /, "")}.` : `${cap(measure)} is ${made(q)}.`);
+      if (q.made && !b.cut) out.push(b.yes ? `"${part}" counts the ${many(who)} ${made(q).replace(/^yes /, "")}.` : `${cap(measure)} is ${made(q)}.`);
   // Several answers under one name, or one answer under another name.
   const y = ys[0],
     name = (s: string) =>
@@ -296,7 +339,7 @@ export function workedOut(b: Behind, t: Table, c: Copied, measure: string, thing
         .replace(/[^a-z0-9]+/g, " ")
         .trim();
   if (b.yes && y && !y.made && (b.yes.length > 1 || (!/^(?:y|yes|true|1)$/i.test(b.yes[0]!) && name(b.yes[0]!) !== name(part))))
-    out.push(`${part} counts ${listed(b.yes.map((l) => `"${l}"`))}${b.yes.length > 1 ? "" : ` under "${spaced(y.name).slice(0, 60)}"`}.`);
+    out.push(`"${part}" counts ${listed(b.yes.map((l) => `"${l}"`))}${b.yes.length > 1 ? "" : ` under "${spaced(y.name).slice(0, 60)}"`}.`);
   for (const q of [b.rows, b.across])
     if (q?.kind === "ranges") {
       const x = at(q.col);

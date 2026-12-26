@@ -93,7 +93,14 @@ test("a model's answer: right ones pass as they are, wrong ones are put right or
   is("an invented number never reaches the page", missed(o, "digits") && !/73/.test(said(o)), show(o));
   o = ask(cache, { ...P6, title: `The slowest 5% fell to {${b}}`, note: "{F999} requests were saved" });
   is("a slot that isn't in the card drops the note", missed(o, "slots") && !(o.graph!.recipe.note ?? "").includes("999"), show(o));
-  o = ask(await load("10"), { form: "shares", table: "T1", x: "Group", y: ["Count", "Out of"], mark: "F1", title: "83% found the hours with the new signs" });
+  o = ask(await load("10"), {
+    form: "shares",
+    table: "T1",
+    x: "Group",
+    y: ["Count", "Out of"],
+    mark: "F1",
+    title: "83% found the hours with the new signs",
+  });
   is("10 a percentage worked out by the model is refused", missed(o, "digits") && !/%/.test(said(o)), show(o));
   o = ask(cache, { ...P6, title: `Nine times quicker at {${b}}` });
   is("a number in words is checked too", (missed(o, "digits") || missed(o, "claim")) && !/nine/i.test(said(o)), show(o));
@@ -150,7 +157,11 @@ test("a model's answer: right ones pass as they are, wrong ones are put right or
   })) {
     o = ask(cache, { ...P6, form: "marks", ...p });
     const mk = o.graph!.recipe.facts.find((f) => f.id === o.graph!.recipe.mark)!;
-    is(`06 ${name} isn't picked out`, missed(o, "centre") && !["mean"].includes(mk.kind) && !/173|54/.test(said(o)), `${show(o)} mark ${mk.kind} ${mk.text}`);
+    is(
+      `06 ${name} isn't picked out`,
+      missed(o, "centre") && !["mean"].includes(mk.kind) && !/173|54/.test(said(o)),
+      `${show(o)} mark ${mk.kind} ${mk.text}`,
+    );
   }
 
   o = ask(cache, {
@@ -161,7 +172,17 @@ test("a model's answer: right ones pass as they are, wrong ones are put right or
   is("06 a fall prints without a minus sign", said(o) === "The slowest 5% fell by 75.5%", show(o));
 
   /* Odd shapes. */
-  for (const raw of [null, 7, "", "not json", [], {}, { form: "pie" }, { form: "spreads", y: 7, also: { a: 1 }, title: [] }, { graph: { form: "marks" } }]) {
+  for (const raw of [
+    null,
+    7,
+    "",
+    "not json",
+    [],
+    {},
+    { form: "pie" },
+    { form: "spreads", y: 7, also: { a: 1 }, title: [] },
+    { graph: { form: "marks" } },
+  ]) {
     o = choose(cache, raw);
     is(`odd answer ${JSON.stringify(raw)}`, !!o.graph && RecipeSchema.safeParse(o.graph.recipe).success && o.misses.length > 0, show(o));
   }

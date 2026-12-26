@@ -103,7 +103,7 @@ test("the first judges' mends, held for good", async () => {
       rowIs: "space",
       strong: ["Cellar"],
     });
-    is("rows with names in words need no count", !/one mark/.test(words(rooms)), words(rooms));
+    is("rows with names in words need no count", !/one (?:dot|mark)/.test(words(rooms)), words(rooms));
     const codes = small({
       kind: "dots",
       measure: "Damp, %",
@@ -118,11 +118,15 @@ test("the first judges' mends, held for good", async () => {
       rowIs: "cellar",
       strong: ["K5"],
     });
-    is("rows with codes for names say what one is", /5 cellars, one mark each/.test(words(codes)), words(codes));
+    is("rows with codes for names say what one is", /5 cellars, one dot each/.test(words(codes)), words(codes));
     const all = Object.values(deep()),
       many = all.filter((g) => Number(/^\d+/.exec(g.recipe.holds ?? "")?.[0] ?? NaN) < drawn(g));
     for (const g of many)
-      is(`more readings than things, "from": ${g.recipe.holds}`, new RegExp(`\\d from ${g.recipe.holds}`).test(counts(g, drawn(g))), counts(g, drawn(g)));
+      is(
+        `more readings than things, "from": ${g.recipe.holds}`,
+        new RegExp(`\\d from ${g.recipe.holds}`).test(counts(g, drawn(g))),
+        counts(g, drawn(g)),
+      );
     const lots = structuredClone(all.find((g) => g.recipe.form === "marks" && g.recipe.names.row && !g.recipe.small)!),
       n = drawn(lots);
     lots.recipe.holds = `${Math.max(2, Math.floor(n / 3))} jars`;
@@ -146,18 +150,19 @@ test("the first judges' mends, held for good", async () => {
 
   /* ---------------- a foot with nothing in it, and an average's edge ---------------- */
   is("the foot is closed up when it is empty", /\.gx-foot:not\(:has\(/.test(GRAPH_CSS));
-  is("the edge under an average has the colour of the ground", /\.gx-mean-back\{[^}]*stroke:/.test(GRAPH_CSS.replace(/\s*([{}:;,])\s*/g, "$1")), "");
+  /* An average runs behind its own dots, and what tells it from them is that it stands out past them at both ends. */
   let edges = 0;
   for (const [k, g] of Object.entries(deep()))
     for (const w of [720, 340]) {
       const l = [...layout(g, w).svg.matchAll(/<path class="([^"]*)" d="([^"]*)"/g)],
-        back = l.flatMap((m, i) => (/gx-mean-back/.test(m[1]!) ? [i] : []));
-      edges += back.length;
-      if (back.length)
+        tick = l.flatMap((m, i) => (/\bgx-(?:mean|mid)(?![-\w])/.test(m[1]!) ? [i] : [])),
+        dot = l.findIndex((m) => /\bgx-m\b/.test(m[1]!));
+      edges += tick.length;
+      if (tick.length && dot >= 0)
         is(
-          `${k} at ${w}: a tick lies on every edge`,
-          back.every((i) => l.slice(i + 1).some((m) => m[2] === l[i]![2] && /\bgx-(?:mean|mid)(?![-\w])/.test(m[1]!))),
-          back.map((i) => l[i]![2]!.slice(0, 40)).join(" | "),
+          `${k} at ${w}: every average lies behind the dots`,
+          tick.every((i) => i < dot),
+          `${tick.join(",")} against ${dot}`,
         );
     }
   is("some averages were looked at", edges > 8, String(edges));
@@ -221,7 +226,8 @@ test("the first judges' mends, held for good", async () => {
         ["Hedge", "18", "31"],
         ["Path", "14", "27"],
       ],
-      table = (name = (n: string) => n) => `| Bed | Before | After |\n|---|---|---|\n${beds.map(([n, a, b]) => `| ${name(n)} | ${a} | ${b} |`).join("\n")}\n`;
+      table = (name = (n: string) => n) =>
+        `| Bed | Before | After |\n|---|---|---|\n${beds.map(([n, a, b]) => `| ${name(n)} | ${a} | ${b} |`).join("\n")}\n`;
     const text =
         "# Copper tape and snails\n\nI put copper tape round four beds and counted snails for a week before and a week after. Snails fell on the taped beds and rose on the others.\n\n",
       ask = { ...BASE, title: "Snails fell on all four taped beds", rows: r(beds) };
@@ -287,7 +293,9 @@ test("the first judges' mends, held for good", async () => {
       ["Egg stuck more up to 140 \u00b0C, from 12% to 58%", "Egg stuck went from 12% to 44%"].every(
         (title) => !/Your title stops/.test(askAgain({ ...ask, title }, a.paper) ?? ""),
       ),
-      ["Egg stuck more up to 140 \u00b0C, from 12% to 58%", "Egg stuck went from 12% to 44%"].map((title) => askAgain({ ...ask, title }, a.paper)).join(" | "),
+      ["Egg stuck more up to 140 \u00b0C, from 12% to 58%", "Egg stuck went from 12% to 44%"]
+        .map((title) => askAgain({ ...ask, title }, a.paper))
+        .join(" | "),
     );
   }
   /* ---------------- code on its own never pairs two numbers out of the sentences ---------------- */

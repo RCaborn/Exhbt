@@ -36,7 +36,12 @@ test("the search for the readings behind the copied numbers, and what it must no
       return a
         ? JSON.stringify([
             b.stat,
-            a.cells.map((x) => [x.i, x.j, x.rows.length, x.y?.num ? Number((up * x.rows.reduce((q, i) => q + (x.y!.num![i] || 0), 0)).toPrecision(9)) : 0]),
+            a.cells.map((x) => [
+              x.i,
+              x.j,
+              x.rows.length,
+              x.y?.num ? Number((up * x.rows.reduce((q, i) => q + (x.y!.num![i] || 0), 0)).toPrecision(9)) : 0,
+            ]),
           ])
         : "nothing";
     };
@@ -250,7 +255,11 @@ test("the search for the readings behind the copied numbers, and what it must no
       },
       b = behind(slip, m);
     is("a slip: five of six come back", b?.hit === 5 && b.of === 6, JSON.stringify(b));
-    is("a slip: which one, and what the file gives", b?.miss?.row === 1 && b.miss.col === 0 && Math.abs(b.miss.v - right.v) < 0.051, JSON.stringify(b?.miss));
+    is(
+      "a slip: which one, and what the file gives",
+      b?.miss?.row === 1 && b.miss.col === 0 && Math.abs(b.miss.v - right.v) < 0.051,
+      JSON.stringify(b?.miss),
+    );
     const q = b && asks(b, slip, m);
     is(
       "a slip: asked in plain words",
@@ -266,7 +275,9 @@ test("the search for the readings behind the copied numbers, and what it must no
       m = await readAll(w.files),
       aside: Copied = {
         ...w.copied,
-        rows: w.copied.rows.map((r, i) => (i !== 1 ? r : { ...r, cells: [{ ...r.cells[0]!, v: -r.cells[0]!.v, text: `(${r.cells[0]!.text})` }, r.cells[1]!] })),
+        rows: w.copied.rows.map((r, i) =>
+          i !== 1 ? r : { ...r, cells: [{ ...r.cells[0]!, v: -r.cells[0]!.v, text: `(${r.cells[0]!.text})` }, r.cells[1]!] },
+        ),
       },
       b = behind(aside, m);
     is("brackets: an aside is put right", !!b && b.hit === b.of && !b.miss && b.above === true, JSON.stringify(b));
@@ -313,7 +324,12 @@ test("the search for the readings behind the copied numbers, and what it must no
         D.flatMap((d) =>
           Array.from(
             { length: 5 },
-            (_, i): Row => ({ tray: `${s[0]}${d}-${i}`, seed: s, day: d, "height mm": Math.max(0.1, 0.8 + d * (4 + k) + (d ? 4 : 0.4) * G()).toFixed(1) }),
+            (_, i): Row => ({
+              tray: `${s[0]}${d}-${i}`,
+              seed: s,
+              day: d,
+              "height mm": Math.max(0.1, 0.8 + d * (4 + k) + (d ? 4 : 0.4) * G()).toFixed(1),
+            }),
           ),
         ),
       ),
@@ -347,7 +363,7 @@ test("the search for the readings behind the copied numbers, and what it must no
       z = await readAll([file("taps.csv", csv(taps))]);
     is(
       "a time typed in seconds is still read as one",
-      z.tables[0]!.notes.some((n) => /^2 values in "reaction ms" read as seconds/.test(n)),
+      z.tables[0]!.notes.some((n) => /^2 values in "reaction ms" are read as seconds/.test(n)),
       z.tables[0]!.notes.join(" "),
     );
   }
@@ -412,24 +428,26 @@ test("the search for the readings behind the copied numbers, and what it must no
     is("numbers from the column's own range: at most 1 in 1,000, or one", n.range[1] <= Math.max(1, n.range[0] / 1000), say(n.range));
     is("the rows dealt out again: under 1 in 100", n.shuffled[1] <= n.shuffled[0] / 100, say(n.shuffled));
   }
-  /* 5,000 rows and 12 columns, in processor time: other work on the machine doesn't count. */
+  /* 5,000 rows and 12 columns, counted in rows looked at: the same on every machine. The time is only printed. */
   {
     const r = rng(77),
       m = await randomFile(r, 5000, 12),
       t = m.tables[0]!,
-      all: number[] = [];
+      all: number[] = [],
+      looked: number[] = [];
     for (const how of ["any", "range", "shuffled"] as Null[])
       for (let k = 0; k < 5; k++) {
         const c = randomCopied(r, t, how);
         if (!c) continue;
-        hunt(c, m);
+        looked.push(hunt(c, m, Infinity).work / 1e6);
         const u = process.cpuUsage();
         hunt(c, m);
         const v = process.cpuUsage(u);
         all.push((v.user + v.system) / 1000);
       }
     all.sort((a, b) => a - b);
-    is("5,000 rows in under 400 ms", all[all.length - 1]! < 400, all.map((q) => q.toFixed(0)).join(", "));
+
+    is("a search of 5,000 rows looks at no more than 10 million", Math.max(...looked) <= 10, looked.map((q) => q.toFixed(2)).join(", "));
     // A search with much to look at: the clock ends it once the least is done, and the work itself ends it where the clock stands still.
     let c = randomCopied(r, t, "range");
     for (let k = 0; k < 60 && !(c && hunt(c, m, 1e9).work > 1.4 * WORK.least); k++) c = randomCopied(r, t, "range");

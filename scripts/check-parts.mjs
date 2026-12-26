@@ -1,5 +1,5 @@
 /*
- * Reads a finished build and asks: does every page have all its parts?
+ * Reads a finished build and asks: does every page have all its parts, and does it fit where it goes?
  *
  * Next keeps a list for each page of the parts a browser draws. A page that uses a part its own list doesn't have answers 500 to
  * everybody who gets that part. On 25 December 2026 one build in four of the very same code left app/(app)/portfolio/Builder.tsx
@@ -11,10 +11,14 @@
  *   node scripts/check-parts.mjs .next --build <command>    makes the build first, and once more if a part is missing
  *
  * The Worker that goes out is made that way (npm run build:worker), and so are the builds the tests run on.
+ *
+ * Cloudflare takes 10 MB, zipped, and a heavier upload fails at the very end of a release. On 26 December 2026 a branch came to
+ * 12.2 MB, and every test on it had passed. So a build that would be too heavy fails here, where a pull request still shows it.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
 
 const [folder = ".next", flag, ...command] = process.argv.slice(2);
 const server = resolve(folder, "server"), app = join(server, "app");
@@ -64,6 +68,11 @@ function look() {
   return { wrong, pages, parts };
 }
 
+/** The server's code makes up about four fifths of the upload, each file zipped by itself: 6.8 MB of 8.2, and 10.5 of 12.2. */
+const MOST = 8_000_000;
+const weight = () =>
+  readdirSync(server, { recursive: true }).filter((f) => f.endsWith(".js")).reduce((n, f) => n + gzipSync(readFileSync(join(server, f))).length, 0);
+
 function make() {
   const { status } = spawnSync(command.join(" "), { stdio: "inherit", shell: true });
   if (status) process.exit(status ?? 1);
@@ -80,6 +89,14 @@ if (making && found.wrong.length) {
 }
 if (found.wrong.length) {
   console.error(`check:parts: a page would answer with an error.\n\n${say(found)}`);
+  process.exit(1);
+}
+// The tests' own build keeps every name long and is never uploaded.
+const heavy = folder.endsWith("-e2e") ? 0 : weight();
+if (heavy > MOST) {
+  console.error(
+    `check:parts: the server's code weighs ${(heavy / 1e6).toFixed(1)} MB zipped, and ${MOST / 1e6} is the most that fits.\n\n  Cloudflare takes 10 MB for the whole upload. next.config.ts says what keeps it small.\n`,
+  );
   process.exit(1);
 }
 console.log(`check:parts: ok (${found.pages} pages and routes have all ${found.parts} parts they use)`);

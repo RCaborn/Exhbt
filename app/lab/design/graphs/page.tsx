@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FOUND_QUESTION } from "@/components/exhbt-editor/figures/graph/words";
+import { depthsOf } from "@/components/graphs/depths";
 import { Graph } from "@/components/graphs/Graph";
 import made from "@/components/lab/graphs/samples.json";
 import { labGate, labMetadata } from "@/components/lab/server";
@@ -26,7 +27,7 @@ export default async function GraphsPage({ searchParams }: { searchParams: Promi
       <li key={name} className="min-w-0">
         <h3 className="mb-2 text-sm text-[color:var(--pf-soft)]">{name}</h3>
         <div className={CARD}>
-          <Graph recipe={recipe} rows={rows} theme={theme} fallback={<p>This one can’t be drawn.</p>} />
+          <Graph recipe={recipe} rows={rows} theme={theme} depths={depthsOf(recipe, rows, theme)} fallback={<p>This one can’t be drawn.</p>} />
         </div>
       </li>
     ));

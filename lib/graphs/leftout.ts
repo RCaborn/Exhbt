@@ -133,6 +133,31 @@ type Other = {
   /** The other things' own numbers, in the columns that were copied. */ rest: { name: string; spots: Spot[] }[];
   /** And the other steps'. */ steps: { name: string; spots: Spot[] }[];
 };
+/** The row or the column that the copied names were read from: "Cup, 0, 5, 10" over the numbers, "1994/95" beside them. It names what is drawn, so it is never left out of it. */
+function givesNames(T: Tracer, t: Table, which: "r" | "c", at: number): boolean {
+  const s = T.sheets[t.g]!,
+    way = which === "r" ? "along" : "down",
+    low = (x: string) => squash(x).toLowerCase(),
+    l = t.used.filter((u) => (which === "r" ? at < u.p.r : at !== u.p.c));
+  if (l.length < t.used.length) return false;
+  const cell = (u: Used) => low(which === "r" ? s.cell(at, u.p.c) : s.cell(u.p.r, at)),
+    is = (name: string, x: string) => !!x && (low(name) === x || ` ${low(name).replace(/[(),:]/g, " ")} `.includes(` ${x} `)),
+    said = (dim: "i" | "j") => {
+      const names = dim === "i" ? T.q.rows.map((r) => r.name) : T.q.across;
+      return (
+        names.length > 1 &&
+        /* The same number twice may have been found at one of its two places. */ l.filter((u) => is(names[u[dim]] ?? "", cell(u))).length >=
+          Math.max(2, l.length * 0.7)
+      );
+    };
+  if ((t.things === way && said("i")) || (t.points === way && said("j"))) return true;
+  // Steps along the top of a table with no other heading, where one of them was copied: "Cup, 0, 5, 10, 20".
+  const n =
+    which === "r" && l.every((u) => !u.p.heads.length) && s.cell(at, 0) && s.num[at]!.slice(1).every((w, c) => w.length || !s.cell(at, c + 1))
+      ? s.num[at]!.slice(1).flatMap((w) => (w.length ? [w[0]!.v] : []))
+      : [];
+  return n.length > 2 && !s.num.slice(0, at).some((r) => r.some((w) => w.length)) && n.every((v, k) => !k || v > n[k - 1]!) && t.points !== "down";
+}
 /** The rest of a table: the other things, the other points, and what else was measured. */
 export function others(T: Tracer, t: Table): Other {
   const s = T.sheets[t.g]!,
@@ -173,7 +198,7 @@ export function others(T: Tracer, t: Table): Other {
       if (l) l.push(p);
       else by.set(at, [p]);
     }
-    return [...by.values()];
+    return [...by].filter(([at]) => !givesNames(T, t, which, at)).map(([, l]) => l);
   };
   const size = t.used
       .map((u) => Math.abs(u.p.w[0]!.v))
@@ -225,7 +250,10 @@ export function others(T: Tracer, t: Table): Other {
           ? [{ n, far: far(l), as: squash(whole(l[0]!)) || n, spots: l }]
           : [];
       }),
-      uniq = found.filter((x, k) => found.findIndex((y) => y.n === x.n) === k);
+      /* "Badly" down twenty rows of a diary says what kind each row is. It names none of them, and the first of them is nobody's number. */ kinds = (
+        n: string,
+      ) => which === "r" && found.filter((y) => y.n === n).length >= 3,
+      uniq = found.filter((x, k) => found.findIndex((y) => y.n === x.n) === k && !kinds(x.n));
     const things = t.things === way,
       points = t.points === way,
       had = copiedNames.size,
@@ -338,7 +366,9 @@ export function linked(T: Tracer, t: Table, paper: Paper, a: string, b: string):
 /** Where each number was placed in the end, which may be a second table with the same numbers. */
 export const placedIn = (T: Tracer, tr: Trace[][]): Table[] =>
   T.sheets.flatMap((_, g): Table[] => {
-    const used = tr.flatMap((r, i) => r.flatMap((x, j) => (x.hit?.spot?.g === g && (x.is === "placed" || x.is === "line") ? [{ i, j, p: x.hit.spot }] : [])));
+    const used = tr.flatMap((r, i) =>
+      r.flatMap((x, j) => (x.hit?.spot?.g === g && (x.is === "placed" || x.is === "line") ? [{ i, j, p: x.hit.spot }] : [])),
+    );
     return used.length > 1 ? [{ g, used, things: pairsOf(used, (a, b) => a.j === b.j), points: pairsOf(used, (a, b) => a.i === b.i) }] : [];
   });
 /** Rows whose name isn't the one beside their numbers: a name from another table, or one that is nowhere in the material. The name the table gives, by row. */
@@ -380,7 +410,8 @@ export function wrongNames(T: Tracer, tables: Table[], rows: string[], paper: Pa
         none = mine.length > 0 && missing > mine.length / 2;
       const bare = !/[A-Za-z]{2}|[A-Za-z]\d|\d\s?[-\u2013]\s?\d|^[<>]|\d\+$/.test(there);
       if (none) out.push({ i, there, from: bare ? "doubt" : "nowhere" });
-      else if (!linked(T, t, paper, rows[i]!, there)) out.push({ i, there, from: !bare && known >= 2 && known >= rows.length / 2 ? "elsewhere" : "doubt" });
+      else if (!linked(T, t, paper, rows[i]!, there))
+        out.push({ i, there, from: !bare && known >= 2 && known >= rows.length / 2 ? "elsewhere" : "doubt" });
     }
   }
   return out;

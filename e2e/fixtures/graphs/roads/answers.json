@@ -1,0 +1,346 @@
+{
+ "advice-network": {
+  "finding": "The project tested whether the merged Leeds and Hull offices work as one team, and only 20 of 146 advice links crossed between the two offices.",
+  "kind": "picture",
+  "measure": "Advice links between staff, count, one week",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "link",
+  "rowsAre": "links",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Only 20 of 146 advice links crossed between the two offices",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "146 advice links from one week of answers",
+  "file": {
+   "table": "",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "cafe-profit-bridge": {
+  "finding": "The café missed its £44,000 profit budget mainly through food sales and wages, which together took away £23,900, while gas and electricity took away £5,450.",
+  "kind": "picture",
+  "measure": "Effect on year's profit, £; a minus took profit away",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "budget line",
+  "rowsAre": "budget lines",
+  "strong": [
+   "Food sales",
+   "Wages"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Food sales and wages cost the café more profit than energy did",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "Nine accounts lines against budget for the year to July 2025",
+  "file": {
+   "table": "",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "corrie-aspect": {
+  "finding": "The project tested whether corries face north and east, and found 40 of 61 corries (66%) face between north and east, with a mean direction of 52 degrees.",
+  "kind": "picture",
+  "measure": "",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "rowsAre": "",
+  "strong": [
+   "North to east"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Two in three corries face between north and east",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "",
+  "file": {
+   "table": "",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "drinking-fountains": {
+  "finding": "The project set out to see whether London's drinking fountains were spread evenly, and found 13.7 fountains per 100,000 residents in inner London against 4.8 in outer London.",
+  "kind": "picture",
+  "measure": "Fountains mapped per 100,000 residents",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "borough",
+  "rowsAre": "boroughs",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Inner London had more drinking fountains per resident than outer",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "710 fountains counted on an online map over two days",
+  "file": {
+   "table": "",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "extension-programme": {
+  "finding": "The project compared planned and actual dates for 15 tasks and found handover came 20 days late, mostly because the steel frame started 21 days late and everything after it had to wait.",
+  "kind": "picture",
+  "measure": "Planned and actual start and finish dates for each task",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "",
+  "rowsAre": "",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Handover came 20 days late, mostly from a late steel frame",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "15 tasks, planned dates against the site diary",
+  "file": {
+   "table": "",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "falls-screening": {
+  "finding": "The project set out to see how well the Timed Up and Go walking test predicts who falls within six months, and found an area under the ROC curve of 0.83 across 132 people aged 66 and over.",
+  "kind": "picture",
+  "measure": "How well the test tells fallers from non-fallers, area under the ROC curve (1 is perfect, 0.5 is chance)",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "person",
+  "rowsAre": "people",
+  "strong": [],
+  "limit": {
+   "value": "11 seconds",
+   "name": "Cut-off the student chose",
+   "on": "values"
+  },
+  "title": "Slower stand-and-walk times were linked to later falls",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "132 people aged 66 and over, 42 of them fell",
+  "file": {
+   "table": "T1",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "gym-members-staying": {
+  "finding": "Members who took the free induction stayed longer than those on the free first month, with 83% still members at 26 weeks against 58%, and half of the free month group gone by week 38.",
+  "kind": "picture",
+  "measure": "Share still members, %, over weeks followed",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "offer",
+  "rowsAre": "offers",
+  "strong": [
+   "Free induction"
+  ],
+  "limit": {
+   "value": "50%",
+   "name": "Half still members",
+   "on": "values"
+  },
+  "title": "Free induction kept more gym members than a free first month",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "143 members with a joining date; unlikely to be chance",
+  "file": {
+   "table": "",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "knee-angle-agreement": {
+  "finding": "The phone app read knee bend 2.5 degrees higher than the goniometer on average, with 95% limits of agreement from -6.7 to 11.8 degrees, and 10 of 42 differences were bigger than 5 degrees.",
+  "kind": "picture",
+  "measure": "Knee bend, degrees",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "volunteer",
+  "rowsAre": "volunteers",
+  "strong": [
+   "P18"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Phone app read knee bend higher than the clinic goniometer",
+  "note": {
+   "text": "phone probably slipped down the shin",
+   "on": "P18",
+   "at": "Phone app"
+  },
+  "tested": "42 volunteers, each knee measured both ways",
+  "file": {
+   "table": "",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "renting-timeline": {
+  "finding": "The project asked whether the 2025 Renters' Rights Act broke with the past; of the 17 Acts coded, none after 1996 cut tenant protection and all five from 2004 onwards added to it, so the 2025 Act continues a direction 21 years old.",
+  "kind": "picture",
+  "measure": "Acts that cut tenant protection, out of all Acts in the period",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "period",
+  "rowsAre": "periods",
+  "strong": [
+   "1980 to 1996",
+   "2004 to 2025"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Every Act after 1996 gave private renters more protection",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "17 Acts on private renting, 1915 to 2025, coded more or less",
+  "file": {
+   "table": "",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "soil-texture": {
+  "finding": "The project asked whether soil explained the waterlogging, and found the river field held 28% clay on average against 11% in the top field, with 12 of its 14 samples clay loam.",
+  "kind": "picture",
+  "measure": "Clay in each soil sample, %",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "sample",
+  "rowsAre": "samples",
+  "strong": [],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "River field soil held far more clay than the top field",
+  "note": {
+   "text": "by an old river bend, maybe gravel",
+   "on": "River field R10",
+   "at": ""
+  },
+  "tested": "16 samples from the top field and 14 from the river field",
+  "file": {
+   "table": "",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ },
+ "union-election-odds": {
+  "finding": "Society members had 4.4 times the odds of voting in the union election (95% CI 2.4 to 8.2), the strongest of five factors, among 211 students.",
+  "kind": "picture",
+  "measure": "Odds of voting, times the odds for others, with range",
+  "across": [],
+  "acrossName": "",
+  "rows": [],
+  "rowIs": "factor",
+  "rowsAre": "factors",
+  "strong": [
+   "In a society"
+  ],
+  "limit": {
+   "value": "",
+   "name": "",
+   "on": ""
+  },
+  "title": "Society members were more likely to vote in the union election",
+  "note": {
+   "text": "",
+   "on": "",
+   "at": ""
+  },
+  "tested": "211 students in a survey; the range runs from 2.4 to 8.2",
+  "file": {
+   "table": "",
+   "form": "O1",
+   "x": "",
+   "y": [],
+   "by": ""
+  }
+ }
+}

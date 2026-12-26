@@ -512,7 +512,10 @@ const none: Case[] = [
     files: [
       {
         name: "survey.csv",
-        text: csv([["Tree", "Girth cm", "Side"], ...Array.from({ length: 24 }, (_, i) => [`T${i + 1}`, 60 + ((i * 37) % 53), i % 2 ? "North" : "South"])]),
+        text: csv([
+          ["Tree", "Girth cm", "Side"],
+          ...Array.from({ length: 24 }, (_, i) => [`T${i + 1}`, 60 + ((i * 37) % 53), i % 2 ? "North" : "South"]),
+        ]),
       },
       {
         name: "report.md",

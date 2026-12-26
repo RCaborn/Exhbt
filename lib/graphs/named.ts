@@ -50,7 +50,9 @@ function typedIn(m: Settled, s: string): Said[] {
   for (const q of t.matchAll(/(?<![\w.,])[£$€]?(\d[\d,]*(?:\.\d+)?)(?: (?:out )?of (?:the |my |our )?(\d[\d,]*))?/g)) {
     const v = Number(q[1]!.replace(/,/g, "")),
       of = q[2] ? Number(q[2].replace(/,/g, "")) : undefined;
-    const x = m.said.filter((k) => k.role === "value" && Math.abs(k.value) === v && (of === undefined || k.of === of)).sort((a, b) => b.weight - a.weight)[0];
+    const x = m.said
+      .filter((k) => k.role === "value" && Math.abs(k.value) === v && (of === undefined || k.of === of))
+      .sort((a, b) => b.weight - a.weight)[0];
     if (x) out.push(x);
   }
   return out;
@@ -127,7 +129,9 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
           ];
     // "From 8.1% to 3.3%" beside columns whose heading leaves the unit out: the same figures are the same readings.
     if (!fs.length && !("kind" in q))
-      fs.push(...here.filter((f) => ["value", "mean", "median"].includes(f.kind) && !colOf(t, f.cols[0])?.unit && Math.abs(f.value) === Math.abs(q.value)));
+      fs.push(
+        ...here.filter((f) => ["value", "mean", "median"].includes(f.kind) && !colOf(t, f.cols[0])?.unit && Math.abs(f.value) === Math.abs(q.value)),
+      );
     const f = fs.find((k) => kin.includes(k) || here.includes(k));
     if (f) own.push(f);
   }
@@ -138,7 +142,8 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
       const near = here
           .filter((f) => f.kind === "value" && levelOfF(f, v.by) && f.meets.some((h) => h.s === q) && low.includes(levelOfF(f, v.by)!.toLowerCase()))
           .sort(
-            (a, b) => low.indexOf(levelOfF(a, v.by)!.toLowerCase()) - low.indexOf(levelOfF(b, v.by)!.toLowerCase()) || a.cols[0]!.length - b.cols[0]!.length,
+            (a, b) =>
+              low.indexOf(levelOfF(a, v.by)!.toLowerCase()) - low.indexOf(levelOfF(b, v.by)!.toLowerCase()) || a.cols[0]!.length - b.cols[0]!.length,
           ),
         at = title.indexOf(`{${m.ids(q)}}`);
       if (near.length > 1 && at >= 0 && low.indexOf(levelOfF(near[0]!, v.by)!.toLowerCase()) < at) return { f: near[0]! };
@@ -271,7 +276,15 @@ export function picksOut(m: Settled, v: View, mark: F | undefined, title: string
     return f ? { f: related(f, mark) ? mark : f } : { strong: thing ? "" : undefined };
   }
   // "Rises sooner in a warmer room" is about the whole cloud, so no one stop on the way is picked out.
-  if (v.form === "cloud" && !v.small && !mark.parts && mark.conds.length === 1 && mark.conds[0]!.col === v.x && mark.conds[0]!.op === "=" && !ENDS.test(title))
+  if (
+    v.form === "cloud" &&
+    !v.small &&
+    !mark.parts &&
+    mark.conds.length === 1 &&
+    mark.conds[0]!.col === v.x &&
+    mark.conds[0]!.op === "=" &&
+    !ENDS.test(title)
+  )
     return {};
   if (thing && v.small && v.by) {
     const l = levelsOf(mark, col);
@@ -357,7 +370,9 @@ export function unseen(note: string, seen: string[], hasLine: boolean, hasMean: 
 export function echoes(note: string, seen: string[], printsAll: boolean): boolean {
   const slots = /\{|\d/.test(note);
   if (slots && !printsAll) return false;
-  const bare = squash(note.replace(/\{[^}]*\}|[£$€]?\d[\d.,]*\S*/g, " ").replace(/\b(?:at|in|for|the|a|an|on|of|is|was|with|by)\b/gi, " ")).toLowerCase();
+  const bare = squash(
+    note.replace(/\{[^}]*\}|[£$€]?\d[\d.,]*\S*/g, " ").replace(/\b(?:at|in|for|the|a|an|on|of|is|was|with|by)\b/gi, " "),
+  ).toLowerCase();
   if (!bare) return printsAll;
   const said = seen
     .map((n) =>

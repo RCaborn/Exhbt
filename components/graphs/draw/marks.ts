@@ -32,6 +32,11 @@ export function shapePath(shape: Shape, pts: readonly (readonly [number, number]
 export const paintOf = (s: Shape): "dot" | "ring" | "block" | "line" | "fill" =>
   s === "disc" ? "dot" : s === "ring" ? "ring" : s === "square" ? "block" : s === "diamond" || s === "tri" || s === "tridown" ? "fill" : "line";
 
+/** How tall a mark stands, in its own radii, with the weight of its line. */
+export const tallOf = (s: Shape): number => (paintOf(s) === "line" ? 2.92 : paintOf(s) === "fill" ? 2.1 : 2);
+/** How much larger a light mark is drawn, at the most, where a dark one lies on it, so that both show. A stroke only grows longer. */
+export const behindOf = (s: Shape): number => (paintOf(s) === "line" ? 1.35 : 1.7);
+
 /**
  * Piles marks that would sit on top of each other. A mark never moves along its own scale: only
  * across it, by the least that clears its neighbours. Past `room` the pile is squeezed, never cut.
@@ -94,6 +99,44 @@ export function clump(at: readonly number[], d: number, room: number): number[] 
   }
   return off;
 }
+
+/** The most marks in a cloud that a reader can still count, and so the most in which two at one place are set apart. */
+const COUNTABLE = 150;
+/**
+ * How far each mark of a cloud steps along so that two pupils with the same two numbers are two marks: side by side round their own place, four to a line.
+ * They stand closer where another place is near, so that no mark is taken for one of its neighbour's. A mark alone at its place stays on it.
+ */
+export function apart(at: readonly (readonly [number, number])[], d: number): [number, number][] {
+  const off = at.map((): [number, number] => [0, 0]);
+  if (at.length > COUNTABLE) return off;
+  const places = new Map<string, number[]>();
+  at.forEach(([a, b], i) => {
+    const k = `${r1(a)},${r1(b)}`;
+    (places.get(k) ?? places.set(k, []).get(k)!).push(i);
+  });
+  for (const is of places.values()) {
+    if (is.length < 2) continue;
+    const [a, b] = at[is[0]!]!,
+      wide = Math.min(4, is.length),
+      lines = Math.ceil(is.length / 4),
+      free = Math.min(
+        ...[...places.values()]
+          .filter((q) => q !== is && Math.abs(at[q[0]!]![1] - b) < d * lines)
+          .map((q) => Math.abs(at[q[0]!]![0] - a))
+          .filter((q) => q > 0.05),
+      ),
+      step = Math.max(d * 0.45, Math.min(d, free / wide));
+    is.forEach((i, k) => {
+      const line = Math.floor(k / 4),
+        here = Math.min(4, is.length - 4 * line);
+      off[i] = [((k % 4) - (here - 1) / 2) * step, (line - (lines - 1) / 2) * d];
+    });
+  }
+  return off;
+}
+
+/** The most readings at one place that a reader counts one by one. None of so few is hidden under the bar of their average. */
+export const FEW = 14;
 
 /** Radius by how many marks there are: a few rows are easy to see and touch, thousands stay fine. */
 export function radius(n: number, dot: number, phone: boolean): number {

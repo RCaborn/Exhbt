@@ -5,7 +5,7 @@ import { countLeaving, countPage } from "@/components/site/count";
 import { PROFILE_LIMITS } from "@/lib/portfolio-profile";
 import { readGiven } from "@/lib/start/given";
 import { inAppBrowser } from "@/lib/start/in-app";
-import { openKeep, seenThisVisit } from "@/lib/start/keep";
+import { clearGraph, openKeep, seenThisVisit } from "@/lib/start/keep";
 import { holdsFiles } from "@/lib/start/keep-files";
 import { backFrom, cleanStart, hasSaid, openStart, questionsFor, screenOf, stepParam, whyNot, type Question, type Screen, type StartAction, type StartState } from "@/lib/start/state";
 import type { StartKnown } from "@/lib/start-types";
@@ -201,6 +201,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       pause: () => void stage.dispatch({ do: "aside", aside: "pause" }),
       clear() {
         keep.clear();
+        void clearGraph();
         again();
         say("Your answers and files are cleared.");
       },

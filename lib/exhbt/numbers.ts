@@ -1,6 +1,6 @@
 import type { DraftNumber } from "@/lib/ai/exhbt-draft";
 import type { ExhbtDoc } from "./blocks";
-import { asChart, chartValues, fmtMeasure, valueFormatter, type Chart } from "./charts";
+import { asChart, chartTexts, chartValues, fmtMeasure, isReading, valueFormatter, type Chart } from "./charts";
 import { unmarked } from "./emphasis";
 import { misquoted, normaliseNumber, numbersIn, numbersInDoc, numberPaths, numberSpans, unverifiedNumbers } from "./verify";
 
@@ -26,12 +26,14 @@ export interface Left {
   read: boolean;
   we: boolean;
 }
-/** One row of the list to check. `path` is where "Show me" jumps to, or null. */
+/** One row of the list to check. `path` is where "Show me" jumps to, or null. `drawn`: they stand on the graph we drew from the person's files, and `shown` is how it prints them. */
 export interface CheckRow {
   kind: "missing" | "found" | "unknown" | "read" | "we";
   numbers: string[];
   path: string | null;
   quotes: string[];
+  drawn?: true;
+  shown?: string[];
 }
 
 /** A number by its value, so "14,200" and "14200" are one. An entry that isn't a number is itself. */
@@ -177,15 +179,25 @@ export function withNewNumbers(before: ExhbtDoc, after: ExhbtDoc, notFound: stri
 }
 
 /**
+ * Whether a number's place on the page is the graph we drew from the person's files. Code read it there or worked it out from them ("702" from
+ * 40 rows), so there may be no line of theirs to quote, and "we couldn't find it" would be untrue.
+ */
+function onOurGraph(doc: ExhbtDoc, path: string | null | undefined): boolean {
+  const at = /^sections\.(\d+)\.chart$/.exec(path ?? "")?.[1], s = at === undefined ? undefined : doc.sections[Number(at)];
+  return s?.kind === "graph" && !!s.recipe;
+}
+
+/**
  * The waiting numbers we couldn't find in the person's files: all that wait on a project without `checks`, and those with
- * no source on one with. When the sources can't be read (`null`) we don't know, so none is claimed.
+ * no source on one with, but for those on a graph of ours. When the sources can't be read (`null`) we don't know, so none is claimed.
  */
 export function notFoundLeft(doc: ExhbtDoc, sources: NumberSource[] | null): string[] {
   const left = leftToCheck(doc);
   if (!doc.checks) return left;
   if (!sources) return [];
   const found = new Set(sources.map((s) => key(s.value)));
-  return left.filter((n) => !found.has(key(n)));
+  const paths = left.length ? numberPaths(doc) : new Map<string, string>();
+  return left.filter((n) => !found.has(key(n)) && !onOurGraph(doc, paths.get(key(n))));
 }
 
 /** Each value on a graph as the graph prints it: "14,200", "7.9%", "4 min". */
@@ -196,15 +208,24 @@ function printed(raw: Chart): string[] {
   return chartValues(c).map(valueFormatter(c, fmtMeasure));
 }
 
+/** Every number a graph of ours shows, each as it prints it: "1:03" and "44 of 396 (11%)" whole, and the ones in its title and names. */
+function shownOn(raw: Chart): string[] {
+  const c = asChart(raw);
+  return [...new Set([...chartTexts(c).flatMap((t) => (isReading(t) ? [t.trim()] : numbersIn(t))), ...printed(c)])];
+}
+
 /**
- * How the project writes a number, for the person to read: its words' own form ("14,200", "7.9%"), else its graph's. The
- * list itself may hold a bare "14200", since a graph keeps values. The dash of a range ("3–24") isn't part of the number.
+ * How the project writes a number, for the person to read: its words' own form ("14,200", "7.9%", the year 2024 beside a
+ * price of £2,024), else its graph's. The list itself may hold a bare "14200", since a graph keeps values. The dash of a
+ * range ("3–24") isn't part of the number.
  */
 export function numbersAsWritten(doc: ExhbtDoc): (n: string) => string {
   const out = new Map<string, string>();
-  const bare = /^[\d.]+$/;
+  const undashed = (d: ExhbtDoc) => numbersInDoc(d).filter((n) => !/^[-−–]/.test(n));
+  const formed = (list: string[]) => list.filter((n) => !/^[\d.]+$/.test(n));
+  const words = undashed({ ...doc, sections: doc.sections.filter((s) => s.kind !== "graph") });
   const graphs = doc.sections.flatMap((s) => (s.kind === "graph" ? printed(s.chart) : []));
-  for (const form of [...numbersInDoc(doc).filter((n) => !/^[-−–]/.test(n) && !bare.test(n)), ...graphs]) {
+  for (const form of [...formed(words), ...words, ...formed(undashed(doc)), ...graphs]) {
     // A unit can hold a figure of its own ("per 100"): the value is the first number. One the graph rounds isn't this number.
     const k = key(numbersIn(form)[0] ?? "");
     if (k && !out.has(k)) out.set(k, form);
@@ -236,15 +257,23 @@ export function checkRows(doc: ExhbtDoc, sources: NumberSource[] | null): CheckR
   if (!sources) return [...one("unknown", left), ...rest];
 
   const quoteOf = new Map(sources.map((s) => [key(s.value), s.quote]));
-  const missing = left.filter((n) => !quoteOf.has(key(n)));
+  const missing = left.filter((n) => !quoteOf.has(key(n)) && !onOurGraph(doc, paths.get(key(n))));
   const parts = new Map<string, CheckRow>();
+  const prints = doc.sections.map((s) => (s.kind === "graph" && s.recipe ? shownOn(s.chart).map((form) => ({ form, holds: new Set(numbersIn(form).map(key)) })) : []));
   for (const n of left) {
-    const quote = quoteOf.get(key(n));
-    if (quote === undefined) continue;
+    let quote = quoteOf.get(key(n));
     const path = paths.get(key(n)) ?? null;
-    const row = parts.get(partOf(path)) ?? { kind: "found" as const, numbers: [], path, quotes: [] };
+    const drawn = onOurGraph(doc, path);
+    if (quote === undefined && !drawn) continue;
+    const row = parts.get(partOf(path)) ?? { kind: "found" as const, numbers: [], path, quotes: [], ...(drawn ? { drawn, shown: [] } : {}) };
     parts.set(partOf(path), row);
     row.numbers.push(n);
+    if (drawn) {
+      const forms = prints[Number(path!.split(".")[1])]!.filter((p) => p.holds.has(key(n))).map((p) => p.form);
+      row.shown = [...new Set([...row.shown!, ...forms])];
+      // "Between January 2019 and December 2024" says nothing of a price of £2,024.
+      if (quote && !numberSpans(quote).some(({ at }) => forms.some((t) => quote!.startsWith(t, at)))) quote = undefined;
+    }
     // A line that shows two of them is shown once.
     if (quote && row.quotes.length < MAX_QUOTES && !row.quotes.some((q) => numbersIn(q).some((m) => key(m) === key(n)))) row.quotes.push(quote);
   }

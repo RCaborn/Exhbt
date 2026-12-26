@@ -180,11 +180,11 @@ test("the cloud of 5,000 is under 60 KB at its three widths together, and says h
     const bytes = drawn.reduce((n, l) => n + Buffer.byteLength(l.svg), 0), said = new Set(drawn.map((l) => l.said[0]));
     expect(bytes, shapes.join()).toBeLessThan(60 * 1024);
     expect([...said], "one count, true at every width").toHaveLength(1);
-    const count = Number(/Each set shows (\d+) dots/.exec([...said][0]!)![1]);
+    const count = Number(/Each set shows (\d+) (?:dots|crosses|triangles)/.exec([...said][0]!)![1]);
     for (const l of drawn) {
       const sets = [...l.svg.matchAll(/<path id="[^"]*" d="([^"]*)"/g)].map((m) => (m[1]!.split("M").length - 1) / (shapes[0] === "cross" && /v/.test(m[1]!) ? 2 : 1));
-      // Where the two shades have shapes of their own, the strong set also stands in the soft shape for the steps before it.
-      expect(sets.filter((n) => n !== 1), "marks in each set").toEqual(shapes[0] === shapes[1] ? [count, count] : [count, count, count]);
+      // Each set is sent once, in the shape its shade has: the strong set comes in with the marks in its own shape, so there is no third copy of it for the steps before.
+      expect(sets.filter((n) => n !== 1), "marks in each set").toEqual([count, count]);
       expect(sets.filter((n) => n === 1), "one mark at the head of each tall line").toHaveLength(2);
     }
   }

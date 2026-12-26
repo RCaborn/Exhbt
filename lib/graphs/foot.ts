@@ -60,16 +60,18 @@ const CODE = /^(?:[A-Z][a-z]+\s)?(?:[A-Z]{1,2}-?\d{0,3}[a-z]?|\d{1,2})$/;
 /** Names on the graph that are only codes, with what the write-up's own key says each one is: "Model A" is "standard augmentation". */
 export function coded(p: Copied, paper: Paper): { name: string; means: string }[][] {
   let K: Map<string, string[]> | undefined;
-  return [p.rows.map((r) => r.name), p.kind === "dots" || p.kind === "dates" || p.kind === "lines" ? [] : p.across.map((a) => a.name)].flatMap((l) => {
-    const c = l.filter((n) => CODE.test(n));
-    if (c.length < 2 || c.length > 8) return [];
-    K ??= meanings(paper.grids, paper.text);
-    const m = c.flatMap((name) => {
-      const t = K!.get(name.toLowerCase()) ?? K!.get(name.split(" ").at(-1)!.toLowerCase());
-      return t?.[0] && /[a-z]{3}/i.test(t[0]) ? [{ name, means: t[0] }] : [];
-    });
-    return m.length === c.length ? [m] : [];
-  });
+  return [p.rows.map((r) => r.name), p.kind === "dots" || p.kind === "dates" || p.kind === "lines" ? [] : p.across.map((a) => a.name)].flatMap(
+    (l) => {
+      const c = l.filter((n) => CODE.test(n));
+      if (c.length < 2 || c.length > 8) return [];
+      K ??= meanings(paper.grids, paper.text);
+      const m = c.flatMap((name) => {
+        const t = K!.get(name.toLowerCase()) ?? K!.get(name.split(" ").at(-1)!.toLowerCase());
+        return t?.[0] && /[a-z]{3}/i.test(t[0]) ? [{ name, means: t[0] }] : [];
+      });
+      return m.length === c.length ? [m] : [];
+    },
+  );
 }
 /** Words for what was done or what became of it, and not for what it was done with: "changed" isn't the "changes" of a key. */
 const DOING = new Set(
@@ -136,7 +138,8 @@ export function footnotes(p: Copied, paper: Paper): string[] {
   // The same in a line of words: "Elm Grove* went up".
   for (const n of things) {
     const at = new RegExp(`(?<![\\w])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${MARK}(?![\\w*])`, "i").exec(paper.text);
-    if (at && K.has(at[1]!) && !/^\s*$/.test(n) && !new RegExp(`[*]${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\*`, "i").test(paper.text)) add(at[1]!, n);
+    if (at && K.has(at[1]!) && !/^\s*$/.test(n) && !new RegExp(`[*]${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\*`, "i").test(paper.text))
+      add(at[1]!, n);
   }
   // A mark on one number, in the line that has the row's name.
   for (const r of cells) {

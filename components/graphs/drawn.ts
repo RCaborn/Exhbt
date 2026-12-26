@@ -1,7 +1,8 @@
 import { graphVars, plated } from "@/lib/graph-vars";
 import { recheck } from "@/lib/graphs/recheck";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
-import { layout, readLook, type Checked, type Laid, type Layer } from "./draw";
+import { layout, readLook, type Checked, type Laid } from "./draw";
+import type { Step } from "./draw/core";
 import { figure } from "./draw/figure";
 import { sketch, type Sketch } from "./draw/sketch";
 import { esc, fewer } from "./draw/text";
@@ -16,7 +17,7 @@ import { numbers } from "./numbers";
  */
 
 /** The three widths the server draws. The stylesheet shows the widest that fits the graph's box. */
-const WIDTHS = [320, 520, 680] as const;
+export const WIDTHS = [320, 520, 680] as const;
 const SIZES = ["phone", "mid", "wide"] as const;
 /** The preview's size, for a step in a project's story. */
 const SMALL = { w: 150, h: 100 } as const;
@@ -50,7 +51,7 @@ export class Recent<T> {
 }
 const recent = new Recent<unknown>(6_000_000);
 /** The whole recipe and every row are in the key, so a changed number is a different graph. */
-const keep = <T>(what: string, recipe: unknown, rows: unknown, make: () => T): T =>
+export const keep = <T>(what: string, recipe: unknown, rows: unknown, make: () => T): T =>
   recent.get(`${what} ${JSON.stringify([recipe, rows])}`, make, (v) => JSON.stringify(v)?.length ?? 0) as T;
 
 /** The graph after the server's own check, with its rows beside the recipe, or null. */
@@ -60,7 +61,7 @@ export const checked = (recipe: unknown, rows?: unknown): Checked | null =>
     return r.ok ? { recipe: { ...r.graph.recipe, data: undefined }, data: r.graph.data } : null;
   });
 
-const lookOf = (theme: PortfolioTheme) => {
+export const lookOf = (theme: PortfolioTheme) => {
   const vars = graphVars(theme);
   return readLook((n) => vars[n as `--g-${string}`]);
 };
@@ -82,7 +83,7 @@ export const drawGraph = (recipe: unknown, rows: unknown, theme: PortfolioTheme)
   });
 
 /** The drawing alone, up to one layer. Each step holds the same place for all it shares with the full graph. */
-export const drawStep = (recipe: unknown, rows: unknown, theme: PortfolioTheme, upTo: Layer, small = false): string | null =>
+export const drawStep = (recipe: unknown, rows: unknown, theme: PortfolioTheme, upTo: Step, small = false): string | null =>
   keep(`${upTo}${small ? " small" : ""} ${theme.id}`, recipe, rows, () => {
     const graph = checked(recipe, rows);
     if (!graph) return null;
@@ -97,6 +98,8 @@ export const drawStep = (recipe: unknown, rows: unknown, theme: PortfolioTheme, 
  */
 const LINE_SIZES = [["small", 256], ["phone", 320], ["mid", 480], ["wide", 640]] as const;
 const PLATE = 24;
+/** The widths it is drawn at in a look. */
+export const lineWidths = (theme: PortfolioTheme): number[] => LINE_SIZES.map(([, full]) => (plated(theme) ? full - PLATE : full));
 
 export type DrawnLine = {
   id: string;
@@ -118,8 +121,9 @@ export const drawLine = (recipe: unknown, rows: unknown, theme: PortfolioTheme):
     const whole = drawGraph(recipe, rows, theme);
     if (!whole) return null;
     const { graph, html } = whole, look = lookOf(theme), id = `${whole.id}l`, marked = markedIn(graph.recipe);
-    const drawings = LINE_SIZES.map(([size, full]) => {
-      const w = plated(theme) ? full - PLATE : full;
+    const widths = lineWidths(theme);
+    const drawings = LINE_SIZES.map(([size], i) => {
+      const w = widths[i]!;
       const { svg } = layout(graph, w, { look, id: `${id}${w}` });
       return { size, svg, meets: meetsIn(svg, marked) };
     });
@@ -144,7 +148,7 @@ export const drawSketch = (recipe: unknown, rows?: unknown): Sketch | null => {
 /** What the page needs round the kit's figure: each width's own small print, room for the jump buttons, and the button that opens the numbers. */
 function finish(html: string, mains: Laid[], graph: Checked, id: string): string {
   // `data-few` says how many of its lines the kit moved behind the press, to keep to forty words.
-  const few = /<span data-said data-few="(\d+)">/.exec(html)?.[1], lines = mains.map((l) => fewer(l.said, Number(few ?? 0)));
+  const few = /<span data-said data-few="(\d+)">/.exec(html)?.[1], lines = mains.map((l) => fewer(l.said, Number(few ?? 0), l.scene.keep));
   const said = lines.map((l) => (l.length ? ` ${l.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ")}` : ""));
   // The kit prints the widest drawing's lines. A phone's drawing can show fewer marks, and has to say so.
   if (new Set(said).size > 1) html = html.replace(/<span data-said(?: data-few="\d+")?>[\s\S]*?<\/span>/, () => `<span data-said${few ? ` data-few="${few}"` : ""}>${said.map((t, i) => `<span data-size="${SIZES[i]}">${esc(t)}</span>`).join("")}</span>`);

@@ -1,12 +1,11 @@
 import { test } from "@playwright/test";
 import JSZip from "jszip";
-import { join } from "node:path";
 import { planOf, typed } from "../lib/graphs/paper";
 import { PLAN_LIMITS } from "../lib/graphs/plan";
 import { readFile } from "../lib/graphs/read";
-import { is } from "./graphs";
 import { dayShown, numberShown } from "../lib/graphs/shown";
 import { book, csv, file, serial } from "./fixtures/graphs/cases/book";
+import { is } from "./graphs";
 
 /** What the model is sent: the write-up, the small tables cell by cell, and a card for each long file. */
 test("the paper: what is read from each kind of file and what the model is sent", async () => {
@@ -196,7 +195,8 @@ test("the paper: what is read from each kind of file and what the model is sent"
   {
     // A Word file: its words, and its tables cell by cell with the joined headings in place.
     const z = new JSZip(),
-      cell = (t: string, span = 1) => `<w:tc><w:tcPr>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}</w:tcPr><w:p><w:r><w:t>${t}</w:t></w:r></w:p></w:tc>`,
+      cell = (t: string, span = 1) =>
+        `<w:tc><w:tcPr>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}</w:tcPr><w:p><w:r><w:t>${t}</w:t></w:r></w:p></w:tc>`,
       row = (...c: string[]) => `<w:tr>${c.join("")}</w:tr>`;
     z.file(
       "[Content_Types].xml",
@@ -241,7 +241,10 @@ test("the paper: what is read from each kind of file and what the model is sent"
       /^Table T\d, 200 rows, from runs\.csv/.test(big) && !p.user.includes("p150") && big.includes("Facts, worked out by code from the long files"),
       big.slice(0, 300),
     );
-    is("no ready view, no line and no number of the write-up's rides along", !/Ready views|Lines the graph can draw|Numbers the write-up states/.test(big));
+    is(
+      "no ready view, no line and no number of the write-up's rides along",
+      !/Ready views|Lines the graph can draw|Numbers the write-up states/.test(big),
+    );
     is("the short table beside it is typed", t === "key.csv\ncode\tmeans\nq\tquiet\nm\tmusic", t);
     is(
       "the numbers on the card are kept for checking",
@@ -264,7 +267,12 @@ test("the paper: what is read from each kind of file and what the model is sent"
           ...Array.from({ length: 14 }, (_, i) => 100 + ((r * 31 + i * 17) % 900)),
         ]),
       ]);
-    const p = await planOf([file("report.md", "Cars were counted on every street."), wide("one.csv", 60), wide("two.csv", 40), wide("three.csv", 12)]),
+    const p = await planOf([
+        file("report.md", "Cars were counted on every street."),
+        wide("one.csv", 60),
+        wide("two.csv", 40),
+        wide("three.csv", 12),
+      ]),
       about = block(p.user, "small_tables").length + block(p.user, "long_files").length;
     is("everything about the files stays under the limit", about <= PLAN_LIMITS.filesChars, String(about));
     is(
@@ -305,7 +313,11 @@ test("the paper: what is read from each kind of file and what the model is sent"
       block(q.user, "write_up").length < 24_100 && q.paper.cut.some((c) => /middle of the write-up/.test(c)),
       `${block(q.user, "write_up").length} ${q.paper.cut.join(" ")}`,
     );
-    is("a table lost with the middle is typed out", block(q.user, "small_tables").includes("Mere End\t141\t97"), block(q.user, "small_tables").slice(0, 200));
+    is(
+      "a table lost with the middle is typed out",
+      block(q.user, "small_tables").includes("Mere End\t141\t97"),
+      block(q.user, "small_tables").slice(0, 200),
+    );
   }
   {
     const p = await planOf([]);

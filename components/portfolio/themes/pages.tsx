@@ -1,3 +1,4 @@
+import "@/lib/graphs/forms/all";
 import type { PortfolioTheme } from "@/lib/portfolio-themes";
 import { tilesFor, withGraphs } from "@/lib/tiles/load";
 import { JobLinkView, type JobPageProps } from "../JobLinkView";

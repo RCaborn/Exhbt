@@ -44,6 +44,13 @@ Code checks none of these, so the student's own look before publishing still mat
 
 The picture picked from the student's file arrives after the draft, with a caption. If that takes the page past its words, the same cut runs once more (`app/api/exhbts/[id]/figure/route.ts`), and only while every part is still as the AI wrote it. Once somebody has typed in the project, nothing takes words out of it.
 
+## When a graph joins it (26 December 2026)
+
+A graph drawn from the person's files arrives after the draft too. Nine made-up students were put through the whole of it, and three of them then couldn't publish: the plain table a drawn graph keeps of itself counted as words, every reading in it included.
+
+- A drawn graph's readings ("£1,965", "1:03", "44 of 396 (11%)") aren't counted, as the values of every other kind of graph never were. Its title and its names are. In a table somebody typed, every cell still counts (decision 0011).
+- If the graph's words still take the page past its limit, the same cut runs once more, and only while every part is as the AI wrote it. The line under the page says how many words went, and Undo brings them back with the old chart (`lib/exhbt/graph-in.ts`). Once somebody has typed in the project, nothing takes words out of it.
+
 ## Not done here
 
 The graph's own labels count towards the 200 words, as every word on the page does (decision 0009). On one of the nine they take 44. Whether they should is a question for both founders.

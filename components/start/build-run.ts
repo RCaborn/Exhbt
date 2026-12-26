@@ -1,6 +1,7 @@
 import { claimUsernameAction, suggestIntroAction } from "@/app/(app)/portfolio/actions";
 import { saveStartAction } from "@/app/(start)/build/actions";
 import type { FigureHunt, IntakeItem } from "@/lib/draft-intake";
+import { isFormat } from "@/lib/exhbt/formats";
 import type { StartEvent } from "@/lib/start-events";
 import type { StartDraft } from "@/lib/start-types";
 import { curly, LATE } from "@/lib/start/build-words";
@@ -87,6 +88,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
   /** Looked for beside the draft. A draft that is tried again keeps it, so the pick isn't paid for twice. */
   let hunt: FigureHunt | null = null;
   let began = 0;
+  let graphed = false;
   const offline = () => void stage.dispatch({ do: "trouble", trouble: { kind: "offline" } });
 
   /** Their files as the draft and the figure pick take them, with one the browser has lost said so. */
@@ -99,6 +101,21 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
     if (hunt) return hunt;
     const { huntForFigure } = await import("@/lib/draft-intake");
     return (hunt = huntForFigure(all, held));
+  }
+
+  /**
+   * A graph from the same files (decision 0046), for a person who gets the new graphs. It begins once the draft is stored and
+   * nothing here waits for it. It goes on when they leave for their page (lib/graph-waiting.ts), and says nothing on these screens.
+   */
+  async function makeGraph({ id, format }: { id: string; format: string }) {
+    if (graphed || !isFormat(format)) return;
+    graphed = true;
+    try {
+      const [{ huntForGraph }, { items: all }] = await Promise.all([import("@/lib/graph-making"), desk.intake()]);
+      huntForGraph(all, "", { waits: true, quiet: () => desk.settled() }).settle(id, format);
+    } catch (e) {
+      console.error("no graph was begun", (e as Error)?.message);
+    }
   }
 
   const jobs: { [K in Job["job"]]: (job: Extract<Job, { job: K }>) => Promise<void> } = {
@@ -210,6 +227,7 @@ function runnerOf(stage: Stage, desk: Desk): (job: Job) => Promise<void> {
         const said = (await res.json().catch(() => null)) as Partial<StartDraft> | null;
         const a = draftAnswer(res.status, said);
         if (a.do === "drafted" && said?.work) desk.mark({ work: said.work });
+        if (a.do === "drafted" && said?.graphs) void makeGraph(a.project);
         if (a.do === "not-drafted") {
           count({ name: "build_failed", step: "draft" });
           if (a.trouble.kind === "draft" && Date.now() - from > LATE_MS) a.trouble.say = LATE;

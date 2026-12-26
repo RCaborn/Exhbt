@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PLOT_LIMITS, type PlotData, type Recipe } from "@/lib/graphs/recipe";
-import { cellText } from "./edit";
+import { cellText, gridCols, rowsSaid } from "./edit";
 import { useTyped } from "./typed";
 
 /** Rows drawn at first: enough for any table a write-up holds, few enough that a long one opens at once. */
@@ -13,8 +13,10 @@ const FIRST = 24;
 /** The rows a graph is drawn from, as a grid to type in. Each cell goes through the graph's own check before it is kept. */
 export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe: Recipe; rows: PlotData; setCell: (col: string, i: number, text: string, first: boolean) => string; removeRow: (i: number) => void; addRow: () => void }) {
   const [all, setAll] = useState(false);
-  const cols = rows.cols.filter((c) => c.type !== "other"), name = (n: string) => recipe.names[n]?.trim() || n;
-  const n = all ? rows.rows : Math.min(rows.rows, FIRST);
+  const cols = gridCols(recipe, rows);
+  const says = useMemo(() => rowsSaid(recipe, rows), [recipe, rows]);
+  // A row there is something to say about is never behind "Show all".
+  const n = all || says.slice(FIRST).some(Boolean) ? rows.rows : Math.min(rows.rows, FIRST);
   return (
     <div>
       <div className="xe-graph-grid">
@@ -22,9 +24,9 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
           <caption className="sr-only">The graph&apos;s numbers</caption>
           <thead>
             <tr>
-              {cols.map((c) => (
+              {cols.map(({ col: c, name }) => (
                 <th key={c.name} scope="col">
-                  {name(c.name)}
+                  {name}
                   {c.unit ? <span className="font-normal">, {c.unit}</span> : null}
                 </th>
               ))}
@@ -35,10 +37,11 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
           </thead>
           <tbody>
             {Array.from({ length: n }, (_, i) => (
-              <tr key={i}>
-                {cols.map((c) => (
+              <Fragment key={i}>
+              <tr>
+                {cols.map(({ col: c, name }) => (
                   <td key={c.name}>
-                    <Cell label={`Row ${i + 1}, ${name(c.name)}`} text={cellText(c, i)} number={!c.levels && c.type !== "date" && !!c.v} send={(t, first) => setCell(c.name, i, t, first)} />
+                    <Cell label={`Row ${i + 1}, ${name}`} text={cellText(c, i)} number={!c.levels && c.type !== "date" && !!c.v} plain={!c.say} send={(t, first) => setCell(c.name, i, t, first)} />
                   </td>
                 ))}
                 <td>
@@ -47,6 +50,14 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
                   </Button>
                 </td>
               </tr>
+              {says[i] && (
+                <tr>
+                  <td colSpan={cols.length + 1} className="pb-2 text-sm">
+                    <span className="sticky left-0 block w-max max-w-[min(26rem,80vw)]">{`Row ${i + 1}: ${says[i]}`}</span>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -73,11 +84,12 @@ export function RowsGrid({ recipe, rows, setCell, removeRow, addRow }: { recipe:
   );
 }
 
-function Cell({ label, text, number, send }: { label: string; text: string; number: boolean; send: (t: string, first: boolean) => string }) {
+/** `plain` is a column of bare numbers. One typed as "25:02" or "£1.2m" needs the letters and signs a phone's number keys leave out. */
+function Cell({ label, text, number, plain, send }: { label: string; text: string; number: boolean; plain: boolean; send: (t: string, first: boolean) => string }) {
   const { value, why, type, leave } = useTyped(text, (a, b) => a.trim() === b.trim(), send);
   return (
     <>
-      <input aria-label={label} inputMode={number ? "decimal" : undefined} className={`field ${number ? "font-mono" : ""}`} value={value} aria-invalid={why ? true : undefined} onChange={(e) => type(e.target.value)} onBlur={leave} />
+      <input aria-label={label} inputMode={number && plain ? "decimal" : undefined} className={`field ${number ? "font-mono" : ""}`} value={value} aria-invalid={why ? true : undefined} onChange={(e) => type(e.target.value)} onBlur={leave} />
       {why && (
         <span role="alert" className="mt-0.5 block text-xs text-error">
           {why}
