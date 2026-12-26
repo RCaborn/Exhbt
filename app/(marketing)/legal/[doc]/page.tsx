@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Button } from "@/components/ui/Button";
+import { affiliatesSwitch } from "@/lib/affiliates-switch-server";
 import { CONTACT_EMAIL } from "@/lib/business";
 import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } from "@/lib/legal";
 import { APP_HOST, MARKETING_HOST } from "@/lib/hosts";
@@ -38,8 +40,9 @@ const hashedWhen = (start: boolean) =>
  * `folder`: the folder import's switch (lib/folder/switch.ts, decision 0048). Not off, the privacy page says what it reads, sends
  * and keeps; "on", when every AI draft follows the new rules, it also says that every number waits to be checked.
  * `refresh`: "Refresh your page" is on for everyone (decision 0055), so the cookie page names its cookie.
+ * `affiliates`: they are on for everyone (decision 0062), so both pages say what a link keeps in place of "not open yet".
  */
-const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean): Record<LegalKey, Doc> => ({
+const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean, affiliates: boolean): Record<LegalKey, Doc> => ({
   privacy: {
     title: "Privacy policy",
     updated: legalUpdatedLabel("privacy", start),
@@ -93,13 +96,29 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             your subscription. Not your card details. When you tick the box to start a plan straight away and choose
             it, we keep a record that you asked, with the plan, the price shown and the date of the terms.
           </li>
-          <li>
-            Referrals are not open yet. When they are, each account gets a short referral code. If you follow
-            someone&rsquo;s referral link and sign up, we keep a record that links your new account to theirs, with its
-            status, until your account is deleted. We tell the person who referred you only that a referral was
-            credited, never who you are. If they get {AFFILIATE_REWARD} credit when you first pay, that credit is
-            applied to their own Stripe balance.
-          </li>
+          {affiliates ? (
+            <>
+              <li>
+                If you came by an affiliate&rsquo;s link, or type a name in Billing: who sent you, kept with your account.
+                If you pay for a first year, we also keep the day, the plan, what you paid and Stripe&rsquo;s customer
+                number for you, so that we can pay them {AFFILIATE_REWARD} and see if you got your money back. They see how
+                many students made an account and paid, never who.
+              </li>
+              <li>
+                If you become an affiliate: the name in your link, the day you joined, the terms you agreed to, how many
+                times your link was opened and an exhbt started from it, and what we have paid you. Anybody who opens
+                your link sees the name in it. We ask by email which account to pay, and don&rsquo;t keep your bank details on Exhbt.
+              </li>
+            </>
+          ) : (
+              <li>
+                Referrals are not open yet. When they are, each account gets a short referral code. If you follow
+                someone&rsquo;s referral link and sign up, we keep a record that links your new account to theirs, with its
+                status, until your account is deleted. We tell the person who referred you only that a referral was
+                credited, never who you are. If they get {AFFILIATE_REWARD} credit when you first pay, that credit is
+                applied to their own Stripe balance.
+              </li>
+          )}
           <li>{hashedWhen(start)}</li>
           <li>
             Page-view counts: when a page loads we count one view, with the page address (no search
@@ -279,7 +298,9 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <p>
           We process this data to provide the service you asked for (contract). We use usage records, the IP address
           hashes and the page-view counts to run, secure and improve Exhbt, and the times a job link was opened to show
-          them to the person who sent it (legitimate interests). We email you about new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
+          them to the person who sent it (legitimate interests).{affiliates && <> We keep who sent you, and the record of a
+          sale, to pay the affiliate the right amount and to keep our accounts (legitimate interests and the law on
+          business records). The cookie that remembers who sent you is set only if you say yes (consent).</>} We email you about new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
           such as accounts, roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees
           counts of activity, never the content of your CV or projects.
         </p>
@@ -324,7 +345,10 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           ideas, job links and the times they were opened or copied, subscription records and every stored file from our live systems straight away. Copies in
           Supabase backups age out afterwards. The usage events recorded under your account stay for our counts,
           without the link to it and without any IP address hash or any reference to a project, file, roadmap or
-          Stripe subscription. AI usage logs stay, with the link to your account removed. Stripe keeps its own
+          Stripe subscription. AI usage logs stay, with the link to your account removed. {affiliates && <>If an
+          affiliate sent you and you paid, we keep the sale after your account has gone: the day, the plan, the amount,
+          Stripe&rsquo;s customer number and who we paid, with no name or email of yours. If you were the affiliate, what
+          we paid stays on record without your name. </>}Stripe keeps its own
           payment records as the law requires.
         </p>
 
@@ -458,8 +482,17 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
     body: (
       <>
         <p>
-          We only use cookies that are strictly necessary to run the service. These don&rsquo;t need consent, so you
-          won&rsquo;t see a cookie banner.
+          {affiliates ? (
+            <>
+              All but one of our cookies are strictly necessary to run the service, and don&rsquo;t need consent. The other
+              remembers who sent you, and we set it only if you press Yes.
+            </>
+          ) : (
+            <>
+              We only use cookies that are strictly necessary to run the service. These don&rsquo;t need consent, so you
+              won&rsquo;t see a cookie banner.
+            </>
+          )}
         </p>
         <h2>Cookies we set</h2>
         <ul>
@@ -524,14 +557,38 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           This is a security cookie that Cloudflare sets as part of running the site, so like our own cookies it is
           strictly necessary.
         </p>
-        <h2>Referral cookie (not in use yet)</h2>
-        <p>
-          Referrals are not open, so we set no referral cookie today. When they open, following a referral link will
-          set one cookie, <strong>exhbt_ref</strong>, for 30 days. It holds the referral code from the link and the
-          time you followed it, signed so it can&rsquo;t be altered, and nothing about you. We use it once, when you
-          sign up, to link your new account to the person who sent you, and then remove it. This page will be updated
-          to say how it is used before that happens.
-        </p>
+        {affiliates ? (
+          <>
+            <h2 id="who-sent-you">Who sent you</h2>
+            <p>
+              <strong>Affiliate cookie (exhbt_ref).</strong> If you came by somebody&rsquo;s link, one line asks whether to
+              remember for 30 days that they sent you. Yes sets this cookie, so that they are paid if you come back another
+              day, make an account and buy a plan. It holds the name in their link and the time you said yes, signed so it can&rsquo;t be
+              altered, and nothing about you. It lasts 30 days, and we remove it when you sign up. No sets nothing, and
+              your price is the same either way.
+            </p>
+            <form method="post" action="/api/with">
+              <input type="hidden" name="yes" value="0" />
+              <input type="hidden" name="next" value="/legal/cookies#cookie-removed" />
+              <Button type="submit" size="sm">Remove this cookie</Button>
+              {/* This page is made once for everybody, so the address is what says it was pressed. */}
+              <p id="cookie-removed" className="mt-3 hidden target:block">
+                That cookie is gone from this browser.
+              </p>
+            </form>
+          </>
+        ) : (
+          <>
+            <h2>Referral cookie (not in use yet)</h2>
+            <p>
+              Referrals are not open, so we set no referral cookie today. When they open, following a referral link will
+              set one cookie, <strong>exhbt_ref</strong>, for 30 days. It holds the referral code from the link and the
+              time you followed it, signed so it can&rsquo;t be altered, and nothing about you. We use it once, when you
+              sign up, to link your new account to the person who sent you, and then remove it. This page will be updated
+              to say how it is used before that happens.
+            </p>
+          </>
+        )}
         <h2>What your browser stores</h2>
         <p>
           The project editor and the exhbt editor (with its job links) keep a copy of your unsaved changes in your
@@ -556,7 +613,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           ourselves: the page, which of our pages you came from, the site that sent you and the name in
           our link if it has one, with no cookie and no IP address stored. If you&rsquo;re logged in, your log-in
           cookie also lets us leave out the Exhbt team&rsquo;s own page views. If we
-          ever add optional cookies, they will be off until you turn them on.
+          ever add {affiliates && "other "}optional cookies, they will be off until you turn them on.
         </p>
       </>
     ),
@@ -582,8 +639,8 @@ export async function generateMetadata({ params }: { params: Promise<{ doc: stri
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isDoc(doc)) notFound();
-  const [start, folder, tiles, refresh] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch(), refreshSwitch()]);
-  const d = docsFor(start !== "off", folder, tiles, refresh)[doc];
+  const [start, folder, tiles, refresh, affiliates] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch(), refreshSwitch(), affiliatesSwitch()]);
+  const d = docsFor(start !== "off", folder, tiles, refresh, affiliates)[doc];
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}

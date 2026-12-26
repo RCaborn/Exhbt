@@ -58,10 +58,10 @@ export async function GET(req: NextRequest) {
  * The account the link logs in to, with the session started; "busy" when Supabase was busy or out of reach, so whether
  * the link works isn't known; or null when the link doesn't verify.
  */
-async function verified(type: EmailOtpType, tokenHash: string): Promise<{ id: string; email: string; created_at?: string } | "busy" | null> {
+async function verified(type: EmailOtpType, tokenHash: string): Promise<{ id: string; email: string; created_at?: string; email_confirmed_at?: string } | "busy" | null> {
   const sb = await supabaseServer();
   const { data, error } = await sb.auth.verifyOtp({ type, token_hash: tokenHash });
   if (supabaseBusy(error)) return "busy";
   const email = data.user?.email;
-  return !error && data.user && email ? { id: data.user.id, email, created_at: data.user.created_at } : null;
+  return !error && data.user && email ? { id: data.user.id, email, created_at: data.user.created_at, email_confirmed_at: data.user.email_confirmed_at } : null;
 }

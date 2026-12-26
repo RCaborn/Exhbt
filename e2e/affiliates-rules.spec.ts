@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DAYS_HELD, DAYS_TO_PAY, LEAST_PENCE, joinProblem, nameFrom, nameProblem, nameShown, nextPayday, notASale, ON_A_STUDENT_VISA, paymentsIn, standing, stateOf, TAKEN, voidReason, type Payment } from "../lib/affiliates";
+import { DAYS_HELD, DAYS_TO_PAY, LEAST_PENCE, joinProblem, nameFrom, nameProblem, nameShown, nextPayment, notASale, ON_A_STUDENT_VISA, paymentsIn, standing, stateOf, TAKEN, voidReason, type Payment } from "../lib/affiliates";
 import { affiliatesOn } from "../lib/affiliates-switch";
 import { AFFILIATE_PENCE, AFFILIATE_REWARD, PRICE_PENCE } from "../lib/entitlements";
 import type { Referral } from "../lib/store";
@@ -57,6 +57,11 @@ test.describe("The name, and joining", () => {
     for (const ours of ["exhbt", "admin", "alex", "rory", "exhbt-help", "support", "google", "affiliates", "example"]) expect(nameProblem(ours), ours).toBe(TAKEN);
   });
 
+  test("no university's own name and no swear word, for Home prints it; a society's and a person's are free", () => {
+    for (const no of ["leeds-uni", "uni-of-leeds", "leedsuni", "leeds-university", "kings-college", "university", "fuck", "xfuckx", "rapist-soc", "shit-club"]) expect(nameProblem(no), no).toBe("Use your own name, or your society’s");
+    for (const ok of ["leeds-uni-chem-soc", "leeds-physics", "uni-chess-club", "akshita", "nazia", "scunthorpe", "therapist", "wankhede", "muni", "essex-maths", "eunice"]) expect(nameProblem(ok), ok).toBeNull();
+  });
+
   test("a whole link, pasted, gives its name, and a name is shown as a person's", () => {
     for (const typed of ["maya", " Maya ", "@maya", "exhbt.co.uk/with/maya", "https://www.exhbt.co.uk/with/Maya?x=1", "exhbt.co.uk/with/maya/"]) expect(nameFrom(typed), typed).toBe("maya");
     expect(nameFrom(undefined)).toBe("");
@@ -74,17 +79,15 @@ test.describe("The name, and joining", () => {
   });
 
   test("closed by themselves is left, and by anybody else is paused", () => {
-    const a = { userId: "a", closedAt: null, closedBy: null };
+    const a = { closedAt: null, paused: false };
     expect(stateOf(a)).toBe("open");
-    expect(stateOf({ ...a, closedAt: ago(1), closedBy: "a" })).toBe("left");
-    expect(stateOf({ ...a, closedAt: ago(1), closedBy: "founder" })).toBe("paused");
-    // The founder's own account has gone since.
-    expect(stateOf({ ...a, closedAt: ago(1), closedBy: null })).toBe("paused");
+    expect(stateOf({ ...a, closedAt: ago(1) })).toBe("left");
+    expect(stateOf({ ...a, closedAt: ago(1), paused: true })).toBe("paused");
   });
 });
 
 test.describe("What counts as a sale", () => {
-  const open = { userId: "maya", closedAt: null, closedBy: null };
+  const open = { userId: "maya", closedAt: null, paused: false };
   const sale: Payment = { real: true, paid: true, currency: "gbp", pence: PRICE_PENCE.premium, plan: "premium", at: NOW, buyer: { userId: "sam", madeAt: new Date(ago(3)), paidBefore: false }, sender: open };
   const but = (p: Partial<Payment>, buyer: Partial<Payment["buyer"]> = {}) => notASale({ ...sale, ...p, buyer: { ...sale.buyer, ...buyer } });
 
@@ -117,8 +120,10 @@ test.describe("What counts as a sale", () => {
   });
 
   test("not once the sender has left; while they are paused it is kept", () => {
-    expect(but({ sender: { ...open, closedAt: ago(1), closedBy: "maya" } })).toBe("the sender has left");
-    expect(but({ sender: { ...open, closedAt: ago(1), closedBy: "founder" } })).toBeNull();
+    expect(but({ sender: { ...open, closedAt: ago(1) } })).toBe("the sender has left");
+    // They paid while the link was open, and we hear of it after.
+    expect(but({ at: new Date(ago(2)), sender: { ...open, closedAt: ago(1) } })).toBeNull();
+    expect(but({ sender: { ...open, closedAt: ago(1), paused: true } })).toBeNull();
   });
 
   test("a refund or a dispute voids it, and a pound given back doesn't", () => {
@@ -160,7 +165,7 @@ test.describe("What it comes to", () => {
 
   test("an account that hasn't paid, and a sale that was refunded, come to nothing", () => {
     const { pence } = standing([...rows(3, { status: "pending", earnedAt: null, reward: null }), ...rows(3, { voidedAt: ago(1), voidWhy: "refunded" })], "open", NOW);
-    expect(pence).toEqual({ waiting: 0, ready: 0, paid: 0, earned: 0, due: 0 });
+    expect(pence).toEqual({ waiting: 0, ready: 0, off: 0, paid: 0, earned: 0, due: 0 });
   });
 
   test("a sale refunded after it was paid comes out of the next payment, once", () => {
@@ -175,8 +180,8 @@ test.describe("What it comes to", () => {
     const after = more.map((r) => (r === gone ? { ...r, takenOff: "EXHBT TWO" } : r.status === "earned" ? { ...r, status: "credited" as const, creditedAt: ago(0), creditRef: "EXHBT TWO" } : r));
     expect(standing([...after, ...rows(five)], "open", NOW).pence.due).toBe(LEAST_PENCE);
     expect(paymentsIn(after)).toEqual([
-      { ref: "EXHBT TWO", at: ago(0), students: 6, pence: 5 * AFFILIATE_PENCE },
-      { ref: "EXHBT ONE", at: ago(30), students: 6, pence: 6 * AFFILIATE_PENCE },
+      { ref: "EXHBT TWO", at: ago(0), by: null, students: 6, off: { students: 1, pence: AFFILIATE_PENCE }, pence: 5 * AFFILIATE_PENCE },
+      { ref: "EXHBT ONE", at: ago(30), by: null, students: 6, off: { students: 0, pence: 0 }, pence: 6 * AFFILIATE_PENCE },
     ]);
   });
 
@@ -190,7 +195,23 @@ test.describe("What it comes to", () => {
     expect(standing([...rows(3, { earnedAt: "2026-12-10T10:00:00Z" }), ...rows(3, { earnedAt: "2027-01-10T10:00:00Z" })], "open", NOW).manyInAMonth).toBe(0);
   });
 
-  test("the next payday is the 1st", () => {
-    for (const [now, day] of [["2027-03-01T09:00:00Z", "2027-03-01"], ["2027-03-02T00:00:00Z", "2027-04-01"], ["2026-12-26T12:00:00Z", "2027-01-01"]] as const) expect(nextPayday(new Date(now)).toISOString().slice(0, 10), now).toBe(day);
+  test("a payment belongs to the 1st its sales were ready by, and stays that day's until it is made", () => {
+    const open = { closedAt: null, paused: false };
+    const sales = [...rows(five, { earnedAt: "2027-01-30T00:00:00Z" }), row({ earnedAt: "2027-01-30T00:00:01Z" })];
+    const at = (now: string, a = open as Parameters<typeof nextPayment>[1], of = sales) => {
+      const { day, isDue, late, ready, pence } = nextPayment(of, a, new Date(now));
+      return [day.toISOString().slice(0, 10), isDue, late, ready.length, pence.due];
+    };
+    expect(at("2027-02-26T12:00:00Z")).toEqual(["2027-03-01", false, false, five, LEAST_PENCE]);
+    expect(at("2027-03-01T00:00:00Z")).toEqual(["2027-03-01", true, false, five, LEAST_PENCE]);
+    for (const later of ["2027-03-02T00:00:00Z", "2027-03-31T23:59:59Z"]) expect(at(later)).toEqual(["2027-03-01", true, true, five, LEAST_PENCE]);
+    // Nobody pressed Paid all month: it is April's now, with whatever has come since.
+    expect(at("2027-04-01T09:00:00Z")).toEqual(["2027-04-01", true, false, five + 1, LEAST_PENCE + AFFILIATE_PENCE]);
+    // Nothing was due then, so it is the next one.
+    expect(at("2027-03-02T09:00:00Z", open, sales.slice(1))).toEqual(["2027-04-01", false, false, five, LEAST_PENCE]);
+    // Leaving with a little: from the 1st after.
+    const left = { closedAt: "2027-03-05T00:00:00Z", paused: false };
+    expect(at("2027-03-06T00:00:00Z", left, sales.slice(0, 1))).toEqual(["2027-04-01", false, false, 1, AFFILIATE_PENCE]);
+    expect(at("2027-04-02T00:00:00Z", left, sales.slice(0, 1))).toEqual(["2027-04-01", true, true, 1, AFFILIATE_PENCE]);
   });
 });

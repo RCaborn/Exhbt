@@ -1,0 +1,35 @@
+/* "Maya sent you", over the page a link leads to (decision 0062). On its own, so that a page nobody was sent to brings little. */
+@layer components {
+  .sent-by {
+    position: relative;
+    z-index: 1;
+    padding: 12px var(--front-edge, 20px);
+    background: var(--color-wash);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+  .sent-by > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 32px;
+    max-width: var(--front-wide, 1120px);
+    margin-inline: auto;
+  }
+  .sent-by b {
+    font-weight: 600;
+  }
+  .sent-by form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+  .sent-by form > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    min-width: 9rem;
+  }
+}

@@ -39,6 +39,7 @@ const SESSION_PATHS = [
   "/team",
   "/portfolio",
   "/api/portfolio",
+  "/affiliates",
 ];
 /** The start's, while its switch isn't off (lib/start-switch.ts). */
 const START_SESSION_PATHS = ["/build", "/api/build"];

@@ -374,8 +374,8 @@ export type Affiliate = {
   /** The version of the terms they agreed to. */
   terms: string;
   closedAt: string | null;
-  /** Themselves when they left, else the founder who paused them. */
-  closedBy: string | null;
+  /** Closed by a founder. Which one isn't kept: a person can read all of their own row in the database. */
+  paused: boolean;
 };
 /** An affiliate as the founders' list has them. */
 export type AffiliatePerson = Affiliate & { email: string; person: string | null };
@@ -768,8 +768,8 @@ export interface Store {
   listAffiliates(): Promise<AffiliatePerson[]>;
   /** "in" when they have joined already, whatever their name is. */
   joinAffiliates(userId: string, name: string, terms: string): Promise<"ok" | "taken" | "in">;
-  /** Closed by this person, or with null open again. */
-  closeAffiliate(userId: string, by: string | null): Promise<void>;
+  /** They left, or a founder paused them, or with null open again. */
+  closeAffiliate(userId: string, how: "left" | "paused" | null): Promise<void>;
   /** The row of the student sent. */
   getReferral(referredId: string): Promise<Referral | null>;
   /** Says who sent somebody, or with null that nobody did. False once they have paid: it can't change then. */
@@ -782,6 +782,8 @@ export interface Store {
   voidReferral(id: string, why: "refunded" | "disputed"): Promise<void>;
   /** Every one of these rows, or none of them and false: somebody else has pressed Paid. */
   payAffiliates(by: string, rows: PaidRow[]): Promise<boolean>;
+  /** Undoes one payment, by its reference. False when there is none, or when one of its sales has come out of a later payment. */
+  unpayAffiliate(ref: string): Promise<boolean>;
 
   /* admin (decision 0021). Every method re-checks that `actorId` is an exhbt_admin and throws "forbidden" if not. */
   /** Whether this account's profiles.role is exhbt_admin. */
@@ -926,8 +928,10 @@ const ideaFields = (p: Project) => ({
   weeks: Math.min(12, Math.max(1, Math.round(p.weeks))),
 });
 
-function check<T>(res: { data: T; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
+/** What the database said, with its code, which tells one refusal from another (lib/affiliates-server.ts). */
+const fault = ({ message, code }: { message: string; code?: string }) => Object.assign(new Error(message), { code });
+function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
+  if (res.error) throw fault(res.error);
   return res.data;
 }
 
@@ -1339,8 +1343,7 @@ function supabaseStore(): Store {
       ]);
       return {
         exportedAt: new Date().toISOString(),
-        // Not which founder paused them, if one did.
-        profile: withoutKeys(profile.data ?? {}, ["affiliate_closed_by"]) ?? profile.data,
+        profile: profile.data,
         referralsYouMade: ((referralsMade.data ?? []) as Record<string, unknown>[]).map(ownSide),
         referralOnYourAccount: referredBy.data,
         // Never an IP hash (audit P5): the hash of the connection a roadmap was built from stays out.
@@ -2162,8 +2165,8 @@ function supabaseStore(): Store {
       if (res.error?.code === "23505") return "taken";
       return (check(res) as { id: string }[]).length ? "ok" : "in";
     },
-    async closeAffiliate(userId, by) {
-      check(await db.from("profiles").update({ affiliate_closed_at: by && new Date().toISOString(), affiliate_closed_by: by }).eq("id", userId));
+    async closeAffiliate(userId, how) {
+      check(await db.from("profiles").update({ affiliate_closed_at: how && new Date().toISOString(), affiliate_paused: how === "paused" }).eq("id", userId));
     },
     async getReferral(referredId) {
       const r = check(await db.from("referrals").select(REFERRAL_COLS).eq("referred_id", referredId).maybeSingle()) as ReferralRow | null;
@@ -2177,7 +2180,7 @@ function supabaseStore(): Store {
       }
       const res = await db.from("referrals").insert({ referrer_id: referrerId, referred_id: referredId, status: "pending" });
       if (!res.error) return true;
-      if (res.error.code !== "23505") throw new Error(res.error.message);
+      if (res.error.code !== "23505") throw fault(res.error);
       const rows = check(await db.from("referrals").update({ referrer_id: referrerId }).eq("referred_id", referredId).eq("status", "pending").select("id")) as { id: string }[];
       return rows.length > 0;
     },
@@ -2203,7 +2206,13 @@ function supabaseStore(): Store {
       if (!error) return true;
       // Two presses at the same moment can also end with Postgres stopping one of them (40P01), which changed nothing either.
       if (error.message === "already paid" || error.code === "40P01") return false;
-      throw new Error(error.message);
+      throw fault(error);
+    },
+    async unpayAffiliate(ref) {
+      const { error } = await db.rpc("unpay_affiliate", { p_ref: ref });
+      if (!error) return true;
+      if (error.message === "cannot undo" || error.code === "40P01") return false;
+      throw fault(error);
     },
 
     /* admin */
@@ -2227,15 +2236,15 @@ function supabaseStore(): Store {
   };
 }
 
-const AFFILIATE_COLS = "id, affiliate_name, affiliate_at, affiliate_terms, affiliate_closed_at, affiliate_closed_by";
-type AffiliateRow = { id: string; affiliate_name: string; affiliate_at: string; affiliate_terms: string; affiliate_closed_at: string | null; affiliate_closed_by: string | null };
+const AFFILIATE_COLS = "id, affiliate_name, affiliate_at, affiliate_terms, affiliate_closed_at, affiliate_paused";
+type AffiliateRow = { id: string; affiliate_name: string; affiliate_at: string; affiliate_terms: string; affiliate_closed_at: string | null; affiliate_paused: boolean };
 const fromAffiliateRow = (r: AffiliateRow): Affiliate => ({
   userId: r.id,
   name: r.affiliate_name,
   joinedAt: r.affiliate_at,
   terms: r.affiliate_terms,
   closedAt: r.affiliate_closed_at,
-  closedBy: r.affiliate_closed_by,
+  paused: r.affiliate_paused,
 });
 
 const REFERRAL_COLS =
@@ -2970,7 +2979,6 @@ function memoryStore(): Store {
         if (x.paidBy === userId) x.paidBy = null;
       }
       m.affiliates.delete(userId);
-      for (const a of m.affiliates.values()) if (a.closedBy === userId) a.closedBy = null;
       // As the Supabase store does: usage events stay for the counts with no user and without the keys that point back
       // to the person (audit Z4), and AI calls stay for the costs with no user (both user_id on delete set null).
       m.events = m.events.filter((e) => !(e.userId === userId && (JOB_LINK_EVENTS as string[]).includes(e.name)));
@@ -3437,6 +3445,8 @@ function memoryStore(): Store {
 
     /* affiliates */
     async getAffiliate(userId) {
+      // Development's word for a database that hasn't had its change, so its pages can be looked at (e2e/affiliates-pages.spec.ts).
+      if (userId.includes("nocolumns")) throw fault({ message: "column profiles.affiliate_name does not exist", code: "42703" });
       const a = m.affiliates.get(userId);
       return a ? { ...a } : null;
     },
@@ -3450,14 +3460,15 @@ function memoryStore(): Store {
     async joinAffiliates(userId, name, terms) {
       if (m.affiliates.has(userId)) return "in";
       if (await this.findAffiliate(name)) return "taken";
-      m.affiliates.set(userId, { userId, name, terms, joinedAt: new Date().toISOString(), closedAt: null, closedBy: null });
+      m.affiliates.set(userId, { userId, name, terms, joinedAt: new Date().toISOString(), closedAt: null, paused: false });
       return "ok";
     },
-    async closeAffiliate(userId, by) {
+    async closeAffiliate(userId, how) {
       const a = m.affiliates.get(userId);
-      if (a) Object.assign(a, { closedAt: by && new Date().toISOString(), closedBy: by });
+      if (a) Object.assign(a, { closedAt: how && new Date().toISOString(), paused: how === "paused" });
     },
     async getReferral(referredId) {
+      if (referredId.includes("nocolumns")) throw fault({ message: "column referrals.customer_id does not exist", code: "42703" });
       const r = [...m.referrals.values()].find((x) => x.referredId === referredId);
       return r ? { ...r } : null;
     },
@@ -3493,6 +3504,14 @@ function memoryStore(): Store {
       if (!rows.some((r) => !r.off) || new Set(rows.map((r) => r.id)).size !== rows.length || !rows.every(can)) return false;
       const at = new Date().toISOString();
       for (const { id, ref, off } of rows) Object.assign(m.referrals.get(id)!, off ? { takenOff: ref } : { status: "credited", creditedAt: at, creditRef: ref, paidBy: by });
+      return true;
+    },
+    async unpayAffiliate(ref) {
+      // As unpay_affiliate does in the database.
+      const all = [...m.referrals.values()], made = all.filter((r) => r.creditRef === ref);
+      if (!made.length || made.some((r) => r.takenOff)) return false;
+      for (const r of made) Object.assign(r, { status: "earned", creditedAt: null, creditRef: null, paidBy: null });
+      for (const r of all) if (r.takenOff === ref) r.takenOff = null;
       return true;
     },
 

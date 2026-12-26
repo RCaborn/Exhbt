@@ -1,0 +1,649 @@
+/* Affiliates (decision 0062): the page for a stranger, joining, the dashboard, and the line a student sees. One hue: jade for
+   what has happened, mint for what is ready, an outline for what is still to come. Every class starts with aff-. */
+@layer components {
+  .aff-money,
+  .aff-sum,
+  .aff-dash {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- the page for a stranger, under the public pages' header (components/front/front.css) ---- */
+  .site-shell:has(.aff-page) .astryx-app-shell-header {
+    display: none;
+  }
+  .aff-first {
+    display: grid;
+    gap: 44px;
+    padding: 30px 0 52px;
+  }
+  .aff-h1 {
+    font-size: clamp(2.125rem, 10.2vw, 3.125rem);
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+  .aff-lead {
+    max-width: 30ch;
+    margin: 16px 0 24px;
+    font-size: 1.125rem;
+    line-height: 1.625rem;
+    color: var(--color-graphite);
+    text-wrap: balance;
+  }
+  .aff-small {
+    margin-top: 14px;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--color-graphite);
+  }
+  .aff-sum-money {
+    font-family: var(--font-display);
+    font-size: clamp(3.75rem, 19vw, 6rem);
+    line-height: 0.95;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+  }
+  .aff-sum-say {
+    margin-top: 8px;
+    font-size: 1.0625rem;
+    font-weight: 500;
+  }
+  .aff-dots {
+    display: grid;
+    grid-template-columns: repeat(20, 1fr);
+    gap: 5px;
+    margin: 24px 0 6px;
+  }
+  .aff-dots i {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px var(--color-field);
+  }
+  .aff-dots i[data-on] {
+    background: var(--color-jade);
+    box-shadow: none;
+  }
+  .aff-range {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 44px;
+    background: none;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+  .aff-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 4px;
+    background: linear-gradient(var(--color-jade), var(--color-jade)) 0 / var(--at) 100% no-repeat, var(--color-line);
+  }
+  .aff-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 30px;
+    height: 30px;
+    margin-top: -13px;
+    border: 3px solid var(--color-ink);
+    border-radius: 50%;
+    background: var(--color-mint);
+  }
+  .aff-range::-moz-range-track {
+    height: 4px;
+    border-radius: 4px;
+    background: var(--color-line);
+  }
+  .aff-range::-moz-range-progress {
+    height: 4px;
+    border-radius: 4px;
+    background: var(--color-jade);
+  }
+  .aff-range::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border: 3px solid var(--color-ink);
+    border-radius: 50%;
+    background: var(--color-mint);
+  }
+  .aff-sum-over {
+    min-height: 2.6em;
+    margin-top: 6px;
+    font-family: var(--font-display);
+    font-size: 1.1875rem;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+  .aff-part {
+    padding-block: 44px;
+    border-top: 1px solid var(--color-line);
+  }
+  .aff-h2 {
+    font-size: clamp(1.75rem, 7.6vw, 2.25rem);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  /* The way of one payment: down a phone, across a laptop. The wait is dashed. */
+  .aff-way {
+    margin-top: 28px;
+  }
+  .aff-way li {
+    position: relative;
+    padding: 0 0 26px 34px;
+  }
+  .aff-way li:last-child {
+    padding-bottom: 0;
+  }
+  .aff-way li::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 5px;
+    left: 0;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--color-jade);
+  }
+  .aff-way li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    bottom: -8px;
+    left: 6px;
+    width: 3px;
+    background: var(--color-jade);
+  }
+  .aff-way li[data-wait] {
+    padding-bottom: 58px;
+  }
+  .aff-way li[data-wait]::after {
+    background: repeating-linear-gradient(var(--color-jade) 0 6px, transparent 6px 13px);
+  }
+  .aff-way b,
+  .aff-way span {
+    display: block;
+  }
+  .aff-way b {
+    font-weight: 600;
+    line-height: 1.5rem;
+  }
+  .aff-way span {
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--color-graphite);
+    overflow-wrap: anywhere;
+  }
+  .aff-way li:last-child b {
+    font-family: var(--font-display);
+    font-size: 1.625rem;
+    line-height: 1.75rem;
+    letter-spacing: -0.03em;
+  }
+  .aff-rules {
+    margin-top: 20px;
+  }
+  .aff-rules li {
+    padding-block: 16px;
+    border-top: 1px solid var(--color-line);
+    font-size: 1.0625rem;
+    line-height: 1.5rem;
+    color: var(--color-graphite);
+  }
+  .aff-rules b {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  @media (width >= 64rem) {
+    .aff-first {
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+      gap: 72px;
+      align-items: center;
+      padding: 56px 0 88px;
+    }
+    .aff-h1 {
+      font-size: clamp(3.25rem, 5.4vw, 4.5rem);
+      line-height: 0.98;
+    }
+    .aff-lead {
+      margin: 24px 0 32px;
+      font-size: 1.375rem;
+      line-height: 2rem;
+    }
+    .aff-dots {
+      gap: 7px;
+      margin-top: 28px;
+    }
+    .aff-sum-over {
+      min-height: 1.3em;
+      font-size: 1.3125rem;
+    }
+    .aff-part {
+      padding-block: 72px;
+    }
+    .aff-part:last-child {
+      padding-bottom: 110px;
+    }
+    .aff-h2 {
+      font-size: 3rem;
+    }
+    .aff-way {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1.6fr 1fr;
+      margin-top: 44px;
+    }
+    .aff-way li,
+    .aff-way li:last-child,
+    .aff-way li[data-wait] {
+      padding: 32px 18px 0 0;
+    }
+    .aff-way li::before {
+      top: 0;
+    }
+    .aff-way li:not(:last-child)::after {
+      top: 6px;
+      right: 0;
+      bottom: auto;
+      left: 0;
+      width: auto;
+      height: 3px;
+    }
+    .aff-way li[data-wait]::after {
+      background: repeating-linear-gradient(90deg, var(--color-jade) 0 6px, transparent 6px 13px);
+    }
+    .aff-rules {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 56px;
+      margin-top: 28px;
+    }
+    .aff-rules li {
+      padding-block: 20px;
+      font-size: 1.125rem;
+      line-height: 1.625rem;
+    }
+  }
+
+  /* ---- joining ---- */
+  .aff-join {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .aff-said {
+    margin-top: 8px;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--color-graphite);
+  }
+  .aff-said[data-free] {
+    font-weight: 600;
+    color: var(--color-jade);
+  }
+  .aff-said[data-no] {
+    font-weight: 600;
+    color: var(--color-error);
+  }
+  .aff-ticks {
+    display: grid;
+    gap: 16px;
+  }
+  .aff-ticks > :last-child:empty {
+    margin-top: -16px;
+  }
+  .aff-told {
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: var(--color-mist);
+  }
+
+  /* ---- the dashboard ---- */
+  .aff-dash {
+    padding-block: 36px 80px;
+  }
+  .aff-dash > * {
+    max-width: 70rem;
+  }
+  .aff-dash h1 {
+    font-size: clamp(2.75rem, 12vw, 4.75rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .aff-dash-h2 {
+    font-size: 1.625rem;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  :is(.aff-coins, .aff-states, .aff-weeks) [data-is="paid"] {
+    --coin: var(--color-jade);
+    --coin-edge: var(--color-jade);
+  }
+  :is(.aff-coins, .aff-states, .aff-weeks) [data-is="ready"] {
+    --coin: var(--color-mint);
+    --coin-edge: var(--color-mint);
+  }
+  :is(.aff-coins, .aff-states, .aff-weeks) [data-is="waiting"] {
+    --coin: transparent;
+    --coin-edge: var(--color-jade);
+  }
+  .aff-coins i,
+  .aff-weeks i,
+  .aff-states li::before {
+    flex: none;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--coin);
+    box-shadow: inset 0 0 0 2px var(--coin-edge);
+    print-color-adjust: exact;
+  }
+  .aff-coins {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 24px 0 14px;
+  }
+  .aff-coins i {
+    width: 25px;
+  }
+  .aff-states {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 34px;
+    color: var(--color-graphite);
+  }
+  .aff-states li {
+    position: relative;
+    padding-left: 20px;
+  }
+  .aff-states li::before {
+    content: "";
+    position: absolute;
+    top: 0.45em;
+    left: 0;
+    width: 11px;
+  }
+  .aff-states b {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .aff-note {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    margin-top: 28px;
+  }
+  .aff-link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 20px;
+    margin-top: 30px;
+    padding: 18px 20px;
+    border: 1.5px solid var(--color-ink);
+    border-radius: 20px;
+  }
+  .aff-link > p {
+    margin-right: auto;
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 5.4vw, 1.75rem);
+    line-height: 1.15;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  .aff-link > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .aff-two {
+    display: grid;
+    gap: 46px;
+    margin-top: 52px;
+  }
+  .aff-two > section {
+    min-width: 0;
+  }
+  .aff-weeks {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    align-items: end;
+    min-height: 5rem;
+    margin: 22px 0 1.75rem;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--color-field);
+  }
+  .aff-weeks > div {
+    position: relative;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+  }
+  .aff-weeks i {
+    width: min(26px, 82%);
+  }
+  .aff-weeks u {
+    position: relative;
+    width: min(30px, 72%);
+    border-radius: 4px 4px 0 0;
+    background: var(--color-jade);
+  }
+  .aff-weeks u b {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    translate: -50%;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .aff-weeks[data-bars] {
+    padding: 1.25rem 0 0;
+  }
+  .aff-weeks span {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--color-graphite);
+    white-space: nowrap;
+  }
+  .aff-path {
+    display: grid;
+    gap: 15px;
+    margin-top: 20px;
+  }
+  .aff-path > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 3px 12px;
+  }
+  .aff-path dd {
+    font-weight: 600;
+  }
+  .aff-path u {
+    grid-column: 1 / 3;
+    height: 9px;
+    border-radius: 5px;
+    background: var(--color-mint);
+  }
+  .aff-path > div:last-child u {
+    background: var(--color-jade);
+  }
+  .aff-one {
+    margin-top: 54px;
+  }
+  .aff-one > .aff-small {
+    margin-top: 8px;
+    max-width: 60ch;
+  }
+  .aff-lines {
+    margin-top: 12px;
+  }
+  .aff-lines li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 14px 0;
+    border-top: 1px solid var(--color-line);
+  }
+  .aff-lines span {
+    color: var(--color-graphite);
+  }
+  .aff-lines li > :nth-child(2) {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+  .aff-lines b {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .aff-share {
+    display: grid;
+    gap: 30px;
+    margin-top: 20px;
+  }
+  .aff-share figure {
+    max-width: 20rem;
+  }
+  .aff-share img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+  }
+  .aff-share figcaption {
+    margin-top: 8px;
+  }
+  .aff-share figcaption a {
+    display: inline-block;
+    padding-block: 8px;
+  }
+  .aff-posts li {
+    padding: 18px 0;
+    border-top: 1px solid var(--color-line);
+  }
+  .aff-posts h3 {
+    font-size: 1.0625rem;
+  }
+  .aff-posts p {
+    max-width: 62ch;
+    margin: 6px 0 12px;
+    color: var(--color-graphite);
+    overflow-wrap: anywhere;
+  }
+  @media (width >= 40rem) {
+    .aff-lines li {
+      grid-template-columns: 8rem minmax(0, 1fr) auto;
+      gap: 16px;
+    }
+    .aff-lines li > :nth-child(2) {
+      grid-column: auto;
+      order: 0;
+    }
+    .aff-share {
+      grid-template-columns: 1fr 1fr;
+    }
+    .aff-posts {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (width >= 64rem) {
+    .aff-dash {
+      padding-top: 48px;
+    }
+    .aff-two {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 60px;
+    }
+    .aff-two > section:only-child {
+      grid-column: 1 / -1;
+      max-width: 34rem;
+    }
+    .aff-share {
+      grid-template-columns: 15rem 15rem minmax(0, 1fr);
+      gap: 32px;
+    }
+    .aff-posts {
+      grid-column: auto;
+    }
+    .aff-posts li:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+  }
+
+  /* ---- the founders' list ---- */
+  .aff-to-pay > li {
+    display: grid;
+    gap: 12px;
+    padding: 16px 0;
+    border-top: 1px solid var(--color-line);
+  }
+  .aff-who {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .aff-who a {
+    justify-self: start;
+    font-weight: 600;
+  }
+  .aff-who span {
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    color: var(--color-graphite);
+  }
+  .aff-to-pay dl {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr auto;
+    gap: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .aff-to-pay dt {
+    font-size: 0.875rem;
+    color: var(--color-graphite);
+  }
+  .aff-to-pay dd {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .aff-who p {
+    margin-top: 6px;
+  }
+  .aff-do {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .aff-see summary {
+    width: fit-content;
+    padding-block: 8px;
+    font-weight: 600;
+    color: var(--color-jade);
+    cursor: pointer;
+  }
+  .aff-said-above:empty {
+    display: none;
+  }
+  .aff-said-above:focus {
+    outline: none;
+  }
+  @media (width >= 48rem) {
+    .aff-to-pay > li {
+      grid-template-columns: minmax(0, 1fr) 21rem auto;
+      gap: 24px;
+      align-items: center;
+    }
+    .aff-to-pay dl {
+      grid-template-columns: 4.5rem 1fr 4.5rem;
+    }
+    .aff-see {
+      grid-column: 1 / -1;
+    }
+  }
+}

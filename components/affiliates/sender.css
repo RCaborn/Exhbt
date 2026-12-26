@@ -1,0 +1,38 @@
+/* Billing's line about who sent somebody (decision 0062). */
+@layer components {
+  .sender {
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: var(--color-wash);
+  }
+  .sender b {
+    font-weight: 600;
+  }
+  .sender summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
+    margin: -12px -16px;
+    padding: 12px 16px;
+    cursor: pointer;
+    list-style: none;
+  }
+  .sender summary::-webkit-details-marker {
+    display: none;
+  }
+  .sender u {
+    text-underline-offset: 3px;
+  }
+  .sender form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .sender form > :first-child {
+    width: 100%;
+  }
+}

@@ -1,15 +1,16 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { affiliatesSwitch } from "./affiliates-switch-server";
-import { AFFILIATE_TERMS, DAYS_HELD, DAYS_TO_PAY, joinProblem, nameFrom, nameProblem, nextPayday, notASale, paymentsIn, standing, stateOf, TAKEN, voidReason, type Charge } from "./affiliates";
+import { DAYS_HELD, DAYS_TO_PAY, joinProblem, nameFrom, nameProblem, nameShown, nextPayment, notASale, paymentsIn, standing, stateOf, TAKEN, voidReason, type Charge } from "./affiliates";
 import { runInBackground } from "./background";
 import { AFFILIATE_PENCE } from "./entitlements";
 import { APEX } from "./hosts";
+import { AFFILIATE_TERMS } from "./legal";
 import { allowView, asksNotToBeCounted, isVisit } from "./page-views";
 import { sign, verify } from "./signed";
 import { getStore, isSupabaseConfigured, type Affiliate, type AffiliatePerson, type EventName, type PaidRow, type Referral, type Sale } from "./store";
 import { stripe } from "./stripe";
-import { dropSender, senderIn } from "./with";
+import { asSender, dropSender, senderIn } from "./with";
 
 /**
  * Affiliates: everything that asks the database, Stripe or the request. The rules, and a line on each of these, are in
@@ -24,8 +25,9 @@ const no = (error: string): { ok: false; error: string } => ({ ok: false, error 
 /* ---------------- A database without the new columns ---------------- */
 
 export const NOT_READY = "The database isn’t ready for this yet.";
-/** What Postgres and the layer over it say of a column, a table or a function that isn't there. */
-const isMissing = (e: unknown) => /does not exist|schema cache/.test((e as Error)?.message ?? "");
+/** What Postgres and the layer over it say of a column, a table or a function that isn't there. By its code: a database out of reach is told in much the same words, and that is no reason to let a sale go. */
+const MISSING = ["42703", "42P01", "PGRST202", "PGRST204", "PGRST205"];
+const isMissing = (e: unknown) => MISSING.includes((e as { code?: string })?.code ?? "");
 
 /** What a page reads, or null while the database hasn't had its change: the page then says NOT_READY. */
 export async function ifReady<T>(work: Promise<T>): Promise<{ is: T } | null> {
@@ -63,33 +65,45 @@ async function remembered(): Promise<string | null> {
   return word === "with" && Date.now() - Number(at) < REMEMBERED_S * 1000 ? name! : null;
 }
 
+/** The student's side of a page they came to by a link: who sent them, and whether they said to remember it. Null for a name nobody has. */
+export async function sentBy(said: unknown): Promise<{ name: string; kept: boolean } | null> {
+  const name = asSender(said);
+  try {
+    const a = name && (await affiliatesSwitch()) ? await findOpen(name) : null;
+    return a && { name: a.name, kept: (await remembered()) === a.name };
+  } catch (e) {
+    console.error(`[affiliates] sender not read: ${(e as Error).message}`);
+    return null;
+  }
+}
+
 async function findOpen(name: string): Promise<Affiliate | null> {
   const a = nameProblem(name) ? null : await getStore().findAffiliate(name);
   return a && stateOf(a) === "open" ? a : null;
 }
 
-/** An account this young is a new one: every link we email to a new account has run out by then. */
+/** An account is new for this long after its address was first confirmed, which is their first log-in. Not after it was made: that is when a link is first asked for, and they may open one days later. */
 const NEW_FOR_MS = DAY;
 /** Development has no account's age, so an address is new the first time it signs in. */
 const dev = globalThis as unknown as { __exhbtDevSeen?: Set<string> };
-function madeAt(user: { id: string; created_at?: string }): number {
-  if (user.created_at) return Date.parse(user.created_at);
+type SignedIn = { id: string; created_at?: string; email_confirmed_at?: string };
+function firstIn(user: SignedIn): number {
+  const at = user.email_confirmed_at ?? user.created_at;
+  if (at) return Date.parse(at);
   const seen = (dev.__exhbtDevSeen ??= new Set());
   return seen.has(user.id) ? 0 : (seen.add(user.id), Date.now());
 }
 
 /** `next` is where sign-in goes, with the sender in it when there is one. Nothing here may stop anybody signing in. */
-export async function recordSender(user: { id: string; created_at?: string }, next: string): Promise<string> {
+export async function recordSender(user: SignedIn, next: string): Promise<string> {
   try {
-    if (await affiliatesSwitch()) {
-      const isNew = Date.now() - madeAt(user) < NEW_FOR_MS;
-      const name = isNew ? (senderIn(next) ?? (await remembered())) : null;
+    if ((await affiliatesSwitch()) && Date.now() - firstIn(user) < NEW_FOR_MS) {
+      const name = senderIn(next) ?? (await remembered());
       const sender = name && (await findOpen(name));
       const store = getStore();
-      if (sender && sender.userId !== user.id && !(await store.getReferral(user.id)) && (await store.setReferrer(user.id, sender.userId))) {
-        await store.logEvent("referral_recorded", user.id);
-        await forgetSender();
-      }
+      if (sender && sender.userId !== user.id && !(await store.getReferral(user.id)) && (await store.setReferrer(user.id, sender.userId))) await store.logEvent("referral_recorded", user.id);
+      // It is for signing up, which they now have, whether or not it still named anybody.
+      if ((await cookies()).has(COOKIE)) await forgetSender();
     }
   } catch (e) {
     console.error(`[affiliates] sender not saved: ${(e as Error).message}`);
@@ -147,7 +161,8 @@ export const saySender = (userId: string, typed: unknown): Promise<Done> =>
 /* ---------------- A sale ---------------- */
 
 /**
- * From checkout.session.completed, once the plan is saved. An error here makes Stripe send the event again, which is safe:
+ * From Stripe's Checkout, once the plan is saved and `paid` says whether the money has come. `plan` is the one they bought,
+ * which may not be the one they have by now. An error here makes Stripe send the event again, which is safe:
  * a row earns once. A database without the columns can't have a sender in it, so that is no error.
  */
 export async function recordSale(p: { userId: string; livemode: boolean; paid: boolean; pence: number; currency: string | null; plan: Sale["plan"]; customerId: string | null; subscriptionId: string; at: Date }): Promise<void> {
@@ -185,14 +200,14 @@ export const join = (userId: string, said: { name: unknown; adult: boolean; ad: 
 export const nameTaken = async (name: string): Promise<string | null> => nameProblem(name) ?? ((await getStore().findAffiliate(name)) ? TAKEN : null);
 
 /** They stop: no new sale counts, and what is there is paid however small it is. Not out of a pause, or leaving would end one. */
-export const leave = (userId: string) => close(userId, "open", userId);
+export const leave = (userId: string) => close(userId, "open", "left");
 export const comeBack = (userId: string) => close(userId, "left", null);
-const close = (userId: string, from: "open" | "left", by: string | null): Promise<Done> =>
+const close = (userId: string, from: "open" | "left", to: "left" | null): Promise<Done> =>
   orNotReady(async () => {
     const store = getStore();
     const a = await store.getAffiliate(userId);
     if (a && stateOf(a) === "paused") return no(PAUSED);
-    if (a && stateOf(a) === from) await store.closeAffiliate(userId, by);
+    if (a && stateOf(a) === from) await store.closeAffiliate(userId, to);
     return a ? { ok: true } : no("You haven’t joined yet.");
   });
 
@@ -204,7 +219,8 @@ export async function myAffiliate(userId: string, now = new Date()) {
   const a = await store.getAffiliate(userId);
   if (!a) return null;
   const [rows, opened, started] = await Promise.all([store.listReferrals(userId), ...(["affiliate_opened", "affiliate_started"] as const).map((e) => store.countRecentEventsForUser(e, userId, EVER))] as const);
-  const { pence, ready, waiting } = standing(rows, stateOf(a), now);
+  const { pence, off, ready, waiting } = standing(rows, stateOf(a), now);
+  const next = nextPayment(rows, a, now);
   const sales = rows.filter((r) => r.earnedAt && !r.voidedAt);
   return {
     name: a.name,
@@ -212,8 +228,12 @@ export async function myAffiliate(userId: string, now = new Date()) {
     joinedAt: a.joinedAt,
     counts: { opened: opened!, started: started!, accounts: rows.length, paid: sales.length },
     pence,
-    payday: nextPayday(now),
-    payments: paymentsIn(rows),
+    /** Students whose money came back after we had paid for them. It comes out of the next payment. */
+    off: off.length,
+    /** The payment they get next. `owed` is what it comes to, and `due` is nothing while that is too little, or held. */
+    payment: { day: next.day, late: next.late, students: next.ready.length, off: { students: next.off.length, pence: next.pence.off }, owed: next.pence.ready, due: next.pence.due },
+    // Not which founder pressed Paid.
+    payments: paymentsIn(rows).map(({ ref, at, students, off, pence }) => ({ ref, at, students, off, pence })),
     /** One for each student who paid, for the dots: the day, and how far their money has come. Never who. */
     sales: sales.map((r) => ({ at: r.earnedAt!, is: ready.includes(r) ? ("ready" as const) : waiting.includes(r) ? ("waiting" as const) : ("paid" as const) })),
   };
@@ -254,22 +274,33 @@ export type ToPay = AffiliatePerson & {
   ready: Referral[];
   off: Referral[];
   pence: number;
+  /** The 1st it is for. It can be paid from that day (`isDue`), and is `late` once the day is over. */
+  day: Date;
+  isDue: boolean;
+  late: boolean;
   /** For the bank transfer. The same rows always have the same one. */
   reference: string;
   /** Why to look first: students who paid with a card another student of theirs used, and their sales in one month, when many. 0 for neither. */
   look: { sameCard: number; inAMonth: number };
+  /** What there is to look at: the sales in this payment, and any on a card that was used twice, which has a letter. `student` is null once they've gone. */
+  sales: { id: string; student: string | null; at: string; plan: Referral["plan"]; card: string | null }[];
 };
+/** A payment that has been marked, for a founder who has to take that back. */
+export type Marked = { ref: string; at: string; to: string; toName: string; pence: number; by: string | null };
+/** How long one stands on the founders' page. */
+const LATELY = 40 * DAY;
 
 /**
- * Asks Stripe about each sale that could be paid now, voids the refunded and the disputed, and says who is to be paid.
- * A sale Stripe can't be asked about isn't paid this time: `unchecked` is how many.
+ * Asks Stripe about each sale that could be in somebody's next payment, voids the refunded and the disputed, and says who is to
+ * be paid, for which 1st. A sale Stripe can't be asked about isn't paid this time, though it still counts as a student who paid:
+ * `unchecked` is how many.
  */
 export async function foundersList(by: string, now = new Date(), ask = firstCharge) {
   await onlyFounders(by);
   const store = getStore();
   const [people, all] = await Promise.all([store.listAffiliates(), store.listReferrals()]);
-  const ago = (r: Referral) => now.getTime() - Date.parse(r.earnedAt!);
-  const toAsk = all.filter((r) => r.referrerId && r.earnedAt && !r.voidedAt && (r.status === "earned" ? ago(r) >= DAYS_HELD * DAY : ago(r) < DISPUTED_FOR));
+  const next1st = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  const toAsk = all.filter((r) => r.referrerId && r.earnedAt && !r.voidedAt && (r.status === "earned" ? next1st - Date.parse(r.earnedAt) >= DAYS_HELD * DAY : now.getTime() - Date.parse(r.earnedAt) < DISPUTED_FOR));
   const cards = new Map<string, string>();
   const unchecked = new Set<string>();
   for (let i = 0; i < toAsk.length; i += AT_ONCE)
@@ -290,14 +321,34 @@ export async function foundersList(by: string, now = new Date(), ask = firstChar
     );
   const list = await Promise.all(
     people.map(async (p) => {
-      const theirs = all.filter((r) => r.referrerId === p.userId && !unchecked.has(r.id));
-      const { ready, off, pence, manyInAMonth } = standing(theirs, stateOf(p), now);
-      const used = theirs.map((r) => cards.get(r.id)).filter((c) => c !== undefined);
-      const sameCard = used.filter((c) => used.indexOf(c) !== used.lastIndexOf(c)).length;
-      return { ...p, state: stateOf(p), ready, off, waitingPence: pence.waiting, paidPence: pence.paid, pence: pence.due, reference: await referenceFor(ready), look: { sameCard, inAMonth: manyInAMonth } };
+      const sent = all.filter((r) => r.referrerId === p.userId);
+      const theirs = sent.filter((r) => !unchecked.has(r.id));
+      const { waiting, paid } = standing(theirs, stateOf(p), now).pence;
+      const { ready, off, pence, manyInAMonth, day, isDue, late } = nextPayment(theirs, p, now);
+      const used = theirs.flatMap((r) => cards.get(r.id) ?? []);
+      const twice = [...new Set(used.filter((c) => used.indexOf(c) !== used.lastIndexOf(c)))];
+      const letter = (r: Referral) => (twice.includes(cards.get(r.id) ?? "") ? String.fromCharCode(65 + twice.indexOf(cards.get(r.id)!)) : null);
+      /** How many of their students paid, and still count. */
+      const students = sent.filter((r) => r.earnedAt && !r.voidedAt).length;
+      return {
+        ...p, state: stateOf(p), students, ready, off, waitingPence: waiting, paidPence: paid, pence: pence.due, day, isDue, late, reference: await referenceFor(ready),
+        look: { sameCard: used.filter((c) => twice.includes(c)).length, inAMonth: manyInAMonth },
+        sales: theirs.filter((r) => ready.includes(r) || letter(r)).map((r) => ({ id: r.id, student: r.referredId, at: r.earnedAt!, plan: r.plan, card: letter(r) })),
+      };
     }),
   );
-  return { payday: nextPayday(now), toPay: list.filter((p) => p.pence > 0).sort((a, b) => b.pence - a.pence), everyone: list, unchecked: unchecked.size };
+  const marked: Marked[] = people
+    .flatMap((p) => paymentsIn(all.filter((r) => r.referrerId === p.userId)).map(({ ref, at, pence, by }) => ({ ref, at, to: p.userId, toName: p.person || nameShown(p.name), pence, by })))
+    .filter((m) => now.getTime() - Date.parse(m.at) < LATELY)
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const names = new Map(await Promise.all([...new Set(marked.map((m) => m.by))].map(async (id) => [id, id && (await store.getOwnPortfolioProfile(id)).name] as const)));
+  return {
+    next: new Date(next1st),
+    toPay: list.filter((p) => p.pence > 0).sort((a, b) => b.pence - a.pence),
+    marked: marked.map((m) => ({ ...m, by: names.get(m.by) ?? null })),
+    everyone: list,
+    unchecked: unchecked.size,
+  };
 }
 
 /** "EXHBT 7KQ2MX": short enough for a bank, and no letter that reads as another. */
@@ -325,6 +376,15 @@ export const markPaid = async (by: string, shown: string): Promise<Done> => {
     return no(was ? `${who} marked these paid at ${at(was.creditedAt!)}. Nothing has changed.` : "This list has changed since you opened it. Open the page again.");
   });
 };
+/** Takes back what was marked paid under one reference: a button pressed by mistake, or a transfer that never went. */
+export const unmarkPaid = async (by: string, ref: string): Promise<Done> => {
+  await onlyFounders(by);
+  return orNotReady(async () => {
+    if (!(await getStore().unpayAffiliate(ref))) return no("Somebody has undone it already, or a later payment had money taken off for it. Nothing has changed.");
+    console.info(`[affiliates] ${ref} is no longer marked paid, by ${by}`);
+    return { ok: true };
+  });
+};
 const at = (when: string) => {
   const uk = (o: Intl.DateTimeFormatOptions) => new Date(when).toLocaleString("en-GB", { timeZone: "Europe/London", ...o });
   return `${uk({ hour: "2-digit", minute: "2-digit" })} on ${uk({ day: "numeric", month: "long" })}`;
@@ -333,7 +393,7 @@ const at = (when: string) => {
 /** Paused: their link sends nobody, and nothing of theirs is paid until it is open again. */
 export async function pause(by: string, userId: string): Promise<void> {
   await onlyFounders(by);
-  await getStore().closeAffiliate(userId, by);
+  await getStore().closeAffiliate(userId, "paused");
 }
 export async function unpause(by: string, userId: string): Promise<void> {
   await onlyFounders(by);

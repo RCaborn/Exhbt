@@ -1,4 +1,5 @@
 import { HomeTop } from "@/components/front/feed/HomeTop";
+import { SentBy } from "@/components/affiliates/SentBy";
 import { Frame } from "@/components/front/Frame";
 import { HomeRest } from "@/components/front/home/HomeRest";
 import { marketingMetadata } from "@/lib/seo";
@@ -9,9 +10,10 @@ export const metadata = marketingMetadata("home", { title: "Turn coursework into
 export const dynamic = "force-dynamic";
 
 /** Home. */
-export default function NewHome() {
+export default async function NewHome({ searchParams }: { searchParams: Promise<{ with?: string; asked?: string }> }) {
+  const said = await searchParams;
   return (
-    <Frame at="/">
+    <Frame at="/" over={<SentBy sender={said.with} ask={{ asked: said.asked === "1" }} at="/" />}>
       <HomeTop />
       <HomeRest />
     </Frame>

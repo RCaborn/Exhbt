@@ -121,7 +121,7 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
 4. **Developers > API keys**: copy the **Secret key** (starts `sk_test_` in test mode).
 5. **Developers > Webhooks > Add endpoint**:
    - URL: `https://app.exhbt.co.uk/api/stripe/webhook`
-   - Events: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`
+   - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`
    - After saving, reveal the **Signing secret** (starts `whsec_`).
 6. Add both as Worker secrets, either in Cloudflare (Worker > **Settings > Variables and Secrets**, type **Secret**) or from a terminal:
    ```
@@ -136,7 +136,7 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
 8. Optional, for a new-joiner discount later: **Product catalogue > Coupons**, then add a **promotion code**. Checkout already shows a box for codes.
 9. Open `/api/health`. Under `phase2`, every setting should be `true` and `stripe.ok` should be `true`. (This section doesn't change the overall `ok` until payments are meant to be live.)
 10. Try it in test mode: sign in, open `/account/billing`, choose Premium and pay with card `4242 4242 4242 4242`, any future date and any CVC. Back on the billing page the plan should read Premium within a minute. **Manage billing** should open Stripe's page, where you can cancel; the plan should go back to Free when the subscription ends.
-11. **Affiliates stay off.** The rules and the money are built (decision 0062) and `EXHBT_AFFILIATES` is in no config file. Before it goes on: `supabase/migrations/20261226000000_affiliates.sql` is applied, the pages are built, the terms, cookie and privacy pages say what it does, and the live Stripe key may read charges.
+11. **Affiliates stay off** until these are done, in this order (decision 0062). `supabase/migrations/20261226000000_affiliates.sql` is applied. The live Stripe key may read charges, and the live webhook is sent `checkout.session.async_payment_succeeded` too. Somebody who knows the law has read `/affiliates/terms`. The dates of the privacy and cookie pages and of the affiliate terms, in `lib/legal.ts`, are set to the day. An admin has been through it at `/admin/try`. Then `EXHBT_AFFILIATES` is set to `on` in `wrangler.jsonc`. On the 1st of each month, open `/admin/affiliates`, email whoever is listed for an account, make each transfer with the reference shown, and press the button beside that person.
 
 ---
 

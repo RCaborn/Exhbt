@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import Stripe from "stripe";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Payments, States } from "../components/affiliates/Dashboard";
 import type { Charge } from "../lib/affiliates";
 import { AFFILIATE_PENCE, PRICE_PENCE } from "../lib/entitlements";
 import { calls, functions, lacking, on, STORES, tables, type Which } from "./graphs-stores";
@@ -16,6 +20,7 @@ const asked = {
   headers: async () => sent,
   cookies: async () => ({
     get: (name: string) => jar.get(name),
+    has: (name: string) => jar.has(name),
     set: ({ name, ...c }: { name: string; value: string; domain?: string; maxAge?: number }) => void (c.maxAge === 0 ? was.push({ name, ...c }) && jar.delete(name) : jar.set(name, c)),
   }),
 };
@@ -25,6 +30,7 @@ const was: { name: string; domain?: string }[] = [];
 const request = require("next/headers") as Record<string, unknown>;
 const site = require("../lib/affiliates-server") as typeof import("../lib/affiliates-server");
 const { memorySnapshot } = require("../lib/store") as typeof import("../lib/store");
+const webhook = require("../app/api/stripe/webhook/route") as { POST(req: Request): Promise<Response> };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const real = { ...request };
@@ -37,14 +43,47 @@ functions.set("pay_affiliates", ({ p_by, p_rows }) => {
   for (const [t, r] of hit) Object.assign(r!, t.off ? { taken_off: t.ref } : { status: "credited", credited_at: new Date().toISOString(), credit_ref: t.ref, paid_by: p_by });
 });
 
+/** As unpay_affiliate does. */
+functions.set("unpay_affiliate", ({ p_ref }) => {
+  const all = tables.get("referrals")!, made = all.filter((r) => r.credit_ref === p_ref);
+  if (!made.length || made.some((r) => r.taken_off)) throw new Error("cannot undo");
+  for (const r of made) Object.assign(r, { status: "earned", credited_at: null, credit_ref: null, paid_by: null });
+  for (const r of all) if (r.taken_off === p_ref) r.taken_off = null;
+});
+
 /** Every column the change adds. */
 const NEW = [
-  ...["affiliate_at", "affiliate_terms", "affiliate_name", "affiliate_closed_at", "affiliate_closed_by"].map((c) => `profiles.${c}`),
+  ...["affiliate_at", "affiliate_terms", "affiliate_name", "affiliate_closed_at", "affiliate_paused"].map((c) => `profiles.${c}`),
   ...["customer_id", "pence", "reward", "plan", "voided_at", "void_why", "paid_by", "taken_off"].map((c) => `referrals.${c}`),
 ];
 
+/** What Stripe's Checkout sends us, signed, to the route itself. The subscription comes with it, so nothing is asked of Stripe. */
+async function stripeSays(type: string, o: { userId: string; bought: "premium" | "max"; now?: "premium" | "max"; pence: number; paid?: boolean }) {
+  Object.assign(process.env, { STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_PRICE_PREMIUM: "price_p", STRIPE_PRICE_MAX: "price_m" });
+  const created = Math.floor(Date.now() / 1000), metadata = { user_id: o.userId, plan: o.bought };
+  const subscription = { id: `sub_${o.userId}`, object: "subscription", customer: `cus_${o.userId}`, status: "active", metadata, items: { data: [{ price: { id: o.now === "max" ? "price_m" : "price_p" }, current_period_end: created + 365 * 86_400 }] } };
+  const session = { id: "cs_1", object: "checkout.session", mode: "subscription", client_reference_id: o.userId, metadata, payment_status: o.paid === false ? "unpaid" : "paid", amount_total: o.pence, currency: "gbp", subscription };
+  const payload = JSON.stringify({ id: `evt_${crypto.randomUUID()}`, object: "event", type, created, livemode: false, data: { object: session } });
+  const res = await webhook.POST(new Request("https://app.test/api/stripe/webhook", { method: "POST", body: payload, headers: { "stripe-signature": Stripe.webhooks.generateTestHeaderString({ payload, secret: "whsec_x" }) } }));
+  expect(res.status).toBe(200);
+}
+
+/** What a dashboard says of somebody's money, in words. The test runner gives JSX a form of its own, so React's elements are made of it here. */
+function says(mine: NonNullable<Awaited<ReturnType<typeof site.myAffiliate>>>): string {
+  const real = (n: unknown): ReactNode => {
+    if (Array.isArray(n)) return n.map(real);
+    if (!n || typeof n !== "object") return n as ReactNode;
+    const { type, props, key } = n as { type: unknown; props: { children?: unknown }; key?: string };
+    return typeof type === "function" ? real(type(props)) : createElement(typeof type === "string" ? type : "p", { ...props, key }, ...[props.children].flat().map(real));
+  };
+  const html = [States({ ...mine }), Payments({ mine })].map((part) => renderToStaticMarkup(real(part))).join(" ");
+  return html.replace(/<\/(li|h2)>/g, "|").replace(/<\/b><span>|<\/span><(b|span)>/g, ", ").replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'");
+}
+
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY);
+/** The next 1st. What is ready by then is what the next payment is made of. */
+const THE_1ST = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1));
 const good = async (): Promise<Charge> => ({ pence: PRICE_PENCE.premium, refunded: 0, disputed: false, card: null });
 
 let n = 0;
@@ -52,7 +91,7 @@ let n = 0;
 function world(which: Which) {
   const { store } = on(which);
   const made = (id: string, days: number) => {
-    if (which === "supabase") return void tables.set("profiles", [...(tables.get("profiles") ?? []), { id, email: `${id}@x.test`, name: id, created_at: ago(days).toISOString(), affiliate_at: null, affiliate_name: null, affiliate_closed_at: null, affiliate_closed_by: null }]);
+    if (which === "supabase") return void tables.set("profiles", [...(tables.get("profiles") ?? []), { id, email: `${id}@x.test`, name: id, created_at: ago(days).toISOString(), affiliate_at: null, affiliate_name: null, affiliate_closed_at: null, affiliate_paused: false }]);
     memorySnapshot()!.profiles.set(id, { userId: id, name: id, createdAt: ago(days).toISOString(), layout: {} } as never);
   };
   const person = (word: string, days = 1) => {
@@ -137,6 +176,30 @@ for (const which of STORES)
       expect((await w.row(sam)).referrerId).toBe(maya);
     });
 
+    test("an account is new until a day after its first log-in, however long the first link waited", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const [late, old] = [w.person("sam", 9), w.person("old", 9)];
+      const now = new Date().toISOString();
+      await site.recordSender({ id: late, created_at: ago(9).toISOString(), email_confirmed_at: now }, `/build?with=${maya}`);
+      expect((await w.row(late)).referrerId).toBe(maya);
+      await site.recordSender({ id: old, created_at: ago(9).toISOString(), email_confirmed_at: ago(8).toISOString() }, `/build?with=${maya}`);
+      expect(await w.store.getReferral(old)).toBeNull();
+    });
+
+    test("signing up takes the cookie out, though the link has closed since; an old account's log-in leaves it", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      await site.remember(maya);
+      await site.leave(maya);
+      await site.recordSender({ id: w.person("old", 9), created_at: ago(9).toISOString() }, "/portfolio");
+      expect(jar.size).toBe(1);
+      const sam = w.person("sam");
+      await site.recordSender({ id: sam, created_at: new Date().toISOString() }, "/portfolio");
+      expect(jar.size).toBe(0);
+      expect(await w.store.getReferral(sam)).toBeNull();
+    });
+
     test("nobody is saved for an old account, one's own link, a name nobody has or a closed one", async () => {
       const w = world(which);
       const [maya, theo, gone] = [await w.affiliate(), await w.affiliate("theo"), await w.affiliate("gone")];
@@ -218,6 +281,14 @@ for (const which of STORES)
       expect(await site.senderOf(sam)).toEqual({ name: maya, canChange: false });
       expect((await w.row(sam)).referrerId).toBe(maya);
 
+      // The name as we show it to them, and the address their browser shows after the link.
+      const no = ++n, society = `leeds-physics-${no}`, leeds = w.person("leeds", 400);
+      expect(await site.join(leeds, { name: society, adult: true, ad: true, visa: false })).toEqual({ ok: true });
+      for (const typed of [`Leeds Physics ${no}`, ` leeds  physics ${no} `, `https://www.exhbt.co.uk/?with=${society}`, `www.exhbt.co.uk/pricing?asked=1&with=${society}#top`]) {
+        const kim = w.person("kim");
+        expect(await site.saySender(kim, typed), typed).toEqual({ ok: true });
+        expect((await w.row(kim)).referrerId, typed).toBe(leeds);
+      }
       expect(await site.saySender(maya, maya)).toMatchObject({ ok: false, error: expect.stringContaining("That’s you") });
       const old = w.person("old", 91);
       expect(await site.saySender(old, maya)).toMatchObject({ ok: false, error: expect.stringContaining("90 days") });
@@ -242,6 +313,42 @@ for (const which of STORES)
       await w.pays(sam, { subscriptionId: `sub_2${sam}`, plan: "max", pence: PRICE_PENCE.max });
       expect(await w.row(sam)).toEqual(first);
       expect(await w.store.listReferrals(maya)).toHaveLength(1);
+    });
+
+    test("what they bought is what counts, though they have moved to another plan by the time Stripe's word is read", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const [sam, cheap] = [w.person("sam"), w.person("sam")];
+      for (const id of [sam, cheap]) await w.store.setReferrer(id, maya);
+      await stripeSays("checkout.session.completed", { userId: sam, bought: "premium", now: "max", pence: PRICE_PENCE.premium });
+      expect(await w.row(sam)).toMatchObject({ status: "earned", plan: "premium", pence: PRICE_PENCE.premium });
+      // Max for the price of Premium is still too much off.
+      await stripeSays("checkout.session.completed", { userId: cheap, bought: "max", now: "max", pence: PRICE_PENCE.premium });
+      expect((await w.row(cheap)).status).toBe("pending");
+    });
+
+    test("money that takes days to arrive counts on the day it does", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const sam = w.person("sam");
+      await w.store.setReferrer(sam, maya);
+      await stripeSays("checkout.session.completed", { userId: sam, bought: "premium", pence: PRICE_PENCE.premium, paid: false });
+      expect((await w.row(sam)).status).toBe("pending");
+      await stripeSays("checkout.session.async_payment_succeeded", { userId: sam, bought: "premium", pence: PRICE_PENCE.premium });
+      expect((await w.row(sam)).status).toBe("earned");
+    });
+
+    test("somebody who paid while the link was open counts, however late we hear of it", async () => {
+      const w = world(which);
+      const maya = await w.affiliate();
+      const [before, after] = [w.person("sam"), w.person("sam")];
+      for (const id of [before, after]) await w.store.setReferrer(id, maya);
+      const paidAt = new Date(Date.now() - 3_600_000);
+      expect(await site.leave(maya)).toEqual({ ok: true });
+      await w.pays(before, { at: paidAt });
+      await w.pays(after, { at: new Date(Date.now() + 1000) });
+      expect((await w.row(before)).status).toBe("earned");
+      expect((await w.row(after)).status).toBe("pending");
     });
 
     test("a payment that isn't a sale leaves the student as they were", async () => {
@@ -308,7 +415,7 @@ for (const which of STORES)
       expect(await site.leave(gone)).toEqual({ ok: true });
       await site.pause(founder, paused);
       expect(await due()).toEqual({ [gone]: AFFILIATE_PENCE });
-      for (const id of late) await w.pays(id);
+      for (const id of late) await w.pays(id, { at: new Date(Date.now() + 2 * DAY) });
       expect((await w.row(late[0]!)).status).toBe("pending");
       expect((await w.row(late[1]!)).status).toBe("earned");
       // Leaving doesn't end a pause, and coming back doesn't either.
@@ -327,7 +434,7 @@ for (const which of STORES)
       const maya = await w.affiliate();
       const sams: string[] = [];
       for (let i = 0; i < 9; i++) sams.push(await w.sold(maya, 31));
-      const young = await w.sold(maya, 29);
+      const young = await w.sold(maya, 1, { at: new Date(THE_1ST.getTime() - 29 * DAY) });
       const [refunded, disputed, silent, kind] = sams.map((s) => `cus_${s}`);
       const asked: string[] = [];
       const answers = async (customer: string): Promise<Charge> => {
@@ -337,10 +444,11 @@ for (const which of STORES)
       };
       const theirs = async (ask = answers) => {
         const list = await site.foundersList(founder, new Date(), ask);
-        return { ...list, maya: list.toPay.find((p) => p.userId === maya) };
+        return { ...list, maya: list.toPay.find((p) => p.userId === maya), students: list.everyone.find((p) => p.userId === maya)!.students };
       };
       const list = await theirs();
-      expect(list.unchecked).toBe(1);
+      // The one with no answer isn't paid for, and is still a student who paid.
+      expect(list).toMatchObject({ unchecked: 1, students: 8 });
       expect(list.maya).toMatchObject({ pence: 6 * AFFILIATE_PENCE, reference: expect.stringMatching(/^EXHBT [2-9A-HJ-NP-Z]{6}$/) });
       expect(asked).not.toContain(`cus_${young}`);
       expect(await w.row(sams[0]!)).toMatchObject({ status: "earned", voidWhy: "refunded" });
@@ -348,7 +456,7 @@ for (const which of STORES)
       // The next time it answers. What was voided stays voided, with the reason it had, and isn't asked about.
       asked.length = 0;
       const next = await theirs(async (c) => (asked.push(c), good()));
-      expect(next).toMatchObject({ unchecked: 0, maya: { pence: 7 * AFFILIATE_PENCE } });
+      expect(next).toMatchObject({ unchecked: 0, students: 8, maya: { pence: 7 * AFFILIATE_PENCE } });
       expect(asked).not.toContain(refunded);
       expect(next.maya!.reference).not.toBe(list.maya!.reference);
       expect((await theirs(good)).maya!.reference).toBe(next.maya!.reference);
@@ -414,6 +522,117 @@ for (const which of STORES)
       for (const only of [() => site.foundersList(maya), () => site.pause(maya, theo), () => site.unpause(maya, theo)]) await expect(only()).rejects.toThrow("forbidden");
     });
 
+    test("the list is what was ready on the 1st it names, so days later it is the same list; what was ready since waits for the next", async () => {
+      const w = world(which);
+      const founder = w.founder();
+      const maya = await w.affiliate();
+      const the1st = new Date("2027-01-01T09:00:00Z"), later = new Date("2027-01-04T20:00:00Z");
+      const at = (days: number) => new Date(the1st.getTime() - days * DAY);
+      for (let i = 0; i < 5; i++) await w.sold(maya, 40, { at: at(31) });
+      const sixth = await w.sold(maya, 40, { at: at(28) });
+      const list = async (now: Date) => {
+        const all = await site.foundersList(founder, now, good);
+        const maya_ = all.toPay.find((p) => p.userId === maya);
+        return { day: maya_?.day.toISOString().slice(0, 10), isDue: maya_?.isDue, maya: maya_ };
+      };
+      // Before the day: the same people, and nothing is late.
+      expect(await list(new Date("2026-12-27T09:00:00Z"))).toMatchObject({ day: "2027-01-01", isDue: false, maya: { pence: 5 * AFFILIATE_PENCE } });
+      const first = await list(the1st), again = await list(later);
+      expect(first).toMatchObject({ day: "2027-01-01", isDue: true, maya: { pence: 5 * AFFILIATE_PENCE } });
+      expect(again).toMatchObject({ day: "2027-01-01", isDue: true, maya: { late: true } });
+      expect(again.maya!.reference).toBe(first.maya!.reference);
+      expect(says((await site.myAffiliate(maya, later))!)).toContain("£30 ready. £25 has been due since 1 January");
+      expect(await site.markPaid(founder, await site.shownToPay([again.maya!]))).toEqual({ ok: true });
+      expect((await w.row(sixth)).status).toBe("earned");
+      expect((await list(later)).maya).toBeUndefined();
+    });
+
+    test("somebody who leaves is paid what is ready on the 1st after that, however small", async () => {
+      const w = world(which);
+      const founder = w.founder();
+      const gone = await w.affiliate("gone");
+      await w.sold(gone, 100);
+      await site.leave(gone);
+      const { toPay } = await site.foundersList(founder, new Date(), good);
+      expect(toPay.find((p) => p.userId === gone)).toMatchObject({ day: THE_1ST, isDue: false, pence: AFFILIATE_PENCE });
+      expect((await site.myAffiliate(gone))!.payment).toMatchObject({ day: THE_1ST, due: AFFILIATE_PENCE, late: false });
+    });
+
+    test("their dashboard names the right 1st, and says why the money and the students don't match", async () => {
+      const w = world(which);
+      const founder = w.founder();
+      const [late, near, back] = [await w.affiliate("late"), await w.affiliate("near"), await w.affiliate("back")];
+      const dec = (day: string) => new Date(`2026-12-${day}T09:00:00Z`);
+      const on = (who: string, day: string) => site.myAffiliate(who, new Date(`${day}T09:00:00Z`)).then((mine) => says(mine!));
+      for (let i = 0; i < 5; i++) await w.sold(late, 1, { at: new Date("2026-11-23T09:00:00Z") });
+      expect(await on(late, "2026-12-26")).toContain("£25 ready, paid on 1 January|");
+      expect(await on(late, "2026-12-26")).toContain("1 January, 5 students, to come. We’ll email you to ask which account to pay it into., £25");
+      expect(await on(late, "2027-01-01")).toContain("£25 ready, paid on 1 January|");
+      // A founder is a day behind: it is still January's money.
+      expect(await on(late, "2027-01-02")).toContain("£25 ready, due since 1 January|");
+      expect(await on(late, "2027-01-02")).toContain("1 January, 5 students, due now. We’ll email you to ask which account to pay it into., £25");
+
+      for (let i = 0; i < 4; i++) await w.sold(near, 1, { at: new Date("2026-11-16T09:00:00Z") });
+      expect(await on(near, "2026-12-26")).toContain("1 January, Under £25, so it waits, £20");
+      // The fifth is thirty days old before the 1st.
+      await w.sold(near, 1, { at: new Date("2026-11-29T09:00:00Z") });
+      expect(await on(near, "2026-12-26")).toContain("£20 ready. £25 is paid on 1 January|£5 waiting for day 30|");
+      expect(await on(near, "2026-12-26")).toContain("1 January, 5 students, to come.");
+      expect(await on(near, "2026-12-26")).not.toContain("waits");
+
+      const sams: string[] = [];
+      for (let i = 0; i < 5; i++) sams.push(await w.sold(back, 1, { at: new Date("2026-10-20T09:00:00Z") }));
+      const refunds = async (c: string): Promise<Charge> => ({ ...(await good()), refunded: c === `cus_${sams[0]}` ? 900 : 0 });
+      const first = (await site.foundersList(founder, new Date("2026-12-01T09:00:00Z"), good)).toPay.find((p) => p.userId === back)!;
+      await site.markPaid(founder, await site.shownToPay([first]));
+      for (let i = 0; i < 6; i++) await w.sold(back, 1, { at: new Date("2026-11-25T09:00:00Z") });
+      const second = (await site.foundersList(founder, dec("27"), refunds)).toPay.find((p) => p.userId === back)!;
+      expect(await on(back, "2026-12-27")).toContain("£25 ready, paid on 1 January|£5 already taken off, for a student who got their money back|");
+      expect(await on(back, "2026-12-27")).toContain("1 January, 6 students, less £5 for one who got their money back, to come.");
+      await site.markPaid(founder, await site.shownToPay([second]));
+      expect(await on(back, "2027-01-02")).toContain(`6 students, less £5 for one who got their money back, by bank transfer. The reference was ${second.reference}., £25`);
+    });
+
+    test("a payment marked by mistake is taken back whole, by a founder, once, and not after a later one has taken money off for it", async () => {
+      const w = world(which);
+      const [rory, alex] = [w.founder("one"), w.founder("two")];
+      const maya = await w.affiliate();
+      const sams: string[] = [];
+      const refunded = new Set<string>();
+      const ask = async (c: string): Promise<Charge> => ({ ...(await good()), refunded: refunded.has(c) ? 900 : 0 });
+      const list = async () => {
+        const all = await site.foundersList(rory, new Date(), ask);
+        return { due: all.toPay.find((p) => p.userId === maya), marked: all.marked.filter((m) => m.to === maya) };
+      };
+      const pay = async () => {
+        const due = (await list()).due!;
+        expect(await site.markPaid(rory, await site.shownToPay([due]))).toEqual({ ok: true });
+        return due;
+      };
+      for (let i = 0; i < 5; i++) sams.push(await w.sold(maya, 40));
+      const first = await pay();
+      expect(await list()).toMatchObject({ due: undefined, marked: [{ ref: first.reference, pence: 5 * AFFILIATE_PENCE, by: rory }] });
+      await expect(site.unmarkPaid(maya, first.reference)).rejects.toThrow("forbidden");
+      expect(await site.unmarkPaid(alex, first.reference)).toEqual({ ok: true });
+      expect(await site.unmarkPaid(alex, first.reference)).toMatchObject({ ok: false });
+      expect(await list()).toMatchObject({ due: { reference: first.reference, pence: 5 * AFFILIATE_PENCE }, marked: [] });
+      expect(await w.row(sams[0]!)).toMatchObject({ status: "earned", creditedAt: null, creditRef: null, paidBy: null });
+      expect((await site.myAffiliate(maya))!.payments).toEqual([]);
+
+      // Paid again, one refunded since, and the next payment five pounds less for it.
+      await pay();
+      refunded.add(`cus_${sams[0]}`);
+      for (let i = 0; i < 6; i++) await w.sold(maya, 38);
+      const second = await pay();
+      expect(second.pence).toBe(5 * AFFILIATE_PENCE);
+      expect(await site.unmarkPaid(rory, first.reference)).toMatchObject({ ok: false });
+      expect((await w.row(sams[0]!)).status).toBe("credited");
+      // The later one can be, and what it took off is still to come off.
+      expect(await site.unmarkPaid(rory, second.reference)).toEqual({ ok: true });
+      expect((await w.row(sams[0]!)).takenOff).toBeNull();
+      expect((await list()).due).toMatchObject({ reference: second.reference, pence: 5 * AFFILIATE_PENCE });
+    });
+
     test("two students on one card are marked, and so are many sales in one month", async () => {
       const w = world(which);
       const founder = w.founder();
@@ -426,6 +645,10 @@ for (const which of STORES)
       const { toPay } = await site.foundersList(founder, month, async (c) => ({ ...(await good()), card: cards.get(c) ?? c }));
       expect(toPay.find((p) => p.userId === maya)!.look).toEqual({ sameCard: 0, inAMonth: 6 });
       expect(toPay.find((p) => p.userId === theo)!.look).toEqual({ sameCard: 3, inAMonth: 0 });
+      // Whose sales they are, and which were on the one card, for the founder to open.
+      const { sales } = toPay.find((p) => p.userId === theo)!;
+      expect(sales.map((s) => s.card)).toEqual(["A", "A", "A", null, null]);
+      expect(sales.map((s) => `cus_${s.student}`)).toEqual([...cards.keys()]);
     });
 
     test("their dashboard counts, and never says who", async () => {
@@ -535,13 +758,17 @@ test.describe("A database that hasn't had the change", () => {
     const w = world("supabase");
     const sam = w.person("sam");
     const was = tables.get("referrals");
-    tables.set("referrals", null as never);
-    Object.defineProperty(tables, "get", { value: (k: string) => { if (k === "referrals") throw new Error("connection lost"); return Map.prototype.get.call(tables, k); }, configurable: true });
-    try {
-      await expect(site.recordSale({ userId: sam, livemode: true, paid: true, pence: 900, currency: "gbp", plan: "premium", customerId: "cus_1", subscriptionId: "sub_1", at: new Date() })).rejects.toThrow("connection lost");
-    } finally {
-      delete (tables as { get?: unknown }).get;
-      tables.set("referrals", was ?? []);
+    // The second is what the layer over the database says while it can't reach it.
+    const faults = [new Error("connection lost"), Object.assign(new Error("Could not query the database for the schema cache. Retrying."), { code: "PGRST002" })];
+    for (const fault of faults) {
+      tables.set("referrals", null as never);
+      Object.defineProperty(tables, "get", { value: (k: string) => { if (k === "referrals") throw fault; return Map.prototype.get.call(tables, k); }, configurable: true });
+      try {
+        await expect(site.recordSale({ userId: sam, livemode: true, paid: true, pence: 900, currency: "gbp", plan: "premium", customerId: "cus_1", subscriptionId: "sub_1", at: new Date() })).rejects.toThrow(fault.message);
+      } finally {
+        delete (tables as { get?: unknown }).get;
+        tables.set("referrals", was ?? []);
+      }
     }
   });
 });
