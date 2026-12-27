@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FILMS, inSet, pieceOf, type Carries } from "@/lib/kit/pieces";
 import { filled } from "@/lib/kit/texts";
 import { Courses, Kit } from "./Kit";
-import { Captions, Films, Months, onTheWall, Paper, Part, Replies, Scripts, Stickers, Swipes, Wall } from "./parts";
+import { Captions, Films, Months, onTheWall, Paper, Part, Replies, Scripts, Stickers, Swipes, ThePlus, Wall } from "./parts";
 import { PictureLink } from "./Picture";
 import { Words } from "./Words";
 
@@ -19,6 +19,7 @@ export function Body({ who, figures, state, month, typed }: { who: Carries; figu
   const courses = inSet("course"), paper = [...inSet("print"), ...inSet("slide")], swipe = inSet("swipe"), slide = pieceOf("slide-work");
   return (
     <Kit who={who} captions={words.captions} places={words.places}>
+      <ThePlus />
       <Part id="courses" title="Find your course" line="Press a picture to save it or share it. Post two or three of these at most, with something else in between." wide>
         <noscript><p className="aff-kit-in aff-small">These pictures need JavaScript, which writes your link on them. Your browser has it switched off.</p></noscript>
         <Courses courses={courses} pictures={onTheWall(courses, who.address, 6)} typed={typed} />

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Plus } from "lucide-react";
 import { CopyLink } from "@/components/ui/CopyLink";
 import { FILMS, inSet, isPaper, pieceOf, swipes, type Piece } from "@/lib/kit/pieces";
 import { picturesIn, tipFor, type Caption, type KitWords, type Script } from "@/lib/kit/texts";
@@ -33,6 +32,15 @@ export function Part({ id, title, line, wide, children }: { id: string; title: s
   );
 }
 
+/** The plus of every fold, drawn once on the page. Written out at each of them it came to 14,000 letters. */
+export const ThePlus = () => (
+  <svg aria-hidden width="0" height="0" className="aff-code">
+    <symbol id="aff-plus" viewBox="0 0 24 24">
+      <path d="M5 12h14M12 5v14" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" />
+    </symbol>
+  </svg>
+);
+
 /**
  * Opens and closes without a script. Its words are there from the start, for a search on the page and for somebody without one.
  * The buttons and pictures beside them come with the first opening (`seen`): there are over sixty, and all of them on a closed
@@ -51,7 +59,9 @@ export function Fold({ title, more, open = false, children }: { title: string; m
       <summary onClick={() => setSeen(true)}>
         <h3>{title}</h3>
         {more && <span>{more}</span>}
-        <Plus aria-hidden data-faq-icon size={20} strokeWidth={2.25} />
+        <svg aria-hidden data-faq-icon width="20" height="20">
+          <use href="#aff-plus" />
+        </svg>
       </summary>
       <div>{children(seen)}</div>
     </details>

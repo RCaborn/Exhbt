@@ -71,7 +71,8 @@ test("somebody with a link has it on every picture and in every text, and the pa
   await open(page);
   await expect(page.locator(".aff-kit-link")).toHaveText(address);
   await expect(page.getByRole("link", { name: "Get your link" })).toHaveCount(0);
-  const all = await page.locator(".aff-pic > span").evaluateAll((written) => written.map((s) => s.textContent));
+  // A long name goes over two lines on the strips of a notice.
+  const all = await page.locator(".aff-pic > span").evaluateAll((written) => written.map((s) => s.textContent!.replace("\n", "")));
   expect(all.length).toBeGreaterThan(inSet("course").length);
   expect(new Set(all)).toEqual(new Set([address]));
   // The address stays in the room the picture has for it.
@@ -108,7 +109,7 @@ test("the page brings each word once, and all of them without a script; the butt
   await p.goto("/affiliates/kit");
   const answer = p.locator("#answers details").filter({ has: p.locator("summary", { hasText: words.replies[0]!.they }) });
   await answer.locator("summary").click();
-  await expect(answer.locator(".aff-words p")).toHaveText(words.replies[0]!.you, FIRST);
+  await expect(answer.locator(".aff-words p"), "the answer, and its short one").toHaveText([words.replies[0]!.you, words.replies[0]!.short!], FIRST);
   await expect(answer.getByRole("button")).toHaveCount(0);
   await plain.close();
 
@@ -149,7 +150,10 @@ test("the course field leaves the ones they mean, and works without a script", a
   await expect(p.locator(".aff-wall").first().locator("a[data-piece]").filter({ visible: true }), "asked for in the address").toHaveCount(coursesFor(one.name, inSet("course")).length, FIRST);
   // The file has an empty bar where the address goes, so no picture leads to it, and the page says what it takes.
   await expect(p.locator(`[data-piece="${one.id}"]`).first()).toHaveAttribute("href", `#kit-${one.id}`);
-  await expect(p.getByText("These pictures need JavaScript, which writes your link on them.")).toBeVisible();
+  // Playwright leaves a <noscript> out of what it finds by its words.
+  const needs = p.locator(".aff-kit noscript p");
+  await expect(needs).toBeVisible();
+  await expect(needs).toContainText("These pictures need JavaScript, which writes your link on them.");
   expect(await p.locator("a[href^='/kit/']:not([download])").count()).toBe(0);
   await plain.close();
 });

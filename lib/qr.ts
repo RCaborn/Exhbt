@@ -102,4 +102,6 @@ export function qrSquares(words: string): boolean[][] {
   return drawn[hard.indexOf(Math.min(...hard))]!;
 }
 
-export const qrPath = (words: string): string => qrSquares(words).flatMap((row, r) => row.map((on, c) => (on ? `M${c + EDGE} ${r + EDGE}h1v1h-1z` : ""))).join("");
+/** Neighbours in a row are one bar: half the letters, and no hairline between two squares. */
+export const qrPath = (words: string): string =>
+  qrSquares(words).flatMap((row, r) => [...row.map(Number).join("").matchAll(/1+/g)].map((bar) => `M${bar.index + EDGE} ${r + EDGE}h${bar[0].length}v1h-${bar[0].length}z`)).join("");

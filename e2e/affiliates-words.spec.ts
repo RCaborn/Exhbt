@@ -25,6 +25,11 @@ test("it has its corners, a clear edge of four squares, and holds no more than i
   const corners = [...qrPath(affiliateLink("maya")).matchAll(/M(\d+) (\d+)/g)].flatMap((m) => [Number(m[1]), Number(m[2])]);
   expect(Math.min(...corners)).toBe(4);
   expect(Math.max(...corners)).toBe(QR_BOX - 5);
+  // The drawing says the very squares, though neighbours in a row are one bar.
+  const link = affiliateLink("maya"), drawn = Array.from({ length: QR_BOX }, () => Array<boolean>(QR_BOX).fill(false));
+  for (const [, x, y, wide] of qrPath(link).matchAll(/M(\d+) (\d+)h(\d+)v1h-\3z/g)) for (let i = 0; i < Number(wide); i++) drawn[Number(y)]![Number(x) + i] = true;
+  expect(drawn.slice(4, -4).map((row) => row.slice(4, -4))).toEqual(qrSquares(link));
+  expect(drawn.flat().filter(Boolean)).toHaveLength(qrSquares(link).flat().filter(Boolean).length);
   expect(() => qrSquares("a".repeat(QR_MOST + 1))).toThrow();
   expect(read(qrSquares("a".repeat(QR_MOST))).words).toHaveLength(QR_MOST);
 });

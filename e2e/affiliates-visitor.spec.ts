@@ -216,7 +216,7 @@ test("the cookie page has no cookie to name for it, and the privacy page says wh
   await goodAtEveryWidth(page, "/legal/cookies");
   await page.goto("/legal/privacy");
   await expect(page.getByText(/Stripe’s customer number for you, so that we can pay them/)).toBeVisible(FIRST);
-  await expect(page.getByText(/how many times your link was opened and an exhbt started from it/)).toBeVisible();
+  await expect(page.getByText(/how many times your link was opened and an exhbt or a roadmap started from it/)).toBeVisible();
   await expect(page.getByText(/we keep the sale after your account has gone/)).toBeVisible();
   await expect(page.getByText(/Referrals are not open yet/)).toHaveCount(0);
 });
