@@ -11,6 +11,10 @@
  * From 24 to 25 December 2026 the example's four projects answered 500 on the live site for a day. A test on a finished build
  * couldn't see it, because Next serves the copy the build made and hides the failure behind it. The Worker keeps no such copy.
  *
+ * On 27 December about one request in seven got Cloudflare's error 1102, because the program had outgrown the 128 MB it may use.
+ * This check asked such a page again and saw nothing. So the built Worker's memory is read after all those pages, and has a limit;
+ * and on the live site every 503 on the way is counted and told.
+ *
  * It never opens a person's own address, signs nobody in, sends no form and runs no script, so on the live site it adds nothing
  * to the page views.
  */
@@ -19,6 +23,8 @@ import { spawn } from "node:child_process";
 const BUILT = process.argv.includes("--built");
 const WWW = "www.exhbt.co.uk", APP = "app.exhbt.co.uk", START = `https://${WWW}/`;
 const MOST = 200, AT_ONCE = BUILT ? 4 : 6, TRIES = 3;
+/** In MB, for what the program keeps. The rest of the 128 is for what a busy minute adds: many pages at once, uploads and pictures. */
+const MEMORY = 80;
 /** Where the built Worker answers for each host, on this machine. */
 const HERE = { [WWW]: 8788, [APP]: 8789 };
 /** Addresses that do something, and files. */
@@ -66,11 +72,37 @@ function stop() {
     }
 }
 
+/** The memory the built Worker keeps, in MB, read the way a browser's own tools read a page's. */
+async function memory(port) {
+  const [{ webSocketDebuggerUrl: at }] = await (await fetch(`http://127.0.0.1:${port + 1000}/json`)).json();
+  // Wrangler lets only Cloudflare's own tools in.
+  const line = new WebSocket(at, { headers: { Origin: "https://devtools.devprod.cloudflare.dev" } });
+  return new Promise((done, no) => {
+    setTimeout(() => no(new Error("no answer in two minutes")), 120_000).unref();
+    const ask = (id, method) => line.send(JSON.stringify({ id, method }));
+    line.onerror = () => no(new Error("the line was refused"));
+    // A picture of the memory makes the engine first clear away whatever nothing uses any more.
+    line.onopen = () => ask(1, "HeapProfiler.takeHeapSnapshot");
+    line.onmessage = (m) => {
+      if (m.data.startsWith('{"method"')) return;
+      const { id, result, error } = JSON.parse(m.data);
+      if (error) no(new Error(error.message));
+      else if (id === 1) ask(2, "Runtime.getHeapUsage");
+      else if (id === 2) {
+        line.close();
+        done(Math.round((result.usedSize + result.backingStorageSize) / 1048576));
+      }
+    };
+  });
+}
+
+let refused = 0;
 async function ask(url) {
   for (let go = 1; ; go++) {
     try {
       const res = await fetch(place(url), { redirect: "manual", headers: { "user-agent": "exhbt-deploy-check" }, signal: AbortSignal.timeout(30_000) });
       const html = (res.headers.get("content-type") ?? "").includes("text/html") ? await res.text() : "";
+      if (res.status === 503) refused++;
       // A new version takes some seconds to reach every place, so a page that errs is asked again.
       if (res.status < 500 || go === TRIES) return { status: res.status, to: res.headers.get("location"), html };
     } catch (e) {
@@ -109,6 +141,13 @@ async function work() {
 
 if (BUILT) await serve();
 while (queue.length) await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, work));
+let heavy = false;
+for (const [host, port] of BUILT ? Object.entries(HERE) : []) {
+  const mb = await memory(port).catch((e) => e.message);
+  // A check that couldn't read the memory has checked nothing, so that fails too.
+  if (!(mb <= MEMORY)) heavy = true;
+  console.log(typeof mb === "number" ? `${host}: the program keeps ${mb} MB of memory after those pages (at most ${MEMORY}).` : `${host}: the memory couldn't be read (${mb}).`);
+}
 stop();
 
 const all = [...answers];
@@ -117,6 +156,7 @@ const away = all.filter(([, a]) => a.status === 403 || a.status === 429);
 for (const [url, a] of bad) console.log(`${a.status || a.why}  ${url}\n     linked from ${from.get(url)}`);
 if (away.length) console.log(`${away.length} turned this check away (403 or 429), so nothing is known about them: ${away.slice(0, 3).map(([url]) => url).join(", ")}`);
 console.log(`${all.length} pages asked, ${bad.length} at fault.`);
+if (refused) console.log(`${refused} answers on the way were a 503, which on the live site means that the Worker ran out of memory or time.`);
 // A walk that found almost nothing has checked nothing, whatever the reason.
 if (all.length < 20) console.log("Fewer than twenty pages were found, so this says nothing about the site.");
-process.exit(bad.length || all.length < 20 ? 1 : 0);
+process.exit(bad.length || heavy || refused || all.length < 20 ? 1 : 0);
