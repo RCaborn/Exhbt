@@ -1,6 +1,7 @@
 import type { Project, Roadmap } from "@/lib/ai/schemas";
 import { emailLinkHref } from "@/lib/auth-links";
 import { isPhase2Enabled } from "@/lib/site";
+import { carry, senderIn } from "@/lib/with";
 
 /**
  * "Your roadmap is ready" email. Table layout and inline styles because email clients
@@ -54,11 +55,13 @@ export function roadmapReadyEmail(opts: {
   const gaps = r.gaps.slice(0, 3);
   const projects = (ideas ?? r.projects).slice(0, 2);
   const subject = `Your roadmap to ${role}`;
+  // Who sent the reader, if the roadmap's own address says: every link that leads to an account takes the name along (lib/with.ts).
+  const back = new URL(viewUrl), add = carry("/exhbts/new", senderIn(back.search));
   // Where "Add an exhbt" goes, on the same site as the roadmap's own link. Left out while exhbts are not switched on.
-  const addExhbtUrl = isPhase2Enabled() ? (fromGate ? withNext(signInUrl, "/exhbts/new") : new URL("/exhbts/new", viewUrl).href) : "";
+  const addExhbtUrl = isPhase2Enabled() ? (fromGate ? withNext(signInUrl, add) : new URL(add, viewUrl).href) : "";
   // A link that no longer works (used, replaced by a newer one, or run out): "Email me a link", coming back to the roadmap.
   // True for every reader, with or without a password.
-  const newLinkUrl = new URL(emailLinkHref(new URL(viewUrl).pathname, to), viewUrl).href;
+  const newLinkUrl = new URL(emailLinkHref(back.pathname + back.search, to), viewUrl).href;
   const FINISHED = "Already finished a project?";
   const FINISHED_LINE = "A dissertation, a module project or placement work counts.";
 

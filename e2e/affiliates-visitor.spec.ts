@@ -9,7 +9,6 @@ import { asItWas } from "./as-it-was";
 
 const strip = (page: Page) => page.getByRole("complementary", { name: "Who sent you" });
 const newPages = (page: Page) => page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
-const cookieOf = async (page: Page) => (await page.context().cookies()).find((c) => c.name === "exhbt_ref");
 const footLink = (page: Page) => page.getByRole("contentinfo").getByRole("link", { name: "Affiliates" });
 
 test("switched off, no page of it answers, for a stranger, an affiliate or an admin", async ({ page }) => {
@@ -20,7 +19,7 @@ test("switched off, no page of it answers, for a stranger, an affiliate or an ad
     await fresh(page, "off");
     if (who !== "stranger") await signIn(page, email);
     if (who === "admin") await page.request.get("/dev/admin?role=admin", { maxRedirects: 0 });
-    for (const path of [...THEIR_PAGES, "/affiliates/picture", "/affiliates/picture?of=qr", "/admin/affiliates", `/with/${name}`]) expect((await page.request.get(path, { maxRedirects: 0 })).status(), `${path} for ${who}`).toBe(404);
+    for (const path of [...THEIR_PAGES, "/affiliates/picture?of=qr", "/admin/affiliates", `/with/${name}`, `/with/${name}/advert`]) expect((await page.request.get(path, { maxRedirects: 0 })).status(), `${path} for ${who}`).toBe(404);
     if (who === "admin") {
       await page.goto("/admin");
       await expect(page.getByRole("link", { name: "Accounts" })).toBeVisible(FIRST);
@@ -50,6 +49,11 @@ test("switched off, no page says a word of it: no name in a footer, no line over
   };
   await asItWas(page);
   for (const path of [`/?with=${name}`, "/login", "/legal/privacy", "/legal/cookies"]) await quiet(path);
+  // Nor of the referrals planned before them, which never opened.
+  for (const path of ["/legal/privacy", "/legal/cookies"]) {
+    await page.goto(path);
+    await expect(page.getByText(/not open yet|exhbt_ref|referral (link|code|cookie)/i), path).toHaveCount(0);
+  }
   await newPages(page);
   for (const path of [`/?with=${name}`, `/pricing?with=${name}`]) await quiet(path);
 });
@@ -78,6 +82,8 @@ test("the page about it says what they'd get, adds it up by keyboard, and leads 
   await page.getByRole("link", { name: "Read the terms for affiliates" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Terms for affiliates" })).toBeVisible(FIRST);
   await expect(page.getByText(`we pay you ${AFFILIATE_REWARD} for each new student`)).toBeVisible();
+  // Of somebody who has left, a part is left for the month after though the rest is under the least: they are paid the rest all the same.
+  await expect(page.getByText("while they still can we may leave that sale for the month after, unless that would make the rest wait too.")).toBeVisible();
   await goodAtEveryWidth(page, "/affiliates/terms");
 
   // A stranger logs in first, and comes back to the form.
@@ -86,7 +92,7 @@ test("the page about it says what they'd get, adds it up by keyboard, and leads 
   await expect(page).toHaveURL(/\/login\?next=(%2F|\/)affiliates(%2F|\/)join/, FIRST);
 });
 
-test("somebody sent sees who sent them, answers once, and can take a Yes back", async ({ page }) => {
+test("somebody sent sees who sent them, what that person gets, and is asked nothing", async ({ page }) => {
   test.setTimeout(240_000);
   const { name } = await affiliate(page);
   const who = nameShown(name);
@@ -98,62 +104,119 @@ test("somebody sent sees who sent them, answers once, and can take a Yes back", 
     await expect(page.getByRole("contentinfo")).toBeVisible(FIRST);
     await expect(strip(page), path).toHaveCount(0);
   }
-  await page.goto(`/?with=${name}`);
-  await expect(strip(page)).toContainText(`${who} sent you. Your price is the same.`);
-  await expect(strip(page)).toContainText(`Remember for 30 days, with a cookie, that ${who} sent me, so they get ${AFFILIATE_REWARD} if I make a new account and pay.`);
-  await goodAtEveryWidth(page, "Home, sent by somebody");
-
-  // No is as large as Yes, and looks the same.
-  const yes = strip(page).getByRole("button", { name: "Yes" }), no = strip(page).getByRole("button", { name: "No" });
-  for (const width of [1280, 320]) {
-    await page.setViewportSize({ width, height: 800 });
-    const [y, n] = [(await yes.boundingBox())!, (await no.boundingBox())!];
-    expect([n.width, n.height, n.y]).toEqual([y.width, y.height, y.y]);
+  const before = await page.context().cookies();
+  for (const path of ["/", "/pricing"]) {
+    await page.goto(`${path}?with=${name}`);
+    await expect(strip(page)).toHaveText(`${who} sent you. They get ${AFFILIATE_REWARD} if you’re new here and pay for a year. Your price is the same.`, FIRST);
+    await expect(strip(page).locator("button, a, input")).toHaveCount(0);
   }
-  const looks = (el: Element) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color, getComputedStyle(el).fontWeight, getComputedStyle(el).borderColor];
-  expect(await no.evaluate(looks)).toEqual(await yes.evaluate(looks));
-
-  // No, by keyboard: no cookie, still told who sent them, and not asked again.
-  await no.focus();
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/\\?asked=1&with=${name}$`), FIRST);
-  expect(await cookieOf(page)).toBeUndefined();
-  await expect(strip(page)).toContainText(`${who} gets ${AFFILIATE_REWARD} if you make a new account and pay for a year. Your price is the same.`);
-  await expect(strip(page).getByRole("button")).toHaveCount(0);
-
-  // Yes: the cookie, and a way to take it back.
+  await goodAtEveryWidth(page, "Pricing, sent by somebody");
+  // Three lines at most on a phone, for a name of twenty letters, so that the page they came for is still what they see first.
   await page.goto(`/?with=${name}`);
-  await yes.click();
-  await expect(strip(page)).toContainText("We’ll remember that for 30 days, with a cookie.", FIRST);
-  expect(await cookieOf(page)).toBeDefined();
-  await strip(page).getByRole("button", { name: "Forget it" }).click();
-  await expect(strip(page).getByRole("button")).toHaveCount(0, FIRST);
-  expect(await cookieOf(page)).toBeUndefined();
-
-  // Pricing says it and asks nothing.
-  await page.goto(`/pricing?with=${name}`);
-  await expect(strip(page)).toContainText(`${who} sent you.`, FIRST);
-  await expect(strip(page).getByRole("button")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await strip(page).boundingBox())!.height).toBeLessThanOrEqual(24 + 3 * 22);
+  // Nothing is kept: the name is in the address.
+  expect((await page.context().cookies()).map((c) => c.name).sort()).toEqual(before.map((c) => c.name).sort());
 });
 
-test("the cookie page names the cookie and takes it out, and the privacy page says what is kept", async ({ page }) => {
-  const { name } = await affiliate(page);
+const PASTE = "Or paste a job advert and see which skills you’re missing";
+for (const [home, on] of [["Home", "off"], ["Home with the planets", "on"]] as const) {
+  test(`${home} has the way to paste an advert under its button for somebody sent, and for nobody else`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const { name } = await affiliate(page);
+    await fresh(page);
+    await newPages(page);
+    await page.request.get(`/dev/home?planets=${on}`, { maxRedirects: 0 });
+    const main = page.getByRole("main"), line = main.getByRole("link", { name: PASTE }), button = main.getByRole("link", { name: "Build your exhbt" }).first();
+    const shown = main.getByRole("link", { name: "Build your exhbt" }).and(page.locator(":visible")).first();
+    const top = async () => (await shown.boundingBox())!;
+    for (const [width, height] of [[390, 844], [360, 640], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      // Nobody sent them, or nobody by that name: Home as it always was.
+      for (const path of ["/", "/?with=nobody-has-this"]) {
+        await page.goto(path);
+        await expect(button).toBeAttached(FIRST);
+        await expect(page.getByText(PASTE), path).toHaveCount(0);
+      }
+      await page.goto(`/?with=${name}`);
+      // Two buttons in the page and one on the screen, at any width, so two lines and one.
+      await expect(line).toHaveCount(1, FIRST);
+      await expect(line).toBeVisible();
+      await expect(line).toHaveAttribute("href", `/roadmap/new?with=${name}`);
+      const under = (await line.boundingBox())!, over = await top();
+      expect(under.y, "under the button").toBeGreaterThanOrEqual(over.y + over.height - 1);
+      expect(under.y - over.y - over.height, "close under it").toBeLessThan(24);
+      expect(under.height, "tall enough for a finger").toBeGreaterThanOrEqual(24);
+      // The button is where it is without the line.
+      await line.evaluateAll((all) => all.forEach((a) => a.closest("p")!.remove()));
+      const alone = await top();
+      if (on === "off") expect(Math.abs(alone.y - over.y), `the button at ${width}`).toBeLessThanOrEqual(1);
+      else expect(over.y + over.height + under.height, `both on the first screen at ${width}`).toBeLessThan(height);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    }
+    await page.goto(`/?with=${name}`);
+    await goodAtEveryWidth(page, `${home}, sent by somebody`);
+    // By keyboard, to the builder with the name.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await line.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/roadmap/new\\?with=${name}$`), FIRST);
+    // Switched off, not for them either.
+    await fresh(page, "off");
+    await newPages(page);
+    await page.goto(`/?with=${name}`);
+    await expect(button).toBeAttached(FIRST);
+    await expect(page.getByText(PASTE)).toHaveCount(0);
+  });
+}
+
+test("an affiliate's link for the advert goes straight to the builder, and counts as opened", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { name, email } = await affiliate(page);
   await fresh(page);
-  await page.request.post("/api/with", { form: { with: name, yes: "1", next: "/" }, maxRedirects: 0 });
-  expect(await cookieOf(page)).toBeDefined();
+  const at = async (path: string) => page.request.get(path, { maxRedirects: 0 });
+  const res = await at(`/with/${name.toUpperCase()}/advert`);
+  expect(res.status()).toBe(307);
+  expect(new URL(res.headers()["location"]!, "http://localhost")).toMatchObject({ pathname: "/roadmap/new", search: `?with=${name}` });
+  expect(res.headers()).toMatchObject({ "cache-control": "no-store", "x-robots-tag": expect.stringContaining("noindex") });
+  expect(res.headers()["set-cookie"] ?? "").not.toContain(name);
+  // A name nobody has, or that couldn't be one, still gets to the builder.
+  for (const nobody of ["nobody-has-this", "not%20a%20name!", "a", "x".repeat(80)]) {
+    const said = await at(`/with/${nobody}/advert`);
+    expect(said.status(), nobody).toBe(307);
+    expect(new URL(said.headers()["location"]!, "http://localhost"), nobody).toMatchObject({ pathname: "/roadmap/new", search: "" });
+  }
+  expect((await at(`/with/${name}/advert/more`)).status()).toBe(404);
+  await page.goto(`/with/${name}/advert`);
+  await expect(page.getByRole("heading", { name: "What job do you want?" })).toBeVisible(FIRST);
+  // They never saw Home, so the builder says who is paid.
+  await expect(page.getByRole("complementary", { name: "Who sent you" })).toHaveText(/ sent you\. They get £5 if you’re new here and pay for a year\. Your price is the same\.$/);
+  await page.goto("/roadmap/new");
+  await expect(page.getByRole("heading", { name: "What job do you want?" })).toBeVisible(FIRST);
+  await expect(page.getByRole("complementary", { name: "Who sent you" })).toHaveCount(0);
+  // They began a roadmap, which their affiliate sees as started: once, and not again for a later step of the same visit.
+  await page.goto(`/roadmap/new?step=2&with=${name}`);
+  await expect(page.locator("form[data-ready=true]")).toBeAttached(FIRST);
+  await signIn(page, email);
+  const counts = async () => (await dev<{ mine: { counts: { opened: number; started: number } } }>(page)).mine.counts;
+  await expect.poll(counts).toMatchObject({ opened: 2, started: 1 });
+  // Nor for the affiliate, who looks where their own link leads.
+  await page.goto(`/roadmap/new?with=${name}`);
+  await expect(page.locator("form[data-ready=true]")).toBeAttached(FIRST);
+  expect(await counts()).toMatchObject({ opened: 2, started: 1 });
+  await fresh(page, "off");
+  expect((await at(`/with/${name}/advert`)).status()).toBe(404);
+});
+
+test("the cookie page has no cookie to name for it, and the privacy page says what is kept", async ({ page }) => {
+  await fresh(page);
   await page.goto("/legal/cookies");
-  await expect(page.getByText(/All but one of our cookies are strictly necessary/)).toBeVisible(FIRST);
-  await expect(page.getByText(/Affiliate cookie \(exhbt_ref\)/)).toBeVisible();
-  await expect(page.getByText(/not in use yet|we set no referral cookie/)).toHaveCount(0);
-  const gone = page.getByText("That cookie is gone from this browser.");
-  await expect(gone).toBeHidden();
-  await page.getByRole("button", { name: "Remove this cookie" }).click();
-  await expect(gone).toBeVisible(FIRST);
-  expect(await cookieOf(page)).toBeUndefined();
+  await expect(page.getByText(/We only use cookies that are strictly necessary/)).toBeVisible(FIRST);
+  await expect(page.getByText(/exhbt_ref|[Rr]eferral|press Yes/)).toHaveCount(0);
   await goodAtEveryWidth(page, "/legal/cookies");
   await page.goto("/legal/privacy");
   await expect(page.getByText(/Stripe’s customer number for you, so that we can pay them/)).toBeVisible(FIRST);
-  await expect(page.getByText(/how many times your link was opened and an exhbt started from it/)).toBeVisible();
+  await expect(page.getByText(/how many times your link was opened and an exhbt or a roadmap started from it/)).toBeVisible();
   await expect(page.getByText(/we keep the sale after your account has gone/)).toBeVisible();
   await expect(page.getByText(/Referrals are not open yet/)).toHaveCount(0);
 });
@@ -191,6 +254,45 @@ test("Billing asks who sent them, says what is wrong with a name, and lets them 
   await expect(page.getByRole("button", { name: "Choose Premium" })).toBeVisible();
 });
 
+test("somebody with an account who comes by a link finds its name in Billing, saves it with one press, and is told when that link has closed", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { name, email } = await affiliate(page);
+  await fresh(page);
+  await newPages(page);
+  const sam = `${unique("sam")}@example.com`;
+  await signIn(page, sam);
+  await page.goto(`/pricing?with=${name}`);
+  await page.getByRole("link", { name: "Choose Premium" }).click(FIRST);
+  await expect(page).toHaveURL(new RegExp(`/account/billing\\?.*with=${name}`), FIRST);
+  const line = page.locator("details.sender"), field = line.getByLabel("Their name, or their link"), save = line.getByRole("button", { name: "Save" });
+  await expect(field).toHaveValue(name, FIRST);
+  expect(await dev<{ sender: object }>(page), "nothing is saved by looking").toMatchObject({ sender: { name: null } });
+  await goodAtEveryWidth(page, "Billing with a name to save");
+  await save.click();
+  await expect(line).toContainText(`Sent by ${nameShown(name)}`);
+  await expect(field).toBeHidden();
+  expect(await dev<{ sender: object }>(page)).toMatchObject({ sender: { name } });
+
+  await line.getByText("Change").click();
+  await expect(line.getByText(`They get ${AFFILIATE_REWARD} if`)).toBeVisible();
+  // They close it.
+  await signIn(page, email);
+  await page.goto("/affiliates/dashboard");
+  await page.getByRole("button", { name: "Close my link" }).click(FIRST);
+  await expect(page.getByText("Your link is closed")).toBeVisible(FIRST);
+  await signIn(page, sam);
+  await page.goto("/account/billing");
+  await line.getByText("Change").click(FIRST);
+  await expect(line.getByText("They’ve closed their link, so they don’t get anything for it. Your price is the same.")).toBeVisible();
+  await field.fill("");
+  await save.click();
+  await expect(line).toContainText("Did somebody send you?");
+  await line.locator("summary").click();
+  await field.fill(name);
+  await save.click();
+  await expect(line.getByText("That link isn’t open at the moment. Check with whoever sent you.")).toBeVisible();
+});
+
 test("on a plan already, Billing asks nobody anything", async ({ page }) => {
   await fresh(page);
   await signIn(page, `${unique("paid")}@example.com`);
@@ -205,13 +307,13 @@ test("a database that hasn't had the change: each page says so in one line, and 
   await fresh(page);
   await signIn(page, `${unique("nocolumns")}@example.com`);
   const said = page.getByText("The database isn’t ready for this yet.");
-  for (const path of ["/affiliates", "/affiliates/join", "/affiliates/dashboard", "/account/billing"]) {
+  for (const path of ["/affiliates", "/affiliates/kit", "/affiliates/join", "/affiliates/dashboard", "/account/billing"]) {
     await page.goto(path);
     await expect(said, path).toHaveCount(1, FIRST);
     await expect(said, path).toBeVisible();
   }
   await expect(page.getByRole("button", { name: "Choose Premium" })).toBeVisible();
-  expect((await page.request.get("/affiliates/picture")).status()).toBe(404);
+  expect((await page.request.get("/affiliates/picture?of=qr")).status()).toBe(404);
   await page.goto("/account");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible(FIRST);
 });

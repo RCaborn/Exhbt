@@ -5,31 +5,81 @@
     z-index: 1;
     padding: 12px var(--front-edge, 20px);
     background: var(--color-wash);
-    font-size: 0.9375rem;
-    line-height: 1.375rem;
   }
-  .sent-by > div {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 32px;
+  /* On the paragraph itself: the site's base sheet gives every paragraph a size of its own. */
+  .sent-by p {
     max-width: var(--front-wide, 1120px);
     margin-inline: auto;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
   }
   .sent-by b {
     font-weight: 600;
   }
-  .sent-by form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
+
+  /* ---- the line under Home's button (PasteAdvert.tsx). It lies on the glass with the button, so it pushes nothing down ---- */
+  .sent-paste {
+    font-size: 0.875rem;
+    line-height: 1.1875rem;
+    text-wrap: balance;
   }
-  .sent-by form > div {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    min-width: 9rem;
+  .sent-paste a {
+    display: inline-block;
+    padding-block: 3px;
+    text-decoration: underline;
+    text-decoration-color: var(--color-jade);
+    text-underline-offset: 3px;
+  }
+  .front-feed:has(.sent-paste) {
+    --pane: 7.375rem;
+  }
+  .front-pane:has(.sent-paste) {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 0;
+    /* Where the button lies without the line, to the pixel. */
+    padding-top: 0.75rem;
+    border-radius: 2.25rem;
+  }
+  .front-pane:has(.sent-paste) > .front-pane-name {
+    flex: 1 1 0;
+  }
+  .front-pane > .sent-paste {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 100%;
+    padding-bottom: 0.5rem;
+    text-align: center;
+  }
+  /* The bar a finger drags stays at the glass's foot, and its room goes under the line. */
+  .front-pane:has(.sent-paste) > .front-pane-hold {
+    bottom: -31px;
+  }
+  .front-pane:has(.sent-paste) > .front-pane-hold::after {
+    bottom: 36px;
+  }
+  .front-planets-float:has(.sent-paste) {
+    border-radius: 2.25rem;
+  }
+  .front-planets-float > .sent-paste {
+    padding: 4px 12px 6px;
+    text-align: center;
+  }
+  .front-planets-go > .sent-paste {
+    padding-top: 0.75rem;
+  }
+  @media (width < 64rem) {
+    :root:has(.front-planets-float > .sent-paste) {
+      scroll-padding-bottom: 150px;
+    }
+  }
+  /* One line of it on a wider screen. */
+  @container front (width >= 40rem) {
+    .front-feed:has(.sent-paste) {
+      --pane: 6.25rem;
+    }
+    .front-pane > .sent-paste {
+      text-align: right;
+    }
   }
 }

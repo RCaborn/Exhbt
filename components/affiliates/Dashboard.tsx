@@ -11,7 +11,7 @@ const pounds = (pence: number) => `£${pence / 100}`;
 const day = (at: string | Date) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 export const students = (n: number) => `${n} ${n === 1 ? "student" : "students"}`;
 
-const SAYS = { paid: "paid out", ready: "ready", waiting: `in their first ${DAYS_HELD} days` } as const;
+const SAYS = { paid: "paid out", ready: "ready", waiting: "processing" } as const;
 const WAYS = ["paid", "ready", "waiting"] as const;
 const countOf = (sales: Sale[], is: Sale["is"]) => sales.filter((s) => s.is === is).length;
 const inWords = (sales: Sale[]) =>
@@ -41,17 +41,26 @@ const less = ({ students: n, pence }: { students: number; pence: number }) => (n
 
 export function States({ pence, off, payment, payments, state }: Pick<Mine, "pence" | "off" | "payment" | "payments" | "state">) {
   const one = payments.length === 1 ? ` on ${day(payments[0]!.at)}` : payments.length ? " so far" : "";
-  const { due, late } = payment, on = day(payment.day);
+  const { due, late, wait } = payment, on = day(payment.day);
   // What is ready today and what goes out on the 1st differ when more is ready by then, or since.
   const when = !due ? (state === "open" ? `. We pay from ${LEAST}` : "") : due === pence.ready ? `, ${late ? "due since" : "paid on"} ${on}` : `. ${pounds(due)} ${late ? "has been due since" : "is paid on"} ${on}`;
   return (
-    <ul className="aff-states">
-      {pence.paid > 0 && <li data-is="paid"><b>{pounds(pence.paid)}</b> paid{one}</li>}
-      {pence.ready > 0 && <li data-is="ready"><b>{pounds(pence.ready)}</b> ready{when}</li>}
-      {pence.ready < 0 && <li data-is="waiting"><b>{pounds(-pence.ready)}</b> comes off your next payment, for {gotBack(off)}</li>}
-      {pence.ready >= 0 && off > 0 && <li data-is="waiting"><b>{pounds(pence.off)}</b> already taken off, for {gotBack(off)}</li>}
-      {pence.waiting > 0 && <li data-is="waiting"><b>{pounds(pence.waiting)}</b> waiting for day {DAYS_HELD}</li>}
-    </ul>
+    <>
+      <ul className="aff-states">
+        {pence.paid > 0 && <li data-is="paid"><b>{pounds(pence.paid)}</b> paid{one}</li>}
+        {pence.ready > 0 && <li data-is="ready"><b>{pounds(pence.ready)}</b> ready{when}</li>}
+        {pence.ready < 0 && <li data-is="waiting"><b>{pounds(-pence.ready)}</b> comes off your next payment, for {gotBack(off)}</li>}
+        {pence.ready >= 0 && off > 0 && <li data-is="waiting"><b>{pounds(pence.off)}</b> already taken off, for {gotBack(off)}</li>}
+        {pence.waiting > 0 && <li data-is="waiting"><b>{pounds(pence.waiting)}</b> processing, which takes {DAYS_HELD} days</li>}
+      </ul>
+      {/* Too little to be paid by itself, it waits for more. */}
+      {wait && (
+        <p className="aff-small">
+          {pounds(wait.pence)} of the {pounds(due)} due on {on} is for {wait.students === 1 ? "a student" : "students"} who can still change their mind, so
+          that part may wait until {day(wait.until)}{state === "open" && wait.pence < LEAST_PENCE && " or longer"}.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -106,18 +115,21 @@ export function Weeks({ sales }: { sales: Sale[] }) {
           </div>
         ))}
       </div>
-      <table className="sr-only">
-        <caption>Students who paid, by {by}</caption>
-        <thead><tr><th scope="col">{by === "week" ? "Week" : "Month"}</th><th scope="col">Students</th></tr></thead>
-        <tbody>{stacks.map((s) => <tr key={s.name}><th scope="row">{s.name}</th><td>{s.sales.length}</td></tr>)}</tbody>
-      </table>
+      {/* The box is what hides it: a table is as wide as its words, and with large letters that is wider than a phone. */}
+      <div className="sr-only">
+        <table>
+          <caption>Students who paid, by {by}</caption>
+          <thead><tr><th scope="col">{by === "week" ? "Week" : "Month"}</th><th scope="col">Students</th></tr></thead>
+          <tbody>{stacks.map((s) => <tr key={s.name}><th scope="row">{s.name}</th><td>{s.sales.length}</td></tr>)}</tbody>
+        </table>
+      </div>
     </section>
   );
 }
 
 /** From the link to paying, as counts. A bar is as long as its number, against the largest. */
 export function Path({ counts }: { counts: Mine["counts"] }) {
-  const rows = [["Opened your link", counts.opened], ["Started an exhbt", counts.started], ["Made an account", counts.accounts], ["Paid for a year", counts.paid]] as const;
+  const rows = [["Opened your link", counts.opened], ["Started an exhbt or a roadmap", counts.started], ["Made an account", counts.accounts], ["Paid for a year", counts.paid]] as const;
   const most = Math.max(1, ...rows.map(([, n]) => n));
   return (
     <section aria-labelledby="aff-path">

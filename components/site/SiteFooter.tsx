@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
+import { SiteLink as Link } from "./SiteLink";
 
 const LINKS = [
   ["/what-is-an-exhbt", "What is an exhbt?"],

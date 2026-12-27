@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Button } from "@/components/ui/Button";
 import { affiliatesSwitch } from "@/lib/affiliates-switch-server";
 import { CONTACT_EMAIL } from "@/lib/business";
 import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } from "@/lib/legal";
@@ -40,7 +39,7 @@ const hashedWhen = (start: boolean) =>
  * `folder`: the folder import's switch (lib/folder/switch.ts, decision 0048). Not off, the privacy page says what it reads, sends
  * and keeps; "on", when every AI draft follows the new rules, it also says that every number waits to be checked.
  * `refresh`: "Refresh your page" is on for everyone (decision 0055), so the cookie page names its cookie.
- * `affiliates`: they are on for everyone (decision 0062), so both pages say what a link keeps in place of "not open yet".
+ * `affiliates`: they are on for everyone (decision 0062), so the privacy page says what a link keeps. It sets no cookie.
  */
 const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean, affiliates: boolean): Record<LegalKey, Doc> => ({
   privacy: {
@@ -61,8 +60,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             you about new features. The unsubscribe link in your roadmap email, or in any of those emails, turns it off.
           </li>
           <li>
-            The text of your CV and what you type into the roadmap form: the job you want, your education and your
-            skills. Your browser reads a CV file itself. If it can&rsquo;t (a scan or a photo) and you choose to send
+            The text of your CV and what you type into the roadmap form: the job you want, its advert if you paste one,
+            your education and your skills. Your browser reads a CV file itself. If it can&rsquo;t (a scan or a photo) and you choose to send
             it, Anthropic reads the file to turn it into text. We keep the text, not the file.
           </li>
           <li>Your roadmaps, and the project ideas you save from them. A saved idea is a copy that stays on your list.</li>
@@ -96,28 +95,20 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             your subscription. Not your card details. When you tick the box to start a plan straight away and choose
             it, we keep a record that you asked, with the plan, the price shown and the date of the terms.
           </li>
-          {affiliates ? (
+          {affiliates && (
             <>
               <li>
                 If you came by an affiliate&rsquo;s link, or type a name in Billing: who sent you, kept with your account.
                 If you pay for a first year, we also keep the day, the plan, what you paid and Stripe&rsquo;s customer
                 number for you, so that we can pay them {AFFILIATE_REWARD} and see if you got your money back. They see how
-                many students made an account and paid, never who.
+                many students made an account, paid and got their money back, and in which week each one paid, never who.
               </li>
               <li>
                 If you become an affiliate: the name in your link, the day you joined, the terms you agreed to, how many
-                times your link was opened and an exhbt started from it, and what we have paid you. Anybody who opens
+                times your link was opened and an exhbt or a roadmap started from it, and what we have paid you. Anybody who opens
                 your link sees the name in it. We ask by email which account to pay, and don&rsquo;t keep your bank details on Exhbt.
               </li>
             </>
-          ) : (
-              <li>
-                Referrals are not open yet. When they are, each account gets a short referral code. If you follow
-                someone&rsquo;s referral link and sign up, we keep a record that links your new account to theirs, with its
-                status, until your account is deleted. We tell the person who referred you only that a referral was
-                credited, never who you are. If they get {AFFILIATE_REWARD} credit when you first pay, that credit is
-                applied to their own Stripe balance.
-              </li>
           )}
           <li>{hashedWhen(start)}</li>
           <li>
@@ -224,7 +215,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>AI</h2>
         <p>We use Anthropic&rsquo;s Claude Haiku model for:</p>
         <ul>
-          <li>writing your roadmap from the job, your CV text and what you told us, and suggesting project ideas;</li>
+          <li>writing your roadmap from the job, its advert if you paste one, your CV text and what you told us, and suggesting project ideas;</li>
           <li>reading a CV scan or photo, only if you choose to send it;</li>
           <li>transcribing a scan or photo of project material, only if you choose to send it;</li>
           <li>drafting a project&rsquo;s write-up from your project material, and rewriting a block when you ask;</li>
@@ -300,7 +291,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           hashes and the page-view counts to run, secure and improve Exhbt, and the times a job link was opened to show
           them to the person who sent it (legitimate interests).{affiliates && <> We keep who sent you, and the record of a
           sale, to pay the affiliate the right amount and to keep our accounts (legitimate interests and the law on
-          business records). The cookie that remembers who sent you is set only if you say yes (consent).</>} We email you about new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
+          business records).</>} We email you about new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
           such as accounts, roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees
           counts of activity, never the content of your CV or projects.
         </p>
@@ -364,7 +355,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         </p>
         <p>
           You can object at any time to what we do for our legitimate interests: the usage records, IP address
-          hashes, page-view counts and times a job link was opened, all above. Email us to object.
+          hashes, page-view counts{affiliates ? ", who sent you" : ""} and times a job link was opened, all above. Email us to object.
         </p>
         <p>
           If you ticked &ldquo;Email me about new features&rdquo;, you can withdraw that consent at any time with the
@@ -482,17 +473,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
     body: (
       <>
         <p>
-          {affiliates ? (
-            <>
-              All but one of our cookies are strictly necessary to run the service, and don&rsquo;t need consent. The other
-              remembers who sent you, and we set it only if you press Yes.
-            </>
-          ) : (
-            <>
-              We only use cookies that are strictly necessary to run the service. These don&rsquo;t need consent, so you
-              won&rsquo;t see a cookie banner.
-            </>
-          )}
+          We only use cookies that are strictly necessary to run the service. These don&rsquo;t need consent, so you
+          won&rsquo;t see a cookie banner.
         </p>
         <h2>Cookies we set</h2>
         <ul>
@@ -557,38 +539,6 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           This is a security cookie that Cloudflare sets as part of running the site, so like our own cookies it is
           strictly necessary.
         </p>
-        {affiliates ? (
-          <>
-            <h2 id="who-sent-you">Who sent you</h2>
-            <p>
-              <strong>Affiliate cookie (exhbt_ref).</strong> If you came by somebody&rsquo;s link, one line asks whether to
-              remember for 30 days that they sent you. Yes sets this cookie, so that they are paid if you come back another
-              day, make an account and buy a plan. It holds the name in their link and the time you said yes, signed so it can&rsquo;t be
-              altered, and nothing about you. It lasts 30 days, and we remove it when you sign up. No sets nothing, and
-              your price is the same either way.
-            </p>
-            <form method="post" action="/api/with">
-              <input type="hidden" name="yes" value="0" />
-              <input type="hidden" name="next" value="/legal/cookies#cookie-removed" />
-              <Button type="submit" size="sm">Remove this cookie</Button>
-              {/* This page is made once for everybody, so the address is what says it was pressed. */}
-              <p id="cookie-removed" className="mt-3 hidden target:block">
-                That cookie is gone from this browser.
-              </p>
-            </form>
-          </>
-        ) : (
-          <>
-            <h2>Referral cookie (not in use yet)</h2>
-            <p>
-              Referrals are not open, so we set no referral cookie today. When they open, following a referral link will
-              set one cookie, <strong>exhbt_ref</strong>, for 30 days. It holds the referral code from the link and the
-              time you followed it, signed so it can&rsquo;t be altered, and nothing about you. We use it once, when you
-              sign up, to link your new account to the person who sent you, and then remove it. This page will be updated
-              to say how it is used before that happens.
-            </p>
-          </>
-        )}
         <h2>What your browser stores</h2>
         <p>
           The project editor and the exhbt editor (with its job links) keep a copy of your unsaved changes in your
@@ -613,7 +563,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           ourselves: the page, which of our pages you came from, the site that sent you and the name in
           our link if it has one, with no cookie and no IP address stored. If you&rsquo;re logged in, your log-in
           cookie also lets us leave out the Exhbt team&rsquo;s own page views. If we
-          ever add {affiliates && "other "}optional cookies, they will be off until you turn them on.
+          ever add optional cookies, they will be off until you turn them on.
         </p>
       </>
     ),

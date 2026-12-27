@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Address, AlexCard, ExampleLine } from "@/components/front/Alex";
 import { BuildButton } from "@/components/front/Action";
 import { Found } from "@/components/front/feed/HomeTop";
@@ -27,8 +28,9 @@ function longest(): string {
  * be luck?" tosses the coins. Nothing moves until somebody presses.
  *
  * All of it is here before any script. What answers a hand is live.ts, which PlanetsHand asks for at the first sign of one.
+ * `under` is a line under the button, for some visitors.
  */
-export function PlanetsTop() {
+export function PlanetsTop({ under }: { under?: ReactNode }) {
   const c = countsOf(planetRows());
   return (
     <section className="front-wrap front-first">
@@ -39,6 +41,7 @@ export function PlanetsTop() {
         <p className="front-planets-from">From Alex’s page</p>
         <div className="front-planets-go">
           <BuildButton size="xl" />
+          {under}
         </div>
       </div>
       <div className="front-planets-page">
@@ -86,6 +89,7 @@ export function PlanetsTop() {
       {/* On a phone the one button stands over the foot of the window for as long as this screen is in it. */}
       <div className="front-planets-float glass-bar glass-behind glass-pill">
         <BuildButton size="xl" />
+        {under}
       </div>
     </section>
   );

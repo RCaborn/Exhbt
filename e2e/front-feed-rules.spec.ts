@@ -69,7 +69,7 @@ test.describe("The one picture a page that scrolling puts together", () => {
   });
   test("a second strip fed by the scroll, on Home or on another page, fails", () => {
     const page = readFileSync(path.join(ROOT, "app/(front)/new/page.tsx"), "utf8");
-    expect(check({ "app/(front)/new/page.tsx": page.replace("<HomeTop />", "<HomeTop /><HomeTop />") })).toContain("tied to the scroll");
+    expect(check({ "app/(front)/new/page.tsx": page.replace("<HomeTop ", "<HomeTop /><HomeTop ") })).toContain("tied to the scroll");
     expect(check({ "app/(front)/new/pricing/page.tsx": "export default () => <HomeTop />;" })).toContain("tied to the scroll");
     expect(check({ "components/front/Other.tsx": 'export const Other = () => <Feed by="scroll" />;' })).toContain("tied to the scroll");
     expect(check({ "components/front/Other.tsx": 'export const Other = () => <Feed by="hand" />;' })).toBe("");

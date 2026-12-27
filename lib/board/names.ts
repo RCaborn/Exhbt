@@ -33,6 +33,7 @@ const NAMES: Record<string, string> = {
   "/legal/cookies": "Cookies",
   "/affiliates": "Affiliates",
   "/affiliates/terms": "Terms for affiliates",
+  "/affiliates/kit": "The affiliate kit",
   "/affiliates/join": "Get an affiliate link",
   "/affiliates/dashboard": "An affiliate’s dashboard",
   "/build": "The start",

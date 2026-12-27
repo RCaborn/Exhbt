@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
-import { markPaid, pause, unmarkPaid, unpause } from "@/lib/affiliates-server";
+import { markPaid, pause, today, unmarkPaid, unpause } from "@/lib/affiliates-server";
 import { affiliatesHere } from "@/lib/pages-here-server";
 
 const PAGE = "/admin/affiliates";
@@ -17,7 +17,7 @@ async function founder() {
  * marked nothing, or null. The page is drawn again either way: when nothing was marked, it was out of date.
  */
 export async function paidAction(shown: string): Promise<string | null> {
-  const did = await markPaid(await founder(), String(shown));
+  const did = await markPaid(await founder(), String(shown), await today());
   revalidatePath(PAGE);
   return did.ok ? null : did.error;
 }

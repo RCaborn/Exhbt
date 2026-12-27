@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/Button";
  */
 export function PlanEditor({
   id,
+  sender = null,
   ideas,
   swapsLeft,
   build,
@@ -28,6 +29,8 @@ export function PlanEditor({
   chosen,
 }: {
   id: string;
+  /** Who sent the visitor (lib/with.ts), for the ideas' own links. */
+  sender?: string | null;
   ideas: ProjectIdea[];
   swapsLeft: number;
   build?: BuildState;
@@ -70,7 +73,7 @@ export function PlanEditor({
               footer={
                 (build || save) && (
                   <div className="flex flex-wrap items-center gap-3">
-                    {build && <BuildThis build={build} roadmapId={id} ideaId={p.id} title={p.title} inForm />}
+                    {build && <BuildThis build={build} sender={sender} roadmapId={id} ideaId={p.id} title={p.title} inForm />}
                     {save && <SaveIdea save={save} roadmapId={id} ideaId={p.id} title={p.title} inForm />}
                   </div>
                 )

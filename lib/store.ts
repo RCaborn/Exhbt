@@ -782,8 +782,8 @@ export interface Store {
   listReferrals(referrerId?: string): Promise<Referral[]>;
   /** Refunded or disputed. The first reason stays. */
   voidReferral(id: string, why: "refunded" | "disputed"): Promise<void>;
-  /** Every one of these rows, or none of them and false: somebody else has pressed Paid. */
-  payAffiliates(by: string, rows: PaidRow[]): Promise<boolean>;
+  /** Every one of these rows, or none of them and false: somebody else has pressed Paid. `now` is for development, where it can be another day; the database goes by its own clock. */
+  payAffiliates(by: string, rows: PaidRow[], now?: Date): Promise<boolean>;
   /** Undoes one payment, by its reference. False when there is none, or when one of its sales has come out of a later payment. */
   unpayAffiliate(ref: string): Promise<boolean>;
 
@@ -3497,14 +3497,14 @@ function memoryStore(): Store {
       const r = m.referrals.get(id);
       if (r && !r.voidedAt) Object.assign(r, { voidedAt: new Date().toISOString(), voidWhy: why });
     },
-    async payAffiliates(by, rows) {
+    async payAffiliates(by, rows, now = new Date()) {
       // As pay_affiliates does in the database: all of them, or none.
       const can = ({ id, off }: PaidRow) => {
         const r = m.referrals.get(id);
         return off ? r?.status === "credited" && !!r.voidedAt && !r.takenOff : r?.status === "earned";
       };
       if (!rows.some((r) => !r.off) || new Set(rows.map((r) => r.id)).size !== rows.length || !rows.every(can)) return false;
-      const at = new Date().toISOString();
+      const at = now.toISOString();
       for (const { id, ref, off } of rows) Object.assign(m.referrals.get(id)!, off ? { takenOff: ref } : { status: "credited", creditedAt: at, creditRef: ref, paidBy: by });
       return true;
     },

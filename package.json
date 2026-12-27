@@ -37,7 +37,8 @@
     "eval:figures": "tsx scripts/eval-figures.ts",
     "eval:figures:crops": "tsx scripts/eval-figures.ts --redraw",
     "eval:figures:fixtures": "node evals/figure-pick/fixtures/build.mjs",
-    "eval:figures:fixtures:office": "node evals/figure-pick/fixtures/build-office.mjs"
+    "eval:figures:fixtures:office": "node evals/figure-pick/fixtures/build-office.mjs",
+    "kit": "tsx --conditions=react-server scripts/kit/draw.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",

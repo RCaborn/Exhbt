@@ -24,7 +24,8 @@ const at = async (url: string, headers?: Record<string, string>, method?: string
 test.describe("which requests get a copy", () => {
   test("a stranger does, on every page the sitemap names, every new page and every project and look of the example", async () => {
     const paths = [
-      ...marketingSitemapPages(false).map((p) => new URL(p.url).pathname),
+      ...marketingSitemapPages(true).map((p) => new URL(p.url).pathname),
+      "/affiliates/kit",
       // The ads page reads what stands in its address.
       ...Object.keys(NEW_PAGES).filter((p) => p !== "/start"),
       ...Object.keys(LEGAL_UPDATED).map((d) => `/legal/${d}`),
@@ -114,10 +115,10 @@ test.describe("which requests get a copy", () => {
     expect(await copyOf(ask(`${WWW}/`), undefined)).toBeNull();
   });
 
-  test("a page that says what Supabase or the database told it is kept for minutes, and the rest for a day", async () => {
+  test("a page that says what Supabase, the database or the calendar told it is kept for minutes, and the rest for a day", async () => {
     const keptFor = async (url: string) => (await copyOf(ask(url), "r1"))!.keptFor / 60;
-    for (const url of [`${APP}/login`, `${APP}/login/new`, `${APP}/build`, `${WWW}/?with=maya`, `${WWW}/pricing?utm_source=x&with=maya`]) expect(await keptFor(url), url).toBe(10);
-    for (const url of [`${WWW}/`, `${WWW}/pricing`, `${WWW}/demo?look=plate`, `${WWW}/legal/privacy`, `${WWW}/sitemap.xml`]) expect(await keptFor(url), url).toBe(24 * 60);
+    for (const url of [`${APP}/login`, `${APP}/login/new`, `${APP}/build`, `${WWW}/?with=maya`, `${WWW}/pricing?utm_source=x&with=maya`, `${WWW}/affiliates/kit`]) expect(await keptFor(url), url).toBe(10);
+    for (const url of [`${WWW}/`, `${WWW}/pricing`, `${WWW}/demo?look=plate`, `${WWW}/legal/privacy`, `${WWW}/sitemap.xml`, `${WWW}/affiliates`]) expect(await keptFor(url), url).toBe(24 * 60);
   });
 
   test("nothing of the visitor's is in what a copy is drawn from", async () => {

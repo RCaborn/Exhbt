@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/SiteLink";
 import { ViewTabs } from "./ViewTabs";
 import { ArrowLeft, ArrowRight, Check, Mail } from "lucide-react";
 import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
@@ -20,6 +20,7 @@ import type { ProjectIdea } from "@/lib/store";
 import { SKILLS_SOURCE_NOTE } from "@/lib/jobs/claim";
 import { chartableSkills, radarSkills, sortGapsByShortfall } from "@/lib/roadmap/skills";
 import { Button } from "@/components/ui/Button";
+import { carry } from "@/lib/with";
 
 /**
  * Order: everything free first (overview, the radar, strengths), then the project ideas behind
@@ -45,6 +46,8 @@ export type ProjectsState =
 
 type Props = {
   id: string;
+  /** Who sent the visitor (lib/with.ts), so that every link and form here takes the name along. */
+  sender?: string | null;
   roadmap: Roadmap;
   view: ViewKey;
   emailedTo: string | null;
@@ -73,9 +76,10 @@ const IDEAS_SAID = "ideas-said";
 const IDEAS_HEADING = "ideas-heading";
 
 /** The roadmap as five short click-through screens. Each view is its own URL (?view=). */
-export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects, build, save, planIdeas = [], chosen, addHref = "/exhbts/new", paymentsOpen = false }: Props) {
+export function RoadmapViews({ id, sender = null, roadmap, view, emailedTo, signedIn, projects, build, save, planIdeas = [], chosen, addHref = "/exhbts/new", paymentsOpen = false }: Props) {
   const index = VIEWS.findIndex((v) => v.key === view);
-  const href = (k: ViewKey) => `/roadmap/${id}?view=${k}`;
+  const on = (to: string) => carry(to, sender);
+  const href = (k: ViewKey) => on(`/roadmap/${id}?view=${k}`);
   const prev = VIEWS[index - 1];
   // The gate is the way on from Projects until it's filled in.
   const next = view === "projects" && !projects.unlocked ? undefined : VIEWS[index + 1];
@@ -99,9 +103,9 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
         <div className="mt-6 rounded-[24px] border border-line bg-surface p-6 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-10">
           {view === "overview" && <Overview roadmap={roadmap} role={role} href={href} />}
           {view === "gaps" && <Gaps roadmap={roadmap} role={role} planIdeas={planIdeas} />}
-          {view === "projects" && <Projects id={id} roadmap={roadmap} role={role} state={projects} build={buildFor} save={save} chosen={chosen} />}
+          {view === "projects" && <Projects id={id} sender={sender} href={href} roadmap={roadmap} role={role} state={projects} build={buildFor} save={save} chosen={chosen} />}
           {view === "strengths" && <Strengths roadmap={roadmap} role={role} />}
-          {view === "next" && <Next emailedTo={emailedTo} signedIn={signedIn} id={id} unlocked={projects.unlocked} addHref={addHref} paymentsOpen={paymentsOpen} />}
+          {view === "next" && <Next emailedTo={emailedTo} signedIn={signedIn} id={id} on={on} unlocked={projects.unlocked} addHref={on(addHref)} paymentsOpen={paymentsOpen} />}
 
           {/* Neither button shrinks, so each keeps its whole label; on a narrow phone the next view drops under the way back. */}
           <div className="mt-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-line pt-6">
@@ -205,6 +209,8 @@ function Gaps({ roadmap, role, planIdeas }: { roadmap: Roadmap; role: string; pl
 
 function Projects({
   id,
+  sender,
+  href,
   roadmap,
   role,
   state,
@@ -213,6 +219,8 @@ function Projects({
   chosen,
 }: {
   id: string;
+  sender: string | null;
+  href: (k: ViewKey) => string;
   roadmap: Roadmap;
   role: string;
   state: ProjectsState;
@@ -226,7 +234,7 @@ function Projects({
         <Context role={role} />
         <h1 className="mt-2">Your project ideas</h1>
         <p className="mt-3 text-graphite">Tell us who you are and we&rsquo;ll email you a copy.</p>
-        <ProjectsGate id={id} prefill={state.prefill} signedInEmail={state.signedInEmail} />
+        <ProjectsGate id={id} sender={sender} prefill={state.prefill} signedInEmail={state.signedInEmail} />
       </>
     );
   }
@@ -258,7 +266,7 @@ function Projects({
                 footer={
                   (build || save) && (
                     <div className="flex flex-wrap items-center gap-3">
-                      {build && <BuildThis build={build} roadmapId={id} ideaId={p.id} title={p.title} />}
+                      {build && <BuildThis build={build} sender={sender} roadmapId={id} ideaId={p.id} title={p.title} />}
                       {save && <SaveIdea save={save} roadmapId={id} ideaId={p.id} title={p.title} />}
                     </div>
                   )
@@ -268,7 +276,7 @@ function Projects({
           ))}
         </ol>
       ) : (
-        <PlanEditor id={id} ideas={ideas} swapsLeft={swapsLeft} build={build} save={save} chosen={chosen} />
+        <PlanEditor id={id} sender={sender} ideas={ideas} swapsLeft={swapsLeft} build={build} save={save} chosen={chosen} />
       )}
       {save && (
         <p className="mt-6 text-sm text-graphite">
@@ -280,7 +288,7 @@ function Projects({
       )}
       {chartableSkills(roadmap) && (
         <p className="mt-8 text-graphite">
-          <Link href={`/roadmap/${id}?view=gaps`} className="link font-semibold text-ink">
+          <Link href={href("gaps")} className="link font-semibold text-ink">
             See what these projects do for your skills
           </Link>
         </p>
@@ -318,6 +326,7 @@ function Next({
   emailedTo,
   signedIn,
   id,
+  on,
   unlocked,
   addHref,
   paymentsOpen,
@@ -325,6 +334,8 @@ function Next({
   emailedTo: string | null;
   signedIn: boolean;
   id: string;
+  /** An address with the sender's name in it. */
+  on: (to: string) => string;
   unlocked: boolean;
   addHref: string;
   paymentsOpen: boolean;
@@ -335,7 +346,7 @@ function Next({
       {!unlocked && (
         <p className="mt-5 rounded-[var(--radius)] bg-mist px-5 py-4">
           Your project ideas are waiting.{" "}
-          <Link href={`/roadmap/${id}?view=projects`} className="link font-semibold text-ink">
+          <Link href={on(`/roadmap/${id}?view=projects`)} className="link font-semibold text-ink">
             See them
           </Link>
         </p>
@@ -351,7 +362,7 @@ function Next({
       )}
       {!signedIn && !emailedTo && (
         <p className="mt-5 text-graphite">
-          This roadmap is saved in this browser. <Link href={`/login?next=/roadmap/${id}`} className="link text-ink">Log in</Link> to keep it on any device.
+          This roadmap is saved in this browser, at this page&rsquo;s address. <Link href={`/login?next=${encodeURIComponent(on(`/roadmap/${id}`))}`} className="link text-ink">Log in</Link> to keep it on any device.
         </p>
       )}
 
@@ -382,7 +393,7 @@ function Next({
               {/* Logged in, Billing, where a plan is chosen, as it always was; logged out, the pricing page, which they can
                   read (Billing would send them to Log in first). */}
               {paymentsOpen && (
-                <Link href={signedIn ? "/account/billing" : "/pricing"} className="link font-semibold text-white">
+                <Link href={on(signedIn ? "/account/billing" : "/pricing")} className="link font-semibold text-white">
                   See the plans
                 </Link>
               )}
@@ -402,7 +413,7 @@ function Next({
       </div>
 
       <p className="mt-8 text-graphite">
-        <Link href="/roadmap/new" className="link text-ink">Build a roadmap for a different role</Link>
+        <Link href={on("/roadmap/new")} className="link text-ink">Build a roadmap for a different role</Link>
       </p>
     </>
   );

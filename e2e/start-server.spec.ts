@@ -4,6 +4,7 @@ import { ENTITLEMENTS } from "../lib/entitlements";
 import { NOT_FREE } from "../lib/hosts";
 import { canClaimLink, FREE_KEEPS_ONE } from "../lib/link-rules";
 import { canClaimUsername } from "../lib/plan-rules";
+import { hmac } from "../lib/signed";
 import { StartEventSchema } from "../lib/start-events";
 import type { LinkChecked, StartDraft, StartState } from "../lib/start-types";
 import { AS_IT_WAS } from "./as-it-was";
@@ -15,9 +16,9 @@ import { buildAhead } from "./helpers";
  */
 
 // The limits, written out here on purpose: a change to lib/connection-limit.ts has to be made twice.
-const CHECKS_AN_HOUR = 20;
-const CLAIMS_A_DAY = 3;
-const DRAFTS_A_DAY = 3;
+const CHECKS_AN_HOUR = 120;
+const CLAIMS_A_DAY = 40;
+const DRAFTS_A_DAY = 40;
 
 let n = 0;
 const address = () => `198.51.${Math.floor(Math.random() * 255)}.${++n}`;
@@ -35,6 +36,12 @@ async function someone(baseURL: string, opts: { from?: string; as?: string; plan
   if (opts.as) await me.get(`/auth/dev?email=${opts.as}@example.com&next=/account`, { maxRedirects: 0 });
   if (opts.plan) await me.get(`/dev/plan?plan=${opts.plan}&next=/account`, { maxRedirects: 0 });
   return me;
+}
+/** As if a connection had been counted this often already: so many late yesterday, within the day, and some before that. */
+async function counted(who: APIRequestContext, from: string, name: "username_claimed" | "draft_started", times: number) {
+  const ipHash = await hmac(`ip:${from}`);
+  const events = [...Array.from({ length: times }, () => 23), 25, 25, 25].map((hoursAgo) => ({ name, hoursAgo, props: { ipHash } }));
+  expect((await who.post("/dev/events", { data: { tag: unique("room"), events } })).status()).toBe(200);
 }
 const check = (who: APIRequestContext, names: unknown) => who.post("/api/build/link", { data: { names } });
 const answers = async (who: APIRequestContext, names: string[]) => Object.fromEntries(((await (await check(who, names)).json()) as LinkChecked).names.map((a) => [a.name, a.answer]));
@@ -172,11 +179,12 @@ test.describe("one link on Free", () => {
     expect(has.filter((u) => u === null)).toHaveLength(1);
   });
 
-  test("one person with many accounts takes three names a day, and a claim that got nothing isn't counted", async ({ baseURL }) => {
+  test("one connection takes a lecture's worth of names a day and no more, and a claim that got nothing isn't counted", async ({ baseURL }) => {
     const from = address();
     const first = unique("taken");
     expect(await claim(await someone(baseURL!, { as: first }), first)).toMatchObject({ saved: true });
-    for (let i = 0; i < CLAIMS_A_DAY; i++) {
+    await counted(await someone(baseURL!, { from }), from, "username_claimed", CLAIMS_A_DAY - 2);
+    for (let i = 0; i < 2; i++) {
       const me = await someone(baseURL!, { from, as: unique("many") });
       expect(await claim(me, first)).toMatchObject({ why: "taken" });
       expect(await claim(me, unique("many"))).toMatchObject({ saved: true });
@@ -339,9 +347,10 @@ test.describe("a draft with a buildId", () => {
     expect((await draft(await someone(baseURL!), { buildId: randomUUID() })).status()).toBe(401);
   });
 
-  test("one person making accounts gets three drafts a day from one connection, and the state says why before a file is sent", async ({ baseURL }) => {
+  test("one connection begins a lecture's worth of drafts a day and no more, and the state says why before a file is sent", async ({ baseURL }) => {
     const from = address();
-    for (let i = 0; i < DRAFTS_A_DAY; i++) expect((await draft(await someone(baseURL!, { from, as: unique("farm") }), { buildId: randomUUID() })).status()).toBe(200);
+    await counted(await someone(baseURL!, { from }), from, "draft_started", DRAFTS_A_DAY - 2);
+    for (let i = 0; i < 2; i++) expect((await draft(await someone(baseURL!, { from, as: unique("farm") }), { buildId: randomUUID() })).status()).toBe(200);
     const me = await someone(baseURL!, { from, as: unique("farm") });
     expect((await state(me)).draft).toMatchObject({ ok: false, why: "connection" });
     const over = await draft(me, { buildId: randomUUID() });

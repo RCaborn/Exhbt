@@ -26,6 +26,7 @@ import { startOpen } from "@/lib/start-switch-server";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
 import { isStripeConfigured, PAID_PLANS, paymentsOpen, type PaidPlan } from "@/lib/stripe";
 import { themesHere } from "@/lib/themes-here-server";
+import { asSender, carry } from "@/lib/with";
 import { openPortal, setDevelopmentPlan, startCheckout } from "./actions";
 import { InView } from "./InView";
 
@@ -46,10 +47,11 @@ const DEV_PLANS: Plan[] = ["free", "premium", "max"];
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ status?: string; reason?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ status?: string; reason?: string; with?: string }> }) {
   if (!isPhase2Enabled()) notFound();
   const user = await getCurrentUser();
-  if (!user) redirect("/login?next=/account/billing");
+  // Pricing's buttons lead here, so whoever sent them goes on to the log-in (decision 0062).
+  if (!user) redirect(carry("/login?next=/account/billing", asSender((await searchParams).with)));
 
   const [plan, sub, { status, reason }] = await Promise.all([getPlan(user.id), getStore().getSubscription(user.id), searchParams]);
   const live = sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub : null;
@@ -77,7 +79,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const reserves = await startOpen();
   const opened = await openedSwitch();
   // Who sent them, asked while they can still buy a first plan (decision 0062). Null while affiliates aren't here.
-  const sender = plan === "free" && open && (await affiliatesHere()) ? ((await ifReady(senderOf(user.id))) ?? "not ready") : null;
+  const sender = plan === "free" && open && (await affiliatesHere()) ? ((await ifReady(senderOf(user.id, (await searchParams).with))) ?? "not ready") : null;
   const paidNow = status === "success" && (plan === "premium" || plan === "max");
   // An address reserved on Free (decision 0045) is theirs already, so nobody is asked to choose one twice.
   const named = profile?.username ?? (paidNow ? (await store.getPortfolioProfile(user.id)).username : null);
@@ -168,7 +170,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             // Regulations 2013). Each button posts the form to Checkout for its own plan. noValidate: the action checks
             // the tick and Billing says why it refused, as the page's other refusals do.
             <>
-            {sender === "not ready" ? <p className="hint mb-4">{NOT_READY}</p> : sender && <Sender key={sender.is.name} name={sender.is.name} canChange={sender.is.canChange} />}
+            {sender === "not ready" ? <p className="hint mb-4">{NOT_READY}</p> : sender && <Sender key={sender.is.name} {...sender.is} />}
             <form noValidate>
               <ul className="grid gap-4 sm:grid-cols-2">
                 {/* Each plan is an Astryx Card at its resting elevation, so the theme's satin finish reaches it (decision 0034). */}

@@ -6,7 +6,7 @@ import { withoutFinish } from "./helpers";
 
 export const unique = (tag: string) => `${tag}-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`.slice(0, 20);
 /** The pages an affiliate or a founder has, and the one a visitor has. */
-export const THEIR_PAGES = ["/affiliates", "/affiliates/terms", "/affiliates/join", "/affiliates/dashboard"] as const;
+export const THEIR_PAGES = ["/affiliates", "/affiliates/terms", "/affiliates/kit", "/affiliates/join", "/affiliates/dashboard"] as const;
 /** A page the development server hasn't made yet takes it a while. */
 export const FIRST = { timeout: 60_000 };
 

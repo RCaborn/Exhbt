@@ -1,5 +1,6 @@
 import { AFFILIATE_PENCE, PRICE_PENCE } from "./entitlements";
 import { APEX, usernameClaimProblem } from "./hosts";
+import { CHANGE_OF_MIND_DAYS } from "./legal";
 import type { Affiliate, Referral } from "./store";
 import { NAME_MAX } from "./with";
 
@@ -18,12 +19,13 @@ import { NAME_MAX } from "./with";
  *   voidReason      why a sale no longer counts, from its first charge at Stripe, or null
  *   standing        what one person's sales come to on a day: waiting, ready, paid, and what could be paid then
  *   nextPayment     the payment that goes to one person next, and the 1st it belongs to
+ *   stillOpen       the sales in a payment whose students can still change their mind
+ *   mayWait         those of them a founder may leave for the 1st after
  *   paymentsIn      each payment made to one person, newest first
  *
  * What asks the database, Stripe or the request is lib/affiliates-server.ts. A page asks affiliatesHere() first
  * (lib/pages-here-server.ts), and wraps what it reads in ifReady, for a database that hasn't had the change yet.
  *   recordSender    sign-in's three roads: saves who sent a new account, and gives back where to go next
- *   remember        keeps the sender in a cookie, after a clear Yes, and forgetSender takes it out (app/api/with)
  *   sentBy          the line on the page they land on: "Maya sent you"
  *   linkOpened      somebody opened /with/<name>; startOpened, the start from one
  *   senderOf        Billing: who sent this person, and whether it can still change
@@ -40,8 +42,11 @@ import { NAME_MAX } from "./with";
 const DAY = 86_400_000;
 /** A student pays within this of making their account. */
 export const DAYS_TO_PAY = 90;
-/** A sale waits this long, past the days a student has to change their mind. */
-export const DAYS_HELD = 30;
+/**
+ * A sale takes this long to process (Rory, 27 Dec 2026). A student has longer to change their mind (CHANGE_OF_MIND_DAYS), so a sale
+ * can be voided after it was paid: that comes off the next payment, and a founder is shown which ones it could happen to (stillOpen).
+ */
+export const DAYS_HELD = 7;
 /** Nothing smaller goes out, but for somebody who has left. */
 export const LEAST_PENCE = 2500;
 /** The most a code may have taken off a plan's price: a pound. */
@@ -69,9 +74,14 @@ export function nameProblem(name: string): string | null {
   return /^[a-z0-9]([a-z0-9]|-(?!-))*[a-z0-9]$/.test(name) ? TAKEN : "Letters, numbers and single hyphens only";
 }
 
+/** Letters that aren't one with a mark on it, and what an address has for them. */
+const ELSEWHERE: Record<string, string> = { ł: "l", ø: "o", đ: "d", ð: "d", ı: "i", ß: "ss", æ: "ae", œ: "oe", þ: "th" };
+/** A link has no accents, so Siân's is /with/sian and Łukasz's /with/lukasz, however it is typed. For small letters. */
+export const plainLetters = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[łøđðıßæœþ]/g, (c) => ELSEWHERE[c]!);
+
 /** Also from the address a link leaves in the browser (?with=), and from the name as nameShown shows it. */
 export function nameFrom(typed: unknown): string {
-  const said = String(typed ?? "").trim().toLowerCase();
+  const said = plainLetters(String(typed ?? "").trim().toLowerCase());
   const name = /(?:\/with\/|[?&]with=)([^/?#&]*)/.exec(said)?.[1] ?? said.replace(/^@|[/?#].*$/g, "");
   return name.trim().replace(/[\s-]+/g, "-");
 }
@@ -165,15 +175,37 @@ export function standing(rows: Referral[], state: State, now = new Date()) {
 /**
  * A payment is made of what was ready on the 1st it belongs to: the last 1st until that has been paid, and then the next. So a
  * list opened again days later is the same list, and money that is late still says which day it was for. `late`: that day is over.
+ * Once any of a 1st's money has been paid, on the day or late, what remains is the next 1st's: a founder left it. `later` are sales
+ * a founder would leave.
  */
-export function nextPayment(rows: Referral[], a: Pick<Affiliate, "closedAt" | "paused">, now = new Date()) {
+export function nextPayment(rows: Referral[], a: Pick<Affiliate, "closedAt" | "paused">, now = new Date(), later: Referral[] = []) {
   const the1st = (on: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + on, 1));
   const [last, next] = [the1st(0), the1st(1)];
   const state = stateOf(a);
+  const partPaid = rows.some((r) => r.creditedAt && Date.parse(r.creditedAt) >= last.getTime());
   // The little that somebody has when they leave goes out on the 1st after that.
-  const was = standing(rows, state === "left" && Date.parse(a.closedAt!) > last.getTime() ? "open" : state, last);
-  const isDue = was.pence.due > 0;
+  const was = standing(rows.filter((r) => !later.includes(r)), state === "left" && Date.parse(a.closedAt!) > last.getTime() ? "open" : state, last);
+  const isDue = !partPaid && was.pence.due > 0;
   return { ...(isDue ? was : standing(rows, state, next)), day: isDue ? last : next, isDue, late: isDue && now.getTime() - last.getTime() >= DAY };
+}
+
+/** Of the sales in a payment, those whose student can still change their mind, to the end of the last day they have. Null when none can. */
+export function stillOpen(rows: Referral[], now = new Date()) {
+  const last = (r: Referral) => new Date(Date.parse(r.earnedAt!) + CHANGE_OF_MIND_DAYS * DAY).setUTCHours(23, 59, 59, 999);
+  const open = rows.filter((r) => last(r) >= now.getTime());
+  return open.length ? { rows: open, pence: total(open), until: new Date(Math.max(...open.map(last))) } : null;
+}
+
+/**
+ * What of somebody's next payment a founder may leave for the 1st `after` it: the sales that can still be cancelled on the day it is
+ * due, or now that it is. Null when there are none, and when without them there would be too little to pay: then the payment stays whole.
+ * `rest` is the payment without them. The founders' list and the affiliate's dashboard both ask here, so they say the same.
+ */
+export function mayWait(rows: Referral[], a: Pick<Affiliate, "closedAt" | "paused">, now = new Date()) {
+  const { day, isDue, ready, pence } = nextPayment(rows, a, now), on = isDue ? now : day;
+  const open = pence.due > 0 ? stillOpen(ready, on) : null;
+  const rest = open && nextPayment(rows, a, on, open.rows);
+  return rest?.isDue ? { ...open!, rest, after: new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 1)) } : null;
 }
 
 export function paymentsIn(rows: Referral[]) {

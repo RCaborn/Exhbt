@@ -684,7 +684,7 @@ test.describe("signing up from the roadmap gate", () => {
  */
 test.describe("the log-in and email limits, decided directly", () => {
   test("the live site's numbers, which production keeps whatever the tests' override says", () => {
-    expect(LIMITS).toEqual({ emailsPerConnection: 30, emailsPerAddress: 3, triesPerConnection: 60, triesPerAccount: 10 });
+    expect(LIMITS).toEqual({ emailsPerConnection: 60, emailsPerAddress: 3, triesPerConnection: 60, triesPerAccount: 10 });
     expect(limitsFor({ NODE_ENV: "production", EXHBT_LOGINS_PER_HOUR: "100" })).toEqual(LIMITS);
     expect(limitsFor({ NODE_ENV: "development" })).toEqual(LIMITS);
     expect(limitsFor({ NODE_ENV: "development", EXHBT_LOGINS_PER_HOUR: "nonsense" })).toEqual(LIMITS);
@@ -692,13 +692,13 @@ test.describe("the log-in and email limits, decided directly", () => {
     expect(limitsFor({ NODE_ENV: "development", EXHBT_LOGINS_PER_HOUR: "100" })).toEqual({ ...LIMITS, emailsPerConnection: 100, triesPerConnection: 100 });
   });
 
-  test("per connection: the 30th email in an hour goes and the 31st does not; the 60th log-in try goes and the 61st does not", () => {
-    expect(emailRefusal({ connection: 29, pair: 0 }, LIMITS)).toBeNull();
-    expect(emailRefusal({ connection: 30, pair: 0 }, LIMITS)).toEqual({ limit: "connection", error: TOO_MANY_EMAILS });
+  test("per connection: the 60th email in an hour goes and the 61st does not; the 60th log-in try goes and the 61st does not", () => {
+    expect(emailRefusal({ connection: 59, pair: 0 }, LIMITS)).toBeNull();
+    expect(emailRefusal({ connection: 60, pair: 0 }, LIMITS)).toEqual({ limit: "connection", error: TOO_MANY_EMAILS });
     expect(logInRefusal({ connection: 59, pair: 0 }, LIMITS)).toBeNull();
     expect(logInRefusal({ connection: 60, pair: 0 }, LIMITS)).toEqual({ limit: "connection", error: TOO_MANY_TRIES });
     // The connection's answer comes first: it says nothing about the address or the account.
-    expect(emailRefusal({ connection: 30, pair: 3 }, LIMITS)?.limit).toBe("connection");
+    expect(emailRefusal({ connection: 60, pair: 3 }, LIMITS)?.limit).toBe("connection");
     expect(logInRefusal({ connection: 60, pair: 10 }, LIMITS)?.limit).toBe("connection");
   });
 
@@ -708,7 +708,7 @@ test.describe("the log-in and email limits, decided directly", () => {
     expect(logInRefusal({ connection: 9, pair: 9 }, LIMITS)).toBeNull();
     expect(logInRefusal({ connection: 10, pair: 10 }, LIMITS)).toEqual({ limit: "account", error: TRIES_FOR_ACCOUNT });
     // The rest of the room on the same connection: other addresses' emails and other accounts' tries don't count here.
-    expect(emailRefusal({ connection: 29, pair: 0 }, LIMITS)).toBeNull();
+    expect(emailRefusal({ connection: 59, pair: 0 }, LIMITS)).toBeNull();
     expect(logInRefusal({ connection: 59, pair: 0 }, LIMITS)).toBeNull();
   });
 
@@ -744,8 +744,8 @@ test.describe("the log-in and email limits, decided directly", () => {
     expect(signUpRefusal({ connection: 0, pair: 10 }, room, LIMITS)).toEqual({ limit: "account", error: TRIES_FOR_ACCOUNT });
     expect(signUpRefusal(room, { connection: 0, pair: 3 }, LIMITS)).toEqual({ limit: "address", error: EMAILS_TO_ADDRESS });
     expect(signUpRefusal({ connection: 0, pair: 10 }, { connection: 0, pair: 3 }, LIMITS)?.limit).toBe("account");
-    expect(signUpRefusal({ connection: 60, pair: 10 }, { connection: 30, pair: 3 }, LIMITS)).toEqual({ limit: "connection", error: TOO_MANY_TRIES });
-    expect(signUpRefusal(room, { connection: 30, pair: 3 }, LIMITS)).toEqual({ limit: "connection", error: TOO_MANY_EMAILS });
+    expect(signUpRefusal({ connection: 60, pair: 10 }, { connection: 60, pair: 3 }, LIMITS)).toEqual({ limit: "connection", error: TOO_MANY_TRIES });
+    expect(signUpRefusal(room, { connection: 60, pair: 3 }, LIMITS)).toEqual({ limit: "connection", error: TOO_MANY_EMAILS });
   });
 
   test("the second look, after this one is logged, refuses requests sent at the same moment past the limit", () => {

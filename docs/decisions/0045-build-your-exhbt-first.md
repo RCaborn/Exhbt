@@ -46,7 +46,7 @@ They live in one table, `lib/connection-limit.ts`, and count a hash of the netwo
 
 A draft that never came gives its place back when the AI didn't answer at all. When it answered and the answer was no use, the place stays taken, and that person's next tries that day don't take another.
 
-A room of students on one Wi-Fi is one connection. The fourth person in a seminar who asks for a draft on the same day is told to come back tomorrow. For an event, raise the numbers first. We chose the tight ones because each draft costs money and each link is gone once taken.
+A room of students on one Wi-Fi is one connection. Each draft costs money and each link is gone once taken, so both numbers began at three a day, and the fourth person in a seminar would have been told to come back tomorrow. Since 27 Dec 2026 they are forty, because an affiliate may ask a whole lecture to try it (decision 0063). The two limits by the hour rose the same day, because a lecture starts all at once: 120 requests to check a link, from 20, and 60 emails from one connection (`LIMITS` in `lib/login-limits.ts`), from 30. A roadmap has a limit of its own (`lib/roadmap-create.ts`), which went from ten a day to forty, because the affiliates' link for a job advert leads straight there. One inbox still gets three an hour, and the limits on passwords are as they were. `e2e/start-room.spec.ts` takes forty people from one address all the way. For a bigger event, raise all five first.
 
 ## The link check says as little as it can
 
