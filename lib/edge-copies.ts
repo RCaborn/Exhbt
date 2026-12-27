@@ -1,0 +1,162 @@
+import { APP_HOST, MARKETING_HOST } from "./hosts";
+import { inAppBrowser } from "./start/in-app";
+
+/**
+ * FINISHED COPIES OF OUR PUBLIC PAGES, kept at Cloudflare's edge (decision 0064). worker.mjs stands in front of the site and does
+ * what this file says. The whole rule is here, and e2e/edge-copies.spec.ts runs it as it ships.
+ *
+ * Why: the live site draws a page again for everyone who asks. Each drawing fills some megabytes of the Worker's memory, which the
+ * engine clears only now and then, so after a hundred or two in a row the Worker is over Cloudflare's 128 MB and everybody who is
+ * asking at that moment gets "Error 1102". Handing out a copy fills nothing.
+ *
+ * Who gets a copy: a stranger who asks for a public page. No cookie of ours, nothing in the address that the page would have to
+ * read, and no robot. Everything else goes to the site as if this file weren't there.
+ */
+
+/** A copy is a minute old at most when it is handed out, unless nobody asked for longer: then one person gets the old one while a new one is drawn. */
+export const FRESH_MS = 60_000;
+/** After a day nobody asked, the copy is gone and the page is drawn. */
+const KEPT_S = 86_400;
+
+const PAGES: Record<string, RegExp> = {
+  [MARKETING_HOST]: /^\/(?:|pricing|universities|what-is-an-exhbt|how-to-read-an-exhbt|demo|(?:demo|legal)\/[a-z0-9-]+|robots\.txt|sitemap\.xml|og\/[a-z0-9-]+\.png)$/,
+  [APP_HOST]: /^\/(?:login|login\/new|build)$/,
+};
+/** Whether a public address has a copy, for the two hosts the site itself answers at. A person's own address never has one: what they take down has to be gone at once. */
+export const hasCopy = (host: string, path: string): boolean => !!PAGES[host]?.test(path);
+
+/** What may stand behind the "?" on www and has a copy of its own: the look an example is drawn in, and the name in somebody's link. (On app a name is counted as the start is drawn.) */
+const ASKED: Record<string, RegExp> = { look: /^[a-z0-9]{1,20}$/, with: /^[a-z0-9-]{1,30}$/ };
+/** What other sites hang on a link to follow it. No page reads these on the server, so they get the page's own copy. */
+const FOLLOWED = /^(?:utm_[a-z_]{1,20}|fbclid|gclid|gbraid|wbraid|msclkid|ttclid|twclid|li_fat_id|igsh|igshid|mc_cid|mc_eid|srsltid)$/;
+
+/** Cloudflare's own cookies, which no page reads. Any other means somebody we may know something about. */
+const NOT_OURS = /^(?:__cf_bm|cf_clearance|_cfuvid|__cflb)$/;
+const aStranger = (cookies: string | null) => (cookies ?? "").split(";").every((c) => !c.trim() || NOT_OURS.test(c.split("=")[0]!.trim()));
+
+/**
+ * Search engines, and what makes the preview of a link in a chat. Next puts a page's title and picture at its top for them and
+ * further down for a browser, so a browser's copy would leave them without. e2e/edge-copies.spec.ts holds this against Next's own list.
+ */
+export const ROBOT =
+  /bot|crawl|spider|slurp|preview|lighthouse|google|facebookexternalhit|facebookcatalog|whatsapp|tumblr|vkshare|yandex|sogou|yeti|ia_archiver|embedly|outbrain|w3c_validator/i;
+
+/** Next's own headers for a part of a page, which it asks for when a link on our site is pressed. */
+const PARTS = ["rsc", "next-router-prefetch", "next-router-segment-prefetch", "next-router-state-tree", "next-url"];
+
+export type Copy = {
+  /** Where the copy stands: an address for each release, page and part. */
+  at: string;
+  /** What it is drawn from. Nothing of the visitor's is in it, so nobody can put anything into what the next one gets. */
+  ask: Request;
+};
+
+/** The copy a request may have, or null where it goes to the site. `release` tells one deploy from the next: an old page names files that have gone. */
+export async function copyOf(request: Request, release: string | undefined): Promise<Copy | null> {
+  const url = new URL(request.url), h = request.headers, browser = h.get("user-agent");
+  if (!release || request.method !== "GET" || !hasCopy(url.host, url.pathname)) return null;
+  if (!aStranger(h.get("cookie")) || ["authorization", "range", "x-prerender-revalidate"].some((name) => h.has(name))) return null;
+  if (!browser || ROBOT.test(browser)) return null;
+  // The start opens another way inside Instagram, TikTok and the like (app/(start)/build/page.tsx).
+  if (url.pathname === "/build" && inAppBrowser(browser)) return null;
+
+  const part = h.has("rsc"), asked = new URLSearchParams();
+  for (const [name, value] of url.searchParams) {
+    const known = Object.hasOwn(ASKED, name) ? url.host === MARKETING_HOST && ASKED[name]!.test(value) : part && name === "_rsc";
+    if (known && !asked.has(name)) asked.append(name, value);
+    // A part's address says where the visitor stands, so what else is in it matters.
+    else if (known || part || !FOLLOWED.test(name)) return null;
+  }
+  asked.sort();
+  const words = asked.size ? `?${asked}` : "";
+
+  const headers = new Headers({ host: url.host, "x-forwarded-proto": "https", "user-agent": "exhbt-copy", accept: part ? "*/*" : "text/html" });
+  for (const name of PARTS) if (part && h.has(name)) headers.set(name, h.get(name)!);
+  const kind = part ? await short(PARTS.map((name) => h.get(name) ?? "").join("\n")) : "page";
+  return { at: `https://${url.host}/.copies/${release}/${kind}${url.pathname}${words}`, ask: new Request(`https://${url.host}${url.pathname}${words}`, { headers }) };
+}
+
+async function short(words: string): Promise<string> {
+  const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(words)));
+  return Array.from(sum, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Whether an answer may be kept for the next visitor. It has to be the whole page, with nothing set in the browser and no part that failed while it was drawn. */
+export function keepable(status: number, headers: Headers, words: string): boolean {
+  if (status !== 200 || headers.has("set-cookie")) return false;
+  const type = headers.get("content-type") ?? "";
+  if (type.includes("text/html")) return /<\/html>\s*$/.test(words) && !/data-dgst=|id="__next_error__"|:E\{\\?"digest/.test(words);
+  if (type.includes("text/x-component")) return words.length > 0 && !/(?:^|\n)[0-9a-f]+:E\{/.test(words);
+  return /^(?:image\/png|text\/plain|application\/xml)/.test(type) && words.length > 0;
+}
+
+/** Addresses that only a robot looking for a way in asks for, a few hundred in a row. Our "not found" page is a page to draw like any other, so they get two words. */
+export const nobodysPage = (path: string): boolean => /\.(?:php\d?|aspx?|jsp|cgi|env|ini|bak|sql)$|^\/(?:wp-(?:admin|content|includes|json)|\.git|\.env|\.aws|cgi-bin)(?:\/|$)/i.test(path);
+
+type Site = { fetch(request: Request, env: unknown, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> };
+type Shelf = { match(at: string): Promise<Response | undefined>; put(at: string, copy: Response): Promise<void>; delete(at: string): Promise<boolean> };
+type Settings = { CF_VERSION_METADATA?: { id?: string }; EXHBT_COPIES?: string };
+
+/** When the copy was drawn, and the page's own headers that the shelf would act on. A visitor gets the page's own back. */
+const MADE = "x-copy-made";
+const ASIDE = [
+  ["cache-control", "x-copy-cache-control"],
+  ["vary", "x-copy-vary"],
+] as const;
+/** On what was handed out from the shelf: how old it is, in seconds. scripts/check-pages.mjs looks for it. */
+export const COPY_HEADER = "x-exhbt-copy";
+
+/** The front door. `shelf` is Cloudflare's cache on the live site. With EXHBT_COPIES set to off in the Worker's dashboard everything goes to the site. */
+export function door(site: Site, shelf: () => Shelf, now: () => number = Date.now) {
+  /** Copies this Worker is drawing again already, so a crowd starts one drawing and not twenty. */
+  const drawing = new Set<string>();
+
+  async function keep(at: string, drawn: Response) {
+    const body = await drawn.arrayBuffer();
+    if (keepable(drawn.status, drawn.headers, new TextDecoder().decode(body))) {
+      const headers = new Headers(drawn.headers);
+      for (const [name, aside] of ASIDE) {
+        const own = headers.get(name);
+        headers.delete(name);
+        if (own !== null) headers.set(aside, own);
+      }
+      headers.set("cache-control", `public, max-age=${KEPT_S}`);
+      headers.set(MADE, String(now()));
+      await shelf().put(at, new Response(body, { headers }));
+      // The page has gone, or leads somewhere else now. Where drawing it failed, the last good copy is better than none.
+    } else if (drawn.status < 500 && drawn.status !== 200) await shelf().delete(at);
+  }
+
+  function handOut(copy: Response, age: number): Response {
+    const headers = new Headers(copy.headers);
+    for (const [name, aside] of ASIDE) {
+      const own = headers.get(aside);
+      headers.delete(aside);
+      if (own === null) headers.delete(name);
+      else headers.set(name, own);
+    }
+    for (const name of [MADE, "age"]) headers.delete(name);
+    headers.set(COPY_HEADER, String(Math.max(0, Math.round(age / 1000))));
+    return new Response(copy.body, { headers });
+  }
+
+  return async function answer(request: Request, env: Settings, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
+    if (nobodysPage(new URL(request.url).pathname)) return new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
+    const copy = env.EXHBT_COPIES === "off" ? null : await copyOf(request, env.CF_VERSION_METADATA?.id);
+    if (!copy) return site.fetch(request, env, ctx);
+
+    const kept = await shelf().match(copy.at).catch(() => undefined);
+    if (kept) {
+      const age = now() - Number(kept.headers.get(MADE));
+      if (!(age <= FRESH_MS) && !drawing.has(copy.at)) {
+        drawing.add(copy.at);
+        const again = site.fetch(copy.ask, env, ctx).then((drawn) => keep(copy.at, drawn));
+        ctx.waitUntil(again.catch(() => {}).finally(() => drawing.delete(copy.at)));
+      }
+      return handOut(kept, age);
+    }
+    const drawn = await site.fetch(copy.ask, env, ctx);
+    ctx.waitUntil(keep(copy.at, drawn.clone()).catch(() => {}));
+    return drawn;
+  };
+}

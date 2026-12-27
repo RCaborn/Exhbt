@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import { demoExhbts } from "../lib/exhbt";
 import { NEW_PAGES } from "../lib/home-switch";
-import { legalUpdatedLabel } from "../lib/legal";
+import { LEGAL_UPDATED, legalUpdatedLabel } from "../lib/legal";
 import { liveParts } from "./live-vars";
 import { HOME, signUpToEditor } from "./portfolio-editor";
 
@@ -41,9 +41,6 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
   test("a stranger gets the new pages, with today's charts and none of the new graphs", async ({ page, request }) => {
     test.setTimeout(240_000);
     for (const path of Object.keys(NEW_PAGES)) {
-      // Two of these are kept, and this server's copy was made by the build, which had none of the switches. It is made again
-      // within a minute. The live site keeps none: it draws each page as it is asked for.
-      await expect.poll(async () => /class=\\?"gx[-" ]/.test(await (await request.get(path)).text()), { timeout: 80_000, intervals: [2_000] }).toBe(false);
       const res = await page.goto(path);
       expect(res!.status(), path).toBe(200);
       await expect(page.locator(".front"), path).toHaveCount(1);
@@ -66,22 +63,14 @@ test.describe("The site as everyone gets it, with nothing of development's", () 
     }
   });
 
-  test("every page the build made once and keeps can be made again with the live site's settings", async ({ page, request }) => {
-    // The build has no switches set, so a page can be fine there and read a cookie once a switch is on: Next then answers 500.
-    // The live site keeps no copies, so everyone who asked got that. This server would go on handing out the build's copy, so
-    // each page is made again here the way Next itself asks for it, with the build's own token.
-    const { routes, preview } = JSON.parse(readFileSync(".next/prerender-manifest.json", "utf8")) as { routes: Record<string, { initialRevalidateSeconds: number | false }>; preview: { previewModeId: string } };
-    const kept = Object.keys(routes).filter((r) => typeof routes[r]!.initialRevalidateSeconds === "number");
-    expect(kept).toEqual(expect.arrayContaining(["/demo/small-planets", "/legal/privacy"]));
-    const answers: Record<string, string> = {};
-    for (const path of kept) {
-      const res = await request.get(path, { headers: { "x-prerender-revalidate": preview.previewModeId }, maxRedirects: 0 });
-      answers[path] = `${res.status()} ${res.headers()["x-nextjs-cache"]}`;
-      // Asked for this way it is the kept page itself, whatever the new Home's switch says, and its button follows the live one.
-      if (path === "/demo/small-planets") expect(await res.text()).toMatch(/ data-demo-note[\s\S]{0,1500}? href="[^"]*\/build"[\s\S]{0,500}?>Build your exhbt</);
-    }
-    expect(answers).toEqual(Object.fromEntries(kept.map((path) => [path, "200 REVALIDATED"])));
-    // The example's kept pages are the ones from before the new Home. While it is on, the address answers with the new one, drawn for each request.
+  test("the build keeps no page, so each one is drawn with the live site's settings", async ({ page, request }) => {
+    // Next would make a kept page again on the live site for everyone who asks, and leave some of the Worker's memory behind each
+    // time (decision 0064). It would also hold what the build saw, which had no switches set: a page that read a cookie once a
+    // switch was on answered 500 for a day. Files are fine: robots.txt, the sitemap and the icons.
+    const { routes, dynamicRoutes } = JSON.parse(readFileSync(".next/prerender-manifest.json", "utf8")) as { routes: Record<string, unknown>; dynamicRoutes: Record<string, unknown> };
+    expect([...Object.keys(routes), ...Object.keys(dynamicRoutes)].filter((path) => !/\.(txt|xml|svg|png)$/.test(path))).toEqual([]);
+    for (const path of Object.keys(LEGAL_UPDATED)) expect((await request.get(`/legal/${path}`, { maxRedirects: 0 })).status(), path).toBe(200);
+    expect((await request.get("/there-is-no-such-page")).status()).toBe(404);
     for (const { slug } of demoExhbts) {
       const res = await page.goto(`/demo/${slug}?look=night2`);
       expect([res!.status(), res!.headers()["x-nextjs-cache"]], slug).toEqual([200, undefined]);

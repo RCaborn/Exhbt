@@ -13,7 +13,8 @@
  *
  * On 27 December about one request in seven got Cloudflare's error 1102, because the program had outgrown the 128 MB it may use.
  * This check asked such a page again and saw nothing. So the built Worker's memory is read after all those pages, and has a limit;
- * and on the live site every 503 on the way is counted and told.
+ * what a drawing leaves behind for good is measured too, and that a stranger gets a finished copy (decision 0064); and on the live
+ * site every 503 on the way is counted and told.
  *
  * It never opens a person's own address, signs nobody in, sends no form and runs no script, so on the live site it adds nothing
  * to the page views.
@@ -25,6 +26,10 @@ const WWW = "www.exhbt.co.uk", APP = "app.exhbt.co.uk", START = `https://${WWW}/
 const MOST = 200, AT_ONCE = BUILT ? 4 : 6, TRIES = 3;
 /** In MB, for what the program keeps. The rest of the 128 is for what a busy minute adds: many pages at once, uploads and pictures. */
 const MEMORY = 80;
+/** In KB, for what one drawing of a page leaves in the memory for good. Most leave about 5. The ones Next kept left 80 to 210. */
+const LEAVES = 40, DRAWN = 40;
+/** What is drawn that often, for each host: a page of each kind, with the address that isn't there. */
+const WORN = { [WWW]: ["/", "/legal/privacy", "/what-is-an-exhbt", "/no-such-page"], [APP]: ["/login", "/no-such-page"] };
 /** Where the built Worker answers for each host, on this machine. */
 const HERE = { [WWW]: 8788, [APP]: 8789 };
 /** Addresses that do something, and files. */
@@ -46,7 +51,8 @@ async function serve() {
     const w = spawn("node_modules/.bin/wrangler", [...args, "--var", "NEXT_PUBLIC_SUPABASE_URL:http://127.0.0.1:9", "--show-interactive-dev-session=false"], {
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" },
+      // Without WRITE_LOGS a picture of the memory goes into a file of a hundred MB.
+      env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", WRANGLER_WRITE_LOGS: "false" },
     });
     w.said = "";
     for (const out of [w.stdout, w.stderr]) out.on("data", (d) => (w.said = (w.said + d).slice(-20_000)));
@@ -72,7 +78,7 @@ function stop() {
     }
 }
 
-/** The memory the built Worker keeps, in MB, read the way a browser's own tools read a page's. */
+/** The memory the built Worker keeps, in bytes, read the way a browser's own tools read a page's. */
 async function memory(port) {
   const [{ webSocketDebuggerUrl: at }] = await (await fetch(`http://127.0.0.1:${port + 1000}/json`)).json();
   // Wrangler lets only Cloudflare's own tools in.
@@ -90,19 +96,39 @@ async function memory(port) {
       else if (id === 1) ask(2, "Runtime.getHeapUsage");
       else if (id === 2) {
         line.close();
-        done(Math.round((result.usedSize + result.backingStorageSize) / 1048576));
+        done(result.usedSize + result.backingStorageSize);
       }
     };
   });
 }
 
-let refused = 0;
+const here = (host, path, headers = {}) => fetch(`http://localhost:${HERE[host]}${path}`, { redirect: "manual", headers: { "user-agent": "exhbt-deploy-check", ...headers }, signal: AbortSignal.timeout(30_000) });
+
+/** What is wrong with the built Worker besides its pages: its memory, what drawing leaves behind, and who gets a copy. */
+async function faults(host) {
+  const wrong = [], port = HERE[host], before = await memory(port), mb = Math.round(before / 1048576);
+  console.log(`${host}: the program keeps ${mb} MB of memory after those pages (at most ${MEMORY}).`);
+  if (mb > MEMORY) wrong.push(`${host} keeps too much memory.`);
+  // With a cookie nobody else has, each is drawn.
+  for (let n = 0; n < DRAWN; n++) for (const path of WORN[host]) await (await here(host, path, { cookie: "drawn=1" })).text();
+  const each = Math.round((await memory(port) - before) / 1024 / DRAWN / WORN[host].length);
+  console.log(`${host}: a page leaves ${each} KB behind each time it is drawn (at most ${LEAVES}; ${WORN[host].join(", ")}).`);
+  if (each > LEAVES) wrong.push(`${host} loses memory with each drawing.`);
+  const drawn = await here(host, WORN[host][0], { cookie: "drawn=1" }), copy = await here(host, WORN[host][0]);
+  const [a, b] = [await drawn.text(), await copy.text()];
+  if (drawn.headers.has("x-exhbt-copy") || !copy.headers.has("x-exhbt-copy")) wrong.push(`${host}: a stranger should get a copy of ${WORN[host][0]} by now, and somebody with a cookie none.`);
+  if (copy.status !== 200 || copy.headers.get("cache-control") !== drawn.headers.get("cache-control") || Math.abs(a.length - b.length) > 500) wrong.push(`${host}: the copy of ${WORN[host][0]} isn't the page.`);
+  return wrong;
+}
+
+let refused = 0, copies = 0;
 async function ask(url) {
   for (let go = 1; ; go++) {
     try {
       const res = await fetch(place(url), { redirect: "manual", headers: { "user-agent": "exhbt-deploy-check" }, signal: AbortSignal.timeout(30_000) });
       const html = (res.headers.get("content-type") ?? "").includes("text/html") ? await res.text() : "";
       if (res.status === 503) refused++;
+      if (res.headers.has("x-exhbt-copy")) copies++;
       // A new version takes some seconds to reach every place, so a page that errs is asked again.
       if (res.status < 500 || go === TRIES) return { status: res.status, to: res.headers.get("location"), html };
     } catch (e) {
@@ -141,13 +167,9 @@ async function work() {
 
 if (BUILT) await serve();
 while (queue.length) await Promise.all(Array.from({ length: Math.min(AT_ONCE, queue.length) }, work));
-let heavy = false;
-for (const [host, port] of BUILT ? Object.entries(HERE) : []) {
-  const mb = await memory(port).catch((e) => e.message);
-  // A check that couldn't read the memory has checked nothing, so that fails too.
-  if (!(mb <= MEMORY)) heavy = true;
-  console.log(typeof mb === "number" ? `${host}: the program keeps ${mb} MB of memory after those pages (at most ${MEMORY}).` : `${host}: the memory couldn't be read (${mb}).`);
-}
+const wrong = [];
+// A check that couldn't read the memory has checked nothing, so that is a fault too.
+for (const host of BUILT ? Object.keys(HERE) : []) wrong.push(...(await faults(host).catch((e) => [`${host}: the memory couldn't be read (${e.message}).`])));
 stop();
 
 const all = [...answers];
@@ -155,8 +177,9 @@ const bad = all.filter(([, a]) => a.status === 0 || a.status === 404 || a.status
 const away = all.filter(([, a]) => a.status === 403 || a.status === 429);
 for (const [url, a] of bad) console.log(`${a.status || a.why}  ${url}\n     linked from ${from.get(url)}`);
 if (away.length) console.log(`${away.length} turned this check away (403 or 429), so nothing is known about them: ${away.slice(0, 3).map(([url]) => url).join(", ")}`);
-console.log(`${all.length} pages asked, ${bad.length} at fault.`);
+console.log(`${all.length} pages asked, ${bad.length} at fault${copies ? `, ${copies} answered with a copy` : ""}.`);
+for (const w of wrong) console.log(w);
 if (refused) console.log(`${refused} answers on the way were a 503, which on the live site means that the Worker ran out of memory or time.`);
 // A walk that found almost nothing has checked nothing, whatever the reason.
 if (all.length < 20) console.log("Fewer than twenty pages were found, so this says nothing about the site.");
-process.exit(bad.length || heavy || refused || all.length < 20 ? 1 : 0);
+process.exit(bad.length || wrong.length || refused || all.length < 20 ? 1 : 0);

@@ -12,8 +12,10 @@
  *
  * The Worker that goes out is made that way (npm run build:worker), and so are the builds the tests run on.
  *
- * Cloudflare takes 10 MB, zipped, and a heavier upload fails at the very end of a release. On 26 December 2026 a branch came to
- * 12.2 MB, and every test on it had passed. So a build that would be too heavy fails here, where a pull request still shows it.
+ * The Worker holds the whole text of its program in the 128 MB of memory Cloudflare gives it, so a heavy program is a site that
+ * fails when it is busy, and no test shows that. On 26 December 2026 a branch came to 12.2 MB zipped. So a build that is too heavy
+ * fails here, where a pull request still shows it. (Cloudflare's own limit for an upload is 64 MB, not zipped, on every plan since
+ * September 2026.)
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -95,7 +97,7 @@ if (found.wrong.length) {
 const heavy = folder.endsWith("-e2e") ? 0 : weight();
 if (heavy > MOST) {
   console.error(
-    `check:parts: the server's code weighs ${(heavy / 1e6).toFixed(1)} MB zipped, and ${MOST / 1e6} is the most that fits.\n\n  Cloudflare takes 10 MB for the whole upload. next.config.ts says what keeps it small.\n`,
+    `check:parts: the server's code weighs ${(heavy / 1e6).toFixed(1)} MB zipped, and ${MOST / 1e6} is the most the Worker's memory has room for.\n\n  next.config.ts says what keeps it small.\n`,
   );
   process.exit(1);
 }

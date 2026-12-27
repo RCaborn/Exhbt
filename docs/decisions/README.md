@@ -79,3 +79,4 @@ Newest last. Add a line here when you add a decision.
 - [0060](0060-home-opens-on-the-planets.md): Home opens on one project's graph of 12,000 dots, behind a switch
 - [0061](0061-where-people-go.md): Where people go and where they leave, counted without following anybody
 - [0062](0062-affiliates.md): Affiliates: cash for whoever sends a student who pays
+- [0064](0064-copies-at-the-edge.md): Strangers get finished copies of the public pages

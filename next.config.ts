@@ -47,8 +47,9 @@ const testBuild: NextConfig = {
 };
 
 /**
- * What keeps the upload under Cloudflare's 10 MB. Next builds the server's code three times over: for pages, for the actions a
- * button calls, and for the browser's own components, which the server draws once. A file all three need is uploaded three times.
+ * What keeps the Worker's program small. Next builds the server's code three times over: for pages, for the actions a button
+ * calls, and for the browser's own components, which the server draws once. A file all three need is in the program three times,
+ * and the Worker holds the whole text of its program in the 128 MB it has.
  *
  * - The graph engine is by far the largest of those. It is plain TypeScript with nothing of React in it, so one copy serves all
  *   three. "shared" is Next's own name for that: its request storage is built the same way.
@@ -56,7 +57,7 @@ const testBuild: NextConfig = {
  *   press. Next would build them for the server too, so they are left out there. A server file that asked for one would get an
  *   empty module; e2e/graphs-switch.spec.ts holds that none does.
  *
- * Without the two the upload of 26 December 2026 came to 12.2 MB, with them to 8.2.
+ * Without the two the program of 26 December 2026 came to 12.2 MB zipped, with them to 8.2.
  */
 const ENGINE = /[\\/](?:lib|components)[\\/]graphs[\\/](?!form-code\.ts$).+\.ts$/;
 const BROWSER_ONLY = ["unpdf", "mammoth", "jszip"];
