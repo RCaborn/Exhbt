@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cancelPlans, cancelStandInOn, standInCancel } from "@/lib/account-delete";
+import { owedTo } from "@/lib/affiliates-server";
 import { DEV_USER_COOKIE, getCurrentUser, supabaseServer } from "@/lib/auth";
+import { affiliatesHere } from "@/lib/pages-here-server";
 import { publicStripeReason } from "@/lib/payments";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
 import { isStripeConfigured, stripe } from "@/lib/stripe";
@@ -20,6 +22,8 @@ export async function POST(req: NextRequest) {
   if (!user) return goTo(req, "/login");
   const form = await req.formData();
   if (form.get("confirm") !== "yes") return goTo(req, "/account");
+  // Money still to come from affiliates goes with the account, so the page says how much, and the form comes back with `owed`.
+  if (form.get("owed") !== "yes" && (await affiliatesHere()) && (await owedTo(user.id)) > 0) return goTo(req, "/account?delete=owed#delete");
 
   // A paid plan is cancelled in Stripe before anything is deleted: with the account gone, nobody could stop it renewing.
   // If one can't be cancelled, nothing is deleted and the account page says what to do (lib/account-delete.ts). In the

@@ -4,10 +4,11 @@ import { cookies } from "next/headers";
 import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
+import { AFFILIATE_REWARD } from "@/lib/entitlements";
 import { folderSwitch } from "@/lib/folder-switch";
 import { homeForEveryone, planetsForEveryone } from "@/lib/home-switch-server";
 import { toolHostEnabled } from "@/lib/hosts";
-import { graphsSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { affiliatesSwitch, graphsSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
@@ -112,6 +113,15 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "See your links",
     everyone: openedSwitch,
     here: () => tryingOut("opened"),
+  },
+  affiliates: {
+    name: `${AFFILIATE_REWARD} for whoever sends a student`,
+    line: `Somebody shares their link. When a new student pays for a first year through it, they get ${AFFILIATE_REWARD}, and you pay them on the 1st.`,
+    stays: "The pages show while you’re logged in. No sale counts for anybody until it’s on for everyone.",
+    href: "/affiliates",
+    link: "Open affiliates",
+    everyone: affiliatesSwitch,
+    here: () => tryingOut("affiliates"),
   },
 };
 

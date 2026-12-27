@@ -27,8 +27,8 @@ export type AdminTable =
   | "matches"
   | "looks";
 
-/** Events a visitor makes, so no sign of what the account they are under did: a page view, a press to our other host (0061), and an employer opening a job link (0059). */
-export const VISITORS_EVENTS: readonly string[] = ["page_view", "page_next", "job_link_opened"];
+/** Events a visitor makes, so no sign of what the account they are under did: a page view, a press to our other host (0061), an employer opening a job link (0059), and somebody opening an affiliate's link (0062). */
+export const VISITORS_EVENTS: readonly string[] = ["page_view", "page_next", "job_link_opened", "affiliate_opened", "affiliate_started"];
 
 /** Tables that are read whole (totals and plan breakdowns need every row), whatever the date range. */
 export const ALL_TIME_TABLES: AdminTable[] = ["profiles", "subscriptions", "jobLinks", "members", "invites", "files", "looks"];
@@ -58,7 +58,7 @@ export type AdminRowMap = {
   aiCalls: { userId: string | null; step: string; model: string; inputTokens: number; outputTokens: number; costUsd: number; at: string }[];
   ideas: { at: string; source: "roadmap" | "swap" }[];
   savedIdeas: { at: string }[];
-  referrals: { id: string; referrerId: string; referredId: string | null; status: "pending" | "earned" | "credited"; createdAt: string }[];
+  referrals: { id: string; referrerId: string | null; referredId: string | null; status: "pending" | "earned" | "credited"; createdAt: string }[];
   waitlist: { email: string; interest: string; source: string; at: string | null }[];
   leads: { name: string; email: string; institution: string; at: string | null }[];
   jobLinks: { userId: string; status: string; views: number; createdAt: string }[];

@@ -37,7 +37,7 @@ Newest last. Add a line here when you add a decision.
 - [0017](0017-auto-figure.md): The figure from the report, picked when the exhbt is drafted
 - [0018](0018-portfolio-looks.md): Portfolio looks: eight looks, one token set, both pages
 - [0019](0019-project-ideas-loading.md): Project ideas are written in the background, and the page never looks empty
-- [0020](0020-referrals.md): Referrals: £5 credit when someone you refer first pays
+- [0020](0020-referrals.md): Referrals: £5 credit when someone you refer first pays (replaced by 0062)
 - [0021](0021-admin-panel.md): Admin panel and anonymous page views
 - [0022](0022-exhbt-page-layout.md): The exhbt page: a sidebar, the title as the question, findings beside the chart
 - [0023](0023-skill-radar.md): One skill radar, with anchored levels
@@ -78,3 +78,4 @@ Newest last. Add a line here when you add a decision.
 - [0059](0059-was-it-opened.md): A job link shows when it was opened
 - [0060](0060-home-opens-on-the-planets.md): Home opens on one project's graph of 12,000 dots, behind a switch
 - [0061](0061-where-people-go.md): Where people go and where they leave, counted without following anybody
+- [0062](0062-affiliates.md): Affiliates: cash for whoever sends a student who pays

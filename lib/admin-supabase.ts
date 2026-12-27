@@ -186,7 +186,7 @@ async function read(db: SupabaseClient, table: AdminTable, since: string | null)
       return { truncated: r.truncated, rows: r.rows.map((i) => ({ at: i.created_at })) };
     }
     case "referrals": {
-      type R = { id: string; referrer_id: string; referred_id: string | null; status: "pending" | "earned" | "credited"; created_at: string };
+      type R = { id: string; referrer_id: string | null; referred_id: string | null; status: "pending" | "earned" | "credited"; created_at: string };
       const r = await readAll<R>((a, b) =>
         ranged(db.from("referrals").select("id, referrer_id, referred_id, status, created_at")).order("created_at", { ascending: false }).order("id").range(a, b),
       );

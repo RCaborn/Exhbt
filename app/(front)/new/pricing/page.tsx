@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { SentBy } from "@/components/affiliates/SentBy";
 import { BuildButton } from "@/components/front/Action";
 import { ExampleLine } from "@/components/front/Alex";
 import { Frame } from "@/components/front/Frame";
@@ -38,7 +39,7 @@ const { premium, max } = PLAN_NAMES;
  * signs a person in first and shows them the plan they have. There is no waitlist here, because the new pages are off
  * while the site is (lib/home-switch.ts).
  */
-export default async function NewPricing() {
+export default async function NewPricing({ searchParams }: { searchParams: Promise<{ with?: string }> }) {
   const [sell, looks, themes, waysIn, reserves, opened] = await Promise.all([paymentsOpen(), planLooks(), frontThemes(), startWaysIn(), saysReserved(), openedSwitch()]);
   const buy = (id: "premium" | "max") =>
     sell ? (
@@ -64,7 +65,7 @@ export default async function NewPricing() {
     max: buy("max"),
   };
   return (
-    <Frame at="/pricing">
+    <Frame at="/pricing" over={<SentBy sender={(await searchParams).with} at="/pricing" />}>
       <div className="front-wrap front-page">
         <Title lines={["Free to build.", `${priceEach("premium")} to publish.`]} size="price" />
         {/* The names and prices come first on a phone. On a laptop the plans themselves are in view. */}

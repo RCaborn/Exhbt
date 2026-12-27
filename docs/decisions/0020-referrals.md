@@ -1,4 +1,4 @@
-Status: accepted (built, switched off)
+Status: replaced by 0062 on 26 Dec 2026, before it ever went on. Its code has gone
 Date: 16 Nov 2026
 
 # Referrals: £5 credit when someone you refer first pays

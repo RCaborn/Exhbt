@@ -35,7 +35,7 @@ Nothing above has run with real Stripe, real Supabase Storage, or the real Haiku
    - Create two products, Premium and Max, each with one yearly GBP price. The amounts are `PRICES` in `lib/entitlements.ts` (LAUNCH.md). Not monthly.
    - Put both price ids in `wrangler.jsonc` vars, as `STRIPE_PRICE_PREMIUM` and `STRIPE_PRICE_MAX`.
    - Add the secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the Worker.
-   - Create a webhook to `https://<app host>/api/stripe/webhook` with `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`.
+   - Create a webhook to `https://<app host>/api/stripe/webhook` with `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`.
    - Turn on the Customer portal.
    - Optional: a promotion code for a new-joiner discount.
 3. **A preview to click through.** Create a second free Supabase project (for example `exhbt-preview`) and say so. The preview Worker is built (see "Preview site" below); it needs its secrets adding and the migrations applied to that project, then Stripe test keys. That's where the real-service run happens.
