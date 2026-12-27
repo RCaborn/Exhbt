@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DAYS_HELD, DAYS_TO_PAY, LEAST_PENCE, joinProblem, nameFrom, nameProblem, nameShown, nextPayment, notASale, ON_A_STUDENT_VISA, paymentsIn, standing, stateOf, TAKEN, voidReason, type Payment } from "../lib/affiliates";
+import { DAYS_HELD, DAYS_TO_PAY, LEAST_PENCE, joinProblem, mayWait, nameFrom, nameProblem, nameShown, nextPayment, notASale, ON_A_STUDENT_VISA, paymentsIn, standing, stateOf, stillOpen, TAKEN, voidReason, type Payment } from "../lib/affiliates";
 import { affiliatesOn } from "../lib/affiliates-switch";
 import { AFFILIATE_PENCE, AFFILIATE_REWARD, PRICE_PENCE } from "../lib/entitlements";
 import type { Referral } from "../lib/store";
@@ -67,6 +67,8 @@ test.describe("The name, and joining", () => {
   test("a whole link, pasted, gives its name, and a name is shown as a person's", () => {
     for (const typed of ["maya", " Maya ", "@maya", "exhbt.co.uk/with/maya", "https://www.exhbt.co.uk/with/Maya?x=1", "exhbt.co.uk/with/maya/"]) expect(nameFrom(typed), typed).toBe("maya");
     expect(nameFrom(undefined)).toBe("");
+    // The letters people have in their names, as an address can have them.
+    for (const [typed, name] of [["Siân", "sian"], ["José", "jose"], ["Zoë Brontë", "zoe-bronte"], ["Łukasz", "lukasz"], ["Søren", "soren"], ["François", "francois"]] as const) expect(nameFrom(typed), typed).toBe(name);
     expect(nameShown("maya")).toBe("Maya");
     expect(nameShown("leeds-physics")).toBe("Leeds Physics");
   });
@@ -146,7 +148,8 @@ test.describe("What it comes to", () => {
   const rows = (count: number, over: Partial<Referral> = {}) => Array.from({ length: count }, () => row(over));
   const five = LEAST_PENCE / AFFILIATE_PENCE;
 
-  test("a sale waits thirty days from the payment, to the second", () => {
+  test("a sale takes seven days to process, to the second", () => {
+    expect(DAYS_HELD).toBe(7);
     const at = (ms: number) => standing([row({ earnedAt: new Date(NOW.getTime() - ms).toISOString() })], "open", NOW).pence;
     expect(at(DAYS_HELD * DAY)).toMatchObject({ waiting: 0, ready: AFFILIATE_PENCE });
     expect(at(DAYS_HELD * DAY - 1000)).toMatchObject({ waiting: AFFILIATE_PENCE, ready: 0 });
@@ -157,7 +160,7 @@ test.describe("What it comes to", () => {
     expect(standing(rows(five - 1), "open", NOW).pence).toMatchObject({ ready: LEAST_PENCE - AFFILIATE_PENCE, due: 0 });
     expect(standing(rows(1), "left", NOW).pence.due).toBe(AFFILIATE_PENCE);
     expect(standing([], "left", NOW).pence.due).toBe(0);
-    // Somebody who left is not paid before day thirty either.
+    // Somebody who left isn't paid for a sale before it is processed either.
     expect(standing(rows(1, { earnedAt: ago(2) }), "left", NOW).pence.due).toBe(0);
   });
 
@@ -199,7 +202,7 @@ test.describe("What it comes to", () => {
 
   test("a payment belongs to the 1st its sales were ready by, and stays that day's until it is made", () => {
     const open = { closedAt: null, paused: false };
-    const sales = [...rows(five, { earnedAt: "2027-01-30T00:00:00Z" }), row({ earnedAt: "2027-01-30T00:00:01Z" })];
+    const sales = [...rows(five, { earnedAt: "2027-02-22T00:00:00Z" }), row({ earnedAt: "2027-02-22T00:00:01Z" })];
     const at = (now: string, a = open as Parameters<typeof nextPayment>[1], of = sales) => {
       const { day, isDue, late, ready, pence } = nextPayment(of, a, new Date(now));
       return [day.toISOString().slice(0, 10), isDue, late, ready.length, pence.due];
@@ -215,5 +218,62 @@ test.describe("What it comes to", () => {
     const left = { closedAt: "2027-03-05T00:00:00Z", paused: false };
     expect(at("2027-03-06T00:00:00Z", left, sales.slice(0, 1))).toEqual(["2027-04-01", false, false, 1, AFFILIATE_PENCE]);
     expect(at("2027-04-02T00:00:00Z", left, sales.slice(0, 1))).toEqual(["2027-04-01", true, true, 1, AFFILIATE_PENCE]);
+  });
+
+  test("a student can change their mind to the end of the fourteenth day, and until then a founder can leave that sale for the next 1st", () => {
+    const sale = row({ earnedAt: "2027-02-20T15:00:00Z" }), later = row({ earnedAt: "2027-02-21T01:00:00Z" }), old = row({ earnedAt: "2027-02-10T00:00:00Z" });
+    expect(stillOpen([sale], new Date("2027-03-06T23:59:59Z"))).toEqual({ rows: [sale], pence: AFFILIATE_PENCE, until: new Date("2027-03-06T23:59:59.999Z") });
+    expect(stillOpen([sale], new Date("2027-03-07T00:00:00Z"))).toBeNull();
+    expect(stillOpen([old, sale, later], NOW)).toEqual({ rows: [sale, later], pence: 2 * AFFILIATE_PENCE, until: new Date("2027-03-07T23:59:59.999Z") });
+
+    const open = { closedAt: null, paused: false }, sales = [...rows(five, { earnedAt: "2027-01-10T00:00:00Z" }), sale];
+    expect(nextPayment(sales, open, NOW)).toMatchObject({ isDue: true, pence: { due: LEAST_PENCE + AFFILIATE_PENCE } });
+    expect(nextPayment(sales, open, NOW, [sale])).toMatchObject({ isDue: true, day: new Date("2027-03-01"), pence: { due: LEAST_PENCE } });
+    // Too little without it: then all of it would be the next one's, so nothing is left (mayWait, below).
+    expect(nextPayment(sales.slice(1), open, NOW, [sale])).toMatchObject({ isDue: false, day: new Date("2027-04-01"), pence: { due: LEAST_PENCE } });
+  });
+
+  test("once part of a 1st's money is paid, the rest is the next 1st's, from the first second of that day", () => {
+    const open = { closedAt: null, paused: false }, rest = rows(five, { earnedAt: "2027-02-20T00:00:00Z" });
+    const paid = (creditedAt: string, over: Partial<Referral> = {}) => row({ status: "credited", creditedAt, creditRef: "EXHBT ONE", ...over });
+    const at = (now: string, of: Referral[], a = open as Parameters<typeof nextPayment>[1]) => {
+      const { day, isDue, late, pence } = nextPayment(of, a, new Date(now));
+      return [day.toISOString().slice(0, 10), isDue, late, pence.due];
+    };
+    // Paid on the day, or weeks after it; and a sale of that payment refunded since is still one that was paid, five pounds off the next.
+    for (const on of ["2027-03-01T00:00:00Z", "2027-03-27T18:00:00Z"]) expect(at("2027-03-28T09:00:00Z", [...rest, paid(on)]), on).toEqual(["2027-04-01", false, false, LEAST_PENCE]);
+    expect(at("2027-03-28T09:00:00Z", [...rest, row({ earnedAt: "2027-02-20T00:00:00Z" }), paid("2027-03-02T09:00:00Z", { voidedAt: ago(0), voidWhy: "refunded" })])).toEqual(["2027-04-01", false, false, LEAST_PENCE]);
+    // On that 1st it is due.
+    expect(at("2027-04-01T00:00:00Z", [...rest, paid("2027-03-01T09:00:00Z")])).toEqual(["2027-04-01", true, false, LEAST_PENCE]);
+    // The month before's payment says nothing of this one, and nor does one that was undone.
+    expect(at("2027-03-28T09:00:00Z", [...rest, paid("2027-02-28T23:59:59Z")])).toEqual(["2027-03-01", true, true, LEAST_PENCE]);
+    expect(at("2027-03-28T09:00:00Z", [...rest, row()])).toEqual(["2027-03-01", true, true, LEAST_PENCE + AFFILIATE_PENCE]);
+    // Somebody who left has what remains, however small, on the next 1st, and not before.
+    const left = { closedAt: "2027-02-25T00:00:00Z", paused: false };
+    expect(at("2027-03-02T09:00:00Z", [rest[0]!, paid("2027-03-01T09:00:00Z")], left)).toEqual(["2027-04-01", false, false, AFFILIATE_PENCE]);
+    expect(at("2027-03-02T09:00:00Z", [rest[0]!], left)).toEqual(["2027-03-01", true, true, AFFILIATE_PENCE]);
+  });
+
+  test("what may wait is what can still be cancelled on the day, and only when the rest is enough to pay", () => {
+    const open = { closedAt: null, paused: false }, old = rows(five, { earnedAt: "2027-01-28T00:00:00Z" });
+    // The 14th day of one ends as the 1st begins; the other's is the 1st itself.
+    const shut = row({ earnedAt: "2027-02-14T15:00:00Z" }), still = row({ earnedAt: "2027-02-15T15:00:00Z" });
+    const at = (now: string, of: Referral[], a = open as Parameters<typeof mayWait>[1]) => {
+      const may = mayWait(of, a, new Date(now));
+      return may && [may.pence, may.after.toISOString().slice(0, 10), may.rest.pence.due];
+    };
+    for (const now of ["2027-02-23T09:00:00Z", "2027-03-01T23:59:59Z"]) expect(at(now, [...old, shut, still]), now).toEqual([AFFILIATE_PENCE, "2027-04-01", LEAST_PENCE + AFFILIATE_PENCE]);
+    expect(at("2027-03-02T00:00:00Z", [...old, shut, still])).toBeNull();
+    expect(at("2027-02-23T09:00:00Z", [...old, shut])).toBeNull();
+    // One short without it: they stay whole. So does somebody who left, with nothing else to be paid.
+    expect(at("2027-03-01T09:00:00Z", [...old.slice(1), still])).toBeNull();
+    const left = { closedAt: "2027-02-20T00:00:00Z", paused: false };
+    expect(at("2027-03-01T09:00:00Z", [still], left)).toBeNull();
+    expect(at("2027-03-01T09:00:00Z", [old[0]!, still], left)).toEqual([AFFILIATE_PENCE, "2027-04-01", AFFILIATE_PENCE]);
+    // Nothing is due to them at all: too little, or paused.
+    expect(at("2027-02-23T09:00:00Z", [still])).toBeNull();
+    expect(at("2027-03-01T09:00:00Z", [...old, still], { closedAt: ago(9), paused: true })).toBeNull();
+    // The rest has been paid: what was left is the next 1st's, and nobody can cancel it by then.
+    expect(at("2027-03-01T10:00:00Z", [...old.map((r) => ({ ...r, status: "credited" as const, creditedAt: "2027-03-01T09:30:00Z", creditRef: "EXHBT ONE" })), ...rows(five, { earnedAt: "2027-02-20T00:00:00Z" })])).toBeNull();
   });
 });

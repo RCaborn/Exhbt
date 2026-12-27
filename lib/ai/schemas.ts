@@ -17,32 +17,57 @@ export const SKILL_MAP_MAX = 6;
  * job, CV (skippable), situation with education and skills, email.
  */
 /** The most the builder takes in each field (also the measuring script's heavy roadmap input). */
-export const ROADMAP_INPUT_MAX = { targetRole: 300, cvText: 20_000, situationDetail: 200, education: 1_000, skills: 1_000 } as const;
+export const ROADMAP_INPUT_MAX = { targetRole: 300, advert: 8_000, cvText: 20_000, situationDetail: 200, education: 1_000, skills: 1_000 } as const;
+type Limited = keyof typeof ROADMAP_INPUT_MAX;
 
-/** What the builder says of an answer over its limit. Its fields stop at the limit as they are typed in, so this is rare. */
-export const tooLongMessage = (max: number) => `Keep this to ${max.toLocaleString("en-GB")} characters or fewer.`;
-/** What the builder says of a CV over its limit. */
-export const CV_TOO_LONG = "That CV is too long. Paste the most relevant parts.";
+const count = (n: number) => n.toLocaleString("en-GB");
+/**
+ * What the builder says of an answer over its limit, or null when it fits. The fields themselves never cut anything, so this
+ * says by how much it is over (decision 0065). A line break is one character here, as it is in the field: a form posts it as two.
+ */
+export function tooLong(field: Limited, value: string): string | null {
+  const max = ROADMAP_INPUT_MAX[field], over = value.trim().replace(/\r\n/g, "\n").length - max;
+  if (over <= 0) return null;
+  if (field === "cvText") return `Keep your CV to ${count(max)} characters or fewer. It’s ${count(over)} over, so keep the most relevant parts.`;
+  return `Keep this to ${count(max)} characters or fewer. It’s ${count(over)} over${field === "advert" ? ", so leave out the parts about the company" : ""}.`;
+}
+/** Fewer characters than this beside a link are what an app shares of a job, its title and where it is, and no advert. */
+const AN_ADVERT = 100;
+/** What the builder says of an answer it can't take, or null: too long, or a link where the job or its advert should be, which nothing here opens. */
+export function turnedDown(field: Limited, value: string): string | null {
+  if (field === "targetRole" || field === "advert") {
+    const said = value.trim(), words = said.replace(/(?:https?:\/\/|\bwww\.)\S+/gi, "").trim();
+    if (words !== said && (field === "targetRole" || words.length < AN_ADVERT)) return `We can’t open a link. ${field === "advert" ? "Paste the advert’s words" : "Type the job"} instead.`;
+  }
+  return tooLong(field, value);
+}
+/** Text from a form. A paste from a PDF can bring the empty character, and the database takes no answer that has one. */
+const typed = () => z.string().overwrite((v) => v.replaceAll("\u0000", "")).trim();
+const checked = (field: Limited, text = typed()) => text.refine((v) => !turnedDown(field, v), { error: (issue) => turnedDown(field, String(issue.input)) ?? undefined });
 
 export const RoadmapInputSchema = z
   .object({
     /** Step 1: the job they want, in their own words. */
-    targetRole: z.string().trim().min(2, "Describe the job you want.").max(ROADMAP_INPUT_MAX.targetRole, tooLongMessage(ROADMAP_INPUT_MAX.targetRole)),
+    targetRole: checked("targetRole", typed().min(2, "Describe the job you want.")),
+    /** Step 1: that job's advert, pasted whole, if they have one (decision 0065). */
+    advert: checked("advert").default(""),
     /** Step 2: the CV. Preferred, but the step can be skipped. */
-    cvText: z.string().trim().max(ROADMAP_INPUT_MAX.cvText, CV_TOO_LONG).default(""),
+    cvText: checked("cvText").default(""),
     /** Step 3: where they are now, plus anything the CV doesn't cover. */
     situation: z.enum(Object.keys(SITUATIONS) as [Situation, ...Situation[]], {
       error: "Choose the option closest to where you are now.",
     }),
-    situationDetail: z.string().trim().max(ROADMAP_INPUT_MAX.situationDetail, tooLongMessage(ROADMAP_INPUT_MAX.situationDetail)).default(""),
-    education: z.string().trim().max(ROADMAP_INPUT_MAX.education, tooLongMessage(ROADMAP_INPUT_MAX.education)).default(""),
-    skills: z.string().trim().max(ROADMAP_INPUT_MAX.skills, tooLongMessage(ROADMAP_INPUT_MAX.skills)).default(""),
+    situationDetail: checked("situationDetail").default(""),
+    education: checked("education").default(""),
+    skills: checked("skills").default(""),
   })
   .refine((v) => (v.education + v.skills + v.cvText).replace(/\s/g, "").length >= 20, {
     path: ["education"],
     message: "Add your education or skills, or go back and add your CV.",
   });
-export type RoadmapInput = z.infer<typeof RoadmapInputSchema>;
+type Checked = z.infer<typeof RoadmapInputSchema>;
+/** What a roadmap was made from. One made before 27 Dec 2026 has no `advert` in the database at all. */
+export type RoadmapInput = Omit<Checked, "advert"> & Partial<Pick<Checked, "advert">>;
 
 /** One suggested project. Also the shape the project-ideas regeneration returns (lib/ai/projects.ts). */
 export const ProjectSchema = z.object({

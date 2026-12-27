@@ -220,9 +220,26 @@ const typicalRoadmapInput: RoadmapInput = {
   education: "BSc Economics, University of Leeds",
   skills: "R, Excel, some Python, SQL basics",
 };
+/** A made-up job's advert as long as the builder takes, with what it asks for at the end, as most have it. */
+function longAdvert(): string {
+  const asks = [
+    "What you’ll need",
+    ...["Fluent R, with packages you have written yourself", "SQL over tables of tens of millions of rows", "Regression, and saying in plain words how sure you are", "Linking administrative records that share no key", "Statistical disclosure control before anything is published", "Briefings a minister can read in two minutes", "Git, and reviewing a colleague’s code"].map((a) => `- ${a}`),
+  ].join("\n");
+  const about = fill([
+    "Policy and data analyst, education and labour market.\n\nWe are a team of forty that links pupil, college and pay records, and the briefings we write reach ministers within a week.",
+    "You will answer questions such as which courses lead to work in the same town, and what happened to the people who left early.",
+    "In a normal week you will take a question from a policy team, find out which records can answer it, and say what they can’t.",
+    "Our offices are in Leeds, Sheffield and London, and most people come in two days a week.",
+    "We are friendly, curious and proud of our work, and we give everyone five days a year to learn something new.",
+    "Benefits include a generous pension, 27 days of leave, a cycle scheme and an on-site gym.",
+  ], ROADMAP_INPUT_MAX.advert - asks.length - 2);
+  return `${about}\n\n${asks}`;
+}
 /** Every field of the builder filled to its maximum (ROADMAP_INPUT_MAX). */
 const heavyRoadmapInput: RoadmapInput = {
   targetRole: fill(["Graduate policy and data analyst in the civil service or a think tank, working on education and labour market data,", "ideally in a team that links administrative records and writes briefings for ministers and senior officials,", "with a route into the Government Statistical Service"], ROADMAP_INPUT_MAX.targetRole),
+  advert: longAdvert(),
   cvText: longCv().slice(0, ROADMAP_INPUT_MAX.cvText),
   situation: "at_university",
   situationDetail: fill(["Final year BSc Economics, graduating in July 2026.", "Open to London, Leeds or Sheffield.", "Can start in September and work a hybrid pattern."], ROADMAP_INPUT_MAX.situationDetail),

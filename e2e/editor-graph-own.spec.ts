@@ -95,6 +95,8 @@ for (const [id, kind, name, typed] of WALK)
     await expect(step.getByText("Your changes are live on your exhbt.")).toBeVisible();
     // The published copy is the same graph without what is the person's own: their file's name, the sentences quoted from their report.
     await expect.poll(async () => { const p = (await readStored(page, at.id)).published; return p ? graphIn(normaliseDoc(p)).recipe : null; }, { timeout: 20_000 }).toEqual(publicRecipe(kept.recipe!));
+    // The editor's own fetching ends first: Safari calls what a new page cuts off an error of the old one's.
+    await page.waitForLoadState("networkidle");
     await page.goto(at.url);
     await expect(main(page).locator("svg.gx:visible")).toHaveCount(1);
     expect(errors).toEqual([]);
@@ -224,6 +226,8 @@ test("where the code can't be fetched the server's drawing stays, whole, and pre
   await page.goto("/p/ownblocked/g211", { waitUntil: "commit" });
   await main(page).waitFor();
   const html = await inkOf(page);
+  // Safari tells a page that is left while it still fetches the next ones in advance "due to access control checks", as if it were an error of the page's.
+  await page.waitForLoadState("networkidle");
   await page.context().clearCookies();
   let refused = 0;
   await page.route(/\/_next\/static\/.*\.js/, (r) => (sent.has(named(r.request().url())[0]!) ? r.continue() : (refused++, r.abort())));

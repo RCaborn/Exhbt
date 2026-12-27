@@ -4,9 +4,10 @@ import { SEED_JOBS } from "./seed";
 
 /**
  * UK job profiles with the skills each one needs. Source of truth: the `job_profiles`
- * table, filled from the ~3,000-role dataset by `scripts/import-jobs.mjs`. Until it is
- * loaded (or when Supabase isn't configured), a small seed list is used instead.
- * The roadmap prompt uses the matched profile's skills to decide what counts as a gap.
+ * table, filled from the ~3,000-role dataset by `scripts/import-jobs.mjs`. While it is
+ * empty, or has no such job, there is no profile, and the prompt goes by the job's own
+ * advert and by what the job commonly needs. Development, which has no database, reads a
+ * few sample jobs instead: made-up lists, which no real roadmap may stand on.
  */
 export type JobProfile = {
   id: string;
@@ -28,30 +29,17 @@ export async function findJobProfile(description: string): Promise<JobProfile | 
       .select("id, title, alt_titles, skills, summary, source")
       .textSearch("search", query, { type: "websearch", config: "english" })
       .limit(1);
-    if (!error && data?.[0]) {
-      const r = data[0] as { id: string; title: string; alt_titles: string[]; skills: string[]; summary: string | null; source: string };
-      return { id: r.id, title: r.title, altTitles: r.alt_titles, skills: r.skills, summary: r.summary ?? undefined, source: r.source };
-    }
-    // Empty table or no match: fall through to the seed so the feature still works.
+    if (error || !data?.[0]) return null;
+    const r = data[0] as { id: string; title: string; alt_titles: string[]; skills: string[]; summary: string | null; source: string };
+    return { id: r.id, title: r.title, altTitles: r.alt_titles, skills: r.skills, summary: r.summary ?? undefined, source: r.source };
   }
-  return matchSeed(query);
+  return sampleJob(query);
 }
 
-const words = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9&+ ]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length > 2 && !STOP.has(w));
-const STOP = new Set(["the", "and", "for", "with", "in", "at", "role", "job", "work", "working", "junior", "graduate", "using"]);
+const plain = (s: string) => s.toLowerCase().replace(/\b(?:junior|graduate|trainee)\b/g, " ").replace(/[^a-z0-9&]+/g, " ").trim();
 
-function matchSeed(query: string): JobProfile | null {
-  const q = new Set(words(query));
-  let best: { job: JobProfile; score: number } | null = null;
-  for (const job of SEED_JOBS) {
-    const titles = [job.title, ...job.altTitles];
-    const score = Math.max(...titles.map((t) => words(t).filter((w) => q.has(w)).length / Math.max(1, words(t).length)));
-    if (score > 0 && (!best || score > best.score)) best = { job, score };
-  }
-  return best && best.score >= 0.5 ? best.job : null;
+/** The sample whose title is the whole job, where it is left out: "Junior data analyst in the NHS". One word in common isn't the same job, or a mechanical engineer is told to learn JavaScript. */
+export function sampleJob(typed: string): JobProfile | null {
+  const job = plain(typed.split(/\s(?:in|at|for|with)\s|[,(]/)[0]!);
+  return SEED_JOBS.find((j) => [j.title, ...j.altTitles].some((t) => plain(t) === job)) ?? null;
 }

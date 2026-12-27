@@ -9,13 +9,14 @@ import { getCurrentUser } from "@/lib/auth";
 import { portfolioKind, portfolioServed } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { paymentsOpen } from "@/lib/stripe";
+import { asSender, carry } from "@/lib/with";
 import { Builder } from "./Builder";
 import { JobLinksSection } from "./JobLinksSection";
 import { loadPortfolioData } from "./load";
 import { isStep, type Step } from "./steps";
 import { TryNewPortfolio } from "./TryNewPortfolio";
 
-type Search = { crash?: string; names?: string; step?: string; builder?: string; joined?: string; left?: string; full?: string };
+type Search = { crash?: string; names?: string; step?: string; builder?: string; joined?: string; left?: string; full?: string; with?: string };
 
 /** The address's own word for the step builder: the escape, and where the editor's crash fallback reloads to. */
 const stepsAsked = (q: Search) => q.builder === "steps";
@@ -41,8 +42,8 @@ export const dynamic = "force-dynamic";
 export default async function BuildPortfolioPage({ searchParams }: { searchParams: Promise<Search> }) {
   if (!isPhase2Enabled()) notFound();
   const user = await getCurrentUser();
-  if (!user) redirect("/login?next=/portfolio");
   const asked = await searchParams;
+  if (!user) redirect(carry("/login?next=/portfolio", asSender(asked.with)));
   // Development only: the page failing on the server, for its error page's test (e2e/portfolio-safety.spec.ts).
   if (process.env.NODE_ENV !== "production" && asked.crash === "server") throw new Error("The portfolio page was told to fail (?crash=server, development only).");
   const admin = await isAdmin(user);

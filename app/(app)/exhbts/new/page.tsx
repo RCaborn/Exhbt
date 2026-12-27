@@ -20,12 +20,13 @@ import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
 import { canDraftInto, teamFilesFor } from "@/lib/team";
+import { asSender, carry } from "@/lib/with";
 import { Back, Chooser, FreePrivateLine, NoRoom, type Where } from "./Chooser";
 import { DraftForm, type PreloadFile } from "./DraftForm";
 import { FolderPage } from "./folder/FolderPage";
 import { LayoutGallery } from "./LayoutGallery";
 
-type Query = { into?: string; start?: string; refused?: string };
+type Query = { into?: string; start?: string; refused?: string; with?: string };
 
 const TITLES = { choose: "Add a project", draft: "Draft it from your files", blank: "Choose a layout", folder: "Start from a folder" };
 
@@ -55,9 +56,9 @@ export default async function NewExhbtPage({ searchParams }: { searchParams: Pro
     // Signed out, this is most often someone new (the home page's "Build your exhbt"), so it opens Create an account;
     // that page's "Already have an account? Log in" keeps the same `next`. Portfolio first, the plain chooser comes back
     // to the portfolio, where adding one starts.
-    if (view === "choose" && !q.into && (await portfolioKind(false)) === "page") redirect("/login/new?next=/portfolio");
+    if (view === "choose" && !q.into && (await portfolioKind(false)) === "page") redirect(carry("/login/new?next=/portfolio", asSender(q.with)));
     const back = q.into ? `${ADD_EXHBT}?into=${q.into}` : view === "draft" ? DRAFT_WITH_AI : view === "blank" ? BUILD_IT_YOURSELF : view === "folder" ? START_FROM_FOLDER : ADD_EXHBT;
-    redirect(`/login/new?next=${encodeURIComponent(back)}`);
+    redirect(carry(`/login/new?next=${encodeURIComponent(back)}`, asSender(q.with)));
   }
   // The upload form checks its own allowance, and an exhbt being drafted into already has its place in the plan.
   if (view === "draft") return <DraftPage user={user} intoParam={q.into} />;

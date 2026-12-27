@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { useTypedEarly } from "./typed-early";
 
 /*
  * The app's fields. Astryx's TextInput and TextArea are controlled and draw their own label; most of the site's
@@ -78,8 +79,10 @@ export function TextField(
   props: FieldBase & { type?: "text" | "email" | "password" | "url" | "tel" | "search"; inputMode?: "text" | "email" | "url" | "tel" | "numeric" },
 ): ReactNode {
   const v = useValue(props);
+  const field = useTypedEarly(v.onChange);
   return (
     <TextInput
+      ref={field}
       id={props.id}
       label={props.label}
       htmlName={props.name}
@@ -100,12 +103,16 @@ export function TextField(
   );
 }
 
-export function TextAreaField(props: FieldBase & { rows?: number }): ReactNode {
+export function TextAreaField(props: FieldBase & { rows?: number; onPaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void }): ReactNode {
   const v = useValue(props);
   const capped = useNativeMaxLength(props.maxLength);
+  const field = useTypedEarly<HTMLTextAreaElement>(v.onChange);
   return (
     <TextArea
-      ref={capped}
+      ref={(el) => {
+        field.current = el;
+        capped(el);
+      }}
       id={props.id}
       label={props.label}
       htmlName={props.name}
@@ -114,6 +121,7 @@ export function TextAreaField(props: FieldBase & { rows?: number }): ReactNode {
       statusVariant="detached"
       value={v.value}
       onChange={v.onChange}
+      onPaste={props.onPaste}
       {...nativeRequired(props.required)}
       isRequired={props.requiredMark}
       placeholder={props.placeholder}
@@ -138,19 +146,27 @@ export function CheckboxField(props: {
   const [own, setOwn] = useState(props.defaultChecked ?? false);
   const controlled = props.checked !== undefined;
   const checked = controlled ? props.checked! : own;
+  const change = (next: boolean) => {
+    if (!controlled) setOwn(next);
+    props.onChange?.(next);
+  };
+  // A box ticked before the page's script arrived stays ticked, as a field keeps its words (useTypedEarly).
+  const box = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (box.current && box.current.checked !== checked) change(box.current.checked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page arrives
+  }, []);
   // With a value of its own, the box posts through a hidden input (present only when ticked), and Astryx's own name is left off so "on" is not posted too.
   const own_ = props.value !== undefined && props.name;
   return (
     <>
       <CheckboxInput
+        ref={box}
         label={props.label}
         htmlName={own_ ? undefined : props.name}
         description={props.hint}
         value={checked}
-        onChange={(next) => {
-          if (!controlled) setOwn(next);
-          props.onChange?.(next);
-        }}
+        onChange={change}
         isRequired={props.required}
         // The marker after the label ("· Required") stays on one line beside a long label.
         className="[&_label>span]:whitespace-nowrap"

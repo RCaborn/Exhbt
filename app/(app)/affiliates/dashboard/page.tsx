@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import "@/components/affiliates/affiliates.css";
+import "@/components/affiliates/kit/kit.css";
 import { comeBackAction, leaveAction } from "@/app/(app)/affiliates/actions";
 import { Coins, Path, Payments, States, Weeks } from "@/components/affiliates/Dashboard";
+import { Few } from "@/components/affiliates/kit/Few";
 import { Button } from "@/components/ui/Button";
 import { CopyLink } from "@/components/ui/CopyLink";
 import { Notice } from "@/components/ui/Notice";
 import { EDGE } from "@/components/ui/page-frame";
 import { affiliateLink, LEAST_PENCE } from "@/lib/affiliates";
-import { postsFor } from "@/lib/affiliate-posts";
-import { ifReady, myAffiliate, NOT_READY } from "@/lib/affiliates-server";
+import { ifReady, myAffiliate, NOT_READY, today } from "@/lib/affiliates-server";
 import { getCurrentUser } from "@/lib/auth";
 import { CONTACT_EMAIL, contactMailto } from "@/lib/business";
 import { AFFILIATE_REWARD } from "@/lib/entitlements";
+import { carries } from "@/lib/kit/pieces";
 import { affiliatesHere } from "@/lib/pages-here-server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,7 +26,7 @@ export default async function AffiliateDashboard() {
   if (!(await affiliatesHere())) notFound();
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/affiliates/dashboard");
-  const read = await ifReady(myAffiliate(user.id));
+  const read = await ifReady(myAffiliate(user.id, await today()));
   if (read && !read.is) redirect("/affiliates/join");
   if (!read?.is)
     return (
@@ -93,31 +95,19 @@ export default async function AffiliateDashboard() {
       {mine.state === "open" && (
         <section id="words" aria-labelledby="aff-words" className="aff-one">
           <h2 id="aff-words" className="aff-dash-h2">Pictures and words</h2>
-          <p className="aff-small">Each one starts with &ldquo;Ad&rdquo;. If you write your own, start it that way too.</p>
+          <p className="aff-small">For your course, for the time of year, for a noticeboard. Your link is already on the pictures and the words.</p>
           <div className="aff-share">
-            <figure>
-              {/* eslint-disable-next-line @next/next/no-img-element -- made for this person on each request, so there is nothing for the image service to keep. */}
-              <img src="/affiliates/picture" width={1080} height={1080} loading="lazy" alt={`A square picture that says Ad, Turn coursework into a page for employers, and ${link.replace("https://", "")}`} />
-              <figcaption>
-                <a href="/affiliates/picture" download={`exhbt-${mine.name}.png`} className="link">Save the picture</a>
-              </figcaption>
-            </figure>
+            <div>
+              <Few address={carries(mine.name).address} />
+              <Button href="/affiliates/kit" variant="ink">Open the kit</Button>
+            </div>
             <figure id="qr">
-              {/* eslint-disable-next-line @next/next/no-img-element -- as above. */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- made for this person on each request, so there is nothing for the image service to keep. */}
               <img src="/affiliates/picture?of=qr" width={1080} height={1080} loading="lazy" alt={`QR code for ${link.replace("https://", "")}, with Ad above it`} />
               <figcaption>
                 <a href="/affiliates/picture?of=qr" download={`exhbt-${mine.name}-qr.png`} className="link">Save the QR code</a>
               </figcaption>
             </figure>
-            <ul className="aff-posts">
-              {postsFor(mine.name).map(({ where, words }) => (
-                <li key={where}>
-                  <h3>{where}</h3>
-                  <p>{words}</p>
-                  <CopyLink href={words} words label="Copy words" name={`Copy the words for ${where.charAt(0).toLowerCase()}${where.slice(1)}`} size="sm" />
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
       )}

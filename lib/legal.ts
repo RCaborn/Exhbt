@@ -3,15 +3,15 @@
  * print them and the sitemap reads them as `lastmod`. Change the date when the wording changes.
  */
 export const LEGAL_UPDATED = {
-  privacy: "2026-12-26",
+  privacy: "2026-12-27",
   terms: "2026-12-25",
-  cookies: "2026-12-26",
+  cookies: "2026-12-27",
 } as const;
 
 export type LegalKey = keyof typeof LEGAL_UPDATED;
 
 /** When the terms for affiliates last changed (/affiliates/terms, decision 0062). It is the version somebody agrees to as they join. */
-export const AFFILIATE_TERMS = "2026-12-26";
+export const AFFILIATE_TERMS = "2026-12-27";
 
 /**
  * The day the start's own lines joined two of the pages: the day it opened to everyone (decision 0045). They show only while

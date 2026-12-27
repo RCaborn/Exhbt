@@ -65,10 +65,11 @@ export default async function AffiliateTermsPage() {
 
           <h2>When we pay</h2>
           <p>
-            A sale is ready {DAYS_HELD} days after the student paid. They have {CHANGE_OF_MIND_DAYS} days to change their mind, and the
-            rest is for the refund to go through. On the 1st of the month we pay what&rsquo;s ready by bank transfer, once it comes to £
-            {LEAST_PENCE / 100}. Less than that waits for the next month. We email you to ask which account to pay it into, and we
-            don&rsquo;t keep your bank details on Exhbt.
+            A sale takes {DAYS_HELD} days to process. On the 1st of each month we pay, by bank transfer, every sale that had been processed
+            before that day began, once they come to £{LEAST_PENCE / 100}. Less than that waits for the next month. A student has{" "}
+            {CHANGE_OF_MIND_DAYS} days to change their mind, and while they still can we may leave that sale for the month after, unless
+            that would make the rest wait too. We email you to ask which account to pay into, and we don&rsquo;t keep your bank details on
+            Exhbt.
           </p>
           <p>
             It&rsquo;s your income, so any tax on it is yours to report and pay. If you share your link for a society, you and the society
@@ -92,8 +93,8 @@ export default async function AffiliateTermsPage() {
 
           <h2>What you see, and what we keep</h2>
           <p>
-            You see how many people opened your link, started an exhbt, made an account and paid. You never see who. We keep your
-            name in the link, the day you joined, the terms you agreed to, and what we&rsquo;ve paid you. Students see your name as it is in
+            You see how many people opened your link, started an exhbt or a roadmap, made an account, paid and got their money back,
+            and in which week each one paid. You never see who. We keep your name in the link, the day you joined, the terms you agreed to, and what we&rsquo;ve paid you. Students see your name as it is in
             your link. The <SiteLink href="/legal/privacy" className="link">privacy policy</SiteLink> has the rest.
           </p>
 
@@ -105,7 +106,7 @@ export default async function AffiliateTermsPage() {
           </p>
           <p>
             You can close your link yourself, on your <Link href="/affiliates/dashboard" className="link">dashboard</Link>. Nothing new
-            counts after that, and on the next 1st we pay whatever is ready, however small. If you delete your account we can&rsquo;t
+            counts after that, and on the next 1st we pay whatever has been processed, however small. If you delete your account we can&rsquo;t
             pay you, so ask for your money first.
           </p>
 

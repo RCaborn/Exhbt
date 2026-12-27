@@ -12,7 +12,8 @@ export const MIN_CV_CHARS = 80;
 /**
  * Characters kept from a scan or photo of project material that the AI reader turned into text (/api/files/transcribe), and the
  * browser readers' default. The draft page reads a file whole and cuts it to its share of the material budget itself
- * (lib/material.ts); CVs keep 20,000. Here so server code can read it without the browser readers.
+ * (lib/material.ts). A CV read in the browser keeps as many, and the builder says when that is over its limit (decision 0065).
+ * Here so server code can read it without the browser readers.
  */
 export const MAX_DOC_CHARS = 60_000;
 

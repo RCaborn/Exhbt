@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { foundersList, ifReady, join, myAffiliate, saySender, senderOf } from "@/lib/affiliates-server";
 import { getCurrentUser } from "@/lib/auth";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
  * link, and, for an admin, who is to be paid. ?join=<name> joins first, and ?sender=<name> says who sent them, as Billing does.
  * ?sales=40,33,9:samecard makes a student of theirs who paid so many days ago, each with a word for the stand-in for Stripe
  * (lib/affiliates-server.ts) or "paid" for one we have paid out. ?opened= and ?started= add to the counts of their link.
+ * ?day=2027-01-02 makes it that day on the dashboard and the founders' list, for this browser.
  * Disabled with Supabase or in production.
  */
 export async function GET(req: NextRequest) {
@@ -18,6 +20,7 @@ export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return new NextResponse("Log in first", { status: 401 });
   const q = req.nextUrl.searchParams;
+  if (q.has("day")) (await cookies()).set("exhbt-dev-day", q.get("day")!, { path: "/" });
   const said = q.has("join") ? await join(user.id, { name: q.get("join"), adult: true, ad: true, visa: false }) : q.has("sender") ? await saySender(user.id, q.get("sender")) : null;
   const store = getStore();
   const sales = (q.get("sales") ?? "").split(",").filter(Boolean);

@@ -1,0 +1,6 @@
+[
+ { "id": "words", "name": "You wrote 10,000 words. Your CV used nine.", "seconds": 13, "alt": "Film: a dissertation’s 10,000 words fill the screen, nine of them drop into a line on a CV, and the rest become a page with a graph." },
+ { "id": "series", "name": "What you did, and what your CV calls it", "seconds": 16, "alt": "Film: five pieces of coursework, from standing in a river in February to recording 30 people saying scone, each over the words a CV has for it. Then the river becomes a page." },
+ { "id": "filename", "name": "Your best work is called final_FINAL_v7.docx", "seconds": 17, "alt": "Film: a dissertation is saved under one name after another, and then gets a page with an address of its own." },
+ { "id": "product", "name": "Coursework in. Page out.", "seconds": 33, "alt": "Film: a lab report on swearing and cold water goes into Exhbt on a phone. An AI drafts a page, the student checks every number and sends the link." }
+]

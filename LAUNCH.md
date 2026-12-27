@@ -25,7 +25,7 @@ Dashboards change their wording from time to time. If a label below doesn't matc
    - Open `supabase/migrations/20261105000000_init.sql` in this repo on GitHub, copy all of it, paste it, and press **Run**. It should say "Success".
    - Do the same with each remaining file in that folder, **in date order**: `20261106000000_phase1.sql`, then `20261106120000_meeting_updates.sql`, then `20261106150000_tiers_and_methodology.sql`, then `20261110000000_project_ideas.sql`, then `20261112000000_cv_read.sql`.
    - If a file fails with `relation "roadmaps" does not exist`, an earlier file hasn't been run in this project: start again from `20261105000000_init.sql`. A failed file changes nothing, so it's safe to run again once fixed.
-   - Optional, when you have it: load the UK jobs dataset (see `HANDOFF.md`). Until then a small sample is used.
+   - Optional, when you have it: load the UK jobs dataset (see `HANDOFF.md`). Until then a roadmap goes by the job's own advert, or by what the AI knows of the job.
 3. **Project Settings > API (or API Keys)**. Copy three values:
    - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon` / publishable key → `NEXT_PUBLIC_SUPABASE_ANON_KEY` (safe to be public)
@@ -136,7 +136,7 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
 8. Optional, for a new-joiner discount later: **Product catalogue > Coupons**, then add a **promotion code**. Checkout already shows a box for codes.
 9. Open `/api/health`. Under `phase2`, every setting should be `true` and `stripe.ok` should be `true`. (This section doesn't change the overall `ok` until payments are meant to be live.)
 10. Try it in test mode: sign in, open `/account/billing`, choose Premium and pay with card `4242 4242 4242 4242`, any future date and any CVC. Back on the billing page the plan should read Premium within a minute. **Manage billing** should open Stripe's page, where you can cancel; the plan should go back to Free when the subscription ends.
-11. **Affiliates stay off** until these are done, in this order (decision 0062). `supabase/migrations/20261226000000_affiliates.sql` is applied. The live Stripe key may read charges, and the live webhook is sent `checkout.session.async_payment_succeeded` too. Somebody who knows the law has read `/affiliates/terms`. The dates of the privacy and cookie pages and of the affiliate terms, in `lib/legal.ts`, are set to the day. An admin has been through it at `/admin/try`. Then `EXHBT_AFFILIATES` is set to `on` in `wrangler.jsonc`. On the 1st of each month, open `/admin/affiliates`, email whoever is listed for an account, make each transfer with the reference shown, and press the button beside that person.
+11. **Affiliates stay off** until these are done, in this order (decision 0062). `supabase/migrations/20261226000000_affiliates.sql` is applied. The live Stripe key may read charges, and the live webhook is sent `checkout.session.async_payment_succeeded` too. Somebody who knows the law has read `/affiliates/terms`. The dates of the privacy and cookie pages and of the affiliate terms, in `lib/legal.ts`, are set to the day. If a price has changed, the kit's pictures are made again (decision 0063). An admin has been through it at `/admin/try`. Then `EXHBT_AFFILIATES` is set to `on` in `wrangler.jsonc`. On the 1st of each month, open `/admin/affiliates`, email whoever is listed for an account, make each transfer with the reference shown, and press the button beside that person.
 
 ---
 

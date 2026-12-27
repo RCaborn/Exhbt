@@ -396,6 +396,20 @@
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
+    min-width: 0;
+  }
+  /* With the letters at twice their size, a button is wider than a phone: it keeps to the box, and its words take two lines. */
+  .aff-link .astryx-button {
+    height: auto;
+    min-height: var(--size-element-md);
+    padding-block: 0.25rem;
+  }
+  .aff-link .astryx-button span {
+    white-space: normal;
+  }
+  /* "Copied", beside its button, goes under it. */
+  .aff-link > div > span {
+    flex-wrap: wrap;
   }
   .aff-two {
     display: grid;
@@ -519,7 +533,7 @@
   .aff-share figure {
     max-width: 20rem;
   }
-  .aff-share img {
+  .aff-share figure img {
     display: block;
     width: 100%;
     height: auto;
@@ -533,19 +547,6 @@
     display: inline-block;
     padding-block: 8px;
   }
-  .aff-posts li {
-    padding: 18px 0;
-    border-top: 1px solid var(--color-line);
-  }
-  .aff-posts h3 {
-    font-size: 1.0625rem;
-  }
-  .aff-posts p {
-    max-width: 62ch;
-    margin: 6px 0 12px;
-    color: var(--color-graphite);
-    overflow-wrap: anywhere;
-  }
   @media (width >= 40rem) {
     .aff-lines li {
       grid-template-columns: 8rem minmax(0, 1fr) auto;
@@ -554,12 +555,6 @@
     .aff-lines li > :nth-child(2) {
       grid-column: auto;
       order: 0;
-    }
-    .aff-share {
-      grid-template-columns: 1fr 1fr;
-    }
-    .aff-posts {
-      grid-column: 1 / -1;
     }
   }
   @media (width >= 64rem) {
@@ -575,15 +570,33 @@
       max-width: 34rem;
     }
     .aff-share {
-      grid-template-columns: 15rem 15rem minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) 15rem;
       gap: 32px;
     }
-    .aff-posts {
-      grid-column: auto;
+  }
+
+  /* The reader's own colours take every background and shadow away. What was paid is full, what is ready has a full middle, and what
+     is still processing is empty. */
+  @media (forced-colors: active) {
+    :is(.aff-coins, .aff-states, .aff-weeks) [data-is] {
+      --coin: Canvas;
+      --coin-edge: CanvasText;
     }
-    .aff-posts li:first-child {
-      padding-top: 0;
-      border-top: 0;
+    :is(.aff-coins, .aff-states, .aff-weeks) [data-is="paid"] {
+      --coin: CanvasText;
+    }
+    :is(.aff-coins, .aff-states, .aff-weeks) [data-is="ready"] {
+      --coin: radial-gradient(closest-side, CanvasText 52%, Canvas 56%);
+    }
+    .aff-coins i,
+    .aff-weeks i,
+    .aff-states li::before {
+      forced-color-adjust: none;
+    }
+    .aff-weeks u,
+    .aff-path u,
+    .aff-path > div:last-child u {
+      background: CanvasText;
     }
   }
 
@@ -639,6 +652,21 @@
     font-weight: 600;
     color: var(--color-jade);
     cursor: pointer;
+  }
+  .aff-open {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 32px;
+    margin-bottom: 32px;
+    padding: 16px;
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+  }
+  .aff-open p {
+    flex: 1 1 24rem;
+    max-width: 62ch;
   }
   .aff-said-above:empty {
     display: none;

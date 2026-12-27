@@ -17,6 +17,7 @@ import { isChosen } from "@/lib/roadmap/chosen";
 import { isPhase2Enabled } from "@/lib/site";
 import { startWaysIn } from "@/lib/start-everyone-server";
 import { paymentsOpen } from "@/lib/stripe";
+import { asSender, carry } from "@/lib/with";
 
 export const metadata: Metadata = { title: "Your roadmap", robots: { index: false } };
 
@@ -26,16 +27,18 @@ export default async function RoadmapPage({
 }: {
   params: Promise<{ id: string }>;
   /** `idea`: the idea a link back here chose (lib/roadmap/chosen.ts), only ever compared with the ideas shown. */
-  searchParams: Promise<{ view?: string; idea?: string | string[] }>;
+  searchParams: Promise<{ view?: string; idea?: string | string[]; with?: string }>;
 }) {
-  const [{ id }, { view, idea }] = await Promise.all([params, searchParams]);
+  const [{ id }, { view, idea, with: sent }] = await Promise.all([params, searchParams]);
+  // Whoever sent them goes on with every link and form of this page, to the account it leads to (decision 0062).
+  const sender = asSender(sent);
   const user = await getCurrentUser();
   const record = await getStore().getRoadmap(id);
   if (!record) notFound();
 
   if (!(await canView(record, user))) {
     // Not signed in on this device (e.g. opened from the email later): log in, then come back.
-    if (!user) redirect(`/login?next=/roadmap/${id}`);
+    if (!user) redirect(carry(`/login?next=/roadmap/${id}`, sender));
     // Signed in as someone else: same response as "missing", so ids can't be probed.
     notFound();
   }
@@ -95,6 +98,7 @@ export default async function RoadmapPage({
   return (
     <RoadmapViews
       id={id}
+      sender={sender}
       roadmap={record.output}
       view={current}
       emailedTo={record.emailSentAt ? record.pendingEmail : null}

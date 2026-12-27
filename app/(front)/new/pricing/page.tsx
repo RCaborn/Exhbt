@@ -65,7 +65,7 @@ export default async function NewPricing({ searchParams }: { searchParams: Promi
     max: buy("max"),
   };
   return (
-    <Frame at="/pricing" over={<SentBy sender={(await searchParams).with} at="/pricing" />}>
+    <Frame at="/pricing" over={<SentBy sender={(await searchParams).with} />}>
       <div className="front-wrap front-page">
         <Title lines={["Free to build.", `${priceEach("premium")} to publish.`]} size="price" />
         {/* The names and prices come first on a phone. On a laptop the plans themselves are in view. */}

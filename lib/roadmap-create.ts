@@ -6,8 +6,8 @@ import { hashInput } from "./hash";
 import { canStartRoadmap, getPlan } from "./plan";
 import { getStore } from "./store";
 
-/** Abuse guard, independent of plan. The end-to-end tests raise it: they build many roadmaps from one address. */
-const PER_IP_PER_DAY = (process.env.NODE_ENV !== "production" && Number(process.env.EXHBT_PER_IP_PER_DAY)) || 10;
+/** Abuse guard, independent of plan: a full room on one Wi-Fi, as in lib/connection-limit.ts. The end-to-end tests raise it: they build many roadmaps from one address. */
+const PER_IP_PER_DAY = (process.env.NODE_ENV !== "production" && Number(process.env.EXHBT_PER_IP_PER_DAY)) || 40;
 
 export type CreateRoadmapResult =
   | { ok: true; id: string }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { nameShown } from "../lib/affiliates";
+import { LEAST_PENCE, nameShown } from "../lib/affiliates";
 import { AFFILIATE_PENCE, AFFILIATE_REWARD } from "../lib/entitlements";
 import { affiliate, dev, FIRST, fresh, goodAtEveryWidth, signIn, unique } from "./affiliates";
 
@@ -9,6 +9,7 @@ import { affiliate, dev, FIRST, fresh, goodAtEveryWidth, signIn, unique } from "
 /** Old enough that last month's 1st was theirs, on whatever day this runs, and never six in one month. */
 const five = "130,131,100,101,70";
 const pounds = (n: number) => `£${(n * AFFILIATE_PENCE) / 100}`;
+const DAY = 86_400_000;
 const row = (page: Page, name: string) => page.locator(".aff-to-pay > li").filter({ hasText: `/with/${name}` });
 const founder = async (page: Page, email = `${unique("founder")}@example.com`) => {
   await fresh(page);
@@ -85,6 +86,63 @@ test("a founder pays one person at a time: asked first, told after, the other fo
   expect(await dev<{ mine: object }>(page)).toMatchObject({ mine: { pence: { paid: 5 * AFFILIATE_PENCE, ready: 0 }, payments: [{ students: 5 }] } });
 });
 
+test("sales a student can still cancel are named on the day, one press leaves them for the next 1st, and there they stay", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  // As on the 2nd of next month: five sales long ago, and two of the 22nd, whose students have until the 5th or the 6th.
+  const t = new Date(), day = Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 2, 12), old = (days: number) => ((Date.now() - day) / DAY + days).toFixed(3);
+  const on = (of: number) => new Date(of).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+  const [until, next] = [on(day + 3 * DAY), on(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 2, 1))];
+  const a = await affiliate(page, `&sales=${[130, 131, 100, 101, 70, 11, 11].map(old).join(",")}`, "hannah");
+  // Four done and one that can still be cancelled: without it there would be too little to pay.
+  const near = await affiliate(page, `&sales=${[130, 131, 100, 101, 11].map(old).join(",")}`, "near");
+  await founder(page);
+  await dev(page, `?day=${new Date(day).toISOString()}`);
+  await page.goto("/admin/affiliates");
+  await expect(page.getByText("Agree first which of you is doing this month’s.")).toBeVisible(FIRST);
+  const whole = async () => {
+    await expect(row(page, near.name)).toContainText(`${pounds(1)} of it can still be cancelled, until ${until}. Without it they’d be under ${pounds(5)} and wait a month.`, FIRST);
+    await expect(row(page, near.name).getByRole("button", { name: `I’ve paid them ${pounds(5)}, ${nameShown(near.name)}` })).toBeVisible();
+  };
+  await whole();
+  await expect(row(page, a.name)).toContainText(`${pounds(2)} can still be cancelled, until ${until}.`, FIRST);
+  await expect(page.getByText(new RegExp(`of what’s due is for \\d+ students who can still change their mind, until ${until} at the latest\\.`))).toBeVisible();
+  await expect(row(page, a.name).getByRole("button", { name: `I’ve paid them ${pounds(7)}, ${nameShown(a.name)}` })).toBeVisible();
+  await goodAtEveryWidth(page, "/admin/affiliates, with sales that can still be cancelled");
+
+  // The button says how much it leaves, and it is no more than that.
+  const leave = page.getByRole("link", { name: new RegExp(`^Leave £\\d+ of it for ${next}$`) }), said = /£\d+/.exec((await leave.textContent())!)![0];
+  await leave.click();
+  await expect(row(page, a.name)).toContainText(`${pounds(2)} is left for ${next}.`, FIRST);
+  await expect(page.getByText(new RegExp(`^${said} for \\d+ students who can still change their mind is left for ${next}\\.$`))).toBeVisible();
+  await whole();
+  await goodAtEveryWidth(page, "/admin/affiliates, with sales left for the next 1st");
+  const press = row(page, a.name).getByRole("button", { name: `I’ve paid them ${pounds(5)}, ${nameShown(a.name)}` });
+  await expect(press).toBeVisible();
+  await page.getByRole("link", { name: "Put it back" }).click();
+  await expect(row(page, a.name).getByRole("button", { name: `I’ve paid them ${pounds(7)}, ${nameShown(a.name)}` })).toBeVisible(FIRST);
+  await leave.click();
+  await press.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Mark as paid" }).click();
+  await expect(row(page, a.name)).toHaveCount(0, FIRST);
+
+  // The other founder's plain list has nothing more of theirs to pay, and still has the one nobody has paid.
+  const other = await browser.newContext(), theirs = await other.newPage();
+  await founder(theirs);
+  await dev(theirs, `?day=${new Date(day + 5 * DAY).toISOString()}`);
+  await theirs.goto("/admin/affiliates");
+  await expect(row(theirs, near.name)).toHaveCount(1, FIRST);
+  await expect(row(theirs, a.name)).toHaveCount(0);
+  await other.close();
+
+  // Their own dashboard says the same: what was left is the next 1st's, too little by itself, and late for nothing.
+  await signIn(page, a.email);
+  await page.goto("/affiliates/dashboard");
+  const payments = page.getByRole("region", { name: "Payments" });
+  await expect(payments.getByRole("listitem").first()).toHaveText(`${next}Under ${pounds(5)}, so it waits${pounds(2)}`, FIRST);
+  await expect(page.locator(".aff-states")).toContainText(`${pounds(5)} paid on ${on(day)}`);
+  await expect(page.getByText(/due (now|since)/)).toHaveCount(0);
+});
+
 test("a sale Stripe doesn't answer for still counts as a student who paid, and isn't paid for yet", async ({ page }) => {
   const a = await affiliate(page, `&sales=${five},72:unanswered`, "quiet");
   await founder(page);
@@ -131,6 +189,54 @@ test("a paused link sends nobody and is not on the list, its owner is told, and 
   await page.goto("/admin/affiliates");
   await page.getByRole("button", { name: `Open the link of ${nameShown(a.name)}` }).click(FIRST);
   await expect(row(page, a.name)).toHaveCount(1, FIRST);
+});
+
+test("somebody who has left can't be paused, on the list or from a page that was open before they went", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const gone = await affiliate(page, "&sales=100", "gone"), stays = await affiliate(page, `&sales=${five}`, "stays");
+  const other = await browser.newContext(), theirs = await other.newPage();
+  await founder(theirs);
+  const stale = theirs.getByRole("button", { name: `Pause the link of ${nameShown(gone.name)}` });
+  await expect(stale).toBeVisible(FIRST);
+  await signIn(page, gone.email);
+  await page.goto("/affiliates/dashboard");
+  await page.getByRole("button", { name: "Close my link" }).click(FIRST);
+  await expect(page.getByText("Your link is closed")).toBeVisible(FIRST);
+  await stale.click();
+  // Their last small payment is on the list, with nothing beside it that would hold it back.
+  await expect(row(theirs, gone.name)).toContainText(pounds(1), FIRST);
+  await expect(row(theirs, gone.name).getByRole("button", { name: /^Pause/ })).toHaveCount(0);
+  await expect(theirs.getByRole("button", { name: new RegExp(`the link of ${nameShown(gone.name)}`) })).toHaveCount(0);
+  await expect(row(theirs, stays.name).getByRole("button", { name: /^Pause/ })).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByText("Your link is closed")).toBeVisible(FIRST);
+  await other.close();
+});
+
+test("the row of somebody who left says truly what becomes of the rest: too little for now, or nothing at all", async ({ page }) => {
+  test.setTimeout(180_000);
+  // As on the 2nd of this month, which had begun when they left: four sales done, and one of the 22nd before it.
+  const t = new Date(), day = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 2, 12), old = (days: number) => ((Date.now() - day) / DAY + days).toFixed(3);
+  const until = new Date(day + 3 * DAY).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+  expect(LEAST_PENCE).toBe(5 * AFFILIATE_PENCE);
+  const leaves = async (sales: string, tag: string) => {
+    const who = await affiliate(page, `&sales=${sales}`, tag);
+    await page.goto("/affiliates/dashboard");
+    await page.getByRole("button", { name: "Close my link" }).click(FIRST);
+    await expect(page.getByText("Your link is closed")).toBeVisible(FIRST);
+    return who;
+  };
+  const some = await leaves([130, 131, 100, 101, 11].map(old).join(","), "some");
+  // And one whose only sale is of the 22nd of this month.
+  const next = Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 2, 12), all = await leaves(((Date.now() - next) / DAY + 11).toFixed(3), "all");
+  await founder(page);
+  await dev(page, `?day=${new Date(day).toISOString()}`);
+  await page.goto("/admin/affiliates");
+  // Without that one there are twenty pounds, which they are paid on the next 1st.
+  await expect(row(page, some.name)).toContainText(`${pounds(1)} of it can still be cancelled, until ${until}. Without it they’d be under ${pounds(5)} and wait a month.`, FIRST);
+  await dev(page, `?day=${new Date(next).toISOString()}`);
+  await page.reload();
+  await expect(row(page, all.name)).toContainText(/£5 of it can still be cancelled, until \d+ \w+\. Without it there’d be nothing to pay\./, FIRST);
 });
 
 test("nobody but an admin has the list, and an admin trying affiliates has every page while it is off for everyone", async ({ page }) => {

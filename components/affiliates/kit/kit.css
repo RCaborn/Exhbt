@@ -1,0 +1,814 @@
+/* The affiliate kit (decision 0063): the walls of pictures, the sheet that shows one large, and the words. Also the row of a few
+   pictures on the pages that lead here. Every class starts with aff-. */
+@layer components {
+  /* ---- a picture, with somebody's address over the room it has for it ---- */
+  .aff-pic {
+    container-type: inline-size;
+    position: relative;
+    display: block;
+    width: 100%;
+    overflow: hidden;
+  }
+  .aff-pic > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* What it says when it can't be fetched. */
+  :is(.aff-hung, .aff-stage)[data-tone="ink"] .aff-pic > img {
+    color: var(--color-surface);
+  }
+  /* It is a file without an address, so a finger held on it isn't to save it: press() in Kit.tsx opens it large instead. */
+  .aff-pic > img {
+    pointer-events: none;
+  }
+  .aff-hung {
+    -webkit-touch-callout: none;
+  }
+  .aff-pic > :not(img) {
+    position: absolute;
+  }
+  .aff-pic > span {
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    /* A long one goes over two lines on a strip, and says where itself. */
+    white-space: pre;
+  }
+  .aff-pic > svg,
+  .aff-code {
+    fill: var(--color-ink);
+  }
+  .aff-code {
+    position: absolute;
+  }
+
+  .aff-hung {
+    position: relative;
+    display: block;
+    background: var(--color-surface);
+    print-color-adjust: exact;
+  }
+  .aff-hung[data-tone="ink"],
+  .aff-stage[data-tone="ink"] .aff-pic {
+    background-color: var(--color-ink);
+  }
+  .aff-hung[data-tone="mint"],
+  .aff-stage[data-tone="mint"] .aff-pic {
+    background-color: var(--color-mint);
+  }
+  /* A white one has an edge on a white page, inside its own, so that all of them stay one size. */
+  .aff-hung:is([data-tone="paper"], .aff-paper *)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    pointer-events: none;
+  }
+  /* Its name, between the "Ad" and the logo, where every picture is empty. */
+  .aff-hung-name {
+    position: absolute;
+    z-index: 1;
+    top: 3.4%;
+    left: 50%;
+    max-width: 60%;
+    translate: -50%;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 600;
+    text-align: center;
+    box-shadow: 0 0 0 1.5px var(--color-ink);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .aff-hung:focus-visible {
+    z-index: 2;
+  }
+  .aff-hung:focus-visible .aff-hung-name {
+    opacity: 1;
+  }
+  @media (hover: hover) {
+    .aff-hung:hover {
+      z-index: 1;
+      box-shadow: 0 0 0 4px var(--color-ink);
+    }
+    .aff-hung:hover .aff-hung-name {
+      opacity: 1;
+    }
+  }
+  .aff-thumb .aff-hung-name,
+  .aff-few .aff-hung-name {
+    display: none;
+  }
+
+  /* ---- the page ---- */
+  .aff-kit {
+    --edge: 16px;
+    --gap: 6px;
+    padding-bottom: 72px;
+  }
+  .aff-kit-in,
+  .aff-kit-head {
+    max-width: calc(72rem + 2 * var(--edge));
+    margin-inline: auto;
+    padding-inline: var(--edge);
+  }
+  .aff-kit-first {
+    display: grid;
+    gap: 24px;
+    padding-block: 32px 30px;
+  }
+  .aff-kit-first > div {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+  }
+  .aff-kit-first > div > p {
+    max-width: 34ch;
+    color: var(--color-graphite);
+  }
+  .aff-kit-first .aff-kit-link {
+    max-width: none;
+    margin-top: -10px;
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 5.6vw, 1.75rem);
+    line-height: 1.15;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+  .aff-kit-first > ul {
+    display: grid;
+    gap: 6px;
+    font-weight: 500;
+  }
+  .aff-kit mark {
+    background: var(--color-wash);
+    color: inherit;
+    border-radius: 4px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    padding-inline: 2px;
+  }
+
+  /* The way about. The header above it scrolls away here, so there is one strip at the top and not two. */
+  .front:has(.aff-kit) .front-bar {
+    position: relative;
+  }
+  .aff-parts {
+    z-index: 20;
+  }
+  .aff-parts ul {
+    display: flex;
+    gap: 22px;
+    max-width: calc(72rem + 2 * var(--edge));
+    margin-inline: auto;
+    padding-inline: var(--edge);
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Four of the thirteen fit a phone exactly, so the last one fades to say there are more. */
+    mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+  .aff-parts li:last-child {
+    padding-right: 40px;
+  }
+  @media (width >= 77rem) {
+    .aff-parts ul {
+      mask-image: none;
+    }
+    .aff-parts li:last-child {
+      padding-right: 0;
+    }
+  }
+  .aff-parts a {
+    display: block;
+    width: max-content;
+    padding-block: 12px;
+    line-height: 1.5rem;
+  }
+  .aff-parts a:hover {
+    color: var(--color-jade);
+  }
+  .aff-parts a:focus-visible {
+    outline-offset: -4px;
+  }
+  @media screen and (height > 500px) {
+    .aff-parts {
+      position: sticky;
+      top: 0;
+    }
+    :root:has(.aff-kit) {
+      scroll-padding-top: 64px;
+    }
+  }
+
+  .aff-kit-part {
+    container-type: inline-size;
+    padding-top: 52px;
+  }
+  .aff-kit-head {
+    padding-bottom: 20px;
+  }
+  .aff-kit-head > p {
+    max-width: 60ch;
+    margin-top: 10px;
+    color: var(--color-graphite);
+  }
+  .aff-find {
+    max-width: calc(72rem + 2 * var(--edge));
+    margin-inline: auto;
+    padding: 0 var(--edge) 22px;
+  }
+  .aff-find > :first-child {
+    max-width: 26rem;
+  }
+  .aff-find > p:empty {
+    display: none;
+  }
+
+  /* A wall: edge to edge, every row the height of its pictures, a large one two rows by two (lib/kit/wall.ts). */
+  .aff-wall {
+    --n: 2;
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    grid-auto-rows: calc((100cqw - (var(--n) + 1) * var(--gap)) / var(--n) * 1.25);
+    grid-auto-flow: dense;
+    gap: var(--gap);
+    padding-inline: var(--gap);
+  }
+  .aff-wall .aff-hung {
+    height: 100%;
+  }
+  .aff-wall .aff-pic {
+    height: 100%;
+    aspect-ratio: auto !important;
+  }
+  .aff-wall:not([data-some]) > :is(.aff-hung, div) {
+    grid-area: span var(--by, 1) / span var(--by, 1);
+  }
+  @media (width < 40rem) {
+    .aff-wall > :is([data-large~="2"], :has(> [data-large~="2"])) {
+      --by: 2;
+    }
+  }
+  @media (40rem <= width < 64rem) {
+    .aff-wall > :is([data-large~="4"], :has(> [data-large~="4"])) {
+      --by: 2;
+    }
+  }
+  @media (width >= 64rem) {
+    .aff-wall > :is([data-large~="wide"], :has(> [data-large~="wide"])) {
+      --by: 2;
+    }
+  }
+
+  /* A swipe post: its pictures touch, for the drawing runs through them. */
+  .aff-swipe + .aff-swipe {
+    margin-top: 34px;
+  }
+  .aff-swipe h3 {
+    max-width: calc(72rem + 2 * var(--edge));
+    margin-inline: auto;
+    padding: 0 var(--edge) 12px;
+  }
+  .aff-swipe > div {
+    display: grid;
+    grid-template-columns: repeat(var(--n), 58cqw);
+    padding-inline: var(--edge);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--edge);
+  }
+  .aff-swipe .aff-hung {
+    scroll-snap-align: start;
+  }
+  .aff-swipe .aff-hung:focus-visible {
+    outline-offset: -6px;
+  }
+
+  /* Sheets of paper and slides: every row the same height, each as wide as its proportions ask. */
+  .aff-paper {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 26px 20px;
+  }
+  .aff-paper + .aff-paper {
+    margin-top: 32px;
+  }
+  .aff-paper > figure {
+    flex: var(--r) 1 calc(var(--r) * 13rem);
+    max-width: calc(var(--r) * 26rem);
+  }
+  .aff-paper figcaption {
+    margin-top: 10px;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    font-weight: 500;
+  }
+
+  /* Two in a row, and one where somebody's letters are so large that the buttons under a film need more than half the page. */
+  .aff-films {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(max(7.5rem, 50% - 6px), 1fr));
+    gap: 24px 12px;
+  }
+  .aff-films video {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 14px;
+    background: var(--color-ink);
+  }
+  .aff-films h3 {
+    margin-top: 12px;
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+  }
+  .aff-films p {
+    margin-top: 4px;
+    font-size: 0.9375rem;
+    color: var(--color-graphite);
+  }
+  .aff-films li > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin-top: 8px;
+  }
+  .aff-films .link {
+    padding-block: 6px;
+  }
+
+  /* The address by itself, white and see-through round it, so it lies on a ground that shows both. */
+  .aff-stickers {
+    margin-top: 40px;
+  }
+  .aff-stickers > p {
+    max-width: 60ch;
+    margin-block: 6px 16px;
+    color: var(--color-graphite);
+  }
+  .aff-stickers > .aff-hung {
+    max-width: 30rem;
+    padding: 22px 14px;
+    border-radius: 14px;
+    background: var(--color-mint);
+  }
+
+  /* ---- words ---- */
+  .aff-fold {
+    border-top: 1px solid var(--color-line);
+  }
+  .aff-folds > .aff-fold:last-child {
+    border-bottom: 1px solid var(--color-line);
+  }
+  .aff-two > .aff-folds:first-child > .aff-fold:last-child {
+    border-bottom: 0;
+  }
+  .aff-fold > summary {
+    display: flex;
+    align-items: center;
+    gap: 6px 14px;
+    padding-block: 16px;
+  }
+  .aff-fold > summary:hover h3 {
+    color: var(--color-jade);
+  }
+  .aff-fold > summary h3 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .aff-fold > summary > span {
+    margin-left: auto;
+    font-size: 0.9375rem;
+    color: var(--color-graphite);
+    white-space: nowrap;
+  }
+  .aff-fold > summary > svg {
+    flex: none;
+  }
+  .aff-fold > summary > h3:nth-last-child(2) {
+    margin-right: auto;
+  }
+  .aff-fold > div {
+    padding: 2px 0 28px;
+  }
+  .aff-tip {
+    max-width: 60ch;
+    margin-bottom: 22px;
+    color: var(--color-graphite);
+  }
+  .aff-words > :is(h3, h4) {
+    margin-bottom: 6px;
+    font-size: 1.0625rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+  .aff-words > p {
+    margin-bottom: 14px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  /* As high as the button that comes. */
+  .aff-copy {
+    display: block;
+    height: 2.25rem;
+  }
+  .aff-short {
+    margin-top: 20px;
+  }
+  .aff-short > h4 {
+    margin-bottom: 4px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-graphite);
+  }
+  .aff-words > .aff-note {
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  .aff-texts > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-bottom: 32px;
+    break-inside: avoid;
+  }
+  .aff-texts > div:last-child {
+    padding-bottom: 0;
+  }
+  .aff-thumb {
+    flex: none;
+    display: block;
+    width: 72px;
+  }
+  .aff-texts .aff-words {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+  .aff-script {
+    display: grid;
+    gap: 28px;
+  }
+  .aff-script table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    vertical-align: top;
+  }
+  .aff-script th {
+    padding-bottom: 8px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .aff-script td {
+    width: 50%;
+    padding-block: 12px;
+    border-top: 1px solid var(--color-line);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .aff-script :is(th, td):first-child {
+    padding-right: 20px;
+  }
+  .aff-script td:first-child {
+    color: var(--color-graphite);
+  }
+  .aff-script td:last-child {
+    font-weight: 500;
+  }
+  .aff-script h4 {
+    margin: 24px 0 6px;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .aff-talk {
+    display: grid;
+    gap: 30px;
+  }
+  .aff-talk h3,
+  .aff-days h3 {
+    margin-bottom: 8px;
+  }
+  .aff-talk .aff-words,
+  .aff-talk .aff-hung {
+    margin-bottom: 30px;
+  }
+  .aff-month {
+    display: grid;
+    gap: 18px;
+  }
+  .aff-month p {
+    max-width: 62ch;
+  }
+  .aff-month p:first-child {
+    margin-bottom: 8px;
+    color: var(--color-graphite);
+  }
+  .aff-month > div + div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .aff-month .aff-thumb {
+    width: 88px;
+  }
+  .aff-days {
+    display: grid;
+    gap: 24px 48px;
+  }
+  .aff-days li {
+    max-width: 62ch;
+  }
+  .aff-never {
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 5.4cqw, 1.75rem);
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .aff-never li {
+    padding-block: 14px;
+    border-top: 1px solid var(--color-line);
+  }
+
+  @media (width >= 40rem) {
+    .aff-kit {
+      --edge: 32px;
+      --gap: 8px;
+    }
+    .aff-wall {
+      --n: 4;
+    }
+    .aff-swipe > div {
+      grid-template-columns: repeat(var(--n), 34cqw);
+    }
+    .aff-films {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .aff-paper > figure {
+      flex-basis: calc(var(--r) * 10rem);
+    }
+    .aff-days {
+      grid-template-columns: 1fr 1fr;
+    }
+    .aff-month {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 40px;
+    }
+  }
+  @media (width >= 64rem) {
+    .aff-kit {
+      padding-bottom: 110px;
+    }
+    .aff-kit-first {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: 30px 64px;
+      align-items: end;
+      padding-block: 52px 40px;
+    }
+    .aff-kit-first > ul {
+      grid-column: 1 / -1;
+      grid-auto-flow: column;
+      justify-content: start;
+      gap: 40px;
+    }
+    .aff-parts ul {
+      justify-content: space-between;
+    }
+    .aff-kit-part {
+      max-width: 120rem;
+      margin-inline: auto;
+      padding-top: 88px;
+    }
+    .aff-kit-head {
+      padding-bottom: 28px;
+    }
+    .aff-wall:not([data-some]) {
+      --n: 6;
+    }
+    .aff-wall:not([data-some])[data-wide="5"] {
+      --n: 5;
+    }
+    .aff-swipe > div {
+      grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+      padding-inline: var(--gap);
+    }
+    .aff-texts {
+      columns: 2;
+      column-gap: 48px;
+    }
+    .aff-texts:has(> :only-child) {
+      columns: auto;
+      max-width: 44rem;
+    }
+    .aff-thumb {
+      width: 104px;
+    }
+    .aff-month .aff-thumb {
+      width: 112px;
+    }
+    .aff-script {
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+      gap: 56px;
+    }
+    .aff-two {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: 48px;
+    }
+    .aff-two > .aff-folds > .aff-fold:last-child {
+      border-bottom: 1px solid var(--color-line);
+    }
+    .aff-talk {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 40px 56px;
+    }
+  }
+
+  /* While the first one comes on a slow line, and if it doesn't. */
+  .aff-opening {
+    position: fixed;
+    z-index: 30;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    left: 50%;
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--edge));
+    translate: -50%;
+    padding: 12px 20px;
+    border-radius: 24px;
+    background: var(--color-ink);
+    color: var(--color-surface);
+    font-weight: 500;
+  }
+  .aff-opening:empty {
+    padding: 0;
+  }
+
+  /* ---- one of them, large ---- */
+  /* It is as large as the window, so it has the window's corners. */
+  .astryx-dialog.aff-sheet-window {
+    --_dialog-radius: 0;
+    border-radius: 0;
+  }
+  .aff-sheet {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--color-surface);
+  }
+  .aff-sheet-top {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: max(8px, env(safe-area-inset-top)) 8px 8px 16px;
+  }
+  .aff-sheet-top h2 {
+    min-width: 0;
+    margin-right: auto;
+    font-size: 1.25rem;
+    line-height: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+  .aff-stage {
+    flex: none;
+    height: 54dvh;
+    padding: 14px;
+    background: var(--color-mist);
+  }
+  .aff-stage > div {
+    container-type: size;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+  }
+  .aff-stage .aff-pic {
+    width: min(100cqw, 100cqh * var(--r));
+    background: var(--color-surface);
+  }
+  .aff-stage .aff-pic {
+    background-image: var(--small, none);
+    background-size: 100% 100%;
+  }
+  .aff-stage :is(.aff-pic, .aff-made) {
+    grid-area: 1 / 1;
+  }
+  /* Above what stood for it, so that a held finger or a right click saves the file with the address in it. */
+  .aff-made {
+    position: relative;
+    width: min(100cqw, 100cqh * var(--r));
+    height: auto;
+  }
+  .aff-sheet-side {
+    padding: 16px 16px max(32px, env(safe-area-inset-bottom));
+  }
+  .aff-shapes,
+  .aff-sheet .aff-do {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .aff-sheet .aff-do {
+    margin-top: 14px;
+    align-items: center;
+  }
+  .aff-sheet-of {
+    color: var(--color-graphite);
+  }
+  .aff-sheet-says > p {
+    margin-top: 10px;
+    font-weight: 500;
+  }
+  .aff-sheet .aff-words {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--color-line);
+  }
+  @media (width >= 56rem) {
+    .aff-sheet {
+      display: grid;
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 27rem;
+      overflow: hidden;
+    }
+    .aff-stage {
+      grid-row: 1 / 3;
+      height: 100%;
+      padding: 32px;
+    }
+    .aff-sheet-top {
+      grid-column: 2;
+      grid-row: 1;
+      padding: 20px 16px 12px 28px;
+    }
+    .aff-sheet-top h2 {
+      font-size: 1.625rem;
+      line-height: 1.875rem;
+    }
+    .aff-sheet-side {
+      grid-column: 2;
+      overflow-y: auto;
+      padding: 8px 28px 40px;
+    }
+  }
+
+  /* ---- a few of them, on the pages that lead here ---- */
+  .aff-few {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .aff-part > .aff-few {
+    margin-top: 26px;
+  }
+  .aff-few + .astryx-button {
+    margin-top: 22px;
+  }
+  @media (width >= 40rem) {
+    .aff-few {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+  }
+
+  /* ---- on paper ---- */
+  @media print {
+    :root:has(.aff-kit) footer,
+    .aff-parts,
+    .aff-find,
+    .aff-opening {
+      display: none;
+    }
+    /* With a picture open it is the picture that somebody prints, by itself and on one sheet. */
+    :root:has(.aff-sheet-window[open]) body :not(:has(.aff-sheet-window), .aff-sheet-window, .aff-sheet-window *),
+    .aff-sheet-top,
+    .aff-sheet-side {
+      display: none;
+    }
+    .aff-sheet,
+    .aff-stage {
+      display: block;
+      height: 100vh;
+      padding: 0;
+      overflow: hidden;
+      background: none;
+    }
+  }
+}

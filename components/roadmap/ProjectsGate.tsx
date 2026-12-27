@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/SiteLink";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ArrowRight } from "lucide-react";
@@ -21,7 +21,7 @@ import { Notice } from "@/components/ui/Notice";
  * (lib/auth.ts, signInLinkFor; decision 0010), and Create an account then refuses the address as one that already
  * exists. The email's link is what keeps the roadmap on any device, as What next says.
  */
-export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefill: Contact; signedInEmail: string | null }) {
+export function ProjectsGate({ id, sender = null, prefill, signedInEmail }: { id: string; sender?: string | null; prefill: Contact; signedInEmail: string | null }) {
   const [state, action] = useActionState<GateState, FormData>(unlockProjects.bind(null, id), undefined);
   const [name, setName] = useState(prefill.name ?? "");
   const [email, setEmail] = useState(signedInEmail ?? prefill.email ?? "");
@@ -32,6 +32,7 @@ export function ProjectsGate({ id, prefill, signedInEmail }: { id: string; prefi
   return (
     <form action={action} noValidate className="mt-8 flex max-w-[32rem] flex-col gap-5">
       <input type="hidden" name="prefilled" value={fromCv ? "yes" : "no"} />
+      <input type="hidden" name="with" value={sender ?? ""} />
       {fromCv && <Notice status="info" title="From your CV. Change anything that’s wrong." live="off" />}
 
       <TextField id="gate-name" name="name" label="Name" value={name} onChange={setName} autoComplete="name" error={errors.name} maxLength={GATE_MAX.name} />

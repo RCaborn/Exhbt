@@ -7,14 +7,17 @@ import { getStore, type EventName } from "./store";
  * The start's limits by connection (decision 0045), each over the hours beside it. A connection is a hash of the network
  * address (callerIpHash), which everyone on one Wi-Fi shares. The counts carry no user, so making another account, or
  * deleting one, doesn't start them again; the hash is cleared after about 48 hours (lib/ip-hashes.ts).
+ *
+ * They are for a full room: an affiliate stands up in a lecture and asks everybody to try it (decision 0063). Forty people, each
+ * of whom looks at three names or so and is sent an email (emailsPerConnection, lib/login-limits.ts), all in the same hour.
  */
 export const CONNECTION_LIMITS = {
   /** Requests to check link names. Each holds up to LINK_NAMES_MAX names (lib/start-types.ts). */
-  build_link_checked: { most: 20, hours: 1 },
+  build_link_checked: { most: 120, hours: 1 },
   /** Links claimed on Free. */
-  username_claimed: { most: 3, hours: 24 },
+  username_claimed: { most: 40, hours: 24 },
   /** Drafts begun from the start on Free. */
-  draft_started: { most: 3, hours: 24 },
+  draft_started: { most: 40, hours: 24 },
 } as const satisfies Partial<Record<EventName, { most: number; hours: number }>>;
 
 type Limited = keyof typeof CONNECTION_LIMITS;

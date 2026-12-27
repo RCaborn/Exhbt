@@ -7,6 +7,7 @@
  * CvNeedsServer. The wizard then asks the visitor whether to send the file to be read by the
  * AI (/api/cv/read), or to paste the text instead. The file is never sent without asking.
  */
+import { MAX_DOC_CHARS } from "./cv-quality";
 import { DocError, DocNeedsServer, extractTextInBrowser, readOnServer } from "./doc-readers";
 
 export {
@@ -24,7 +25,6 @@ export {
 export { DocError as CvError, DocNeedsServer as CvNeedsServer };
 
 export const MAX_CV_BYTES = 5 * 1024 * 1024;
-const MAX_CV_CHARS = 20_000;
 
 /** What the file input offers. Extensions first, so the picker shows them on every platform. */
 export const CV_ACCEPT =
@@ -33,11 +33,11 @@ export const CV_ACCEPT =
   "application/vnd.oasis.opendocument.text,application/rtf,text/plain,image/*";
 
 /**
- * Returns the CV's text, or throws CvError (a message to show) or CvNeedsServer (ask the
- * visitor whether to send the file to the AI reader).
+ * Returns the CV's text, or throws CvError (a message to show) or CvNeedsServer (ask the visitor whether to send the file to
+ * the AI reader). It isn't cut at the builder's limit: the builder says by how much it is over (decision 0065).
  */
 export function extractCvTextInBrowser(file: File): Promise<string> {
-  return extractTextInBrowser(file, { maxBytes: MAX_CV_BYTES, maxChars: MAX_CV_CHARS });
+  return extractTextInBrowser(file, { maxBytes: MAX_CV_BYTES, maxChars: MAX_DOC_CHARS });
 }
 
 /** Asks the server's AI reader for the text of a scan or photo. The visitor has agreed to send it. */

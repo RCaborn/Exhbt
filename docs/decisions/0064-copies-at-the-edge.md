@@ -23,7 +23,7 @@ Nothing in our code holds on to that memory. For a page Next keeps, Next opens s
 
 **A stranger gets a copy.** `worker.mjs` is what Cloudflare runs. It hands out a finished page from Cloudflare's cache, which costs no drawing, and sends everything else to the site. The rule is `lib/edge-copies.ts`:
 
-- The public pages on www, with the example's looks and an affiliate's name in the address, and the first screens of Log in and the start on app.
+- The public pages on www, with the example's looks and an affiliate's name in the address, the three pages about affiliates (once those are on), and the first screens of Log in and the start on app.
 - Only without a cookie of ours. Somebody signed in, a founder with a pass and an admin trying a part get their own page, drawn for them.
 - Never a person's own address. What they change or take down has to show at once.
 - Search engines and link previews have copies of their own, because Next puts a page's title and picture somewhere else for them.
@@ -31,7 +31,7 @@ Nothing in our code holds on to that memory. For a page Next keeps, Next opens s
 - A page that failed in part isn't kept. Nor is one that had to leave something out because nobody answered in time: Google's button while Supabase is slow, or who sent somebody while the database is. Such a place puts `<NoCopy />` on the page.
 - The ads page `/start` is always drawn, because which page it is depends on where the visitor comes from. Give it a copy before paying for many ads.
 
-**A minute old, or older when nobody asked.** A copy older than a minute is still handed out while a new one is drawn, one drawing a second at most. On a quiet day a visitor may see a page from hours ago. That is fine for the pages on www, because they change with a deploy or a variable in the dashboard, and either starts with no copies: the Worker's own number is in each copy's address. Log in and the start also go by a setting in Supabase, and a page from somebody's link by the database, so those are kept for ten minutes at most.
+**A minute old, or older when nobody asked.** A copy older than a minute is still handed out while a new one is drawn, one drawing a second at most. On a quiet day a visitor may see a page from hours ago. That is fine for the pages on www, because they change with a deploy or a variable in the dashboard, and either starts with no copies: the Worker's own number is in each copy's address. Log in and the start also go by a setting in Supabase, a page from somebody's link by the database, and the affiliates' kit by the month, so those are kept for ten minutes at most.
 
 **A crowd at a page with no copy yet**, as in the first second after a deploy, waits for the first one's page instead of having it drawn two hundred times. Each looks at the cache every so often, for three seconds at most, because at Cloudflare one visitor's request can't wait on what another's started. A cache that hangs holds nobody up for more than half a second.
 

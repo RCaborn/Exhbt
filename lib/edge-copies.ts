@@ -21,7 +21,7 @@ export const DRAW_EVERY_MS = 1_000;
 const KEPT_S = 86_400;
 /**
  * After ten minutes, where a page says something that can change without a deploy: Supabase tells the pages on app whether Google
- * logs people in, and the database tells a page from somebody's link who sent it.
+ * logs people in, the database tells a page from somebody's link who sent it, and the affiliates' kit says what to post this month.
  */
 const TOLD_S = 600;
 /** Everybody who asks for a page that has no copy yet, while it is being drawn for the first of them, looks for that one this often before being drawn for. In all it is under three seconds. */
@@ -34,7 +34,7 @@ const SHELF_MS = 500;
 export const NO_COPY = "data-no-copy";
 
 const PAGES: Record<string, RegExp> = {
-  [MARKETING_HOST]: /^\/(?:|pricing|universities|what-is-an-exhbt|how-to-read-an-exhbt|demo|(?:demo|legal)\/[a-z0-9-]+|robots\.txt|sitemap\.xml|og\/[a-z0-9-]+\.png)$/,
+  [MARKETING_HOST]: /^\/(?:|pricing|universities|what-is-an-exhbt|how-to-read-an-exhbt|demo|(?:demo|legal)\/[a-z0-9-]+|affiliates(?:\/(?:kit|terms))?|robots\.txt|sitemap\.xml|og\/[a-z0-9-]+\.png)$/,
   [APP_HOST]: /^\/(?:login|login\/new|build)$/,
 };
 /** Whether a public address has a copy, for the two hosts the site itself answers at. A person's own address never has one: what they take down has to be gone at once. */
@@ -94,7 +94,7 @@ export async function copyOf(request: Request, release: string | undefined): Pro
   return {
     at: `https://${url.host}/.copies/${release}/${kind}${url.pathname}${words}`,
     ask: new Request(`https://${url.host}${url.pathname}${words}`, { headers }),
-    keptFor: url.host === APP_HOST || asked.has("with") ? TOLD_S : KEPT_S,
+    keptFor: url.host === APP_HOST || asked.has("with") || url.pathname === "/affiliates/kit" ? TOLD_S : KEPT_S,
   };
 }
 

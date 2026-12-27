@@ -11,6 +11,8 @@ export function NewJobForm() {
   const [state, action] = useActionState<NewJobState, FormData>(startRoadmapForJob, undefined);
   // Marks the form once the page is interactive (tests wait for it). The button is never disabled:
   // a greyed-out label is hard to read, and the browser's own "required" check explains an empty field.
+  // Kept here, so that an answer that is turned down is still in the box: a form is emptied once its action ends.
+  const [job, setJob] = useState("");
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
 
@@ -25,7 +27,8 @@ export function NewJobForm() {
           name="targetRole"
           required
           minLength={2}
-          maxLength={300}
+          value={job}
+          onChange={(e) => setJob(e.target.value)}
           placeholder="e.g. Product manager"
           aria-invalid={state?.fieldError ? true : undefined}
           aria-describedby={state?.fieldError ? "newJob-error" : undefined}

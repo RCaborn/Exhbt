@@ -25,8 +25,8 @@ export type Limits = {
   triesPerAccount: number;
 };
 
-/** The live site's numbers. */
-export const LIMITS: Limits = { emailsPerConnection: 30, emailsPerAddress: 3, triesPerConnection: 60, triesPerAccount: 10 };
+/** The live site's numbers. Sixty emails, so that a lecture room of forty can start at once (lib/connection-limit.ts) and some may ask again. */
+export const LIMITS: Limits = { emailsPerConnection: 60, emailsPerAddress: 3, triesPerConnection: 60, triesPerAccount: 10 };
 
 /**
  * The numbers for this server. A test suite runs from one address, so it raises the two per-connection numbers with

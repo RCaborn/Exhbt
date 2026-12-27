@@ -1,10 +1,9 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { affiliatesSwitch } from "./affiliates-switch-server";
-import { DAYS_HELD, DAYS_TO_PAY, joinProblem, nameFrom, nameProblem, nameShown, nextPayment, notASale, paymentsIn, standing, stateOf, TAKEN, voidReason, type Charge } from "./affiliates";
+import { DAYS_HELD, DAYS_TO_PAY, joinProblem, mayWait, nameFrom, nameProblem, nameShown, nextPayment, notASale, paymentsIn, standing, stateOf, stillOpen, TAKEN, voidReason, type Charge, type State } from "./affiliates";
 import { runInBackground } from "./background";
 import { AFFILIATE_PENCE } from "./entitlements";
-import { APEX } from "./hosts";
 import { AFFILIATE_TERMS } from "./legal";
 import { allowView, asksNotToBeCounted, isVisit } from "./page-views";
 import { sign, verify } from "./signed";
@@ -42,35 +41,12 @@ const orNotReady = async <T extends Done>(work: () => Promise<T>): Promise<T | D
 
 /* ---------------- From the link to the account ---------------- */
 
-const COOKIE = "exhbt_ref";
-const REMEMBERED_S = 30 * 24 * 60 * 60;
-
-/** One cookie for www and the app. Whatever takes it out has to say the same domain, or a browser keeps it. */
-async function cookieAs(value: string, maxAge: number) {
-  const h = await headers();
-  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").toLowerCase().replace(/:\d+$/, "");
-  const ours = host === APEX || host.endsWith(`.${APEX}`);
-  return { name: COOKIE, value, path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge, ...(ours && { domain: `.${APEX}` }) } as const;
-}
-export async function forgetSender(): Promise<void> {
-  (await cookies()).set(await cookieAs("", 0));
-}
-/** After a clear Yes, and never otherwise. */
-export async function remember(name: string): Promise<void> {
-  if ((await findOpen(name)) === null) return;
-  (await cookies()).set(await cookieAs(await sign(`with|${name}|${Date.now()}`), REMEMBERED_S));
-}
-async function remembered(): Promise<string | null> {
-  const [word, name, at] = ((await verify((await cookies()).get(COOKIE)?.value)) ?? "").split("|");
-  return word === "with" && Date.now() - Number(at) < REMEMBERED_S * 1000 ? name! : null;
-}
-
-/** The student's side of a page they came to by a link: who sent them, and whether they said to remember it. Null for a name nobody has, and "unread" when the database didn't say. */
-export async function sentBy(said: unknown): Promise<{ name: string; kept: boolean } | "unread" | null> {
+/** Who sent the reader of a page they came to by a link: null for a name nobody has, and "unread" when the database didn't say. The name is in the address and nowhere else. */
+export async function sentBy(said: unknown): Promise<{ name: string } | "unread" | null> {
   const name = asSender(said);
   try {
     const a = name && (await affiliatesSwitch()) ? await findOpen(name) : null;
-    return a && { name: a.name, kept: (await remembered()) === a.name };
+    return a && { name: a.name };
   } catch (e) {
     console.error(`[affiliates] sender not read: ${(e as Error).message}`);
     return "unread";
@@ -98,12 +74,10 @@ function firstIn(user: SignedIn): number {
 export async function recordSender(user: SignedIn, next: string): Promise<string> {
   try {
     if ((await affiliatesSwitch()) && Date.now() - firstIn(user) < NEW_FOR_MS) {
-      const name = senderIn(next) ?? (await remembered());
+      const name = senderIn(next);
       const sender = name && (await findOpen(name));
       const store = getStore();
       if (sender && sender.userId !== user.id && !(await store.getReferral(user.id)) && (await store.setReferrer(user.id, sender.userId))) await store.logEvent("referral_recorded", user.id);
-      // It is for signing up, which they now have, whether or not it still named anybody.
-      if ((await cookies()).has(COOKIE)) await forgetSender();
     }
   } catch (e) {
     console.error(`[affiliates] sender not saved: ${(e as Error).message}`);
@@ -111,13 +85,15 @@ export async function recordSender(user: SignedIn, next: string): Promise<string
   return dropSender(next);
 }
 
+/** The most openings counted from one connection in a minute. A lecture room on one Wi-Fi is one connection. */
+const A_MINUTE = 120;
 /** Kept by the hour, under the affiliate, with nothing of the visitor. */
 async function count(event: EventName, name: string): Promise<Affiliate | null> {
   try {
     const a = (await affiliatesSwitch()) ? await findOpen(name) : null;
     const h = await headers();
     const from = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-    if (a && isVisit(h) && !asksNotToBeCounted(h) && allowView(`${event} ${from}`, 30)) runInBackground(getStore().logEvent(event, a.userId));
+    if (a && isVisit(h) && !asksNotToBeCounted(h) && allowView(`${event} ${from}`, A_MINUTE)) runInBackground(getStore().logEvent(event, a.userId));
     return a;
   } catch (e) {
     console.error(`[affiliates] link not read: ${(e as Error).message}`);
@@ -138,20 +114,25 @@ async function paidBefore(userId: string, but?: string): Promise<boolean> {
 const accountMade = async (userId: string) => new Date((await getStore().getOwnPortfolioProfile(userId)).createdAt ?? 0);
 const isPast = async (userId: string) => Date.now() - (await accountMade(userId)).getTime() > DAYS_TO_PAY * DAY;
 
-export async function senderOf(userId: string): Promise<{ name: string | null; canChange: boolean }> {
+/** `left`: their link is closed, so a sale earns them nothing (notASale). `came`: nobody is saved, and this is whose link they came by with an account they had already. */
+export type WhoSent = { name: string | null; left: boolean; canChange: boolean; came: string | null };
+/** `said` is the name in the address. */
+export async function senderOf(userId: string, said?: unknown): Promise<WhoSent> {
   const store = getStore();
   const row = await store.getReferral(userId);
   const sender = row?.referrerId ? await store.getAffiliate(row.referrerId) : null;
   const canChange = (!row || row.status === "pending") && !(await paidBefore(userId)) && !(await isPast(userId));
-  return { name: sender?.name ?? null, canChange };
+  const came = !sender && canChange ? await findOpen(asSender(said) ?? "") : null;
+  return { name: sender?.name ?? null, left: !!sender && stateOf(sender) === "left", canChange, came: came && came.userId !== userId ? came.name : null };
 }
 
 /** Typed on Billing, or a pasted link. Nothing typed takes the sender out. */
 export const saySender = (userId: string, typed: unknown): Promise<Done> =>
   orNotReady(async () => {
     const name = nameFrom(typed);
-    const sender = name ? await findOpen(name) : null;
+    const sender = name && !nameProblem(name) ? await getStore().findAffiliate(name) : null;
     if (name && !sender) return no("Nobody has that name. Check it with whoever sent you.");
+    if (sender && stateOf(sender) !== "open") return no("That link isn’t open at the moment. Check with whoever sent you.");
     if (sender?.userId === userId) return no("That’s you. Your link is for sending somebody else.");
     if (await paidBefore(userId)) return no("You’ve paid for a plan already, so this can’t change now.");
     if (await isPast(userId)) return no(`You can say who sent you for ${DAYS_TO_PAY} days after you make your account. That’s passed.`);
@@ -184,6 +165,12 @@ export async function recordSale(p: { userId: string; livemode: boolean; paid: b
 }
 
 /* ---------------- An affiliate's own side ---------------- */
+
+/** Today. In development it can be the day /dev/affiliates?day= was given, so that the list of a 1st can be looked at on any day. */
+export async function today(): Promise<Date> {
+  const day = process.env.NODE_ENV === "production" ? NaN : Date.parse((await cookies()).get("exhbt-dev-day")?.value ?? "");
+  return Number.isNaN(day) ? new Date() : new Date(day);
+}
 
 const PAUSED = "Your link is paused. Email us and we’ll look at it with you.";
 
@@ -220,7 +207,7 @@ export async function myAffiliate(userId: string, now = new Date()) {
   if (!a) return null;
   const [rows, opened, started] = await Promise.all([store.listReferrals(userId), ...(["affiliate_opened", "affiliate_started"] as const).map((e) => store.countRecentEventsForUser(e, userId, EVER))] as const);
   const { pence, off, ready, waiting } = standing(rows, stateOf(a), now);
-  const next = nextPayment(rows, a, now);
+  const next = nextPayment(rows, a, now), wait = mayWait(rows, a, now);
   const sales = rows.filter((r) => r.earnedAt && !r.voidedAt);
   return {
     name: a.name,
@@ -230,8 +217,8 @@ export async function myAffiliate(userId: string, now = new Date()) {
     pence,
     /** Students whose money came back after we had paid for them. It comes out of the next payment. */
     off: off.length,
-    /** The payment they get next. `owed` is what it comes to, and `due` is nothing while that is too little, or held. */
-    payment: { day: next.day, late: next.late, students: next.ready.length, off: { students: next.off.length, pence: next.pence.off }, owed: next.pence.ready, due: next.pence.due },
+    /** The payment they get next. `owed` is what it comes to, and `due` is nothing while that is too little, or held. `wait` is the part a founder may leave for the 1st after. */
+    payment: { day: next.day, late: next.late, students: next.ready.length, off: { students: next.off.length, pence: next.pence.off }, owed: next.pence.ready, due: next.pence.due, wait: wait && { students: wait.rows.length, pence: wait.pence, until: wait.after } },
     // Not which founder pressed Paid.
     payments: paymentsIn(rows).map(({ ref, at, students, off, pence }) => ({ ref, at, students, off, pence })),
     /** One for each student who paid, for the dots: the day, and how far their money has come. Never who. */
@@ -270,6 +257,7 @@ const DISPUTED_FOR = 130 * DAY;
 const AT_ONCE = 10;
 
 export type ToPay = AffiliatePerson & {
+  state: State;
   /** The rows this payment is made of, and those it comes out of. */
   ready: Referral[];
   off: Referral[];
@@ -284,6 +272,8 @@ export type ToPay = AffiliatePerson & {
   look: { sameCard: number; inAMonth: number };
   /** What there is to look at: the sales in this payment, and any on a card that was used twice, which has a letter. `student` is null once they've gone. */
   sales: { id: string; student: string | null; at: string; plan: Referral["plan"]; card: string | null }[];
+  /** What is in this payment for students who can still change their mind, once the payment is due. `stays`: it can't be left, for without it there would be too little to pay. */
+  open: { students: number; pence: number; until: Date; stays: boolean } | null;
 };
 /** A payment that has been marked, for a founder who has to take that back. */
 export type Marked = { ref: string; at: string; to: string; toName: string; pence: number; by: string | null };
@@ -293,9 +283,10 @@ const LATELY = 40 * DAY;
 /**
  * Asks Stripe about each sale that could be in somebody's next payment, voids the refunded and the disputed, and says who is to
  * be paid, for which 1st. A sale Stripe can't be asked about isn't paid this time, though it still counts as a student who paid:
- * `unchecked` is how many.
+ * `unchecked` is how many. `open` is what is due for students who can still change their mind, and `leaves` what of it can wait for
+ * the 1st after (mayWait). With `leaveOpen` that is left off the list.
  */
-export async function foundersList(by: string, now = new Date(), ask = firstCharge) {
+export async function foundersList(by: string, now = new Date(), ask = firstCharge, leaveOpen = false) {
   await onlyFounders(by);
   const store = getStore();
   const [people, all] = await Promise.all([store.listAffiliates(), store.listReferrals()]);
@@ -324,7 +315,9 @@ export async function foundersList(by: string, now = new Date(), ask = firstChar
       const sent = all.filter((r) => r.referrerId === p.userId);
       const theirs = sent.filter((r) => !unchecked.has(r.id));
       const { waiting, paid } = standing(theirs, stateOf(p), now).pence;
-      const { ready, off, pence, manyInAMonth, day, isDue, late } = nextPayment(theirs, p, now);
+      const next = nextPayment(theirs, p, now), open = next.isDue ? stillOpen(next.ready, now) : null;
+      const wait = open && mayWait(theirs, p, now);
+      const { ready, off, pence, manyInAMonth, day, isDue, late } = wait && leaveOpen ? wait.rest : next;
       const used = theirs.flatMap((r) => cards.get(r.id) ?? []);
       const twice = [...new Set(used.filter((c) => used.indexOf(c) !== used.lastIndexOf(c)))];
       const letter = (r: Referral) => (twice.includes(cards.get(r.id) ?? "") ? String.fromCharCode(65 + twice.indexOf(cards.get(r.id)!)) : null);
@@ -333,6 +326,8 @@ export async function foundersList(by: string, now = new Date(), ask = firstChar
       return {
         ...p, state: stateOf(p), students, ready, off, waitingPence: waiting, paidPence: paid, pence: pence.due, day, isDue, late, reference: await referenceFor(ready),
         look: { sameCard: used.filter((c) => twice.includes(c)).length, inAMonth: manyInAMonth },
+        // Money to come off can make the payment less than the sales in it that are open.
+        open: open && { students: open.rows.length, pence: Math.min(open.pence, next.pence.due), until: open.until, stays: !wait },
         sales: theirs.filter((r) => ready.includes(r) || letter(r)).map((r) => ({ id: r.id, student: r.referredId, at: r.earnedAt!, plan: r.plan, card: letter(r) })),
       };
     }),
@@ -342,8 +337,12 @@ export async function foundersList(by: string, now = new Date(), ask = firstChar
     .filter((m) => now.getTime() - Date.parse(m.at) < LATELY)
     .sort((a, b) => b.at.localeCompare(a.at));
   const names = new Map(await Promise.all([...new Set(marked.map((m) => m.by))].map(async (id) => [id, id && (await store.getOwnPortfolioProfile(id)).name] as const)));
+  const open = list.flatMap((p) => p.open ?? []), leaves = open.filter((o) => !o.stays);
+  const both = (of: typeof open) => ({ students: of.reduce((n, o) => n + o.students, 0), pence: of.reduce((n, o) => n + o.pence, 0) });
   return {
     next: new Date(next1st),
+    open: open.length ? { ...both(open), until: new Date(Math.max(...open.map((o) => o.until.getTime()))) } : null,
+    leaves: leaves.length ? both(leaves) : null,
     toPay: list.filter((p) => p.pence > 0).sort((a, b) => b.pence - a.pence),
     marked: marked.map((m) => ({ ...m, by: names.get(m.by) ?? null })),
     everyone: list,
@@ -362,15 +361,15 @@ async function referenceFor(rows: Referral[]): Promise<string> {
 export const shownToPay = (people: Pick<ToPay, "ready" | "off" | "reference">[]): Promise<string> =>
   sign(`pay|${JSON.stringify(people.flatMap((p) => [...p.ready.map((r) => ({ id: r.id, ref: p.reference, off: false })), ...p.off.map((r) => ({ id: r.id, ref: p.reference, off: true }))]))}`);
 
-/** All that was shown is marked paid, once, with who pressed and when. Anybody who presses second is told who was first. */
-export const markPaid = async (by: string, shown: string): Promise<Done> => {
+/** All that was shown is marked paid, once, with who pressed and when. Anybody who presses second is told who was first. `now` is the page's own day (today). */
+export const markPaid = async (by: string, shown: string, now = new Date()): Promise<Done> => {
   await onlyFounders(by);
   return orNotReady(async () => {
     const said = await verify(shown);
     if (!said?.startsWith("pay|")) return no("We couldn’t read that list. Open the page again.");
     const rows = JSON.parse(said.slice(4)) as PaidRow[];
     const store = getStore();
-    if (await store.payAffiliates(by, rows)) return { ok: true };
+    if (await store.payAffiliates(by, rows, now)) return { ok: true };
     const was = (await store.listReferrals()).find((r) => r.status === "credited" && rows.some((x) => x.id === r.id && !x.off));
     const who = was?.paidBy === by ? "You" : ((was?.paidBy && (await store.getOwnPortfolioProfile(was.paidBy)).name) || "Somebody");
     return no(was ? `${who} marked these paid at ${at(was.creditedAt!)}. Nothing has changed.` : "This list has changed since you opened it. Open the page again.");
@@ -390,12 +389,11 @@ const at = (when: string) => {
   return `${uk({ hour: "2-digit", minute: "2-digit" })} on ${uk({ day: "numeric", month: "long" })}`;
 };
 
-/** Paused: their link sends nobody, and nothing of theirs is paid until it is open again. */
-export async function pause(by: string, userId: string): Promise<void> {
+/** Paused: their link sends nobody, and nothing of theirs is paid until it is open again. Neither does anything to somebody who has left: it would open the link they closed. */
+export const pause = (by: string, userId: string) => turn(by, userId, "open", "paused");
+export const unpause = (by: string, userId: string) => turn(by, userId, "paused", null);
+async function turn(by: string, userId: string, from: State, to: "paused" | null): Promise<void> {
   await onlyFounders(by);
-  await getStore().closeAffiliate(userId, "paused");
-}
-export async function unpause(by: string, userId: string): Promise<void> {
-  await onlyFounders(by);
-  await getStore().closeAffiliate(userId, null);
+  const a = await getStore().getAffiliate(userId);
+  if (a && stateOf(a) === from) await getStore().closeAffiliate(userId, to);
 }

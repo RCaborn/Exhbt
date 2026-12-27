@@ -1,0 +1,3332 @@
+{
+ "says": {
+  "premium": "£9 a year",
+  "max": "£20 a year",
+  "projects": 4,
+  "words": 200,
+  "days": 14
+ },
+ "pieces": [
+  {
+   "id": "geography",
+   "set": "course",
+   "name": "Geography",
+   "alt": "A cross-section of a river with lines of equal speed. Somebody in green waders stands on its bed beside a rod with a small propeller on its end, which measures the flow.",
+   "did": "You stood in a river in February.",
+   "says": "Your CV says “Teamwork”. Show them the river. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "engineering",
+   "set": "course",
+   "name": "Engineering",
+   "alt": "A graph of load against deflection for 31 beams. Thirty lines end in a cross where the beam broke, and a thick one, beam 31, is still holding. Under them, a beam on two supports has snapped in the middle.",
+   "did": "You broke 30 beams to find out why.",
+   "says": "Your CV says “Problem solving”. Show them the one that held. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1293,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "maths",
+   "set": "course",
+   "name": "Maths",
+   "alt": "The sum 1 + 3 + 5 + … + (2n − 1) = n², and beside it the picture that proves it: a square of 196 dots, 14 by 14, built from L-shaped rows of 1, 3, 5 and so on.",
+   "did": "You proved it for every number there is.",
+   "says": "Your CV says “Numerate”. Show them the proof. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "archaeology",
+   "set": "course",
+   "name": "Archaeology",
+   "alt": "The side of a dug trench in five numbered layers, with a scale bar of 50 centimetres. A tiny button in layer 104 is ringed and shown again close to.",
+   "did": "You dug for six weeks and found a button.",
+   "says": "Your CV says “Works well outdoors”. Show them the button. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "biology",
+   "set": "course",
+   "name": "Biology",
+   "alt": "Rows of 1,204 small beetles. The 31 green ones are of one species, and one of those is ringed and seen close to through a lens.",
+   "did": "You counted 1,204 beetles.",
+   "says": "Your CV says “Attention to detail”. Show them the beetles. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "psychology",
+   "set": "course",
+   "name": "Psychology",
+   "alt": "Forty thin grey lines, one for each person, from the words they remembered with their phone in the room to the words they remembered with it outside. A thick green line over them runs from an average of 9.2 words up to 11.9.",
+   "did": "You took 40 people’s phones away.",
+   "says": "Your CV says “Good with people”. Show them all 40. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "nursing",
+   "set": "course",
+   "name": "Nursing",
+   "alt": "120 streams of water in order of length, one for each hospital visitor's hand wash, with a line at 20 seconds. The 45 that reached it are darker, and two soapy hands wash below.",
+   "did": "You timed 120 hand washes.",
+   "says": "Your CV says “Observation skills”. Show them all 120. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "computer-science",
+   "set": "course",
+   "name": "Computer science",
+   "alt": "Forty faint training curves that stall, crash or collapse, each ending in a small cross, and a forty-first in green that climbs past all of them.",
+   "did": "You broke it 40 times. Then it worked.",
+   "says": "Your CV says “Python”. Show them run 41. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "economics",
+   "set": "course",
+   "name": "Economics",
+   "alt": "A thin line knotted over itself through 60 dots, a dot for each year, with inflation up the side and unemployment along the foot. One heavy stretch is pulled out of the knot: six years in a row when both went up.",
+   "did": "You untangled 60 years of inflation.",
+   "says": "Your CV says “Good with spreadsheets”. Show them the knot. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "history",
+   "set": "course",
+   "name": "History",
+   "alt": "300 small envelopes stacked by month from January to December 1916, tallest in July with 48. One of July's is drawn large, marked On Active Service, with a field post office postmark of 14 July 1916.",
+   "did": "You read 300 letters from 1916.",
+   "says": "Your CV says “Research skills”. Show them July. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "chemistry",
+   "set": "course",
+   "name": "Chemistry",
+   "alt": "Nine NMR spectra one in front of another. Runs one to eight are crowded with extra peaks; run nine, at the front in green, has a few clean ones.",
+   "did": "You got it on the ninth go.",
+   "says": "Your CV says “Laboratory experience”. Show them run nine. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "physics",
+   "set": "course",
+   "name": "Physics",
+   "alt": "2,500 dots of a star's brightness over time with a shallow dip in the middle, and above it the star with a small planet crossing its face at three places.",
+   "did": "You found a planet in the noise.",
+   "says": "Your CV says “Analytical”. Show them the planet. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "business",
+   "set": "course",
+   "name": "Business and marketing",
+   "alt": "Two hundred small shoppers standing in four crowds by why they left: delivery cost 84, had to make an account 52, just looking 41, size sold out 23.",
+   "did": "You asked 200 shoppers why they left.",
+   "says": "Your CV says “Communication skills”. Show them what they said. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1298,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "fashion",
+   "set": "course",
+   "name": "Fashion and textiles",
+   "alt": "The paper pattern for the front of a bodice drawn eleven times, ten in fine grey and the last in green with its darts, notches, grain line and seam allowance.",
+   "did": "You cut the pattern eleven times.",
+   "says": "Your CV says “Creative”. Show them the eleventh. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "law",
+   "set": "course",
+   "name": "Law",
+   "alt": "Eighty-six cases as dots along a line in the order they were decided, joined by arcs to the earlier cases they rely on; one case near the start is green, with every arc that leads to it.",
+   "did": "You read 86 cases to find the one that mattered.",
+   "says": "Your CV says “Research and analysis”. Show them the case. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sport",
+   "set": "course",
+   "name": "Sport science",
+   "alt": "Twenty-two runs over 60 metres, one line for each sprinter with the quickest at the top and a dot for every second, seven dots on the quickest line with a sprinter in mid-stride over each, and rain falling across it.",
+   "did": "You timed 22 sprinters in the rain.",
+   "says": "Your CV says “Motivated”. Show them the times. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "architecture",
+   "set": "course",
+   "name": "Architecture",
+   "alt": "A section through a concrete staircase of 14 risers with a landing halfway, its balusters and green handrail beyond the cut, with its sizes in millimetres, and a person with a drawing tube standing at the bottom.",
+   "did": "You drew one staircase for three weeks.",
+   "says": "Your CV says “CAD (intermediate)”. Show them the stairs. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "food",
+   "set": "course",
+   "name": "Food science",
+   "alt": "Eighteen slices of bread in rows, some flat, one collapsed and one with a cavern under its crust; the eighteenth is tall and even, with a thick dark crust.",
+   "did": "You baked the same loaf 18 times.",
+   "says": "Your CV says “Works well under pressure”. Show them the loaf. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "education",
+   "set": "course",
+   "name": "Education",
+   "alt": "The same classroom of 28 desks in week 1 and week 10, with a speech bubble on each desk that is larger the more often that child spoke. The quiet 14 are filled in: small dots in week 1, and in week 10 speech bubbles of all sizes, some still small.",
+   "did": "You got the quiet half of the class talking.",
+   "says": "Your CV says “Good with children”. Show them week 10. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "politics",
+   "set": "course",
+   "name": "Politics",
+   "alt": "A council chamber from above with 90 seats in a half circle, 61 of them filled in green for the councillors who picked up, and a telephone in the middle with its coiled cord running up an aisle.",
+   "did": "You rang 90 councillors.",
+   "says": "Your CV says “Confident on the phone”. Show them the 61. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "film",
+   "set": "course",
+   "name": "Film and media",
+   "alt": "540 small frames, one for each minute of nine hours, four of them green, with lines down to an editing timeline of four shots and their sound: a woman walking to a house on a hill, the back of her head as she looks at it, her face, and somebody in a doorway.",
+   "did": "You shot nine hours for four minutes.",
+   "says": "Your CV says “Video editing”. Show them the four minutes. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1294,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "ecology",
+   "set": "course",
+   "name": "Ecology",
+   "alt": "Bat calls from 10pm to 2am as a detector records them, in 15 groups, one for each pass. Each call is a steep sweep down with a flat tail: 11 passes of common pipistrelles at 45 kHz, and 4 of soprano pipistrelles at 55 kHz in heavier green. Under them flies a large green pipistrelle, its wings spread.",
+   "did": "You counted bats until 2am.",
+   "says": "Your CV says “Flexible”. Show them the bats. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "english",
+   "set": "course",
+   "name": "English",
+   "alt": "Nine novels as nine bands with a fine line for every page, darker wherever one word stands, and a scrap of a page with the word alone ringed.",
+   "did": "You chased one word through nine novels.",
+   "says": "Your CV says “Written communication”. Show them the word. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "linguistics",
+   "set": "course",
+   "name": "Linguistics",
+   "alt": "A vowel chart with 30 speakers in two ringed clouds: 17 who rhyme scone with gone, filled in green, and 13 who rhyme it with bone, with an arrow for the way that vowel moves as it is said. Along the foot, the sound wave of the word.",
+   "did": "You recorded 30 people saying scone.",
+   "says": "Your CV says “Good listener”. Show them the vowel. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "words",
+   "set": "pain",
+   "name": "10,000 words",
+   "alt": "The pages of a dissertation side by side, 10,000 small marks for its words, and nine green threads from nine of them to the one line a CV gives it.",
+   "did": "You wrote 10,000 words. Your CV used nine.",
+   "says": "Show them the rest. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "filename",
+   "set": "pain",
+   "name": "final_FINAL_v7",
+   "alt": "A folder window with seven files, from dissertation.docx to final_FINAL_v7.docx, do not open.docx and graph real one.xlsx, each with its date and size.",
+   "did": "Your best work is called final_FINAL_v7.docx.",
+   "says": "Give it a proper address. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "interview",
+   "set": "pain",
+   "name": "Tell me about a project",
+   "alt": "A large speech bubble that says I'll send you the link, with a small page inside: a title, one number, a graph of bikes hired by the hour on weekdays and at weekends, and the address your-name.exhbt.co.uk.",
+   "did": "“Tell me about a project.”",
+   "says": "Have it ready to send. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sameline",
+   "set": "pain",
+   "name": "Strong analytical skills",
+   "alt": "The line strong analytical skills, over and over in grey as it stands on CVs, and in the middle one graph in green: the weekly rent of 74 rooms, falling by about £17 for every kilometre from campus.",
+   "did": "Everyone’s CV says “strong analytical skills”.",
+   "says": "Show them the graph. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "silence",
+   "set": "pain",
+   "name": "Did anyone open it?",
+   "alt": "A long grey column of sent applications with a tick each, and one in green with two weeks of days under it: its link was copied on Thursday, then opened on Sunday at 16:35 and again on Monday at 09:10.",
+   "did": "You sent it. Did anyone open it?",
+   "says": "See when it was opened. A link for each job, with the times it was opened. Part of Max, £20 a year until you cancel. It can’t say who opened it.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1304,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "experience",
+   "set": "pain",
+   "name": "Experience required",
+   "alt": "An open cardboard folder labelled uni, with a lab report, a spreadsheet, a drawing of a bridge, a field notebook and a group project standing out of it.",
+   "did": "“Experience required.” It’s in a folder called uni.",
+   "says": "Get it out of there. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "name",
+   "set": "pain",
+   "name": "Only one of you",
+   "alt": "A sign ringed with lit bulbs reads ella-marsh.exhbt.co.uk. Under it, unlit, stand the names that are left for the next Ella Marsh: ella-marsh-2, ellamarsh98, the-real-ella-marsh, ella-marsh-uk and notthatellamarsh.",
+   "did": "Only one Ella Marsh gets",
+   "says": "Reserve yours. Turn coursework into a page for employers. Free to reserve. A page online is £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "missing",
+   "set": "pain",
+   "name": "What am I missing?",
+   "alt": "A job advert for a junior data analyst lists nine things. Six have a big tick. Three have an empty ring, and a line leads from each to its name, written large: dashboards, SQL and forecasting.",
+   "did": "You’ve got six of the nine things that job wants.",
+   "says": "Paste the advert and see. The skills roadmap shows what’s missing. It’s free. A page online is £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1303,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "nan",
+   "set": "pain",
+   "name": "Explain it to your nan",
+   "alt": "A thick bound dissertation lying on a table with sticky notes in it. Next to it one sheet with a title, 200 words and a graph leans on a teapot in a knitted cosy.",
+   "did": "Could your nan explain your dissertation?",
+   "says": "Get it down to 200 words. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1302,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "price",
+   "set": "pain",
+   "name": "£9 a year",
+   "alt": "A long till receipt: one page for employers, £9.00, with up to four projects and a graph from your own file included. Total £9.00, paid today, renews in a year. Beside it stands a stack of nine pound coins.",
+   "did": "Your coursework on its own page, for £9 a year.",
+   "says": "See it before you pay. Turn coursework into a page for employers. Renews each year until you cancel. 14 days to change your mind.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "fivejobs",
+   "set": "pain",
+   "name": "Five jobs, five pages",
+   "alt": "Five pages by the same person, each for another job and each opening with another project: a titration curve for a lab technician, a scatter graph for a data analyst, one large number for a science writer, a shore survey’s bars for a field ecologist, stacked bars for a policy assistant.",
+   "did": "You sent five employers the same page.",
+   "says": "Give each one its own. A page for each job, with the projects that fit it. Part of Max, £20 a year until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "group",
+   "set": "pain",
+   "name": "Group project",
+   "alt": "Five ropes, one for each person, run through eleven steps into one report. Yours is the black one, and its three steps, the survey, the statistics and the graphs, are each marked Mine.",
+   "did": "Five names on the report. Which part was yours?",
+   "says": "Mark your part. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "january",
+   "set": "season",
+   "name": "January",
+   "alt": "A tall pile of last year’s work with large labels: a group report, a lab book, a survey write-up and field notes. A small desk calendar for January stands beside it with nine closing dates ringed.",
+   "did": "Some applications close in January. Your coursework’s already done.",
+   "says": "Send it with the form. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "handin",
+   "set": "season",
+   "name": "Hand-in",
+   "alt": "Three things, numbered. One, the data: how tall cress grew at five strengths of salt. Two, the graph drawn from it, a straight line falling. Three, what was found, typed on a strip: 1 g/l more salt, 4 mm less height.",
+   "did": "Before you hand it in, save three things.",
+   "says": "You’ll want them when you apply. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1339,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "login",
+   "set": "season",
+   "name": "Graduation",
+   "alt": "A graduation cap in the air over an open folder labelled Uni drive. The folder is crumbling away at one side while three pieces of work fly out of it.",
+   "did": "Your uni login won’t last for ever.",
+   "says": "Save it. Then make the page. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "mint",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1296,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "firstyear",
+   "set": "season",
+   "name": "First year",
+   "alt": "Seven finished pieces from a first year pegged on a washing line: an essay, a lab book, a spreadsheet, a model of a molecule, a pendulum report, a map and a field notebook.",
+   "did": "“First year doesn’t count.”",
+   "says": "Show them first year. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "story": {
+     "w": 1080,
+     "h": 1920,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1421,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    },
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1305,
+       "w": 452,
+       "h": 42,
+       "room": 550,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 754,
+       "y": 1190,
+       "w": 262,
+       "h": 262,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "dissertation-1",
+   "set": "swipe",
+   "name": "One page from 10,000 words",
+   "alt": "Forty pages of a dissertation laid out in rows, 10,000 small marks for its words, and one green line drawn out of them.",
+   "did": "How to get 10,000 words onto one page.",
+   "tone": "ink",
+   "of": "dissertation",
+   "slide": 1,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "dissertation-2",
+   "set": "swipe",
+   "name": "One page from 10,000 words",
+   "alt": "A long dissertation title crossed out. Under it, in large letters, what a made-up study found: with a phone in the room, people forgot 4 more words in every 20. Below are the 20 words, seven of them grey and four struck through.",
+   "did": "Start with what you found.",
+   "tone": "ink",
+   "of": "dissertation",
+   "slide": 2,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "dissertation-3",
+   "set": "swipe",
+   "name": "One page from 10,000 words",
+   "alt": "One large graph with a dot for each of 40 people and a green line falling from 13 words to 9. Four small grey graphs stand under it. A made-up example.",
+   "did": "Keep one graph. The one that shows it.",
+   "tone": "ink",
+   "of": "dissertation",
+   "slide": 3,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "dissertation-4",
+   "set": "swipe",
+   "name": "One page from 10,000 words",
+   "alt": "A green path past four drawings: 40 people, two rooms with 20 seats each and a phone on the desk in one, somebody reading out 20 words, and tally marks for 13 and 9. A made-up example.",
+   "did": "Say how, in four steps.",
+   "tone": "ink",
+   "of": "dissertation",
+   "slide": 4,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "dissertation-5",
+   "set": "swipe",
+   "name": "One page from 10,000 words",
+   "alt": "Forty people in rows, 20 of them asleep, with a green line rising and falling above them and the letters zzz. The words say that half of them told me later they’d hardly slept.",
+   "did": "Say what you’d do differently.",
+   "tone": "ink",
+   "of": "dissertation",
+   "slide": 5,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "dissertation-6",
+   "set": "swipe",
+   "name": "One page from 10,000 words",
+   "alt": "The finished page of the made-up study at its own address, with the finding, the graph, the four steps and what to do differently.",
+   "says": "Then give it an address. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "ink",
+   "of": "dissertation",
+   "slide": 6,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "cvlines-1",
+   "set": "swipe",
+   "name": "Four lines to cut from your CV",
+   "alt": "A CV with four slots cut out of it. The strips lie across the page and read Strong analytical skills, Team player, Attention to detail and Good communicator. Scissors come in from the right.",
+   "did": "Four lines to cut from your CV.",
+   "tone": "paper",
+   "of": "cvlines",
+   "slide": 1,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "cvlines-2",
+   "set": "swipe",
+   "name": "Four lines to cut from your CV",
+   "alt": "Two hundred shopping trolleys pushed together in rows, 84 of them green. A made-up example.",
+   "did": "Asked 200 shoppers why they left. 84 said delivery cost.",
+   "tone": "paper",
+   "of": "cvlines",
+   "slide": 2,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "cvlines-3",
+   "set": "swipe",
+   "name": "Four lines to cut from your CV",
+   "alt": "Four people standing behind a model bridge with a weight of 48 newtons hung from it, and a fifth at the same table with the forces worked out on paper. The numbers are on the bars in green.",
+   "did": "Ran the numbers for a group of five. The others built the model.",
+   "tone": "paper",
+   "of": "cvlines",
+   "slide": 3,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "cvlines-4",
+   "set": "swipe",
+   "name": "Four lines to cut from your CV",
+   "alt": "Rows of 1,204 beetles and two hand counters. The first reads 1204, the second runs over the edge.",
+   "did": "Counted 1,204 beetles. Twice.",
+   "tone": "paper",
+   "of": "cvlines",
+   "slide": 4,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "cvlines-5",
+   "set": "swipe",
+   "name": "Four lines to cut from your CV",
+   "alt": "One page with 200 words about a made-up memory test and a graph that falls from 13 words remembered to 9.",
+   "did": "Explained my dissertation in 200 words and a graph.",
+   "tone": "paper",
+   "of": "cvlines",
+   "slide": 5,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "cvlines-6",
+   "set": "swipe",
+   "name": "Four lines to cut from your CV",
+   "alt": "The same CV with four new lines in place of the old ones, and the address of the work under the name.",
+   "says": "Then link to the work. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "tone": "paper",
+   "of": "cvlines",
+   "slide": 6,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "advert-1",
+   "set": "swipe",
+   "name": "How to read a job advert",
+   "alt": "A pair of glasses lying on a job advert. Through the lenses the words that matter are sharp and underlined; the rest is pale.",
+   "did": "How to read a job advert.",
+   "tone": "mint",
+   "of": "advert",
+   "slide": 1,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "advert-2",
+   "set": "swipe",
+   "name": "How to read a job advert",
+   "alt": "The same advert with passionate, dynamic, fast-paced and rockstar crossed out in pencil.",
+   "did": "Cross out the padding.",
+   "tone": "mint",
+   "of": "advert",
+   "slide": 2,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "advert-3",
+   "set": "swipe",
+   "name": "How to read a job advert",
+   "alt": "The same advert with SQL, weekly stock report, talk to the warehouse and explain it to people who don’t like numbers underlined in green.",
+   "did": "Underline what they’ll pay you to do.",
+   "tone": "mint",
+   "of": "advert",
+   "slide": 3,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "advert-4",
+   "set": "swipe",
+   "name": "How to read a job advert",
+   "alt": "The four things from the advert as a list. Three are ticked, each with a piece of coursework; the weekly stock report is not.",
+   "did": "Tick what you’ve done. Coursework counts.",
+   "tone": "mint",
+   "of": "advert",
+   "slide": 4,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "advert-5",
+   "set": "swipe",
+   "name": "How to read a job advert",
+   "alt": "Stacks of tuna tins on a shelf, counted on Sundays in October and November: 10, 7, 5, 2, then 11 again. A dashed line marks three.",
+   "did": "Pick one gap. Do a small project on it.",
+   "tone": "mint",
+   "of": "advert",
+   "slide": 5,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": []
+    }
+   }
+  },
+  {
+   "id": "advert-6",
+   "set": "swipe",
+   "name": "How to read a job advert",
+   "alt": "A job advert pasted into a box, and a list under it: three skills you have and one that is missing, with a project for it.",
+   "says": "Or paste the advert and get the list. Turn coursework into a page for employers. The skills roadmap is free. A page online is £9 a year, until you cancel.",
+   "tone": "mint",
+   "of": "advert",
+   "slide": 6,
+   "shapes": {
+    "post": {
+     "w": 1080,
+     "h": 1350,
+     "slots": [
+      {
+       "is": "link",
+       "x": 155,
+       "y": 1163,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "tearoff",
+   "set": "print",
+   "name": "Notice with strips to tear off",
+   "alt": "A CV with one word marked, Teamwork, beside a tall heap of a year's coursework with wellies, a jar of brushes and a hard hat on top. Ten strips to tear off at the foot, each with the address and what it costs.",
+   "did": "You did the work. Your CV gives it one line.",
+   "says": "Show them the work. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "shapes": {
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 134,
+       "y": 1037,
+       "w": 407,
+       "h": 38,
+       "room": 600,
+       "size": 38
+      },
+      {
+       "is": "qr",
+       "x": 832,
+       "y": 948,
+       "w": 204,
+       "h": 204,
+       "size": 30
+      },
+      {
+       "is": "link",
+       "x": 98,
+       "y": 1193,
+       "w": 31,
+       "h": 300,
+       "room": 300,
+       "two": 15.5,
+       "size": 25.5,
+       "turned": "90"
+      },
+      {
+       "is": "link",
+       "x": 200,
+       "y": 1193,
+       "w": 31,
+       "h": 300,
+       "room": 300,
+       "two": 15.5,
+       "size": 25.5,
+       "turned": "90"
+      },
+      {
+       "is": "link",
+       "x": 301,
+       "y": 1193,
+       "w": 31,
+       "h": 300,
+       "room": 300,
+       "two": 15.5,
+       "size": 25.5,
+       "turned": "90"
+      },
+      {
+       "is": "link",
+       "x": 403,
+       "y": 1193,
+       "w": 31,
+       "h": 300,
+       "room": 300,
+       "two": 15.5,
+       "size": 25.5,
+       "turned": "90"
+      },
+      {
+       "is": "link",
+       "x": 504,
+       "y": 1193,
+       "w": 31,
+       "h": 300,
+       "room": 300,
+       "two": 15.5,
+       "size": 25.5,
+       "turned": "90"
+      },
+      {
+       "is": "link",
+       "x": 606,
+       "y": 1193,
+       "w": 31,
+       "h": 300,
+       "room": 300,
+       "two": 15.5,
+       "size": 25.5,
+       "turned": "90"
+      },
+      {
+       "is": "link",
+       "x": 708,
+       "y": 1193,
+       "w": 31,
+       "h": 300,
+       "room": 300,
+       "two": 15.5,
+       "size": 25.5,
+       "turned": "90"
+      },
+      {
+       "is": "link",
+       "x": 809,
+       "y": 1193,
+       "w": 31,
+       "h": 300,
+       "room": 300,
+       "two": 15.5,
+       "size": 25.5,
+       "turned": "90"
+      },
+      {
+       "is": "link",
+       "x": 911,
+       "y": 1193,
+       "w": 31,
+       "h": 300,
+       "room": 300,
+       "two": 15.5,
+       "size": 25.5,
+       "turned": "90"
+      },
+      {
+       "is": "link",
+       "x": 1012,
+       "y": 1193,
+       "w": 31,
+       "h": 300,
+       "room": 300,
+       "two": 15.5,
+       "size": 25.5,
+       "turned": "90"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "poster",
+   "set": "print",
+   "name": "Poster for any course",
+   "alt": "One large black stag beetle and nineteen small line drawings of coursework in a grid, from a river and a flight of stairs to a maze and a loaf, each with the dull words a CV would use for it. Under the beetle: Attention to detail.",
+   "did": "You did the work. Your CV gives it one line.",
+   "says": "Show them the work. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "shapes": {
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 145,
+       "y": 1322,
+       "w": 452,
+       "h": 42,
+       "room": 566,
+       "size": 42
+      },
+      {
+       "is": "qr",
+       "x": 796,
+       "y": 1214,
+       "w": 244,
+       "h": 244,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "flyers",
+   "set": "print",
+   "name": "Four flyers to cut out",
+   "alt": "One white sheet with four small flyers and the lines to cut along. Two show a line that runs through a river with somebody standing in it, a flight of stairs and a curve, and ends flat under the word Teamwork; two show a handwritten field sheet turning into a web page.",
+   "did": "You did the work. Your CV gives it one line.",
+   "says": "Show them the work. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "shapes": {
+    "a4": {
+     "w": 1080,
+     "h": 1527,
+     "slots": [
+      {
+       "is": "link",
+       "x": 92,
+       "y": 487,
+       "w": 340,
+       "h": 32,
+       "room": 384,
+       "size": 32
+      },
+      {
+       "is": "qr",
+       "x": 322,
+       "y": 544,
+       "w": 200,
+       "h": 200,
+       "size": 30
+      },
+      {
+       "is": "link",
+       "x": 632,
+       "y": 487,
+       "w": 340,
+       "h": 32,
+       "room": 384,
+       "size": 32
+      },
+      {
+       "is": "qr",
+       "x": 862,
+       "y": 544,
+       "w": 200,
+       "h": 200,
+       "size": 30
+      },
+      {
+       "is": "link",
+       "x": 92,
+       "y": 1251,
+       "w": 340,
+       "h": 32,
+       "room": 384,
+       "size": 32
+      },
+      {
+       "is": "qr",
+       "x": 322,
+       "y": 1308,
+       "w": 200,
+       "h": 200,
+       "size": 30
+      },
+      {
+       "is": "link",
+       "x": 632,
+       "y": 1251,
+       "w": 340,
+       "h": 32,
+       "room": 384,
+       "size": 32
+      },
+      {
+       "is": "qr",
+       "x": 862,
+       "y": 1308,
+       "w": 200,
+       "h": 200,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "standup",
+   "set": "print",
+   "name": "Stand-up card for a stall",
+   "alt": "A white card to fold along the dashed line in the middle. Both sides say Coursework in, Page out, with a handwritten field sheet turning into a web page, and Ask me how.",
+   "did": "Coursework in. Page out.",
+   "says": "Ask me how. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "shapes": {
+    "a4-wide": {
+     "w": 1527,
+     "h": 1080,
+     "slots": [
+      {
+       "is": "link",
+       "x": 992,
+       "y": 117,
+       "w": 407,
+       "h": 38,
+       "room": 520,
+       "size": 38,
+       "turned": "180"
+      },
+      {
+       "is": "qr",
+       "x": 36,
+       "y": 41,
+       "w": 248,
+       "h": 248,
+       "size": 30
+      },
+      {
+       "is": "link",
+       "x": 128,
+       "y": 925,
+       "w": 407,
+       "h": 38,
+       "room": 520,
+       "size": 38
+      },
+      {
+       "is": "qr",
+       "x": 1243,
+       "y": 791,
+       "w": 248,
+       "h": 248,
+       "size": 30
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "slide-work",
+   "set": "slide",
+   "name": "One slide for the end of a lecture",
+   "alt": "One bright line runs across the slide: a river bed with somebody standing on it in waders, a flight of stairs, a curve over its counts, a loaf, a tremor. Then it goes flat under the word Teamwork.",
+   "did": "You did the work. Your CV gives it one line.",
+   "says": "Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "shapes": {
+    "wide": {
+     "w": 1920,
+     "h": 1080,
+     "slots": [
+      {
+       "is": "qr",
+       "x": 1438,
+       "y": 60,
+       "w": 410,
+       "h": 410,
+       "size": 30
+      },
+      {
+       "is": "link",
+       "x": 173,
+       "y": 959,
+       "w": 675,
+       "h": 62,
+       "room": 730,
+       "size": 62
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "slide-how",
+   "set": "slide",
+   "name": "How it works, on one slide",
+   "alt": "Three drawings: a handwritten field sheet being added, a list of its numbers being ticked, and a message with the link to the finished page.",
+   "did": "How coursework becomes a page.",
+   "says": "Add a file. Check every number. Send the link. Turn coursework into a page for employers. Free to build. Online it’s £9 a year, until you cancel.",
+   "shapes": {
+    "wide": {
+     "w": 1920,
+     "h": 1080,
+     "slots": [
+      {
+       "is": "qr",
+       "x": 1482,
+       "y": 322,
+       "w": 366,
+       "h": 366,
+       "size": 30
+      },
+      {
+       "is": "link",
+       "x": 173,
+       "y": 957,
+       "w": 675,
+       "h": 62,
+       "room": 730,
+       "size": 62
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "header",
+   "set": "print",
+   "name": "Newsletter header",
+   "alt": "Five line drawings in a row: a river with somebody standing in it in waders, a beetle, a flight of stairs, an ammonite and a runner, under the words Show them the work.",
+   "did": "Show them the work.",
+   "says": "Turn coursework into a page for employers.",
+   "shapes": {
+    "wide": {
+     "w": 1200,
+     "h": 600,
+     "slots": [
+      {
+       "is": "link",
+       "x": 137,
+       "y": 459,
+       "w": 452,
+       "h": 42,
+       "room": 520,
+       "size": 42
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sticker",
+   "set": "sticker",
+   "name": "Your address on its own",
+   "alt": "A white bar with the Exhbt logo and your address in it, and nothing round it.",
+   "shapes": {
+    "wide": {
+     "w": 1000,
+     "h": 140,
+     "slots": [
+      {
+       "is": "link",
+       "x": 115,
+       "y": 49,
+       "w": 452,
+       "h": 42,
+       "room": 830,
+       "size": 42
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,12 +1,13 @@
 "use server";
 
 import { redirect, unstable_rethrow } from "next/navigation";
-import { RoadmapInputSchema } from "@/lib/ai/schemas";
+import { RoadmapInputSchema, turnedDown } from "@/lib/ai/schemas";
 import { getStore } from "@/lib/store";
 import { getCurrentUser } from "@/lib/auth";
 import type { Plan } from "@/lib/entitlements";
 import { builderErrors, type BuilderField } from "@/lib/roadmap/builder-errors";
 import { createRoadmapFor } from "@/lib/roadmap-create";
+import { asSender, carry } from "@/lib/with";
 
 export type FormState = { error?: string; fieldErrors?: Partial<Record<BuilderField, string>>; step?: number } | undefined;
 
@@ -26,6 +27,7 @@ export async function startRoadmap(_prev: FormState, form: FormData): Promise<Fo
   // Parsing files on the server was removed: it doubled the Worker size and its CPU use.
   const parsed = RoadmapInputSchema.safeParse({
     targetRole: form.get("targetRole") ?? "",
+    advert: form.get("advert") ?? "",
     situation: form.get("situation") ?? undefined,
     situationDetail: form.get("situationDetail") ?? "",
     education: form.get("education") ?? "",
@@ -40,7 +42,7 @@ export async function startRoadmap(_prev: FormState, form: FormData): Promise<Fo
   try {
     const made = await createRoadmapFor(parsed.data, user);
     if (!made.ok) return { error: made.error, step: LAST_STEP };
-    redirect(`/roadmap/${made.id}`);
+    redirect(carry(`/roadmap/${made.id}`, asSender(form.get("with"))));
   } catch (e) {
     unstable_rethrow(e); // redirect() / notFound()
     console.error("startRoadmap failed", e);
@@ -52,7 +54,7 @@ export type NewJobState = { error?: string; limit?: { upgradeTo?: Plan }; fieldE
 
 /**
  * "New roadmap for a different job" on My roadmaps: only the job is asked for. Everything else
- * (situation, education, skills, CV) is copied from the person's newest roadmap, and the same
+ * (situation, education, skills, CV) is copied from the person's newest roadmap, but for the advert, which was another job's, and the same
  * checks as the builder apply (the plan's roadmaps per 30 days, the per-connection guard).
  */
 export async function startRoadmapForJob(_prev: NewJobState, form: FormData): Promise<NewJobState> {
@@ -60,13 +62,14 @@ export async function startRoadmapForJob(_prev: NewJobState, form: FormData): Pr
   if (!user) redirect("/login?next=/roadmap");
   const targetRole = String(form.get("targetRole") ?? "").trim();
   if (targetRole.length < 2) return { fieldError: "Describe the job you want." };
-  if (targetRole.length > 300) return { fieldError: "Keep the job to a short description." };
+  const problem = turnedDown("targetRole", targetRole);
+  if (problem) return { fieldError: problem };
 
   try {
     const latest = await getStore().latestRoadmapFor(user.id);
     if (!latest) redirect("/roadmap/new");
-    const parsed = RoadmapInputSchema.safeParse({ ...latest.input, targetRole });
-    if (!parsed.success) redirect(`/roadmap/new?from=${latest.id}&role=${encodeURIComponent(targetRole.slice(0, 120))}`);
+    const parsed = RoadmapInputSchema.safeParse({ ...latest.input, targetRole, advert: "" });
+    if (!parsed.success) redirect(`/roadmap/new?from=${latest.id}&role=${encodeURIComponent(targetRole)}`);
     const made = await createRoadmapFor(parsed.data, user);
     if (!made.ok) return { error: made.error, limit: made.limit };
     redirect(`/roadmap/${made.id}`);

@@ -131,7 +131,6 @@ test.describe("Affiliates (decision 0062)", () => {
     const { name } = await affiliate(page);
     await fresh(page, "off");
     expect((await page.request.get(`/with/${name}`, { maxRedirects: 0 })).status()).toBe(404);
-    expect((await page.request.post("/api/with", { form: { with: name, yes: "1", next: "/" }, maxRedirects: 0 })).status()).toBe(404);
     const email = `${unique("sam")}@example.com`;
     const back = await signIn(page, email, `/account?with=${name}`);
     expect(new URL(back.headers()["location"]!, "http://localhost").search).toBe("");
@@ -189,38 +188,6 @@ test.describe("Affiliates (decision 0062)", () => {
     expect(maya.mine).toMatchObject({ name, counts: { accounts: 1, paid: 0 } });
     expect(maya.mine!.counts.opened).toBeGreaterThan(0);
     expect(maya.mine!.counts.started).toBeGreaterThan(0);
-  });
-
-  test("Yes keeps the name for thirty days, No keeps nothing, and either way they stay on their page", async ({ page }) => {
-    const { name } = await affiliate(page);
-    const answer = (yes: string, over: Record<string, string> = {}, headers?: Record<string, string>) => page.request.post("/api/with", { form: { with: name, yes, next: `/pricing?with=${name}`, ...over }, headers, maxRedirects: 0 });
-    const to = (res: Awaited<ReturnType<typeof answer>>) => new URL(res.headers()["location"]!, "http://localhost").href;
-    await fresh(page);
-    expect(to(await answer("0"))).toMatch(new RegExp(`/pricing\\?with=${name}$`));
-    expect(await cookieOf(page)).toBeUndefined();
-    // A form on somebody else's page can't press Yes for a visitor.
-    expect((await answer("1", {}, { origin: "https://elsewhere.test" })).status()).toBe(403);
-    for (const over of [{ with: "nobody-has-this" }, { with: "" }]) await answer("1", over as Record<string, string>);
-    expect(await cookieOf(page)).toBeUndefined();
-    expect(to(await answer("1", { next: "https://elsewhere.test/" }))).toMatch(new RegExp(`^http://localhost(:\\d+)?/\\?with=${name}$`));
-    const kept = (await cookieOf(page))!;
-    expect(kept).toMatchObject({ httpOnly: true, sameSite: "Lax" });
-    const days = (kept.expires - Date.now() / 1000) / 86_400;
-    expect(days).toBeGreaterThan(29);
-    expect(days).toBeLessThanOrEqual(30);
-
-    // Another day, with nothing in the address.
-    await signIn(page, `${unique("sam")}@example.com`);
-    expect((await dev(page)).sender.name).toBe(name);
-    expect(await cookieOf(page)).toBeUndefined();
-    // Yes, and then No.
-    await fresh(page);
-    await answer("1");
-    expect(await cookieOf(page)).toBeDefined();
-    await answer("0");
-    expect(await cookieOf(page)).toBeUndefined();
-    await signIn(page, `${unique("sam")}@example.com`);
-    expect((await dev(page)).row).toBeNull();
   });
 
   test("a payment earns once however often Stripe sends it, and one at a pound earns nothing", async ({ page }) => {
@@ -282,13 +249,5 @@ test.describe("Affiliates (decision 0062)", () => {
     expect((await dev(page)).mine).toMatchObject({ name });
     await pressDelete();
     await expect(page).toHaveURL(/deleted=1/);
-  });
-
-  test("the cookie page and privacy page say referrals are not open yet", async ({ page }) => {
-    await page.goto("/legal/cookies");
-    await expect(page.getByRole("heading", { name: "Referral cookie (not in use yet)" })).toBeVisible();
-    await expect(page.getByText(/we set no referral cookie today/)).toBeVisible();
-    await page.goto("/legal/privacy");
-    await expect(page.getByText(/Referrals are not open yet/)).toBeVisible();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { InputGroup, InputGroupText } from "@astryxdesign/core/InputGroup";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import Link from "next/link";
@@ -8,10 +8,11 @@ import { askName, joinAction, type Joined } from "@/app/(app)/affiliates/actions
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
-import { affiliateLink, NAME_MAX, nameProblem, ON_A_STUDENT_VISA } from "@/lib/affiliates";
+import { useTypedEarly } from "@/components/ui/typed-early";
+import { affiliateLink, NAME_MAX, nameProblem, ON_A_STUDENT_VISA, plainLetters } from "@/lib/affiliates";
 
 const HOST = affiliateLink("").replace("https://", "");
-const tidy = (typed: string) => typed.toLowerCase().replace(/^.*\/with\//, "").replace(/[\s_.]+/g, "-").replace(/[^a-z0-9-]/g, "").slice(0, NAME_MAX);
+const tidy = (typed: string) => plainLetters(typed.toLowerCase()).replace(/^.*\/with\//, "").replace(/[\s_.]+/g, "-").replace(/[^a-z0-9-]/g, "").slice(0, NAME_MAX);
 
 /** The name in the link, looked up as they type, three ticks and one button. It posts without the script too, though only the script says what was wrong. */
 export function JoinForm() {
@@ -21,7 +22,7 @@ export function JoinForm() {
   /** What the server said, and of which name. */
   const [heard, setHeard] = useState<{ name: string; no: string | null } | null>(null);
   const [changed, setChanged] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useTypedEarly((typed) => setName(tidy(typed)));
 
   useEffect(() => {
     if (nameProblem(name)) return;
@@ -38,7 +39,7 @@ export function JoinForm() {
   useEffect(() => {
     setChanged(false);
     if (did?.at === "name") input.current?.focus();
-  }, [did]);
+  }, [did, input]);
 
   const refused = did?.at === "name" && !changed ? did.error : null;
   const no = refused ?? (name ? (nameProblem(name) ?? (heard?.name === name ? heard.no : null)) : null);
