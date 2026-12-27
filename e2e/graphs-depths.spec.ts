@@ -1,5 +1,5 @@
 import { gzipSync } from "node:zlib";
-import { AxeBuilder } from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type APIRequestContext, type Locator, type Page, type Response } from "@playwright/test";
 import { loadBindings, minify } from "next/dist/build/swc";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";

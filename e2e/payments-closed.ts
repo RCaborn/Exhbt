@@ -183,7 +183,9 @@ export async function freeEndingAfterAFailedSave(page: Page) {
   expect((await readStored(page, id)).working.title).not.toBe(title);
 
   await page.unroute(edit);
-  await s.getByRole("button", { name: "Retry", exact: true }).click();
+  // By keyboard: Retry goes as it is pressed, and the focus stays in the sheet.
+  await s.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+  await expect(s.locator("[data-review]")).toBeFocused();
   await expect(s.getByRole("heading", { level: 3, name: "Saved. Only you can see it." })).toBeVisible();
   expect((await readStored(page, id)).working.title).toBe(title);
 }
@@ -321,7 +323,9 @@ export async function freeFinishAfterAFailedSave(page: Page) {
   expect((await readStored(page, id)).working.title).not.toBe(title);
 
   await page.unroute(edit);
-  await f.getByRole("button", { name: "Retry", exact: true }).click();
+  await f.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+  // Retry goes as it is pressed, and the focus stays in the finish.
+  await expect(f.getByRole("heading", { level: 2 }).first()).toBeFocused();
   await expect(f.getByRole("heading", { level: 2, name: "Saved to your exhbt" })).toBeVisible();
   expect((await readStored(page, id)).working.title).toBe(title);
 }

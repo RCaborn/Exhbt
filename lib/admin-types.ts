@@ -38,7 +38,7 @@ export type AdminPublishNumbers = { accounts: number; first: number; second: num
 
 export type AdminRowMap = {
   profiles: { id: string; email: string; createdAt: string; username: string | null; role: string; institutionActive: boolean }[];
-  subscriptions: { userId: string; plan: Plan; status: string; subscriptionId: string | null; createdAt: string }[];
+  subscriptions: { userId: string; plan: Plan; status: string; subscriptionId: string | null; customerId: string | null; createdAt: string }[];
   roadmaps: {
     id: string;
     userId: string | null;
@@ -49,8 +49,8 @@ export type AdminRowMap = {
   }[];
   /** `format` is the project's layout, null for the one every project starts in (lib/exhbt/formats.ts). */
   exhbts: { id: string; userId: string; status: "draft" | "published"; createdAt: string; publishedAt: string | null; format: string | null }[];
-  /** Named events except VISITORS_EVENTS. `cached` is only set on roadmap_completed, and `project` on build_done: whether there was one. */
-  events: { name: string; userId: string | null; at: string; cached: boolean | null; project: boolean | null; reason: string | null; inputTokens: number | null; outputTokens: number | null }[];
+  /** Named events except VISITORS_EVENTS. `cached` is only set on roadmap_completed, and `project` on build_done: whether there was one. `subscription` is Stripe's number for it, on the events about a plan. */
+  events: { name: string; userId: string | null; at: string; cached: boolean | null; project: boolean | null; reason: string | null; subscription: string | null; inputTokens: number | null; outputTokens: number | null }[];
   /** `from` is null for a view kept before the counting began (26 Dec 2026): what came before it was never asked. lib/page-flow.ts reads them. */
   pageViews: { at: string; path: string; referrer: string; isPortfolio: boolean; from: string | null; via: string; missing: boolean }[];
   /** Presses that led to our other host (`page_next`). */

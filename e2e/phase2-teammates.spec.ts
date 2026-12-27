@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import { TEAMMATES_PER_EXHBT } from "../lib/team-rules";
@@ -382,6 +382,30 @@ test.describe("The same file on someone else's exhbt", () => {
     const ownHref = await page.getByRole("link", { name: /^Edit / }).first().getAttribute("href");
     const theirId = ownHref!.match(/\/exhbts\/([0-9a-f-]{36})\/edit/)![1]!;
     expect(await uploadTo(page, theirId, "again.txt", "text/plain", NOTES, "evidence")).toBeNull();
+  });
+
+  test("the owner is asked to tell them when the email about it couldn't go", async ({ page }) => {
+    test.setTimeout(180_000);
+    const own = unique("orig"), NOTES = notesFile();
+    const id = await owner(page, own);
+    await uploadTo(page, id, "report.txt", "text/plain", NOTES, "evidence");
+    // The day's emails are used up for this address (lib/email/refused.ts).
+    await signInAs(page, `${unique("str")}+used-up@example.com`);
+    await startBlank(page);
+    await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$/);
+    await expect(page.locator(READY)).toBeAttached();
+    await page.getByRole("button", { name: "Add the work" }).click();
+    await page.locator("input[aria-label='Choose a file']").setInputFiles({ name: "my-report.txt", mimeType: "text/plain", buffer: NOTES });
+    const prompt = page.getByTestId("match-prompt");
+    await prompt.getByRole("button", { name: "Ask to join" }).click();
+    await prompt.getByLabel("Your name").fill("Erin Moss");
+    await prompt.getByLabel(/Your part in it/).fill("Wrote the survey");
+    await prompt.getByRole("button", { name: "Send request" }).click();
+    await expect(prompt.getByRole("heading", { name: "Request sent" })).toBeVisible();
+    await signInAs(page, `${own}@example.com`);
+    await page.goto(`/exhbts/${id}/team`);
+    await page.getByRole("button", { name: "Add Erin Moss as a teammate" }).click();
+    await expect(page.locator("[data-said]")).toHaveText("Added as a teammate. We couldn’t email them, so tell them yourself.");
   });
 
   test("'No, it's mine' is logged privately, shows nothing publicly, and a repeat asks nothing", async ({ page }) => {

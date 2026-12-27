@@ -3,12 +3,13 @@ import { cancelPlans, cancelStandInOn, standInCancel } from "@/lib/account-delet
 import { owedTo } from "@/lib/affiliates-server";
 import { DEV_USER_COOKIE, getCurrentUser, supabaseServer } from "@/lib/auth";
 import { affiliatesHere } from "@/lib/pages-here-server";
+import { closePaymentPages } from "@/lib/open-payment";
 import { publicStripeReason } from "@/lib/payments";
 import { tellEnded, tryAgain } from "@/lib/plan-notices";
 import { noticeDeps } from "@/lib/plan-notices-server";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
 import { isPaidPlan, isStripeConfigured, stripe, type Stripe } from "@/lib/stripe";
-import { endedNow, withoutUnpaid } from "@/lib/subscription";
+import { endedNow, planOf, withoutUnpaid } from "@/lib/subscription";
 import { deleteAllFiles } from "@/lib/uploads";
 
 /**
@@ -33,7 +34,13 @@ export async function POST(req: NextRequest) {
   // e2e tests a recorded stand-in cancels instead, so no test calls Stripe.
   const store = getStore();
   const standIn = cancelStandInOn(isSupabaseConfigured());
+  // First of all the payment page they may have left open in another tab, so that nothing can be paid for from here on.
+  const bought = await closePaymentPages(store, user.id);
   const subs = await store.listSubscriptions(user.id);
+  for (const sub of bought) {
+    if (subs.some((s) => s.subscriptionId === sub.id)) continue;
+    subs.push({ userId: user.id, plan: planOf(sub) ?? "free", status: sub.status, customerId: null, subscriptionId: sub.id, renewsAt: null });
+  }
   const over = new Map<string, Stripe.Subscription>();
   const plans = await cancelPlans(subs, {
     liveStatuses: LIVE_SUBSCRIPTION_STATUSES,

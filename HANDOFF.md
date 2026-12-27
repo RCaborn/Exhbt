@@ -66,6 +66,8 @@ Useful dev-only pages:
 | Search-only page for ads and links (`/start`, linked as "Quick start" in the footer) | `app/start/page.tsx` |
 | Builder questions, hints, step order | `app/(app)/roadmap/new/RoadmapWizard.tsx` (`STEPS` at the top) |
 | Which box a pasted advert goes to, and the sentence that says so | `lib/roadmap/advert.ts` |
+| What the tab keeps of the roadmap form until the roadmap is made | `lib/roadmap/keep.ts` |
+| What somebody reads when the day's emails are used up | `lib/email/refused.ts` |
 | Builder validation and rate limits (server) | `app/(app)/roadmap/actions.ts` |
 | Log-in and email limits: per connection, and per connection and inbox or account (Create account counts in both); their numbers and words | `lib/login-limits.ts`, counted in `app/(app)/login/actions.ts` |
 | CV reading (in the browser) | `lib/cv-client.ts` |
@@ -191,7 +193,7 @@ Where Phase 2 lives:
 | The exhbt editor at `page` (the page itself, edited where it sits) | `components/portfolio-editor/` (decision 0031): `runtime.ts` (state, saving, Undo, sheets), `adapter.tsx` (what the page's slots draw), `bar/`, `sheets/`, `sections/`, `tiles/`, `phone/`, `css/` |
 | Which structure a person gets, the nav, where sign-in lands | `lib/portfolio-kind.ts` (the rule and `DEFAULT_PORTFOLIO`), `lib/portfolio-kind-server.ts`, `lib/landing.ts`, `components/site/app-nav.ts`, `app/api/portfolio/editor/route.ts` (an admin's own choice) |
 | Exhbt pages | `app/(portfolio)/` (hosts: decision 0001; the subdomain routing is being built separately) |
-| Billing, and "Check your order" before somebody pays | `app/(app)/account/billing/`, `lib/plan-facts.ts` (every word about what a plan costs, how it renews and how to end it), `lib/stripe.ts`, `app/api/stripe/webhook/route.ts` |
+| Billing, and "Check your order" before somebody pays | `app/(app)/account/billing/`, `lib/plan-facts.ts` (every word about what a plan costs, how it renews and how to end it), `lib/plan-move.ts` and `lib/plan-move-server.ts` (moving from Premium to Max, [decision 0068](docs/decisions/0068-moving-to-max.md)), `lib/stripe.ts`, `app/api/stripe/webhook/route.ts` |
 | The reminders before a plan renews | the hourly job: `triggers` in `wrangler.jsonc`, `worker.mjs`, `lib/clock.ts`, `app/api/plan-reminders/route.ts`, `lib/plan-reminders.ts` |
 | Which plan someone is on | `lib/plan.ts` (`getPlan`), rules in `lib/plan-rules.ts` |
 

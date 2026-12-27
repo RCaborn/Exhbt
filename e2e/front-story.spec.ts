@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Browser, Page } from "@playwright/test";
 import { demoExhbts } from "../lib/exhbt";
 import { EXAMPLES, foundTitle } from "../lib/front/example-graphs";

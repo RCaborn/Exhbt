@@ -8,7 +8,7 @@ import { PRICE_PENCE } from "../lib/entitlements";
 import { APP_HOST } from "../lib/hosts";
 import { LEGAL_UPDATED, PLAN_FACTS_UPDATED } from "../lib/legal";
 import { londonDay, paySentence, plusDays } from "../lib/plan-facts";
-import { on, STORES, tables, type Which } from "./graphs-stores";
+import { lacking, on, STORES, tables, type Which } from "./graphs-stores";
 
 /*
  * The emails about a paid plan as they are sent (decision 0066): by Stripe's signed events to the webhook itself, by the hourly
@@ -95,6 +95,8 @@ const network = async (input: RequestInfo | URL, init?: RequestInit) => {
   const id = path.replace("subscriptions/", ""), sub = subs.get(id);
   if (!sub) return json(NO_SUCH, 404);
   if (sub.broken) return json({ error: { type: "invalid_request_error", message: "Something is wrong with this one" } }, 400);
+  // One that is over can't be ended again.
+  if (method === "DELETE" && sub.status === "canceled") return json(NO_SUCH, 404);
   if (method === "DELETE") Object.assign(sub, { status: "canceled", ended_at: Math.floor(Date.now() / 1000), cancellation_details: { reason: "cancellation_requested" } });
   return json(sub);
 };
@@ -234,6 +236,46 @@ for (const which of STORES)
       expect(mail).toHaveLength(2);
       expect((await w.store.getSubscription(id))!.status).toBe("canceled");
       expect(await w.kept(id)).toEqual(["plan_notice_emailed ended 2028-01-03", "plan_notice_emailed ended 2028-01-03"]);
+    });
+
+    test("somebody whose university pays from then on isn't told they go back to Free, and nor is somebody with another plan", async () => {
+      const w = world(which);
+      const ends = async (id: string, sub: ReturnType<typeof w.plan>, atOnce = false) => {
+        mail = [];
+        const end = sub.items.data[0]!.current_period_end, now = "2027-05-01T09:00:00Z";
+        if (atOnce) await w.event("customer.subscription.deleted", Object.assign(sub, { status: "canceled", ended_at: seconds(now) }), now);
+        else await w.event("customer.subscription.updated", Object.assign(sub, { cancel_at_period_end: true, cancel_at: end, canceled_at: seconds(now) }), now, { cancel_at_period_end: false, cancel_at: null, canceled_at: null });
+        expect(mail.map((m) => m.to)).toEqual([await w.store.emailFor(id)]);
+        return mail[0]!.text;
+      };
+      const has = async (atOnce: boolean, licence?: string | null) => {
+        const { id } = w.person(), sub = w.plan(id, "2027-01-03T10:00:00Z");
+        await w.bought(sub, id, "2027-01-03T10:00:00Z");
+        if (licence === undefined) return ends(id, sub, atOnce);
+        // The in-memory store has no universities, so a plan set by hand stands in for one there.
+        if (which === "memory") storeModule.setPlanForDevelopment(id, "institutional");
+        else Object.assign(tables.get("profiles")!.find((p) => p.id === id)!, { institution_id: "uni", institutions: { licence_end: licence } });
+        return ends(id, sub, atOnce);
+      };
+      for (const atOnce of [false, true]) {
+        const said = await has(atOnce, null);
+        expect(said).not.toMatch(/Free\b|isn’t public/);
+        expect(said).toMatch(/your university’s licence covers your account/i);
+        expect(await has(atOnce)).toContain(`${atOnce ? "Your account is back on" : "After that your account goes back to"} Free, so your page isn’t public.`);
+      }
+      // A licence that runs out before the plan does pays for nothing afterwards.
+      if (which === "supabase") {
+        expect(await has(false, "2027-12-31T00:00:00Z")).toContain("After that your account goes back to Free");
+        expect(await has(false, "2028-07-31T00:00:00Z")).toContain("university’s licence");
+      }
+      // Two plans at once, and a founder ends one of them. The other still counts, and not once it is over too.
+      const { id } = w.person(), first = w.plan(id, "2027-01-03T10:00:00Z"), second = w.plan(id, "2027-01-04T10:00:00Z", { metadata: { user_id: id, plan: "max" } });
+      second.items.data[0]!.price.id = "price_m";
+      for (const sub of [first, second]) await w.bought(sub, id, "2027-01-04T10:00:00Z");
+      const left = await ends(id, first, true);
+      expect(left).toContain("This doesn’t change your other plan, Max.");
+      expect(left).not.toMatch(/Free\b|isn’t public/);
+      expect(await ends(id, second, true)).toContain("Your account is back on Free, so your page isn’t public.");
     });
 
     test("an ending that couldn't be emailed answers 500, and Stripe's second try sends it, unless it was undone meanwhile", async () => {
@@ -441,6 +483,17 @@ for (const which of STORES)
       expect(mail.map((m) => m.to)).toEqual([await w.store.emailFor(good.userId)]);
       const run = (which === "supabase" ? tables.get("events")!.map((e) => ({ name: e.name, props: e.props })) : storeModule.memorySnapshot()!.events).filter((e) => e.name === "plan_reminders_ran").at(-1)!;
       expect(run.props).toMatchObject({ inWindow: 6, asked: 6, sent: 1, ending: 3, unknown: 1, failed: 1 });
+    });
+
+    test("Stripe's number for a plan nobody has an account for is kept for thirty days, for the refund, and then cleared", async () => {
+      const w = world(which);
+      const there = () => (which === "supabase" ? tables.get("events")! : storeModule.memorySnapshot()!.events).filter((e) => e.name === "paid_without_account").length;
+      await at("2028-01-01T09:00:00Z", () => w.store.logEvent("paid_without_account", null, { plan: "premium", subscription: "sub_kept" }));
+      const from = there();
+      await at("2028-01-31T08:00:00Z", hour);
+      expect(there()).toBe(from);
+      await at("2028-01-31T10:00:00Z", hour);
+      expect(there()).toBe(from - 1);
     });
 
     test("a run asks Stripe about 20 plans at most, and the next ones reach everybody", async () => {
@@ -657,8 +710,9 @@ test.describe("What goes to Stripe", () => {
   test("without the tick nothing goes, and logged out or already paying neither: each comes back where it can be put right", async () => {
     const w = buyer();
     expect(await press("max", false)).toBe("/account/billing/order?plan=max&status=agree#start-now");
-    await w.store.upsertSubscription({ userId: w.id, plan: "premium", status: "active", customerId: "cus_1", subscriptionId: "sub_has", renewsAt: null, lastEventAt: null });
-    expect(await press("max")).toBe("/account/billing?status=already");
+    // From Premium to Max is an order of its own (e2e/plan-move-sending.spec.ts).
+    await w.store.upsertSubscription({ userId: w.id, plan: "max", status: "active", customerId: "cus_1", subscriptionId: "sub_has", renewsAt: null, lastEventAt: null });
+    for (const plan of ["premium", "max"] as const) expect(await press(plan)).toBe("/account/billing?status=already");
     jar.clear();
     expect(await press("max")).toBe(`/login?next=${encodeURIComponent("/account/billing/order?plan=max")}`);
     expect(asked).toEqual([]);
@@ -739,4 +793,93 @@ test("deleting an account in the first 14 days says how to have the money back, 
     expect(mail).toHaveLength(1);
     expect(mail[0]!.text.includes(`You paid on 3 January 2027, so you can still get all of that back. Email ${CONTACT_EMAIL} by the end of 17 January 2027`), status).toBe(offered);
   }
+});
+
+test.describe("Paying for an account that is being deleted, or has been", () => {
+  /** Somebody with a payment page open in another tab. */
+  const payer = async () => {
+    const w = world("memory"), who = w.person();
+    jar.set("exhbt_dev_user", who.email);
+    const form = new FormData();
+    form.set("startNow", "on");
+    await billing.startCheckout("premium", form).catch(() => null);
+    expect([...pages.values()].map((p) => p.status)).toEqual(["open"]);
+    return { ...w, ...who };
+  };
+  const gone = async () => (await account.POST(new NextRequest("https://app.test/api/account/delete", { method: "POST", body: new URLSearchParams({ confirm: "yes" }), headers: { accept: "application/json" } }))).json();
+  const cancels = () => asked.filter((a) => a.method === "DELETE").map((a) => a.path.replace("subscriptions/", ""));
+  /** What the founders are left with. */
+  const left = () => (tables.get("events") ?? []).filter((e) => e.name === "paid_without_account").map((e) => [e.user_id, (e.props as Record<string, unknown>).subscription]);
+
+  test("the page is closed before anything is wiped, so nobody can pay on it afterwards", async () => {
+    const { store, id } = await payer();
+    let wiped: boolean | null = null;
+    closing = () => void (wiped = !storeModule.memorySnapshot()!.events.some((e) => e.userId === id));
+    expect(await gone()).toEqual({ deleted: true, to: "/?deleted=1" });
+    expect(pages.get("cs_1")!.status).toBe("expired");
+    expect(wiped).toBe(false);
+    expect(await store.eventsNamed(["checkout_opened"], id)).toEqual([]);
+  });
+
+  test("Stripe not answering about the page doesn't stop the deletion, and the log says so", async () => {
+    await payer();
+    closing = () => {
+      throw new Error("Stripe is away");
+    };
+    const said: string[] = [], real = console.error;
+    console.error = (...of) => void said.push(of.join(" "));
+    try {
+      expect(await gone()).toEqual({ deleted: true, to: "/?deleted=1" });
+    } finally {
+      console.error = real;
+    }
+    expect(said.filter((s) => s.includes("payment page"))).toHaveLength(1);
+    expect(asked.filter((a) => a.path.endsWith("/expire")), "asked once, not again and again while they wait").toHaveLength(1);
+  });
+
+  test("somebody who paid a moment ago has that plan ended with the account, and is told how to have the money back", async () => {
+    const { id, email, plan } = await payer();
+    const now = new Date().toISOString(), sub = plan(id, now, { latest_invoice: "in_now" });
+    bills.set("in_now", { id: "in_now", object: "invoice", status: "paid", total: 900 });
+    Object.assign(pages.get("cs_1")!, { status: "complete", subscription: sub });
+    expect(await gone()).toEqual({ deleted: true, to: "/?deleted=1" });
+    expect(cancels()).toEqual([sub.id]);
+    expect(mail.map((m) => m.to)).toEqual([email]);
+    expect(mail[0]!.text).toContain("so you can still get all of that back.");
+  });
+
+  test("a payment that arrives for an account that has gone is ended at once, once, with a line for the founders and no name in it", async () => {
+    const w = world("supabase"), { id, email } = w.person();
+    const sub = w.plan(id, "2027-01-03T10:00:00Z");
+    tables.set("profiles", tables.get("profiles")!.filter((p) => p.id !== id));
+    tables.set("events", []);
+    const [a, b] = [await w.bought(sub, id, "2027-01-03T10:00:00Z"), await w.event("invoice.paid", w.invoice({ ...sub, status: "active" }, { billing_reason: "subscription_create" }), "2027-01-03T10:00:01Z")];
+    expect([a.status, b.status, (await a.send()).status]).toEqual([200, 200, 200]);
+    expect(subs.get(sub.id)!.status).toBe("canceled");
+    expect(left()).toEqual([[null, sub.id]]);
+    expect(JSON.stringify(tables.get("events"))).not.toContain(email);
+    expect(mail).toEqual([]);
+    // Stripe's word that it has ended, which it now sends, changes nothing.
+    expect((await w.event("customer.subscription.deleted", sub, "2027-01-03T10:00:02Z")).status).toBe(200);
+    expect(left()).toHaveLength(1);
+  });
+
+  test("one that Stripe wouldn't end is tried again, and only the database's own word that the account has gone ends anything", async () => {
+    const w = world("supabase"), { id } = w.person();
+    const sub = w.plan(id, "2027-01-03T10:00:00Z", { broken: true });
+    tables.set("events", []);
+    // The account is there, and the database fails: nobody's plan is touched.
+    lacking.add("subscriptions.renews_at");
+    const paid = await w.bought({ ...sub, broken: undefined } as typeof sub, id, "2027-01-03T10:00:00Z");
+    lacking.clear();
+    expect([paid.status, cancels(), left()]).toEqual([500, [], []]);
+
+    tables.set("profiles", tables.get("profiles")!.filter((p) => p.id !== id));
+    expect((await paid.send()).status).toBe(500);
+    expect(left()).toEqual([]);
+    sub.broken = false;
+    expect((await paid.send()).status).toBe(200);
+    expect(subs.get(sub.id)!.status).toBe("canceled");
+    expect(left()).toEqual([[null, sub.id]]);
+  });
 });

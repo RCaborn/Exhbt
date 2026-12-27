@@ -18,11 +18,12 @@ import type { PlanEmail, PlanEmailLinks } from "./email/templates/plan-email";
 import { planEndedEmail, planReminderEmail, planRenewedEmail, type EndedWhy } from "./email/templates/plan-notices";
 import { planStartedEmail } from "./email/templates/plan-started";
 import { londonDay, type DetailOptions, type PaidPlanName } from "./plan-facts";
+import type { Move } from "./plan-move";
 import type { EventName, Store } from "./store";
 import { withinTime } from "./time-limit";
 
 export type NoticeDeps = {
-  store: Pick<Store, "emailFor" | "claimEventOnce" | "returnEvent" | "logEvent" | "latestEventWith">;
+  store: Pick<Store, "emailFor" | "planFor" | "claimEventOnce" | "returnEvent" | "logEvent" | "latestEventWith">;
   send: (email: { to: string; key: string } & PlanEmail) => Promise<unknown>;
   /** The site's origin, for the links in the email. */
   origin: () => Promise<string>;
@@ -67,7 +68,7 @@ function tell(...of: Parameters<typeof told>): Promise<NoticeResult> {
   return work;
 }
 
-async function told(deps: NoticeDeps, userId: string, { sent, missed, props, per }: Kept, email: (links: PlanEmailLinks) => PlanEmail): Promise<NoticeResult> {
+async function told(deps: NoticeDeps, userId: string, { sent, missed, props, per }: Kept, email: (links: PlanEmailLinks) => PlanEmail | Promise<PlanEmail>): Promise<NoticeResult> {
   const { store } = deps;
   const miss = async (reason: MissedReason, detail: string): Promise<MissedReason> => {
     console.error(`[plans] ${String(props.notice ?? "started")} email not sent: ${detail}`);
@@ -85,7 +86,7 @@ async function told(deps: NoticeDeps, userId: string, { sent, missed, props, per
     const to = await store.emailFor(userId);
     if (!to) return await miss("no address", "the account has no email address");
     const origin = await deps.origin();
-    const content = email({
+    const content = await email({
       billingUrl: `${origin}/account/billing`,
       termsUrl: `${origin}/legal/terms#cancelling`,
       privacyUrl: `${origin}/legal/privacy`,
@@ -106,8 +107,9 @@ async function told(deps: NoticeDeps, userId: string, { sent, missed, props, per
   }
 }
 
-export const tellStarted = (deps: NoticeDeps, p: PlanOf & { startedAt: string; renewsAt: string | null; pence?: number | null; features?: DetailOptions["features"] }) =>
-  tell(deps, p.userId, { ...STARTED, props: { plan: p.plan, subscription: p.subscription }, per: "subscription" }, (links) => planStartedEmail({ ...p, told: londonDay(Date.now()), links }));
+/** `move`: it takes the place of Premium (decision 0068). The record says which plan that was, and what came off for it. */
+export const tellStarted = (deps: NoticeDeps, p: PlanOf & { startedAt: string; renewsAt: string | null; pence?: number | null; features?: DetailOptions["features"]; move?: Move & { pending?: boolean } }) =>
+  tell(deps, p.userId, { ...STARTED, props: { plan: p.plan, subscription: p.subscription, ...(p.move && { replaces: p.move.replaces, left: p.move.left }) }, per: "subscription" }, (links) => planStartedEmail({ ...p, told: londonDay(Date.now()), links }));
 
 export const tellReminder = (deps: NoticeDeps, p: PlanOf & { early: boolean; renewsAt: string; began?: string; pence: number; last: { pence: number; at: string } | null }) =>
   tell(deps, p.userId, kept(p, p.early ? "early reminder" : "reminder", londonDay(p.renewsAt)), (links) => planReminderEmail({ ...p, links }));
@@ -116,8 +118,9 @@ export const tellRenewed = (deps: NoticeDeps, p: PlanOf & { renewedAt: string; p
   tell(deps, p.userId, kept(p, "renewed", londonDay(p.renewedAt)), (links) => planRenewedEmail({ ...p, told: londonDay(Date.now()), links }));
 
 /** `once`: which ending this is, so that somebody who undoes one and ends the plan again is told again. */
-export const tellEnded = (deps: NoticeDeps, p: PlanOf & { endsAt: string; stopped: boolean; why: EndedWhy; paidAt: string | null; owed?: { until: string | null }; once: string }) =>
-  tell(deps, p.userId, kept(p, "ended", londonDay(p.endsAt), p.once), (links) => planEndedEmail({ ...p, links }));
+export const tellEnded = (deps: NoticeDeps, p: PlanOf & { endsAt: string; stopped: boolean; why: EndedWhy; paidAt: string | null; cameOff?: number; owed?: { until: string | null }; once: string }) =>
+  tell(deps, p.userId, kept(p, "ended", londonDay(p.endsAt), p.once), async (links) =>
+    planEndedEmail({ ...p, next: await deps.store.planFor(p.userId, { subscription: p.subscription, at: p.endsAt }), links }));
 
 /** Whether a reminder for this renewal has gone. */
 export const reminded = async (store: Pick<Store, "latestEventWith">, p: Omit<PlanOf, "plan"> & { early: boolean; renewsAt: string }): Promise<boolean> =>

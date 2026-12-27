@@ -44,6 +44,20 @@ test("a project's layout comes without the project, and whether a build ended in
   expect(selects[1]!.split(",")).not.toContain("props");
 });
 
+test("Stripe's numbers for a plan and for whoever pays come with it, and no more of the event it is on", async () => {
+  const at = "2027-02-01T10:00:00Z";
+  const { db, asked } = database({
+    subscriptions: [{ user_id: "a", plan: "max", status: "active", provider_subscription_id: "sub_1", provider_customer_id: "cus_1", created_at: at }],
+    events: [{ name: "paid_without_account", user_id: null, created_at: at, cached: null, project: null, reason: null, subscription: "sub_2", tin: null, tout: null }],
+  });
+  expect((await sbAdminRows(db as never, "subscriptions", null)).rows).toEqual([{ userId: "a", plan: "max", status: "active", subscriptionId: "sub_1", customerId: "cus_1", createdAt: at }]);
+  expect((await sbAdminRows(db as never, "events", null)).rows).toMatchObject([{ name: "paid_without_account", userId: null, subscription: "sub_2" }]);
+  const [plans, events] = asked.map((u) => u.searchParams.get("select")!.split(","));
+  expect(plans).toContain("provider_customer_id");
+  expect(events).toContain("subscription:props->>subscription");
+  expect(events).not.toContain("props");
+});
+
 test("the people in a list are asked for by id, and the last thing each did is their newest act", async () => {
   const at = (d: number) => `2026-12-${d}T10:00:00Z`;
   const { db, asked } = database({

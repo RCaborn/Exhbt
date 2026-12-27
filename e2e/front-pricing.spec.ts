@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { planLines, priceEach } from "../lib/entitlements";
 import { openedOn } from "../lib/opened-switch";
 import { PAYMENTS_NOT_OPEN } from "../lib/payments";

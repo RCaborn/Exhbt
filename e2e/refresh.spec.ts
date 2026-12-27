@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Locator, Page, Route } from "@playwright/test";
 import { STRIP_COOKIE } from "../components/portfolio-editor/bar/strip-cookie";
 import { themeById } from "../lib/every-theme";

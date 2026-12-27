@@ -12,7 +12,7 @@ import { freeFinish, liveChecks, liveHeadline, type LiveFinish } from "@/compone
 import { exhbtSummary, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { headlineFor } from "@/lib/exhbt/headline";
 import { thingsLeft } from "@/lib/exhbt/numbers";
-import { liveLine } from "@/lib/exhbt/publish-words";
+import { liveLine, OVER_LIMIT_WHY } from "@/lib/exhbt/publish-words";
 import { holdsNumber } from "@/lib/exhbt/verify";
 import { parseHost, portfolioHost } from "@/lib/hosts";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
@@ -253,14 +253,16 @@ function PublishBody() {
         </div>
       ) : (
         liveUrl &&
-        published && (
+        published && (live.over ? (
+          <p>{OVER_LIMIT_WHY}</p>
+        ) : (
           <p className="break-words">
             Live at{" "}
             <a href={liveUrl} className="link font-semibold">
               {shortOf(liveUrl)}
             </a>
           </p>
-        )
+        ))
       )}
       {env.planBlock && <UpgradePrompt reason={env.planBlock.reason} upgradeTo={env.planBlock.upgradeTo} primary={false} />}
       {(!base || (!published && !result?.ok)) && <WhereItGoes liveBase={base} hidden={hidden} className="text-graphite" />}
@@ -428,7 +430,14 @@ function FreeEnding() {
           {stale ? (
             <Button onClick={() => window.location.reload()}>Reload</Button>
           ) : (
-            <Button variant="danger" onClick={() => void flush()}>
+            <Button
+              variant="danger"
+              onClick={() => {
+                // The button goes as it is pressed, and the focus would leave this sheet with it.
+                review.current?.focus();
+                void flush();
+              }}
+            >
               Retry
             </Button>
           )}

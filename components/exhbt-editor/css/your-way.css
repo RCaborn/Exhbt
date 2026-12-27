@@ -131,7 +131,7 @@
      over a part's top edge goes: this one moves along again, clear of it. */
   @media (max-width: 47.99rem) and (pointer: coarse) {
     [data-editor="page"] .xe-frame[data-kind="flow"] .xe-title-add {
-      right: 5.75rem;
+      right: 92px;
     }
   }
 

@@ -11,6 +11,8 @@
      exhbt editor's bar is as tall, so the two editors read as one product. */
   [data-editor="portfolio"] {
     --xe-topbar-h: 3.5rem;
+    /* A row of tools at the window's edge has 8px of clear border round its glass, which is no room to scroll to. */
+    overflow-x: clip;
   }
 
   /* ---------- App chrome ---------- */
@@ -116,6 +118,13 @@
   [data-editor="portfolio"] h1 .xe-text {
     overflow: clip;
     overflow-clip-margin: 0.2em;
+  }
+  /* Forced colours paint a ground behind the words of a field, and the name's reaches over the greeting above it. */
+  @media (forced-colors: active) {
+    [data-editor="portfolio"] :has(+ h1) {
+      position: relative;
+      z-index: 1;
+    }
   }
   /* Where a browser has no `field-sizing`, a field grows by a hidden mirror of its words. A textarea
      still asks for the width of twenty letters, which would widen a part that is only as wide as its

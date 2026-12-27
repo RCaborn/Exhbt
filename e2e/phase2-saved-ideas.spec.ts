@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { buildRoadmap, uniqueEmail, waitForResult } from "./helpers";
 import { READY } from "./page-editor";
@@ -158,6 +158,22 @@ test.describe("saved ideas", () => {
     // On its roadmap the star is off again.
     await page.goto(`${a}?view=projects`);
     await expect(page.getByRole("button", { name: /^Saved:/ })).toHaveCount(0);
+  });
+
+  test("a double press on an idea's Add as a project makes one project, on the roadmap and on the saved list", async ({ page }) => {
+    await signIn(page, "premium");
+    await roadmapWithIdeas(page, "Junior data analyst");
+    await page.getByRole("button", { name: /^Save idea:/ }).first().click();
+    await expect(page.getByRole("button", { name: /^Saved:/ })).toHaveCount(1);
+    const made = async () => ((await (await page.request.get("/api/account/export")).json()) as { exhbts: unknown[] }).exhbts.length;
+    expect(await made()).toBe(0);
+    for (const [i, from] of [page.url(), "/roadmap/saved"].entries()) {
+      await page.goto(from, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: /^Add as a project/ }).first().dblclick();
+      await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$|\/portfolio/);
+      await page.waitForLoadState("networkidle");
+      expect(await made(), from).toBe(i + 1);
+    }
   });
 
   test("a swap in the roadmap leaves the saved copy as it was", async ({ page }) => {

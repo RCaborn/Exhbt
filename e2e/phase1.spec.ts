@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Locator } from "@playwright/test";
 import { ROADMAP_INPUT_MAX } from "../lib/ai/schemas";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";

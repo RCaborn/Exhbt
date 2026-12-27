@@ -145,12 +145,13 @@ export function Chooser({
               </VStack>
               {draft.ok ? (
                 <VStack className="mt-auto">
-                  {/* The count wraps inside its own space beside the button, never under it: the two cards' buttons stay level. */}
-                  <HStack gap={4} vAlign="center">
+                  {/* The count wraps inside its own space beside the button, so the two cards' buttons stay level. It goes under it only
+                      where it has no room at all (large letters on a phone). */}
+                  <HStack gap={4} vAlign="center" wrap="wrap">
                     <Button href={DRAFT_WITH_AI} label="Upload my files" className="add-go shrink-0">
                       Upload my files <Glyph name="go" />
                     </Button>
-                    <Text type="supporting" hasTabularNumbers className="min-w-0 text-balance">
+                    <Text type="supporting" hasTabularNumbers className="min-w-0 flex-1 basis-12 text-balance">
                       {draft.left} of {draft.perPeriod} AI {draft.perPeriod === 1 ? "draft" : "drafts"} left
                     </Text>
                   </HStack>

@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { chartsOf, emptyDoc, ExhbtDocSchema, LIMITS, publicDoc, text, validateForPublish, wordCount, type Chart, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { ChartSchema, chartSummary, convertChart, displayed, indexed, newChart, CHART_KINDS } from "../lib/exhbt/charts";

@@ -101,6 +101,7 @@ class Query {
       for (const c of UNIQUE[this.table] ?? []) if (this.values[c] != null && all.some((r) => r !== but && r[c] === this.values[c])) throw new Refused("duplicate key value violates unique constraint", "23505");
     };
     if (this.verb === "insert") {
+      if (this.table === "subscriptions" && !tables.get("profiles")?.some((p) => p.id === this.values.user_id)) throw new Refused('insert or update on table "subscriptions" violates foreign key constraint "subscriptions_user_id_fkey"', "23503");
       alone();
       const row = { created_at: new Date().toISOString(), ...DEFAULTS[this.table]?.(), ...(jsonb(this.values) as Row) };
       all.push(row);
@@ -184,6 +185,7 @@ const rpc = async (name: string, args: Row) => {
 /** The account goes, and what the tables here say of it is cleared (20261226000000_affiliates.sql). */
 const deleteUser = async (id: string) => {
   tables.set("profiles", (tables.get("profiles") ?? []).filter((r) => r.id !== id));
+  tables.set("subscriptions", (tables.get("subscriptions") ?? []).filter((r) => r.user_id !== id));
   for (const r of tables.get("referrals") ?? []) for (const c of ["referrer_id", "referred_id", "paid_by"]) if (r[c] === id) r[c] = null;
   for (const r of tables.get("events") ?? []) if (r.user_id === id) r.user_id = null;
   return { error: null };

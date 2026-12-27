@@ -87,7 +87,7 @@ export type UiState = {
 export type UiApi = Pick<Ui, "open" | "close" | "jumpTo" | "say" | "setVisitor" | "setConfirmed"> & { setTried(v: boolean): void };
 
 /** Whether the exhbt is live, and at which slug: what the page was opened with, then what publishing and unpublishing say. */
-export type LiveStatus = { status: "draft" | "published"; slug: string | null; publishedAt: string | null };
+export type LiveStatus = { status: "draft" | "published"; slug: string | null; publishedAt: string | null; /** Published, but past what the plan shows, so its link opens for nobody. */ over: boolean };
 
 /** One visit's runtime: made once in EditorShell.tsx. */
 export type Runtime = {
@@ -132,7 +132,7 @@ export function createRuntime(env: PageEditorProps, jumpTo: (path: FieldPath, ui
  * exhbt id, so a visit to another exhbt reads its own page's props until it changes. (I built this in
  * sheets/live.ts, which now re-exports it from here.)
  */
-const live = atom<({ id: string; publishedAt?: string | null } & Omit<LiveStatus, "publishedAt">) | null>(null);
+const live = atom<({ id: string; publishedAt?: string | null } & Omit<LiveStatus, "publishedAt" | "over">) | null>(null);
 
 /**
  * Publishing worked (`"published"`, with the slug and the publish time publishExhbt answered) or unpublishing
@@ -148,8 +148,9 @@ export function useLive(): LiveStatus {
   const s = useAtom(live);
   return useMemo(() => {
     const opened = env.publishedAt ?? null;
-    return s && s.id === env.id ? { status: s.status, slug: s.slug, publishedAt: s.publishedAt !== undefined ? s.publishedAt : opened } : { status: env.status, slug: env.slug, publishedAt: opened };
-  }, [s, env.id, env.status, env.slug, env.publishedAt]);
+    // Published from here it is within the plan: the server refuses the one that would not be (canPublish).
+    return s && s.id === env.id ? { status: s.status, slug: s.slug, publishedAt: s.publishedAt !== undefined ? s.publishedAt : opened, over: false } : { status: env.status, slug: env.slug, publishedAt: opened, over: env.overLimit === true };
+  }, [s, env.id, env.status, env.slug, env.publishedAt, env.overLimit]);
 }
 
 /** The live status with the live address (`liveBase` + slug, when there is a username), and `set` for this exhbt. */

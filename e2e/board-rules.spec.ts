@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { AdminRowMap } from "../lib/admin-types";
 import { againSaid, aroundPage, aroundTitle, leavingTitle, pageRows, ribbons } from "../lib/board/leaving";
-import { failedCalls, inOrder, lookLine, missing, openBucket, payments, remindersStopped, unconfirmed, unconfirmedPeople, untold, untoldPeople, unfinished, unfinishedPeople, waiting, waitingPeople } from "../lib/board/look";
+import { failedCalls, inOrder, lookLine, missing, openBucket, paidWithoutAccount, payments, payTwice, remindersStopped, twoPlans, unconfirmed, unconfirmedPeople, untold, untoldPeople, unfinished, unfinishedPeople, waiting, waitingPeople } from "../lib/board/look";
 import { hasName, nameOf } from "../lib/board/names";
 import { daysCovered, londonMidnight, parseBoardRange, saidAs, sinceOf } from "../lib/board/period";
 import { lastDid, saysSomething } from "../lib/board/people";
@@ -394,7 +394,7 @@ test.describe("which page gets people started", () => {
 
 test.describe("needs a look", () => {
   type Ev = AdminRowMap["events"][number];
-  const ev = (name: string, at: string, more: Partial<Ev> = {}): Ev => ({ name, userId: "a", at, cached: null, project: null, reason: null, inputTokens: null, outputTokens: null, ...more });
+  const ev = (name: string, at: string, more: Partial<Ev> = {}): Ev => ({ name, userId: "a", at, cached: null, project: null, reason: null, subscription: null, inputTokens: null, outputTokens: null, ...more });
   const kinds = [{ label: "Project drafts", events: ["exhbt_draft_failed"] }, { label: "File reads", events: ["file_read_failed", "cv_read_failed"] }];
   const words = { cut_off: "ran out of room", service: "service error" };
 
@@ -441,6 +441,30 @@ test.describe("needs a look", () => {
     const ran = (hours: number) => ev("plan_reminders_ran", ago(hours / 24));
     expect([remindersStopped([], "test", NOW), remindersStopped([], null, NOW), remindersStopped([ran(1), ran(5)], "live", NOW)]).toEqual([null, null, null]);
     for (const events of [[], [ran(4)]]) expect(remindersStopped(events, "live", NOW)!.say).toBe("The reminders before a renewal have stopped");
+  });
+
+  test("somebody who pays for two plans at once, by Stripe's numbers and not by who they are", () => {
+    const s = (userId: string, subscriptionId: string, customerId: string | null, status = "active") => ({ userId, plan: "premium" as const, status, subscriptionId, customerId, createdAt: ago(1) });
+    const live = ["active", "trialing", "past_due"];
+    const fine = [s("one", "sub_1", "cus_1"), s("ended", "sub_2", "cus_2"), s("ended", "sub_3", "cus_2", "canceled"), s("given", "sub_4", "cus_4"), s("given", "comp_4", null), s("dev", "sub_5", "cus_5"), s("dev", "dev-override", null)];
+    expect(twoPlans(fine, live)).toEqual([]);
+    expect(payTwice([])).toBeNull();
+    const twice = twoPlans([...fine, s("amara@example.com", "sub_6", "cus_6"), s("amara@example.com", "sub_7", "cus_7", "past_due")], live);
+    expect(twice).toEqual([["cus_6", "cus_7"]]);
+    expect(payTwice(twice)).toMatchObject({ say: "1 person pays for more than one plan", why: "Look in Stripe for cus_6 and cus_7. If they moved to Max, its first invoice takes off “What’s left of Premium”: once that invoice is paid, end Premium at once and refund nothing. If they didn’t, ask which plan to keep, end the other at once and refund it." });
+    // Both under one number, and one that came without any.
+    const more = twoPlans([s("a", "sub_1", "cus_1"), s("a", "sub_2", "cus_1"), s("b", "sub_3", null), s("b", "sub_4", "cus_4")], live);
+    expect(payTwice(more)).toMatchObject({ say: "2 people pay for more than one plan", why: "Look in Stripe for cus_1; sub_3 and cus_4. If they moved to Max, its first invoice takes off “What’s left of Premium”: once that invoice is paid, end Premium at once and refund nothing. If they didn’t, ask which plan to keep, end the other at once and refund it." });
+  });
+
+  test("a plan paid for after its account had gone, once each, for thirty days", () => {
+    const paid = (subscription: string, days: number) => ev("paid_without_account", ago(days), { userId: null, subscription });
+    expect(paidWithoutAccount([ev("subscription_changed", ago(1)), paid("sub_old", 31)], NOW)).toBeNull();
+    expect(paidWithoutAccount([paid("sub_1", 1), paid("sub_1", 1)], NOW)).toMatchObject({ say: "1 plan was paid for after the account had been deleted", why: "It has been ended. Refund the payment in Stripe: sub_1. This stays here for 30 days." });
+    expect(paidWithoutAccount([paid("sub_1", 1), paid("sub_2", 29)], NOW)).toMatchObject({ say: "2 plans were paid for after the account had been deleted", why: "They have been ended. Refund the payment in Stripe: sub_1 and sub_2. This stays here for 30 days." });
+    // Money comes before what the law asks for, and after nobody being able to pay.
+    const all = { "two-plans": payTwice([["cus_1"]]), "without-account": paidWithoutAccount([paid("sub_1", 1)], NOW), unconfirmed: unconfirmed(["a"]), payments: payments({ ok: true, mode: null, wrong: [] }) };
+    expect(inOrder(all).map((i) => i.id)).toEqual(["payments", "without-account", "two-plans", "unconfirmed"]);
   });
 
   test("pages that weren't there: from three, with what sent them", () => {
@@ -503,7 +527,7 @@ test.describe("and the rest", () => {
   });
 
   test("money: each person once, plans we gave apart, income from the prices in the code", () => {
-    const s = (userId: string, plan: "premium" | "max" | "free" | "institutional", status = "active", subscriptionId = "sub_1") => ({ userId, plan, status, subscriptionId, createdAt: ago(1) });
+    const s = (userId: string, plan: "premium" | "max" | "free" | "institutional", status = "active", subscriptionId = "sub_1") => ({ userId, plan, status, subscriptionId, customerId: null, createdAt: ago(1) });
     const got = subsOf([s("a", "premium"), s("a", "max"), s("b", "max"), s("c", "max", "active", "comp_x"), s("d", "premium", "canceled"), s("e", "institutional")], ["active", "trialing"]);
     expect(got).toMatchObject({ premium: 1, max: 1, given: 1 });
     expect([...got.paying]).toEqual(["a", "b"]);

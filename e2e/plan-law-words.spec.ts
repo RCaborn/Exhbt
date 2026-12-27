@@ -330,6 +330,15 @@ test.describe("The emails", () => {
     expect(planEndedEmail({ ...of, endsAt: "2027-05-08T10:00:00Z", stopped: true, why: "account" }).text).toContain("You deleted your account, which ended your plan. Nothing more will be taken.\n\nYour page and your projects go with your account.");
   });
 
+  test("what comes after a plan is said as it will be: Free, the university's licence, or the other plan", () => {
+    const after = (over: Partial<Parameters<typeof planEndedEmail>[0]>) => planEndedEmail({ ...of, endsAt: first, stopped: false, ...over }).text.split("\n\n")[2];
+    expect(after({ next: "institutional" })).toBe("You keep everything in it until then. After that your university’s licence covers your account, so there’s nothing to pay. Your page and your projects stay as they are.");
+    expect(after({ next: "institutional", stopped: true })).toBe("Your university’s licence covers your account now, so there’s nothing to pay. Your page and your projects stay as they are.");
+    for (const stopped of [false, true]) expect(after({ next: "max", stopped })).toBe("This doesn’t change your other plan, Max. Nothing is deleted.");
+    expect(after({ next: "institutional", why: "account" })).toBe("Your page and your projects go with your account.");
+    expect(after({ next: "free" })).toBe(after({}));
+  });
+
   test("an ending while a card that was turned down is still being tried doesn't say that nothing more is taken", () => {
     const owing = planEndedEmail({ ...of, endsAt: second, stopped: false, owed: { until: "2028-01-17" } });
     expect(owing.text.split("\n\n").slice(1, 3)).toEqual([

@@ -31,6 +31,13 @@ export function SaveStatus(): ReactNode {
     }
   }, [failed, status.state, words]);
 
+  // Retry goes as it is pressed, and the focus would go with it: it stays with the words, which are in the same box (React keeps it).
+  const box = useRef<HTMLSpanElement>(null);
+  const retry = () => {
+    box.current?.focus();
+    void flush();
+  };
+
   return (
     <>
       <Said text={said.text} n={said.n} role="status" />
@@ -42,14 +49,14 @@ export function SaveStatus(): ReactNode {
           </Button>
         </span>
       ) : failed ? (
-        <span className="xe-save xe-save-bad">
-          <Button size="sm" variant="danger" className="xe-tb" label="Not saved. Retry" onClick={() => void flush()}>
+        <span ref={box} tabIndex={-1} className="xe-save xe-save-bad">
+          <Button size="sm" variant="danger" className="xe-tb" label="Not saved. Retry" onClick={retry}>
             <span className="xe-save-lead">Not saved. </span>Retry
           </Button>
           <span className="xe-save-words">Kept in this browser.{status.error ? ` ${status.error}` : ""}</span>
         </span>
       ) : (
-        <span className="xe-save">{status.state === "saved" ? "Saved" : "Saving…"}</span>
+        <span ref={box} tabIndex={-1} className="xe-save">{status.state === "saved" ? "Saved" : "Saving…"}</span>
       )}
     </>
   );

@@ -11,6 +11,7 @@ import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { joinRequestsFor } from "@/lib/duplicates";
+import { NO_EMAIL } from "@/lib/email/refused";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { displayNameFor, membersOf, titleOf } from "@/lib/team";
@@ -24,9 +25,11 @@ export const dynamic = "force-dynamic";
 const SAID: Record<string, string> = {
   resent: "Invite sent again, with a new link.",
   "not-sent": "We couldn't send that just now. Try again in a minute.",
+  "no-emails": NO_EMAIL.invite(),
   cancelled: "Invite cancelled. The link no longer works.",
   removed: "Teammate removed. They no longer show on this project.",
   approved: "Added as a teammate. They'll get an email to say so.",
+  "approved-untold": "Added as a teammate. We couldn’t email them, so tell them yourself.",
   declined: "Declined. Nothing changes on your project.",
   full: `A project can have ${TEAMMATES_PER_EXHBT} teammates, counting invites still open. Remove someone first.`,
 };

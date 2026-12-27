@@ -164,6 +164,7 @@ export async function decideJoinRequest(ownerId: string, matchId: string, approv
   await store.logEvent("teammate_joined", match.uploaderId, { exhbtId: exhbt.id, via: "match" });
 
   const [to, origin, ownerName] = await Promise.all([store.emailFor(match.uploaderId), siteOrigin(), displayNameFor(ownerId, "The owner")]);
+  let told = false;
   if (to) {
     const content = joinApprovedEmail({
       ownerName,
@@ -172,9 +173,9 @@ export async function decideJoinRequest(ownerId: string, matchId: string, approv
       privacyUrl: `${origin}/legal/privacy`,
       logoUrl: `${origin}/brand/exhbt-mark.png`,
     });
-    await sendEmail({ to, ...content }).catch((e: Error) => console.error("join approved email failed", e.message));
+    told = await sendEmail({ to, ...content }).then(() => true, (e: Error) => (console.error("join approved email failed", e.message), false));
   }
-  return { ok: true, message: "Added. They'll get an email to say so." };
+  return { ok: true, told };
 }
 
 /** A request to join, as the owner sees it: who is asking, about which exhbt, and what they say they did. */

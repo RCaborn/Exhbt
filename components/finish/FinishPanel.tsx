@@ -203,7 +203,11 @@ function FreePanel({ words, onClose, save }: { words: FreeFinish; onClose?: () =
         </div>
         {save?.action && (
           <div>
-            <Button variant={save.action.danger ? "danger" : "secondary"} onClick={save.action.run}>
+            <Button variant={save.action.danger ? "danger" : "secondary"} onClick={() => {
+                // The button goes as it is pressed, and the focus would go with it.
+                title.current?.focus();
+                save.action?.run();
+              }}>
               {save.action.label}
             </Button>
           </div>

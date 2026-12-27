@@ -1,5 +1,5 @@
 import "../lib/graphs/forms/all";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Page } from "@playwright/test";
 import { emptyDoc, text, type ExhbtDoc, type SectionOf } from "../lib/exhbt/blocks";
 import { checkGraph, newGraphSection } from "../lib/graph-check";

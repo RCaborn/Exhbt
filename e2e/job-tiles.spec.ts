@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Page } from "@playwright/test";
 import { ENTITLEMENTS } from "../lib/entitlements";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";

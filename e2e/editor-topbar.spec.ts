@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "./editor-test";
 import { validateForPublish, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { FORMAT_RULES, FORMATS, OFFERED_FORMATS } from "../lib/exhbt/formats";
@@ -367,6 +367,21 @@ test.describe("the top bar", () => {
     }
     // Said once, whole, in the live region that was there from the start.
     expect(await page.evaluate(() => (window as unknown as { __said: string[] }).__said.filter((s) => s.includes("Kept in this browser")))).toEqual([`Not saved. Kept in this browser. ${reason}`]);
+    // Retry goes as it is pressed. The focus stays with the words, not at the top of the page, and on a narrow phone too, where the words of a save that goes well aren't seen.
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const kept = page.evaluate(() => new Promise<boolean>((done) => {
+        const box = document.querySelector(".xe-topbar .xe-save")!;
+        const watch = new MutationObserver(() => {
+          if (!box.matches(".xe-save-bad")) { watch.disconnect(); requestAnimationFrame(() => requestAnimationFrame(() => done(document.activeElement === box))); }
+        });
+        watch.observe(box, { attributes: true });
+      }));
+      await bar(page).getByRole("button", { name: "Not saved. Retry" }).press("Enter");
+      expect(await kept, `at ${width}px, while it saves again`).toBe(true);
+      await expect(bar(page).locator(".xe-save")).toBeFocused();
+      await expect(bar(page).getByRole("button", { name: "Not saved. Retry" })).toBeVisible();
+    }
   });
 
   test("See as a visitor shows a region named Preview with no fields, and pressing again brings them back", async ({ page }) => {

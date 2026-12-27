@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { withoutFinish } from "./helpers";
 

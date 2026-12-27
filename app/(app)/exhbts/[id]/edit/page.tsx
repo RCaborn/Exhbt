@@ -22,7 +22,7 @@ import { parseHost, portfolioHost } from "@/lib/hosts";
 import { graphsHere, storyHere, tilesHere } from "@/lib/pages-here-server";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
-import { canPublish, getPlan } from "@/lib/plan";
+import { canPublish, getPlan, visibleOnPortfolio } from "@/lib/plan";
 import { mediaFor, portfolioLook } from "@/lib/portfolio";
 import { themeFor } from "@/lib/every-theme";
 import { rewriteAllowance } from "@/lib/rewriting";
@@ -107,6 +107,7 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
     imageUrls,
     figureSources,
     fileEvidenceUrl: record.doc.evidence?.kind === "file" ? evidenceUrl : null,
+    ...(isPublic && record.status === "published" && !visibleOnPortfolio(plan, all).some((e) => e.id === id) ? { overLimit: true } : {}),
     planBlock: verdict.ok ? null : { reason: verdict.reason, upgradeTo: verdict.upgradeTo },
     updatedAt: record.updatedAt,
     canGoLive: isPublic,

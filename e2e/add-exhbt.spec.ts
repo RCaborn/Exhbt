@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LAYOUT_REFUSED } from "../lib/add-exhbt";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
@@ -342,6 +342,16 @@ test.describe("Write it myself", () => {
     await openLayoutMenu(page);
     expect(await layoutGroup(page).locator(".xe-layout-line").allTextContents()).toEqual(lines);
     expect(await stored(page)).toHaveLength(OFFERED_FORMATS.length);
+  });
+
+  test("a double press on a layout makes one empty exhbt", async ({ page }) => {
+    await signInAs(page, freshName("addtwice"), "premium");
+    const before = (await stored(page)).length;
+    await page.goto(BUILD_IT_YOURSELF, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: ADD.layoutButton("gallery") }).dblclick();
+    await page.waitForURL(ADD.editUrl);
+    await waitEditor(page);
+    expect((await stored(page)).length).toBe(before + 1);
   });
 
   test("the classic editor's three are offered to a person whose editor it is, and the server refuses any other", async ({ page }) => {

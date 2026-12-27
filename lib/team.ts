@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { sign, verify } from "./access";
 import { siteOrigin, type SessionUser } from "./auth";
 import { isDraftHelperFile } from "./draft-tools";
+import { NO_EMAIL, usedUp } from "./email/refused";
 import { sendEmail } from "./email/send";
 import { teamInviteEmail } from "./email/templates/team";
 import type { Plan } from "./entitlements";
@@ -30,7 +31,8 @@ import { copyStoredObject } from "./uploads";
  * open invites together.
  */
 
-export type TeamResult = { ok: true; message?: string } | { ok: false; reason: string; upgradeTo?: Plan };
+/** `told`: whether the email about it went. */
+export type TeamResult = { ok: true; message?: string; told?: boolean } | { ok: false; reason: string; upgradeTo?: Plan };
 export type { Teammate };
 
 const NAME_MAX_CHARS = 80;
@@ -93,7 +95,7 @@ async function overInviteLimit(ownerId: string): Promise<boolean> {
   return (await getStore().countRecentEventsForUser("teammate_invited", ownerId, 1)) >= INVITES_PER_HOUR;
 }
 
-async function sendInvite(owner: SessionUser, exhbt: ExhbtRecord, email: string, role: string, token: string): Promise<boolean> {
+async function sendInvite(owner: SessionUser, exhbt: ExhbtRecord, email: string, role: string, token: string): Promise<string | null> {
   const origin = await siteOrigin();
   const ownerName = await displayNameFor(owner.id, owner.email);
   const content = teamInviteEmail({
@@ -106,10 +108,10 @@ async function sendInvite(owner: SessionUser, exhbt: ExhbtRecord, email: string,
   });
   try {
     await sendEmail({ to: email, ...content });
-    return true;
+    return null;
   } catch (e) {
     console.error("team invite email failed", (e as Error).message);
-    return false;
+    return usedUp(e) ? NO_EMAIL.invite() : NOT_SENT;
   }
 }
 
@@ -148,7 +150,8 @@ export async function inviteTeammate(owner: SessionUser, exhbtId: string, rawEma
     return refuse(fullReason());
   }
   await store.logEvent("teammate_invited", owner.id, { exhbtId });
-  if (!(await sendInvite(owner, exhbt, email, role, token))) return refuse(NOT_SENT);
+  const unsent = await sendInvite(owner, exhbt, email, role, token);
+  if (unsent) return refuse(unsent);
   return { ok: true, message: `Invite sent to ${email}.` };
 }
 
@@ -162,7 +165,8 @@ export async function resendInvite(owner: SessionUser, exhbtId: string, inviteId
   const { token, tokenHash } = await newToken(invite.id);
   if (!(await store.renewInvite(invite.id, exhbtId, tokenHash, expiry()))) return refuse("That invite has gone.");
   await store.logEvent("teammate_invited", owner.id, { exhbtId, resent: true });
-  if (!(await sendInvite(owner, exhbt, invite.email, invite.role, token))) return refuse(NOT_SENT);
+  const unsent = await sendInvite(owner, exhbt, invite.email, invite.role, token);
+  if (unsent) return refuse(unsent);
   return { ok: true, message: `Invite sent to ${invite.email} again.` };
 }
 

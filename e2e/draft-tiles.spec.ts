@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Browser, Page } from "@playwright/test";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { fullFixture, type PortfolioFixture } from "./fixtures/portfolio-pages";

@@ -1,7 +1,7 @@
 import { emptyDoc, type ExhbtDoc } from "../lib/exhbt/blocks";
 import type { Chart } from "../lib/exhbt/charts";
 import { NEW_THEMES } from "../lib/every-theme";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { dimWords } from "./contrast";
 import { is } from "./graphs";
 
@@ -51,3 +51,46 @@ for (const look of ["exhbt", "classic", "night", "mono", ...NEW_THEMES.map((t) =
       await c.close();
     }
   });
+
+/** What is only a ground and no line loses its shape there: the browser paints every ground in one colour. */
+test("buttons keep an edge in a reader's own colours, and what is pressed or switched on can be told", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium draws a page in a reader's own colours");
+  const username = "contrast-buttons";
+  const res = await page.request.post("/dev/portfolio-parity", { data: { username, plan: "max", look: null, person: { name: "Alex McNeil", headline: "Physics graduate", contactEmail: "alex@example.com" }, exhbts: [{ key: "bars", slug: "bars", doc: PROJECTS.bars }], featured: null } });
+  expect(res.status(), await res.text()).toBe(200);
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "dark", reducedMotion: "reduce" });
+  const edged = async (button: Locator) => {
+    await expect(button).toHaveCSS("border-top-width", "1px");
+    await expect(button).toHaveCSS("border-top-style", "solid");
+    await expect(button).not.toHaveCSS("border-top-color", /^rgb\(0, 0, 0\)$|^rgba/); // The page's black, or clear.
+  };
+  await page.goto("/pricing");
+  await edged(page.locator("main .astryx-button[data-variant=primary]").first());
+  await page.goto(`/p/${username}`);
+  await edged(page.getByRole("link", { name: "Get in touch" }).first());
+
+  await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 });
+  await page.goto(`/auth/dev?email=${username}@example.com&next=/portfolio`);
+  await page.locator('[data-editor="portfolio"][data-ready]').waitFor();
+  const share = page.locator("[data-bar]").getByRole("button", { name: "Share", exact: true });
+  await edged(share);
+  await share.click();
+  const hide = page.getByRole("switch", { name: /Hide from search/ });
+  const knob = hide.locator("xpath=ancestor-or-self::*[.//*[contains(@class, 'astryx-switch-thumb')]][1]//*[contains(@class, 'astryx-switch-thumb')]");
+  const colours = () => knob.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.parentElement!).backgroundColor]);
+  for (const on of [false, true]) {
+    if (on) await hide.press("Space");
+    await expect(hide).toBeChecked({ checked: on });
+    await expect.poll(async () => new Set(await colours()).size, { message: `the knob shows when the switch is ${on ? "on" : "off"}` }).toBe(2);
+  }
+
+  const { ids } = (await res.json()) as { ids: Record<string, string> };
+  await page.goto(`/exhbts/${ids.bars}/edit`);
+  const asVisitor = page.locator(".xe-topbar").getByRole("button", { name: "See as a visitor" });
+  const ground = () => asVisitor.evaluate((e) => getComputedStyle(e).backgroundColor);
+  await expect(asVisitor).toHaveAttribute("aria-pressed", "false");
+  const before = await ground();
+  await asVisitor.click();
+  await expect(asVisitor).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(ground).not.toBe(before);
+});

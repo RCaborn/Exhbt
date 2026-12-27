@@ -109,7 +109,7 @@
   /* "Add a title" goes over the same corner: it sits after the switch. */
   @media not all and (max-width: 47.99rem) and (pointer: coarse) {
     .xe-frame:has(.xe-story-switch) .xe-title-add {
-      left: 8rem;
+      left: min(8rem, 45vw);
     }
   }
   @media (pointer: coarse) and (min-width: 48rem) {
@@ -123,12 +123,12 @@
   @media (max-width: 47.99rem) and (pointer: coarse) {
     [data-editor="page"] .xe-frame[data-kind="flow"] > .xe-story-switch {
       right: auto;
-      left: 4.75rem;
+      left: 76px;
     }
   }
   @media (max-width: 22.5rem) and (pointer: coarse) {
     [data-editor="page"] .xe-frame[data-kind="flow"]:has(.xe-story-switch) .xe-title-add {
-      right: 5.25rem;
+      right: 84px;
     }
     .xe-frame:has(.xe-story-switch) .xe-title-add > .xe-chip {
       gap: 0;
@@ -137,7 +137,7 @@
     .xe-frame:has(.xe-story-switch) .xe-title-add > .xe-chip::after {
       content: "Title";
       margin-left: 0.25rem;
-      font-size: 0.8125rem;
+      font-size: min(0.8125rem, 5vw);
     }
   }
 

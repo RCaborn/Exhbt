@@ -272,7 +272,17 @@ export function DraftForm({ maxFileMb, into, preload = [], graphs = false }: { m
           status="error"
           title={error.message}
           action={
-            <Button variant="primary" size="sm" label="Try again" disabled={!canDraft} onClick={() => void submit()}>
+            <Button
+              variant="primary"
+              size="sm"
+              label="Try again"
+              disabled={!canDraft}
+              onClick={() => {
+                // The button goes with its notice, and the focus would go with the button.
+                document.getElementById("main")?.focus({ preventScroll: true });
+                void submit();
+              }}
+            >
               Try again
             </Button>
           }

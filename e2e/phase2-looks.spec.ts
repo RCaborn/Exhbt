@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { themeById } from "../lib/every-theme";
 import { withLinks } from "./fixtures/job-links";

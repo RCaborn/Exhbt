@@ -1,5 +1,6 @@
 import { SiteLink as Link } from "@/components/site/SiteLink";
 import { createFromIdea, createFromSavedIdea } from "@/app/(app)/exhbts/[id]/actions";
+import { AddIdea } from "@/components/roadmap/AddIdea";
 import { EmailLinkButton } from "@/components/roadmap/EmailLinkButton";
 import { Button } from "@/components/ui/Button";
 import { emailLinkHref } from "@/lib/auth-links";
@@ -104,18 +105,10 @@ export function BuildThis({
   const action = savedId ? createFromSavedIdea.bind(null, savedId) : createFromIdea.bind(null, roadmapId ?? "", ideaId ?? "");
   const words = "Add as a project";
   const label = build.portfolioFirst ? `Add as a project to your exhbt: ${title}` : `Add as a project: ${title}`;
-  if (inForm) {
-    return (
-      <Button type="submit" size="sm" formAction={action} label={label}>
-        {words}
-      </Button>
-    );
-  }
-  return (
-    <form action={action}>
-      <Button type="submit" size="sm" label={label}>
-        {words}
-      </Button>
-    </form>
+  const button = (
+    <AddIdea formAction={inForm ? action : undefined} label={label}>
+      {words}
+    </AddIdea>
   );
+  return inForm ? button : <form action={action}>{button}</form>;
 }

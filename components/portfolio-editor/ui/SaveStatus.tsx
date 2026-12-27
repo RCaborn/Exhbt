@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { EDITOR_NOT_SERVED } from "@/lib/job-link-edit";
 import { isLive } from "@/lib/live-page";
 import { usePortfolioApi, usePortfolioData, usePortfolioSave, usePortfolioState, usePortfolioUi, useRuntime, type SaveView } from "../runtime";
+import { HEADING_ID } from "./UndoButton";
 
 /** What the status says when the site was updated under this tab: its save action is gone (a deploy or a rollback since it was opened). */
 export const STALE_EDITOR = "The site was updated. Reload to carry on.";
@@ -60,6 +61,11 @@ export function SaveStatus(): ReactNode {
   }, [failed, stale, status.kind, words]);
 
   const state = stale ? "stale" : status.kind;
+  // Retry goes as it is pressed, and the focus would go with it: it stays in the bar.
+  const retry = () => {
+    document.getElementById(HEADING_ID)?.focus();
+    rt.retry();
+  };
   return (
     <>
       <Said text={said.text} n={said.n} role="status" />
@@ -76,7 +82,7 @@ export function SaveStatus(): ReactNode {
             Show me
           </Button>
         ) : status.kind === "error" && status.message !== EDITOR_NOT_SERVED ? (
-          <Button size="sm" variant="danger" onClick={() => rt.retry()}>
+          <Button size="sm" variant="danger" onClick={retry}>
             Retry
           </Button>
         ) : null}

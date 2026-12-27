@@ -14,7 +14,7 @@ export function hand(grip: HTMLElement): () => void {
   const scrolls = feed.dataset.feed === "scroll";
   const cuts = [...feed.querySelectorAll<HTMLElement>("[data-cut]")].map((el) => {
     const face = el.querySelector<HTMLElement>(".front-face")!;
-    return { el, face, page: face.firstElementChild as HTMLElement, heads: el.querySelector<HTMLElement>(".front-file-heads"), top: 0, tall: 0 };
+    return { el, face, page: face.firstElementChild as HTMLElement, file: el.querySelector<HTMLElement>(".front-file")!, heads: el.querySelector<HTMLElement>(".front-file-heads"), top: 0, tall: 0, low: 0 };
   });
   const less = matchMedia("(prefers-reduced-motion: reduce)");
   /** How far a hand has the glass from where it rests. */
@@ -40,12 +40,12 @@ export function hand(grip: HTMLElement): () => void {
     pane.style.translate = pull ? `0 ${pull}px` : "";
     feed.toggleAttribute("data-hand", byHand);
     cuts.forEach((c, i) => {
-      if (i) feed.toggleAttribute("data-second", line > c.top);
+      if (i) feed.toggleAttribute("data-second", line > c.top + c.low);
       if (!byHand) return;
       const out = within(line - c.top, 0, c.tall);
       move(c.face, out - c.tall);
       move(c.page, c.tall - out);
-      if (c.heads) move(c.heads, within(line - c.top + ph / 2 - 1, row, c.tall));
+      if (c.heads) move(c.heads, within(line - c.top - c.low + ph / 2 - 1, row, c.tall - c.low));
     });
     const v = Math.round(((byHand || !less.matches ? line : tall) / tall) * 100);
     if (grip.ariaValueNow !== String(v)) {
@@ -65,7 +65,8 @@ export function hand(grip: HTMLElement): () => void {
     ph = pane.offsetHeight;
     for (const c of cuts) {
       const b = c.el.getBoundingClientRect();
-      [c.top, c.tall] = [b.top - box.top, b.height];
+      // Its file starts lower down where the page comes up over the one before (--tail).
+      [c.top, c.tall, c.low] = [b.top - box.top, b.height, c.file.offsetTop];
     }
     row = (cuts[0]!.heads?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
     const found = feed.querySelector<HTMLElement>("[data-rest]")?.getBoundingClientRect();

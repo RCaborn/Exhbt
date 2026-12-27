@@ -3,9 +3,9 @@
  * print them and the sitemap reads them as `lastmod`. Change the date when the wording changes.
  */
 export const LEGAL_UPDATED = {
-  privacy: "2026-12-27",
-  terms: "2026-12-27",
-  cookies: "2026-12-27",
+  privacy: "2026-12-28",
+  terms: "2026-12-28",
+  cookies: "2026-12-28",
 } as const;
 
 export type LegalKey = keyof typeof LEGAL_UPDATED;
@@ -17,7 +17,7 @@ export const AFFILIATE_TERMS = "2026-12-27";
  * When the words somebody reads before they pay last changed (lib/plan-facts.ts, decision 0066). Kept with each order
  * (start_now_requested), so that we can say later which words they saw.
  */
-export const PLAN_FACTS_UPDATED = "2026-12-27";
+export const PLAN_FACTS_UPDATED = "2026-12-28";
 
 /**
  * The day the start's own lines joined two of the pages: the day it opened to everyone (decision 0045). They show only while

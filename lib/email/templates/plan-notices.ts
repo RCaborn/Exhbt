@@ -4,7 +4,7 @@
  * SI 2026/1275): its purpose plain at once, its facts above anything else, and nothing sold in it. lib/plan-notices.ts sends them.
  */
 import { CONTACT_EMAIL, contactMailto, SELLER, sellerSaid, type Seller } from "@/lib/business";
-import { PLAN_NAMES, billingPeriod } from "@/lib/entitlements";
+import { PLAN_NAMES, billingPeriod, type Plan } from "@/lib/entitlements";
 import { CHANGE_OF_MIND_DAYS, dayLabel } from "@/lib/legal";
 import { BILLING_ADDRESS, daysEnd, lastDayToCancel, londonDay, money, plusDays, plusYear, type Fact, type PaidPlanName } from "@/lib/plan-facts";
 import { planEmail, type PlanEmail, type PlanEmailLinks } from "./plan-email";
@@ -88,16 +88,22 @@ const WHY: Record<EndedWhy, string> = {
   other: "Your plan has ended.",
 };
 
+/** What becomes of the account then, by the plan it is on once this one is over (`next`). */
+function afterwards(next: Plan, stopped: boolean): string {
+  if (next === "premium" || next === "max") return `This doesn’t change your other plan, ${PLAN_NAMES[next]}. Nothing is deleted.`;
+  const until = "You keep everything in it until then. After that";
+  return next === "institutional"
+    ? `${stopped ? "Your university’s licence covers your account now" : `${until} your university’s licence covers your account`}, so there’s nothing to pay. Your page and your projects stay as they are.`
+    : `${stopped ? "Your account is back on" : `${until} your account goes back to`} ${PLAN_NAMES.free}, so your page isn’t public. Nothing is deleted.`;
+}
+
 /** As soon as a plan is ended: the day it stops, before anything else. */
-export function planEndedEmail(o: Common & { endsAt: string; /** The plan has stopped already. */ stopped: boolean; why?: EndedWhy; /** The last payment, while its days to change their mind still run. */ paidAt?: string | null; /** Their last payment was turned down, and Stripe is still trying it: until when they can say they won't pay it (a day in London), or null when that day has gone. */ owed?: { until: string | null } }): PlanEmail {
-  const { why = "asked", stopped } = o;
+export function planEndedEmail(o: Common & { endsAt: string; /** The plan has stopped already. */ stopped: boolean; /** The plan they are on after it: Free, unless their university or another plan of theirs covers them. */ next?: Plan; why?: EndedWhy; /** The last payment, while its days to change their mind still run. */ paidAt?: string | null; /** In pence, what came off that payment for the plan it took the place of (decision 0068): they get that back too. */ cameOff?: number; /** Their last payment was turned down, and Stripe is still trying it: until when they can say they won't pay it (a day in London), or null when that day has gone. */ owed?: { until: string | null } }): PlanEmail {
+  const { why = "asked", stopped, next = "free" } = o;
   const name = PLAN_NAMES[o.plan];
   const when = dayLabel(londonDay(o.endsAt));
   const stops = `${stopped ? "stopped" : "stops"} on ${when}`;
-  const after =
-    why === "account"
-      ? "Your page and your projects go with your account."
-      : `${stopped ? "Your account is back on" : "You keep everything in it until then. After that your account goes back to"} ${PLAN_NAMES.free}, so your page isn’t public. Nothing is deleted.`;
+  const after = why === "account" ? "Your page and your projects go with your account." : afterwards(next, stopped);
   const nothing = o.owed ? "Your last payment was turned down, and Stripe may try it again. Nothing else will be taken." : "Nothing more will be taken.";
   return planEmail({
     subject: why === "unpaid" || why === "other" ? `Your ${name} plan has ended. It ${stops}` : `You’ve ended your ${name} plan. It ${stops}`,
@@ -111,7 +117,7 @@ export function planEndedEmail(o: Common & { endsAt: string; /** The plan has st
         ? [
             {
               is: "p" as const,
-              said: `You paid on ${dayLabel(londonDay(o.paidAt))}, so you can still get all of that back. Email ${CONTACT_EMAIL} by the end of ${dayLabel(lastDayToCancel(londonDay(o.paidAt)))} and say you’ve changed your mind. If you’ve told us already, there’s nothing more to do. The money comes back the way you paid, within ${CHANGE_OF_MIND_DAYS} days of your message.`,
+              said: `You paid on ${dayLabel(londonDay(o.paidAt))}, so you can still get all of that back${o.cameOff ? `, and the ${money(o.cameOff)} that came off for ${PLAN_NAMES.premium}` : ""}. Email ${CONTACT_EMAIL} by the end of ${dayLabel(lastDayToCancel(londonDay(o.paidAt)))} and say you’ve changed your mind. If you’ve told us already, there’s nothing more to do. The money comes back the way you paid, within ${CHANGE_OF_MIND_DAYS} days of your message.`,
             },
           ]
         : []),

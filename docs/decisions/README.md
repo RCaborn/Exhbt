@@ -83,3 +83,4 @@ Newest last. Add a line here when you add a decision.
 - [0064](0064-copies-at-the-edge.md): Strangers get finished copies of the public pages
 - [0065](0065-the-jobs-advert.md): The roadmap takes the job's advert, and keeps whoever sent the student
 - [0066](0066-plans-that-renew.md): Paid plans keep the subscription law of 1 January 2027
+- [0068](0068-moving-to-max.md): Moving from Premium to Max is an order of its own, with what is left of Premium off the price

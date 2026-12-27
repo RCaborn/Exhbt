@@ -55,7 +55,7 @@ Phase 2 builds on all of this rather than starting again.
 - **Downgrade:** nothing is deleted. Published exhbts over the new limit are unpublished, and the user chooses which ones stay live. Job pages go offline, and come back if the user upgrades again.
 
 ## 2. Payments (Stripe)
-- Stripe Checkout for Premium and Max. The Stripe Billing Portal handles upgrade, downgrade and cancel.
+- Stripe Checkout for Premium and Max. The Stripe Billing Portal handles cancelling, cards and invoices. Moving from Premium to Max is an order of its own (decision 0068).
 - `app/api/stripe/webhook/route.ts`: verify signatures with `stripe.webhooks.constructEventAsync`, which works on the Workers runtime. It handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`, writing to `subscriptions` (the table exists). The invoice events refresh that row from the subscription, so a renewal or a failed card is recorded even when the subscription event is late. It also sends the emails about a plan that has started, renewed or ended (decision 0066).
 - Secrets: `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` as Worker secrets. Price IDs go in `wrangler.jsonc` vars (not secret) and are added to `/api/health`.
 - `PRICES` in `lib/entitlements.ts` stays the only place prices live. **Rory sets the prices** (open question). Until then the pricing page keeps the waitlist.

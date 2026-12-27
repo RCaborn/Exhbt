@@ -3,13 +3,17 @@
  * paste into whichever they see first, so this says what goes where and what the page says of it. Nothing pasted is ever cut.
  * Pure, so its spec (e2e/roadmap-advert-rules.spec.ts) can call it.
  */
-import { ROADMAP_INPUT_MAX } from "@/lib/ai/schemas";
+import { ROADMAP_INPUT_MAX } from "./limits";
 
 /** The longest first line taken for a job's title. */
 const TITLE_MAX = 80;
 
 /** Several lines, or more than the job's own box takes. */
 export const isAdvert = (pasted: string): boolean => pasted.trim().length > ROADMAP_INPUT_MAX.targetRole || /\S\s*[\r\n]\s*\S/.test(pasted);
+
+/** An advert pasted on the ads page (components/home/StartForm.tsx), after the # of the builder's address, and out of it again, or "". A browser never sends that part to a server. */
+export const advertHash = (advert: string): string => `#${new URLSearchParams({ advert })}`;
+export const advertIn = (hash: string): string => new URLSearchParams(hash.slice(1)).get("advert") ?? "";
 
 /** What a web page has over an advert, and the headings adverts have over their parts. None is a job, so none names one. */
 const HEADING = /^(skip to .*|home|menu|jobs?|careers?|search( jobs)?|back( to .*)?|sign in|log in|apply( now)?|save( job)?|share|(full |the )?(job|role) (description|details|summary|title|advert|purpose|profile)|the role|overview|description|about (us|you|the (role|job|team|company))|(key |essential |main )?(requirements|responsibilities|skills|criteria|duties|qualifications)|who you are|what (we|you)\b.*|we([’']re| are) hiring|benefits|(re)?posted .*|promoted|easy apply|(over )?\d+ (notifications?|applicants?|(minute|hour|day|week|month)s? ago)\b.*)[:.!?]?$/i;

@@ -31,7 +31,7 @@ import { cardOf, cardWords, issuesAt, labelOf, visibleIssues, type CardKey } fro
 import { Card, TextInput } from "./parts";
 import { PreviewArrange } from "./PreviewArrange";
 import { SeeYourPortfolio, WhereItGoes } from "./PublishWhere";
-import { liveLine } from "@/lib/exhbt/publish-words";
+import { liveLine, OVER_LIMIT, OVER_LIMIT_WHY } from "@/lib/exhbt/publish-words";
 import { Sections } from "./Sections";
 import { SkillsInput } from "./SkillsInput";
 import { clearBackup, readBackup, useAutosave, type Backup } from "./useAutosave";
@@ -59,6 +59,8 @@ export type EditorProps = {
   fileEvidenceUrl: string | null;
   /** Why the plan won't let this go live, if it won't (lib/plan-rules.ts canPublish). */
   planBlock: { reason: string; upgradeTo?: Plan } | null;
+  /** Published, but past what the plan shows (lib/plan-rules.ts visibleOnPortfolio), so its link opens for nobody. Absent means it isn't. */
+  overLimit?: boolean;
   /** When the server copy was last saved (ISO), to tell whether a backup kept in this browser is newer. */
   updatedAt: string;
   /** False on Free: exhbts can be built and previewed, not published. */
@@ -122,7 +124,7 @@ export function Editor(
     portfolioFirst?: boolean;
   },
 ) {
-  const { id, status, slug, liveBase, hiddenOnPortfolio, owner, planBlock, canGoLive, maxFileMb } = props;
+  const { id, status, slug, liveBase, hiddenOnPortfolio, owner, planBlock, overLimit, canGoLive, maxFileMb } = props;
   const [doc, setDoc] = useState<ExhbtDoc>(props.initialDoc);
   // What the draft page passed on, kept from the first render: it comes off the address below, so a
   // later render of this page on the server (after publishing, say) no longer carries it.
@@ -433,7 +435,8 @@ export function Editor(
 
   const steps = stepsFor(doc, shownLive || justLive !== null);
   const showGuide = guided && !guideHidden;
-  const chip = !canGoLive ? "Preview only" : status === "published" ? "Live" : "Draft";
+  const shut = overLimit && status === "published" && !justLive;
+  const chip = !canGoLive ? "Preview only" : shut ? OVER_LIMIT : status === "published" ? "Live" : "Draft";
 
   return (
     <div className="editor-touch bg-mist" data-ready={ready || undefined} inert={!ready || undefined} onBlur={() => void autosave.flush()}>
@@ -777,7 +780,7 @@ export function Editor(
 
             <section aria-labelledby="card-publish" className="rounded-[20px] border border-line bg-surface p-5 sm:p-6">
               <h2 id="card-publish" className="scroll-mt-24 text-[1.375rem]">
-                {!canGoLive ? "Publish" : status === "published" ? "Live" : "Publish"}
+                {canGoLive && status === "published" && !shut ? "Live" : "Publish"}
               </h2>
               {!canGoLive ? (
                 <div className="mt-2 space-y-4">
@@ -806,14 +809,16 @@ export function Editor(
                     </div>
                   ) : (
                     liveUrl &&
-                    status === "published" && (
+                    status === "published" && (shut ? (
+                      <p className="mt-2">{OVER_LIMIT_WHY}</p>
+                    ) : (
                       <p className="mt-2 break-words">
                         Live at{" "}
                         <a href={liveUrl} className="link font-semibold">
                           {liveUrl.replace(/^https:\/\//, "")}
                         </a>
                       </p>
-                    )
+                    ))
                   )}
                   {planBlock && <UpgradePrompt reason={planBlock.reason} upgradeTo={planBlock.upgradeTo} primary={false} className="mt-3" />}
                   {(!liveBase || (status !== "published" && !justLive)) && <WhereItGoes liveBase={liveBase} hidden={hiddenOnPortfolio === true} className="mt-2 text-graphite" />}

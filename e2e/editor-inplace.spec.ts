@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { asItWas } from "./as-it-was";
 import { DRAFT_WITH_AI } from "./add-exhbt";
 import { devices, expect, pressFocuses, test, type Page } from "./editor-test";

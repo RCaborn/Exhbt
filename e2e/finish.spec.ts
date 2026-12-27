@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PLAN_NAMES, priceEach } from "../lib/entitlements";
 import { liveLine, portfolioAddress } from "../lib/exhbt/publish-words";

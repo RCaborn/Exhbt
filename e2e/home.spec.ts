@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { devices, expect, test } from "@playwright/test";
 import { JOB_LINKS_LIVE, PLAN_NAMES } from "../lib/entitlements";
 import { demoExhbts } from "../lib/exhbt";

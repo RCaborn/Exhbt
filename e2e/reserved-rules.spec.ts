@@ -15,6 +15,8 @@ for (const which of STORES)
     const { store } = on(which);
     tables.set("subscriptions", []);
     const userId = `late-${which}`;
+    // A plan needs its account, as in the live database.
+    tables.set("profiles", [...(tables.get("profiles") ?? []), { id: userId }]);
     const sent = (subscriptionId: string, status: string, second: number) =>
       store.upsertSubscription({ userId, plan: "premium", status, customerId: "cus_late", subscriptionId, renewsAt: null, lastEventAt: new Date(Date.UTC(2026, 11, 24, 12, 0, second)).toISOString() });
     const now = async () => (await store.getSubscription(userId))?.status;

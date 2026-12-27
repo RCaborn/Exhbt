@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { emptyDoc } from "../lib/exhbt/blocks";
 import { asItWas } from "./as-it-was";
 import { fullFixture } from "./fixtures/portfolio-pages";
 import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
@@ -185,4 +186,102 @@ test("the roadmap's Email me a link buttons keep their words whole at 390 and 36
       expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `${view} @${width}`).toBe(false);
     }
   }
+});
+
+/**
+ * Letters at 200%, a reader's own setting in the browser (WCAG 1.4.4). Chromium can be told that setting. It isn't the same as
+ * a style on <html>: a media query in rem follows the setting only.
+ */
+async function letters(page: Page, px: number) {
+  const to = await page.context().newCDPSession(page);
+  await to.send("Page.setFontSizes" as "Page.enable", { fontSizes: { standard: px, fixed: Math.round((13 * px) / 16) } } as never);
+}
+
+/** What stands wrong on the page in view: a page wider than its window, a button or a link outside it, cut short, or under another, a graph's figures one over the other. */
+const misplaced = () => {
+  const root = document.documentElement, wide = root.clientWidth, out: string[] = [];
+  if (root.scrollWidth > wide) out.push(`the page is ${root.scrollWidth} wide`);
+  const said = (e: Element) => (e.getAttribute("aria-label") || e.textContent || "").trim().slice(0, 40);
+  const within = document.querySelector("dialog[open]") ?? document.body;
+  const all = [...within.querySelectorAll<HTMLElement>("a[href], button")].filter((e) => {
+    const box = e.getBoundingClientRect();
+    return e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && box.width > 2 && box.height > 2 && !e.closest("[inert], [aria-hidden=true]") && getComputedStyle(e).pointerEvents !== "none";
+  });
+  for (const e of all) {
+    const box = e.getBoundingClientRect();
+    if (box.left < -1 || box.right > wide + 1) out.push(`"${said(e)}" stands at ${Math.round(box.left)} to ${Math.round(box.right)}`);
+    if (e.matches(".astryx-button") && [e, ...e.querySelectorAll("*")].some((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis" && x.clientWidth > 1)) out.push(`"${said(e)}" is cut short`);
+  }
+  const buttons = all.filter((e) => e.matches(".astryx-button, .astryx-top-nav-heading"));
+  for (const [i, a] of buttons.entries())
+    for (const b of buttons.slice(i + 1)) {
+      if (a.contains(b) || b.contains(a)) continue;
+      const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+      if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) out.push(`"${said(a)}" lies on "${said(b)}"`);
+    }
+  for (const graph of within.querySelectorAll(".tc")) {
+    const figures = [...graph.querySelectorAll<HTMLElement>(".tc-val, .tc-num, .tc-name, .tc-change, .tc-axis b")].filter((e) => e.checkVisibility());
+    for (const [i, a] of figures.entries())
+      for (const b of figures.slice(i + 1)) {
+        const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+        if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 3) out.push(`the graph's ${said(a)} lies on its ${said(b)}`);
+      }
+  }
+  return out;
+};
+
+test.describe("letters at 200%", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "only Chromium can be told the reader's letter size");
+
+  async function walk(page: Page, paths: string[], ready?: Record<string, string>, px = 32, widths = [320, 360, 390]) {
+    await letters(page, px);
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of paths) {
+        expect((await page.goto(path))?.status(), path).toBe(200);
+        expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${px}px`);
+        if (ready?.[path]) await expect(page.locator(ready[path]).first()).toBeVisible();
+        await expect.poll(() => page.evaluate(misplaced), { message: `${path} at ${width}` }).toEqual([]);
+      }
+    }
+  }
+
+  test("a visitor's pages stay in the window, and no button is cut short or covered", async ({ page }) => {
+    test.slow();
+    await walk(page, [...PAGES, "/login", "/login/new", "/build", "/legal/privacy"]);
+  });
+
+  test("a student's own pages do too: Account, Billing, both editors and the page an employer opens", async ({ page }) => {
+    test.slow();
+    const u = `ll${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 1000)}`;
+    const seeded = await page.request.post("/dev/portfolio-parity", { data: { ...fullFixture(u, null), plan: "max", jobLinks: [{ slug: "northfield-analyst", company: "Northfield Foods", roleTitle: "Graduate Operations Analyst", picks: [{ exhbt: "queue", reason: "A timed trial of a change." }] }] } });
+    expect(seeded.status(), await seeded.text()).toBe(200);
+    const project = await page.request.post("/dev/parity", { data: { username: u, slug: "short-queue", plan: "max", doc: { ...emptyDoc(), title: "Would a second till help?", flow: [{ step: "Timed the queue" }, { step: "Opened a second till" }, { step: "Timed it again" }], sections: [{ id: "findings", kind: "findings", items: [[{ t: "Waits fell." }]] }] } } });
+    expect(project.status(), await project.text()).toBe(200);
+    const edit = `/exhbts/${((await project.json()) as { id: string }).id}/edit`;
+    await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 });
+    await page.goto(`/auth/dev?email=${u}@example.com&next=/portfolio`);
+    await walk(page, ["/portfolio", edit, "/account", "/account/billing", "/job-links/new", "/exhbts/new", "/roadmap", `/p/${u}`, `/p/${u}/library-seats`, `/p/${u}/northfield-analyst`], { "/portfolio": "[data-editor=portfolio]", [edit]: ".xe-topbar" });
+    // At 150%, the largest most readers choose: Your links finds its own place, and a tablet has a phone's rules and room for columns.
+    await walk(page, ["/portfolio"], { "/portfolio": "[data-editor=portfolio][data-ready] [data-tools=contact]" }, 24, [390]);
+    await walk(page, ["/exhbts/new?start=blank"], { "/exhbts/new?start=blank": "[data-layout]" }, 24, [768, 1024]);
+    await walk(page, ["/exhbts/new?start=blank"], { "/exhbts/new?start=blank": "[data-layout]" }, 32, [768, 1024]);
+  });
+
+  test("on Free too, where Billing holds both plans, the editor's button is Your address, and a note lies over their own page", async ({ page }) => {
+    test.slow();
+    const u = `lf${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 1000)}`;
+    await page.goto(`/dev/portfolio?username=${u}&plan=free&count=2&rich=1`);
+    await page.request.get("/dev/portfolio-kind?kind=page", { maxRedirects: 0 });
+    await page.goto(`/auth/dev?email=${u}@example.com&next=/portfolio`);
+    await walk(page, ["/portfolio", "/account/billing", "/account/billing/order?plan=premium", "/account", `/p/${u}`], { "/portfolio": "[data-editor=portfolio]" });
+  });
+
+  test("and on Premium, where Billing leads to Max and the order says what comes off for the plan they have", async ({ page }) => {
+    test.slow();
+    const order = "/account/billing/order?plan=max";
+    await page.goto(`/auth/dev?email=${encodeURIComponent(uniqueEmail("large"))}&next=/account`);
+    expect((await page.request.get("/dev/plan-move?bought=2", { maxRedirects: 0 })).status()).toBe(307);
+    await walk(page, ["/account/billing", order], { "/account/billing": "[data-to-max]", [order]: "[data-key-facts]" });
+  });
 });

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Wordmark } from "@/components/site/Wordmark";
 import { StartForm } from "@/components/home/StartForm";
+import { asSender } from "@/lib/with";
 
 export const metadata: Metadata = {
   title: "Get your roadmap",
@@ -12,16 +13,10 @@ export const metadata: Metadata = {
 /**
  * Search-only landing page for directed traffic (ads, social, QR codes): just the
  * job field and the button. Not in the main navigation; linked quietly from the footer.
- * Submits to /roadmap/new?role=… (the builder then starts at step 2) and carries utm_*.
+ * Submits to /roadmap/new?role=… (the builder then starts at step 2) and carries utm_* and whoever sent them.
  */
-export default async function Start({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const params = await searchParams;
-  const utm = Object.fromEntries(
-    Object.entries(params)
-      .filter(([k, v]) => k.startsWith("utm_") && v)
-      .map(([k, v]) => [k, String(v).slice(0, 100)]),
-  );
-
+export default async function Start({ searchParams }: { searchParams: Promise<{ with?: string | string[] }> }) {
+  const sender = asSender((await searchParams).with);
   return (
     // The whole page is one hero, so it lies on the hero ground (decision 0034), read from the theme's token.
     <div className="flex min-h-[calc(100svh-2rem)] flex-col bg-surface [background-image:var(--exhbt-finish-ground)]">
@@ -32,7 +27,7 @@ export default async function Start({ searchParams }: { searchParams: Promise<Re
         <div className="mx-auto w-full max-w-[44rem]">
           <h1 className="">What job do you want?</h1>
           <div className="mt-8">
-            <StartForm id="start-direct" hidden={utm} />
+            <StartForm id="start-direct" sender={sender} />
           </div>
         </div>
       </main>

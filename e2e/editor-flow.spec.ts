@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "./editor-test";
 import { expectHighShadow } from "./helpers";
 import { lineAt, moved, placeAt, within } from "../components/exhbt-editor/flow/geometry";

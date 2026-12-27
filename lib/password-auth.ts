@@ -2,6 +2,8 @@ import "server-only";
 import { z } from "zod/v4";
 import { confirmLinkFor, getCurrentUser, sendMagicLink, siteOrigin, supabaseServer } from "./auth";
 import { supabaseBusy } from "./auth-errors";
+import { NO_EMAIL, usedUp } from "./email/refused";
+import { googleLoginOffered } from "./google-login-server";
 import {
   consumeDevReset,
   devPassword,
@@ -76,7 +78,9 @@ async function sendConfirmLink(email: string, password: string, next: string): P
     return { ok: true };
   } catch (e) {
     console.error("confirm email failed", (e as Error).message);
-    return { ok: false, error: LATER };
+    if (!usedUp(e)) return { ok: false, error: LATER };
+    await keepRoadmapFor(email, next); // The account is saved, and so is the roadmap it was made for.
+    return { ok: false, error: NO_EMAIL.confirm(await googleLoginOffered()) };
   }
 }
 
@@ -203,7 +207,7 @@ export async function sendPasswordReset(email: string): Promise<{ ok: true; devL
     return { ok: true };
   } catch (e) {
     console.error("password reset failed", (e as Error).message);
-    return { ok: false, error: LATER };
+    return { ok: false, error: usedUp(e) ? NO_EMAIL.reset(await googleLoginOffered()) : LATER };
   }
 }
 

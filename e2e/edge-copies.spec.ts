@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
 import { COPY_HEADER, copyOf, door, DRAW_EVERY_MS, FRESH_MS, hasCopy, keepable, NO_COPY, nobodysPage, ROBOT } from "../lib/edge-copies";
 import { demoExhbts } from "../lib/exhbt";
-import { APP_HOST, MARKETING_HOST, portfolioHost } from "../lib/hosts";
+import { APP_HOST, isPersonsPage, MARKETING_HOST, portfolioHost } from "../lib/hosts";
 import { NEW_PAGES } from "../lib/home-switch";
 import { LEGAL_UPDATED } from "../lib/legal";
 import { marketingSitemapPages } from "../lib/seo";
@@ -26,8 +26,7 @@ test.describe("which requests get a copy", () => {
     const paths = [
       ...marketingSitemapPages(true).map((p) => new URL(p.url).pathname),
       "/affiliates/kit",
-      // The ads page reads what stands in its address.
-      ...Object.keys(NEW_PAGES).filter((p) => p !== "/start"),
+      ...Object.keys(NEW_PAGES),
       ...Object.keys(LEGAL_UPDATED).map((d) => `/legal/${d}`),
       ...demoExhbts.flatMap((e) => NEW_THEMES.map(({ id }) => `/demo/${e.slug}?look=${id}`)),
       ...NEW_THEMES.map(({ id }) => `/demo?look=${id}`),
@@ -54,7 +53,7 @@ test.describe("which requests get a copy", () => {
     for (const host of [portfolioHost("maya-clarke"), portfolioHost("alex-mcneil"), "exhbt.co.uk", "exhbt.example.workers.dev", "localhost:3100"]) {
       for (const path of ["/", "/pricing", "/robots.txt", "/legal/privacy", "/a-project"]) expect(hasCopy(host, path), host + path).toBe(false);
     }
-    for (const path of ["/start", "/new", "/new/pricing", "/api/health", "/api/pv", "/unsubscribed", "/portfolio", "/login", "/p/maya", "/demo/", "/demo/a/b", "/legal/privacy/x", "/og/home.svg", "/pricing/"]) {
+    for (const path of ["/new", "/new/pricing", "/api/health", "/api/pv", "/unsubscribed", "/portfolio", "/login", "/p/maya", "/demo/", "/demo/a/b", "/legal/privacy/x", "/og/home.svg", "/pricing/"]) {
       expect(await at(WWW + path), path).toBeNull();
     }
     for (const path of ["/", "/portfolio", "/exhbts", "/exhbts/new", "/account", "/account/billing", "/admin", "/login/reset", "/auth/confirm", "/api/exhbts/1/graph", "/affiliates/dashboard", "/build/x"]) {
@@ -76,6 +75,21 @@ test.describe("which requests get a copy", () => {
     // The start counts each visit that comes by somebody's link, as it is drawn.
     for (const path of ["/build?with=maya", "/login/new?with=maya", "/login?with=maya", "/build?look=plate", "/build?step=aim"]) expect(await at(APP + path), path).toBeNull();
     expect(await at(`${APP}/build?utm_source=tiktok`)).toBe(await at(`${APP}/build`));
+  });
+
+  test("the ads page has a copy of each of its two pages, whatever ad somebody came by", async () => {
+    const from = (referer: string, words = "") => copyOf(ask(`${WWW}/start${words}`, referer ? { referer } : {}), "r1");
+    const plain = (await from(""))!, theirs = (await from("https://maya-clarke.exhbt.co.uk/a-project"))!;
+    // Which page it is goes by whether they came from a person's page (adsPageAt), so it is drawn by a request that did or didn't.
+    expect(theirs.at).not.toBe(plain.at);
+    expect([plain, theirs].map((c) => isPersonsPage(c.ask.headers.get("referer")))).toEqual([false, true]);
+    // And nothing of theirs is in it.
+    expect(theirs.ask.headers.get("referer")).not.toContain("maya");
+    expect((await from("https://alex-mcneil.exhbt.co.uk/"))!.at).toBe(theirs.at);
+    for (const words of ["?utm_source=tiktok&utm_campaign=jan&ttclid=x", "?gclid=1&gad_source=1&gad_campaignid=234", "?fbclid=y"]) expect((await from("https://www.google.com/", words))?.at, words).toBe(plain.at);
+    expect((await from("", "?with=maya&utm_source=x"))!.at).toBe((await from("", "?with=maya"))!.at);
+    // No other page goes by it.
+    expect((await copyOf(ask(`${WWW}/pricing`, { referer: "https://maya-clarke.exhbt.co.uk/" }), "r1"))!.at).toBe(await at(`${WWW}/pricing`));
   });
 
   test("robots and link previews have copies of their own, by Next's list and ours, and people's browsers aren't taken for one", async () => {

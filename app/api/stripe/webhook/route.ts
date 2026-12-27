@@ -2,9 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { recordSale } from "@/lib/affiliates-server";
 import { noticeDeps, soldFeatures } from "@/lib/plan-notices-server";
 import { tellEnded, tellRenewed, tellStarted, toldItEnds, tryAgain, type NoticeResult } from "@/lib/plan-notices";
-import { getStore, type SubscriptionRecord } from "@/lib/store";
-import { isPaidPlan, stripe, verifyWebhook, type Stripe } from "@/lib/stripe";
-import { endedNow, endingMade, isLive, periodEndOf, planOf, renewalOf, setToEnd, withoutUnpaid, type Ending } from "@/lib/subscription";
+import { closePaymentPages } from "@/lib/open-payment";
+import { accountGone, getStore, type SubscriptionRecord } from "@/lib/store";
+import { isPaidPlan, stripe, verifyWebhook, type PaidPlan, type Stripe } from "@/lib/stripe";
+import { readMove, type Move } from "@/lib/plan-move";
+import { endedNow, endingMade, isLive, movedNote, periodEndOf, planOf, renewalOf, setToEnd, wasLeftForMax, withoutUnpaid, type Ending } from "@/lib/subscription";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,10 @@ export const dynamic = "force-dynamic";
  * - The emails the law asks for go out from here too, once each (lib/plan-notices.ts, decision 0066): a plan has started, has
  * renewed, or has been ended. The plan is saved first. One that couldn't be sent answers 500, so that Stripe sends the event
  * again: by then the plan is saved and the sale recorded, which a repeat leaves as they are, and only the email is tried.
+ * - A Max that takes the place of Premium (decision 0068) ends that Premium once the money has come, here and nowhere else, so nobody
+ * is left with neither. The email then says so. If Premium can't be ended the answer is 500 too, and Stripe sends the event again.
+ * Max's first invoice does the same as it is paid, because money that was turned down and came later has no other event.
+ * - A plan paid for once its account has been deleted is ended at once, and the founders are told (endWithoutAccount).
  * Nothing about cards is stored or logged, and an amount only where somebody sent the student (recordSale, lib/affiliates-server.ts).
  */
 export async function POST(req: NextRequest) {
@@ -44,7 +50,10 @@ export async function POST(req: NextRequest) {
         const sub =
           typeof session.subscription === "string" ? await stripe().subscriptions.retrieve(session.subscription) : session.subscription;
         const userId = (await save(sub, session.client_reference_id, event.created))?.userId ?? null;
-        const told = await started(sub, userId, event.created, session.amount_total);
+        // A way of paying that takes days: until the money comes both plans are on, and if it never does they still have Premium.
+        const pending = session.payment_status === "unpaid";
+        const move = userId && isLive(sub) ? await premiumLeft(readMove(session.metadata), sub, userId, pending) : null;
+        const told = await started(sub, userId, event.created, session.amount_total, move && { ...move, pending });
         // Whoever sent them (decision 0062; does nothing while the switch is off). After the plan is saved, so a failure
         // here makes Stripe send the event again without losing the subscription.
         const bought = session.metadata?.plan;
@@ -81,6 +90,10 @@ export async function POST(req: NextRequest) {
       case "customer.subscription.deleted": {
         const sub = event.data.object;
         const userId = (await save(sub, null, event.created, "canceled"))?.userId;
+        // Max has taken its place, and the email about Max said so.
+        if (wasLeftForMax(sub)) break;
+        // A founder may have sent its money back, so a page still open for a move must not take what was left of it off Max.
+        if (userId) await closePaymentPages(getStore(), userId, sub.id);
         const ending = endedNow(sub, event.created);
         // Set to end earlier, and it has: they were told then.
         if (userId && !(await toldItEnds(getStore(), { userId, subscription: sub.id, endsAt: ending.endsAt }))) sentOr500(await ended(sub, userId, ending));
@@ -94,6 +107,7 @@ export async function POST(req: NextRequest) {
         const userId = (await save(sub, null, event.created))?.userId;
         const renewal = renewalOf(event.data.object);
         const plan = planOf(sub);
+        if (userId && event.type === "invoice.paid" && event.data.object.billing_reason === "subscription_create" && isLive(sub)) await premiumLeft(readMove(sub.metadata), sub, userId, false);
         if (userId && plan && renewal && isLive(sub))
           sentOr500(await tellRenewed(noticeDeps(), { userId, plan, subscription: sub.id, ...renewal, failed: event.type === "invoice.payment_failed" }));
         break;
@@ -138,10 +152,41 @@ function sentOr500(told: NoticeResult | null) {
 }
 
 /** Their order, to keep, when Checkout completes for a live subscription of ours: once for each, and never for a renewal. */
-async function started(sub: Stripe.Subscription, userId: string | null, at: number, pence: number | null): Promise<NoticeResult | null> {
+async function started(sub: Stripe.Subscription, userId: string | null, at: number, pence: number | null, move: (Move & { pending: boolean }) | null): Promise<NoticeResult | null> {
   const plan = planOf(sub);
   if (!userId || !plan || !isLive(sub)) return null;
-  return tellStarted(noticeDeps(), { userId, plan, subscription: sub.id, startedAt: new Date(at * 1000).toISOString(), renewsAt: periodEndOf(sub), pence, features: await soldFeatures() });
+  return tellStarted(noticeDeps(), { userId, plan, subscription: sub.id, startedAt: new Date(at * 1000).toISOString(), renewsAt: periodEndOf(sub), pence, features: await soldFeatures(), move: move ?? undefined });
+}
+
+/**
+ * Somebody on Premium has bought Max, and what was left of Premium came off the price: once they have paid, Premium ends at once.
+ * Stripe gives and takes nothing for it. Gives back the move for the email, or null where there was none, or where the plan named
+ * isn't this person's, which stays as it is.
+ */
+async function premiumLeft(move: Move | null, max: Stripe.Subscription, userId: string, pending: boolean): Promise<Move | null> {
+  if (!move) return null;
+  const { subscriptions } = stripe();
+  // Null: Stripe has no such plan, so there is nothing left to end.
+  const look = () =>
+    subscriptions.retrieve(move.replaces).catch((e: unknown) => {
+      if ((e as { code?: unknown } | null)?.code === "resource_missing") return null;
+      throw e;
+    });
+  const old = await look();
+  if (old && userOf(old, null) !== userId) {
+    console.error(`[stripe] ${max.id} names a plan of somebody else’s to take the place of, so nothing was ended`);
+    return null;
+  }
+  if (old && isLive(old) && !pending) {
+    try {
+      await subscriptions.cancel(old.id, { cancellation_details: { comment: movedNote(max.id) } });
+    } catch (e) {
+      // Ended at this very moment, by this event sent twice or by them.
+      const now = await look();
+      if (now && isLive(now)) throw e;
+    }
+  }
+  return move;
 }
 
 async function ended(sub: Stripe.Subscription, userId: string, ending: Ending): Promise<NoticeResult | null> {
@@ -151,8 +196,25 @@ async function ended(sub: Stripe.Subscription, userId: string, ending: Ending): 
 }
 
 /**
+ * Somebody paid for a plan and their account has gone: on a payment page left open in another tab, or as they deleted it. Nobody
+ * could use the plan or stop it renewing, so it ends now, and the founders see on /admin that there is money to send back.
+ */
+async function endWithoutAccount(sub: Stripe.Subscription, plan: PaidPlan) {
+  const { subscriptions } = stripe();
+  try {
+    await subscriptions.cancel(sub.id);
+  } catch (e) {
+    // Over already: another of Stripe's events about it came first, or deleting the account ended it.
+    if (isLive(await subscriptions.retrieve(sub.id))) throw e;
+    return;
+  }
+  console.error(`[stripe] ${sub.id} was paid for once its account had gone, so it is ended: refund it by hand`);
+  await getStore().logEvent("paid_without_account", null, { plan, subscription: sub.id });
+}
+
+/**
  * Writes a subscription to our table and logs the change. Returns the user it was for and whether this event is the newest we have, or null
- * when the event named no user or a price we don't sell. An event older than the stored one, or
+ * when the event named no user, one who has deleted their account, or a price we don't sell. An event older than the stored one, or
  * one for a subscription already cancelled, still returns the user: the plan is already right, but whoever sent them still has to get their sale.
  */
 async function save(sub: Stripe.Subscription, clientReferenceId: string | null, eventCreated: number, forceStatus?: string): Promise<{ userId: string; newest: boolean } | null> {
@@ -177,7 +239,15 @@ async function save(sub: Stripe.Subscription, clientReferenceId: string | null, 
     lastEventAt: new Date(eventCreated * 1000).toISOString(),
   };
   const store = getStore();
-  if (!(await store.upsertSubscription(record))) {
+  let applied: boolean;
+  try {
+    applied = await store.upsertSubscription(record);
+  } catch (e) {
+    if (!accountGone(e)) throw e;
+    await endWithoutAccount(sub, plan);
+    return null;
+  }
+  if (!applied) {
     console.warn(`[stripe] event older than the one already applied, or for a cancelled subscription, ignored`);
     return { userId, newest: false };
   }
