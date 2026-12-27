@@ -47,11 +47,11 @@ export const namesStudents = (text: string): boolean => NAMES_STUDENTS.test(text
 
 /**
  * UK mobiles by their digits, however they are spaced: 07 or +44 7 or 0044 7, then nine more, with a space, a dot, a dash or a
- * bracket between any two. A bare 447 counts only when it is written as one or two runs, and a date ("07-12-2019 100") never.
+ * bracket between any two, but never a tab: the cells of a row are numbers of their own. A bare 447 counts only when it is written as one or two runs, and a date ("07-12-2019 100") never.
  */
 const MOBILE = new RegExp(
   [String.raw`\(?(?:\+|\b00)44\)?GAP(?:\(0\)GAP)?7(?:GAP\d){9}`, String.raw`(?<!\b(?:19|20)\d\d[-–])\(?\b07(?![\s.–-]\d\d?[\s.–-](?:19|20)\d\d\b)(?:GAP\d){9}`, String.raw`\b447\d{3} ?\d{6}`]
-    .map((x) => `${x.replaceAll("GAP", String.raw`(?:\s?[.()–-]\s?|\s)?`)}(?!\\d)`)
+    .map((x) => `${x.replaceAll("GAP", String.raw`(?:[^\S\t]?[.()–-][^\S\t]?|[^\S\t])?`)}(?!\\d)`)
     .join("|"),
   "g",
 );

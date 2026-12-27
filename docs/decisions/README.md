@@ -82,3 +82,4 @@ Newest last. Add a line here when you add a decision.
 - [0063](0063-affiliate-kit.md): The affiliate kit: everything an affiliate posts, prints or says, with their link on it
 - [0064](0064-copies-at-the-edge.md): Strangers get finished copies of the public pages
 - [0065](0065-the-jobs-advert.md): The roadmap takes the job's advert, and keeps whoever sent the student
+- [0066](0066-plans-that-renew.md): Paid plans keep the subscription law of 1 January 2027

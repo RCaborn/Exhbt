@@ -3,15 +3,16 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import Stripe from "stripe";
 import { claimOnce, CLAIM_TRIES, type ClaimRows } from "../lib/claim-once";
 import { planStartedEmail } from "../lib/email/templates/plan-started";
-import { PLAN_NAMES, PRICE_CURRENCY, PRICE_PENCE, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
+import { PLAN_NAMES, PRICE_CURRENCY, PRICE_PENCE, PRICES, billingPeriod } from "../lib/entitlements";
 import { CONTACT_EMAIL } from "../lib/business";
-import { CHANGE_OF_MIND_DAYS, START_NOW_NEEDED, START_NOW_REQUEST } from "../lib/legal";
 import { priceAgreement } from "../lib/payments";
 import { withinTime } from "../lib/time-limit";
 
 // Must match the webServer env in playwright.config.ts.
 const SECRET = "whsec_test";
 const PRICE_PREMIUM = "price_test_premium";
+/** What the server's switches say each plan has (playwright.config.ts gives this process the same). */
+const SOLD = { newThemes: process.env.EXHBT_THEMES === "on", opened: process.env.EXHBT_OPENED === "on" };
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 async function signIn(page: Page, email: string) {
@@ -75,6 +76,9 @@ function invoiceEvent(
       object: {
         id: `in_${type}_${created}`,
         object: "invoice",
+        // Stripe's own invoices always say when they were made and what they came to; a renewal's email reads both.
+        created,
+        amount_due: PRICE_PENCE.premium,
         billing_reason: more.reason,
         parent: { type: "subscription_details", subscription_details: { subscription: sub, metadata: sub.metadata } },
       },
@@ -168,7 +172,7 @@ test.describe("Billing (Phase 2)", () => {
     expect((await postSigned(request, subscriptionEvent("customer.subscription.deleted", userId, "canceled", sub))).status()).toBe(200);
     await page.reload();
     await expect(page.getByTestId("current-plan")).toHaveText("Free");
-    await expect(page.getByRole("button", { name: "Choose Premium" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Choose Premium" })).toBeVisible();
   });
 
   test("invoice.paid sets the plan, and invoice.payment_failed keeps it while the card fails", async ({ page, request }) => {
@@ -190,8 +194,8 @@ test.describe("Billing (Phase 2)", () => {
   test("on Free in development: both plans with prices, and the development plan row", async ({ page }) => {
     await signIn(page, "billing-dev@example.com");
     await expect(page.getByTestId("current-plan")).toHaveText("Free");
-    await expect(page.getByRole("button", { name: "Choose Premium" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Choose Max" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Choose Premium" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Choose Max" })).toBeVisible();
     for (const p of ["premium", "max"] as const) {
       await expect(page.getByText(`${PRICES[p]} a ${billingPeriod(p)}`, { exact: true })).toBeVisible();
     }
@@ -216,103 +220,6 @@ test.describe("Billing (Phase 2)", () => {
     await expect(page.getByRole("status").filter({ hasText: `You're on ${PLAN_NAMES.premium}. Next: choose your address, then publish.` })).toBeVisible();
   });
 
-  test("the price, renewal, cancelling and refund words, a required tick and the line about the terms come directly above the plan buttons; Choose without the tick starts nothing", async ({ page }) => {
-    await signIn(page, `billing-tick-${Date.now()}@example.com`);
-    // Hydrated (the header's menu and the form are one React root), so a tick is React's and stays.
-    const hydrated = () => expect(page.getByRole("banner").locator("[data-menu][data-menu-ready=true]")).toBeAttached();
-    await hydrated();
-    const change = page.locator('section[aria-labelledby="change"]');
-    const words = change.locator("[data-plan-terms]");
-    // Changed on purpose: the refund is asked for by email, which the words now say, and the terms link moved to the
-    // line about agreeing to them (below).
-    await expect(words).toHaveText(
-      `${PLAN_NAMES.premium} is ${priceEach("premium")} and ${PLAN_NAMES.max} is ${priceEach("max")}, paid through Stripe. ` +
-        "Your plan renews automatically until you cancel, and you can cancel here at any time. " +
-        `If you change your mind within ${CHANGE_OF_MIND_DAYS} days of your first payment, email ${CONTACT_EMAIL} and we’ll refund it in full.`,
-    );
-    await expect(words.getByRole("link", { name: CONTACT_EMAIL, exact: true })).toHaveAttribute("href", `mailto:${CONTACT_EMAIL}`);
-    // The tick speaks of changing your mind, never of cancelling: the cancel here refunds nothing.
-    expect(START_NOW_REQUEST).toContain(`If I change my mind within ${CHANGE_OF_MIND_DAYS} days, I can still get a full refund.`);
-    expect(START_NOW_REQUEST).not.toMatch(/cancel/i);
-    const tick = change.getByRole("checkbox", { name: START_NOW_REQUEST });
-    await expect(tick).not.toBeChecked();
-    await expect(tick).toHaveAttribute("aria-required", "true");
-    // The label carries Astryx's "Required" mark after the words, so it is found by what it contains.
-    const label = change.locator("label").filter({ hasText: START_NOW_REQUEST });
-    // Choosing a plan is agreeing to the terms, for everyone, whenever they made their account; the privacy policy beside it.
-    const agree = change.locator("[data-plan-agree]");
-    await expect(agree).toHaveText("By choosing a plan you agree to the terms, which say how cancelling and refunds work. The privacy policy says how we use your data.");
-    await expect(agree.getByRole("link", { name: "terms", exact: true })).toHaveAttribute("href", "/legal/terms#cancelling");
-    await expect(agree.getByRole("link", { name: "privacy policy", exact: true })).toHaveAttribute("href", "/legal/privacy");
-    await expect(label.locator("[data-plan-agree]")).toHaveCount(0);
-    const buttons = (["premium", "max"] as const).map((p) => change.getByRole("button", { name: `Choose ${PLAN_NAMES[p]}`, exact: true }));
-
-    // The words, then the tick, then the line about the terms, then both plan buttons, on a wide window and on a phone,
-    // with nothing past the edge.
-    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 664 }]) {
-      await page.setViewportSize(size);
-      const w = (await words.boundingBox())!;
-      const t = (await label.boundingBox())!;
-      const a = (await agree.boundingBox())!;
-      expect(t.y).toBeGreaterThanOrEqual(w.y + w.height);
-      expect(a.y).toBeGreaterThanOrEqual(t.y + t.height);
-      for (const button of buttons) {
-        const b = (await button.boundingBox())!;
-        expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
-        expect(b.x + b.width).toBeLessThanOrEqual(size.width);
-      }
-      expect(w.x + w.width).toBeLessThanOrEqual(size.width);
-      expect(a.x + a.width).toBeLessThanOrEqual(size.width);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
-    }
-    await page.setViewportSize({ width: 1440, height: 900 });
-
-    // Ticked, the form carries what the action asks for (startCheckout reads startNow). A ticked press is not made
-    // here: it would go on to Stripe.
-    const form = change.locator("form").filter({ has: page.getByRole("checkbox", { name: START_NOW_REQUEST }) });
-    const startNow = () => form.evaluate((f) => new FormData(f as HTMLFormElement).get("startNow"));
-    await tick.check();
-    expect(await startNow()).toBe("on");
-    await tick.uncheck();
-    expect(await startNow()).toBeNull();
-
-    // Unticked, Choose goes back to Billing, which says why beside the tick, in view with the tick on a wide window and
-    // on a phone (the page is taller than either), and nothing is recorded or charged.
-    const refusal = change.getByRole("alert").filter({ hasText: START_NOW_NEEDED });
-    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 664 }]) {
-      await page.setViewportSize(size);
-      await page.goto("/account/billing");
-      await hydrated();
-      await expect(refusal).toHaveCount(0);
-      await buttons[0]!.click();
-      await page.waitForURL(/\/account\/billing\?status=agree(#start-now)?$/);
-      await expect(refusal).toBeVisible();
-      await expect(refusal).toBeInViewport({ ratio: 1 });
-      await expect(label).toBeInViewport({ ratio: 1 });
-      await expect(page.getByText(START_NOW_NEEDED)).toHaveCount(1);
-      await expect(tick).not.toBeChecked();
-      for (const button of buttons) await expect(button).toBeVisible();
-    }
-    expect(await eventsOf(page, "start_now_requested")).toEqual([]);
-  });
-
-  test("with no JavaScript, Choose without the tick still posts the form, so Billing says why beside the tick and not that something went wrong; nothing is recorded or charged", async ({ browser }) => {
-    // startCheckout tells a form without the tick (the reason beside it) from no form at all (a fault of ours, the error
-    // line). A plain form post, with no script to send it, carries the form too.
-    const off = await browser.newContext({ javaScriptEnabled: false });
-    const page = await off.newPage();
-    await signIn(page, `billing-noscript-${Date.now()}@example.com`);
-    const change = page.locator('section[aria-labelledby="change"]');
-    await change.getByRole("button", { name: `Choose ${PLAN_NAMES.premium}`, exact: true }).click();
-    await page.waitForURL(/\/account\/billing\?status=agree(#start-now)?$/);
-    await expect(change.getByRole("alert").filter({ hasText: START_NOW_NEEDED })).toBeVisible();
-    await expect(page.getByText(START_NOW_NEEDED)).toHaveCount(1);
-    await expect(page.getByText(/Something went wrong/)).toHaveCount(0);
-    await expect(change.getByRole("checkbox", { name: START_NOW_REQUEST })).not.toBeChecked();
-    expect(await eventsOf(page, "start_now_requested")).toEqual([]);
-    await off.close();
-  });
-
   test("Checkout's completion emails one confirmation of the new plan, and the plan is on; the event again, twice at once and later, and the plan's invoices send no second", async ({ page, request }) => {
     const { email, userId, sub } = newBuyer("confirm");
     const created = Math.floor(Date.now() / 1000);
@@ -321,7 +228,8 @@ test.describe("Billing (Phase 2)", () => {
     const twice = await Promise.all([postSigned(request, completed), postSigned(request, completed)]);
     expect(twice.map((r) => r.status())).toEqual([200, 200]);
     expect((await postSigned(request, completed)).status()).toBe(200);
-    // The plan's first invoice and a renewal come through the same webhook and send nothing more.
+    // The plan's first invoice and a renewal come through the same webhook and send no second one. A renewal has an email of
+    // its own (plan-law-sending.spec.ts).
     for (const reason of ["subscription_create", "subscription_cycle"]) {
       expect((await postSigned(request, invoiceEvent("invoice.paid", userId, "active", created + 1, { sub, reason }))).status()).toBe(200);
     }
@@ -332,11 +240,10 @@ test.describe("Billing (Phase 2)", () => {
     const origin = new URL(page.url()).origin;
     const want = planStartedEmail({
       plan: "premium",
+      startedAt: new Date(created * 1000).toISOString(),
       renewsAt: new Date((created + 365 * 86_400) * 1000).toISOString(),
-      billingUrl: `${origin}/account/billing`,
-      termsUrl: `${origin}/legal/terms#cancelling`,
-      privacyUrl: `${origin}/legal/privacy`,
-      logoUrl: `${origin}/brand/exhbt-mark.png`,
+      features: SOLD,
+      links: { billingUrl: `${origin}/account/billing`, termsUrl: `${origin}/legal/terms#cancelling`, privacyUrl: `${origin}/legal/privacy`, logoUrl: `${origin}/brand/exhbt-mark.png` },
     });
     await mails.click();
     const preview = page.getByRole("region", { name: "Email preview" });
@@ -347,7 +254,9 @@ test.describe("Billing (Phase 2)", () => {
     await expect(mail.getByRole("link", { name: "Open Billing" })).toHaveAttribute("href", `${origin}/account/billing`);
     await expect(mail.getByRole("link", { name: "terms", exact: true })).toHaveAttribute("href", `${origin}/legal/terms#cancelling`);
     await expect(mail.getByRole("link", { name: "privacy policy", exact: true })).toHaveAttribute("href", `${origin}/legal/privacy`);
-    await expect(mail.getByRole("link", { name: CONTACT_EMAIL, exact: true })).toHaveAttribute("href", `mailto:${CONTACT_EMAIL}`);
+    // The email holds the whole order now, so our address stands in it more than once: every one is a link that writes to us.
+    const ours = mail.getByRole("link", { name: CONTACT_EMAIL, exact: true });
+    expect(await ours.evaluateAll((all) => [...new Set(all.map((a) => a.getAttribute("href")))])).toEqual([`mailto:${CONTACT_EMAIL}`]);
 
     // One claim, for this subscription, and the plan is on.
     await signIn(page, email);
@@ -380,7 +289,7 @@ test.describe("Billing (Phase 2)", () => {
   });
 
   test("a confirmation that isn't sent is recorded with why and its claim given back, so the event, if it comes again, sends it; one that went is never sent twice", async ({ request }) => {
-    // app/dev/plan-confirmation runs lib/plan-confirmation.ts, as the webhook does, with a sender that works, fails or
+    // app/dev/plan-confirmation runs lib/plan-notices.ts, as the webhook does, with a sender that works, fails or
     // never answers.
     const tag = `c${Date.now()}${Math.floor(Math.random() * 1e4)}`;
     type Run = { result: string; emailed: Record<string, unknown>[]; failed: Record<string, unknown>[]; emails: number };
@@ -462,45 +371,6 @@ test.describe("Billing (Phase 2)", () => {
       const won = (await Promise.all([1, 2, 3].map(() => claimOnce(t.caller(random(12)))))).filter(Boolean).length;
       expect(won).toBeLessThanOrEqual(1);
       expect(t.rows.size).toBe(won);
-    }
-  });
-
-  test("the confirmation says the plan, its price and period, that it renews until cancelled and how to cancel, the refund and how to ask, and links the terms and privacy", () => {
-    const urls = { billingUrl: "https://app.test/account/billing", termsUrl: "https://app.test/legal/terms#cancelling", privacyUrl: "https://app.test/legal/privacy" };
-    const premium = planStartedEmail({ plan: "premium", renewsAt: "2027-12-16T09:00:00.000Z", ...urls });
-    expect(premium.subject).toBe(`Your ${PLAN_NAMES.premium} plan has started`);
-    expect(premium.text.split("\n")).toEqual([
-      `Your ${PLAN_NAMES.premium} plan has started`,
-      "",
-      `${PLAN_NAMES.premium} is ${priceEach("premium")}, paid through Stripe. Your plan is on now. It renews automatically every ${billingPeriod("premium")} until you cancel. The next renewal is on 16 December 2027.`,
-      "",
-      `You can cancel at any time from Billing. Your plan stays on until the end of the period you've paid for, and then your account goes back to ${PLAN_NAMES.free}.`,
-      `Billing: ${urls.billingUrl}`,
-      "",
-      `If you change your mind, tell us within ${CHANGE_OF_MIND_DAYS} days of this first payment and we'll refund what you paid in full. ` +
-        `The same goes each time it renews: tell us within ${CHANGE_OF_MIND_DAYS} days of the renewal and we'll refund the renewal in full. ` +
-        // Changed on purpose: "cancel" is Billing's cancel, which refunds nothing, so the refund line says "changed your mind".
-        `To ask, email ${CONTACT_EMAIL}. Any message that says clearly you've changed your mind will do.`,
-      "",
-      `The terms say how cancelling and refunds work: ${urls.termsUrl}`,
-      `The privacy policy says how we use your data: ${urls.privacyUrl}`,
-      "",
-      "You're getting this because you started a paid plan on Exhbt. Keep it as your record of what you bought.",
-    ]);
-    // Max is yearly as well (Rory, 25 Dec 2026), so each renewal can be refunded too. No date when Stripe gave none.
-    const max = planStartedEmail({ plan: "max", renewsAt: null, ...urls });
-    expect(max.subject).toBe(`Your ${PLAN_NAMES.max} plan has started`);
-    expect(max.text).toContain(
-      `${PLAN_NAMES.max} is ${priceEach("max")}, paid through Stripe. Your plan is on now. It renews automatically every ${billingPeriod("max")} until you cancel.\n`,
-    );
-    expect(max.text).not.toContain("next renewal");
-    expect(max.text).toContain(`The same goes each time it renews: tell us within ${CHANGE_OF_MIND_DAYS} days of the renewal and we'll refund the renewal in full.`);
-    // The HTML says the same, with each address escaped.
-    const odd = planStartedEmail({ plan: "premium", renewsAt: null, ...urls, billingUrl: 'https://app.test/account/billing?a=1&b="<2>"' });
-    expect(odd.html).toContain('href="https://app.test/account/billing?a=1&amp;b=&quot;&lt;2&gt;&quot;"');
-    expect(odd.html).not.toContain("<2>");
-    for (const [href, label] of [[urls.termsUrl, "terms"], [urls.privacyUrl, "privacy policy"], [`mailto:${CONTACT_EMAIL}`, CONTACT_EMAIL]]) {
-      expect(premium.html).toContain(`<a href="${href}" style="color:#0e0f12">${label}</a>`);
     }
   });
 

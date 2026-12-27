@@ -21,6 +21,8 @@ const MISSING = "/no-such-page-a11y-check";
  * it holds back stays in the page for a screen reader. One tied to the scroll anywhere else is waited for, as before.
  */
 async function scanPage(page: Page) {
+  // Next sends a page's title a moment after the page itself. It has to come, and axe looks only once.
+  await expect(page).toHaveTitle(/./);
   await withoutFinish(page);
   await page.waitForFunction(
     () =>

@@ -8,6 +8,8 @@
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Once an hour: the reminders before a plan renews (worker.mjs, lib/clock.ts, decision 0066).
+  "triggers": { "crons": ["23 * * * *"] },
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   // Cloudflare's log keeps errors and the lines our own code writes. It writes no line for each request (invocation_logs): that
   // line can hold the visitor's IP address, and the privacy and cookie pages say a page view is kept without one.
@@ -61,6 +63,8 @@
     "preview": {
       "name": "exhbt-preview",
       "workers_dev": true,
+      // No reminders from the preview: its plans are test ones.
+      "triggers": { "crons": [] },
       "vars": {
         "NEXT_PUBLIC_SUPABASE_URL": "https://qjoagqlchlmuiojvfpuu.supabase.co",
         // The anon key is public by design: it ships to browsers and Row Level Security guards the data.

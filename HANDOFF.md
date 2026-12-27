@@ -73,7 +73,7 @@ Useful dev-only pages:
 | Roadmap result screens | `components/roadmap/RoadmapViews.tsx` (`VIEWS` at the top) |
 | AI prompt and output shape | `lib/ai/roadmap.ts`, `lib/ai/schemas.ts` |
 | Generation + email orchestration | `lib/roadmap-service.ts` |
-| Email template | `lib/email/templates/roadmap-ready.ts` (sending: `lib/email/send.ts`); the one at a person's first publish is `lib/email/templates/first-exhbt-live.ts`, sent from `lib/publish-follow-up.ts`; the confirmation of a new plan is `lib/email/templates/plan-started.ts`, sent through `lib/plan-confirmation.ts` from `app/api/stripe/webhook/route.ts` |
+| Email template | `lib/email/templates/roadmap-ready.ts` (sending: `lib/email/send.ts`); the one at a person's first publish is `lib/email/templates/first-exhbt-live.ts`, sent from `lib/publish-follow-up.ts`; the ones about a paid plan (it has started, renews soon, has renewed, has ended) are `lib/email/templates/plan-started.ts` and `plan-notices.ts`, sent once each through `lib/plan-notices.ts` ([decision 0066](docs/decisions/0066-plans-that-renew.md)). `/dev/plan-emails` shows each in development |
 | Database access | `lib/store.ts` (one interface, Supabase + in-memory implementations) |
 | Database schema | `supabase/migrations/` |
 | Sign-in | `lib/auth.ts`, `app/auth/*` |
@@ -191,7 +191,8 @@ Where Phase 2 lives:
 | The exhbt editor at `page` (the page itself, edited where it sits) | `components/portfolio-editor/` (decision 0031): `runtime.ts` (state, saving, Undo, sheets), `adapter.tsx` (what the page's slots draw), `bar/`, `sheets/`, `sections/`, `tiles/`, `phone/`, `css/` |
 | Which structure a person gets, the nav, where sign-in lands | `lib/portfolio-kind.ts` (the rule and `DEFAULT_PORTFOLIO`), `lib/portfolio-kind-server.ts`, `lib/landing.ts`, `components/site/app-nav.ts`, `app/api/portfolio/editor/route.ts` (an admin's own choice) |
 | Exhbt pages | `app/(portfolio)/` (hosts: decision 0001; the subdomain routing is being built separately) |
-| Billing | `app/(app)/account/billing/`, `lib/stripe.ts`, `app/api/stripe/webhook/route.ts` |
+| Billing, and "Check your order" before somebody pays | `app/(app)/account/billing/`, `lib/plan-facts.ts` (every word about what a plan costs, how it renews and how to end it), `lib/stripe.ts`, `app/api/stripe/webhook/route.ts` |
+| The reminders before a plan renews | the hourly job: `triggers` in `wrangler.jsonc`, `worker.mjs`, `lib/clock.ts`, `app/api/plan-reminders/route.ts`, `lib/plan-reminders.ts` |
 | Which plan someone is on | `lib/plan.ts` (`getPlan`), rules in `lib/plan-rules.ts` |
 
 ### The exhbt switch

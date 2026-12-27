@@ -1,14 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { siteOrigin } from "@/lib/auth";
 import { isEmailConfigured, outbox, sendEmail } from "@/lib/email/send";
-import { confirmNewPlan } from "@/lib/plan-confirmation";
+import { tellStarted } from "@/lib/plan-notices";
 import { getStore, isSupabaseConfigured, memorySnapshot } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Development and tests only (no Supabase, no email provider, not production): runs the confirmation of a new plan
- * (lib/plan-confirmation.ts) with a sender that works, fails or never answers. The webhook's own sender can't be made to
+ * (lib/plan-notices.ts) with a sender that works, fails or never answers. The webhook's own sender can't be made to
  * fail here, and what is recorded then is what this is for (e2e/phase2-billing.spec.ts).
  *   /dev/plan-confirmation?tag=<tag>&send=works|fails|hangs   for dev-confirm-<tag>@example.com and the subscription sub_dev_<tag>
  *   ...&address=none                                         for an account with no email address
@@ -37,9 +37,9 @@ export async function GET(req: NextRequest) {
             throw new Error("The development sender refused it");
           }
         : () => new Promise<never>(() => {});
-  const result = await confirmNewPlan(
+  const result = await tellStarted(
     { store: getStore(), send: sender, origin: siteOrigin, limitMs: send === "hangs" ? 200 : 4_000 },
-    { userId, plan: "premium", subscription: `sub_dev_${tag}`, renewsAt: null },
+    { userId, plan: "premium", subscription: `sub_dev_${tag}`, startedAt: new Date().toISOString(), renewsAt: null },
   );
   const events = (memorySnapshot()?.events ?? []).filter((e) => e.userId === userId);
   const props = (name: string) =>

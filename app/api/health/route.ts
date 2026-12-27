@@ -4,6 +4,7 @@ import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/mode
 import { editorForEveryone } from "@/lib/editor-kind-server";
 import { folderSwitch } from "@/lib/folder-switch";
 import { googleLoginAnswer } from "@/lib/google-login-server";
+import { SELLER } from "@/lib/business";
 import { checkStorage, checkStripe, type Check } from "@/lib/health";
 import { homeForEveryone, planetsForEveryone } from "@/lib/home-switch-server";
 import { affiliatesSwitch, graphsSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
@@ -129,6 +130,10 @@ export async function GET(req: Request) {
   // new Home or the new graphs are off, because then nobody gets it. ?only=planets answers at once.
   const planets = (await planetsForEveryone()) ? "on" : "off";
   if (only === "planets") return NextResponse.json({ planets }, { headers: { "Cache-Control": "no-store" } });
+  // Whether the founders have given the seller's name and address (SELLER, lib/business.ts), which a paid plan's details must say:
+  // "set" or "missing". ?only=seller answers at once.
+  const seller = SELLER ? "set" : "missing";
+  if (only === "seller") return NextResponse.json({ seller }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
   // Read under either name (lib/ai/model.ts).
   settings[ANTHROPIC_API_KEYS_ENV] = Boolean(anthropicApiKey());
@@ -153,7 +158,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, refresh, opened, affiliates, home, planets, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, refresh, opened, affiliates, home, planets, seller, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

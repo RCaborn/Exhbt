@@ -27,7 +27,7 @@ test("switched off, no page of it answers, for a stranger, an affiliate or an ad
     }
     if (who === "affiliate") {
       await page.goto("/account/billing");
-      await expect(page.getByRole("button", { name: "Choose Premium" })).toBeVisible(FIRST);
+      await expect(page.getByRole("link", { name: "Choose Premium" })).toBeVisible(FIRST);
       await expect(page.getByText("Did somebody send you?")).toHaveCount(0);
     }
     if (who !== "stranger") await page.request.get("/dev/admin?role=user", { maxRedirects: 0 });
@@ -250,8 +250,8 @@ test("Billing asks who sent them, says what is wrong with a name, and lets them 
   await field.fill("");
   await line.getByRole("button", { name: "Save" }).click();
   await expect(line).toContainText("Did somebody send you?");
-  // The plans are still a form of their own: choosing one without the tick says so, and sends no name.
-  await expect(page.getByRole("button", { name: "Choose Premium" })).toBeVisible();
+  // The plans are apart from it: choosing one leads to its order, and sends no name.
+  await expect(page.getByRole("link", { name: "Choose Premium" })).toBeVisible();
 });
 
 test("somebody with an account who comes by a link finds its name in Billing, saves it with one press, and is told when that link has closed", async ({ page }) => {
@@ -268,6 +268,11 @@ test("somebody with an account who comes by a link finds its name in Billing, sa
   await expect(field).toHaveValue(name, FIRST);
   expect(await dev<{ sender: object }>(page), "nothing is saved by looking").toMatchObject({ sender: { name: null } });
   await goodAtEveryWidth(page, "Billing with a name to save");
+  // Looking at an order first loses nothing: the name goes there too, and is in its field on the way back.
+  await page.getByRole("link", { name: "Choose Max" }).click();
+  await expect(page).toHaveURL(new RegExp(`/account/billing/order\\?plan=max&with=${name}$`), FIRST);
+  await page.getByRole("main").getByRole("link", { name: "Billing", exact: true }).click(FIRST);
+  await expect(field).toHaveValue(name, FIRST);
   await save.click();
   await expect(line).toContainText(`Sent by ${nameShown(name)}`);
   await expect(field).toBeHidden();
@@ -312,7 +317,7 @@ test("a database that hasn't had the change: each page says so in one line, and 
     await expect(said, path).toHaveCount(1, FIRST);
     await expect(said, path).toBeVisible();
   }
-  await expect(page.getByRole("button", { name: "Choose Premium" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Choose Premium" })).toBeVisible();
   expect((await page.request.get("/affiliates/picture?of=qr")).status()).toBe(404);
   await page.goto("/account");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible(FIRST);
