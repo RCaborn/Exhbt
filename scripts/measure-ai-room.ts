@@ -47,7 +47,8 @@ import { AnswerSchema, figurePickRequest, repairAnswer, type PageImage } from "@
 import { graphRequest } from "@/lib/ai/graph-plan";
 import { graphStandIn } from "@/lib/ai/graph-stand-in";
 import { jobMatchRequest, MatchSchema, TilesMatchSchema } from "@/lib/ai/job-match";
-import { advertRequest, AdvertSchema, JobLinesSchema, jobLinesRequest, lastLookRequest, LastLookSchema, MAX_LINES_MATERIAL, type AdvertAnswer, type JobLinesAnswer, type JobLinesInput } from "@/lib/ai/job-lines";
+import { advertRequest, AdvertSchema, type Ask, type JobLinesInput } from "@/lib/ai/job-asks";
+import { JobLinesSchema, jobLinesRequest, lastLookRequest, LastLookSchema, MAX_LINES_MATERIAL, type JobLinesAnswer } from "@/lib/ai/job-lines";
 import { MAX_CV_CHARS, type IntroFacts } from "@/lib/ai/intro-facts";
 import { IntroSchema, introRequest } from "@/lib/ai/portfolio-intro";
 import { ideasRequest, IdeasSchema, swapRequest, SwapSchema } from "@/lib/ai/projects";
@@ -352,6 +353,7 @@ const DISTANCE_LINES: JobLinesAnswer = {
     { shows: "", needs: "", line: "Suggested satellite campuses and travel support where distance and free school meals are both high." },
   ],
   shown: ["A1", "A2"],
+  unseen: [],
 };
 
 const STEPS = ["Cleaned and linked the public records", "Chose the comparison group", "Ran the first model", "Checked it on a held-out year", "Asked two readers to check it", "Wrote it up for a policy team"];
@@ -449,7 +451,7 @@ async function cases(): Promise<Case[]> {
   const look = structured("graph", EyeSchema as z.ZodType<unknown>);
   const fewLines = linesInput(EXHBTS_PER_JOB_LINK, LISTING, materialText(f01));
   const manyLines = linesInput(ENTITLEMENTS.max.exhbts, heavyListing(), heavyText);
-  const linesAsks: Pick<AdvertAnswer, "asks"> = { asks: LISTING.split("\n").filter((l) => l.startsWith("- ")).slice(0, 8).map((l, i) => ({ id: `A${i + 1}`, ask: l.slice(2).replace(/\.$/, "") })) };
+  const linesAsks: Ask[] = LISTING.split("\n").filter((l) => l.startsWith("- ")).slice(0, 8).map((l, i) => ({ id: `A${i + 1}`, ask: l.slice(2).replace(/\.$/, ""), gap: false }));
   const out: Case[] = [
     { feature: "draft", size: "typical", request: () => draftRequest(typicalDraft), read: draft },
     { feature: "draft", size: "heavy", request: () => draftRequest(heavyDraft), read: draft },
@@ -470,12 +472,6 @@ async function cases(): Promise<Case[]> {
     { feature: "job lines: one project", size: "heavy", request: () => jobLinesRequest(manyLines, manyLines.projects[0]!, linesAsks, 1), read: structured("job_match", JobLinesSchema) },
     { feature: "job lines: the last look", size: "typical", request: () => lastLookRequest(fewLines, fewLines.projects[0]!, linesAsks, DISTANCE_LINES, 1), read: structured("job_match", LastLookSchema) },
     { feature: "job lines: the last look", size: "heavy", request: () => lastLookRequest(manyLines, manyLines.projects[0]!, linesAsks, DISTANCE_LINES, 1), read: structured("job_match", LastLookSchema) },
-    { feature: "job lines, low: the advert", size: "typical", request: () => { const r = advertRequest(fewLines); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", AdvertSchema) },
-    { feature: "job lines, low: the advert", size: "heavy", request: () => { const r = advertRequest(manyLines); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", AdvertSchema) },
-    { feature: "job lines, low: one project", size: "typical", request: () => { const r = jobLinesRequest(fewLines, fewLines.projects[0]!, linesAsks, 1); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", JobLinesSchema) },
-    { feature: "job lines, low: one project", size: "heavy", request: () => { const r = jobLinesRequest(manyLines, manyLines.projects[0]!, linesAsks, 1); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", JobLinesSchema) },
-    { feature: "job lines, low: the last look", size: "typical", request: () => { const r = lastLookRequest(fewLines, fewLines.projects[0]!, linesAsks, DISTANCE_LINES, 1); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", LastLookSchema) },
-    { feature: "job lines, low: the last look", size: "heavy", request: () => { const r = lastLookRequest(manyLines, manyLines.projects[0]!, linesAsks, DISTANCE_LINES, 1); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", LastLookSchema) },
     { feature: "portfolio intro", size: "typical", request: () => introRequest(introFacts(false), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "portfolio intro", size: "heavy", request: () => introRequest(introFacts(true), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "figure pick", size: "typical", request: () => figurePickRequest(pageImages(3)), read: structured("figure_pick", AnswerSchema, repairAnswer) },

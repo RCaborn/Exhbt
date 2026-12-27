@@ -150,13 +150,16 @@
   [data-editor="portfolio"] .pe-cv .xe-text:focus-visible {
     box-shadow: none;
   }
+  /* Where large letters leave the title no room beside Copy, it takes the row above it. */
   [data-editor="portfolio"] .pe-cv-foot {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--spacing-3);
+    gap: var(--spacing-2) var(--spacing-3);
     margin-top: auto;
   }
   [data-editor="portfolio"] .pe-cv-foot > p {
+    flex: 1 1 8rem;
     min-width: 0;
   }
   [data-editor="portfolio"] .pe-cv-foot > button {

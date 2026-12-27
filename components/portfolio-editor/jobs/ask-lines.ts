@@ -30,7 +30,7 @@ export const askingOf = kept<Asking | undefined>();
 export const openOf = kept<boolean>();
 
 /** Longer than the route ever takes (LINES_CALLS, lib/job-lines.ts), so that "Writing your lines…" never stands for ever. */
-const WAIT_MS = 270_000;
+const WAIT_MS = 180_000;
 
 /** By whose and which link: the answers on their way, and those that came when nobody was here to take them. */
 const answers = new Map<string, Promise<LinesAnswer>>();

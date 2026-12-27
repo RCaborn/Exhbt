@@ -86,12 +86,14 @@ function cut(words: string): string {
 }
 
 /**
- * Emails, UK phone numbers and student numbers taken out: the folder import's own rules (lib/folder/tidy.ts), and three
+ * Emails, UK phone numbers and student numbers taken out: the folder import's own rules (lib/folder/tidy.ts), and four
  * more shapes that a write-up has. A bare run of digits stays, because it may be a result.
  */
 export const tidied = (text: string): string =>
   tidyForSending(text, false)
     .replace(/(?<![\d.,])\(?0[1238]\d{1,3}\)?[ -]?\d{3,4}[ -]?\d{3,4}(?!\d|\.\d)/g, (m) => (/^\d{10,11}$/.test(m.replace(/\D/g, "")) ? "" : m))
+    // The same from abroad: "+44 113 496 0000", "0044 20 7946 0958", "+44 (0)113 496 0000". A mobile written so has gone already.
+    .replace(/(?:\+|(?<![\d.,])00)44[ -]?(?:\(0\)[ -]?)?\(?[1238]\d(?:[ -]?\(?\d\)?){7,8}(?!\d|\.\d)/g, "")
     .replace(/\b(id(?: ?(?:number|no\.?))?\s?[:#=]\s?)[a-z]{0,2}\d{6,10}\b/gi, "$1")
     .replace(/[\w.+-]{1,64} ?(?:\(at\)|\[at\]|\bat\b) ?[\w-]{1,60}(?:\.[\w-]{1,60}){0,3}\.(?:ac\.uk|edu)\b/gi, "");
 

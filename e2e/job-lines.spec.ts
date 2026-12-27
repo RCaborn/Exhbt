@@ -74,6 +74,8 @@ test.describe("Having them written", () => {
     await choosePage(page, /Skerrow Energy/);
     await expect(panel(page)).toHaveAttribute("data-job-lines", "here");
     await expect(cards(page).first()).toBeVisible();
+    // A screen reader hears that they have come.
+    await expect(page.locator("[data-said]").last()).toHaveText("Your lines are here.");
     // A gap and lines, in the advert's own words, with a capital.
     await expect(panel(page)).toContainText("They ask for");
     await expect(cards(page).filter({ has: page.getByText("No project shows this yet.") }).first()).toHaveAttribute("data-line-card", "gap");
@@ -141,6 +143,95 @@ test.describe("Having them written", () => {
     await expect(button(page, "Try again")).toBeVisible();
   });
 
+  test("with no connection it says so and the page can still be worked on; back online, the second try brings them", async ({ page, context }) => {
+    await open(page, "offline");
+    await context.setOffline(true);
+    await button(page, "Write my lines").click();
+    await expect(panel(page)).toContainText("Your lines didn’t come through.");
+    await context.setOffline(false);
+    await button(page, "Try again").click();
+    await expect(cards(page).first()).toBeVisible();
+  });
+
+  test("lines an earlier visit left unsaved are offered back before any are asked for, and stay once they are put back", async ({ page }) => {
+    const sent = asks(page);
+    const s = await store(page, "kept", { status: "off" });
+    await signIn(page, s.username);
+    await waitReady(page);
+    const [[id, draft]] = Object.entries(await jobsNow(page)) as [string, object][] as [[string, object]];
+    const keep = () =>
+      page.evaluate(([owner, job, d]) => localStorage.setItem("exhbt-portfolio-unsaved-jobs", JSON.stringify({ owner, at: Date.now(), why: "left", jobs: { [job]: { ...d, lines: [{ ask: "a driving licence", lines: [{ text: "Written before the tab was closed." }] }] } } })), [`dev-${s.username}@example.com`, id, draft] as const);
+    await keep();
+    await visit(page, id);
+    const offer = page.locator("[data-kept-offer]");
+    await expect(offer).toBeVisible();
+    await expect(panel(page)).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(sent).toEqual([]);
+    await offer.getByRole("button", { name: "Put back" }).click();
+    await expect.poll(() => words(page)).toEqual(["Written before the tab was closed."]);
+    await waitSaved(page);
+    await visit(page, id);
+    expect(await words(page)).toEqual(["Written before the tab was closed."]);
+    expect(sent).toEqual([]);
+  });
+
+  test("lines left out of the offer are asked for as a new link's are", async ({ page }) => {
+    const sent = asks(page);
+    const s = await store(page, "leftout", { status: "off" });
+    await signIn(page, s.username);
+    await waitReady(page);
+    const [[id, draft]] = Object.entries(await jobsNow(page)) as [string, object][] as [[string, object]];
+    await page.evaluate(([owner, job, d]) => localStorage.setItem("exhbt-portfolio-unsaved-jobs", JSON.stringify({ owner, at: Date.now(), why: "left", jobs: { [job]: { ...d, intro: "Another." } } })), [`dev-${s.username}@example.com`, id, draft] as const);
+    await visit(page, id);
+    await page.locator("[data-kept-offer]").getByRole("button", { name: "Leave them out" }).click();
+    await expect(cards(page).first()).toBeVisible();
+    expect(sent).toHaveLength(1);
+  });
+
+  test("an answer that comes while a line is being typed waits until the cursor has left, and leaves that line alone", async ({ page }) => {
+    await open(page, "still", { ...WRITTEN, listingText: `${ADVERT}\nstand-in: slow` });
+    const before = await words(page);
+    const came = page.waitForResponse((r) => r.url().endsWith("/lines"));
+    await again(page).click();
+    const first = line(cards(page).first());
+    await first.click();
+    await page.keyboard.press("End");
+    await came;
+    await page.waitForTimeout(700);
+    await page.keyboard.type(" Mine.");
+    await expect(first).toBeFocused();
+    expect(await words(page)).toEqual([`${before[0]} Mine.`, ...before.slice(1)]);
+    await panel(page).getByRole("heading", { name: "Lines for this job" }).evaluate(() => (document.activeElement as HTMLElement).blur());
+    await expect(panel(page)).toHaveAttribute("data-job-lines", "here");
+    const after = await words(page);
+    expect(after[0]).toBe(`${before[0]} Mine.`);
+    expect(after).not.toEqual([after[0], ...before.slice(1)]);
+  });
+
+  test("a link deleted while its lines are being written: the page says it has gone, and nothing breaks", async ({ page, context }) => {
+    const broke: string[] = [];
+    page.on("pageerror", (e) => broke.push(e.message));
+    // The server has written them, and the answer is on its way until the link has gone.
+    let gone = () => {};
+    const deleted = new Promise<void>((done) => (gone = done));
+    await page.route("**/lines", async (route) => {
+      const response = await route.fetch();
+      await deleted;
+      await route.fulfill({ response });
+    });
+    const { id } = await open(page, "deleted", { status: "off" });
+    await expect(panel(page)).toHaveAttribute("data-job-lines", "writing");
+    const other = await context.newPage();
+    await other.goto(`/job-links/${id}`);
+    await other.getByRole("button", { name: /^Delete/ }).click();
+    await other.getByRole("button", { name: "Yes, delete" }).click();
+    await expect(other).toHaveURL(/\/portfolio/);
+    gone();
+    await expect(page.locator("[data-job-gone]")).toBeVisible();
+    expect(broke).toEqual([]);
+  });
+
   test("written again, the student's own cards stay and Undo brings the others back", async ({ page }) => {
     const { id } = await open(page, "again", WRITTEN);
     const mine = "Cut the error in power forecasts by a third, checked on a new winter.";
@@ -158,6 +249,13 @@ test.describe("Having them written", () => {
     await waitSaved(page);
     await visit(page, id);
     expect(await words(page)).toEqual(before);
+  });
+
+  test("with every card their own there is nothing left to write again", async ({ page }) => {
+    const { id } = await open(page, "allmine", { ...WRITTEN, lines: [LINES[0]!, LINES[1]!] });
+    await expect(again(page)).toBeVisible();
+    await page.evaluate((job) => window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, lines: d.lines!.map((c) => ({ ...c, mine: true as const })) })), id);
+    await expect(again(page)).toHaveCount(0);
   });
 });
 
@@ -298,6 +396,7 @@ test.describe("Copying them", () => {
     const { username, id } = await open(page, "copy", WRITTEN);
     await cards(page).first().getByRole("button", { name: /^Copy/ }).click();
     await expect(page.getByText("Lines copied").first()).toBeVisible();
+    await expect(page.locator("[data-said]").last()).toHaveText("Lines copied.");
     expect(await clipboard(page)).toBe("Built next-day forecasts of power demand and cut the typical error from 4.1% to 2.6%.\nTested the model on a winter it had never seen before trusting it.");
     await button(page, "Copy all, with your link").click();
     await expect(page.getByText("Lines and link copied").first()).toBeVisible();
@@ -376,9 +475,35 @@ test.describe("Whose they are", () => {
     expect(await words(page)).toHaveLength(5);
   });
 
-  test("a link with no advert has no panel until it has lines", async ({ page }) => {
-    await open(page, "noadvert", { listingText: undefined });
+  test("a link with no advert has no panel until it has lines, and then nothing offers to write them again", async ({ page }) => {
+    const { id } = await open(page, "noadvert", { listingText: undefined });
     await expect(panel(page)).toHaveCount(0);
+    await page.evaluate(([job, lines]) => window.__portfolioEditor!.api.changeJob(job, (d) => ({ ...d, lines })), [id, LINES] as const);
+    await waitSaved(page);
+    await visit(page, id);
+    await expect(cards(page).first()).toBeVisible();
+    await expect(again(page)).toHaveCount(0);
+  });
+
+  test("a project taken down since keeps its lines, without its title", async ({ page }) => {
+    await open(page, "down", { lines: [{ from: "a-project-taken-down", lines: [{ text: "Ran a survey nobody can open now.", ask: "machine learning in Python" }] }, LINES[0]!] });
+    await expect(line(cards(page).first())).toHaveValue("Ran a survey nobody can open now.");
+    await expect(cards(page).first().locator(".pe-cv-foot > p")).toHaveCount(0);
+    await expect(cards(page).first().getByRole("button", { name: "Copy the line for machine learning in Python" })).toBeVisible();
+  });
+
+  test("somebody whose plan has ended sees none of it, asks for none, and has it all again when they come back", async ({ page }) => {
+    const sent = asks(page);
+    const { id } = await open(page, "ended", { ...WRITTEN, status: "off" });
+    await page.request.get("/dev/plan?plan=premium", { maxRedirects: 0 });
+    await visit(page, id);
+    await expect(panel(page)).toHaveCount(0);
+    const never = await page.request.post(`/api/job-links/${id}/lines`, { data: {} });
+    expect([never.status(), await never.json()]).toEqual([403, { ok: false, reason: "plan" }]);
+    await page.request.get("/dev/plan?plan=max", { maxRedirects: 0 });
+    await visit(page, id);
+    expect(await words(page)).toHaveLength(5);
+    expect(sent).toEqual([]);
   });
 });
 
@@ -420,6 +545,14 @@ test.describe("How it looks", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
       await page.addStyleTag({ content: "html { font-size: 200% !important }" });
       expect(await fits()).toEqual([]);
+      // Every word of a project's title is whole: with no room beside Copy it takes the row above it.
+      const broken = await panel(page).locator(".pe-cv-foot > p").evaluateAll((all) =>
+        all.flatMap((p) => {
+          const text = p.firstChild as Text, r = document.createRange();
+          return [...text.data.matchAll(/\S+/g)].filter((m) => (r.setStart(text, m.index), r.setEnd(text, m.index + m[0].length), new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1)).map((m) => m[0]);
+        }),
+      );
+      expect(broken).toEqual([]);
     });
 
   for (const size of [PHONE, { width: 1440, height: 900 }])

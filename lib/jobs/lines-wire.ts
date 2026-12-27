@@ -11,5 +11,5 @@ export const GOES_A_DAY = 10;
  */
 export type NoLines = "no advert" | "goes" | "failures" | "ai" | "plan" | "session";
 
-/** `kept`: these were stored already, so no AI was asked (`{ first: true }` was sent). */
+/** `kept`: these were stored already, by another window (`{ first: true }` was sent). */
 export type LinesAnswer = { ok: true; cards: JobCard[]; kept?: true } | { ok: false; reason: NoLines };

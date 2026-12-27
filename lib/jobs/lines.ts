@@ -143,10 +143,15 @@ export function lineFault(line: string, { facts, ask, thing, under = false }: Li
   const verb = words[words[0]?.endsWith("ly") ? 1 : 0] ?? "";
   if (BIG.has(verb) && !strongWords(verb).some((w) => done.some((d) => same(d, w)))) return "claim";
   const asked = strongWords(ask);
+  // That a result could be chance is a finding as well: nobody may add it to a project that says nothing of the kind.
+  if (/\bchance\b/i.test(line) && !/\b(?:chance|random|luck|significan)/i.test(facts)) return "claim";
   const own = strongWords(verb);
   if (strongWords(line).some((w) => !own.includes(w) && !LITTLE.has(w) && asked.includes(w) && !done.some((d) => same(d, w)))) return "advert's word";
   return null;
 }
+
+/** A doubt a project has about its own result: "could be chance", "not significant", "too few to tell". */
+const DOUBT = /\b(?:chance|unclear|inconclusive|uncertain|no clear|(?:not|nor|never)(?: \w+)? (?:significant|clear|certain|proven?)|too (?:few|small|short|close) to|might|may (?:have|be)|could (?:be|have)|can(?:not|['’]t) (?:say|tell|be sure|rule))\b/i;
 
 /** The figures in a line with the words that carry its meaning, to tell a line that says the same again. */
 const says = (line: string) => new Set([...strongWords(line), ...(line.match(/\d[\d.,]*/g) ?? []).map((n) => n.replace(/[.,]+$/, ""))]);
@@ -192,7 +197,7 @@ const alike = (a: string, b: string) => {
 };
 
 /** Why a part of an answer was left out, for the measurements (never kept, never shown). */
-export type LeftOut = { ask: string; line?: string; why: LineFault | "in doubt" | "not in the advert" | "said already" | "no such project" | "one shows it" | "too many" };
+export type LeftOut = { ask: string; line?: string; why: LineFault | "in doubt" | "answers nothing" | "not in the advert" | "said already" | "no such project" | "one shows it" | "too many" };
 
 /** Where the ask stands in the advert, so the cards run in its order. */
 const placeOf = (advert: string, ask: string): number => {
@@ -203,7 +208,8 @@ const placeOf = (advert: string, ask: string): number => {
 /**
  * The AI's answer made safe to keep: a card for each project, with the lines that pass and say something no line before them has;
  * what a line shows only in the advert's own words. Then what no project shows, which is said only of words that none of their
- * projects has. The cards that answer something come first, in the advert's order; those that answer nothing by name come last.
+ * projects has. The cards that answer something come first, in the advert's order; those that answer nothing by name come last, and
+ * have to be on the job's own page.
  * Where there are more lines than fit, every project's first line goes in before any project's second.
  */
 export function tidyLines(raw: RawLines, advert: string, projects: readonly LineProject[], job: Job = {}, leftOut?: (l: LeftOut) => void): JobCard[] {
@@ -227,6 +233,13 @@ export function tidyLines(raw: RawLines, advert: string, projects: readonly Line
         if (!then || (then === "about what?" && why !== then)) [text, why] = [was, then];
       }
       if (at === 0 && why === "about what?") why = null;
+      // A doubt about the result that the line had before its last reading doesn't get lost in it.
+      if (!why && r.was && r.doubt !== "wrong" && DOUBT.test(r.was) && !DOUBT.test(text)) {
+        const was = tidyLine(r.was);
+        const then = fault(was);
+        if (!then || (at === 0 && then === "about what?")) text = was;
+        else if (at > 0) why = "in doubt";
+      }
       if (!why && at > 0 && r.doubt === "wrong") why = "in doubt";
       if (why) {
         leave(why, r.ask, text);
@@ -244,7 +257,9 @@ export function tidyLines(raw: RawLines, advert: string, projects: readonly Line
   }
   // What is on the job's own page comes before what isn't, and what answers something before what doesn't.
   const answers = (lines: readonly JobLine[]) => lines.some((l) => l.ask);
-  const first = good.sort((a, b) => Number(b.on) - Number(a.on) || Number(answers(b.lines)) - Number(answers(a.lines)));
+  const wanted = good.filter((g) => g.on || answers(g.lines));
+  if (wanted.length) for (const g of good) if (!wanted.includes(g)) for (const l of g.lines) leave("answers nothing", "", l.text);
+  const first = (wanted.length ? wanted : good).sort((a, b) => Number(b.on) - Number(a.on) || Number(answers(b.lines)) - Number(answers(a.lines)));
   const cards: JobCard[] = [];
   const said: string[] = [];
   const asks: string[] = [];

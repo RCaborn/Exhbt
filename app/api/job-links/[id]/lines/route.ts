@@ -16,7 +16,7 @@ import { getStore } from "@/lib/store";
  *
  * Signed in, their own link, a plan with job links and the switch on for them. It stores nothing: the editor puts the answer in
  * with the person's own changes and saves them together. `{ first: true }` is the ask the editor makes by itself on a new link:
- * a link that has its lines by now, from another window, is answered with those.
+ * a link that has its lines by now, from another window, is answered with those, and so is one that got them while these were written.
  */
 const STATUS: Record<NoLines, number> = { "no advert": 422, goes: 429, failures: 429, ai: 502, plan: 403, session: 401 };
 const say = (a: LinesAnswer) => NextResponse.json(a, { status: a.ok ? 200 : STATUS[a.reason], headers: { "Cache-Control": "no-store" } });
@@ -36,7 +36,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { first } = ((await req.json().catch(() => null)) ?? {}) as { first?: unknown };
   if (first === true && link.lines) return say({ ok: true, cards: link.lines, kept: true });
 
-  const work = linesFor(link);
+  const work = linesFor(link, first === true);
   // Somebody who leaves the page has paid for this one, so it ends properly, and is counted, without them.
   runInBackground(work);
   return say(await work);

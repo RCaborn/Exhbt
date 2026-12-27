@@ -63,6 +63,14 @@ test.describe("What a line is held to", () => {
     expect(whole("Audited 40 fluid charts again in November.", "fluid charts on a ward")).toBeNull();
   });
 
+  test("a result is called chance only where the project speaks of it", () => {
+    const line = "Measured vitamin C in one carton of juice over 7 days, a gap chance may explain.";
+    const said = (more: string) => lineFault(line, { facts: `Measured vitamin C in one carton of juice over 7 days. The gap is small and may have a reason. ${more}`, ask: "", thing: "" });
+    expect(said("")).toBe("claim");
+    expect(said("It could be chance.")).toBeNull();
+    expect(said("The gap was not significant.")).toBeNull();
+  });
+
   test("a line starts with what was done", () => {
     for (const ok of ["Surveyed ten sites", "Independently planned a survey", "Hand-sewed the hem", "Re-ran the main result three ways", "Built a spreadsheet"]) expect(startsWithVerb(ok), ok).toBe(true);
     for (const no of ["Survey of ten sites", "Ten sites surveyed", "Early in the year", "The hem was sewn", ""]) expect(startsWithVerb(no), no).toBe(false);
@@ -129,6 +137,30 @@ test.describe("What is kept of an answer", () => {
     expect(tidy({ work: [work("a", line(spoiled, "", { was: FIRST }))] })[0]!.lines).toEqual([{ text: FIRST }]);
     // A first line taken out altogether comes back too, because the others lean on it; one under it that was left out on purpose stays out.
     expect(tidy({ work: [work("a", line("", "", { was: FIRST }), line("", "", { was: NEXT }))] })[0]!.lines).toEqual([{ text: FIRST }]);
+  });
+
+  test("a doubt the project has about its result stays in the line, whatever its last reading made of it", () => {
+    const sure = "Audited 40 fluid charts on a ward before and after a handover sheet line, and 17 then 22 had the balance worked out.";
+    const surer = "Tested the rise with a statistical test in November.";
+    expect(tidy({ work: [work("a", line(sure, "", { was: FIRST }), line(surer, "", { was: NEXT, doubt: "unclear" }))] })[0]!.lines.map((l) => l.text)).toEqual([FIRST, NEXT]);
+    // Where the first writing can't be used, one under the first is left out, and the first stands, because the others lean on it.
+    const left: LeftOut[] = [];
+    const wrong = "Tested the rise in 60 charts in November and found it could be chance.";
+    expect(tidy({ work: [work("a", line(sure, "", { was: FIRST.replace("40", "60") }), line(surer, "", { was: wrong }))] }, undefined, left)[0]!.lines.map((l) => l.text)).toEqual([sure]);
+    expect(left).toEqual([{ ask: "", line: surer, why: "in doubt" }]);
+    // One its reader called wrong isn't brought back for its doubt.
+    expect(tidy({ work: [work("a", line(sure, "", { was: FIRST, doubt: "wrong" }))] })[0]!.lines.map((l) => l.text)).toEqual([sure]);
+  });
+
+  test("a project that isn't on this job's page has a card only when it answers something the advert asks for", () => {
+    const left: LeftOut[] = [];
+    const [on, off] = [project("a"), project("b", { on: false })];
+    const other = "Briefed two safety huddles on fluid charts on a ward.";
+    expect(tidy({ work: [work("a", line(FIRST)), work("b", line(other))] }, [on, off], left).map((c) => c.from)).toEqual(["a"]);
+    expect(left).toEqual([{ ask: "", line: other, why: "answers nothing" }]);
+    expect(tidy({ work: [work("a", line(FIRST)), work("b", line(other, "Accurate record keeping"))] }, [on, off]).map((c) => c.from)).toEqual(["b", "a"]);
+    // With nothing better there is, it is still there.
+    expect(tidy({ work: [work("b", line(other))] }, [on, off]).map((c) => c.from)).toEqual(["b"]);
   });
 
   test("a line its last reader called wrong is left out though it was put right, unless it is the first; one they stumbled over goes last", () => {

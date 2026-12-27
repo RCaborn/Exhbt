@@ -15,6 +15,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { allText, cardKey, cardText, dropLine, LINE_CHARS, named, partsOf, typeLine, upFirst } from "@/lib/jobs/cards";
 import type { JobCard } from "@/lib/jobs/lines";
 import { fieldId } from "../fields/issue";
+import { hereOf } from "../refresh/here";
 import { usePortfolioApi, usePortfolioData, usePortfolioJob, usePortfolioJobLines, useRuntime } from "../runtime";
 import { jobLinePath } from "../runtime-core";
 import { askForLines, askingOf, awaited, openOf } from "./ask-lines";
@@ -56,10 +57,14 @@ function Panel({ link, cards, advert, young, shown }: { link: JobPage; cards: Jo
   const open = useAtom(openOf(rt), (o) => o[id]) ?? first;
 
   // By itself once, for a link still being made: one that has never been on, and never had lines. Or an answer from a visit before.
+  // Not while the page offers back what an earlier visit left unsaved: its lines may be in it, and would be written over.
   const making = advert && !live && link.viewCount === 0 && cards === undefined && asking === undefined;
+  const offered = useAtom(hereOf(rt), (h) => h.unsaved);
   useEffect(() => {
+    // Read now: the offer is made after this was drawn (KeptOffer, Notices.tsx).
+    if (hereOf(rt).get().unsaved) return;
     if (making || (awaited(owner, id) && askingOf(rt).get()[id] === undefined)) void askForLines(rt, owner, id);
-  }, [making, rt, owner, id]);
+  }, [making, offered, rt, owner, id]);
 
   const status = useRef<HTMLDivElement>(null);
   const ask = () => {
