@@ -15,7 +15,7 @@ import { isPhase2Enabled } from "@/lib/site";
 import { asSender, carry } from "@/lib/with";
 
 export const metadata: Metadata = { title: "Log in", robots: { index: false } };
-// Drawn for each request, never at build time: whether Google is offered comes from Supabase on the live server (GoogleOrEmail).
+// Drawn on the live server, never at build time: whether Google is offered comes from Supabase there (GoogleOrEmail).
 export const dynamic = "force-dynamic";
 
 /**

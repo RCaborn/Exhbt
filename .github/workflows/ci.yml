@@ -61,8 +61,8 @@ jobs:
   # in the middle of a test. That was behind most of main's red runs. It also holds every server action on every page, so the
   # tests stayed green that morning while the live site lost changes made just before leaving the portfolio editor.
   #
-  # Playwright stops itself after 50 minutes, so a slow group still uploads its report. The job's 80 leave room for a slow
-  # download of the browser as well (scripts/install-browser.sh).
+  # Playwright stops itself after 65 minutes, so a slow group still uploads its report. The job's 80 leave room for a slow
+  # download of the browser as well (scripts/install-browser.sh). It was 50 until 27 Dec 2026, when shard 4 needed 51.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 80
@@ -80,7 +80,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: bash scripts/install-browser.sh chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6 --global-timeout=3000000
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6 --global-timeout=3900000
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

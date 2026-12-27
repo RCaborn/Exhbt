@@ -15,7 +15,7 @@ import { GoogleOrEmail } from "../GoogleOrEmail";
 import { SignupForm } from "./SignupForm";
 
 export const metadata: Metadata = { title: "Create an account", robots: { index: false } };
-// Drawn for each request, never at build time: whether Google is offered comes from Supabase on the live server (GoogleOrEmail).
+// Drawn on the live server, never at build time: whether Google is offered comes from Supabase there (GoogleOrEmail).
 export const dynamic = "force-dynamic";
 
 /**

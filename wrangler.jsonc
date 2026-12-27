@@ -1,7 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "exhbt",
-  "main": ".open-next/worker.js",
+  // The site as OpenNext builds it (.open-next/worker.js), behind a door that hands out finished copies of the public pages
+  // (lib/edge-copies.ts, decision 0064). EXHBT_COPIES set to off in the Worker's dashboard sends everybody to the site.
+  "main": "worker.mjs",
+  // This release's own number, so a copy of an older one is never handed out.
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },

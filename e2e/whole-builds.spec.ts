@@ -83,7 +83,7 @@ test("a build too heavy for Cloudflare is no pass, unless it is the tests' own",
     build(join(dir, name));
     more(join(dir, name), 8.1);
   }
-  expect(check(join(dir, "heavy"))).toMatchObject({ status: 1, said: expect.stringContaining("the server's code weighs 8.1 MB zipped, and 8 is the most that fits") });
+  expect(check(join(dir, "heavy"))).toMatchObject({ status: 1, said: expect.stringContaining("the server's code weighs 8.1 MB zipped, and 8 is the most the Worker's memory has room for") });
   expect(check(join(dir, ".next-e2e"))).toMatchObject({ status: 0 });
 });
 

@@ -1,4 +1,5 @@
 import "./sent-by.css";
+import { NoCopy } from "@/components/site/NoCopy";
 import { Button } from "@/components/ui/Button";
 import { nameShown } from "@/lib/affiliates";
 import { sentBy } from "@/lib/affiliates-server";
@@ -13,6 +14,7 @@ import { AFFILIATE_REWARD } from "@/lib/entitlements";
 export async function SentBy({ sender, ask, at }: { sender: string | string[] | undefined; ask?: { asked: boolean }; at: string }) {
   const sent = await sentBy(sender);
   if (!sent) return null;
+  if (sent === "unread") return <NoCopy />;
   const who = nameShown(sent.name);
   const next = `${at}?asked=1`;
   const asks = !!ask && !sent.kept && !ask.asked;

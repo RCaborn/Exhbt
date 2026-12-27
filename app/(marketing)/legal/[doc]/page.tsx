@@ -622,14 +622,6 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
 
 const isDoc = (doc: string): doc is LegalKey => Object.hasOwn(LEGAL_UPDATED, doc);
 
-// Made with the build and again at most once a minute, because the start's switch and the folder import's are read at runtime
-// (lib/start-everyone-server.ts, lib/folder-switch.ts). On the live site neither reads the request.
-export const revalidate = 60;
-
-export function generateStaticParams() {
-  return Object.keys(LEGAL_UPDATED).map((doc) => ({ doc }));
-}
-
 export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> {
   const { doc } = await params;
   if (!isDoc(doc)) return { title: "Page not found" };
