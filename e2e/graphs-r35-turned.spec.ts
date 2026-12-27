@@ -259,7 +259,11 @@ test("r35-turned", async () => {
     },
     slipped = ask(left, { ...TAP, note: { text: "Hose slipped; reading left out", on: "Garden", at: "6" } });
   is("a reading that note and write-up both leave out is out of the average", six(slipped) === 65, String(six(slipped)));
-  is("and that is told", /One reading is left out: 160 \(Garden, 6\)/.test(said(slipped)), said(slipped).slice(-500));
+  is(
+    "and that is told",
+    /One reading left out: 160\./.test(said(slipped)) && /Left out as the write-up says: 160 \(Garden, 6\)/.test(said(slipped)),
+    said(slipped).slice(-500),
+  );
   is("without the note it stays in", six(ask(left, TAP)) === 96.7, String(six(ask(left, TAP))));
   is(
     "and so it does where the write-up leaves nothing out",

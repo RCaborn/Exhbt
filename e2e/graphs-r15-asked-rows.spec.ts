@@ -33,7 +33,7 @@ At 20 minutes 71% of 222 people liked it, and 12 of 40 did at 30.`,
     };
   const good = ask(m, base);
   is("copied numbers are drawn", good.v.join() === "84,71.2,62.5,55.9,84.1,76.4,70.3,65.8", good.cant || good.v.join());
-  is("the line under the title says what a line is", /Each line is one mug/.test(good.words), good.words.slice(0, 200));
+  is("lines with names at their ends need no word for what a line is", !/Each line is one/.test(good.words), good.words.slice(0, 200));
   is("numbers keep the source's own figures", /65\.8/.test(good.words) && !/65\.80/.test(good.words));
 
   const wrong = ask(m, {

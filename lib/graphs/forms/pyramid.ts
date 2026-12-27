@@ -20,7 +20,9 @@ const kindOf = (g: Graph) => set<string>(g, "kind", "band") as Kind,
   then = (g: Graph) => set<string>(g, "then", ""),
   dpOf = (g: Graph) => g.col("a")?.dp ?? 0;
 const L = (g: Graph) => set<string>(g, "left", "Left"),
-  Rt = (g: Graph) => set<string>(g, "right", "Right");
+  Rt = (g: Graph) => set<string>(g, "right", "Right"),
+  /** A side in a sentence. Women and men are small there, and two places keep their capitals. */ as = (g: Graph, side: string) =>
+    set(g, "places", false) ? side : low(side);
 export function rowsOf(g: Graph): Row[] {
   const c = ["a", "b", "a0", "b0"].map((k) => (g.col(k) ? g.val(k) : [])),
     lo = set<number[]>(g, "lo", []),
@@ -543,7 +545,7 @@ function crowd(s: Scene, layer: Layer, shade: Exclude<Shade, "ink">, L0: [number
 }
 /** A side as a noun: "women", "female patients", "goals conceded". */
 const noun = (g: Graph, side: -1 | 1): string => {
-  const q = low(side1(g, side)),
+  const q = as(g, side1(g, side)),
     w = whatOf(g);
   return /^(?:for|against|scored|conceded)$/.test(q)
     ? `${w} ${q === "for" ? "scored" : q === "against" ? "conceded" : q}`
@@ -554,7 +556,7 @@ const noun = (g: Graph, side: -1 | 1): string => {
         : q;
 };
 /** The other side beside it, a noun where the first is: "females than males", but "female patients than male". */
-const other = (g: Graph, side: -1 | 1): string => (whatOf(g) === "people" ? noun(g, side) : low(side1(g, side)));
+const other = (g: Graph, side: -1 | 1): string => (whatOf(g) === "people" ? noun(g, side) : as(g, side1(g, side)));
 type Out = { x: (i: number, side: -1 | 1, v: number) => number };
 /** Whether what the title speaks of has shrunk since the earlier date: then the picked-out dots are those that went. */
 const shrunk = (g: Graph, R: readonly Row[], V: View): boolean => V.mode === "grown" && tot(R, was, V.span) > tot(R, both, V.span);
@@ -605,8 +607,8 @@ function saying(g: Graph, R: readonly Row[], V: View): Said[] {
     at = where(g, R, q),
     one = q[0] === q[1],
     brief = g.brief,
-    l = low(L(g)),
-    r = low(Rt(g)),
+    l = as(g, L(g)),
+    r = as(g, Rt(g)),
     sh = shareOf(g),
     named1 = one || brief || (q[0] === 0 && q[1] === R.length - 1);
   if (!(a + b)) return [];
@@ -936,8 +938,8 @@ export const pyramid: Form = {
       sh = shareOf(g),
       dp = sh ? dpOf(g) : 0,
       unit = sh ? "%" : undefined,
-      l = low(L(g)),
-      r = low(Rt(g)),
+      l = as(g, L(g)),
+      r = as(g, Rt(g)),
       w = whatOf(g),
       all = tot(R, both),
       ta = tot(R, A),
@@ -1176,8 +1178,8 @@ export const pyramid: Form = {
       T = saying(g, R, V),
       top = [...R].sort((p, q) => both(q) - both(p))[0];
     if (!n || !top) return "There are no numbers in it.";
-    const l = low(L(g)),
-      r = low(Rt(g));
+    const l = as(g, L(g)),
+      r = as(g, Rt(g));
     return `${cap(where(g, R, V.call))}: ${val(g, tot(R, A, V.call))} ${l} and ${val(g, tot(R, B, V.call))} ${r}${T.length ? ` (${T.map((q) => `${q.big} ${q.text}`.trim()).join("; ")})` : ""}. ${shareOf(g) ? "" : `In all, ${val(g, tot(R, A))} ${l} and ${val(g, tot(R, B))} ${r} over ${n} ${g.r.names.rows ?? "steps"}. `}The largest is ${top.name}, with ${val(g, top.a)} ${l} and ${val(g, top.b)} ${r}.`;
   },
   table(g) {
@@ -1194,8 +1196,8 @@ export const pyramid: Form = {
       r = R[k >> 1]!,
       all = tot(R, both),
       M = r.a - r.b,
-      l = low(L(g)),
-      q = low(Rt(g)),
+      l = as(g, L(g)),
+      q = as(g, Rt(g)),
       on = r.i >= V.span[0] && r.i <= V.span[1],
       shade = (more: boolean): Shade => (on && (V.mode !== "gap" || more) ? "strong" : "soft"),
       T = then(g);
@@ -1212,8 +1214,8 @@ export const pyramid: Form = {
   own(g) {
     const R = rowsOf(g),
       q = strongest(g, R),
-      l = low(L(g)),
-      r = low(Rt(g)),
+      l = as(g, L(g)),
+      r = as(g, Rt(g)),
       a = tot(R, A, q),
       b = tot(R, B, q),
       sh = shareOf(g),
@@ -1242,8 +1244,8 @@ export const pyramid: Form = {
     const q = V.span,
       [x, y] = [tot(R, A, q), tot(R, B, q)],
       [sl, sr] = spoken(g, t),
-      l = low(L(g)),
-      r = low(Rt(g)),
+      l = as(g, L(g)),
+      r = as(g, Rt(g)),
       w1 = (s: string) => s.replace(/s$/, ""),
       more = new RegExp(`\\b(?:more|outnumber|outlast|outlive|extra)\\b`, "i").exec(t),
       fewer = !more && /\b(?:fewer|less common|outnumbered by)\b/i.test(t);

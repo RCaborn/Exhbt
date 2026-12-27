@@ -182,6 +182,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   /** What a tile with words is drawn from and the height its drawing is told of, both less than all of it where all of it would run past its foot. */
   let some = data,
     told = o.height;
+  const alike = new Map<PlotData, object>();
   const at = (head: number, last: boolean, wide = width, tall = told) => {
     const blank = (tile = tall) => new Scene(wide, look, m, o.words !== false, o.id ?? "g", head, last, tile),
       s = blank(),
@@ -191,6 +192,7 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
     G.scant = Number(o.thrift ?? 0) > 1;
     G.over = o.over ?? 0;
     G.sums = o.sums !== false && o.words !== false;
+    G.same = alike.get(some) ?? alike.set(some, {}).get(some)!;
     s.hopes = G.hopes;
     s.keys = keys;
     s.mute = !G.loud();
@@ -264,7 +266,8 @@ export function layout(g0: Checked, width: number, o: Options = {}): Laid {
   const settle = (): Scene => {
     let s = at(o.head ?? 0, o.head !== undefined || !!o.height),
       best = { head: 0, asks: s.asks };
-    for (let go = 1; s.want && go <= 7; go++) {
+    // Among thousands of marks more room over them rarely helps, and each try is a slow one.
+    for (let go = 1, most = s.hits.x.length > PLOT_LIMITS.slim ? 2 : 7; s.want && go <= most; go++) {
       const head = s.head + s.want;
       s = at(head, false);
       if (s.asks < best.asks) best = { head, asks: s.asks };

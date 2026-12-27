@@ -263,7 +263,8 @@ test("r18-each-record", async () => {
     is("nobody is called an average", /Words recalled/.test(three) && !/student’s average/.test(three), three.slice(0, 200));
     is(
       "an average that is only compared with is not the mark's own",
-      /Each dot is one group /.test(of("group", "Words recalled against the class average", groups)),
+      /Words recalled against the class average/.test(of("group", "Words recalled against the class average", groups)) &&
+        !/’s average/.test(of("group", "Words recalled against the class average", groups)),
       of("group", "Words recalled against the class average", groups).slice(0, 160),
     );
   }
@@ -286,8 +287,8 @@ test("r18-each-record", async () => {
       of = (measure: string, rows: [string, ...string[]][]) =>
         ask(m, { kind: "shares", title: "A lawyer made the difference", measure, oneIs: "group", across: ["Part", "Whole"], rows }).words;
     is(
-      "a claim is a case",
-      /Each thin line is one case; the coloured ones make up the share/.test(
+      "nobody said that a claim is a case, so the line says only what the coloured ones are",
+      /The coloured lines make up the share/.test(
         of("Claims that succeeded", [
           ["With a lawyer", "28", "40"],
           ["Without", "12", "50"],

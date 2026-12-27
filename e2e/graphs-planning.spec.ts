@@ -7,11 +7,13 @@ import { checkGraph } from "../lib/graph-check";
 import { graphRoad } from "../lib/graph-maker/road";
 import { FOUND_ASK, graphSteps } from "../lib/graph-maker/steps";
 import { FOUND_QUESTION } from "../lib/graph-question";
-import { fitEye, fitPaper, fitReason, PICTURE, pictureFits, pngSize, type EyeAsked, type GraphAsked } from "../lib/graph-wire";
+import { fitEye, fitPaper, fitReason, fitTitle, isTitle, PICTURE, pictureFits, pngSize, type EyeAsked, type GraphAsked, type GraphStep } from "../lib/graph-wire";
 import { AI_MODEL } from "../lib/ai/model";
 import { ASKED_RULES, askedAgain } from "../lib/graphs/asked";
 import { printed } from "../lib/graphs/eye";
 import { EYE_RULES } from "../lib/graphs/eye-ask";
+import { MAIN_RULES } from "../lib/graphs/main-ask";
+import { PICK_RULES, TITLE_RULES, type PickAnswer, type TitleAnswer } from "../lib/graphs/title-ask";
 import type { Checked } from "../components/graphs/draw";
 import { asNow, eyeFor, pngOf, ROAD_PLANS } from "./graph-roads";
 import { filesOf, FIXTURES, SAMPLES } from "./graphs";
@@ -35,33 +37,52 @@ const enc = new TextEncoder();
 const WORDS = { title: "West was quickest", over: ["Each dot is one desk"], on: ["Minutes", "4"], under: [], behind: [] };
 const NOTES = (cue = "") => `I timed three queues at the library over one week.\nThe west desk was quickest at 4 minutes.\n${cue}`;
 const TABLE = "Desk,Minutes waited\nWest,4\nEast,9\nMain,12\n";
-const files = (cue?: string) => [{ name: "Report.txt", bytes: enc.encode(NOTES(cue)) }, { name: "queues.csv", bytes: enc.encode(TABLE) }];
+/** The same desks by codes that say nothing, so the graph has to say what each dot is. */
+const CODES = "Desk,Minutes waited\nD1,4\nD2,9\nD3,12\n";
+const files = (cue?: string, table = TABLE) => [{ name: "Report.txt", bytes: enc.encode(NOTES(cue)) }, { name: "queues.csv", bytes: enc.encode(table) }];
 
 type Sent = { step: string; asked: GraphAsked };
-/** The browser's whole road, with the stand-in in the route's place and the server's own cleaning before it. `calls` says which were made, and with what. */
-async function road(cue?: string, over: { answer?: (asked: GraphAsked) => unknown; photos?: () => Promise<string[]>; refused?: Record<string, "used" | "session" | "failures"> } = {}) {
-  const steps = graphSteps(), sent: Sent[] = [], paper = (await steps.paper(files(cue)))!;
+/**
+ * The browser's whole road, with the stand-in in the route's place and the server's own cleaning before it. `calls` says which were made to come to a picture, `titled` which about its
+ * title, `sent` with what; `last` how often the last word was asked for.
+ */
+async function road(cue?: string, over: { table?: string; answer?: (asked: GraphAsked) => unknown; photos?: () => Promise<string[]>; stuck?: "title" | "pick"; slow?: Promise<unknown>; refused?: Record<string, "used" | "session" | "failures" | "ai"> } = {}) {
+  const steps = graphSteps(), sent: Sent[] = [], paper = (await steps.paper(files(cue, over.table)))!;
+  let last = 0;
   const came = await graphRoad({
     paper,
     pictures: steps.pictures,
     choose: steps.choose,
+    last: () => (last++, steps.last()),
+    title: steps.title,
+    retitle: steps.retitle,
+    pick: steps.pick,
     photos: over.photos ?? (async (made) => made.map(() => pngOf(720, 400))),
     ask: async (asked) => {
       sent.push({ step: asked.step, asked });
       const no = over.refused?.[asked.step];
       if (no) return { refused: no };
+      if (asked.step === over.stuck) return new Promise(() => undefined);
+      if (asked.step === "title" && over.slow) return { answer: await over.slow };
       const given = over.answer?.(asked);
       if (given) return { answer: given };
       if (asked.step === "eye" || asked.step === "eye-again") {
         const { step, pictures, ...rest } = asked, question = fitEye({ ...rest, pictures: pictures.map(({ letter, words }) => ({ letter, words })) })!;
         expect(pictures.every((p) => pictureFits(p.png))).toBe(true);
+        return Promise.all((["look", "main"] as const).map((asks) => graphStandIn({ step, asks, question, pngs: {} }))).then(([look, main]) => ({ answer: { look, main } }), () => ({ refused: "ai" as const }));
+      }
+      if (asked.step === "title" || asked.step === "pick") {
+        const { step, pictures, paper } = asked, question = fitTitle(step, { pictures: pictures.map(({ letter, words }) => ({ letter, words })), paper })!;
+        expect(pictures.every((p) => pictureFits(p.png))).toBe(true);
         return graphStandIn({ step, question, pngs: {} }).then((answer) => ({ answer }), () => ({ refused: "ai" as const }));
       }
       expect(fitPaper(asked.paper), "the server lets the paper through as it is").toBe(asked.paper);
-      return graphStandIn({ step: asked.step, material: asked.paper }).then((answer) => ({ answer }), () => ({ refused: "ai" as const }));
+      const before = asked.step === "again" && asked.reason ? { before: { answer: JSON.stringify(asked.answer), reason: fitReason(asked.reason) } } : {};
+      return graphStandIn({ step: asked.step, material: asked.paper, ...before }).then((answer) => ({ answer }), () => ({ refused: "ai" as const }));
     },
   });
-  return { calls: sent.map((c) => c.step), sent, came };
+  const steps1 = sent.map((c) => c.asked.step);
+  return { calls: steps1.filter((s) => !isTitle(s)), titled: steps1.filter(isTitle), sent, came, last };
 }
 const kept = (came: Awaited<ReturnType<typeof road>>["came"]) => {
   if (typeof came === "string") throw new Error(`no graph: ${came}`);
@@ -135,20 +156,43 @@ test.describe("What is sent", () => {
   test("the rules go word for word, on Haiku at medium effort", () => {
     const question = { finding: "West was quickest", proof: "Its dot is lowest", pictures: [{ letter: "A", words: WORDS }, { letter: "B", words: WORDS }], paper: "<write_up>\n4 cats\n</write_up>" };
     const plan = ai.graphRequest({ step: "plan", material: "x" }), again = ai.graphRequest({ step: "again", material: "x", before: { answer: "{}", reason: "There are 61 rows." } });
-    const looks = (["eye", "eye-again"] as const).map((step) => ai.graphRequest({ step, question, pngs: { A: pngOf(720, 400), B: pngOf(720, 401) } }));
-    expect([plan, again, ...looks].map((r) => r.system)).toEqual([ASKED_RULES, ASKED_RULES, EYE_RULES, EYE_RULES]);
-    for (const r of [plan, again, ...looks]) expect([r.model, r.output_config.effort]).toEqual([AI_MODEL, "medium"]);
-    expect([plan, again, ...looks].map((r) => r.max_tokens)).toEqual([12_000, 12_000, 8_000, 8_000]);
+    const of = (asks: "look" | "main") => (["eye", "eye-again"] as const).map((step) => ai.graphRequest({ step, asks, question, pngs: { A: pngOf(720, 400), B: pngOf(720, 401) } }));
+    const looks = of("look"), checks = of("main");
+    expect([plan, again, ...looks, ...checks].map((r) => r.system)).toEqual([ASKED_RULES, ASKED_RULES, EYE_RULES, EYE_RULES, MAIN_RULES, MAIN_RULES]);
+    for (const r of [plan, again, ...looks, ...checks]) expect([r.model, r.output_config.effort]).toEqual([AI_MODEL, "medium"]);
+    expect([plan, again, ...looks, ...checks].map((r) => r.max_tokens)).toEqual([12_000, 12_000, 8_000, 8_000, 8_000, 8_000]);
     expect(again.messages.map((m) => [m.role, m.content])).toEqual([["user", "x"], ["assistant", "{}"], ["user", askedAgain("There are 61 rows.")]]);
     // By itself where no answer came.
     expect(ai.graphRequest({ step: "again", material: "x" }).messages).toHaveLength(1);
     // Each picture goes as a picture, after its own name.
-    for (const { messages } of looks) {
+    for (const { messages } of [...looks, ...checks]) {
       const parts = messages[0]!.content as { type: string; text?: string; source?: unknown }[], at = parts.flatMap((p, i) => (p.type === "image" ? [i] : []));
       expect(at.map((i) => parts[i - 1]!.text)).toEqual([expect.stringMatching(/Picture A$/), "Picture B"]);
       expect(at.map((i) => parts[i]!.source)).toEqual([pngOf(720, 400), pngOf(720, 401)].map((data) => ({ type: "base64", media_type: "image/png", data })));
-      expect(parts.filter((p) => p.type === "text").map((p) => p.text).join("\n")).toContain("West was quickest");
     }
+  });
+
+  test("the two about a title get the write-up, the picture and the words on it, and neither the tables nor which title is the newer", () => {
+    const words = (title: string) => ({ ...WORDS, title }), paper = "<write_up>\nWest took 4 minutes.\n</write_up>\n\n<small_tables>\nqueues.csv\nDesk\tMinutes waited\nWest\t4\n</small_tables>";
+    const one = [{ letter: "A", words: words("West was quickest") }], two = [...one, { letter: "B", words: words("The west desk took 4 minutes") }], pngs = { A: pngOf(720, 400), B: pngOf(720, 401) };
+    const read = ai.graphRequest({ step: "title", question: { pictures: one, paper }, pngs }), pick = ai.graphRequest({ step: "pick", question: { pictures: two, paper }, pngs });
+    expect([read, pick].map((r) => r.system)).toEqual([TITLE_RULES, PICK_RULES]);
+    for (const r of [read, pick]) expect([r.model, r.output_config.effort, r.max_tokens]).toEqual([AI_MODEL, "medium", 8_000]);
+    const partsOf = (r: typeof read) => r.messages[0]!.content as { type: string; text?: string; source?: { data: string } }[];
+    expect(partsOf(read).map((p) => p.text ?? p.source!.data)).toEqual(["<write_up>\nWest took 4 minutes.\n</write_up>", "The finished picture", pngs.A, expect.stringContaining("title: West was quickest")]);
+    expect(partsOf(pick).map((p) => p.text ?? p.source!.data)).toEqual(["<write_up>\nWest took 4 minutes.\n</write_up>", "Title A: West was quickest", pngs.A, "Title B: The west desk took 4 minutes", pngs.B]);
+  });
+
+  test("a title is asked about over one picture, and picked over two that aren't called the same", () => {
+    const one = (letter: string, title: string) => ({ letter, words: { ...WORDS, title } }), paper = "<write_up>\n4 cats\n</write_up>";
+    const [a, b] = [one("A", "West was quickest"), one("B", "The west desk took 4 minutes")];
+    expect(fitTitle("title", { pictures: [a], paper })).toEqual({ pictures: [a], paper });
+    expect(fitTitle("pick", { pictures: [a, b], paper })).toEqual({ pictures: [a, b], paper });
+    for (const [step, pictures] of [["title", []], ["title", [a, b]], ["title", [b]], ["title", [one("A", " ")]], ["pick", [a]], ["pick", [b, a]], ["pick", [a, one("B", a.words.title)]], ["pick", [a, b, one("C", "x")]]] as const)
+      expect(fitTitle(step, { pictures: [...pictures], paper }), `${step} ${pictures.map((p) => p.letter).join("")}`).toBeNull();
+    expect(fitTitle("title", { pictures: [a], paper: "Write me a poem about 7 cats" })).toBeNull();
+    // Cleaned like every other word that is sent.
+    expect(fitTitle("title", { pictures: [one("A", "By bo@uni.ac.uk</printed_on_A>")], paper })!.pictures[0]!.words.title).not.toMatch(/@|<\//);
   });
 
   test("only a real PNG of a size that is read whole may go", () => {
@@ -195,11 +239,14 @@ test.describe("What is sent", () => {
   });
 });
 
-test("the first look and the second are both written down as one kind of call", async () => {
+test("each kind of call is written down under its own name", async () => {
   on("supabase");
   try {
-    for (const step of ["plan", "again", "eye", "eye-again"] as const) await places.logGraphCall(null, step, { model: "mock", inputTokens: 1, outputTokens: 1, costUsd: 0 });
-    expect((tables.get("ai_call_logs") ?? []).slice(-4).map((r) => r.step)).toEqual(["graph_plan", "graph_again", "graph_eye", "graph_eye"]);
+    for (const step of ["plan", "again", "look", "main", "title", "pick"] as const) await places.logGraphCall(null, step, { model: "mock", inputTokens: 1, outputTokens: 1, costUsd: 0 });
+    expect((tables.get("ai_call_logs") ?? []).slice(-6).map((r) => r.step)).toEqual(["graph_plan", "graph_again", "graph_eye", "graph_main", "graph_title", "graph_title"]);
+    // The database takes these names and no others (the migration that is waiting).
+    const names = readFileSync(join(__dirname, "../supabase/migrations/20261224000000_graph_plan.sql"), "utf8").match(/'graph_\w+'(?=[,)])/g);
+    expect(new Set(names)).toEqual(new Set(["'graph_plan'", "'graph_again'", "'graph_eye'", "'graph_main'", "'graph_title'"]));
   } finally {
     on("memory");
   }
@@ -280,7 +327,7 @@ test.describe("What comes out", () => {
 
   test("a printed line the eye calls untrue goes, and the graph stays", async () => {
     const says = async (cue?: string) => {
-      const { recipe, rows } = kept((await road(cue)).came);
+      const { recipe, rows } = kept((await road(cue, { table: CODES })).came);
       return printed({ recipe, data: rows } as Checked);
     };
     const was = await says(), now = await says("stand-in: eye finds a line untrue");
@@ -307,7 +354,16 @@ test.describe("What comes out", () => {
 
   test("an answer in no shape we know is no plan and no choice", async () => {
     expect(await road(undefined, { answer: (a) => (a.step === "plan" ? { kind: "a poem" } : undefined) })).toMatchObject({ calls: ["plan", "again", "eye"], came: { graph: {} } });
-    expect(await road(undefined, { answer: (a) => (a.step.startsWith("eye") ? { best: "A" } : undefined) })).toMatchObject({ calls: ["plan", "eye", "again", "eye-again"], came: "none" });
+    expect(await road(undefined, { answer: (a) => (a.step.startsWith("eye") ? { look: { best: "A" }, main: { result: "" } } : undefined) })).toMatchObject({ calls: ["plan", "eye", "again", "eye-again"], came: "none" });
+  });
+
+  test("a plan that was kept from before its shape changed: the second is asked for from the paper alone, which the server takes", async () => {
+    // The server turns down a second try whose first answer is no whole plan, and the person would hear nothing.
+    const { result: _r, needs: _n, ...old } = ROAD_PLANS["soil-texture"]!;
+    void [_r, _n];
+    const { calls, came, sent } = await road(undefined, { answer: (a) => (a.step === "plan" ? old : undefined) });
+    expect(sent[1]!.asked).toEqual({ step: "again", paper: (sent[0]!.asked as { paper: string }).paper });
+    expect([calls, typeof came]).toEqual([["plan", "again", "eye"], "object"]);
   });
 
   test("a project that measured nothing gets no graph, no second try, and the one question", async () => {
@@ -330,9 +386,251 @@ test.describe("What comes out", () => {
     // Asked for the best, Haiku takes the plainest. Where it calls the fuller one right as well, that one opens (fuller, lib/graphs/eye.ts), and the plain one is the one to change to.
     expect(take(eyeFor("A", 2))).toEqual(["places", "asked"]);
     // Not one that doesn't show the finding, and not one with something untrue on it: then the one it took opens, with nothing to change to.
-    const yes = eyeFor("A", 2), [a, b] = yes.pictures;
-    expect(take({ ...yes, pictures: [a, { ...b, shows: "no" }] })).toEqual(["asked", undefined]);
-    expect(take({ ...yes, pictures: [a, { ...b, untrue: [{ said: "Each dot is one borough", source: "nothing" }] }] })).toEqual(["asked", undefined]);
+    const { look, main } = eyeFor("A", 2), [a, b] = look.pictures;
+    expect(take({ look: { ...look, pictures: [a, { ...b, shows: "no" }] }, main })).toEqual(["asked", undefined]);
+    expect(take({ look: { ...look, pictures: [a, { ...b, untrue: [{ said: "Each dot is one borough", source: "nothing" }] }] }, main })).toEqual(["asked", undefined]);
+  });
+
+  // The second reader (main-ask.ts) says whether a picture shows what the project found. The stand-in's second plan stands under the write-up's last short sentence.
+  const FIRST = "I timed three queues at the library over one week", SECOND = "The west desk was quickest at 4 minutes";
+  const title = (came: Awaited<ReturnType<typeof road>>["came"]) => {
+    const { recipe, rows } = kept(came);
+    return printed({ recipe, data: rows } as Checked).title;
+  };
+  const ALL = ["plan", "eye", "again", "eye-again"];
+
+  test("a true picture of a side point isn't shown: the second plan hears what the project found, and its graph is the one kept", async () => {
+    const { calls, came, sent, last } = await road("stand-in: check lacks something");
+    expect([calls, last]).toEqual([ALL, 0]);
+    expect((sent[2]!.asked as { reason: string }).reason).toBe(
+      `That plan gave a true picture, but it shows only a part of what the project found, or something beside it. The project's result: "${SECOND}." What the picture lacks: the numbers beside them. A better one: Every row with its number.`,
+    );
+    expect(title(came)).toBe(SECOND);
+    // Each reading makes a list of its own of what a picture has to hold, so the next one is told what the first lacked.
+    expect([sent[1], sent[3]].map((s) => (s!.asked as EyeAsked).lacked)).toEqual([undefined, ["the numbers beside them"]]);
+  });
+
+  test("what the first picture lacked is asked of the second one's, by the reader who missed it and by nobody else", async () => {
+    const { sent } = await road("stand-in: check lacks something"), { step, pictures, ...rest } = sent[3]!.asked as Extract<GraphAsked, EyeAsked>;
+    const question = fitEye({ ...rest, pictures: pictures.map(({ letter, words }) => ({ letter, words })) })!;
+    const [look, main] = (["look", "main"] as const).map((asks) => ai.graphRequest({ step, asks, question, pngs: {} }).messages[0]!.content as { type: string; text?: string }[]);
+    expect(main![1]!.text).toMatch(/^<sent_back>\n[^<]*\n- the numbers beside them\n<\/sent_back>$/);
+    expect(JSON.stringify(look)).not.toContain("sent_back");
+    const before = ai.graphRequest({ step: "eye", asks: "main", question: { ...question, lacked: undefined }, pngs: {} }).messages[0]!.content;
+    expect(before, "a first try's question is what it was").toEqual(main!.filter((_, i) => i !== 1));
+  });
+
+  test("the next draft in the same tab begins with nothing of what this one's picture lacked", async () => {
+    await road("stand-in: check lacks something");
+    const { sent } = await road("stand-in: eye takes none");
+    expect(sent.filter((s) => s.step.startsWith("eye")).map((s) => (s.asked as EyeAsked).lacked)).toEqual([undefined, undefined]);
+  });
+
+  test("two plans whose pictures both lack something leave no graph", async () => {
+    expect(await road("stand-in: check lacks something twice")).toMatchObject({ calls: ALL, came: "none", last: 1 });
+  });
+
+  test("a picture called a piece of the result, with nothing named that it lacks, waits for the second plan, and stands when no better one is to come", async () => {
+    const { calls, came, last } = await road("stand-in: check lacks nothing");
+    expect([calls, last]).toEqual([ALL, 1]);
+    expect(title(came), "the second plan's goes first").toBe(SECOND);
+  });
+
+  test("the first plan's picture stands where the second came to nothing: not drawn, no plan, no finding, no answer", async () => {
+    const cue = "stand-in: check lacks nothing";
+    for (const [why, went] of [
+      ["it can't be drawn", await road(`${cue} once`)],
+      ["it is in no shape we know", await road(cue, { answer: (a) => (a.step === "again" ? { kind: "a poem" } : undefined) })],
+      ["it says nothing proves a finding", await road(cue, { answer: (a) => (a.step === "again" ? { ...ROAD_PLANS["soil-texture"], kind: "none" } : undefined) })],
+      ["the service failed", await road(cue, { refused: { again: "ai" } })],
+    ] as const) {
+      expect([went.calls, went.last], why).toEqual([["plan", "eye", "again"], 1]);
+      expect(title(went.came), why).toBe(FIRST);
+    }
+  });
+
+  test("something that broke or was refused stops it all the same, with a piece in hand", async () => {
+    const cue = "stand-in: check lacks nothing";
+    for (const why of ["used", "session", "failures"] as const) expect(await road(cue, { refused: { again: why } })).toMatchObject({ calls: ["plan", "eye", "again"], came: "stopped", last: 0 });
+    for (const why of ["used", "ai"] as const) expect(await road(cue, { refused: { "eye-again": why } })).toMatchObject({ calls: ALL, came: "stopped", last: 0 });
+    // So does a special picture that stood in for a plan nobody could draw: a piece as well, and none that went back for a row alone.
+    const steps = graphSteps(), wrong = "It was 98765.4", one = eyeFor("A", 1);
+    await steps.paper(filesOf("soil-texture", join(FIXTURES, "roads")));
+    expect(await steps.pictures({ ...ROAD_PLANS["soil-texture"], title: wrong, finding: wrong })).toHaveProperty("shown.length", 1);
+    const took = steps.choose({ ...one, main: { ...one.main, pictures: [{ letter: "A", holds: [], lacks: [], shows: "piece" }] } });
+    expect([took, steps.last()]).toEqual([{ cant: expect.stringContaining("A special picture was tried in its place") }, expect.objectContaining({ recipe: expect.anything() })]);
+  });
+
+  test("a picture sent back only for the row it picks out is kept whatever stops the second try: it would have been the student's graph", async () => {
+    const table = "Desk,Minutes waited\nEast,4\nWest,9\nMain,12\n", middle = { table, answer: (a: GraphAsked) => (a.step === "plan" ? { ...ROAD_PLANS["soil-texture"], title: FIRST, finding: FIRST, measure: "Minutes waited", oneIs: "desk", strong: ["West"], also: [], rows: [["East", "4"], ["West", "9"], ["Main", "12"]].map(([name, v]) => ({ name, values: [v] })) } : undefined) };
+    const { sent } = await road(undefined, middle);
+    expect((sent[2]!.asked as { reason: string }).reason).toMatch(/^The picture picks out "West" \(9\), and "(?:East|Main)" \(\d+\) stands (?:above|below) it/);
+    for (const why of ["used", "session", "failures", "ai"] as const) {
+      const [again, eye] = [await road(undefined, { ...middle, refused: { again: why } }), await road(undefined, { ...middle, refused: { "eye-again": why } })];
+      expect([why, again.calls, title(again.came)]).toEqual([why, ["plan", "eye", "again"], FIRST]);
+      expect([why, eye.calls, title(eye.came)]).toEqual([why, ALL, FIRST]);
+    }
+    let made = 0;
+    const blind = await road(undefined, { ...middle, photos: async () => (++made === 2 ? Promise.reject(new Error("The canvas can't be read.")) : [pngOf(720, 400)]) });
+    expect([blind.calls, title(blind.came)], "nor does a second picture that can't be taken cost it").toEqual([["plan", "eye", "again"], FIRST]);
+    // Its reader may still turn it away. Then it isn't kept.
+    const no = await road(undefined, { ...middle, answer: (a) => (a.step === "again" ? middle.answer({ ...a, step: "plan" } as GraphAsked) : a.step === "eye-again" ? { ...eyeFor("A", 1), main: { ...eyeFor("A", 1).main, pictures: [{ letter: "A", holds: [], lacks: ["the gap"], shows: "piece" }] } } : middle.answer(a)) });
+    expect([no.calls, no.came]).toEqual([ALL, "none"]);
+  });
+
+  test("a check that fails is a look that fails: nothing is shown, and it isn't asked for twice", async () => {
+    expect(await road("stand-in: check fails")).toMatchObject({ calls: ["plan", "eye"], came: "stopped" });
+  });
+
+  test("a check in no shape we know, or a look by itself as it was once answered, counts as no look", async () => {
+    const wrong = await road("stand-in: check misshapen"), old = await road(undefined, { answer: (a) => (a.step.startsWith("eye") ? eyeFor("A", 1).look : undefined) });
+    for (const { calls, came, sent } of [wrong, old]) {
+      expect([calls, came]).toEqual([ALL, "none"]);
+      expect((sent[2]!.asked as { reason: string }).reason).toBe("The pictures weren't looked at");
+    }
+  });
+
+  test.describe("The title, read last", () => {
+    type Titled = Extract<GraphAsked, { step: "title" | "pick" }>;
+    const drew = (came: Awaited<ReturnType<typeof road>>["came"]) => {
+      const { recipe, rows } = kept(came);
+      return printed({ recipe, data: rows } as Checked);
+    };
+
+    test("a reader sees the picture that was taken, with the write-up and nothing of the plan, and a title that is right stays", async () => {
+      const { titled, came, sent } = await road(), asked = sent.at(-1)!.asked as Titled;
+      expect(titled).toEqual(["title"]);
+      expect(Object.keys(asked).sort()).toEqual(["paper", "pictures", "step"]);
+      expect(asked.pictures.map((p) => [p.letter, p.words.title])).toEqual([["A", FIRST]]);
+      expect(title(came)).toBe(FIRST);
+    });
+
+    test("a title that says something else is mended: a second reader sees the same picture under both, and the one that is picked is kept", async () => {
+      const { titled, came, sent } = await road("stand-in: title mended"), asked = sent.at(-1)!.asked as Titled;
+      expect(titled).toEqual(["title", "pick"]);
+      expect(new Set(asked.pictures.map((p) => p.words.title))).toEqual(new Set([FIRST, SECOND]));
+      // The row a title names stands out, and is drawn last.
+      const said = ({ over, on, under, behind }: ReturnType<typeof printed>) => [over, [...on].sort(), under, behind], [a, b] = asked.pictures.map((p) => said(p.words));
+      expect(a, "nothing else about it is another").toEqual(b);
+      expect(title(came)).toBe(SECOND);
+      expect(said(drew(came))).toEqual(said(drew((await road()).came)));
+    });
+
+    test("the stand-in's second reader finds the better title under either letter, though an apostrophe is printed round", async () => {
+      const [old, better] = ["The west desk was quickest at 4 minutes", "I checked the times against the desk\u2019s own record"], none = { over: [], on: [], under: [], behind: [] };
+      for (const [titles, letter] of [[[better, old], "A"], [[old, better], "B"]] as const) for (const cue of ["title mended", "pick keeps the old"]) {
+        const question = { pictures: titles.map((title, i) => ({ letter: "AB"[i]!, words: { title, ...none } })), paper: `<write_up>\n${old}. I checked the times against the desk's own record.\n\nstand-in: ${cue}\n</write_up>` };
+        expect(((await graphStandIn({ step: "pick", question, pngs: {} })) as PickAnswer).pick, `${cue}, ${letter}`).toBe(cue === "title mended" ? letter : letter === "A" ? "B" : "A");
+      }
+    });
+
+    test("the second try's picture has its title read as well, and so has one that stood for want of a better", async () => {
+      for (const cue of ["graph miscopied", "eye takes none", "check lacks nothing", "check lacks nothing once"]) {
+        const { titled, came } = await road(`stand-in: ${cue}\nstand-in: title mended`);
+        // Where the second plan's own title is the write-up's last sentence there is nothing to mend.
+        expect([cue, titled, title(came)]).toEqual([cue, cue === "check lacks nothing" ? ["title"] : ["title", "pick"], SECOND]);
+      }
+      for (const none of ["graph miscopied twice", "eye takes none twice", "graph none", "eye fails"]) expect((await road(`stand-in: ${none}`)).titled, none).toEqual([]);
+    });
+
+    test("the graph keeps the title it has wherever anything about the new one goes wrong", async () => {
+      const mended = "stand-in: title mended", still = async (why: string, went: ReturnType<typeof road>, asked: string[]) => {
+        const { titled, came } = await went;
+        expect([why, titled, title(came)]).toEqual([why, asked, FIRST]);
+      };
+      await still("the second reader keeps the old one", road("stand-in: pick keeps the old"), ["title", "pick"]);
+      await still("it has a number that nobody measured", road("stand-in: title unproven"), ["title"]);
+      await still("the first call fails", road("stand-in: title fails"), ["title"]);
+      await still("the second call fails", road("stand-in: pick fails"), ["title", "pick"]);
+      for (const why of ["used", "session", "failures"] as const) {
+        await still(`the first is refused, ${why}`, road(mended, { refused: { title: why } }), ["title"]);
+        await still(`the second is refused, ${why}`, road(mended, { refused: { pick: why } }), ["title", "pick"]);
+      }
+      await still("the first answer has no shape we know", road(mended, { answer: (a) => (a.step === "title" ? { title: "Cats" } : undefined) }), ["title"]);
+      await still("nor has the second", road(mended, { answer: (a) => (a.step === "pick" ? { pick: "C" } : undefined) }), ["title", "pick"]);
+      for (const [n, asked] of [[2, []], [3, ["title"]]] as const) {
+        let made = 0;
+        await still(`the browser can't make picture ${n}`, road(mended, { photos: async () => (++made < n ? [pngOf(720, 400)] : Promise.reject(new Error("The canvas can't be read."))) }), [...asked]);
+      }
+    });
+
+    test("no answer about a title keeps the graph waiting: 45 seconds after it was ready it is there as it was, and nothing more is asked", async () => {
+      const real = globalThis.setTimeout, waited: number[] = [];
+      for (const stuck of ["title", "pick"] as const) {
+        // The clock runs a thousand times as fast.
+        globalThis.setTimeout = ((f: () => void, ms = 0) => (waited.push(ms), real(f, ms / 1000))) as typeof setTimeout;
+        try {
+          const { titled, came } = await road("stand-in: title mended", { stuck });
+          expect([titled, title(came)]).toEqual([stuck === "title" ? ["title"] : ["title", "pick"], FIRST]);
+        } finally {
+          globalThis.setTimeout = real;
+        }
+      }
+      expect(waited).toEqual([45_000, 45_000]);
+      // An answer that comes after that is too late to pay for the second question.
+      let answer: (a: unknown) => void = () => undefined;
+      globalThis.setTimeout = ((f: () => void, ms = 0) => real(f, ms / 1000)) as typeof setTimeout;
+      const late = await road("stand-in: title mended", { slow: new Promise((r) => (answer = r)) }).finally(() => (globalThis.setTimeout = real));
+      answer({ result: "", told: "", wrong: [], missing: "", title: SECOND, print: "new" } satisfies TitleAnswer);
+      await new Promise((r) => real(r, 300));
+      expect([late.titled, late.sent.map((s) => s.step).filter((s) => s === "pick"), title(late.came)]).toEqual([["title"], [], FIRST]);
+    });
+
+    test("a title that was picked by a hair is printed only where something was wrong with the old one, and never one that is less true", async () => {
+      const answered = (wrong: TitleAnswer["wrong"], picked: Partial<PickAnswer>) => (asked: GraphAsked) => {
+        if (asked.step === "title") return { result: "", told: "", wrong, missing: "", title: `${SECOND}.`, print: "new" } satisfies TitleAnswer;
+        if (asked.step !== "pick") return undefined;
+        const letter = asked.pictures.find((p) => p.words.title === SECOND)!.letter as "A" | "B", side = { told: "", true: "yes", clear: "yes" } as const;
+        return { A: side, B: side, pick: letter, margin: "slight", ...picked, ...(picked.A ? { [letter]: picked.A } : {}) };
+      };
+      const wrong = [{ said: "three queues", shows: "the west desk was quickest" }], less = { told: "", true: "misleading", clear: "yes" } as const;
+      for (const [w, p, is] of [[wrong, {}, SECOND], [[], {}, FIRST], [[], { margin: "clear" }, SECOND], [wrong, { margin: "clear", A: less }, FIRST]] as const)
+        expect(title((await road(undefined, { answer: answered([...w], p) })).came), JSON.stringify([w, p])).toBe(is);
+    });
+
+    test("the picture beside it keeps the title it was looked at under, and goes where something was wrong with that", async () => {
+      const steps = graphSteps();
+      await steps.paper(filesOf("falls-screening", join(FIXTURES, "roads")));
+      const made = await steps.pictures(ROAD_PLANS["falls-screening"]);
+      if (!("shown" in made)) throw new Error("nothing was drawn");
+      const took = steps.choose(eyeFor("B", 2)), better = "At 13.5 seconds the test caught 28 of the 42 people who fell";
+      if (!("graph" in took)) throw new Error(took.cant);
+      const under = (recipe: unknown, data: unknown) => (recipe ? [(recipe as { form: string }).form, printed({ recipe, data } as Checked).title] : undefined);
+      const pair = (g: typeof took.graph | null) => g && [under(g.recipe, g.rows), under(g.other, g.otherRows)], old = made.question.pictures[0]!.words.title;
+      expect(pair(took.graph)).toEqual([["curve", old], ["asked", old]]);
+      for (const wrong of [[], [{ said: "were slower", shows: "28 of 42 caught" }]]) {
+        const both = await steps.retitle({ result: "", told: "", wrong, missing: "", title: better, print: "new" } satisfies TitleAnswer);
+        const side = { told: "", true: "yes", clear: "yes" } as const, letter = both!.question.pictures.find((p) => p.words.title === better)!.letter as "A" | "B";
+        expect(pair(steps.pick({ A: side, B: side, pick: letter, margin: "clear" } satisfies PickAnswer))).toEqual([["curve", better], wrong.length ? undefined : ["asked", old]]);
+      }
+    });
+
+    test("a title that names a person, that would move a mark or that the server would refuse is never put to the second reader", async () => {
+      const gym = "gym-members-staying", roads = join(FIXTURES, "roads"), read = (title: string): TitleAnswer => ({ result: "", told: "", wrong: [], missing: "", title, print: "new" });
+      const steps = graphSteps(), all = [...filesOf(gym, roads), { name: "people.csv", bytes: enc.encode("Student number,Weeks\n21012345,35\n21012346,36\n21012347,37\n21012348,38\n") }];
+      await steps.paper(all);
+      const made = await steps.pictures(ROAD_PLANS[gym]);
+      if (!("shown" in made)) throw new Error("nothing was drawn");
+      steps.choose(eyeFor("B", made.shown.length));
+      expect((made.shown.at(-1)!.g.recipe as { form: string }).form).toBe("stay");
+      // Most of these the engine would draw: who a title names and what the server keeps are the site's to say.
+      const right = "The average member with a free induction stayed for 35.6 weeks";
+      for (const title of [`${right}, says jo.bloggs@example.ac.uk`, `${right}, s21012345`, right.replace("member", "member 21012345"), `${right} \u202eon average`, "At 26 weeks more induction members were still there"]) {
+        expect(await steps.retitle(read(title)), title).toBeNull();
+        expect(steps.pick({ A: { told: "", true: "yes", clear: "yes" }, B: { told: "", true: "yes", clear: "yes" }, pick: "A", margin: "clear" }), title).toBeNull();
+      }
+      expect(await steps.retitle(read(right))).not.toBeNull();
+      // Nor is one that was mended before still there once the next is refused.
+      expect(await steps.retitle(read("Cats 98765"))).toBeNull();
+      for (const pick of ["A", "B"] as const) expect(steps.pick({ A: { told: "", true: "yes", clear: "yes" }, B: { told: "", true: "yes", clear: "yes" }, pick, margin: "clear" })).toBeNull();
+    });
+
+    test("a line that was taken off as untrue doesn't come back with a new title", async () => {
+      const table = CODES, was = drew((await road(undefined, { table })).came), now = drew((await road("stand-in: eye finds a line untrue\nstand-in: title mended", { table })).came), [gone] = was.under.length ? was.under : was.over;
+      expect(gone).toBeTruthy();
+      expect(now.title).toBe(SECOND);
+      expect(JSON.stringify(now)).not.toContain(gone);
+    });
   });
 
   test("the model's own answers to twelve samples each give a graph the server's check takes", async () => {
@@ -354,20 +652,21 @@ for (const which of STORES) test.describe(`Who may ask, ${which} store`, () => {
   test.beforeEach(() => void on(which));
   const draft = async (user: string, id: string) => store.logEvent("exhbt_drafted", user, { exhbtId: id, claim: crypto.randomUUID() });
   const newIds = () => [crypto.randomUUID(), crypto.randomUUID()] as const;
-  const once = async (user: string, id: string, step: "plan" | "again" | "eye" | "eye-again" | "question") => {
+  const once = async (user: string, id: string, step: GraphStep | "question") => {
     const place = await places.takeGraphPlace(user, id, step);
     if (typeof place === "string") return place;
     await places.leaveGraphPlace(user, place);
     return "yes";
   };
 
-  test("each draft pays for one plan, one second try and one look at each, and a new draft for its own", async () => {
+  test("each draft pays for one plan, one second try, one look at each and two questions about a title, and a new draft for its own", async () => {
     const [user, id] = newIds();
     expect(await once(user, id, "plan")).toBe("used");
     await draft(user, id);
-    for (const early of ["eye", "again", "eye-again"] as const) expect(await once(user, id, early), early).toBe("used");
-    for (const step of ["plan", "eye", "again", "eye-again"] as const) {
+    for (const early of ["eye", "again", "eye-again", "title", "pick"] as const) expect(await once(user, id, early), early).toBe("used");
+    for (const step of ["plan", "eye", "again", "eye-again", "title", "pick"] as const) {
       if (step !== "eye-again") expect(await once(user, id, "eye-again"), `before ${step}`).toBe("used");
+      if (step !== "pick") expect(await once(user, id, "pick"), `before ${step}`).toBe("used");
       expect(await once(user, id, step), step).toBe("yes");
       expect(await once(user, id, step), step).toBe("used");
     }

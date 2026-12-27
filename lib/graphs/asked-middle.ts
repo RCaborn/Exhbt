@@ -105,7 +105,19 @@ export function middleSaid(p: AskedPlan, n: Numbers, text: string): Middle | nul
         : null;
   const { mid, way } = best,
     hits = paired ? best.hits : needed(best.hits),
-    dp = Math.min(4, Math.max(...hits.map((h) => h.dp)));
+    // The file's readings were rounded before they were written down, so their average may miss the write-up's own, 19.83 against "averaged 19.9", by as much as that. It is
+    // then printed with the decimals that both agree on: "20".
+    missed = (h: Hit, dp: number): boolean =>
+      dp > 0 &&
+      n.dp > 0 &&
+      sentences.some(
+        (q) =>
+          WORD[mid].test(q.s) &&
+          !q.w.some((w) => w.dp >= dp && Math.abs(Math.abs(w.v) - Math.abs(h.v)) <= 0.5 * 10 ** -w.dp + 1e-9) &&
+          q.w.some((w) => w.dp === dp && Math.abs(Math.abs(w.v) - Math.abs(h.v)) <= 0.5 * (10 ** -dp + 10 ** -n.dp) + 1e-9),
+      );
+  let dp = Math.min(4, Math.max(...hits.map((h) => h.dp)));
+  while (hits.some((h) => missed(h, dp))) dp--;
   if (paired) return { mid, midDp: dp, midIs: hits.map((h) => h.is), ...(n.every ? { midAll: true as const } : {}) };
   return {
     mid,
@@ -294,13 +306,26 @@ function stretchesOf(p: AskedPlan, n: Numbers, text: string): Way[] {
   const foot = footOf(p, n);
   if (foot && !at.steps && !at.date) {
     const w = written(text),
+      zones: Part[][] = [],
       into = (q: Written, unit?: string) => (unit ? (unitFactor(unit, foot) ?? NaN) * q.v : NaN);
     for (const [k, b] of w.entries()) {
       const a = w[k - 1];
       if (!a || !b.unit || !/^\s*(?:to|and|[-\u2013])\s*$/i.test(text.slice(a.end, b.at))) continue;
       const [from, to] = [into(a, a.unit ?? b.unit), into(b, b.unit)];
-      if (from < to && from >= lo - 1e-9 && to <= hi + 1e-9 && out.length < 24) out.push(cut(from, to));
+      if (from < to && from >= lo - 1e-9 && to <= hi + 1e-9 && out.length < 24) {
+        const zone = cut(from, to);
+        out.push(zone);
+        // "2.5 from 46 to 78 cm, and 16.3 between 18 and 42 cm": the zones of one core, together. None over another, and the whole core is none.
+        if (
+          zone.length &&
+          (from > lo + 1e-9 || to < hi - 1e-9) &&
+          zones.length < 6 &&
+          !zones.some((z) => z.some((q) => zone.some((o) => q.row === o.row && q.from < o.to && o.from < q.to)))
+        )
+          zones.push(zone);
+      }
     }
+    if (zones.length > 1) out.push(zones.flat());
   }
 
   // "The first 20 minutes and the last 20", "the last three readings".

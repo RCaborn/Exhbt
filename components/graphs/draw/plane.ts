@@ -59,14 +59,29 @@ export function footAxis(
       const w = s.m(t.text, z, t.named ? "b" : "r");
       return { w, cx: Math.max(w / 2, Math.min(s.w - w / 2, x(t.v))) };
     },
-    kept = ts.filter((t) => t.named).map(spot);
+    apart = (a: { w: number; cx: number }, b: { w: number; cx: number }) => Math.abs(a.cx - b.cx) >= (a.w + b.w) / 2 + 9,
+    said = ts.filter((t) => t.text),
+    // The title's own places have their numbers first, then the two ends of the scale, which say how far it runs. Those between give way to them.
+    kept = new Map(ts.filter((t) => t.named).map((t) => [t, spot(t)]));
+  for (const t of s.words ? [said[0], said.at(-1)] : [])
+    if (t && !kept.has(t) && [...kept.values()].every((k) => apart(k, spot(t)))) kept.set(t, spot(t));
+  // Where the numbers of an even scale are too many, every second one is there, or every third: never the first two and then none.
+  const step = said.length > 3 ? (x(said.at(-1)!.v) - x(said[0]!.v)) / (said.length - 1) : NaN,
+    even = said.every((t, i) => Math.abs((x(t.v) - x(said[0]!.v)) / step - i) < 0.05),
+    clear = (t: Tick): boolean => [...kept.values()].every((k) => apart(k, spot(t))),
+    every = !even
+      ? 1
+      : ([1, 2, 3, 4, 5].find((n) => {
+          const l = said.filter((t, i) => i % n === 0 && !kept.has(t) && clear(t)).map(spot);
+          return l.slice(1).every((q, i) => apart(l[i]!, q));
+        }) ?? 1);
   let reach = -Infinity;
   for (const t of ts) {
     const at = x(t.v),
       { w, cx } = spot(t);
     if (o.grid !== undefined) s.line("ground", `M${r1(at)} ${r1(o.grid)}V${r1(foot)}`, "gx-grid");
     s.line("ground", `M${r1(at)} ${r1(foot + gap)}v5`, "gx-tick");
-    if (s.words && t.text && cx - w / 2 > reach + 9 && (t.named || !kept.some((k) => Math.abs(k.cx - cx) < (k.w + w) / 2 + 9))) {
+    if (s.words && t.text && cx - w / 2 > reach + 9 && (kept.has(t) || (clear(t) && said.indexOf(t) % every === 0))) {
       s.write(
         "ground",
         [{ text: t.text, size: z, tick: true, ...(t.named ? { tone: "ink" as const, weight: "b" as const } : { tone: "muted" as const }) }],

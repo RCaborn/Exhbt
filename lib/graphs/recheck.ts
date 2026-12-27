@@ -374,11 +374,15 @@ function stepsFit(levels: string[], at: number[]): boolean {
 function holdsUp(r: Recipe, d: PlotData): boolean {
   const n = Number(/^(\d[\d,]*) \S/.exec(r.holds!)?.[1]!.replace(/,/g, ""));
   if (n > d.rows) return r.stated.some((q) => q.value === n) || d.cols.some((c) => !c.levels && c.v?.reduce<number>((a, v) => a + (v ?? 0), 0) === n);
-  // 24 areas before and after are 48 rows: 10, 10, 14 and 14 of them. 14 swatches at five times are 14 rows at each.
   const k = d.rows / n;
-  return Number.isInteger(k) && k > 1 && [r.by, r.x].some((name) => {
+  return [r.by, r.x].some((name) => {
     const v = d.cols.find((c) => c.name === name)?.v, each = new Map<number | null, number>();
     v?.forEach((q) => each.set(q, (each.get(q) ?? 0) + 1));
+    // Eight plates with a disc of each of five mouthwashes, where one disc slid: 8, 7, 8, 8 and 8. Fewer are missing than there are groups.
+    const gaps = each.size * n - d.rows;
+    if (gaps > 0 && gaps < each.size && Math.max(...each.values()) === n) return true;
+    // 24 areas before and after are 48 rows: 10, 10, 14 and 14 of them. 14 swatches at five times are 14 rows at each.
+    if (!Number.isInteger(k) || k <= 1) return false;
     const alike = new Map<number, number>();
     for (const size of each.values()) alike.set(size, (alike.get(size) ?? 0) + 1);
     return each.size > 1 && [...alike.keys()].every((size) => size > 1) && [...alike.values()].every((times) => times % k === 0);

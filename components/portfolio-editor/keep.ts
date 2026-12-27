@@ -1,4 +1,5 @@
 import type { BuilderState } from "@/app/(app)/portfolio/steps";
+import { readCards } from "@/lib/jobs/cards";
 import type { JobDraft, JobDrafts } from "./runtime";
 
 /*
@@ -133,7 +134,7 @@ export function forgetUnsavedJobs(owner: string): void {
   }
 }
 
-/** A job link's draft as it is shaped, and nothing else: the picks, each an exhbt's id and its reason, and the intro. */
+/** A job link's draft as it is shaped, and nothing else: the picks, each an exhbt's id and its reason, and the intro. Its lines are read as they are anywhere (readCards). */
 const isDraft = (d: unknown): d is JobDraft => {
   if (!d || typeof d !== "object") return false;
   const { picks, intro } = d as Partial<JobDraft>;
@@ -157,7 +158,7 @@ export function readUnsavedJobs(owner: string): { jobs: JobDrafts; why: KeptWhy 
     }
     if (!kept || kept.owner !== owner || typeof kept.at !== "number") return null;
     if (!kept.jobs || typeof kept.jobs !== "object") return null;
-    const jobs = Object.fromEntries(Object.entries(kept.jobs).filter(([, d]) => isDraft(d)));
+    const jobs = Object.fromEntries(Object.entries(kept.jobs).flatMap(([id, d]) => (isDraft(d) ? [[id, { ...d, lines: readCards(d.lines) }]] : [])));
     return Object.keys(jobs).length ? { jobs, why: kept.why === "left" ? "left" : "stale" } : null;
   } catch {
     return null;

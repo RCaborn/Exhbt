@@ -1,6 +1,7 @@
 import { cloud, dates } from "@/components/graphs/draw/asked/cloud";
 import { linkNow, linksSaid } from "@/components/graphs/draw/asked/linked";
 import { places } from "../retell";
+import { down, downOf } from "@/components/graphs/draw/asked/down";
 import { limitSaid, lines, namedSaid } from "@/components/graphs/draw/asked/lines";
 import {
   along,
@@ -9,6 +10,8 @@ import {
   crowd,
   darkRows,
   darkSteps,
+  exact,
+  goneSaid,
   how,
   limitOf,
   marksOf,
@@ -19,9 +22,11 @@ import {
   midsOf,
   midWord,
   names,
+  outOf,
+  wholeSaid,
   place,
   pooled,
-  said,
+  quietRows,
   shapeOf,
   share,
   show,
@@ -31,18 +36,31 @@ import {
   type One,
 } from "@/components/graphs/draw/asked/marks";
 import { isTheirs, markSaid, theirs } from "@/components/graphs/draw/asked/theirs";
-import { dots, pairs, percent, shares, wholes } from "@/components/graphs/draw/asked/rows";
-import { crossingOf, gapTurned, movesOf, notThere, placesSaid, type Side, SIDES, twoLines } from "@/components/graphs/draw/asked/pointed";
+import { dots, hundred, pairs, percent, shares, wholes } from "@/components/graphs/draw/asked/rows";
+import {
+  crossingOf,
+  gapsInRows,
+  gapTurned,
+  rowsNamed,
+  movesOf,
+  notThere,
+  placesSaid,
+  type Side,
+  SIDES,
+  twoLines,
+} from "@/components/graphs/draw/asked/pointed";
 import { endsOf, notTheEnd } from "@/components/graphs/draw/asked/tops";
 import { date, dateShow } from "@/components/graphs/draw/text";
 import { measured } from "../measure";
 import { unitFactor } from "../num";
 import { personLike } from "../person";
 import { countDenied } from "../asked-counts";
-import { answers, cap, low, number, plural, set, titleOf, inTitle } from "./kit";
+import { reachDenied, spanOf } from "../asked-reach";
+import { answers, cap, low, number, plural, set, titleOf, inTitle, under } from "./kit";
 import { Graph } from "@/components/graphs/draw/scene";
 import { askedSteps } from "../stages-steps";
 import type { Form, Mark, Readout, Scene, Sheet, Vouched } from "./types";
+import { written } from "../written";
 
 /**
  * A graph drawn as Haiku asked for it (asked.ts). It never offers itself to a file: the plan names the kind, the rows and the measure, and this draws those or
@@ -58,6 +76,7 @@ const eitherWay = (kind: "pct" | "midpct", name: string, says: string, a: number
 };
 const one = (g: Graph): string => g.name("row") || (shapeOf(g) === "lines" ? "line" : shapeOf(g) === "cloud" ? "dot" : "row");
 const whole1 = (g: Graph): boolean => shapeOf(g) === "whole" && names(g).length === 1;
+const sumOf = (g: Graph): number => marksOf(g).reduce((a, m) => a + (m.v ?? 0), 0);
 /** "the 28 to 29 people behind each median": how many readings stand behind each number of the picture, and whose they are where the file says so. */
 const behind = (g: Graph): string => {
   const n = marksOf(g).flatMap((m) => (m.v === null ? [] : [m.from.filter((i) => g.val("v")[i] !== null).length])),
@@ -71,9 +90,9 @@ const itsOwn = (g: Graph, n: string): string => {
     ? n
     : `${n}${/(?:species|series)$/i.test(n) ? "’" : "’s"} ${of === "median" ? of : "average"}`;
 };
-/** Everything a share is out of, in the one word that fits it. */
+/** Everything a share is out of, in the student's own word for it, or in none. */
 const counted = (g: Graph): string =>
-  set<string>(g, "readingIs", "") || (/\b(?:(?:dis)?agree|answer|sa(?:y|id)\b|chose|choos|respon|prefer)/i.test(g.name("v")) ? "answer" : "case");
+  set<string>(g, "readingIs", "") || (/\b(?:(?:dis)?agree|answer|sa(?:y|id)\b|chose|choos|respon|prefer)/i.test(g.name("v")) ? "answer" : "");
 /** The units a person turns a long number into. */
 const LARGER = ["s", "min", "h", "cm", "m", "km", "kg"];
 /** What a mark is called: its row and its place, "Steel A, −20". */
@@ -85,7 +104,7 @@ const calledBy = (g: Graph, m: One): string => {
 const paint = (s: Scene, g: Graph): Mark[] => {
   const shape = shapeOf(g);
   if (isTheirs(g)) return theirs(s, g);
-  if (shape === "lines") return lines(s, g);
+  if (shape === "lines") return downOf(g) ? down(s, g) : lines(s, g);
   if (shape === "cloud") return cloud(s, g);
   if (shape === "dates") return dates(s, g);
   if (shape === "pairs" || shape === "sides") return pairs(s, g);
@@ -118,6 +137,9 @@ const draw = (s: Scene, g00: Graph): void => {
     marks.filter((m) => m.shade === "strong").map((m) => m.k),
   );
   askedSteps(s, g);
+  // What is said of a reading that isn't here stands under the picture: beside a mark it would be read as that mark's own.
+  const gone = s.words ? goneSaid(g) : null;
+  if (gone) under(s, gone);
 };
 /** A value's name in the way it will be read: "Company B, FY2025". */
 const keyOf = (g: Graph, m: One): string => `${names(g)[m.row] ?? ""}|${place(g, m.at)}`;
@@ -167,7 +189,7 @@ export const asked: Form = {
     if (shape === "whole")
       for (const [row, name] of names(g).entries()) {
         const is = real.filter((m) => m.row === row),
-          total = is.reduce((a, m) => a + m.v!, 0),
+          total = outOf(g, row),
           dark = is.filter((m) => darkSteps(g).includes(m.at!));
         if (unit !== "%")
           for (const m of is) out.push({ key: `share:${keyOf(g, m)}`, value: (100 * m.v!) / total, dp: 1, unit: "%", says: calledBy(g, m) });
@@ -230,6 +252,22 @@ export const asked: Form = {
         ends.push([a, b]);
         far(name, a, b);
       }
+    // "The gap fell from 28 to 7 points", "7 points more often than brides by 1885": of two percentages the difference is in points, and the title says which row's.
+    if (unit === "%" && (shape === "pairs" || shape === "sides")) {
+      const title = titleOf(g),
+        rows = gapsInRows(g, title).map((q) => q.row),
+        said1 = /\bpoints?\b/i.test(title) ? rowsNamed(g, title) : [];
+      for (const row of new Set([...rows, ...said1])) {
+        const l = along(g, real, row);
+        if (l.length === 2)
+          out.push({
+            key: `apart:${names(g)[row]}`,
+            value: Math.abs(l[0]!.v! - l[1]!.v!),
+            dp: Math.max(dp, g.col("v")?.dp ?? 0),
+            says: `points difference gap apart less more fewer higher lower ${names(g)[row]}`,
+          });
+      }
+    }
     // "Load peaked at 5.7 kN": a line's highest and lowest readings, by those names, so that no reading beside them is taken for one.
     if (shape === "lines" && !days)
       for (const [row, name] of names(g).entries()) {
@@ -311,6 +349,10 @@ export const asked: Form = {
       about = darkRows(g).map((k) => names(g)[k]!);
     if (many > 1) out.push({ key: "rows", value: many, dp: 0, says: `all ${plural(one(g), 2)}` });
     if (shape === "lines") out.push({ key: "steps", value: stepValues(g).length, dp: 0, says: `${low(g.name("at"))} in all` });
+    // "Over 5 metres", from the first of them to the last.
+    const span = spanOf(g);
+    if (span?.from)
+      out.push({ key: "span", value: span.to - span.from, dp: g.col("at")?.dp ?? 0, unit: span.unit, says: `across over in ${low(g.name("at"))}` });
     if (about.length > 1) out.push({ key: "chosen", value: about.length, dp: 0, says: `${about.join(" ")} ${plural(one(g), 2)}` });
     // "1.2 s" of a scale in ms: the same number in the next larger units.
     for (const f of unit ? [...out] : [])
@@ -420,17 +462,18 @@ export const asked: Form = {
   count(g, short) {
     const said1 = countOf(g, short);
     const level = shapeOf(g) === "lines" ? midsOf(g).length : 0,
-      rate = midWord(g) === "overall";
+      rate = midWord(g) === "overall",
+      flat = downOf(g) ? "upright" : "level";
     if (!level) return said1;
     return [
       said1,
       rate
         ? level > 1
-          ? "Level lines are overall rates"
-          : "The level line is the overall rate"
+          ? `${cap(flat)} lines are overall rates`
+          : `The ${flat} line is the overall rate`
         : level > 1
-          ? `Level lines are ${midWord(g)}s of the stretch they cover`
-          : `The level line is the ${midWord(g)} of the stretch it covers`,
+          ? `${cap(flat)} lines are ${midWord(g)}s of the stretch they cover`
+          : `The ${flat} line is the ${midWord(g)} of the stretch it covers`,
     ]
       .filter(Boolean)
       .join(". ");
@@ -498,7 +541,7 @@ export const asked: Form = {
     return n && !/\d/.test(n) && n.split(/\s+/).length < 9 ? `${n} was the highest` : "The highest and the rest";
   },
   means(g, { title = "" }) {
-    const why = notTheEnd(g, title) ?? notThere(g, title) ?? countDenied(g, title);
+    const why = notTheEnd(g, title) ?? notThere(g, title) ?? countDenied(g, title) ?? reachDenied(g, title);
     return why ? [{ rule: "M11", what: why }] : [];
   },
 };
@@ -511,6 +554,9 @@ const SIDES_SAY: Record<Side, string> = {
   in: "inside within in between",
   out: "outside out",
 };
+/** Names that a reader can read, beside every row or line: "Baseline", "Town A". What such a row is needs no saying, and a word for it can only be wrong. A code or a number, "P07", says nothing of the kind. */
+const readable = (g: Graph): boolean =>
+  !g.r.set?.unnamed && names(g).length > 1 && names(g).filter((q) => /\p{L}{3}/u.test(q)).length * 2 > names(g).length;
 /** What one mark is, for the line under the title. */
 function countOf(g: Graph, short: boolean): string {
   const shape = shapeOf(g),
@@ -518,7 +564,11 @@ function countOf(g: Graph, short: boolean): string {
     own = itsOwn(g, n);
   if (isTheirs(g)) return markSaid(g);
   if (pooled(g)) return `${short ? "Dots" : "Small dots"} are ${behind(g)}${crowd(g) ? ", larger where several agree" : ""}`;
-  if (shape === "lines" && namedSaid(g)) return namedSaid(g);
+  // The best of several goes: nobody would guess it, and a reader who opens the file finds more readings than dots.
+  if (set<string>(g, "best", "")) return `Each dot is ${set<string>(g, "best", "")}`;
+  if (shape === "lines" && !downOf(g) && namedSaid(g)) return namedSaid(g);
+  const faint = quietRows(g).size;
+  if (faint) return `Faint lines are the other ${faint}${/^lines?$/i.test(n) ? "" : ` ${plural(n, faint)}`}`;
   // With a single row nobody needs telling what a row is, and its two marks would be read as two of them.
   if (["pairs", "sides", "dots"].includes(shape) && names(g).length < 2) return "";
   if (shape === "dots" && inTitle(g, "total"))
@@ -528,6 +578,7 @@ function countOf(g: Graph, short: boolean): string {
     )}`;
   // A mark that nobody has a word for goes without one.
   if (!g.name("row") && !["shares", "whole"].includes(shape)) return "";
+  if (own === n && set<string>(g, "each", "") !== "dot" && ["lines", "pairs", "sides", "dots", "dates"].includes(shape) && readable(g)) return "";
   // Many readings stand too close for a dot each, and then the line alone shows them.
   if (shape === "lines" && (names(g).length < 2 || set<string>(g, "each", "") === "dot") && g.val("at").length / Math.max(1, names(g).length) > 16)
     return `Each point on the line is one ${n}`;
@@ -536,15 +587,16 @@ function countOf(g: Graph, short: boolean): string {
   if (shape === "sides") return `Each row is one ${n}`;
   if (shape === "shares")
     return marksOf(g).every((m) => !set(g, "pct", false) && !!m.of && m.of <= 100)
-      ? `Each thin line is one ${counted(g)}; the coloured ones make up the share`
+      ? counted(g)
+        ? `Each thin line is one ${counted(g)}; the coloured ones make up the share`
+        : "The coloured lines make up the share"
       : "Each thin line is 1%";
   if (shape === "whole")
     return whole1(g)
-      ? `The rows add up to ${show(
-          g,
-          marksOf(g).reduce((a, m) => a + (m.v ?? 0), 0),
-        )}`
-      : "The parts of each add up to 100%";
+      ? `The rows add up to ${show(g, sumOf(g))}${wholeSaid(g) ? ` of the ${show(g, wholeSaid(g)!)}` : ""}`
+      : hundred(g)
+        ? "The parts of each add up to 100%"
+        : "";
   return `Each dot is one ${shape === "dots" ? own : n}`;
 }
 function speakOf(g: Graph): string {
@@ -575,7 +627,7 @@ function tableOf(g: Graph): Sheet {
     const some = all.filter((m) => m.at !== null).slice(0, 60);
     return {
       heads: [name, g.name("at") || "Date", ...(shape === "cloud" ? [g.name("v")] : [])],
-      rows: some.map((m, i) => [names(g)[m.row] || String(i + 1), place(g, m.at), ...(shape === "cloud" ? [m.v === null ? "" : said(g, m)] : [])]),
+      rows: some.map((m, i) => [names(g)[m.row] || String(i + 1), place(g, m.at), ...(shape === "cloud" ? [m.v === null ? "" : exact(g, m)] : [])]),
       ...(all.length > some.length ? { more: all.length - some.length } : {}),
     };
   }
@@ -623,14 +675,14 @@ function pressOf(g: Graph, k: number): Readout {
   if (shape === "cloud")
     return {
       title: names(g)[m.row] || `One ${one(g)}`,
-      rows: [{ text: `${g.name("at")}: ${place(g, m.at)}` }, { text: `${g.name("v")}: ${said(g, m)}` }],
+      rows: [{ text: `${g.name("at")}: ${place(g, m.at)}` }, { text: `${g.name("v")}: ${exact(g, m)}` }],
     };
   if (g.r.set?.unnamed)
     return {
       title: `One ${one(g)}`,
       rows: marksOf(g)
         .filter((q) => q.row === m.row && q.v !== null)
-        .map((q) => ({ text: `${place(g, q.at)}: ${said(g, q)}` })),
+        .map((q) => ({ text: `${place(g, q.at)}: ${exact(g, q)}` })),
     };
   const own = pooled(g) ? m.from.flatMap((i) => (g.val("v")[i] === null ? [] : [g.val("v")[i]!])) : [];
   return {
@@ -658,6 +710,6 @@ function sayAll(g: Graph, m: One): string {
     const pct = set(g, "pct", false) ? `${number(share(g, m)!, set(g, "dp", 0))}%` : percent(share(g, m)!);
     return m.of ? (set(g, "pct", false) ? `${pct} of ${number(m.of)}` : `${number(m.v!)} of ${number(m.of)} (${pct})`) : pct;
   }
-  const total = shapeOf(g) === "whole" && unitOf(g) !== "%" ? marksOf(g).reduce((a, q) => a + (q.row === m.row ? (q.v ?? 0) : 0), 0) : 0;
-  return total ? `${said(g, m)} (${percent((100 * m.v!) / total)})` : said(g, m);
+  const total = shapeOf(g) === "whole" && unitOf(g) !== "%" ? outOf(g, m.row) : 0;
+  return total ? `${exact(g, m)} (${percent((100 * m.v!) / total)})` : exact(g, m);
 }

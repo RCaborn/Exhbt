@@ -41,28 +41,28 @@ export type EyeQuestion = {
   pictures: readonly { letter: string; words: Printed }[];
   /** The write-up and the tables, as the planner had them. */
   paper: string;
+  /** For the second reader of a second plan's pictures: what the first plan's was sent back for lacking (main-ask.ts). */
+  lacked?: readonly string[];
 };
 
-/** The one message, in parts. EYE_RULES are the system's words. */
-export function eyeMessage({ finding, proof, pictures, paper }: EyeQuestion): EyePart[] {
+/** The words printed on a picture, as both questions about pictures send them. */
+export function printedOn(letter: string, p: Printed): string {
   const line = (name: string, l: readonly string[]) => (l.length ? [`${name}: ${l.join(" | ")}`] : []);
   return [
+    `<printed_on_${letter}>`,
+    `title: ${p.title}`,
+    ...line("over it", p.over),
+    ...line("on it", p.on),
+    ...line("under it", p.under),
+    ...line("under \u201cHow the data was read\u201d", p.behind),
+    `</printed_on_${letter}>`,
+  ].join("\n");
+}
+/** The one message, in parts. EYE_RULES are the system's words. */
+export function eyeMessage({ finding, proof, pictures, paper }: EyeQuestion): EyePart[] {
+  return [
     { text: `<finding>\n${finding}\n</finding>\n\n<proof>\n${proof}\n</proof>` },
-    ...pictures.flatMap(({ letter, words: p }): EyePart[] => [
-      { text: `Picture ${letter}` },
-      { picture: letter },
-      {
-        text: [
-          `<printed_on_${letter}>`,
-          `title: ${p.title}`,
-          ...line("over it", p.over),
-          ...line("on it", p.on),
-          ...line("under it", p.under),
-          ...line("under \u201cHow the data was read\u201d", p.behind),
-          `</printed_on_${letter}>`,
-        ].join("\n"),
-      },
-    ]),
+    ...pictures.flatMap(({ letter, words }): EyePart[] => [{ text: `Picture ${letter}` }, { picture: letter }, { text: printedOn(letter, words) }]),
     { text: paper },
   ];
 }

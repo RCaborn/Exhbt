@@ -31,6 +31,8 @@ import { rewriteOutputConfig } from "@/lib/ai/exhbt-rewrite";
 import { FIGURE_PICK_OUTPUT_CONFIG } from "@/lib/ai/figure-pick";
 import { graphRequest } from "@/lib/ai/graph-plan";
 import { JOB_MATCH_OUTPUT_CONFIG, TILES_MATCH_OUTPUT_CONFIG } from "@/lib/ai/job-match";
+import { ADVERT_OUTPUT_CONFIG } from "@/lib/ai/job-asks";
+import { JOB_LINES_OUTPUT_CONFIG, LAST_LOOK_OUTPUT_CONFIG } from "@/lib/ai/job-lines";
 import { INTRO_OUTPUT_CONFIG } from "@/lib/ai/portfolio-intro";
 import { IDEAS_OUTPUT_CONFIG, SWAP_OUTPUT_CONFIG } from "@/lib/ai/projects";
 import { ROADMAP_OUTPUT_CONFIG } from "@/lib/ai/roadmap";
@@ -58,9 +60,17 @@ const APP_SHAPES: Shape[] = [
   ...DRAFT_BLOCKS.map((b) => ({ name: `rewrite: ${b}`, config: cfg(rewriteOutputConfig(b)), kind: "app" as const })),
   { name: "figure pick", config: cfg(FIGURE_PICK_OUTPUT_CONFIG), kind: "app" },
   { name: "graph: the plan and its second try", config: cfg(graphRequest({ step: "plan", material: "" }).output_config), kind: "app" },
-  { name: "graph: the look at the pictures", config: cfg(graphRequest({ step: "eye", question: { finding: "", proof: "", pictures: [], paper: "" }, pngs: {} }).output_config), kind: "app" },
+  ...([["the look at the pictures", "look"], ["the main finding", "main"]] as const).map(([name, asks]) => (
+    { name: `graph: ${name}`, config: cfg(graphRequest({ step: "eye", asks, question: { finding: "", proof: "", pictures: [], paper: "" }, pngs: {} }).output_config), kind: "app" as const }
+  )),
+  ...([["the title", "title"], ["the title to print", "pick"]] as const).map(([name, step]) => (
+    { name: `graph: ${name}`, config: cfg(graphRequest({ step, question: { pictures: ["A", "B"].map((letter) => ({ letter, words: { title: "", over: [], on: [], under: [], behind: [] } })), paper: "" }, pngs: {} }).output_config), kind: "app" as const }
+  )),
   { name: "job match", config: cfg(JOB_MATCH_OUTPUT_CONFIG), kind: "app" },
   { name: "job match: a page of tiles", config: cfg(TILES_MATCH_OUTPUT_CONFIG), kind: "app" },
+  { name: "job lines: the advert", config: cfg(ADVERT_OUTPUT_CONFIG), kind: "app" },
+  { name: "job lines: one project", config: cfg(JOB_LINES_OUTPUT_CONFIG), kind: "app" },
+  { name: "job lines: the last look", config: cfg(LAST_LOOK_OUTPUT_CONFIG), kind: "app" },
   { name: "portfolio intro", config: cfg(INTRO_OUTPUT_CONFIG), kind: "app" },
   { name: "project ideas", config: cfg(IDEAS_OUTPUT_CONFIG), kind: "app" },
   { name: "project swap", config: cfg(SWAP_OUTPUT_CONFIG), kind: "app" },

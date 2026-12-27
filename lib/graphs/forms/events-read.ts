@@ -1,11 +1,16 @@
 import { month } from "@/components/graphs/draw/text";
 import { BEFORE, ERA, leap, long, whenIn, type Grain, type When } from "./moments";
 import { holdsEnds, START, END } from "./two-ends";
-import { kept, sayCol, squash } from "./kit";
+import { has, kept, sayCol, squash } from "./kit";
 import type { Material, Table } from "./types";
 import type { Col } from "../table";
 
 export { GRAINS, whenIn, type Grain, type When } from "./moments";
+/** The day a moment fell on, counted as the reader counts them, so that the days between two of them are the calendar's own. */
+export const dayOf = (t: number): number => {
+  const { y, m, d } = dayIn(t);
+  return Date.UTC(y, m, d) / 864e5;
+};
 /** The day and month of a moment kept as a year and its part. */
 function dayIn(t: number): { y: number; m: number; d: number } {
   const y = Math.floor(t + 1e-6);
@@ -63,7 +68,11 @@ export function datedIn(t: Table, m: Material): Dated | null {
   const at = t.cols
     .map((c, k) => {
       if (c.made) return null;
-      const ws = rows.map((i) => ({ i, w: whenIn(c.raw[i] ?? "", era[k]!) })),
+      // "10 Jan 24" says its year in two figures. The reader has settled which of the century it is by the rest of the column.
+      const read = (i: number): When | null =>
+          whenIn(c.raw[i] ?? "", era[k]!) ??
+          (c.type === "date" && has(c, i) ? whenIn(new Date(Math.floor(c.num![i]!) * 864e5).toISOString().slice(0, 10)) : null),
+        ws = rows.map((i) => ({ i, w: read(i) })),
         ok = ws.filter((q): q is { i: number; w: When } => !!q.w);
       return ok.length >= Math.max(4, rows.length * 0.85) && new Set(ok.map((q) => q.w.t)).size >= Math.max(3, ok.length * 0.3) ? { c, ok } : null;
     })
@@ -97,22 +106,41 @@ export function datedIn(t: Table, m: Material): Dated | null {
           }),
       ),
     ],
+    // "What" heads a list of things that happened, and a diary's list of runs with the minutes of each as well.
+    what = !nums.length && /^what$/i.test(name.name.trim()),
     told =
       years.filter((y) => new RegExp(`(?<!\\d)${y.replace(/^c\. /, "")}(?!\\d)`).test(text)).length +
       days.filter((d) => new RegExp(d, "i").test(text)).length,
     file = `${t.from.file} ${t.caption ?? ""}`.replace(/[_.-]/g, " "),
     about =
-      (NAME.test(name.name.replace(/_/g, " ")) && EVENT.test(text)) ||
+      ((what || NAME.test(name.name.replace(/_/g, " "))) && EVENT.test(text)) ||
       /\bevents?\b|\bhappen/i.test(name.name.replace(/_/g, " ")) ||
       EVENT.test(file) ||
       /\btimeline\b/i.test(text);
-  if (told < (SPREAD.test(text) ? 1 : 2) || !(about || (SPREAD.test(text) && !nums.length && NAME.test(name.name.replace(/_/g, " "))))) return null;
+  if (told < (SPREAD.test(text) ? 1 : 2) || !(about || (SPREAD.test(text) && !nums.length && (what || NAME.test(name.name.replace(/_/g, " "))))))
+    return null;
   if (nums.length && !EVENT.test(text) && !/\bevents?\b|\bhappen/i.test(name.name.replace(/_/g, " ")) && !EVENT.test(file)) return null;
   const sides = t.cols.filter(
-      (c) => !c.made && c !== when && c !== name && c.levels && c.lv && c.levels.length === 2 && rows.every((i) => c.lv![i]! >= 0),
+      (c) =>
+        !c.made &&
+        c !== when &&
+        c !== name &&
+        c.levels &&
+        c.lv &&
+        c.levels.length === 2 &&
+        rows.every((i) => c.lv![i]! >= 0) &&
+        // Yes or no under "use?" says which rows the person kept, and sorts no events.
+        (!c.levels.every((l) => /^(?:y|n|yes|no|true|false|0|1)$/i.test(l)) || worded(c)) &&
+        new Set(rows.map((i) => c.lv![i])).size === 2,
     ),
     low = text.toLowerCase(),
     side = sides.sort((a, b) => score(b) - score(a))[0];
+  function worded(c: Col): boolean {
+    return sayCol(t, c.name)
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .some((w) => w.length > 3 && text.toLowerCase().includes(w));
+  }
   function score(c: Col): number {
     return (
       c.levels!.filter((l) => low.includes(l.toLowerCase())).length +

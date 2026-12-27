@@ -180,7 +180,7 @@ test("trying it without the AI: the pictures on offer are asked for by their cod
   expect((await ask("stand-in: graph none")).kind).toBe("none");
   const made = await steps.pictures(plan);
   if (!("shown" in made)) throw new Error("nothing was drawn");
-  const best = async (cue: string) => ((await graphStandIn({ step: "eye", question: { ...made.question, paper: `${made.question.paper}\n${cue}` }, pngs: {} })) as EyeAnswer).best;
+  const best = async (cue: string) => ((await graphStandIn({ step: "eye", asks: "look", question: { ...made.question, paper: `${made.question.paper}\n${cue}` }, pngs: {} })) as EyeAnswer).best;
   expect([await best(""), await best("stand-in: eye takes the second")]).toEqual(["A", "B"]);
   expect(made.shown.map((s) => (s.g.recipe as Recipe).form).slice(0, 2)).toEqual(["asked", "stay"]);
 });

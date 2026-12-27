@@ -155,7 +155,7 @@ test("which picture opens first, with a data file and the student's own graph in
     !!two.g &&
       namesOn(two.g).all.length === 2 &&
       namesOn(two.g).xs.every((x) => Math.abs(x - namesOn(two.g!).right) < 1) &&
-      /Each line is one site/.test(two.words),
+      !/Each line is one/.test(two.words),
     two.cant,
   );
 

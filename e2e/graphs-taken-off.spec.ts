@@ -18,7 +18,7 @@ const round = (g: Checked) => {
 
 /** What each of these came back as before: the claim as it was called untrue, and the new words for it. */
 const CAME_BACK: [road: string, said: string, back: RegExp][] = [
-  ["knee-angle-agreement", "One line per reading.", /42 readings, one line each/],
+  ["knee-angle-agreement", "One line per pair.", /42 (?:pairs|readings), one line each/],
   ["cafe-profit-bridge", "Each stroke is £500 of profit.", /Each stroke is £500, pointing/],
   ["extension-programme", "Thin lines were the plan, dashes what happened.", /The thin line is the plan/],
   ["union-election-odds", "Times the odds, and the range, 95% sure.", /The dot is how many times the odds/],
@@ -37,7 +37,7 @@ for (const [road, plan] of Object.entries(ROAD_PLANS)) {
       const was = printed(g), said = round(g);
       for (const untrue of new Set([...was.over, ...was.under, ...was.behind, ...said])) {
         const answer = eyeFor(letter, made.shown.length);
-        for (const p of answer.pictures) Object.assign(p, p.letter === letter ? { untrue: [{ said: untrue, source: "something else" }] } : { shows: "no" });
+        for (const p of answer.look.pictures) Object.assign(p, p.letter === letter ? { untrue: [{ said: untrue, source: "something else" }] } : { shows: "no" });
         const came = steps.choose(answer);
         if ("cant" in came) continue;
         taken++;

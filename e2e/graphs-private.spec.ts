@@ -92,6 +92,10 @@ test("a file with nothing else to draw by: Haiku is told once, no picture is eve
     paper,
     pictures: steps.pictures,
     choose: steps.choose,
+    last: steps.last,
+    title: steps.title,
+    retitle: steps.retitle,
+    pick: steps.pick,
     photos: async (shown) => shown.map(() => pngOf(720, 400)),
     ask: async (asked) => {
       sent.push(asked.step);

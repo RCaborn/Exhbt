@@ -3,9 +3,7 @@ import { personLike } from "@/lib/graphs/person";
 import { r1 } from "../marks";
 import { LEAD, type Graph, type Layer, type Line, type Scene } from "../scene";
 import { spaced, type At, type Way } from "./line-names";
-import { headingUnit } from "@/lib/graphs/num";
-import { unit as withUnit } from "../text";
-import { darkRows, midsOf, names, place, said, type One } from "./marks";
+import { darkRows, midsOf, names, said, type One } from "./marks";
 import { stamped, stroked, type LineLook } from "./line-looks";
 
 /** The names of lines where the lines stand apart: what each says, where it is written and how it is joined to its line. */
@@ -119,13 +117,4 @@ export function waySaid(g: Graph, w: Way | null, at: string): string {
   if (w.way === "start") return `Each ${one} is named with ${their} first reading`;
   if (w.way === "step") return `Each ${one} is named at ${at}`;
   return `The names go from the top, as the lines stand at ${at || "the end"}`;
-}
-
-/** A place along the bottom as it is said in a sentence: "3 h", "14 March", "20 °C". */
-export function stepSaid(g: Graph, at: number): string {
-  const { unit } = headingUnit(g.name("at")),
-    said = place(g, at);
-  return g.col("at")?.levels || g.col("at")?.type === "date" || !g.name("at")
-    ? said
-    : withUnit(said.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""), unit);
 }

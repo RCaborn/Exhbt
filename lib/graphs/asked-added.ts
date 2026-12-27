@@ -23,7 +23,7 @@ export function addedUp(p: AskedPlan, values: readonly (readonly (Written | null
     for (let size = 2; size < wide; size++)
       for (let a = 1; a + size <= wide; a++) {
         const heads = (top < 0 ? [] : g.cells[top]!.slice(a, a + size)).map(squash);
-        if (heads.length < size || heads.some((h) => !h)) continue;
+        if (heads.length < size || heads.some((h) => !h) || oneOfThem(p.across[j] ?? "", heads)) continue;
         const is = L.map((l) => sum(l.slice(a, a + size))),
           off = is.flatMap((v, k) => (Math.abs(v - want[k]!.v) < 1e-9 ? [] : [k])),
           called = named(p.across[j] ?? "", heads, paper);
@@ -40,6 +40,14 @@ const sum = (l: readonly (number | null | undefined)[]): number =>
   l.length && l.every((v) => typeof v === "number") ? (l as number[]).reduce((a, b) => a + b, 0) : NaN;
 /** A cell that is one number and nothing else. */
 const alone = (c: string): number | null => (/^\s*\d[\d,]*(?:\.\d+)?\s*%?\s*$/.test(c) ? (cellNumbers(c)[0]?.v ?? null) : null);
+/** "Bats in the north chamber" is no name for the bats of the north and the south chambers added up: it has the word that is one heading's own, and not the other's. */
+function oneOfThem(name: string, heads: readonly string[]): boolean {
+  const H = heads.map(wordsOf),
+    own = H.map((l, k) => l.filter((w) => !H.some((q, i) => i !== k && q.includes(w)))),
+    mine = wordsOf(name),
+    said = own.map((l) => l.some((w) => mine.includes(w)));
+  return said.some(Boolean) && own.some((l, k) => l.length > 0 && !said[k]);
+}
 const wordsOf = (s: string): string[] => (bare(s).match(/\p{L}{4,}/gu) ?? []).map((w) => w.slice(0, 6));
 /** The one row whose own words hold most of a name's: "Grounds suitable for teaching" is "S6. The school grounds are suitable for teaching." */
 function rowOf(cells: readonly (readonly string[])[], name: string): number {

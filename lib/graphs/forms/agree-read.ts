@@ -148,6 +148,23 @@ function turnedRound(a: Side, b: Side, na: string, nb: string, text: string): bo
   return null;
 }
 
+/** Whether the write-up gives limits of agreement and none of them is these two columns' own: they are of two gauges, and the table holds each diver's age and lunch. */
+function ofOthers(a: Side, b: Side, text: string): boolean {
+  const L = limits(both(a, b).map(([x, y]) => y - x)),
+    said = text
+      .split(/(?<=[.!?])\s+/)
+      .filter((q) => /\blimits? of agreement\b/i.test(q))
+      // "Three weighings on each" is in the same sentence and no limit: they come as a pair, from one to the other.
+      .flatMap((q) =>
+        [...q.matchAll(/(\d+(?:\.\d+)?) ?[^\s\d]{0,8} (?:to|and) (?:[^\s\d.]|minus |plus )?(\d+(?:\.\d+)?)/gi)].flatMap((m) => [m[1]!, m[2]!]),
+      )
+      .map((w) => ({ v: Number(w), step: 10 ** -(w.split(".")[1]?.length ?? 0) }));
+  return (
+    said.length > 0 &&
+    !said.some((w) => [L.lo, L.hi, L.mid, 1.96 * L.sd].some((v) => Math.abs(Math.abs(v) - w.v) <= Math.max(w.step * 0.51, 0.05 * L.sd)))
+  );
+}
+
 const MATTERS =
   /\b(?:worth (?:acting|worrying)|accept\w*|toler\w+|clinical\w*|meaningful|matters?|allow\w*|threshold|cut-?off|too far|limit|no more than|within|good enough|close enough|counts? as|important|agreed (?:that|range)|moderat\w+)\b/i;
 /** How far apart is too far: a number the write-up gives in the readings' own unit, in a sentence that says it matters. One whose count of readings beyond it is in the write-up too is sure. */
@@ -268,9 +285,11 @@ export function find(t: Table, m: Material): Pair[] {
       const model = MODEL.test(said(c)) !== MODEL.test(said(d)) && (TRUE.test(said(c)) || TRUE.test(said(d)) || shares),
         raters = RATER.test(said(c)) && RATER.test(said(d));
       if (!t.ways && !model && !raters && (STATE.test(na) || STATE.test(nb))) continue;
-      const told = t.ways || (setAgainst(text, na, nb) && (!!c.unit || shares || nums.length === 2)),
+      // "Limits of agreement" are only ever between two ways of measuring one thing, so where a table has two numbers and no more they are those, whatever heads them.
+      const told = t.ways || (SURE.test(text) && nums.length === 2) || (setAgainst(text, na, nb) && (!!c.unit || shares || nums.length === 2)),
         kind: Kind = model ? "model" : raters ? "raters" : "two";
       if ((!model && !raters && !told) || !alike(a, b, model || raters ? 0.2 : 0.45)) continue;
+      if (kind === "two" && ofOthers(a, b, text)) continue;
       out.push({
         n: (told ? 2 : 0) + (model || raters ? 1 : 0),
         p: settled(t, m, kind, { was: c.name, now: d.name, ...(id ? { name: id.name } : {}) }, a, b, names),

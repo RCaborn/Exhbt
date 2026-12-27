@@ -16,7 +16,7 @@ import type { InFile } from "./graphs/read";
 /**
  * A project's graph, made after its draft is stored (decision 0046, POST /api/exhbts/[id]/graph/plan). The files are read
  * while the draft is being written. Once there is a project, Haiku plans the graph, code draws exactly that, and Haiku looks at
- * the finished pictures and takes one or none; a plan that comes to nothing is tried once more. The page that shows the project
+ * the finished pictures and takes one or none; a plan that comes to nothing is tried once more, and the title is read last. The page that shows the project
  * says a graph is on its way (`useGraphNews`). All of this lives outside any page, so it carries on when the draft form gives way
  * to the editor. The files are here and nowhere else, so it ends with the tab, unless they are kept for the next page (`waits`).
  *
@@ -176,6 +176,10 @@ async function make(exhbtId: string, bench: GraphBench, paper: string | null, { 
       return (await import("./graph-maker/photo")).photos(made.map((m) => m.g));
     },
     choose: bench.choose,
+    last: bench.last,
+    title: bench.title,
+    retitle: bench.retitle,
+    pick: bench.pick,
   });
   if (came === "stopped") return null;
   return came === "none" ? none(exhbtId) : keep(exhbtId, came.graph, waits);

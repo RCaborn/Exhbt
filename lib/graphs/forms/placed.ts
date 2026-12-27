@@ -1,4 +1,4 @@
-import { find, pulls, type Spots } from "./placed-read";
+import { find, withKind, pulls, type Spots } from "./placed-read";
 import { markIs } from "./one-mark";
 import {
   about,
@@ -214,8 +214,9 @@ function big(g: Graph): number {
 
 const who = (t: Table): string => (/^(?:row|name|id|no|number|label)$/i.test(t.rowName) ? "case" : low(t.rowName)),
   cut = (s: string, n: number) => s.split(" ").slice(0, n).join(" ");
-function offers(t: Table, m: Material): Offer[] {
-  const p = find(t, m);
+function offers(t0: Table, m: Material): Offer[] {
+  const t = withKind(t0, m),
+    p = find(t, m);
   if (!p) return [];
   const row = cut(markIs(t, m.wrote ?? m.text, who(t))?.row ?? who(t), 2),
     by = p.parts.by ? cut(low(short(t.cols.find((c) => c.name === p.parts.by)!.say ?? p.parts.by)).replace(/_/g, " "), 2) : "";
@@ -721,7 +722,8 @@ export const placed: Form = {
   id: "placed",
   offers,
   fromFile(o, told, m) {
-    const t = m.tables.find((q) => q.id === o.table),
+    const t0 = m.tables.find((q) => q.id === o.table),
+      t = t0 && withKind(t0, m),
       p = t && find(t, m);
     return t && p ? build(p, told, t, m) : { miss: "no such table", ask: "Which two columns say where each one is placed?" };
   },

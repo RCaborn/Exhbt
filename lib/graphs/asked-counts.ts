@@ -52,10 +52,20 @@ const LESS =
   SLOW = "slower|slowed|later",
   LIMIT =
     /\b(?:above|below|over|under|within|past|met|meets?|meeting|reach\p{L}*|miss\p{L}*|short of|beyond|inside|outside|target|standard|limit|guideline|threshold|pass\p{L}*|fail\p{L}*|exceed\p{L}*)\b/iu;
+/** "Lowered it more", "fell further", "dropped less": how big a fall was. The bigger fall is the lower number, and the higher one where falls are what is measured. */
+const FELL =
+    /(?<!\p{L})(?:lowered|reduced|cut|fell|dropped|declined|decreased|shrank|shortened)(?!\p{L})[^,;:]*?(?<!\p{L})(more|further|less)(?!\p{L})(?!\s+than\s+(?:half|\d))/iu,
+  FALLS = /\b(?:falls?|drops?|declines?|decreases?|reductions?|loss(?:es)?|cuts?|savings?)\b/i;
 /** Which way the words nearest a count go, in its own part of the title or, where that has none, in all of it. "Quicker" is less of a time and more of a speed. */
-function wayAt(title: string, c: Count, time: boolean | null): { way: Way; at: number } | null {
+function wayAt(title: string, c: Count, time: boolean | null, measure: string): { way: Way; at: number } | null {
   const [from, to] = partOf(title, c),
-    all = [...title.matchAll(new RegExp(`(?<!\\p{L})(?:(${LESS})|(${MORE})|(${QUICK})|(${SLOW}))(?!\\p{L})`, "giu"))].flatMap(
+    fell = FELL.exec(title.slice(from, to));
+  if (fell)
+    return {
+      way: (fell[1]!.toLowerCase() !== "less") !== FALLS.test(measure) ? "less" : "more",
+      at: from + fell.index + fell[0].length - fell[1]!.length,
+    };
+  const all = [...title.matchAll(new RegExp(`(?<!\\p{L})(?:(${LESS})|(${MORE})|(${QUICK})|(${SLOW}))(?!\\p{L})`, "giu"))].flatMap(
       (m): { way: Way; at: number }[] => {
         // "Up to 5" and "more than half" say how much, and which way of nothing.
         if (/^(?:up|down)$/i.test(m[0]) && /^\s+to\s/i.test(title.slice(m.index + m[0].length))) return [];
@@ -128,7 +138,7 @@ export function countDenied(g: Graph, title: string): string | null {
     let good = two ? [up, down] : [];
     if (passed.length) good = [...good, ...passed];
     else {
-      const go = wayAt(title, c, time);
+      const go = wayAt(title, c, time, g.name("v"));
       if (go) {
         // "The old leaflet was quicker on three of four" is said of the first of the two sides, and "than the old one" of the other.
         const before = title.slice(0, go.at),

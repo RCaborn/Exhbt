@@ -102,7 +102,7 @@ function page(
   const notes = linesLeft(r.notes ?? [], r.hushed)
       .filter((t) => !/^The line leaves out/.test(t))
       .map((t) => t.replace(/(?<=^|\. )Each mark is /g, `Each ${r.form === "calendar" || !marks ? "line" : marks.one} is `)),
-    seen1 = notes.filter((t) => SEEN.test(t) && !/worked out/.test(t) && !SUMS.test(t)),
+    seen1 = notes.filter((t) => SEEN.test(t) && !IN_FULL.test(t) && !/worked out/.test(t) && !SUMS.test(t)),
     wide = drawings[widths.length - 1];
   const curt = (t: string) =>
     t
@@ -335,6 +335,11 @@ const CODED =
 /** What a full page says of the rows that were left out: how many. Their names wait behind the press. */
 const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
   tally = (t: string): string => {
+    const some = /^(\d[\d,]* of \d[\d,]* .+? left out), .*$/iu.exec(t); // "4 of 113 students left out, one of them at 600 min"
+    if (some) return `${some[1]!}.`;
+    if (/^\d[\d,]* of \d[\d,]* .* left out\.?$|^\d[\d,]* \p{L}+ (?:below|above) \S.* left out\.?$/iu.test(t)) return t;
+    const far = /^The (\D{0,2}\d\S*(?: \p{L}\S*)?) reading(?: in .+)?(?: is)? left out\.?$/iu.exec(t); // "The 600 min reading is left out": what it was is all that it is known by.
+    if (far) return `One reading left out: ${far[1]!}.`;
     const ruled = /^(\d[\d,]* of \d[\d,]* [a-z ]+ left out): /i.exec(t); // How many of how many. The reasons wait behind the press.
     if (ruled) return ruled[1]!;
     const short = /^(\d[\d,]* [a-z]+)(?: with a number missing left out| left out, (?:each )?with a number missing)\.?$/i.exec(t); // A pupil or a player, by their own word.
@@ -349,6 +354,8 @@ const NUMBER = ["no", "one", "two", "three", "four", "five", "six", "seven", "ei
           : /"[^"]*,|\b(?:other|every|all)\b/i.test(m[1]!)
             ? 0
             : m[1]!.split(/, | and /).length;
+    // "Hut 24 left out" says which one, in as few words.
+    if (n === 1 && !m[2] && t.split(/\s+/).length < 6) return t;
     return n ? `${number(n)} ${plural((m[2] ?? "row").toLowerCase(), n)} left out` : t;
   };
 /** What the line over the graph says after how many there are: that shared dots are the strongest, or that each picture is one of what its name says. */
@@ -426,7 +433,9 @@ function parted(t: string, wide = 1): string {
 }
 /** What is told where it can be seen: any row a reader could look for and not find, and what a mark stands for. */
 const SEEN =
-  /(?:is|are|was|were)? left out|\bonly$|drawn at|^The \d+ include |\b(?:is|are) missing\b|^[^:]{2,90}: (?:not|outside|left out|excluded|only)\b|^(?:The lines either side|The write-up doesn't say what the \u00b1)/i;
+  /^Not drawn: |(?:is|are|was|were)? left out|^\d[\d,]* \p{L}+ (?:below|above) .+ counts? as |\bonly$|drawn at|^The \d+ include |\b(?:is|are) missing\b|^[^:]{2,90}: (?:not|outside|left out|excluded|only)\b|^(?:The lines either side|The write-up doesn't say what the \u00b1)/iu;
+/** Which rows an asked picture is without, in the words of the file: the line in view has said how many (left-said.ts). */
+const IN_FULL = /^(?:[\d,]+ rows? (?:is|are) left out(?:, as the write-up says\.?$|: )|Why: |The write-up says: )/;
 /** The file's own row of totals. Nobody looks for it among the marks, so it waits with how the data was read. */
 const SUMS = /^(?:The|\d+) "(?:grand |sub ?)?(?:total|all|sum|overall)[^"]*" rows? /i;
 const stop = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);

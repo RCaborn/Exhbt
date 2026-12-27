@@ -1,25 +1,27 @@
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { askForGraph, type GraphMessage } from "@/lib/ai/graph-plan";
+import { AIFailure, neverAnswered } from "@/lib/ai/failure";
 import { recordAIFailure } from "@/lib/ai-failures";
 import { getCurrentUser } from "@/lib/auth";
 import { runInBackground } from "@/lib/background";
 import { dropGraphAnswers, keepGraphQuestion } from "@/lib/draft-tools";
 import { heldAnswer, holdAnswer, leaveGraphPlace, logGraphCall, placeGone, takeGraphPlace } from "@/lib/graph-planning";
-import { ANSWER_CHARS, fitEye, fitPaper, fitReason, GRAPH_STEPS, isEye, PICTURE, pictureFits, tidied, type GraphAnswered, type GraphRefusal } from "@/lib/graph-wire";
+import { ANSWER_CHARS, fitEye, fitPaper, fitReason, fitTitle, GRAPH_STEPS, isEye, isTitle, PICTURE, pictureFits, tidied, type GraphAnswered, type GraphRefusal } from "@/lib/graph-wire";
 import { AskedSchema } from "@/lib/graphs/asked-plan";
 import { graphsHere } from "@/lib/pages-here-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 
 /**
- * Asks Haiku which graph shows a project's finding, and then whether the finished picture does (decision 0046). It runs after
+ * Asks Haiku which graph shows a project's finding, then whether the finished picture shows what the project found, and last whether its title says so (decision 0046). It runs after
  * the draft is stored, so a slow or failed graph never holds up the write-up, and it uses up no draft. One address for the
- * four calls (GraphAsked, lib/graph-wire.ts): the plan, its one second try, and a look at the pictures of each. The browser holds
+ * six requests (GraphAsked, lib/graph-wire.ts): the plan, its one second try, a look at the pictures of each, and two about the title of the one that was taken. A look is two calls
+ * at once, since the pictures are most of what is sent and come up once: `{ look, main }`, or nothing if either fails. The browser holds
  * the files and sends the material; the rules, the answer's shape and how the message is set out are added here and are never
  * read from the request.
  *
- * Signed in, their own drafted project, one call at a time, each call once for each draft, and the day's limit on failures.
+ * Signed in, their own drafted project, one request at a time, each once for each draft, and the day's limit on failures.
  * The answer goes back as it came: the browser looks each number up in the files, and the server checks the graph again when
  * it is kept (../route.ts).
  *
@@ -40,6 +42,7 @@ const Body = z.object({
   reason: z.string().optional(),
   finding: z.string().default(""),
   proof: z.string().default(""),
+  lacked: z.array(z.string()).default([]),
   pictures: z.array(z.object({ letter: z.string(), png: z.string(), words: Words })).default([]),
 });
 const Kept = z.object({ question: z.string().trim().min(1).max(300) });
@@ -70,50 +73,61 @@ async function bodyOf(req: Request, most: number): Promise<{ sent: unknown; char
   }
 }
 
-/** What the AI is sent, cleaned and cut again here, or null when the request isn't one of ours. */
-function messageOf(body: z.infer<typeof Body>, chars: number): GraphMessage | null {
-  const { step, paper, answer, reason, finding, proof, pictures } = body;
+/** What the AI is sent, a call each, cleaned and cut again here, or null when the request isn't one of ours. */
+function messagesOf(body: z.infer<typeof Body>, chars: number): GraphMessage[] | null {
+  const { step, paper, answer, reason, finding, proof, pictures, lacked } = body;
+  const pngs = Object.fromEntries(pictures.map((p) => [p.letter, p.png])), seen = () => pictures.every((p) => pictureFits(p.png));
   if (isEye(step)) {
-    const question = fitEye({ finding, proof, pictures, paper });
-    return question && pictures.every((p) => pictureFits(p.png)) ? { step, question, pngs: Object.fromEntries(pictures.map((p) => [p.letter, p.png])) } : null;
+    // Only a second try has a first one behind it.
+    const question = fitEye({ finding, proof, pictures, paper, ...(step === "eye-again" && { lacked }) });
+    return question && seen() ? (["look", "main"] as const).map((asks) => ({ step, asks, question, pngs })) : null;
+  }
+  if (isTitle(step)) {
+    const question = fitTitle(step, { pictures, paper });
+    return question && seen() ? [{ step, question, pngs }] : null;
   }
   const material = chars > MOST ? null : fitPaper(paper);
   if (!material) return null;
-  if (step === "plan" || (answer === undefined && reason === undefined)) return { step, material };
+  if (step === "plan" || (answer === undefined && reason === undefined)) return [{ step, material }];
   const first = AskedSchema.safeParse(answer), why = fitReason(reason ?? "");
   if (!first.success || !why) return null;
   const answered = tidied(JSON.stringify(first.data));
   // A runaway answer is worth nothing to learn from, so the second try is made from the paper alone.
-  return answered.length > ANSWER_CHARS ? { step, material } : { step, material, before: { answer: answered, reason: why } };
+  return [answered.length > ANSWER_CHARS ? { step, material } : { step, material, before: { answer: answered, reason: why } }];
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await owner(params);
   if (me instanceof NextResponse) return me;
   const read = await bodyOf(req, MOST_LOOKED_AT), body = Body.safeParse(read?.sent);
-  const message = read && body.success ? messageOf(body.data, read.chars) : null;
-  if (!message) return fail("input");
-  const hold = body.data?.hold === true;
+  const messages = read && body.success ? messagesOf(body.data, read.chars) : null;
+  if (!body.success || !messages) return fail("input");
+  const { step, hold } = body.data;
 
-  const place = await takeGraphPlace(me.userId, me.id, message.step);
+  const place = await takeGraphPlace(me.userId, me.id, step);
   if (typeof place === "string") {
-    const held = place === "used" && hold ? await heldAnswer(me.userId, me.id, message.step) : null;
+    const held = place === "used" && hold ? await heldAnswer(me.userId, me.id, step) : null;
     return held && held !== "running" ? NextResponse.json(held satisfies GraphAnswered) : fail(held ?? place);
   }
   const work = (async (): Promise<GraphAnswered | GraphRefusal> => {
     try {
-      let result;
-      try {
-        result = await askForGraph(message);
-      } catch (e) {
-        await recordAIFailure("graph", { userId: me.userId }, e, { exhbtId: me.id, step: message.step });
-        return "ai";
-      }
+      const calls = messages.map((m) => ("asks" in m ? m.asks : m.step)), came = await Promise.allSettled(messages.map(askForGraph));
       const gone = await placeGone(me.userId, place);
-      await logGraphCall(gone ? null : me.userId, message.step, result);
+      for (const [i, c] of came.entries()) if (c.status === "fulfilled") await logGraphCall(gone ? null : me.userId, calls[i]!, c.value);
+      const broke = came.flatMap((c, i) => (c.status === "rejected" ? [{ call: calls[i], why: c.reason as unknown }] : []));
+      // One request is one failure, however many of its calls failed. The one that cost something is the one the day's limit counts, and it carries what they all used.
+      const worst = broke.find((b) => !neverAnswered(b.why)) ?? broke[0];
+      if (worst) {
+        const used = (kind: "inputTokens" | "outputTokens") => broke.reduce((n, { why }) => n + (why instanceof AIFailure ? why[kind] : 0), 0);
+        // A title that couldn't be read costs the person nothing, and each draft has two of them at most. So it is written down and takes nothing from the day's limit.
+        await recordAIFailure("graph", { userId: gone ? null : me.userId, ...(isTitle(step) && { key: "" }) }, worst.why, { ...(!gone && { exhbtId: me.id }), step, call: worst.call, inputTokens: used("inputTokens"), outputTokens: used("outputTokens") });
+      }
       if (gone) return "session";
-      if (hold) await holdAnswer(me.userId, me.id, message.step, result.value);
-      return { answer: result.value };
+      if (worst) return "ai";
+      const [first, second] = came.map((c) => (c.status === "fulfilled" ? c.value.value : null));
+      const answer = isEye(step) ? { look: first, main: second } : first;
+      if (hold) await holdAnswer(me.userId, me.id, step, answer);
+      return { answer };
     } finally {
       await leaveGraphPlace(me.userId, place);
     }

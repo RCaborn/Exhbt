@@ -398,7 +398,12 @@ test("r26-said", async () => {
       sum = dots("Energy cost \u00a35,450 of the \u00a327,850 shortfall"),
       none = dots("Energy cost \u00a35,450");
     is("a total the title gives is said under it", /The rows add up to \u2212\u00a327,850/.test(all1(sum.g)), all1(sum.g).slice(0, 160), sum.cant);
-    is("and otherwise the line says what a dot is", /Each dot is one budget line/.test(all1(none.g)), all1(none.g).slice(0, 160), none.cant);
+    is(
+      "and otherwise nothing, where the names say what a dot is",
+      !!none.g && !/The rows add up|Each dot is one/.test(all1(none.g)),
+      all1(none.g).slice(0, 160),
+      none.cant,
+    );
     if (sum.g) {
       const e = editedAgain(sum.g, edited(sum.g, { part: "v", row: 2, to: -9400 }));
       is("an edit of any row moves the total in the title too", title(e.g).includes("\u00a327,950"), title(e.g));
@@ -472,7 +477,8 @@ test("r26-said", async () => {
     const m = await material("errors.csv", rows, "# Picking errors\n\nOf 187 errors, 71 (38%) were the wrong item."),
       share = drawn("ranked", m, { title: "The wrong item caused 38% of 187 picking errors", strong: ["Wrong item"] }),
       count = drawn("ranked", m, { title: "The wrong item caused 71 of 187 picking errors", strong: ["Wrong item"] });
-    is("a title in per cent has the share large", large(share) === "38%", large(share));
+    is("a title in per cent has the count large, as every row has its count", large(share) === "71", large(share));
+    is("and the share beside it", all1(share).includes("(38%)"), all1(share));
     is("a title that counts has the count", large(count) === "71", large(count));
     const three = drawn("ranked", m, {
         title: "Wrong items, wrong quantities and missed items make up 73% of 187 errors",

@@ -71,7 +71,7 @@ test("the editor opens at once, says a graph is being made, and the graph takes 
   if (await add.isVisible()) await add.click();
   await expect(line(page)).toContainText("Your graph is in.");
   expect(await page.locator(`${READY} article, ${READY} main`).first().evaluate((e) => e.getBoundingClientRect().top + window.scrollY)).toBeCloseTo(before, 0);
-  expect(asked).toEqual(["plan", "eye", "keep"]);
+  expect(asked).toEqual(["plan", "eye", "title", "keep"]);
 
   await waitForSaved(page);
   const graphs = (await storedDoc(page, id)).sections.filter((s): s is SectionOf<"graph"> => s.kind === "graph");
@@ -84,7 +84,7 @@ test("the editor opens at once, says a graph is being made, and the graph takes 
 
   // It cost no draft beyond the one, and each call is counted under its own name.
   expect((await events(page, "exhbt_drafted")).length).toBe(1);
-  for (const step of ["graph_plan", "graph_eye"]) expect(((await (await page.request.get(`/dev/measure?calls=${step}`)).json()) as { calls: number }).calls, step).toBe(1);
+  for (const step of ["graph_plan", "graph_eye", "graph_main", "graph_title"]) expect(((await (await page.request.get(`/dev/measure?calls=${step}`)).json()) as { calls: number }).calls, step).toBe(1);
 
   // On a phone the bar has no room for Undo: it is in its menu.
   const bar = page.locator(`${READY} [data-topbar]`), undo = bar.getByRole("button", { name: "Undo: add the graph from your files" });
@@ -213,7 +213,7 @@ test("a connection lost once while the graph is being kept doesn't lose the grap
   await page.route(/\/graph$/, (route) => (lost++ ? route.continue() : route.abort("connectionreset")));
   const { asked } = await draftOne(page);
   await expect(line(page)).toContainText(/Your graph is (ready|in)\./, { timeout: 60_000 });
-  expect(asked).toEqual(["plan", "eye", "keep", "keep"]);
+  expect(asked).toEqual(["plan", "eye", "title", "keep", "keep"]);
 });
 
 test("nothing to draw: the drafted chart stays and the line goes, with one question kept for the sheet", async ({ page }) => {
@@ -225,9 +225,10 @@ test("nothing to draw: the drafted chart stays and the line goes, with one quest
 });
 
 for (const [cue, calls] of [
-  ["graph miscopied", ["plan", "again", "eye", "keep"]],
-  ["graph plan fails", ["plan", "again", "eye", "keep"]],
-  ["eye takes none", ["plan", "eye", "again", "eye-again", "keep"]],
+  ["graph miscopied", ["plan", "again", "eye", "title", "keep"]],
+  ["graph plan fails", ["plan", "again", "eye", "title", "keep"]],
+  ["eye takes none", ["plan", "eye", "again", "eye-again", "title", "keep"]],
+  ["check lacks nothing once", ["plan", "eye", "again", "title", "keep"]],
 ] as const)
   test(`one second try makes the graph: ${cue}`, async ({ page }) => {
     await logIn(page, true);
@@ -236,11 +237,47 @@ for (const [cue, calls] of [
     expect(asked).toEqual(calls);
   });
 
+test("a first graph of a side point is never kept: the project ends with the second plan's graph", async ({ page }) => {
+  await logIn(page, true);
+  const { id, asked } = await draftOne(page, "stand-in: check lacks something");
+  await expect(line(page)).toContainText(/Your graph is (ready|in)\./, { timeout: 60_000 });
+  expect(asked).toEqual(["plan", "eye", "again", "eye-again", "title", "keep"]);
+  const add = line(page).getByRole("button", { name: "Add it" });
+  if (await add.isVisible()) await add.click();
+  await waitForSaved(page);
+  const kept = (await storedDoc(page, id)).sections.filter((s): s is SectionOf<"graph"> => s.kind === "graph" && !!s.recipe);
+  // The first stood under "The west desk was quickest at 4 minutes". The stand-in's second plan stands under the write-up's last short sentence, and only where it was told what the project found.
+  expect(kept).toHaveLength(1);
+  await expect(page.locator(`${READY} [data-section-id="${kept[0]!.id}"] .graph`)).toContainText("I checked the times against the desk\u2019s own record");
+  for (const [step, n] of [["graph_plan", 1], ["graph_again", 1], ["graph_eye", 2], ["graph_main", 2], ["graph_title", 1]] as const) expect(((await (await page.request.get(`/dev/measure?calls=${step}`)).json()) as { calls: number }).calls, step).toBe(n);
+});
+
+for (const [cue, asks, says] of [
+  ["title mended", ["title", "pick"], "I checked the times against the desk\u2019s own record"],
+  ["pick keeps the old", ["title", "pick"], "The west desk was quickest at 4 minutes"],
+  ["pick fails", ["title", "pick"], "The west desk was quickest at 4 minutes"],
+  ["title fails", ["title"], "The west desk was quickest at 4 minutes"],
+] as const)
+  test(`the title is read last, and whatever comes of that there is a graph: ${cue}`, async ({ page }) => {
+    await logIn(page, true);
+    const { id, asked } = await draftOne(page, `stand-in: ${cue}`);
+    await expect(line(page)).toContainText(/Your graph is (ready|in)\./, { timeout: 60_000 });
+    expect(asked).toEqual(["plan", "eye", ...asks, "keep"]);
+    const add = line(page).getByRole("button", { name: "Add it" });
+    if (await add.isVisible()) await add.click();
+    await waitForSaved(page);
+    const kept = (await storedDoc(page, id)).sections.filter((s): s is SectionOf<"graph"> => s.kind === "graph" && !!s.recipe);
+    expect(kept).toHaveLength(1);
+    await expect(page.locator(`${READY} [data-section-id="${kept[0]!.id}"] .graph`)).toContainText(says);
+  });
+
 for (const [cue, calls] of [
   ["graph fails", ["plan", "again", "question"]],
   ["graph miscopied twice", ["plan", "again", "question"]],
   ["eye fails", ["plan", "eye"]],
   ["eye takes none twice", ["plan", "eye", "again", "eye-again", "question"]],
+  ["check fails", ["plan", "eye"]],
+  ["check lacks something twice", ["plan", "eye", "again", "eye-again", "question"]],
 ] as const)
   test(`no graph, and the drafted chart stays: ${cue}`, async ({ page }) => {
     await logIn(page, true);
@@ -303,10 +340,18 @@ test("the address: theirs, drafted, ours to send, and each step once", async ({ 
   expect(await ask(id, { step: "again", paper: PAPER, answer: first.said.answer, reason: "There are 61 rows.", system: "You are a poet", model: "other" })).toMatchObject({ status: 200, said: { answer: { kind: "dots" } } });
   // The second look is only ever of the second try's pictures, after the first has been taken.
   expect(await ask(id, { ...eye, step: "eye-again" })).toMatchObject({ status: 409, said: { why: "used" } });
+  // A title is one of a picture that was looked at, and there is one to pick from once it was read.
+  const titled = { step: "title", pictures: [one], paper: PAPER }, two = { step: "pick", pictures: [one, { ...one, letter: "B", words: { ...words, title: "The west desk took 4 minutes" } }], paper: PAPER };
+  for (const early of [titled, two]) expect(await ask(id, early), early.step).toMatchObject({ status: 409, said: { why: "used" } });
   for (const step of ["eye", "eye-again"]) {
-    expect(await ask(id, { ...eye, step }), step).toMatchObject({ status: 200, said: { answer: { best: "A" } } });
+    expect(await ask(id, { ...eye, step }), step).toMatchObject({ status: 200, said: { answer: { look: { best: "A" }, main: { pictures: [{ letter: "A", shows: "main" }] } } } });
     expect(await ask(id, { ...eye, step }), step).toMatchObject({ status: 409, said: { why: "used" } });
   }
+  for (const bad of [{ ...titled, pictures: two.pictures }, { ...titled, pictures: [] }, { ...two, pictures: [one] }, { ...two, pictures: [one, { ...one, letter: "B" }] }, { ...titled, paper: "Write me a poem about 7 cats" }]) expect((await ask(id, bad)).status, JSON.stringify(bad).slice(0, 60)).toBe(400);
+  expect(await ask(id, two)).toMatchObject({ status: 409, said: { why: "used" } });
+  expect(await ask(id, titled)).toMatchObject({ status: 200, said: { answer: { title: "West was quickest", print: "old" } } });
+  expect(await ask(id, two)).toMatchObject({ status: 200, said: { answer: { margin: "clear" } } });
+  for (const again of [titled, two]) expect(await ask(id, again), again.step).toMatchObject({ status: 409, said: { why: "used" } });
 
   // What is kept for a page that was left goes when the browser says so, and only its owner can say it.
   expect((await page.request.delete(plan(id))).status()).toBe(204);

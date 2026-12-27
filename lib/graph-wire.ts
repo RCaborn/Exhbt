@@ -9,31 +9,48 @@ import { PLAN_LIMITS } from "./graphs/plan";
  * the server whatever a browser sends.
  */
 
-/** The four calls a draft's graph may make, each once: the plan, its one second try, and a look at the finished pictures of each. */
-export const GRAPH_STEPS = ["plan", "again", "eye", "eye-again"] as const;
+/**
+ * The six requests a draft's graph may make, each once: the plan, its one second try, a look at the finished pictures of each, and two about the title of the
+ * picture that was taken.
+ */
+export const GRAPH_STEPS = ["plan", "again", "eye", "eye-again", "title", "pick"] as const;
 export type GraphStep = (typeof GRAPH_STEPS)[number];
-/** The two looks, which are the only calls that carry pictures. */
+/** The two looks. The server asks Haiku two questions about their pictures at once. */
 export type EyeStep = "eye" | "eye-again";
 export const isEye = (step: GraphStep): step is EyeStep => step === "eye" || step === "eye-again";
+/** The title read by somebody who sees the finished picture, and where they would print another, the picture under both for somebody else to pick. */
+export type TitleStep = "title" | "pick";
+export const isTitle = (step: GraphStep): step is TitleStep => step === "title" || step === "pick";
 
 /** One finished picture: its letter, the PNG in base64 and the words printed on it. */
 export type EyePicture = { letter: string; png: string; words: Printed };
-export type EyeAsked = { finding: string; proof: string; pictures: EyePicture[]; paper: string };
+export type EyeAsked = { finding: string; proof: string; pictures: EyePicture[]; paper: string; /** What the first plan's picture was sent back for lacking. Only the second look has it. */ lacked?: readonly string[] };
+/** What is asked about a title: the picture under it, or under each of the two. The paper is a look's, and the server sends on the write-up out of it. */
+export type TitleAsk = Pick<EyeQuestion, "pictures" | "paper">;
 
 /**
  * `paper` is the write-up, the small tables, the cards of the long files and the special pictures code can draw of them (askedPaper,
  * lib/graphs/asked-paper.ts). The second try sends it again with the first answer and the one reason it came to nothing, or
- * by itself when no answer came. A look sends the finding, what would prove it, the pictures and the paper without its list. The
- * rules, and how each message is set out, are the server's to add.
+ * by itself when no answer came. A look sends the finding, what would prove it, the pictures and the paper without its list; the second look also sends what
+ * the first plan's picture was sent back for lacking. The
+ * two about a title send the picture that was taken, under one title or two, and the same paper. The rules, and how each message is set out, are the server's to add.
  */
-export type GraphAsked = { step: "plan"; paper: string } | { step: "again"; paper: string; answer?: unknown; reason?: string } | ({ step: EyeStep } & EyeAsked);
+export type GraphAsked =
+  | { step: "plan"; paper: string }
+  | { step: "again"; paper: string; answer?: unknown; reason?: string }
+  | ({ step: EyeStep } & EyeAsked)
+  | { step: TitleStep; pictures: EyePicture[]; paper: string };
+/**
+ * A plan as Haiku gave it. For a look, both answers about the pictures: `{ look, main }`, which are EyeSchema's and MainSchema's (lib/graphs/eye-ask.ts, main-ask.ts).
+ * For a title, TitleSchema's or PickSchema's (lib/graphs/title-ask.ts).
+ */
 export type GraphAnswered = { answer: unknown };
 
 /** Why a call was refused. Only "running" is worth asking again. */
 export type GraphRefusal = "running" | "used" | "failures" | "input" | "ai" | "session";
 
-/** How long one call may take, every try together. */
-export const GRAPH_CALL_MS = 45_000;
+/** How long one call may take, every try together, and how long one about a title. */
+export const GRAPH_CALL_MS = 45_000, TITLE_CALL_MS = 20_000;
 
 /** The most of the write-up that is sent: what paper.ts sends of it, and its mark where the middle was. */
 const WRITE_UP = { chars: 24_000, slack: 10 } as const;
@@ -47,6 +64,8 @@ const REASON_CHARS = 1_500;
 export const ANSWER_CHARS = 8_000;
 /** The finding and what would prove it are a sentence each. */
 const SAID_CHARS = 1_500;
+/** What a picture lacked, an entry each. The longest of 295 real ones was 57 characters, and none had more than four. */
+const LACKED = { most: 8, chars: 200 } as const;
 /** One printed line, and every word on one picture. */
 const PRINTED = { line: 600, lines: 4_000, chars: 12_000 } as const;
 /**
@@ -86,12 +105,14 @@ function cut(words: string): string {
 }
 
 /**
- * Emails, UK phone numbers and student numbers taken out: the folder import's own rules (lib/folder/tidy.ts), and three
+ * Emails, UK phone numbers and student numbers taken out: the folder import's own rules (lib/folder/tidy.ts), and four
  * more shapes that a write-up has. A bare run of digits stays, because it may be a result.
  */
 export const tidied = (text: string): string =>
   tidyForSending(text, false)
-    .replace(/(?<![\d.,])\(?0[1238]\d{1,3}\)?[ -]?\d{3,4}[ -]?\d{3,4}(?![\d.])/g, (m) => (/^\d{10,11}$/.test(m.replace(/\D/g, "")) ? "" : m))
+    .replace(/(?<![\d.,])\(?0[1238]\d{1,3}\)?[ -]?\d{3,4}[ -]?\d{3,4}(?!\d|\.\d)/g, (m) => (/^\d{10,11}$/.test(m.replace(/\D/g, "")) ? "" : m))
+    // The same from abroad: "+44 113 496 0000", "0044 20 7946 0958", "+44 (0)113 496 0000". A mobile written so has gone already.
+    .replace(/(?:\+|(?<![\d.,])00)44[ -]?(?:\(0\)[ -]?)?\(?[1238]\d(?:[ -]?\(?\d\)?){7,8}(?!\d|\.\d)/g, "")
     .replace(/\b(id(?: ?(?:number|no\.?))?\s?[:#=]\s?)[a-z]{0,2}\d{6,10}\b/gi, "$1")
     .replace(/[\w.+-]{1,64} ?(?:\(at\)|\[at\]|\bat\b) ?[\w-]{1,60}(?:\.[\w-]{1,60}){0,3}\.(?:ac\.uk|edu)\b/gi, "");
 
@@ -173,7 +194,7 @@ const ahead = (t: string, most: number): string => (t.length > most * 4 ? t.slic
 export const fitReason = (reason: string): string => tidied(ahead(reason, REASON_CHARS)).trim().slice(0, REASON_CHARS).trim();
 
 /** A tag typed into a title or a finding can't close the block it is set in. */
-const inert = (t: string): string => t.replace(/<(\/?)\s*(finding|proof|printed_on_\w|write_up|small_tables|long_files|pictures)\b/gi, "\u2039$1$2");
+const inert = (t: string): string => t.replace(/<\s*(\/?)\s*(finding|proof|printed_on_\w|write_up|sent_back|small_tables|long_files|pictures)\b/gi, "\u2039$1$2");
 const said = (t: string, most: number): string => inert(tidied(ahead(t, most).replace(/\s+/g, " ")).replace(/ {2,}/g, " ").trim()).slice(0, most).trim();
 
 /** The words on a picture as they may be sent. Past the most there is room for, the names and numbers on the drawing itself give way: the picture shows them. */
@@ -190,12 +211,26 @@ function fitWords({ title, over, on, under, behind }: Printed): Printed {
   return { title: t[0] ?? "", over: o, on: fit(on), under: u, behind: b };
 }
 
-/** What a look may be sent about the pictures, or null. The PNGs are looked at apart (pictureFits). */
-export function fitEye({ finding, proof, pictures, paper }: EyeQuestion): EyeQuestion | null {
-  const fits = fitPaper(paper, ["write_up", "small_tables", "long_files"]);
-  if (!fits || !finding.trim() || !pictures.length || pictures.length > PICTURE.most || pictures.some((p, i) => p.letter !== PICTURE.letters[i])) return null;
-  return { finding: said(finding, SAID_CHARS), proof: said(proof, SAID_CHARS), pictures: pictures.map(({ letter, words }) => ({ letter, words: fitWords(words) })), paper: fits };
+const EYE_BLOCKS = ["write_up", "small_tables", "long_files"];
+/** The words on some pictures and the paper beside them, as they may be sent, or null. The PNGs are looked at apart (pictureFits). */
+function fitSeen({ pictures, paper }: TitleAsk): TitleAsk | null {
+  const fits = fitPaper(paper, EYE_BLOCKS);
+  if (!fits || !pictures.length || pictures.length > PICTURE.most || pictures.some((p, i) => p.letter !== PICTURE.letters[i])) return null;
+  return { pictures: pictures.map(({ letter, words }) => ({ letter, words: fitWords(words) })), paper: fits };
 }
+/** What a look may be sent about the pictures, or null. */
+export function fitEye({ finding, proof, lacked = [], ...seen }: EyeQuestion): EyeQuestion | null {
+  const fits = finding.trim() ? fitSeen(seen) : null, held = lacked.slice(0, LACKED.most).map((l) => said(l, LACKED.chars)).filter(Boolean);
+  return fits && { finding: said(finding, SAID_CHARS), proof: said(proof, SAID_CHARS), ...fits, ...(held.length > 0 && { lacked: held }) };
+}
+/** What may be sent about a title, or null: one picture under it, or two under titles that aren't the same. */
+export function fitTitle(step: TitleStep, asked: TitleAsk): TitleAsk | null {
+  const fits = asked.pictures.length === (step === "pick" ? 2 : 1) ? fitSeen(asked) : null, titles = fits?.pictures.map((p) => p.words.title) ?? [];
+  return titles.every(Boolean) && new Set(titles).size === titles.length ? fits : null;
+}
+
+/** The write-up alone out of the paper of a look (fitEye): no table, no card, no block's marks. */
+export const writeUpOf = (paper: string): string => blocksOf(paper, EYE_BLOCKS)?.[0] ?? "";
 
 /** Whether a picture of this size reaches the AI whole. */
 export const sizeFits = (w: number, h: number): boolean => w > 0 && h > 0 && Math.max(w, h) <= PICTURE.edge && Math.ceil(w / PICTURE.square) * Math.ceil(h / PICTURE.square) <= PICTURE.squares;

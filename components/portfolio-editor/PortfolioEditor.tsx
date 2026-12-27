@@ -24,7 +24,7 @@ import { forgetUnsaved, forgetUnsavedJobs, keepUnsaved, keepUnsavedJobs, type Ke
 import { watchLeaving } from "./leaving";
 import { Notices } from "./Notices";
 import { behind, FRESH_MS, hasPending, marginLeft, noteEditor, noteSaved, noteSavedAt, noteSending, registerSender, settledSaves } from "./pending";
-import { jobDraftsOf, jobsProblemOf, picksToSend, sameAsStored } from "./jobs/drafts";
+import { editToSend, jobDraftsOf, jobsProblemOf, sameAsStored } from "./jobs/drafts";
 import { Workspace } from "./jobs/Workspace";
 import { TryLooks } from "./refresh/editor";
 import { useTileRows } from "./tiles/rows";
@@ -163,7 +163,7 @@ type Visit = {
 };
 
 function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts): Visit {
-  const host: Host = { change: () => {}, changeJobs: () => {}, retry: () => {}, adopted: (before, after) => adopted(before, after), navigating: (to) => navigating(to), picksOf: (id, d) => picksOf(id, d) };
+  const host: Host = { change: () => {}, changeJobs: () => {}, retry: () => {}, adopted: (before, after) => adopted(before, after), navigating: (to) => navigating(to), editOf: (id, d) => editOf(id, d), here: () => !gone };
   const rt = createRuntime(loaded, host, loadedJobs);
   /** What the server has said it has, for this visit alone (pending.ts's notes are the document's, and a later visit's). */
   let confirmed = loaded;
@@ -357,11 +357,11 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
   let jobsConfirmed = loadedJobs;
   /** Each job link's draft as it was last sent, until the server says it has it: an answer that never came may still have been stored. */
   const jobsSent = new Map<string, JobDraft>();
-  /** A draft's picks as this visit sends them (picksToSend). */
-  const picksOf = (id: string, d: JobDraft) => {
-    const picks = picksToSend(d, jobsConfirmed[id], jobsSent.get(id));
+  /** A draft as this visit sends it (editToSend). */
+  const editOf = (id: string, d: JobDraft) => {
+    const edit = editToSend(d, jobsConfirmed[id], jobsSent.get(id));
     jobsSent.set(id, d);
-    return picks;
+    return edit;
   };
   /** Job links the server said are not there to save to (deleted since the page was loaded): never sent again. */
   const goneJobs = new Set<string>();
@@ -408,7 +408,7 @@ function startVisit(loaded: BuilderState, owner: string, loadedJobs: JobDrafts):
       try {
         if (devParam("save") === "stale")
           throw Object.assign(new Error('Server Action "dev" was not found on the server. (?save=stale, development only)'), { name: "UnrecognizedActionError" });
-        r = await saveJobLinkPage(id, { picks: picksOf(id, d), intro: d.intro });
+        r = await saveJobLinkPage(id, editOf(id, d));
       } catch (e) {
         if (!isStale(e)) throw e;
         console.error("The server has no such action: this page is older than the site.", e);

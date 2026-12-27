@@ -116,7 +116,7 @@ export function linksSaid(g: Graph, title: string): LinkSaid[] {
     counts = (w: Written): string | null => {
       const next = /^[\s\u00a0-]?(\p{L}+)/u.exec(title.slice(w.end))?.[1] ?? "";
       if (w.unit && foot && unitsAgree(w.unit, foot)) return title.slice(w.at, w.end);
-      if (percent(foot) && /^points?$/i.test(next)) return `${title.slice(w.at, w.end)} points`;
+      if (percent(foot) && /^points?$/i.test(next)) return w.v === 1 ? "point" : `${title.slice(w.at, w.end)} points`;
       // "10 years older" where the scale is an age in years.
       return !w.unit && next.length > 2 && along.includes(next.toLowerCase().replace(/s$/, "")) ? `${title.slice(w.at, w.end)} ${next}` : null;
     },

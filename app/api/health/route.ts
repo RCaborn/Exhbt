@@ -7,7 +7,7 @@ import { googleLoginAnswer } from "@/lib/google-login-server";
 import { SELLER } from "@/lib/business";
 import { checkStorage, checkStripe, type Check } from "@/lib/health";
 import { homeForEveryone, planetsForEveryone } from "@/lib/home-switch-server";
-import { affiliatesSwitch, graphsSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { affiliatesSwitch, graphsSwitch, linesSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
@@ -107,9 +107,9 @@ export async function GET(req: Request) {
   const folder = await folderSwitch();
   if (only === "folder") return NextResponse.json({ folder }, { headers: { "Cache-Control": "no-store" } });
   // Projects that tell a story, tiles with the pages for a job, new graphs, "Refresh your page", job links that show when
-  // they've been opened and affiliates: "on" or "off" for everyone (EXHBT_STORY, EXHBT_TILES, EXHBT_GRAPHS, EXHBT_REFRESH,
-  // EXHBT_OPENED and EXHBT_AFFILIATES, lib/pages-switch-server.ts); never what an admin is trying. ?only=story, ?only=tiles,
-  // ?only=graphs, ?only=refresh, ?only=opened and ?only=affiliates answer at once.
+  // they've been opened, affiliates and the lines for a job: "on" or "off" for everyone (EXHBT_STORY, EXHBT_TILES, EXHBT_GRAPHS, EXHBT_REFRESH,
+  // EXHBT_OPENED, EXHBT_AFFILIATES and EXHBT_LINES, lib/pages-switch-server.ts); never what an admin is trying. ?only=story, ?only=tiles,
+  // ?only=graphs, ?only=refresh, ?only=opened, ?only=affiliates and ?only=lines answer at once.
   const story = (await storySwitch()) ? "on" : "off";
   if (only === "story") return NextResponse.json({ story }, { headers: { "Cache-Control": "no-store" } });
   const tiles = (await tilesSwitch()) ? "on" : "off";
@@ -122,6 +122,8 @@ export async function GET(req: Request) {
   if (only === "opened") return NextResponse.json({ opened }, { headers: { "Cache-Control": "no-store" } });
   const affiliates = (await affiliatesSwitch()) ? "on" : "off";
   if (only === "affiliates") return NextResponse.json({ affiliates }, { headers: { "Cache-Control": "no-store" } });
+  const lines = (await linesSwitch()) ? "on" : "off";
+  if (only === "lines") return NextResponse.json({ lines }, { headers: { "Cache-Control": "no-store" } });
   // The new Home and public pages, "on" or "off" for everyone (EXHBT_HOME, lib/home-switch.ts); never what an admin's pass
   // shows them. ?only=home answers at once.
   const home = await homeForEveryone();
@@ -158,7 +160,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, refresh, opened, affiliates, home, planets, seller, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, refresh, opened, affiliates, lines, home, planets, seller, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

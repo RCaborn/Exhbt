@@ -11,9 +11,9 @@ import { headingUnit } from "@/lib/graphs/num";
 import { dateShow, esc, unit as withUnit, wrap } from "../text";
 import { spaced, waysOf, type At, type Way } from "./line-names";
 import { lineLooks, stamped, stroked, type LineLook } from "./line-looks";
-import { nameLines, stepSaid, tagRoom, tagsOf, waySaid } from "./line-tags";
+import { nameLines, tagRoom, tagsOf, waySaid } from "./line-tags";
 import { runsFrom } from "@/lib/graphs/tangled";
-import { darkRows, darkSteps, marksOf, names, noteAt, noted, place, plain, said, steps, type One } from "./marks";
+import { darkRows, darkSteps, marksOf, names, noteAt, noted, place, plain, said, steps, stepSaid, type One } from "./marks";
 
 /**
  * The student's own graph in our hand: the same kind of marks on the same two scales, in their order and in the plot's own proportions. Nothing here chooses. The

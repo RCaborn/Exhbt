@@ -3,6 +3,9 @@ import { z } from "zod";
 /** The shape of the plan that answers ASKED_RULES. Empty means none, as everywhere: "" for a string, [] for a list. */
 export const ASKED_KINDS = ["lines", "dots", "pairs", "sides", "whole", "shares", "cloud", "dates", "none"] as const;
 export const AskedSchema = z.object({
+  /** The write-up's own sentence that answers what the project was set up to ask, and what a picture has to hold to tell it. Haiku writes both down before it plans: code reads neither. */
+  result: z.string(),
+  needs: z.array(z.string()),
   finding: z.string(),
   proof: z.string(),
   kind: z.enum(ASKED_KINDS),
@@ -67,6 +70,14 @@ export function meant(names: readonly string[], said: string): number {
     like = near.length || !figuresIn(said) ? near : that((_, i) => figuresIn(names[i]!) === figuresIn(said));
   return like.length === 1 ? like[0]! : -1;
 }
+/** Lines that each have a name of their own, and how many there may be where the finding is about one or two of them and the rest are faint, there to compare with. */
+const NAMED = 8,
+  FAINT = 40;
+export const mostLines = (names: readonly string[], strong: readonly string[]): number => (strong.some((s) => meant(names, s) >= 0) ? FAINT : NAMED);
+export const tooMany = (names: readonly string[], strong: readonly string[]): string =>
+  mostLines(names, strong) === FAINT
+    ? `${FAINT} at most`
+    : `${NAMED} at most, or ${FAINT} where strong names the one or two that the finding is about`;
 /** "A, B and C", with the rest of a long list counted. */
 export const listed = (l: readonly string[], most = 5): string => {
   const a = l.length > most + 1 ? [...l.slice(0, most), `${l.length - most} more`] : [...l];

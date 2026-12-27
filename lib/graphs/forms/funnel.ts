@@ -266,6 +266,8 @@ function lay(g: Graph, q: Sums, left: number, right: number, top: number, foot: 
     y = scale(0, deep, top, foot);
   return { x, y, deep, q };
 }
+/** The one that found the most, whichever way that is. */
+const furthest = (g: Graph, q: Sums): T => q.R.reduce((a, b) => (Math.abs(lin(g, b.v)) > Math.abs(lin(g, a.v)) ? b : a));
 /** The shape chance would give, the average of them all, and every trial. */
 function field(s: Scene, g: Graph, L: Lay, rad: number): { r: T; x: number; y: number; hot: boolean }[] {
   const { q, x, y, deep } = L,
@@ -386,6 +388,15 @@ function draw(s: Scene, g: Graph): void {
     (p) => p.r.name && !CODE.test(p.r.name) && (hot ? set<string[]>(g, "known", []).includes(p.r.name) : q.out.includes(p.r)),
   ).slice(0, 6);
   for (const p of named) s.callout("groups", [[{ text: p.r.name, row: true }]], { x: p.x, y: p.y, r: 6 }, box, { far: 40, only: true, close: true });
+  // The title's "up to 0.79" is printed at its dot.
+  if (g.r.facts.some((f) => f.key === "most" && g.r.title.includes(`{${f.id}}`))) {
+    const p = P.find((o) => o.r === furthest(g, q))!;
+    s.callout("finding", [[{ text: number(p.r.v, dp(g)), row: true, weight: "f" }]], { x: p.x, y: p.y, r: 6 }, box, {
+      far: 40,
+      only: true,
+      close: true,
+    });
+  }
   const arrow = fav
       ? fav[0] === ">"
         ? `${g.name("est")} (right favours ${fav.slice(1)})`
@@ -475,6 +486,9 @@ export const funnel: Form = {
       { key: "lo", value: back(g, lin(g, q.all) - 1.96 * q.se), dp: 2, says: "pooled low end of the range from" },
       { key: "hi", value: back(g, lin(g, q.all) + 1.96 * q.se), dp: 2, says: "pooled high end of the range to" },
     ];
+    // "Up to 0.79" is one trial's own answer, the furthest from none.
+    const far = furthest(g, q);
+    out.push({ key: "most", value: far.v, dp: dp(g), says: `largest biggest highest single ${one(g)} up to as much as` });
     if (Math.min(q.small, q.large) > 0)
       out.push({
         key: "times",

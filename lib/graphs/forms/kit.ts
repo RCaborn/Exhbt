@@ -1,5 +1,5 @@
 import { byHalves, hadIt } from "./halves";
-import { toldApart } from "./told-apart";
+import { byCode, toldApart } from "./told-apart";
 import { sameWord, wordsOf } from "../alike";
 import { backed, quoted, unitsAgree } from "../backed";
 import { cap, fitRows, short } from "@/components/graphs/draw/kit";
@@ -452,7 +452,8 @@ function setIn(names: readonly string[], title: string, strong: readonly string[
 export function namesIn(names: readonly string[], title: string): string[] {
   const apart = toldApart(names, title);
   if (apart) return apart;
-  const T = content(title),
+  const coded = byCode(names, title),
+    T = content(title),
     same = (a: ReturnType<typeof content>[number], b: ReturnType<typeof content>[number]) =>
       a.w === b.w || (a.w.length > 3 && b.w.length > 3 && sameWord(b, a) >= 0.8),
     W = names.map((n) => {
@@ -463,12 +464,12 @@ export function namesIn(names: readonly string[], title: string): string[] {
     used = new Set<number>(),
     full = new Set<number>(),
     /* "Trial A" is a trial and its letter: "seven trials", or "a little in seven trials", is about none of them by itself. */
-    coded = (k: number) => {
+    lettered = (k: number) => {
       const code = /\s([A-Za-z])$/.exec(names[k]!.trim())?.[1];
       return !!code && !new RegExp(`(?<![\\w'])${code}(?![\\w'])`).test(title.replace(/^\s*A\s|(?<=\s)a(?=\s)/g, " "));
     };
   for (const k of names.map((_, k) => k).sort((a, b) => W[b]!.length - W[a]!.length)) {
-    if (names.length > 1 && coded(k)) continue;
+    if (names.length > 1 && lettered(k)) continue;
     const at = W[k]!.map((w) => T.findIndex((x, i) => !used.has(i) && same(w, x)));
     if (
       !at.length ||
@@ -484,14 +485,14 @@ export function namesIn(names: readonly string[], title: string): string[] {
   }
   const part = names.map((_, k) =>
       !full.has(k) &&
-      !(names.length > 1 && coded(k) && content(names[k]!).length < 2) &&
+      !(names.length > 1 && lettered(k) && content(names[k]!).length < 2) &&
       W[k]!.filter((w) => !W.some((o, j) => j !== k && o.some((x) => x.w === w.w))).some((w) =>
         T.some((x, i) => !(full.size && used.has(i)) && same(w, x)),
       )
         ? W[k]!.filter((w) => T.some((x) => same(w, x))).length / W[k]!.length
         : 0,
     ),
-    sure = names.filter((_, k) => full.has(k) || part[k]! >= 0.6);
+    sure = names.filter((n, k) => coded.includes(n) || full.has(k) || part[k]! >= 0.6);
   return sure.length ? sure : names.filter((_, k) => part[k]! > 0);
 }
 /** Whether words say that the thing isn't sure: "could be chance", "no clear difference". */
@@ -692,6 +693,8 @@ export function near(
     max?: number;
     far?: number;
     prefer?: [number, number];
+    /** What it costs to lie across a line of the grid. */ grid?: number;
+    /** How far a pointer keeps from the middle of every mark that isn't its own. */ wide?: number;
     /** Marks that the words mustn't seem to name. */ others?: readonly (readonly [number, number])[];
   } = {},
 ): boolean {
@@ -704,6 +707,8 @@ export function near(
   return !!s.callout(layer, [max, max * 0.7, max * 1.6].map(make), { r: 4, ...to }, within, {
     far: o.far ?? 90,
     ...(o.prefer ? { prefer: o.prefer } : {}),
+    ...(o.grid ? { grid: o.grid } : {}),
+    ...(o.wide ? { wide: o.wide } : {}),
     ...(o.others ? { others: o.others, nearest: true } : {}),
     only: true,
   });
@@ -720,7 +725,8 @@ export const under = (s: Scene, text: string, later = false): void => {
 };
 /** The marks that answer a pointer and the arrow keys. The keys go to those in `first` before the rest, which follow in the order given. */
 export function answers(s: Scene, f: Form, g: Graph, marks: readonly Mark[], first: readonly number[] = []): void {
-  const hot = marks.flatMap((m, i) => (first.includes(m.k) ? [i] : [])),
+  const early = new Set(first),
+    hot = marks.flatMap((m, i) => (early.has(m.k) ? [i] : [])),
     at = new Set(hot);
   s.hits = {
     x: marks.map((m) => m.x),

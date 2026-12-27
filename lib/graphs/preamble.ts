@@ -24,7 +24,7 @@ const reading = (c: string | undefined) => {
 };
 /** "% of pupils" is a heading; "% made by" isn't. */
 /** "# made by", "// made by", "% made by", "! made by". A heading of "#" alone is a column of numbers, and "#ID" is a name. */
-const COMMENT =
+export const COMMENT =
   /^\s*(?:#+\s|#+$|#[a-z]+[ :=]|\/\/|%+(?!\s+(?:of|change|increase|decrease|growth|loss|share|yield|cover|error|who|with|that)\b)\s|!+\s|\*{2,}\s)/i;
 
 const SETTING =
@@ -55,7 +55,14 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
   const heads = (i: number): boolean => {
     const r = grid[i]!,
       k = filled(r);
-    if (k < Math.max(2, wide - 1) || k > wide + 1 || r.some((c) => isGap(c) && c.trim() && c.trim() !== "-")) return false;
+    // A log kept by hand has headings for things that are seldom written down, so its heading can be wider than most of its rows: names, and nothing else.
+    const label = (q: string): boolean =>
+        /^[\p{L}#(][^<>=]{0,23}$/u.test(q.trim()) &&
+        !/\s[~\u00a3$]?\d/.test(q.trim()) &&
+        q.trim().split(/\s+/).length < 4 &&
+        !/[:;.]$/.test(q.trim()),
+      own = k > wide + 1 && r.filter((q) => q.trim()).every(label) && new Set(r.map((q) => q.trim())).size >= k;
+    if (k < Math.max(2, wide - 1) || (k > wide + 1 && !own) || r.some((c) => isGap(c) && c.trim() && c.trim() !== "-")) return false;
     // "2 to 3" twice in one row is two scores between steps. Bands along the top, "0-9" and "10-19", are each there once.
     const spans = r.map((q) => q.trim()).filter((q) => /^\d{1,2}\s*(?:-|\u2013|to|or)\s*\d{1,2}$/i.test(q));
     if (new Set(spans).size < spans.length) return false;
@@ -87,6 +94,12 @@ export function opening(grid: string[][], at?: readonly number[], join = ","): O
   }
   let h = c;
   while (h < top && !heads(h)) h++;
+  // Two lines with a blank one after them are no table: "Call the vet if, over 39.2, over 100" over "usual, 37.5 to 38.9, 60 to 90". The table is the one after the gap.
+  if (at && h < top) {
+    let end = h + 1;
+    while (end < top && at[end]! <= at[end - 1]! + 1) end++;
+    if (end < top && end - h < 3 && heads(end) && grid.length - end > (end - h) * 2) return { h: end, notes: said(end) };
+  }
   // A list of settings two cells wide over a table two cells wide: a blank line parts them, and the longer one is the table.
   // So does one under a machine's settings, whose lines are of every length.
   if (at)

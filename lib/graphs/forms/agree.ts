@@ -444,19 +444,17 @@ function saidOn(g: Graph, tight = g.brief): Said {
   });
   const norm = kind(g) === "normal",
     h1 = norm ? ["19 in 20 would", "stay inside"] : ["19 in 20", "fall between"],
-    h2 = norm ? h1 : ["19 in 20", "between"],
     rungs = [
       make(0, true, h1, two, note, over),
       make(1, true, h1, what, note, over),
       make(1, false, h1, plain ? by : what, note, less),
-      ...(plain
-        ? [make(3, "short", h1, by, note, less), make(3, "short", h2, by, note, less), ...(note ? [make(3, "short", h2, by, "", less)] : [])]
-        : []),
+      ...(plain ? [make(3, "short", h1, by, note, less), ...(note ? [make(3, "short", h1, by, "", less)] : [])] : []),
       make(2, false, h1, what, note, less),
-      make(2, false, h2, what, note, less),
-      ...(note ? [make(2, false, h2, what, "", less)] : []),
-      make(2, false, h2, "", "", less),
-      make(2, false, h2, "", "", null),
+      ...(note ? [make(2, false, h1, what, "", less)] : []),
+      // The bottom scale keeps its name to the last: 20\u00b0 to 50\u00b0 of what is no less to be told than how many lie beyond a line.
+      ...(plain ? [make(3, "short", h1, what, "", less), make(3, "short", h1, what, "", null)] : []),
+      make(2, false, h1, what, "", null),
+      make(3, false, h1, what, "", null),
     ];
   if (!tight) return rungs[0]!;
   const own = HOW + words([titleOf(g)]);

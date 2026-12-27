@@ -1,5 +1,5 @@
 import { cellNumber, headingUnit, isUnit, normaliseUnit, parseDay } from "../num";
-import { about, squash } from "./kit";
+import { about, cap, squash } from "./kit";
 import type { Material, Table } from "./types";
 
 /**
@@ -35,6 +35,24 @@ export type Way = {
 
 export type Cells = { heads: string[]; body: string[][]; unit: (c: number) => string | undefined };
 const low1 = (t: string) => squash(t).toLowerCase();
+/** Headings on two lines, "YE Mar" twice and the years under it: the second line is words and years, and no amount. */
+function twoRows(heads: string[], body: string[][]): [string[], string[][]] {
+  const r = body[0]?.map(squash) ?? [],
+    years = r.flatMap((v, c) => (/^(?:19|20)\d\d(?:[/-]\d\d)?$/.test(v) ? [c] : []));
+  if (
+    years.length < 2 ||
+    body.length < 5 ||
+    new Set(years.map((c) => r[c])).size < years.length ||
+    r.some((v, c) => /^[^a-z]*\d/i.test(v) && !years.includes(c))
+  )
+    return [heads, body];
+  // A year is an amount in a column of years. Under two of them stand amounts of another size.
+  if (body.slice(1).some((q) => years.some((c) => /^(?:19|20)\d\d$/.test(squash(q[c] ?? ""))))) return [heads, body];
+  return [
+    heads.map((h, c) => (years.includes(c) ? squash(`${/^Column \d+$/i.test(h) ? "" : h.replace(/ \d$/, "")} ${r[c]}`) : r[c] || h)),
+    body.slice(1),
+  ];
+}
 /** The table's rows as they stand in the file, totals and headings and all. */
 export function cellsOf(t: Table, m: Material): Cells {
   const same = (m.grids ?? []).find((q) => q.from.file === t.from.file && q.from.part === t.from.part && q.from.kind === t.from.kind),
@@ -56,6 +74,7 @@ export function cellsOf(t: Table, m: Material): Cells {
       at < 0
         ? [...Array.from({ length: t.n }, (_, i) => own.map((c) => c.raw[i] ?? "")), ...(t.sums ?? [])]
         : same!.cells.slice(at + 1).filter((r) => r.some(Boolean));
+  [heads, body] = twoRows(heads, body);
   // Headings that look like numbers ("\u00a3000", "-20%") are taken for a row by the table's own reader.
   const lost =
     heads.every((h) => /^Column \d+$/i.test(h)) &&
@@ -166,7 +185,9 @@ const DIFF = /\b(?:variances?|effects?|impact|change|difference|diff|movement|va
     /^(?:f\s?\/\s?a|a\s?\/\s?f|fav.*adv.*|adv.*fav.*|favourable\??|adverse\??|direction|in ?\/ ?out|sign|\+ ?\/ ?[-\u2212]|type|kind|category|section|add or (?:less|take away))$/i;
 const year = (h: string): number | null => {
   const m = /\b((?:19|20)\d\d)(?:\s?[/\u2013-]\s?\d\d(?:\d\d)?)?\b/.exec(h);
-  return m ? Number(m[1]) : null;
+  // "FY24" and "Y/E 25" are years, and so are "Year 1" and "Year 2" beside one another.
+  const s = m ? null : /^(?:(?:FY|YE|Y\/E) ?['\u2019]?(\d\d)|(?:year|yr) ?([1-9]))$/i.exec(h.replace(/_/g, " ").trim());
+  return m ? Number(m[1]) : s ? Number(s[1] ?? s[2]) : null;
 };
 
 /** The one way of adding and taking away that brings every set of numbers to its total, or null where there is none, or more than one. */
@@ -211,7 +232,9 @@ const DONE = /^(?:budget|plan|forecast|target)$/i,
           ? `${{ budget: "Budgeted", plan: "Planned", forecast: "Forecast", target: "Target" }[q.toLowerCase()]} ${thing.toLowerCase()}`
           : /^(?:actuals?|outturn)$/i.test(q)
             ? `Actual ${thing.toLowerCase()}`
-            : `${thing}, ${q.toLowerCase()}`;
+            : y && /^[A-Z]{2}/.test(q)
+              ? `${thing}, ${q}`
+              : `${thing}, ${q.toLowerCase()}`;
   };
 
 /** A line for each thing in two states, budget and actual or one year and the next, with the total of each. */
@@ -220,9 +243,10 @@ function states(t: Table, m: Material, C: Cells): Way | null {
     L = listed(heads, body),
     lab = L.find((q) => q.words >= 3 && q.words > q.n)?.c;
   if (lab === undefined) return null;
-  const N = L.filter((q) => q.c > lab && q.n >= 3 && !DIFF.test(heads[q.c]!) && !/%|\bper ?cent|\bshare\b|\brank\b/i.test(heads[q.c]!)).map(
-    (q) => q.c,
-  );
+  const N = L.filter(
+    (q) =>
+      q.c > lab && q.n >= 3 && !DIFF.test(heads[q.c]!) && !/%|\bper ?cent|\bshare\b|\brank\b|^(?:code|nominal|nom|ref|id|a\/c)\b/i.test(heads[q.c]!),
+  ).map((q) => q.c);
   let pair: [number, number] | null = null;
   for (const a of N)
     for (const b of N) {
@@ -288,7 +312,8 @@ function states(t: Table, m: Material, C: Cells): Way | null {
     const owes = /\b(?:deficit|loss)\b/i.test(end.name) && a > 0 && b > 0 ? -1 : 1;
     a *= owes;
     b *= owes;
-    thing = owes < 0 ? "Result" : end.name;
+    // "NET PROFIT before tax" is a heading's way to write it.
+    thing = owes < 0 ? "Result" : /\b[A-Z]{3,} [A-Z]{3,}\b/.test(end.name) ? cap(end.name.toLowerCase()) : end.name;
     const T = typed ? lines.map((r) => r.way as 1 | -1) : null,
       near = (w: readonly number[]) => Math.abs(comes(w, xs) - a) <= tol && Math.abs(comes(w, ys) - b) <= tol;
     way =

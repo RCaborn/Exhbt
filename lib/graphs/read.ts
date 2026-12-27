@@ -6,8 +6,12 @@ import type { Book, Sheet } from "./files/sheets";
 import { squash } from "./num";
 import { drawnIn, graphsIn, lettered } from "./pdf-drawn";
 import { raised } from "./raised";
-import { textTables } from "./text-tables";
-import { opening, OPENING } from "./preamble";
+import { apart, exported, type Exported, fits } from "./exported";
+import { isLost, textTables } from "./text-tables";
+import { folded, unnamed } from "./heads";
+import { parted } from "./pieces";
+import { tidied } from "./tidied";
+import { COMMENT, opening, OPENING } from "./preamble";
 import { dayShown, formatOf, numberShown } from "./shown";
 
 /**
@@ -32,6 +36,8 @@ export type RawTable = {
   /** One plain line over the headings, which the reader steps past: "Stretch (mm) under each load". */ above?: string;
   /** Lines of the table that couldn't be read, each in one sentence for "How the data was read". */
   notes?: string[];
+  /** The first words of rows that were taken out before it came here: a total of one of the files it was put together from. */
+  apart?: string[];
   /** The unit the words over the table give all its numbers. */
   unit?: string;
   /** A number standing in brackets is a loss here. */
@@ -42,6 +48,8 @@ export type RawTable = {
   confirm?: boolean;
   /** Two or three files of one shape, one under the other, that stay tables of their own beside this one. */
   joined?: boolean;
+  /** Its rows were lists inside the records of a file: five of them are one record's five readings. */
+  opened?: boolean;
   /** The parts that a table was put together from, in their order. Its first column says which of them a row is from. */
   part?: string[];
   /** Where each reading stood on that graph. */
@@ -50,6 +58,8 @@ export type RawTable = {
   theirs?: Theirs;
   /** Each column's short name in the file, "Q7_3", where the heading is the question itself. */
   codes?: (string | undefined)[];
+  /** The column put on the end, for names that stand on lines of their own over the rows: the file has no heading for it. */
+  added?: string;
   /** The answers of a coded column in the file's own order, "Strongly disagree" to "Strongly agree". */
   order?: (string[] | undefined)[];
   /** For a column that holds a chart's error bars, the heading of the column they are on. */
@@ -89,6 +99,8 @@ export type Merge = { r0: number; c0: number; r1: number; c1: number };
 export const GRID_ROWS = 200;
 /** A sheet longer than this is one table of data. */
 const LAID_ROWS = 2000;
+/** Tables that a person typed under one another in a CSV are short. What a machine writes that way is longer, and shapes.ts finds the blocks of it. */
+const PIECED_ROWS = 400;
 export type ReadFile = {
   name: string;
   tables: RawTable[];
@@ -96,7 +108,7 @@ export type ReadFile = {
   /** The same without the lines that were tables. */ prose: string;
   problems: string[];
   /** The file's cells untouched. */ grids?: Grid[];
-  /** A notebook's own notes, without what its code printed. */ wrote?: string;
+  /** A notebook's own notes, without what its code printed. Empty for a file that a machine wrote. */ wrote?: string;
   /** The words without the tables that were read cell by cell, where tables in the text are still to be looked for. */ rest?: string;
   /** Graphs drawn in a PDF that couldn't be read, which stay the student's own picture. */ stays?: Stays[];
 };
@@ -135,7 +147,17 @@ export async function readFile(f: InFile): Promise<ReadFile> {
     else if (e === "mat") hold(out, "csv", await (await import("./files/matlab")).readMatlab(f.bytes, f.name));
     else if (e === "ods") holdBook(f, out, await (await import("./files/ods")).readOds(f.bytes, f.name));
     else if (e === "xls") await readOldExcel(f, out);
-    else out.text = decode(f.bytes);
+    else {
+      const text = decode(f.bytes),
+        // Markdown is a person's.
+        as = /^(?:md|markdown|rmd|qmd|tex)$/.test(e) ? null : exported(text);
+      if (as) {
+        out.tables.push(...readCsv(as.text, f.name, out.grids, as));
+        // Its remarks say what its codes mean, and are none of the write-up.
+        out.text = out.prose = as.notes.join("\n");
+        out.wrote = "";
+      } else out.text = text;
+    }
   } catch (err) {
     out.tables = [];
     out.grids = [];
@@ -149,7 +171,7 @@ export async function readFile(f: InFile): Promise<ReadFile> {
   }
   if (!out.tables.length && !out.problems.length && !out.text.trim() && /\.(?:z?sav|dta|rds|rda|rdata|mat|ods|xls|pptx|json|geojson)$/i.test(f.name))
     out.problems.push(`We found no table in ${f.name}.`);
-  if (out.text) {
+  if (out.text && out.wrote !== "") {
     const t = textTables(out.rest ?? out.text, f.name);
     // A PDF's tables were looked for by where their words stand. Rows of numbers with no headings, seen only in its lines, are a graph's own lettering or a layout.
     if (/\.pdf$/i.test(f.name)) t.tables = t.tables.filter((q) => q.head.some((h) => h && !/^Column \d+$/.test(h)));
@@ -184,8 +206,11 @@ export function decode(b: Uint8Array): string {
 
 /* ---------------- CSV ---------------- */
 
-export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] {
-  const start = text.slice(0, 20_000).split(/\r?\n/).slice(0, 10);
+export function readCsv(text: string, file: string, grids?: Grid[], as?: Exported): RawTable[] {
+  const lines = text.slice(0, 20_000).split(/\r?\n/),
+    // A remark over the headings has commas of its own.
+    plain = lines.filter((l) => !COMMENT.test(l)),
+    start = (plain.filter((l) => l.trim()).length > 2 ? plain : lines).slice(0, 10);
   // Under a title every separator starts level, at none. The one most lines hold as often as the last does is then the file's.
   const score = (c: string) => {
     const n = start.filter(Boolean).map((l) => l.split(c).length - 1),
@@ -207,7 +232,11 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
         last = n.at(-1) ?? 0;
       return last ? n.filter((k) => k === last).length + last / 100 : 0;
     };
-  if (told && ",;\t|".includes(told)) delim = told;
+  const rowsBy = as || told ? null : apart(text);
+  if (as) delim = as.by;
+  else if (told && ",;\t|".includes(told)) delim = told;
+  // A title or a note over the headings can have more commas than the rows have tabs. Then the rows say it.
+  else if (rowsBy && rowsBy.by !== delim && rowsBy.n * 2 > rowsBy.of && rowsBy.n > fits(text, delim) * 3) delim = rowsBy.by;
   else if (down.length >= 6 && start.every((l) => !l.includes(delim))) delim = [";", "\t", "|", ","].sort((a, b) => most(b) - most(a))[0]!; // "0;0,5" is two numbers
   const rows: string[][] = [],
     at: number[] = [];
@@ -284,6 +313,28 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
     endRow();
   }
   if (row.length) endRow();
+  const comma = as ? as.comma : delim === ";",
+    read = comma ? thousands(rows) : rows;
+  const pieces = rows.length <= PIECED_ROWS && !more && !wide.length ? parted(rows, under(rows, at)) : null;
+  if (pieces)
+    return pieces.flatMap((p) => {
+      const own = p.rows.map((k) => rows[k]!.slice(p.a, p.b)),
+        plain = p.rows.map((k) => read[k]!.slice(p.a, p.b)),
+        lines = p.rows.map((k) => at[k]!),
+        from: Source = { kind: "csv", file, part: p.name };
+      grids?.push({
+        name: `${file}, ${p.name}`,
+        from,
+        cells: own.slice(0, GRID_ROWS).map((r) => r.map((c) => squash(c))),
+        at: lines.slice(0, GRID_ROWS),
+        n: own.length,
+        ...(own.length > GRID_ROWS ? { rest: { cells: own.slice(GRID_ROWS), at: lines.slice(GRID_ROWS) } } : {}),
+        ...(comma ? { comma: true } : {}),
+      });
+      const tables = headed(plain, from, { comma, at: lines, join: delim });
+      for (const t of tables) if (t.added) grids?.push(withLines(t, `${file}, ${p.name}`));
+      return tables;
+    });
   if (rows.length)
     grids?.push({
       name: file,
@@ -293,14 +344,52 @@ export function readCsv(text: string, file: string, grids?: Grid[]): RawTable[] 
       n: rows.length + more,
       ...(rows.length > GRID_ROWS && rows.length <= LAID_ROWS ? { rest: { cells: rows.slice(GRID_ROWS), at: at.slice(GRID_ROWS) } } : {}),
       ...(wide.length && rows.length <= LAID_ROWS ? { wide: Array.from(wide, (w) => w ?? []) } : {}),
-      ...(delim === ";" ? { comma: true } : {}),
+      ...(comma ? { comma: true } : {}),
     });
-  return headed(rows, { kind: "csv", file }, { comma: delim === ";", more, at, join: delim });
+  const tables = headed(read, { kind: "csv", file }, { comma, more, at, join: delim });
+  for (const t of tables) if (t.added) grids?.push(withLines(t, file));
+  return tables;
+}
+/** "126.405" beside "118,7": a file with a decimal comma parts its thousands with a dot, and such a column is read without them. "0.125" is a decimal however it is written. */
+function thousands(rows: string[][]): string[][] {
+  const some = rows.slice(0, 400),
+    cell = (r: string[], c: number) => (r[c] ?? "").trim();
+  if (!some.some((r) => r.some((x) => /^[-\u2212]?\d+,\d+$/.test(x.trim())))) return rows;
+  const out = rows.map((r) => [...r]);
+  for (let c = 0; c < Math.max(...some.map((r) => r.length)); c++) {
+    const l = some.map((r) => cell(r, c)).filter((x) => /\d/.test(x) && /^[-\u2212\d.,]+$/.test(x)),
+      dots = l.filter((x) => /^[-\u2212]?[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(x));
+    // "1.421" and "12.340" down a whole column of masses have their point from a machine, and nothing tells them from 1,421 people. A plain 980 among them does, or 1.246.243.
+    const told = l.some((x) => !dots.includes(x) && /\d{3}|,/.test(x)) || dots.some((x) => /\..*[.,]/.test(x));
+    if (
+      !told ||
+      (dots.length < 2 && !dots.some((x) => /\..*[.,]/.test(x))) ||
+      !l.every((x) => dots.includes(x) || /^[-\u2212]?\d{1,3}(?:,\d+)?$/.test(x))
+    )
+      continue;
+    for (const r of out) if (/^[-\u2212]?[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(cell(r, c))) r[c] = cell(r, c).replace(/\./g, "");
+  }
+  return out;
+}
+/** One line that says which column the names on their own lines became, for whoever reads the file's cells and finds no heading for it. */
+function withLines(t: RawTable, name: string): Grid {
+  const c = t.head.length - 1,
+    of = [...new Set(t.rows.map((r) => r[c]!).filter(Boolean))],
+    line = `${t.added}: ${of.slice(0, 12).join(of.length > 2 ? ", " : " or ")}${of.length > 12 ? " and more" : ""}. The other columns are the file’s own: ${t.head.slice(0, c).map(squash).filter(Boolean).join(", ")}`;
+  return {
+    name: `${name}, with the name over each group of rows as a column`,
+    from: t.from,
+    cells: [[line]],
+    at: [1],
+    n: 1,
+    lines: [line],
+    joined: true,
+  };
 }
 
 /** Finds the heading in a grid: titles over it are skipped, and two rows of merged headings become one ("Bed / Width (m)"). */
 export function headed(
-  grid: string[][],
+  typed: string[][],
   from: Source,
   o: {
     comma?: boolean;
@@ -308,8 +397,24 @@ export function headed(
     merged?: (r: number, c: number) => string | undefined;
     /** Each row's own number in the file. */ at?: readonly number[];
     join?: string;
+    /** The name in a cell joined down over the rows under it, and the row it stands in. */ down?: (
+      r: number,
+      c: number,
+    ) => { row: number; name: string } | undefined;
   } = {},
 ): RawTable[] {
+  let grid = unnamed(typed);
+  // The rows as they were meant, with what their own lines say of them.
+  const meant = (t: RawTable, h: number, body: number): RawTable[] => [
+    tidied(t, {
+      tops: grid.slice(h, body),
+      line: o.at?.slice(body),
+      joined: (k, c) => {
+        const m = o.down?.(body + k, c);
+        return m && m.row >= body ? m.name : undefined;
+      },
+    }),
+  ];
   const filled = (r: string[]) => r.filter((c) => c.trim()).length,
     width = Math.max(0, ...grid.slice(0, 200).map(filled));
   if (width < 1 || grid.length < 2) return [];
@@ -323,6 +428,28 @@ export function headed(
     filled(next!) === width &&
     ((r.length > 1 && !r[0]!.trim() && r.slice(1, width).every((c) => c.trim())) ||
       (width > 2 && r.length === width - 1 && next!.length === width && next!.slice(1).every((c) => /\d/.test(c)) && !/\bname\b/i.test(r[0]!)));
+  const two = folded(grid, o.at, o.merged);
+  if (two) {
+    const lines = grid
+        .slice(0, two.h)
+        .map((r) => squash(r.join(o.join ?? ", ").replace(/[,;\t|\s]+$/, "")))
+        .filter(Boolean)
+        .concat(two.said ?? []),
+      cols = Math.min(READ_LIMITS.columns, Math.max(two.head.length, ...grid.slice(two.body, two.body + 200).map((r) => r.length)));
+    return meant(
+      {
+        from,
+        head: Array.from({ length: cols }, (_, i) => two.head[i] ?? ""),
+        rows: grid.slice(two.body),
+        comma: o.comma,
+        ...(two.codes ? { codes: Array.from({ length: cols }, (_, i) => two.codes![i]) } : {}),
+        ...(lines.length ? { over: lines.slice(0, OPENING) } : {}),
+        ...(o.more ? { more: grid.length - two.body + o.more } : {}),
+      },
+      two.h,
+      two.body,
+    );
+  }
   const o1 = opening(grid, o.at, o.join ?? ", ");
   // "Weekday" and "Weekend", each over a "Before 5pm" and an "After 5pm": without the row on top nobody can tell the two apart.
   const twice = () => {
@@ -383,9 +510,14 @@ export function headed(
   const cols = Math.min(READ_LIMITS.columns, Math.max(...grid.slice(h, h + 200).map((r) => r.length)));
   const head = Array.from({ length: cols }, (_, i) => {
     const parts = [...new Set(cells.map((r) => squash(r[i] ?? "")).filter(Boolean))];
-    return parts.join(" / ");
+    // "Greenhouse" in a cell joined down beside "Temperature" over "Mon" and "Tue" is the name of its column.
+    return parts.join(" / ") || (o.down?.(h, i)?.name ?? "");
   });
-  return [{ from, head, rows: grid.slice(body), comma: o.comma, ...over, ...above, ...(o.more ? { more: grid.length - body + o.more } : {}) }];
+  return meant(
+    { from, head, rows: grid.slice(body), comma: o.comma, ...over, ...above, ...(o.more ? { more: grid.length - body + o.more } : {}) },
+    h,
+    body,
+  );
 }
 
 /* ---------------- Excel ---------------- */
@@ -521,6 +653,7 @@ async function readSheets(f: InFile, out: ReadFile): Promise<Zip> {
   }
   return zip;
 }
+const DAYS = /^\s*(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*$/i;
 /**
  * Where each table of a sheet starts, when one lies under another: after an empty row, under a title of its own or none, a row of three or more words over columns that held
  * numbers until then, with numbers under it again.
@@ -535,6 +668,12 @@ function under(rows: readonly string[][], at: readonly number[]): number[] {
       head = rows[h]!,
       next = [rows[h + 1], rows[h + 2]].filter((r): r is string[] => !!r);
     if (full(head) < 3 || head.some(num) || next.length < 2) continue;
+    // "Thu, none, seen" after an empty line is a day like those over it.
+    if (
+      head.some((c) => c.trim().length > 2 && isLost(c) && !/^(?:none|nil)$/i.test(c.trim())) ||
+      (DAYS.test(head.find((c) => c.trim())!) && rows.slice(starts.at(-1)!, k).some((r) => DAYS.test(r.find((c) => c.trim()) ?? "")))
+    )
+      continue;
     const above = rows.slice(starts.at(-1)!, k).filter((r) => r.some(num)),
       was = head.filter((c, i) => c.trim() && above.filter((r) => num(r[i])).length > above.length / 2).length,
       now = head.filter((c, i) => c.trim() && next.every((r) => num(r[i]))).length;
@@ -552,30 +691,50 @@ function laySheet(f: InFile, out: ReadFile, many: boolean, s: Sheet) {
     const m = merges.find((q) => q.c1 > q.c0 && line === q.r0 && c >= q.c0 && c <= q.c1);
     return m ? squash(kept[k]!.r[m.c0] ?? "") : undefined;
   };
+  const tall = merges.filter((q) => q.r1 > q.r0 && q.c1 === q.c0),
+    down = (k: number, c: number) => {
+      const line = at[kept[k]?.i ?? -1] ?? -1,
+        m = tall.find((q) => q.c0 === c && line > q.r0 && line <= q.r1),
+        row = m ? kept.findIndex((x) => at[x.i] === m.r0) : -1;
+      return row < 0 ? undefined : { row, name: squash(kept[row]!.r[c] ?? "") };
+    };
   const from: Source = { kind: "sheet", file: f.name, part: s.name.slice(0, 40) },
+    old = out.tables.length,
     cut = under(
       kept.map((x) => x.r),
       kept.map((x) => at[x.i]!),
     );
-  if (cut.length > 1)
-    for (const [k, a] of cut.entries()) {
-      const b = cut[k + 1] ?? kept.length;
-      out.tables.push(
-        ...headed(
-          kept.slice(a, b).map((x) => x.r),
-          from,
-          { merged: (r, c) => merged(r + a, c), at: kept.slice(a, b).map((x) => at[x.i]!) },
-        ),
-      );
-    }
-  else
-    out.tables.push(
-      ...headed(
+  const pieces = more
+    ? null
+    : parted(
         kept.map((x) => x.r),
-        from,
-        { merged, more, at: kept.map((x) => at[x.i]!) },
-      ),
-    );
+        cut,
+      );
+  // Each table of a sheet that holds several is laid down as a sheet of its own.
+  if (pieces) {
+    for (const p of pieces) {
+      const own = p.rows.map((k) => kept[k]!),
+        lines = own.map((x) => at[x.i]!);
+      laySheet(f, out, true, {
+        name: `${s.name.slice(0, 14)}, ${p.name}`,
+        rows: own.map((x) => x.r.slice(p.a, p.b)),
+        at: lines,
+        more: 0,
+        merges: merges
+          .filter((m) => m.c0 >= p.a && m.c1 < p.b && m.r0 >= lines[0]! && m.r1 <= lines.at(-1)!)
+          .map((m) => ({ ...m, c0: m.c0 - p.a, c1: m.c1 - p.a })),
+        shown: p.rows.filter((k) => k < seen.length).map((k) => seen[k]!.slice(p.a, p.b)),
+      });
+    }
+    return;
+  }
+  out.tables.push(
+    ...headed(
+      kept.map((x) => x.r),
+      from,
+      { merged, more, at: kept.map((x) => at[x.i]!), down },
+    ),
+  );
   const line = new Map(kept.slice(0, GRID_ROWS).map((x, k) => [at[x.i]!, k])),
     ends = (a: number, b: number) => {
       const k = [...line].filter(([n]) => n >= a && n <= b).map(([, i]) => i);
@@ -596,6 +755,7 @@ function laySheet(f: InFile, out: ReadFile, many: boolean, s: Sheet) {
         return r ? [{ r0: r[0], r1: r[1], c0: q.c0, c1: q.c1 }] : [];
       }),
     });
+  for (const t of out.tables.slice(old)) if (t.added) out.grids!.push(withLines(t, many ? `${f.name}, sheet "${s.name}"` : f.name));
 }
 function holdBook(f: InFile, out: ReadFile, b: Book) {
   out.problems.push(...b.problems);
@@ -770,25 +930,8 @@ async function readJson(json: string, file: string, out: ReadFile) {
     return;
   }
   jsonGrids(v, file, out.grids!);
-  const list = Array.isArray(v)
-    ? v
-    : v && typeof v === "object"
-      ? Object.values(v).find((x) => Array.isArray(x) && x.length > 2 && typeof x[0] === "object")
-      : undefined;
-  if (!Array.isArray(list)) return;
-  const recs = list.slice(0, READ_LIMITS.rows).filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && !Array.isArray(r));
-  const head = [...new Set(recs.slice(0, 200).flatMap((r) => Object.keys(r)))].slice(0, READ_LIMITS.columns);
-  if (head.length && recs.length > 1)
-    out.tables.push({
-      from: { kind: "csv", file },
-      head,
-      rows: recs.map((r) =>
-        head.map((k) => {
-          const c = r[k];
-          return c === null || c === undefined || typeof c === "object" ? "" : typeof c === "boolean" ? (c ? "yes" : "no") : String(c);
-        }),
-      ),
-    });
+  const t = (await import("./files/records")).recordsOf(v, READ_LIMITS);
+  if (t?.head.length) out.tables.push({ from: { kind: "csv", file }, ...t });
 }
 
 /** Every list of records in a JSON file and every set of single values, each as a small table under the name it has in the file. */
@@ -803,7 +946,10 @@ function jsonGrids(v: unknown, file: string, out: Grid[]) {
         : typeof c === "number"
           ? String(Number(c.toFixed(6)) || c)
           : typeof c === "object"
-            ? JSON.stringify(c).slice(0, 80)
+            ? // A list of words is nobody's name: Leeds isn't called ["north"].
+              Array.isArray(c) && c.every((x) => x === null || typeof x === "number")
+              ? JSON.stringify(c).slice(0, 80)
+              : ""
             : squash(String(c));
   const add = (name: string, rows: string[][], n: number) => {
     if (out.length < 12 && rows.length)

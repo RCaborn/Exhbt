@@ -3,6 +3,7 @@ import { inWords, many, rowNoun, spell } from "./reader";
 import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, type PlotData, type Recipe } from "./recipe";
 import type { Material } from "./read-all";
 import { creditOf, whereOf, type Cond, type F } from "./facts";
+import { belowSaid } from "./below";
 import { bound, has, numeric, sayCol, type Col, type Table } from "./table";
 import { book, prettyUnit, plainName, plainNumber, squash, withUnit } from "./num";
 import { captionUnit } from "./units";
@@ -1165,6 +1166,7 @@ function placeless(t: Table, v: View): string[] {
   return v.y.flatMap((n) => {
     const c = colOf(t, n);
     if (!c || c.type !== "number" || (c.made && !t.few)) return [];
+    if (c.below) return belowSaid(c, all);
     const under = all.filter((i) => !has(c, i) && bound(c.raw[i]!));
     if (!under.length) return [];
     const qs = under.map((i) => bound(c.raw[i]!)!),

@@ -147,8 +147,8 @@ const says = (t: string) =>
     t,
   );
 export function wrap(typed: string, max: number, size: number, weight: Weight, m: Measure): string[] {
-  // Before the lines are cut: an "m2" that opens one has lost the "per" that made it a unit.
-  const text = raised(typed);
+  // Before the lines are cut: an "m2" that opens one has lost the "per" that made it a unit, and a quotation mark whose other one stands a line below is an apostrophe.
+  const text = /['"]/.test(typed) ? typeset(typed) : raised(typed);
   // "40 h" and "46 MPa" are one word: no line ends between a number and its unit. So are "1 in 120,000" and "3 million".
   const words = text
     .trim()
@@ -158,6 +158,9 @@ export function wrap(typed: string, max: number, size: number, weight: Weight, m
       if (p !== undefined && /\d[\d,.]*$/.test(p) && (UNIT.test(w) || /^(?:thousand|million|billion|trillion)[,;:.)]*$/i.test(w)))
         out[out.length - 1] = `${p} ${w}`;
       else if (/^in$/i.test(p ?? "") && /^\d/.test(w) && /^1$/.test(out.at(-2) ?? "")) out.splice(-2, 2, `1 in ${w}`);
+      // "Journal B" and "Run 4" are names, and no line begins with the letter or the number that tells one from the next.
+      else if (p !== undefined && /^(?:[A-Z]|\d{1,2})[,;:.)]*$/.test(w) && /^[(\p{Lu}][\p{L}]{2,}$/u.test(p) && m(`${p} ${w}`, size, weight) <= max)
+        out[out.length - 1] = `${p} ${w}`;
       else out.push(w);
       return out;
     }, []);
@@ -388,7 +391,7 @@ export function plural(w: string, n: number): string {
     return /ed$|^(?:paid|went|came|sent|sold|made|lent)$/i.test(cut[1]!) ? w : cut[1]!;
   if (cut && !/^(?:log|check|sign|drop|plug|add|trade|walk|break|stand|sit) (?:in|on)$/i.test(w))
     return `${/[^s]s$/i.test(cut[1]!) && !cut[2] ? cut[1]! : plural(cut[1]!, n)}${cut[2] ? ` ${cut[2]}` : ""}`;
-  const of = /^(\S.*?)( (?:of|in|on|at|for|from|with|per) .+)$/.exec(w);
+  const of = /^(\S.*?)( (?:of|in|on|at|for|from|with|per|along|across|under|over|between|through) .+)$/.exec(w);
   if (of) return plural(of[1]!, n) + of[2]!;
   return oddPlural(w)
     ? oddPlural(w)!

@@ -106,7 +106,9 @@ export function meanings(grids: Grid[], text: string): Map<string, string[]> {
   const read = (s: string) => {
     const k = keyIn(s);
     if (k) for (const [a, b] of k.to) put(a, b);
-    for (const m of s.matchAll(/([A-Za-z][\w ]{0,18}?\d{0,3})\s*=\s*([^=,;\n]{2,40}?)(?=\s*(?:[,;)\]]|$|\s\w+\s*=))/g)) {
+    for (const m of s.matchAll(
+      /([A-Za-z][\w ]{0,18}?\d{0,3})\s*=\s*((?:[^=,;()\n]|\([^()\n]*\)){2,40}?)(?=\s*(?:[,;)\]]|\((?![^()\n]*\))|$|\s\w+\s*=))/g,
+    )) {
       put(m[1]!.replace(/^.*\b(?:and|where|key:?)\s+/i, ""), m[2]!);
     }
   };

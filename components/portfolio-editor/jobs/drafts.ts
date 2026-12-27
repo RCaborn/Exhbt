@@ -4,6 +4,7 @@ import type { JobPageData } from "@/components/portfolio/JobLinkView";
 import type { TileProject } from "@/components/portfolio/tiles/tile-ctx";
 import { EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
 import { cleanJobIntro, jobIntroProblem } from "@/lib/job-link-edit";
+import { sameCards } from "@/lib/jobs/cards";
 import type { JobPageAbout } from "@/lib/job-links";
 import type { Shown } from "@/lib/jobs/phrase";
 import { publicPicks } from "@/lib/jobs/pick";
@@ -21,18 +22,18 @@ import type { JobDraft, JobDrafts } from "../runtime";
 
 /** Each link's draft, as the server has it. */
 export function jobDraftsOf(links: readonly JobPage[]): JobDrafts {
-  return Object.fromEntries(links.map((l) => [l.id, { picks: l.picks, intro: l.intro }]));
+  return Object.fromEntries(links.map((l) => [l.id, { picks: l.picks, intro: l.intro, ...(l.lines ? { lines: l.lines } : {}) }]));
 }
 
 /**
  * Whether two drafts of one job link's page are the same as the server stores them (app/(app)/job-links/actions.ts,
  * saveJobLinkPage): the same exhbts in the same order, each with the same answer, size and view, and the same intro once
  * tidied (cleanJobIntro). A pick's reason and its match are not compared: the server stores the link's own, never the ones
- * it is sent (nextJobPicks).
+ * it is sent (nextJobPicks). The lines for the job are compared as they would be kept (sameCards).
  */
 export function sameAsStored(a: JobDraft, b: JobDraft): boolean {
   const same = (p: JobLinkPick, q: JobLinkPick) => p.exhbtId === q.exhbtId && EDITED.every((k) => p[k] === q[k]);
-  return a.picks.length === b.picks.length && a.picks.every((p, i) => same(p, b.picks[i]!)) && cleanJobIntro(a.intro) === cleanJobIntro(b.intro);
+  return a.picks.length === b.picks.length && a.picks.every((p, i) => same(p, b.picks[i]!)) && cleanJobIntro(a.intro) === cleanJobIntro(b.intro) && sameCards(a.lines, b.lines);
 }
 
 /** What the editor may set on a pick, beside its place. */
@@ -50,6 +51,12 @@ export function picksToSend(d: JobDraft, ...known: (JobDraft | undefined)[]): Jo
     const changed = EDITED.filter((k) => (was.length ? was.some((q) => q[k] !== p[k]) : p[k] !== undefined));
     return { exhbtId: p.exhbtId, reason: p.reason, ...Object.fromEntries(changed.map((k) => [k, p[k] ?? null])) };
   });
+}
+
+/** A draft as it is sent. The lines for the job go only when they aren't what this window last knew the server to have, so one left open puts no older ones back. */
+export function editToSend(d: JobDraft, ...known: (JobDraft | undefined)[]): JobLinkPageEdit {
+  const was = known.filter((k) => k !== undefined);
+  return { picks: picksToSend(d, ...known), intro: d.intro, ...(d.lines && (was.length === 0 || was.some((k) => !sameCards(k.lines, d.lines))) ? { lines: d.lines } : {}) };
 }
 
 /** What stops the job links' pages being saved (an intro too long), or null: as `problemOf` does for the portfolio. */

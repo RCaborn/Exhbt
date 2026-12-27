@@ -1,4 +1,5 @@
 import { low, namesIn, titleOf, unitsAgree } from "@/lib/graphs/forms/kit";
+import { inSteps } from "@/lib/graphs/in-time";
 import { measured } from "@/lib/graphs/measure";
 import { normaliseUnit } from "@/lib/graphs/num";
 import { type Written, wordNumber, written } from "@/lib/graphs/written";
@@ -9,6 +10,7 @@ import {
   along,
   clockOf,
   darkRows,
+  inTime,
   isLog,
   limitOf,
   marksOf,
@@ -51,7 +53,8 @@ export type Told = {
     text: string;
     share?: true;
   }[];
-  /** How far one line moved between two of its readings: "17 beats", "30%". */ moves?: { a: One; b: One; text: string; say: string }[];
+  /** How far one line moved between two of its readings: it "fell" "17 beats". "17 beats lower" would be below another line. */
+  moves?: { a: One; b: One; text: string; say: string }[];
   /** A number of the title's that is nothing on the picture. */ other: boolean;
 };
 
@@ -105,31 +108,47 @@ const SIZES: Record<string, RegExp | undefined> = {
   tall: /height|tall/i,
   across: /diameter|width|across|distance/i,
 };
+const spots = new WeakMap<object, Map<string, { at: number; from: number }[]>>();
 /** The places along the bottom that a title names, with where it names each. */
 export function placesSaid(g: Graph, title: string): { at: number; from: number }[] {
+  const by = spots.get(g.same) ?? new Map<string, { at: number; from: number }[]>(),
+    out = by.get(title) ?? placesIn(g, title);
+  spots.set(g.same, by.set(title, out));
+  return [...out];
+}
+function placesIn(g: Graph, title: string): { at: number; from: number }[] {
   const c = g.col("at"),
     foot = g.name("at"),
     all = stepValues(g),
     out: { at: number; from: number }[] = [],
+    low1 = title.toLowerCase(),
+    // A log has thousands of places, and a title names one or two: a name is looked for only where the beginnings of all its words are in the title.
+    may = (name: string): boolean => (name.match(/[\p{L}\p{N}%.\u2212-]+/gu) ?? []).every((w) => low1.includes(w.slice(0, 3).toLowerCase())),
     // "After March 2025" is where something begins, and of no reading in March.
-    found = (re: RegExp | null, at: number): void => {
+    found = (name: string, at: number): void => {
+      const re = may(name) ? sayRe(name) : null;
       for (const m of re ? title.matchAll(re) : [])
         if (!/\b(?:after|before|since|until|till|from)\s+(?:the\s+)?$/i.test(title.slice(0, m.index))) out.push({ at, from: m.index });
     };
   if (!c || !all.length || !title) return out;
-  if (c.levels) for (const k of all) found(sayRe(c.levels[k] ?? ""), k);
+  if (c.levels) for (const k of all) found(c.levels[k] ?? "", k);
   else if (c.type === "date") {
     const own = all.map((v) => ({ v, text: place(g, v) })),
       lone = (re: RegExp): Map<string, number[]> => {
         const by = new Map<string, number[]>();
-        for (const q of own) for (const w of q.text.match(re) ?? []) by.set(w, [...(by.get(w) ?? []), q.v]);
+        for (const q of own)
+          for (const w of q.text.match(re) ?? []) {
+            const had = by.get(w);
+            if (had) had.push(q.v);
+            else by.set(w, [q.v]);
+          }
         return by;
       };
-    for (const q of own) found(sayRe(q.text), q.v);
+    for (const q of own) found(q.text, q.v);
     // "At 18:12", "in April" and "in 1597", where only one reading can be meant.
     if (!out.length)
       for (const [w, at] of [...lone(/\d{1,2}:\d{2}/g), ...lone(/[A-Z]\p{L}{2,}/gu), ...lone(/(?<!\d)\d{4}(?!\d)/g)])
-        if (at.length === 1) found(sayRe(w), at[0]!);
+        if (at.length === 1) found(w, at[0]!);
   }
   if (c.type === "date" || out.length) return out;
   // Numbers: "81 kVp" by its unit, "week 11" and "15 minutes" by what the scale counts, "1597" where the scale is in years.
@@ -148,6 +167,18 @@ export function placesSaid(g: Graph, title: string): { at: number; from: number 
   const lone = (w: Written): boolean =>
     steps.some((s) => Math.abs(s.v - w.v) < 1e-9) &&
     !marksOf(g).some((m) => m.v !== null && Math.abs(Math.abs(m.v) - Math.abs(w.v)) <= 0.5 * 10 ** -w.dp);
+  // Another number of the title's is the reading at this place.
+  const borne = (w: Written): boolean =>
+    steps.some(
+      (s) =>
+        Math.abs(s.v - w.v) < 1e-9 &&
+        marksOf(g).some(
+          (m) =>
+            m.at === s.k &&
+            m.v !== null &&
+            written(title).some((o) => o.at !== w.at && Math.abs(Math.abs(m.v!) - Math.abs(o.v)) <= 0.5 * 10 ** -o.dp),
+        ),
+    );
   // "Month one": the number behind the word, in letters.
   for (const m of title.matchAll(/(\p{L}{3,})[\s\u00a0-](\p{L}{3,})\b/gu)) {
     const v = own.has(one(m[1]!)) ? wordNumber(m[2]!.toLowerCase()) : null,
@@ -189,6 +220,20 @@ export function placesSaid(g: Graph, title: string): { at: number; from: number 
         !w.unit &&
         steps.some((s) => s.v >= 1000 && s.v < 2200) &&
         (yearSaid(g, w.v) !== null || !!c.levels);
+    // "Twenty more a week for six weeks" is how long it lasted, and not the sixth week. "Rubbed for 30 seconds, the brake reached 47 \u00b0C" is a place: the 47 stands there.
+    if (
+      !borne(w) &&
+      /\b(?:for|lasted|took|over|throughout)\s+(?:(?:about|around|nearly|almost|only|just|the|first|next|last)\s+)*$/i.test(before) &&
+      !/^of\b/.test(after.trim()) &&
+      COUNTED.test(next)
+    )
+      continue;
+    // "2.1 hours, close to the textbook two hours": what something was expected to be, and no moment of these readings. "At the usual 30 minutes" is one.
+    if (
+      /\b(?:textbook|published|expected|typical|usual|predicted|theoretical|quoted)\s+$/i.test(before) &&
+      !/\b(?:at|in|by|after|on|from|until|before)\s+(?:the|its|an?|our|my)\s+\S+\s+$/i.test(before)
+    )
+      continue;
     // "8 of 12 months" and "in all 12 months" count them.
     if (!w.unit && (/\b(?:of|all|every|each|both|other)\s+(?:the\s+)?$/i.test(before) || /^\s+of\b/.test(after))) continue;
     // "Slits 0.25 mm apart" along a scale of positions: how far apart two things are, and no place on it.
@@ -253,20 +298,47 @@ export const bothAt = (g: Graph, two: readonly number[]): number[] => {
     has = two.map((r) => new Set(all.filter((m) => m.row === r).map((m) => m.at!)));
   return [...(has[0] ?? [])].filter((at) => has.every((s) => s.has(at))).sort((a, b) => a - b);
 };
-/** "The gap closed from 27 to 7 points": how far apart the two lines were at first, and are at last. Not where the two numbers are places: "from 1845 to 1885". */
-export function gapTurned(g: Graph, title: string): { w: Written; at: number }[] {
-  const both = /\b(?:gaps?|apart|differences?|distance|lead)\b/i.test(title) ? bothAt(g, twoLines(g)) : [],
-    places = both.length > 1 ? placesSaid(g, title) : [],
-    all = both.length > 1 ? written(title) : [],
+const GAP = /\b(?:gaps?|apart|differences?|distance|lead)\b/i;
+/** The two numbers of "from 27 to 7 points". */
+function fromTo(title: string): [Written, Written] | null {
+  const all = written(title),
     k = all.findIndex((a, i) => {
       const b = all[i + 1];
       return b && /\bfrom\s+\S{0,2}$/i.test(title.slice(0, a.at)) && /^\s*(?:\p{L}+\s+){0,2}to\s+\S{0,2}$/iu.test(title.slice(a.end, b.at));
     });
-  return k < 0 || places.some((p) => [all[k]!.at, all[k + 1]!.at].includes(p.from))
+  return k < 0 ? null : [all[k]!, all[k + 1]!];
+}
+/** "The gap closed from 27 to 7 points": how far apart the two lines were at first, and are at last. Not where the two numbers are places: "from 1845 to 1885". */
+export function gapTurned(g: Graph, title: string): { w: Written; at: number }[] {
+  const both = GAP.test(title) ? bothAt(g, twoLines(g)) : [],
+    two = both.length > 1 ? fromTo(title) : null;
+  return !two || placesSaid(g, title).some((p) => two.some((w) => w.at === p.from))
     ? []
     : [
-        { w: all[k]!, at: both[0]! },
-        { w: all[k + 1]!, at: both.at(-1)! },
+        { w: two[0], at: both[0]! },
+        { w: two[1], at: both.at(-1)! },
+      ];
+}
+/** The rows a title names, and the one whose year it gives: "by 1885" of a row called "1885 window". */
+export function rowsNamed(g: Graph, title: string): number[] {
+  const own = names(g),
+    named = namesIn(own, title).map((n) => own.indexOf(n)),
+    year = own.map((n) => /(?<!\d)\d{4}(?!\d)/.exec(n)?.[0]);
+  return named.length
+    ? named
+    : year.flatMap((y, r) => (y && year.indexOf(y) === year.lastIndexOf(y) && new RegExp(`(?<!\\d)${y}(?!\\d)`).test(title) ? [r] : []));
+}
+/** The same of pairs and of two sides, where the rows are the steps: how far apart the first row's two numbers are, and the last row's. */
+export function gapsInRows(g: Graph, title: string): { w: Written; row: number }[] {
+  const own = names(g),
+    two = ["pairs", "sides"].includes(shapeOf(g)) && GAP.test(title) && inSteps(own)?.every((k, i) => k === i) ? fromTo(title) : null,
+    real = two ? marksOf(g).filter((m) => m.v !== null) : [],
+    rows = own.flatMap((_, r) => (real.filter((m) => m.row === r).length === 2 ? [r] : []));
+  return !two || rows.length < 2 || two.some((w) => own.some((n) => written(n).some((q) => q.v === w.v)))
+    ? []
+    : [
+        { w: two[0], row: rows[0]! },
+        { w: two[1], row: rows.at(-1)! },
       ];
 }
 
@@ -291,9 +363,9 @@ export function gapsSaid(g: Graph, title: string): { w: Written; at: number }[] 
   });
 }
 
-/** Words that set two readings of one line against each other. */
+/** Words that set two readings of one line against each other. A filter's "cut-off" cuts nothing. */
 const MOVED =
-  /\b(?:less|more|fewer|higher|lower|quieter|louder|faster|slower|warmer|cooler|colder|hotter|larger|smaller|bigger|weaker|stronger|cut|cuts|fell|falls?|fallen|drop(?:s|ped)?|rose|rises?|risen|grew|grows?|gain(?:s|ed)?|lost|loses?|climbed|climbs?|crept|jump(?:s|ed)?|swing|swung|swings?|difference|gap|change[ds]?|reduce[ds]?|doubled|halved|tripled|times|up|down|by)\b/i;
+  /\b(?:less|more|fewer|higher|lower|quieter|louder|faster|slower|warmer|cooler|colder|hotter|larger|smaller|bigger|weaker|stronger|cuts?(?![-\s]?offs?\b)|fell|falls?|fallen|drop(?:s|ped)?|rose|rises?|risen|grew|grows?|gain(?:s|ed)?|lost|loses?|climbed|climbs?|crept|jump(?:s|ed)?|swing|swung|swings?|difference|gap|change[ds]?|reduce[ds]?|doubled|halved|tripled|times|up|down|by)\b/i;
 /**
  * The pairs of readings on one line that a title may set against each other: the two at places it names, "going from 75 to 85 volts cut dose by 30%", and, for a number of
  * three figures or more, its beginning, its end, its highest and its lowest, "20.5 decibels quieter behind than in front". From the first reading to the last it is `gap:`.
@@ -328,7 +400,8 @@ export function movesOf(g: Graph, title: string): { a: One; b: One; kind: "move"
       ] as const
     ).flatMap(([a, b]) => {
       const key = `${a.k}|${b.k}`;
-      if (a.k === b.k || seen.has(key)) return [];
+      // From nought to a reading is that reading itself: "from 10 to 116" isn't how far 10 stands from an empty sample elsewhere on the line.
+      if (a.k === b.k || seen.has(key) || !a.v || !b.v) return [];
       seen.add(key);
       return [{ a, b, kind: "move" as const }];
     });
@@ -400,34 +473,70 @@ export function rowsSaid(g: Graph): { row: number; big: string; text: string }[]
     all = marksOf(g),
     filled = (n: number): number => g.words(`${g.r.title.slice(0, n)}x`).length - 1;
   return [...g.r.title.matchAll(/\{(F\d+)\}/g)].flatMap((t) => {
-    const [, kind, name] = /^(?:[^\s:|]{1,3}:(?=[a-z]+:))?(gap|small|pctup|pct|times):([\s\S]+)$/.exec(facts.get(t[1]!) ?? "") ?? [],
+    const [, kind, name] = /^(?:[^\s:|]{1,3}:(?=[a-z]+:))?(gap|apart|small|pctup|pct|times):([\s\S]+)$/.exec(facts.get(t[1]!) ?? "") ?? [],
       row = list.indexOf(name ?? ""),
       l = row < 0 ? [] : along(g, all, row).filter((m) => m.v !== null),
       up = (l.at(-1)?.v ?? 0) >= (l[0]?.v ?? 0);
     if (!kind || l.length < 2) return [];
     const end = filled(t.index + t[0].length),
       big = title.slice(filled(t.index), end),
-      // "24 days", where the title has the word after its number.
-      points = /^\s*(?:(?:percentage\s+)?points?|days?|weeks?|months?|years?|hours?|minutes?|seconds?)\b/i.exec(title.slice(end))?.[0].trim();
+      after = title.slice(end),
+      // "7 stitches", where what is measured is stitches.
+      thing = /^\s*(\p{L}{3,}s)\b/u.exec(after)?.[1],
+      counted = thing && new RegExp(`\\b${thing}\\b`, "iu").test(g.name("v")) ? thing : undefined;
+    // Dates are so many days or weeks apart. The 5 of "5 to 6 weeks" is no 5 days.
+    if (g.col("v")?.type === "date" && !/^\s*(?:days?|weeks?|months?|years?)\b/i.test(after)) return [];
+    const // "24 days", where the title has the word after its number.
+      points =
+        /^\s*(?:(?:percentage\s+)?points?|days?|weeks?|months?|years?|hours?|minutes?|seconds?)\b/i.exec(after)?.[0].trim() ??
+        counted ??
+        // The 28 of "from 28 to 7 points" is in points as well.
+        (kind === "apart" ? "points" : undefined);
     return [
       {
         row,
         big: points ? `${big} ${points}` : big,
-        text: kind === "pctup" ? "higher" : kind === "pct" ? (up && !beside(g) ? "higher" : "lower") : kind === "times" ? "times" : "apart",
+        text:
+          kind === "pctup"
+            ? "higher"
+            : kind === "times"
+              ? "times"
+              : // A before and an after are one thing twice, and it went up or down. Two sides are only so far apart.
+                kind === "pct" || (shapeOf(g) === "pairs" && !beside(g) && inTime(g) && (!points || points === counted) && !clockOf(g))
+                ? up && !beside(g)
+                  ? "higher"
+                  : "lower"
+                : "apart",
       },
     ];
   });
 }
 
-const told = new WeakMap<Graph, Told>();
+const told = new WeakMap<object, Told>();
 /** What the title speaks of, worked out once for a graph. */
 export function toldOf(g: Graph): Told {
-  const had = told.get(g);
+  const had = told.get(g.same);
   if (had) return had;
   const out = work(g);
-  told.set(g, out);
+  told.set(g.same, out);
   return out;
 }
+/** "Fell from 40.1 to 39.2 \u00b0C in two hours" says how long it took, and no fall of two degrees. A wait that fell by two hours did fall by two. */
+const tookSo = (title: string, from: number, to: number, g: Graph): boolean => {
+  const took = /^[\s\u00a0-](second|minute|hour|day|week|month|year)s?\b/i.exec(title.slice(to))?.[1]?.toLowerCase();
+  return (
+    !!took &&
+    g.col("v")?.type !== "date" &&
+    !clockOf(g) &&
+    !g.name("v").toLowerCase().includes(took) &&
+    /\b(?:in|within|over|after|for|every)\s+(?:(?:about|around|just|only|nearly|almost|under|the (?:first|last|next))\s+)*$/i.test(
+      title.slice(0, from),
+    )
+  );
+};
+/** Words that make a number of a title one below nought. */
+const DOWN =
+  /\b(?:below|under|beneath|less|fewer|lower|smaller|drop\w*|fell|fall\w*|los[est]\w*|cut\w*|down|minus|negative|short\w*|decreas\w*|declin\w*|reduc\w*|shr[aiu]nk\w*|sav\w+|worse|behind|deep\w*|cold\w*|cool\w*|quiet\w*|slow\w*|earl\w+|debts?|deficits?)\b/i;
 function work(g: Graph): Told {
   const all = marksOf(g).filter((m) => m.v !== null && m.at !== null),
     list = names(g),
@@ -463,7 +572,10 @@ function work(g: Graph): Told {
     tied.push([at, end]);
     if (kind === "v") {
       const m = own.get(rest ?? "");
-      if (m && meantBy(g, title, all)(m)) add(m, at, true);
+      // "About 20 more" is no reading of \u221220, whichever code took it for one.
+      if (m && m.v! < 0 && !/[-\u2212]\s*[\u00a3$\u20ac]?$/.test(title.slice(0, at)) && !/^[-\u2212]/.test(title.slice(at)) && !DOWN.test(title))
+        other = true;
+      else if (m && meantBy(g, title, all)(m)) add(m, at, true);
       else other = true;
     } else if (kind === "high" || kind === "low") add(endsOf(g, all, Math.max(0, list.indexOf(rest ?? "")))?.[kind], at, true);
     else if (kind === "limit") limit = true;
@@ -486,12 +598,12 @@ function work(g: Graph): Told {
         // "By 8 to 9 mm": the 8 has its unit only after the 9, and beside its line it needs one of its own.
         u = unitOf(g),
         own1 = !after && /^(?:move|gap)$/.test(kind) && /^[\d.,]+$/.test(num) && !clockOf(g) && lettered(u) ? withUnit(num, u) : num;
-      if (a && b && a.k !== b.k)
+      if (a && b && a.k !== b.k && !tookSo(title, at, end, g))
         moves.push({
           a,
           b,
           text: [own1, many ? "times" : after].filter(Boolean).join(" "),
-          say: many ? "" : b.v! < a.v! ? "lower" : "higher",
+          say: many ? "" : b.v! < a.v! ? "fell" : "rose",
         });
     } else if (kind === "cross") {
       const row = Math.max(0, list.indexOf(rest ?? "")),

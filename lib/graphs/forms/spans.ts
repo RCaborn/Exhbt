@@ -337,14 +337,14 @@ function pairsIn(t: Table): Found | null {
     null;
   if (!name) return null;
   const cs = own.filter((c) => c !== name && c.raw.length);
-  const build = (S: RegExp, E: RegExp, ok: (r: Read) => boolean): Pair[] => {
+  const build = (S: RegExp, E: RegExp, ok: (r: Read) => boolean, alike = false): Pair[] => {
     const A = cs.filter((c) => S.test(head(c)) && !(E.test(head(c)) && !S.test(head(c).replace(E, "")))),
       B = cs.filter((c) => E.test(head(c)) && !A.includes(c)),
       out: Pair[] = [],
       used = new Set<Col>();
     for (const a of A) {
       const ka = key(a, S),
-        b = B.find((q) => !used.has(q) && key(q, E) === ka) ?? (A.length === 1 && B.length === 1 ? B[0] : undefined);
+        b = B.find((q) => !used.has(q) && key(q, E) === ka) ?? (!alike && A.length === 1 && B.length === 1 ? B[0] : undefined);
       if (!b) {
         const L = cs.filter((c) => LAST.test(head(c)) && !!c.num && c !== a && !used.has(c)),
           q = L.find((c) => key(c, LAST) === ka) ?? (A.length === 1 && L.length === 1 ? L[0] : undefined),
@@ -366,6 +366,8 @@ function pairsIn(t: Table): Found | null {
     return out;
   };
   let P = build(START, END, (r) => r.kind !== "number");
+  // "Plan st" and "Plan fin" are short for a start and a finish where there are days under both and the rest of the heading is the same. "Mill st" and "Back end" are two places.
+  if (!P.length) P = build(/\b(?:strt|st|beg)\b/i, /\b(?:fin|fnsh|end)\b/i, (r) => r.kind === "date", true);
   if (!P.length) P = build(LOW, HIGH, (r) => r.kind === "number");
   if (!P.length) P = build(START, END, (r) => r.kind === "number" && cs.length <= 6);
   if (!P.length) {
@@ -385,7 +387,10 @@ function pairsIn(t: Table): Found | null {
   if (!P.length) return null;
   const k0 = P.map((p) => endsOf(t, p, rows)[0].kind),
     same = P.filter((_, i) => k0[i] === k0[0]),
-    plan = same.find((p) => PLAN.test(p.key)),
+    // "Pl st" beside "Act st" is the plan, and "pl" by itself is nothing.
+    plan =
+      same.find((p) => PLAN.test(p.key)) ??
+      (same.some((p) => DONE.test(p.key) || /^act$/i.test(p.key)) ? same.find((p) => /^(?:pl|pln|plnd|sch|sched|tgt)$/i.test(p.key)) : undefined),
     done = same.find((p) => DONE.test(p.key)) ?? (plan ? same.find((p) => p !== plan) : undefined),
     use = plan && done ? [plan, done] : same.length === 2 ? same : same.slice(0, 1);
   return { name, pairs: use, kind: k0[0]!, plan: !!plan && !!done };

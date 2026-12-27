@@ -28,7 +28,7 @@ const bits = (s: string): string[] =>
     .filter(Boolean)
     .map((w) => w.replace(/\u2060/g, "-"));
 /** What the names of the parts don't share, and what it is: "before" and "after" are files, "Site A" and "Site B" sites. Null where the names say nothing. */
-export function partNames(names: readonly string[], kind: "file" | "sheet" = "file"): { head: string; of: string[] } | null {
+export function partNames(names: readonly string[], kind: "file" | "sheet" | "table" = "file"): { head: string; of: string[] } | null {
   const L = names.map(bits),
     low = L.map((l) => l.map((w) => w.toLowerCase())),
     least = Math.min(...L.map((l) => l.length));
@@ -91,7 +91,7 @@ export function stacked(raw: readonly RawTable[], prose: Sentence[] = []): Stack
     const own = told(l),
       names = partNames(
         l.map((t) => (sheets ? (t.from.part ?? "") : t.from.file)),
-        sheets ? "sheet" : "file",
+        !sheets ? "file" : l[0]!.from.kind === "csv" ? "table" : "sheet",
       );
     if (!names && !own) continue;
     const order = l
@@ -138,6 +138,7 @@ export function stacked(raw: readonly RawTable[], prose: Sentence[] = []): Stack
         ...(stay ? { joined: true } : {}),
         ...(head ? { part: is } : {}),
         ...(over.length ? { over } : {}),
+        apart: each.flatMap((q) => [...q.sums, ...q.worked, ...q.alone].map((r) => r.find((c) => c.trim()) ?? "")),
         ...(unit ? { unit } : {}),
         ...(codes ? { codes: front(codes) } : {}),
         ...(answers ? { order: front(answers) } : {}),
@@ -145,6 +146,9 @@ export function stacked(raw: readonly RawTable[], prose: Sentence[] = []): Stack
         notes: [
           ...new Set(parts.flatMap((t) => t.notes ?? [])),
           ...totalsLeft(each.flatMap((q) => q.sums)),
+          ...(each.some((q) => q.worked.length)
+            ? [`${each.reduce((n, q) => n + q.worked.length, 0)} rows worked out from the rows over them are left out.`]
+            : []),
           // Nobody else is told what a file is called: people name one after themselves.
           `${sheets ? `${named.charAt(0).toUpperCase()}${named.slice(1)}` : `${["", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][parts.length] ?? parts.length} files`} have the same columns, so they are read as one table${head ? `, and \u201c${head}\u201d says which of them a row is from` : ""}.`,
         ],
@@ -162,7 +166,7 @@ export function stacked(raw: readonly RawTable[], prose: Sentence[] = []): Stack
       all,
       parts,
       grid: {
-        name: `${sheets ? `${first.from.file}, sheets ` : ""}${named}, one under the other`,
+        name: `${sheets ? `${first.from.file}, ${first.from.kind === "csv" ? "tables" : "sheets"} ` : ""}${named}, one under the other`,
         from: all.from,
         ...(stay
           ? { cells: [[line]], at: [1], n: 1, lines: [line], joined: true }

@@ -1,16 +1,28 @@
 import type { Source } from "./recipe";
 
+/** "Other 20 codes", "The other 12", "20 others", "All others (31)", "Remaining 9 streets": how many there are says that they are what is left. */
+const COUNTED =
+  /^(?:(?:all )?(?:the )?(?:other|others|rest|remaining)(?: \d+(?: \p{L}+){0,2}| \p{L}+s \(\d+\)| \(\d+(?: \p{L}+)?\))|(?:the )?\d+ (?:others|other \p{L}+s|remaining \p{L}+s))$/iu;
 /** What is left once everything with a name has been named: "Other", "Something else". */
 export const isRest = (name: string): boolean =>
+  COUNTED.test(name.trim()) ||
   /^(?:(?:all )?(?:the )?others?(?: (?:reasons?|causes?|types?|kinds?|things?|answers?|items?|brands?|costs?|sources?|uses?|topics?|subjects?))?|(?:something|anything|everything) else|the rest|misc(?:ellaneous)?\.?|none of (?:these|the above))$/i.test(
     name.trim(),
   );
 
+const COUNT = ["", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+/** The five of "All five kinds". */
+const countIn = (name: string): number => {
+  const n = /^all\s+(?:the\s+)?([a-z]+|\d+)\s/i.exec(name.trim())?.[1]!.toLowerCase();
+  return !n ? -1 : /^\d/.test(n) ? Number(n) : COUNT.indexOf(n);
+};
 /**
  * A row for them all together, "Whole class (28)", "All wards", "Overall": it is none of the groups it stands beside. "All three stresses" is one of them, the genes that
  * changed under each.
  */
-export const isAll = (name: string): boolean =>
+export const isAll = (name: string, others?: number): boolean =>
+  // "All five kinds" beside the five of them is everything.
+  countIn(name) === others ||
   /^(?:(?:the\s+)?whole\s+(?:class|group|sample|school|year|cohort|team|country|town|site|store|shop)|all\s+(?!(?:two|three|four|five|six)\b)(?:the\s+)?(?:\d+\s+)?(?:\p{L}+\s+)?\p{L}+s|overall|total|everyone|everybody|combined|all)(?:\s*\([^)]*\))?$/iu.test(
     name.trim(),
   );
@@ -54,7 +66,7 @@ export type Numbers = {
   >;
   /** The numbers are times, printed "1:39": minutes and seconds, or hours and minutes. */
   clock?: "min" | "h";
-  /** The same of a cloud's scale along the bottom. */ clockAt?: "min" | "h";
+  /** The same of a cloud's scale along the bottom. */ clockAt?: "min" | "h" | "day";
   /** A day from one column of the file and a time from another stand as one moment along the bottom. */ moments?: true;
   /** The unit of the file's own column, where the numbers were worked out. */
   column?: string;
@@ -67,6 +79,8 @@ export type Numbers = {
   called?: { at?: string; v?: string };
   /** "average" or "median" where each entry is a reading and the picture shows the middle of them. */
   how?: "average" | "median";
+  /** "the highest of 2 to 3 readings", where the write-up takes the best of what stands in one place and so does the picture. */
+  best?: string;
   /** Whose each of those readings is, where every reading behind an average is somebody else's: "student". */ readingIs?: string;
   /** A row with only one of its two numbers counts in that one's average, as it does in the write-up. */ every?: true;
   /** The numbers are days: a planned date and an actual one. */

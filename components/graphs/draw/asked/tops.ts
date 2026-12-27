@@ -28,7 +28,17 @@ export const LOW = /\b(?:lowest|minimum|bottomed out|troughs?)\b/i,
   /** With one of these between them the number belongs to something else. */
   APART =
     /\b(?:and|but|while|whereas|then|before|after|when|once|until|by|from|to|than|as|times|for|with|within|over|under|above|below|between|across|per)\b/i,
-  LARGE = /^\s?(?:thousand|million|billion|k\b|m\b(?!\w))/i;
+  LARGE = /^\s?(?:thousand|million|billion|k\b|m\b(?!\w))/i,
+  /** "Four times", "3-fold", "2.5×": how many times as high, and no height. */
+  TIMES = /^[\s-]?(?:times|fold|\u00d7|x)(?![\p{L}\d])/iu;
+
+/** "15 to 20 cm", from its first number: the second, and the unit that is both of theirs. "From a peak of 62 to 9" goes down, and is no range. */
+const RANGE = /^\s*(?:to|\u2013|\u2014|-)\s*(\d+(?:\.\d+)?)\s*(\p{L}+|%)?/iu;
+function rangeAt(title: string, w: Written): { to: number; unit?: string } | null {
+  const m = RANGE.exec(title.slice(w.end)),
+    to = Number(m?.[1]);
+  return m && to > w.v ? { to, unit: m[2] } : null;
+}
 
 /** The numbers a title gives as the highest or the lowest: "peaked at 5.7 kN", "the lowest rent, £410", "5.7 kN at its peak". */
 export function extremes(title: string): { high: boolean; w: Written }[] {
@@ -38,7 +48,7 @@ export function extremes(title: string): { high: boolean; w: Written }[] {
     const from = all[k - 1]?.end ?? 0,
       before = title.slice(from, w.at),
       word = [...before.matchAll(EITHER)].at(-1);
-    if (LARGE.test(title.slice(w.end)) && !w.unit) return [];
+    if ((LARGE.test(title.slice(w.end)) && !w.unit) || TIMES.test(title.slice(w.end))) return [];
     if (word) {
       const gap = TO.exec(before.slice(word.index + word[0].length));
       // "The highest of 12 wards" counts the wards.
@@ -66,7 +76,9 @@ function ofMeasure(g: Graph, w: Written, title: string): boolean {
   )
     return false;
   if (w.unit) return own ? normaliseUnit(w.unit) === normaliseUnit(own) || unitFactor(w.unit, own) === 1 : false;
-  // "Peaked at 14 days": the word after it is a unit that code doesn't tie to a number.
+  // "Peaked at 14 days": the word after it is a unit that code doesn't tie to a number. "Peaked 15 to 20 cm down": the unit is the first number's too.
+  const range = rangeAt(title, w)?.unit;
+  if (range && isUnit(range)) return own ? normaliseUnit(range) === normaliseUnit(own) || unitFactor(range, own) === 1 : false;
   const after = /^\s*(\p{L}+)/u.exec(title.slice(w.end))?.[1];
   if (own && after && isUnit(after)) return false;
   return (
@@ -93,7 +105,8 @@ export function notTheEnd(g: Graph, title: string): string | null {
         ...(pooled(g) ? [g.val("v").filter((v): v is number => v !== null)] : []),
         midsOf(g).map((q) => q.v),
       ].filter((l) => l.length > 1);
-    if (!lists.length || lists.some((l) => near(end(l), w))) continue;
+    const range = rangeAt(title, w);
+    if (!lists.length || lists.some((l) => near(end(l), w) || (range !== null && end(l) >= w.v && end(l) <= range.to))) continue;
     const own = rows.length === 1 && lists[1] ? end(lists[1]) : end(lists[0]!);
     return `The title says that the ${high ? "highest" : "lowest"} was ${title.slice(w.at, w.end).trim()}, and the picture's is ${shape === "shares" ? `${own.toFixed(w.dp)}%` : show(g, own)}`;
   }

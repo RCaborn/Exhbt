@@ -10,6 +10,7 @@ import { written } from "./written";
 /** Files that keep several numbers in one row: a column for each step of time, for each question about one thing, or for each go. */
 
 type Steps = { v: number[]; dp: number; date?: boolean; steps?: string[]; said?: string[]; clockAt?: "min"; called: string };
+const TIMED = /\b(?:time|hours?|minutes?|mins?|seconds?|secs?|days?)\b/i;
 const heading = (c: Col): string => squash((c.say ?? c.name).replace(/_+/g, " ").replace(/\s*[([][^)\]]*[)\]]\s*$/, ""));
 /**
  * "5 min", "10 min" and "60 min", or "Position 1" to "Position 15": each step along the bottom has a column of its own, and every row of the file runs along them. Null
@@ -26,6 +27,10 @@ export function stepsAcross(Y: readonly Col[], name: string, text: string): Step
   if (steps) return null;
   // "Sprint1" to "Sprint6" are 1 to 6 beside the word itself, and "5 min" stays as it is.
   if (/^\p{L}{2,}\s?\d/u.test(heads[0]!)) delete at.said;
+  // "t6h" is 6 h, and "t15" under "Time, minutes" is 15. "T1" to "T4" with no word of time may be four treatments.
+  const clock = heads.map((h) => /^t ?(\d+(?:\.\d+)?) ?(h|hrs?|mins?|s|secs?|d|days?)?$/i.exec(h));
+  if (clock.every((q) => q && q[2] === clock[0]![2]) && (clock[0]![2] || TIMED.test(name)))
+    return { ...at, said: clock.sort((a, b) => Number(a![1]) - Number(b![1])).map((q) => [q![1], q![2]].filter(Boolean).join(" ")), called: "Time" };
   const m = /^(\D*?)[-\u2212]?\d[\d.,]*(\D*)$/.exec(heads[0]!),
     word = squash(m?.[1] ?? "") || squash(m?.[2] ?? "");
   return { ...at, called: word.charAt(0).toUpperCase() + word.slice(1) };
@@ -63,7 +68,7 @@ export function nounIn(c: Col): string {
     .trim()
     .toLowerCase()
     .replace(/(?<=[^s])s$/, "");
-  return /^[a-z]{4,}$/.test(word) && !/^(?:part|subj|resp\w*|name|case|user|people|person|subject|participant)$/.test(word) ? word : "person";
+  return /^[a-z]{4,}$/.test(word) && !/^(?:part|subj|resp\w*|name|user|people|person|subject|participant)$/.test(word) ? word : "person";
 }
 /**
  * Response times of 22 people, eight tries each at every angle. Many write-ups take each person's own average first, and the numbers they print say whether they did:

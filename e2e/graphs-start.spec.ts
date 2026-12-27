@@ -94,12 +94,12 @@ async function takeIn(page: Page, id: string) {
 test("made while they look at their page, with no word of it there, and in the project when they open it", async ({ page }) => {
   await turnOn(page);
   const { id, said, asked } = await build(page);
-  await expect.poll(() => said, { timeout: 120_000 }).toEqual([...["plan", "eye", "keep"].map((step) => ({ step, status: 200 })), { step: "done", status: 204 }]);
+  await expect.poll(() => said, { timeout: 120_000 }).toEqual([...["plan", "eye", "title", "keep"].map((step) => ({ step, status: 200 })), { step: "done", status: 204 }]);
   expect(await serverKeeps(page)).toBe(0);
   await expect(page.getByRole("heading", { name: /^Here’s your exhbt/ })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("body")).not.toContainText(/making a graph|your graph is/i);
   await takeIn(page, id);
-  expect(asked).toEqual(["plan", "eye", "keep", "done"]);
+  expect(asked).toEqual(["plan", "eye", "title", "keep", "done"]);
 });
 
 test("left while the plan is on its way: the next page goes on, and each call is paid for once", async ({ page }) => {
@@ -110,10 +110,10 @@ test("left while the plan is on its way: the next page goes on, and each call is
   // Not the project's editor: any page of the app goes on with it.
   await page.goto("/account");
   await expect.poll(() => asked, { timeout: 120_000 }).toContain("keep");
-  await expect.poll(() => [...new Set(asked)]).toEqual(["plan", "eye", "keep", "done"]);
-  for (const step of ["graph_plan", "graph_eye"]) expect(await calls(page, step), step).toBe(1);
+  await expect.poll(() => [...new Set(asked)]).toEqual(["plan", "eye", "title", "keep", "done"]);
+  for (const step of ["graph_plan", "graph_eye", "graph_main", "graph_title"]) expect(await calls(page, step), step).toBe(1);
   await takeIn(page, id);
-  for (const step of ["graph_plan", "graph_eye"]) expect(await calls(page, step), step).toBe(1);
+  for (const step of ["graph_plan", "graph_eye", "graph_main", "graph_title"]) expect(await calls(page, step), step).toBe(1);
 });
 
 test("left while its picture is being looked at: the same picture is made again and the answer that was paid for is used", async ({ page }) => {
@@ -122,7 +122,16 @@ test("left while its picture is being looked at: the same picture is made again 
   await expect.poll(() => asked, { timeout: 90_000 }).toContain("eye");
   await page.goto(`/exhbts/${id}/edit`);
   await takeIn(page, id);
-  for (const step of ["graph_plan", "graph_eye"]) expect(await calls(page, step), step).toBe(1);
+  for (const step of ["graph_plan", "graph_eye", "graph_main", "graph_title"]) expect(await calls(page, step), step).toBe(1);
+});
+
+test("left while two titles are being weighed: the next page has the same two, and nobody pays twice", async ({ page }) => {
+  await turnOn(page);
+  const { id, asked } = await build(page, "stand-in: graph slow, stand-in: title mended");
+  await expect.poll(() => asked, { timeout: 90_000 }).toContain("pick");
+  await page.goto(`/exhbts/${id}/edit`);
+  await takeIn(page, id);
+  for (const [step, n] of [["graph_plan", 1], ["graph_eye", 1], ["graph_main", 1], ["graph_title", 2]] as const) expect(await calls(page, step), step).toBe(n);
 });
 
 test("a connection lost while the plan is on its way: the answer that was paid for is asked for again", async ({ page }) => {
@@ -135,8 +144,8 @@ test("a connection lost while the plan is on its way: the answer that was paid f
     await route.abort("connectionreset");
   });
   const { asked } = await build(page);
-  await expect.poll(() => asked, { timeout: 120_000 }).toEqual(["plan", "plan", "eye", "keep", "done"]);
-  for (const step of ["graph_plan", "graph_eye"]) expect(await calls(page, step), step).toBe(1);
+  await expect.poll(() => asked, { timeout: 120_000 }).toEqual(["plan", "plan", "eye", "title", "keep", "done"]);
+  for (const step of ["graph_plan", "graph_eye", "graph_main", "graph_title"]) expect(await calls(page, step), step).toBe(1);
 });
 
 test("left while the graph is being kept: the next page keeps it, and nothing is paid for again", async ({ page }) => {
@@ -155,9 +164,9 @@ test("left while the graph is being kept: the next page keeps it, and nothing is
   expect(await serverKeeps(page)).toBe(1);
   await page.goto("/account");
   await expect.poll(() => asked, { timeout: 120_000 }).toContain("done");
-  expect(asked).toEqual(["plan", "eye", "keep", "plan", "eye", "keep", "done"]);
+  expect(asked).toEqual(["plan", "eye", "title", "keep", "plan", "eye", "title", "keep", "done"]);
   await takeIn(page, id);
-  for (const [step, n] of [["graph_plan", 1], ["graph_again", 0], ["graph_eye", 1]] as const) expect(await calls(page, step), step).toBe(n);
+  for (const [step, n] of [["graph_plan", 1], ["graph_again", 0], ["graph_eye", 1], ["graph_main", 1], ["graph_title", 1]] as const) expect(await calls(page, step), step).toBe(n);
   expect(await serverKeeps(page)).toBe(0);
 });
 
@@ -166,7 +175,7 @@ test("a connection lost once while the graph is being kept: it is sent again", a
   let lost = 0;
   await page.route(/\/graph$/, (route) => (lost++ ? route.continue() : route.abort("connectionreset")));
   const { id, asked } = await build(page);
-  await expect.poll(() => asked, { timeout: 120_000 }).toEqual(["plan", "eye", "keep", "keep", "done"]);
+  await expect.poll(() => asked, { timeout: 120_000 }).toEqual(["plan", "eye", "title", "keep", "keep", "done"]);
   await takeIn(page, id);
 });
 
@@ -181,7 +190,7 @@ test("a connection that stays away while the graph is being kept: it waits, and 
   expect(await waits(page)).toBe("1");
   away = false;
   await takeIn(page, id);
-  for (const [step, n] of [["graph_plan", 1], ["graph_again", 0], ["graph_eye", 1]] as const) expect(await calls(page, step), step).toBe(n);
+  for (const [step, n] of [["graph_plan", 1], ["graph_again", 0], ["graph_eye", 1], ["graph_main", 1], ["graph_title", 1]] as const) expect(await calls(page, step), step).toBe(n);
 });
 
 test("nothing to draw: nothing is left waiting, and nothing is said", async ({ page }) => {

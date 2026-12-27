@@ -224,7 +224,7 @@ The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (
 
 `EXHBT_GRAPHS` is off, and only the founders have it on. Before anyone else gets it:
 
-- **The privacy policy needs a new sentence, and a founder has to say yes to it first.** Haiku now looks at each graph before the student sees it. The proposed words, for the list of what we use Anthropic's Claude Haiku model for: "We then send a picture of the finished graph, with your write-up, so it can check that the graph is right." It isn't on the live policy yet.
+- **The privacy policy needs a new sentence, and a founder has to say yes to it first.** Haiku now looks at each graph before the student sees it, and may reword its title. The proposed words, for the list of what we use Anthropic's Claude Haiku model for: "We then send a picture of the finished graph, with your write-up, so it can check that the graph is right and that its title says what you found." It isn't on the live policy yet.
 - **The cookie policy needs one too, with the same yes.** Under "What your browser stores" it says the start keeps files "until you finish, clear them or log out". With the new graphs they can stay after someone has finished, while the graph is made. The proposed words, after that sentence: "If your graph isn't ready when you finish, this browser keeps the project's files until it is, and then the graph until you open the project's editor, for up to 7 days in all. Clearing your answers or logging out removes them." It isn't on the live policy yet either.
 - **Apply `supabase/migrations/20261224000000_graph_plan.sql`** to the live database, so that the cost of each call is logged. The graphs work without it.
 - **Run `npm run probe:ai` and `npm run measure:ai -- --only graph`** by hand. They are paid for, so say what they cost first (decision 0029).
@@ -238,6 +238,10 @@ Each of these is a runtime variable. To turn one on for everyone, add it as `on`
 
 - `EXHBT_GRAPHS`: the new graphs.
 - `EXHBT_PLANETS`: Home opens on 12,000 planets. It waits for `EXHBT_GRAPHS`, so turn that on first or with it. Check it at `https://www.exhbt.co.uk/api/health?only=planets`.
+- `EXHBT_LINES`: lines for a job (decision 0067). Check it at `https://www.exhbt.co.uk/api/health?only=lines`. Before it goes on:
+  - **A founder says yes to the privacy policy's new words.** They come by themselves while it is on: that the words of every published project and the text each was drafted from go to Anthropic, what is taken out first, and what we keep. They are in `app/(marketing)/legal/[doc]/page.tsx`, under `lines`. Set the policy's date in `lib/legal.ts` to the day it goes on.
+  - **Max's list on the Pricing page needs a line for it.** `planFeatures` in `lib/entitlements.ts` is the one place; the line about openings there shows how a line waits for its switch. It isn't written yet.
+  - **Run `npm run probe:ai` and `npm run measure:ai -- --only "job lines"`** by hand. They are paid for, so say what they cost first (decision 0029).
 
 ## Search engines
 

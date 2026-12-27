@@ -23,5 +23,10 @@ export const PICTURED = join(FIXTURES, "pictures");
 export const STAGED = join(FIXTURES, "stages-graphs.json.gz");
 /** The rules a plan is asked for by, as they were tried. */
 export const RULES = join(FIXTURES, "asked-rules.txt");
+/** The rules the second reader is asked by, as they were tried. */
+export const RULES_MAIN = join(FIXTURES, "main-rules.txt");
+/** The rules of the two who read the title last: one mends it, the other picks the one to print. */
+export const RULES_TITLE = join(FIXTURES, "title-rules.txt");
+export const RULES_PICK = join(FIXTURES, "pick-rules.txt");
 /** The answers those rules were given stay with the engine. */
 export const TRIED = join(FIXTURES, "asked-rules-tried.txt");

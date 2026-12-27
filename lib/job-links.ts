@@ -32,10 +32,10 @@ export type JobLinkItem = { id: string; slug: string; doc: ExhbtDoc; reason: str
 export type LoadedJobLink = {
   /**
    * The link without what is the owner's only: the advert it was made from, `reasons` and `kept`, which it holds for exhbts
-   * it no longer shows, `matched`, `missing`, and each pick's match and answer (an item carries the match its page prints).
+   * it no longer shows, `matched`, `missing`, the `lines` for their CV, and each pick's match and answer (an item carries the match its page prints).
    * The page is handed the whole of this, and in development React writes a server component's props into the page it sends.
    */
-  link: Omit<JobLink, "reasons" | "kept" | "missing" | "matched" | "listingText" | "listingUrl">;
+  link: Omit<JobLink, "reasons" | "kept" | "missing" | "matched" | "lines" | "listingText" | "listingUrl">;
   username: string;
   displayName: string;
   photoUrl: string | null;
@@ -105,12 +105,13 @@ async function assemble(link: JobLink, username: string): Promise<LoadedJobLink 
   );
   if (items.length === 0) return null;
   const profile = await store.getPortfolioProfile(link.userId);
-  // Left out, so nothing kept for an exhbt taken off the link, no unanswered match, no advert and not what is missing reaches a visitor's page.
+  // Left out, so nothing kept for an exhbt taken off the link, no unanswered match, no advert, no line for their CV and not what is missing reaches a visitor's page.
   const shown: LoadedJobLink["link"] & Partial<JobLink> = { ...link, picks: link.picks.map((p) => ({ exhbtId: p.exhbtId, reason: reasonOf(p) })) };
   delete shown.reasons;
   delete shown.kept;
   delete shown.missing;
   delete shown.matched;
+  delete shown.lines;
   delete shown.listingText;
   delete shown.listingUrl;
   const displayName = profile.name?.trim() || username;

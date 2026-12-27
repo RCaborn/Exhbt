@@ -5,5 +5,5 @@ import { type AskedPlan, AskedSchema } from "@/lib/graphs/asked";
 export function newer(old: any): AskedPlan {
   const f = old.file ?? {},
     y = Array.isArray(f.y) ? f.y : f.y ? [f.y] : [];
-  return AskedSchema.parse({ also: [], ...old, file: { over: "", times: "", called: [], rowIs: "", ...f, y } });
+  return AskedSchema.parse({ result: "", needs: [], also: [], ...old, file: { over: "", times: "", called: [], rowIs: "", ...f, y } });
 }

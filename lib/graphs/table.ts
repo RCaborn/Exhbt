@@ -18,10 +18,14 @@ import {
   type Cell,
   type Grain,
   isUnit,
+  yearOf,
 } from "./num";
 import { unitWords } from "./units";
+import { footed } from "./footed";
 import { cellSaysOut, leftOut, saysDropped, saysOut, saysWhy, tame, type Sentence } from "./text";
 import { timesIn } from "./when";
+import { unitInName } from "./units";
+import { bound, countBelow, type As } from "./below";
 import { has } from "./col";
 import { namesColumn } from "./reader";
 import { readKeys } from "./key";
@@ -35,6 +39,7 @@ export type Col = {
   name: string;
   short: string;
   /** The column's short name in the file, "Q7_3", where its heading is the question itself. */ code?: string;
+  /** How the write-up counts its readings under a limit, "<0.05", where it says so: below.ts. */ below?: As;
   /** These are a chart's error bars, and this is the column they are on. They are no readings of their own, so nothing is worked out from them. */ errorOf?: string;
   /** The name in a sentence, when it isn't the whole heading: the last part of a merged one. */ say?: string;
   type: ColumnType;
@@ -97,11 +102,13 @@ export type Table = {
   notes: string[];
   rowName: string;
   /** The rows of totals that were left out of `n`, cell by cell along the first `cols`: a review's answer for all its studies together is one. */ sums?: string[][];
+  /** What the reader took out of the rows, cell by cell: the names of totals, a line of one cell between the readings, the headings. A plan that leaves one of them out finds it gone already. */ apart?: string[];
   /** The write-up gives this many of them itself, so its word stands whatever anyone else calls a row. */ rowSaid?: boolean;
   /** What the rows hold, where each is a group: 51 pupils in 3 groups. */ holds?: { n: number; what: string };
   confirm?: boolean;
   /** Two or three files of one shape, one under the other, that stay tables of their own beside this one. */ joined?: boolean;
   more?: number;
+  /** Its rows were lists inside the records of a file: five of them are one record's five readings. */ opened?: boolean;
   made?: boolean;
   /** A wide table turned round: the columns that hold the thing, when, and the value. */ turned?: { thing: string; when: string; value: string };
   /** The table that holds this one's columns turned round, which is the one to draw. */ turnedInto?: string;
@@ -126,6 +133,7 @@ const SCALE =
   /\b(?:(?:dis)?agree|(?:un|dis)?satisfied|(?:un)?likely|never|rarely|always|often|(?:very|extremely|not at all) \w+|low|medium|high|poor|good|excellent|none|mild|moderate|severe|first|second|third|under \d|over \d|\d+ ?(?:-|\u2013|to) ?\d+)\b/i;
 
 export const isNum = (c: Col) => !!c.num && (c.type === "number" || c.type === "order" || c.type === "group");
+export { bound } from "./below";
 export { has, numeric, sayCol } from "./col";
 
 /** A long question cut to fit, at a word and with a mark to say so. Brackets go first, then the words. */
@@ -141,7 +149,7 @@ function shortHead(s: string): string {
 export const TYPED =
   /^(?:\[?h{1,2}\]?:m{1,2}(?::s{1,2})?(?: ?[ap]m)?|m{1,2}:s{1,2}(?:\.0+)?|d{1,2}[/. -]m{1,3}(?:[/. -]y{2,4})?|y{4}[/. -]m{2}[/. -]d{2})$/i;
 /** The row of units many people put under their headings, "", "km", "mg/l N", "mg/l N": it says what the columns are in, and is no reading. */
-function unitRow(row: string[], head: string[], rest: string[][]): (string | undefined)[] | null {
+export function unitRow(row: string[], head: string[], rest: string[][]): (string | undefined)[] | null {
   const got = head.map((_, i) => {
     const s = (row[i] ?? "")
         .trim()
@@ -220,7 +228,7 @@ const words = (r: string[]) =>
 export function ownRows(
   raw: RawTable,
   said: Sentence[],
-): { rows: string[][]; given: (string | undefined)[] | null; alone: string[][]; sums: string[][]; left: string[] } {
+): { rows: string[][]; given: (string | undefined)[] | null; alone: string[][]; sums: string[][]; worked: string[][]; left: string[] } {
   let rows = raw.rows;
   const width = raw.head.length,
     given = unitRow(rows[0] ?? [], raw.head, rows.slice(1));
@@ -234,8 +242,13 @@ export function ownRows(
   const isTotal = (r: string[]) => TOTAL.test(words(r)) || ALL_OF.test(words(r));
   const totals = rows.filter(isTotal),
     sums = totals.length && totals.length < rows.length / 3 ? totals : [];
+  const under = sums.length ? rows.length - 1 - rows.lastIndexOf(sums.at(-1)!) : 0;
   if (sums.length) rows = rows.filter((r) => !isTotal(r));
-  return { rows, given, alone, sums, left: totalsLeft(sums) };
+  // "SD", "Min", "Max" and "n" under the same rows are worked out from them too.
+  const foot = ["csv", "sheet"].includes(raw.from.kind)
+    ? footed(rows, !!raw.comma, under, raw.loss ?? losses(raw, rows, said))
+    : { rows, out: [], notes: [] };
+  return { rows: foot.rows, given, alone, sums, worked: foot.out, left: [...totalsLeft(sums), ...foot.notes] };
 }
 /** What "How the data was read" says of the rows of totals. */
 export const totalsLeft = (sums: readonly string[][]): string[] =>
@@ -249,7 +262,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     width = raw.head.length;
   for (const q of raw.notes ?? []) notes.push(tame(q));
   if (!raw.rows.length || !width) return null;
-  const { rows, given, alone, sums, left } = ownRows(raw, said),
+  const { rows, given, alone, sums, worked, left } = ownRows(raw, said),
     at: number[] = [];
   notes.push(...left);
   const n = rows.length;
@@ -278,7 +291,8 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     }
     let name = shortHead(tame(head[c] || (c === 0 ? namesColumn(cells, raw.caption, said) : "") || `Column ${c + 1}`)) || `Column ${c + 1}`;
     if (name === "__proto__") name = "proto"; // the one name no object can hold
-    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${name.slice(0, 36)} ${k}`;
+    const first = name.slice(0, 36);
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = `${first} ${k}`;
     taken.add(name.toLowerCase());
     const half = halves(cells, said),
       near = half ?? hedged(cells, said);
@@ -326,7 +340,11 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
     rowName: "row",
     confirm: raw.confirm,
     more: raw.more,
+    ...(raw.opened ? { opened: true } : {}),
     ...(sums.length ? { sums: sums.slice(0, 4).map((r) => at.map((c) => squash(r[c] ?? ""))) } : {}),
+    apart: [
+      ...new Set([...(raw.apart ?? []), ...raw.head, ...(raw.over ?? []), ...[...sums, ...worked, ...alone].map(words)].map(squash).filter(Boolean)),
+    ].slice(0, 200),
   };
   // "Within 24 hours" over a column of answers is no unit: the whole heading is its name.
   for (const c of cols)
@@ -351,6 +369,7 @@ export function toTable(raw: RawTable, id: string, said: Sentence[]): Table | nu
       );
   if (!tied && !cols.some((c) => c.num || c.type === "date" || c.type === "group") && !holdsEnds(cols) && !holdsMoments(cols)) return null;
   readKeys(t, [raw.caption ?? "", ...(raw.over ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")], said);
+  countBelow(t, said);
   fillFromPartner(t);
   orphanUnits(t);
   leaveOut(t, said, [raw.caption ?? "", ...(raw.over ?? []), ...(raw.notes ?? []), ...alone.map((r) => r.find((c) => c.trim()) ?? "")]);
@@ -408,11 +427,65 @@ export function losses(raw: RawTable, rows: string[][], said: Sentence[]): boole
 const mostly = (ok: number, full: number, c0: boolean) =>
   ok >= full * 0.8 || (!c0 && ((full - ok === 1 && ok >= 2) || (ok >= 6 && ok >= full * 0.7)));
 
-/** "<2" in a column of numbers: a reading that is only known to be under something. It has no place of its own on a scale. */
-export function bound(c: string): { way: "less" | "more"; than: string } | null {
-  const q =
-    /^\s*(?:([<\u2264]|less than|under|below|fewer than)|([>\u2265]|more than|over|above))\s*([\u2212-]?\d[\d,]*(?:\.\d+)?)\s*\S{0,6}\s*$/i.exec(c);
-  return q ? { way: q[1] ? "less" : "more", than: q[3]! } : null;
+/**
+ * "3 May" among full dates that are all in 2026, and that it falls among: whoever typed it left the year out once. Dates in two years, or a day outside the time that the
+ * others cover, say nothing for certain, and stay without one.
+ */
+function yearless(cells: string[], mdy: boolean): { cells: string[]; of: number; year: number } | null {
+  const full = cells.flatMap((c) => {
+      const d = isGap(c) ? null : parseDay(c, mdy);
+      return d && (d.grain === "day" || d.grain === "time") ? [d.d] : [];
+    }),
+    years = new Set(full.map(yearOf));
+  if (full.length < 5 || years.size !== 1 || full.length * 2 < cells.filter((c) => !isGap(c)).length) return null;
+  const year = [...years][0]!,
+    lo = Math.min(...full),
+    hi = Math.max(...full);
+  // A month either side, as long as that leaves only one year for it.
+  const room = hi - lo < 300 ? 31 : 1;
+  let of = 0,
+    lost = 0;
+  const out = cells.map((c) => {
+    const s = c.trim();
+    if (!/^(?:\d{1,2}(?:st|nd|rd|th)?[ -]?[a-z]{3,9}|[a-z]{3,9} \d{1,2}|\d{1,2}[/.-]\d{1,2})$/i.test(s) || parseDay(s, mdy)) return c;
+    const t = /^([a-z]{3,9}) (\d{1,2})$/i.exec(s),
+      day = t
+        ? `${t[2]} ${t[1]} ${year}`
+        : /^\d+\D\d+$/.test(s)
+          ? `${s}/${year}`.replace(/[.-]/g, "/")
+          : `${s.replace(/^(\d{1,2})([a-z])/i, "$1 $2").replace(/^(\d{1,2}) (st|nd|rd|th)\b/i, "$1$2")} ${year}`,
+      d = parseDay(day, mdy);
+    if (d?.grain !== "day" || d.d < lo - room || d.d > hi + room) {
+      if (d) lost++;
+      return c;
+    }
+    of++;
+    return day;
+  });
+  // "10 Feb" under "14 Dec 2025" is the next year's, where the days run on down the column: nothing may go back for it.
+  const runs = (l: number[]) => l.every((v, i) => !i || v >= l[i - 1]!) || l.every((v, i) => !i || v <= l[i - 1]!),
+    all = out.flatMap((c) => {
+      const d = isGap(c) ? null : parseDay(c, mdy);
+      return d && (d.grain === "day" || d.grain === "time") ? [d.d] : [];
+    });
+  if (runs(full) && !runs(all)) return null;
+  // One that can't be placed leaves them all as they were typed: a count of them would be one short.
+  return of && !lost ? { cells: out, of, year } : null;
+}
+/**
+ * "23,5" in a file whose commas part no thousands. "1,3" and "2,4" down a column of ticked answers are two answers each, the smaller one first. "21,15" and "21,18" are the
+ * scores of two games, and "10,12" two rooms: what stands after a decimal comma goes all the way up to 9 or 99, and in pairs it seldom does.
+ */
+function commas(cells: string[]): boolean {
+  const l = cells.filter((c) => !isGap(c)).map((c) => c.trim()),
+    m = l.map((c) => /^[-\u2212]?(\d+),(\d{1,2})$/.exec(c));
+  return (
+    m.filter(Boolean).length >= Math.max(3, l.length * 0.6) &&
+    (new Set(m.flatMap((q) => (q ? [q[2]!.length] : []))).size > 1 || m.some((q) => q && Number(q[2]!.padEnd(2, "0")) >= 60)) &&
+    // A cell or two in words are gaps here as they are in any column. One with a point, or with three digits after its comma, means that a comma is something else.
+    l.every((c, i) => m[i] || /^[-\u2212]?\d+$/.test(c) || /^[<>]\s?\d+,\d{1,2}$/.test(c) || !/\d[.,]\d/.test(c)) &&
+    (m.every((q) => !q || q[2]!.length === 2) || m.filter((q) => q && (Number(q[1]) > 9 || Number(q[2]) <= Number(q[1]))).length >= 3)
+  );
 }
 function typed(name: string, heading: string, cells: string[], comma: boolean, notes: string[], c0 = false, loss = false, order?: string[]): Col {
   const n = cells.length,
@@ -432,6 +505,11 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
     const mdy =
       dashed.some((c) => /^\d{1,2}[/.-](1[3-9]|2\d|3[01])[/.-]\d/.test(c)) && !dashed.some((c) => /^(1[3-9]|2\d|3[01])[/.-]\d{1,2}[/.-]\d/.test(c));
     // Four bare digits are a year only under a heading that says so. Pay from 1,400 to 2,100 has nearly all of its cells in the range of years.
+    const said = yearless(cells, mdy);
+    if (said) {
+      cells = said.cells;
+      shown.splice(0, shown.length, ...cells.filter((c) => !isGap(c)).slice(0, 400));
+    }
     const years = shown.every((c) => /^(c\.?\s?)?(1[4-9]|20)\d\d$|^\d{1,5}(?:\.\d+)?$/.test(c)),
       days = shown.map((c) => parseDay(c, mdy));
     const dated = days.filter(Boolean).length,
@@ -449,11 +527,16 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
           if (!isGap(c)) lostCell(c, name);
         } else if (order.indexOf(d.grain) < order.indexOf(grain)) grain = d.grain;
       });
+      if (said)
+        notes.push(
+          `${said.of === 1 ? "One date" : `${said.of} dates`} in "${name}" ${said.of === 1 ? "has" : "have"} no year, and ${said.of === 1 ? "is" : "are"} read as ${said.year}, the year of all the others.`,
+        );
       return { ...base, type: "date", unit: undefined, num, grain, gaps };
     }
   }
   // Numbers
   const all = cells.every((c) => isGap(c) || inBrackets(c));
+  if (!comma && commas(cells)) comma = true;
   const parsed: (Cell | null)[] = oneSize(
       cells.map((c) => (isGap(c) ? null : cellNumber(c, comma, loss && !all))),
       h.unit,
@@ -586,8 +669,10 @@ function typed(name: string, heading: string, cells: string[], comma: boolean, n
   }
   if (distinct().size > 1 && distinct().size <= GROUP_MAX * 2) keys = merged(keys);
   const kinds = distinct().size,
-    gaps = keys.filter((k) => !k).length;
-  if (kinds >= 1 && kinds <= GROUP_MAX && full >= kinds * 2 && full > n * 0.3) {
+    gaps = keys.filter((k) => !k).length,
+    // The group that got none is as much of an answer as the others.
+    filled = named ? n - gaps : full;
+  if (kinds >= 1 && kinds <= GROUP_MAX && filled >= kinds * 2 && filled > n * 0.3) {
     const count = new Map<string, number>();
     for (const k of keys) if (k) count.set(k, (count.get(k) ?? 0) + 1);
     let levels = [...count.keys()],
@@ -652,6 +737,8 @@ function merged(keys: string[]): string[] {
       .replace(/[*†‡]+$/, "")
       .replace(/\s*\([^)]*\)$/, "")
       .replace(/\s+/g, " ")
+      // "18 - 24", "18–24" and "18 to 24" are one age.
+      .replace(/(\d) ?(?:[-–—]|to\b) ?(?=\d)/g, "$1-")
       .trim();
   const days = (s: string) => /^(\d+)\s*(d|day|days|wk|week|weeks|h|hr|hrs|hours?|min|mins|minutes?)$/i.exec(s);
   const initials = (s: string) =>
@@ -962,7 +1049,7 @@ function leaveOut(t: Table, said: Sentence[], under: string[]) {
       .map((l) => {
         const c = t.cols.find((q) => q.name === l.col)!,
           x = c.num![l.row]!;
-        return { v: x, say: withUnit(plainNumber(x, Number.isInteger(x) ? 0 : c.dp), c.unit ?? l.sign) };
+        return { v: x, say: withUnit(plainNumber(x, Number.isInteger(x) ? 0 : c.dp), c.unit ?? l.sign ?? unitInName(c.name)) };
       })
       .sort((a, b) => a.v - b.v)
       .map((q) => q.say);

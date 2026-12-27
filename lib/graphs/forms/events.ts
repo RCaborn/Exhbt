@@ -1,5 +1,5 @@
 import { cell } from "@/components/graphs/draw/text";
-import { datedIn, GRAINS, heading, sayWhen, sideSaid, yearOf, type Dated, type Grain } from "./events-read";
+import { datedIn, dayOf, GRAINS, heading, sayWhen, sideSaid, yearOf, type Dated, type Grain } from "./events-read";
 import { extras, wordOf } from "./ranked-read";
 import {
   answers,
@@ -76,7 +76,9 @@ const apart = (a: Event1, b: Event1, by: "year" | "month" | "day"): number => {
     ? ["year", "about"].includes(a.grain) || ["year", "about"].includes(b.grain)
       ? Math.floor(whole(b) + 1e-6) - Math.floor(whole(a) + 1e-6)
       : Math.floor(b.t - a.t + 1e-4)
-    : Math.round((b.t - a.t) * (by === "month" ? 12 : 365.25));
+    : by === "day" && a.grain === "day" && b.grain === "day"
+      ? dayOf(b.t) - dayOf(a.t)
+      : Math.round((b.t - a.t) * (by === "month" ? 12 : 365.25));
 };
 type Run = { side: number; is: Event1[] };
 const runs = (E: Event1[]): Run[] => {
@@ -138,9 +140,19 @@ function focus(g: Graph, E = eventsOf(g)): Focus {
   const t = titleOf(g),
     keys = keysIn(g),
     gapKey = keys.find((k) => k.startsWith("gap:")),
+    // "617 days after the bridge closed" is the stretch between two of them, with others in it.
+    far = keys
+      .find((k) => k.startsWith("days:"))
+      ?.split(":")
+      .map(Number),
     R = runs(E),
     names = new Set((g.r.origin === "code" ? [] : set<string[]>(g, "hot", [])).concat(g.r.strongs ?? [])),
     out: Focus = { hot: new Set(), spans: [] };
+  if (far && E[far[1]!] && E[far[2]!]) {
+    out.gap = { a: E[far[1]!]!, b: E[far[2]!]! };
+    out.hot = new Set([far[1]!, far[2]!]);
+    return out;
+  }
   if (gapKey) {
     const k = Number(gapKey.slice(4));
     if (E[k] && E[k + 1]) {
@@ -535,8 +547,10 @@ function draw(s: Scene, g: Graph): void {
   );
 }
 const gapSaid = (g: Graph, F: NonNullable<Focus["gap"]>, E: Event1[]): [string, string] => {
-  const by = clock(E),
+  const far = F.b.k - F.a.k > 1,
+    by = far ? "day" : clock(E),
     n = apart(F.a, F.b, by);
+  if (far) return [`${number(n)} ${plural(by, n)}`, "between the two"];
   return [`${number(n)} ${plural(by, n)}`, `with no ${nouns(g, 1)}`];
 };
 /** The finding said on the side of the line where nothing stands: "none since 2004" under "less protection", "18 years with no Act". */
@@ -735,6 +749,20 @@ export const events: Form = {
       .forEach((q, j) =>
         put(`gap:${q.k}`, q.n, `${plural(by, 2)} gap between ${q.a.name} and ${q.b.name} without no passed later apart ${j ? "" : "longest"}`),
       );
+    // The days between two that the title speaks of, each by a word that no other has: "617 days after the bridge closed" is no count from the flood two days before. Only an exact day has a count of them.
+    const named = new Set([...set<string[]>(g, "hot", []), ...(g.r.strongs ?? [])]),
+      words = (s: string) => (s.toLowerCase().match(/\p{L}{4,}/gu) ?? []).map((w) => w.slice(0, 4)),
+      spoken = words(titleOf(g)),
+      told = (e: Event1) =>
+        named.has(e.name) || words(e.name).some((w) => spoken.includes(w) && E.every((o) => o === e || !words(o.name).includes(w)));
+    E.forEach((a, j) =>
+      E.slice(j + 1).forEach((b) => {
+        if (a.grain !== "day" || b.grain !== "day" || (b.k === j + 1 && by === "day") || !(told(a) && told(b))) return;
+        put(`days:${j}:${b.k}`, dayOf(b.t) - dayOf(a.t), `days from ${a.name} to ${b.name} later after passed`, {
+          name: `${a.name} to ${b.name}, days`,
+        });
+      }),
+    );
     put("span", apart(E[0]!, E.at(-1)!, by), `${plural(by, 2)} from first to last in all`);
     const seen = new Set<number>();
     for (const e of E) {

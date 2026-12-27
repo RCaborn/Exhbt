@@ -57,6 +57,19 @@ export function fromRows(p: AskedPlan, paper: Paper): Numbers | Cant {
     all = values.flat(),
     blank = p.rows.flatMap((r, i) => values[i]!.flatMap((v, j) => (v ? [] : [across[j] ? `${r.name}, ${across[j]}` : r.name])));
   if (blank.length === all.length) return { cant: `The rows have names and no numbers: ${listed(p.rows.map((r) => r.name))}.` };
+  // A month with its litres and no butterfat has no place in a cloud. Where the source has none there either, it is left out and said so.
+  const half = p.kind === "cloud" ? p.rows.filter((_, i) => values[i]!.filter(Boolean).length === 1) : [];
+  if (half.length && half.length * 4 <= p.rows.length && half.every((r) => noneThere(p, r, paper))) {
+    const rest = fromRows({ ...p, rows: p.rows.filter((r) => !half.includes(r)) }, paper);
+    if ("cant" in rest) return rest;
+    return {
+      ...rest,
+      notes: [
+        ...rest.notes,
+        `No dot for ${listed(half.map((r) => squash(r.name)))}: the table has no number there under \u201c${squash(across[half[0]!.values.findIndex((v) => !squash(v))] ?? "")}\u201d.`,
+      ],
+    };
+  }
   // The whole of a share may be left out where the share is a percentage.
   const bad = p.kind === "shares" ? values.flatMap((r, i) => (r[0] && (r[1] || r[0].unit === "%" || pct) ? [] : [p.rows[i]!.name])) : blank;
   // A blank is a break in a line. A pair may miss one of its two and still show the other, as long as few do.
@@ -110,6 +123,34 @@ export function fromRows(p: AskedPlan, paper: Paper): Numbers | Cant {
     )?.from ?? { kind: "typed", file: "" },
     notes: added.flatMap((a) => (a && "said" in a ? [a.said] : [])),
   };
+}
+/**
+ * Whether the source leaves the same cell empty. Where it stands is told by the other rows: their two numbers lie in two rows of one table, or in its two columns, whichever
+ * way it is turned, and this one's other number lies in the first of them.
+ */
+function noneThere(p: AskedPlan, r: AskedPlan["rows"][number], paper: Paper): boolean {
+  const j = r.values.findIndex((v) => !squash(v)),
+    num = (raw: string | undefined): number | undefined => (raw === undefined ? undefined : cellNumbers(raw)[0]?.v),
+    own = num(r.values[1 - j]),
+    others = p.rows.flatMap((q) => {
+      const [a, b] = [num(q.values[1 - j]), num(q.values[j])];
+      return q === r || a === undefined || b === undefined ? [] : [[a, b] as const];
+    });
+  return paper.grids.some((g) => {
+    const N = g.cells.map((c) => c.map(num)),
+      mine = N.flatMap((c, i) => c.flatMap((v, k) => (v === own ? [[i, k] as const] : [])));
+    if (own === undefined || mine.length !== 1) return false;
+    const [i0, k0] = mine[0]!,
+      votes = new Map<string, number>(),
+      vote = (key: string) => votes.set(key, (votes.get(key) ?? 0) + 1);
+    for (const [a, b] of others) {
+      N[i0]!.forEach((v, k) => v === a && N.forEach((c, i) => i !== i0 && c[k] === b && vote(`row ${i}`)));
+      N.forEach((c, i) => c[k0] === a && c.forEach((v, k) => k !== k0 && v === b && vote(`column ${k}`)));
+    }
+    const [key, most] = [...votes].sort((x, y) => y[1] - x[1])[0] ?? ["", 0],
+      n = Number(key.split(" ")[1]);
+    return most > 2 && !/\d/.test((key.startsWith("row") ? g.cells[n]?.[k0] : g.cells[i0]?.[n]) ?? "");
+  });
 }
 const dayOf = (raw: string, w: Written | null): Written | null => {
   const d = parseDay(squash(raw));
@@ -187,7 +228,7 @@ const ofHundred = (p: AskedPlan, text: string): boolean => {
   );
 };
 
-const numberOf = (raw: string, clock?: Clock): Written | null =>
+export const numberOf = (raw: string, clock?: Clock): Written | null =>
   squash(raw) ? (clock && clocked(raw, clock)) || (cellNumbers(raw)[0] ?? written(raw)[0]) || null : null;
 /** The headings of the columns these cells stand in, for what they say of the cells' unit. */
 function headingsOf(paper: Paper, cells: readonly string[]): string {

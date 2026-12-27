@@ -62,6 +62,20 @@ export function tangles(lines: readonly (readonly (readonly Spot[])[])[], bars: 
     lines.slice(i + 1).flatMap((b, j): [number, number][] => (tangled(a, b) || overlaid(bars[i], bars[i + 1 + j]) ? [[i, i + 1 + j]] : [])),
   );
 }
+/** Nearer than this share of the plot's height, two lines take some looking to tell apart. */
+const NEAR = 0.05;
+/** Whether two lines run beside each other, that near, for half of the way they share or more. */
+export function together(a: readonly (readonly Spot[])[], b: readonly (readonly Spot[])[]): boolean {
+  const [ya, yb] = [heights(a), heights(b)],
+    ends = (l: readonly (readonly Spot[])[]): number[] => l.flat().map((p) => p.x),
+    from = Math.max(Math.min(...ends(a)), Math.min(...ends(b))),
+    to = Math.min(Math.max(...ends(a)), Math.max(...ends(b))),
+    gaps = Array.from({ length: 41 }, (_, i) => from + ((to - from) * i) / 40).flatMap((x) => {
+      const [p, q] = [ya(x), yb(x)];
+      return p === null || q === null ? [] : [Math.abs(p - q)];
+    });
+  return to > from && gaps.length > 0 && gaps.filter((d) => d < NEAR).length * 2 >= gaps.length;
+}
 /** A line's stretches: a new one wherever it breaks. */
 export function runsFrom<A extends Spot>(pts: readonly A[], on: (p: A, i: number) => boolean): A[][] {
   const out: A[][] = [];

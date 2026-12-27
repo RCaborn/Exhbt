@@ -6,7 +6,7 @@ import type { Material } from "./read-all";
 import type { Table } from "./table";
 import { aboutOf, bareTitle, chanceOf } from "./lifted";
 import { chanceSaid } from "./chance";
-import { fill } from "@/components/graphs/draw/text";
+import { fill, number } from "@/components/graphs/draw/text";
 import type { Drawn } from "./plan";
 
 /**
@@ -94,9 +94,18 @@ function claimed(noun: string, sentences: readonly string[], dots: number): numb
   const w = safe(noun.toLowerCase().trim()),
     forms = [...new Set([w, safe(plural(noun.toLowerCase().trim(), 2))])].join("|"),
     counted = new RegExp(`(?<![\\d.,])(\\d[\\d,]*) (?:${forms})\\b`, "gi"),
-    each = new RegExp(`\\b(?:dot|dash|mark)s? (?:is|for|per|a)(?: one| each| a| an)? (?:${forms})\\b`, "i");
+    each = new RegExp(`\\b(?:dot|dash|mark|line)s? (?:is|for|per|a)(?: one| each| a| an)? (?:${forms})\\b`, "i");
   const given = sentences.flatMap((s) => [...s.matchAll(counted)].map((q) => Number(q[1]!.replace(/,/g, ""))));
   return given.length ? given : sentences.some((s) => each.test(s)) ? [dots] : [];
+}
+/** "14 swimmers" in the write-up, and a column of the file that tells 14 people apart: what each of the 14 marks of a picture is. */
+function whoAre(n: number, m: Material): string {
+  for (const at of m.text.matchAll(new RegExp(`(?<![\\d.,])(?:${n}|${number(n, 0)}) ((?:[a-z-]+ ){0,3}[a-z-]+)`, "gi")))
+    for (const w of at[1]!.toLowerCase().split(" ")) {
+      const one = singularOf(w);
+      if (one !== w && personLike(one) && toldApart(one, m).some((c) => c.things.size === n)) return one;
+    }
+  return "";
 }
 /** Forms that count answers and draw no measured number. */
 const counting = (g: Checked): boolean => g.recipe.form === "within" || (g.recipe.form === "grid" && g.recipe.set?.kind === "count");
@@ -105,12 +114,14 @@ export function rightNouns(g: Checked, m: Material): Checked {
   const dots = drawn(g),
     title = speak(g).split(". ")[0]!,
     said = [counts(g, dots), counts(g, dots, true), counts(g, dots, "least"), speak(g).slice(title.length)],
+    // Two readings of one thing are no reading.
+    pairs = g.recipe.form === "agree" && /^(?:two|raters)$/.test(String(g.recipe.set?.kind ?? "")),
     wrong = (v: unknown): v is string =>
       typeof v === "string" &&
       /^[a-z]/i.test(v) &&
       // The rows of a small table have their names printed beside them, and each is a group of whatever was measured.
       !(g.recipe.small && g.recipe.small !== "points" && /^groups?$/i.test(v)) &&
-      claimed(v, said, dots).some((n) => !countProven(v, n, g, m)),
+      ((pairs && /^readings?$/i.test(v)) || claimed(v, said, dots).some((n) => !countProven(v, n, g, m))),
     r = g.recipe,
     names: Record<string, string> = { ...r.names },
     set: Record<string, unknown> = { ...r.set };
@@ -118,13 +129,16 @@ export function rightNouns(g: Checked, m: Material): Checked {
   const unheld = !!r.holds && !holdsProven(r.holds, g, m);
   if (!bad && !unheld) return g;
   // An answer that is a word is a record of the file, a number is a reading, two readings of one thing are a pair, and a line through many of them is a line.
+  const who = whoAre(dots, m);
   const one = counting(g)
     ? "record"
-    : g.recipe.form === "agree"
-      ? "pair"
-      : said.some((s) => /\b(?:an?|one) line each\b/i.test(s))
-        ? "line"
-        : "reading";
+    : g.recipe.form === "agree" && who
+      ? who
+      : g.recipe.form === "agree"
+        ? "pair"
+        : said.some((s) => /\b(?:an?|one) line each\b/i.test(s))
+          ? "line"
+          : "reading";
   if (wrong(names.row) || wrong(names.rows)) {
     if (r.small && r.small !== "points") {
       delete names.row;
