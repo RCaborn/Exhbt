@@ -14,7 +14,7 @@ import { printed, putIn, retyped, storedOf, wordsOf, type Words } from "./words"
  */
 export function TiedField({ label, stored, recipe, max, send }: { label: string; stored: string; recipe: Recipe; max: number; send: (stored: string, first: boolean) => string }) {
   const id = useId(), box = useRef<HTMLTextAreaElement>(null), caret = useRef<number | null>(null);
-  const { value, why, type, leave } = useTyped<Words>(wordsOf(stored, recipe), (a, b) => storedOf(a) === storedOf(b), (v, first) => (v.text.trim() || label === "Note" ? send(storedOf(v).trim(), first) : "A graph needs a title."));
+  const { value, why, type, leave } = useTyped<Words>(wordsOf(stored, recipe), (a, b) => storedOf(a) === storedOf(b), (v, first) => (v.text.trim() || label !== "Title" ? send(storedOf(v).trim(), first) : "A graph needs a title."));
   const [held, setHeld] = useState(false);
   // The numbers these words had when the sheet opened, and the graph's marked one: what can be put back.
   const [had] = useState(() => [...new Set([...wordsOf(stored, recipe).tied.map((t) => t.id), ...(recipe.mark ? [recipe.mark] : [])])]);

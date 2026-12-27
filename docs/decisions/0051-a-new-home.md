@@ -1,5 +1,6 @@
 Status: on for everyone since 24 Dec 2026. Rory, that day: "Push those 7 live for all". New graphs weren't on then, so the pages show today's charts and the steps; Alex hadn't read the made-up lines in Alex's name.
 Date: 23 Dec 2026
+Amended by: 0060 (Home opens on 12,000 planets, three projects from other subjects stand under it, and the strip of glass comes next with one file in it, moved by hand, behind a switch that is off), 0064 (Next keeps none of these pages, and strangers get finished copies of them).
 Amends: 0054 (a second part with a pass of its own), 0036 (the picture put together by scrolling, on the new Home).
 
 # The new Home and public pages, behind a switch
@@ -45,7 +46,7 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 - **Its turn, "A clock-change bug", is made up** and is kept in `lib/front/example-story.ts`, not in the example project. Today's pages show that project too, and they stay as they are.
 - **The graph is one drawing for all three pages** (`WinterPlot.tsx`), sized by the story it stands in. The line ends in one of its two averages. The engine's own graph of these days has no average to end in.
 - On the two reading pages a mouse, a finger or the arrow keys name a day (`WinterDay.tsx`). Home has its week to drag.
-- The two reading pages are kept for a minute and can't read a cookie, so `/dev/front/how` and `/dev/front/what` draw them told, for the tests.
+- The two reading pages go by nothing of the visitor's, not even a cookie, because strangers get finished copies of them (0064). So `/dev/front/how` and `/dev/front/what` draw them told, for the tests.
 
 **Log in and Create an account have the new header**, over the same forms. The app's layout draws its own header round every page of the app and can't tell which page it is round, so the new frame's stylesheet hides that one while the new frame is there. The new header is inside the page's main part, so "Skip to content" leads to it and not past it. That goes when the old header does.
 
@@ -57,6 +58,6 @@ Seven public addresses have a new page: Home, Pricing, What is an exhbt, How to 
 
 Measured on the development server on 24 Dec, zipped as gzip does: Home's document is 90 KB, Pricing's 78, For universities' 79, the demo's 150, and Log in's 29. For universities fetches 27 KB of small faces and Pricing 10. On a finished build, 521 tests pass with nothing on and 299 of the new pages' own in Safari's engine. With `EXHBT_HOME=on` set for the whole server, four tests in `front-pass.spec.ts` fail, because they check strangers and passes while the switch is off.
 
-**The example's four projects have a new page too (25 Dec 2026).** A visitor picks a look at `/demo`, and it now goes with them onto each project and back, as a person's look does (0018). Each is at `/demo/<slug>` while the switch is on, drawn by the parts of a person's own project page and told as its story (0053), with the row of looks at the same place. The page before it still answers while the switch is off, and it is kept, so it must read nothing of the request. There are two route files for a project (`newPageAt`, `lib/home-switch.ts`), so the script that lets a hand read an engine's graph is sent only while graphs are on.
+**The example's four projects have a new page too (25 Dec 2026).** A visitor picks a look at `/demo`, and it now goes with them onto each project and back, as a person's look does (0018). Each is at `/demo/<slug>` while the switch is on, drawn by the parts of a person's own project page and told as its story (0053), with the row of looks at the same place. The page before it still answers while the switch is off, and reads nothing of the request. There are two route files for a project (`newPageAt`, `lib/home-switch.ts`), so the script that lets a hand read an engine's graph is sent only while graphs are on.
 
 When everyone has them, move the new pages to the public addresses and take out the old ones, the switch and the pass.

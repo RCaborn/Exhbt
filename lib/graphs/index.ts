@@ -19,7 +19,7 @@
  */
 export { readAll, type Material } from "./read-all";
 export { settle, cardOf, cardText, promptOf, SYSTEM_LINE, type Settled } from "./card";
-export { choose, byCode, bySimple, repairPick, found, TITLE_ASK, type Outcome, type Miss } from "./check";
+export { choose, byCode, bySimple, smallOnes, repairPick, found, TITLE_ASK, type Outcome, type Miss } from "./check";
 export { readFile, type InFile } from "./read";
 export { again, lost } from "./again";
 export { planOf, askAgain, lookAt, graphOf, faults, FOUND_ASK } from "./graph5";
@@ -29,3 +29,6 @@ export { copied, type Read } from "./copied";
 export { plain, recounted } from "./plain";
 export { paperOf, type Paper } from "./paper";
 export { PlanSchema, PLAN_RULES, PLAN_LIMITS, type Plan, type Copied, type Drawn } from "./plan";
+/** A student's own graph drawn again. These two look at the drawing before anybody sees it. `asTheirs` doesn't, and stays inside the engine. */
+export { redrawn, firstView, type View } from "./first";
+export type { Redrawn, Says } from "./as-theirs";

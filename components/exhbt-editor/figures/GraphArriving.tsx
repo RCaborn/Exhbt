@@ -1,28 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { ExhbtDoc, SectionOf } from "@/lib/exhbt/blocks";
-import { graphsAsDrafted } from "@/lib/exhbt/draft-blocks";
-import { FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
-import { insertBlock } from "@/lib/exhbt/layouts";
-import { withNewNumbers } from "@/lib/exhbt/numbers";
-import { roomFor } from "@/lib/exhbt/sections";
+import { LIMITS, type SectionOf } from "@/lib/exhbt/blocks";
+import { givesWay } from "@/lib/exhbt/draft-blocks";
+import { oldGraph, withGraph, type GraphIn } from "@/lib/exhbt/graph-in";
 import { takeGraph, useGraphNews } from "@/lib/graph-making";
 import { useEnv, useUiState } from "../context";
 import { useStoreInternal } from "../store";
-import { graphPlace } from "./DraftedGraph";
 
 /*
  * The graph that is still being made when its project opens (decision 0046, lib/graph-making.ts), in the small line at
  * the foot of the window, out of the page's flow. When it is ready it takes the drafted chart's place as one undo entry.
- * It goes in by itself only where that moves nothing on the screen: its place is out of sight and nobody has touched
- * the chart there. Otherwise the line offers it and the person presses.
+ * It goes in by itself only where that moves nothing on the screen and takes nothing of theirs: its place is out of sight
+ * and holds the chart as the draft drew it. Otherwise the line offers it and the person presses.
  */
 export function GraphArriving(): ReactNode {
   const env = useEnv();
   const news = useGraphNews(env.id);
-  const [placed, setPlaced] = useState<string | null>(null);
-  if (placed) return <InPlace id={placed} done={() => setPlaced(null)} />;
+  const [placed, setPlaced] = useState<Placed | null>(null);
+  if (placed) return <InPlace {...placed} done={() => setPlaced(null)} />;
   if (news?.state === "making") return <Line>Making a graph from your files…</Line>;
   return news?.state === "ready" ? <Ready section={news.section} onPlaced={setPlaced} /> : null;
 }
@@ -39,34 +35,23 @@ const Press = ({ label, onClick }: { label: string; onClick: () => void }) => (
 );
 
 type Graph = SectionOf<"graph">;
-
-/** What the new graph takes the place of: the chart the draft drew, or the graph cut from the person's report. Two graphs never show one finding. */
-const oldGraph = (d: ExhbtDoc) => d.sections.find((s) => s.kind === "graph" && !s.recipe) ?? d.sections.find((s) => s.kind === "image" && s.picked?.kind === "graph");
-
-/** The project with the graph in it and the id it has there, or null when this layout has no room for one. */
-export function withGraph(d: ExhbtDoc, graph: Graph): { doc: ExhbtDoc; id: string } | null {
-  const old = oldGraph(d), f = formatOf(d);
-  const at = old ? { doc: d, id: old.id } : FORMAT_RULES[f].kinds.includes("graph") && roomFor(d.sections, "graph", f) > 0 ? insertBlock(d, "graph", graphPlace(d)) : null;
-  if (!at) return null;
-  const next = { ...at.doc, sections: at.doc.sections.map((s) => (s.id === at.id ? { ...graph, id: at.id } : s)) };
-  return { doc: d.checks ? withNewNumbers(d, next, []) : next, id: at.id };
-}
+type Placed = Pick<GraphIn, "id" | "cut">;
 
 const drawn = (id: string) => document.querySelector<HTMLElement>(`[data-editor="page"] [data-section-id="${CSS.escape(id)}"]`);
 
-function Ready({ section, onPlaced }: { section: Graph; onPlaced: (id: string) => void }) {
+function Ready({ section, onPlaced }: { section: Graph; onPlaced: (p: Placed) => void }) {
   const env = useEnv(), store = useStoreInternal();
   const visitor = useUiState((s) => s.visitor), sheet = useUiState((s) => s.sheet);
   const tried = useRef(false);
 
   /** Puts it in, holding whatever is on the screen where it is. */
   function place() {
-    const next = withGraph(store.get(), section);
+    const next = withGraph(store.get(), section, env.draftTools?.aiVersion);
     takeGraph(env.id);
     if (!next) return;
     const held = [...document.querySelectorAll<HTMLElement>('[data-editor="page"] [data-section-id]')].find((e) => e.getBoundingClientRect().bottom > 80), top = held?.getBoundingClientRect().top;
     store.patchDoc(() => next.doc, "add the graph from your files");
-    onPlaced(next.id);
+    onPlaced({ id: next.id, cut: next.cut });
     requestAnimationFrame(() => {
       if (held?.isConnected && top !== undefined) window.scrollBy({ top: held.getBoundingClientRect().top - top, behavior: "instant" });
     });
@@ -78,8 +63,7 @@ function Ready({ section, onPlaced }: { section: Graph; onPlaced: (id: string) =
     const d = store.get(), old = oldGraph(d), box = old && drawn(old.id)?.getBoundingClientRect();
     // The draft's own graphs say whether this one has been changed since.
     const kept = env.draftTools?.aiVersion;
-    const asDrafted = !!old && graphsAsDrafted({ sections: [old] }, kept?.drafted ?? kept?.graphs);
-    if (box && asDrafted && (box.top > window.innerHeight || box.bottom < 0)) place();
+    if (box && givesWay(old, kept?.drafted ?? kept?.graphs) && (box.top > window.innerHeight || box.bottom < 0)) place();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it is ready and nothing is over the page
   }, [visitor, sheet]);
 
@@ -97,7 +81,7 @@ function Ready({ section, onPlaced }: { section: Graph; onPlaced: (id: string) =
 
 const SHOWN_MS = 20_000;
 
-function InPlace({ id, done }: { id: string; done: () => void }) {
+function InPlace({ id, cut, done }: Placed & { done: () => void }) {
   useEffect(() => {
     const t = setTimeout(done, SHOWN_MS);
     return () => clearTimeout(t);
@@ -105,7 +89,7 @@ function InPlace({ id, done }: { id: string; done: () => void }) {
   }, [id]);
   return (
     <Line>
-      Your graph is in.
+      {cut > 0 ? `Your graph is in. We took ${cut} ${cut === 1 ? "word" : "words"} out to keep the page to ${LIMITS.totalWords}.` : "Your graph is in."}
       <Press
         label="Show it"
         onClick={() => {

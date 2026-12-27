@@ -13,6 +13,6 @@ export async function saveIntroAction(raw: unknown): ReturnType<typeof saveIntro
 export async function saveForLaterAction(raw: unknown): ReturnType<typeof saveForLater> {
   return saveForLater(raw);
 }
-export async function emailStartLinkAction(address: string, buildId: string): Promise<StartEmailed> {
-  return emailStartLink(address, buildId);
+export async function emailStartLinkAction(address: string, buildId: string, sender: string | null): Promise<StartEmailed> {
+  return emailStartLink(address, buildId, sender);
 }

@@ -70,7 +70,7 @@ Every request the build makes has a time limit. When one runs out, the build say
 
 - **A typed code by email.** The link works today. A code needs a trial on the preview site.
 - **The write-up appearing as it is written.** It needs a trial of a streamed answer on Cloudflare.
-- **Counting signed-out steps.** Nothing leaves the browser before the account but the link names a person checks, the page view, and an email address when they ask for a link to log in. We count what people do only once they are signed in, in fixed words (`lib/start-events.ts`).
+- **Counting signed-out steps.** Not at first. Since 26 Dec 2026 each step shown is a page view of its own, by its name and nothing else (0061). Nothing else leaves the browser before the account but the link names a person checks and an email address when they ask for a link to log in. We count what people do on a step only once they are signed in, in fixed words (`lib/start-events.ts`).
 - **A redirect for someone signed in.** The server can't see the answers in the browser, so the page is handed what we know and decides.
 
 ## An exception to the glass

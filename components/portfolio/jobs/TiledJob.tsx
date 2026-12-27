@@ -8,6 +8,7 @@ import type { NewThemeId } from "@/lib/portfolio-themes-new-types";
 import { lowerFirst, onlyStudies } from "@/lib/study-said";
 import type { Hang } from "@/lib/tiles/hang";
 import type { JobPageProps } from "../JobLinkView";
+import { CountedFoot } from "../opened/CountedFoot";
 import { FOOT_LINK, Section, sectionHasContent, type HomeProps } from "../PortfolioHome";
 import { fontFamily, lookAttrs, printStyle, themeStyle } from "../themeFonts";
 import { homeCss, SHARED_CSS, WIDE } from "../themes/home-css";
@@ -132,18 +133,20 @@ export function TiledJob({ data, startHref = "/start", pageUrl, embedded = false
         </Main>
 
         <footer inert={edit ? true : undefined} className="nh-w nh-end">
-          <p>
-            <Link href={base || "/"} className={FOOT_LINK}>
-              See all of {displayName.trim().split(/\s+/)[0]}’s work
-            </Link>
-            <span>
-              Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
-            </span>
-            <Link href={startHref} className={FOOT_LINK}>
-              Build your own roadmap
-            </Link>
-            <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
-          </p>
+          <CountedFoot name={data.counted}>
+            <p>
+              <Link href={base || "/"} className={FOOT_LINK}>
+                See all of {displayName.trim().split(/\s+/)[0]}’s work
+              </Link>
+              <span>
+                Made with <Logo size="sm" className="text-[color:var(--pf-ink)]" />
+              </span>
+              <Link href={startHref} className={FOOT_LINK}>
+                Build your own roadmap
+              </Link>
+              <FootLinks pageUrl={pageUrl} className={FOOT_LINK} />
+            </p>
+          </CountedFoot>
         </footer>
       </div>
     </div>

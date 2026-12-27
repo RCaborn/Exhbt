@@ -1,13 +1,15 @@
 "use client";
 
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { countLeaving, countPage } from "@/components/site/count";
 import { PROFILE_LIMITS } from "@/lib/portfolio-profile";
 import { readGiven } from "@/lib/start/given";
 import { inAppBrowser } from "@/lib/start/in-app";
-import { openKeep, seenThisVisit } from "@/lib/start/keep";
+import { clearGraph, openKeep, seenThisVisit } from "@/lib/start/keep";
 import { holdsFiles } from "@/lib/start/keep-files";
 import { backFrom, cleanStart, hasSaid, openStart, questionsFor, screenOf, stepParam, whyNot, type Question, type Screen, type StartAction, type StartState } from "@/lib/start/state";
 import type { StartKnown } from "@/lib/start-types";
+import { carry, senderIn } from "@/lib/with";
 import { countAccount } from "./account-done";
 import { loadRest, useRest } from "./late";
 import { Name } from "./Name";
@@ -27,7 +29,8 @@ const willHold = async () => (await holdsFiles()) || (await new Promise((r) => s
 /** The id of the style that hides the start while a browser's copy waits to be read (WAIT, app/(start)/build/page.tsx). */
 const WAIT_STYLE = "start-waits";
 
-const stepUrl = (step: string) => `${location.pathname}?step=${step}`;
+/** With whoever sent them, who is on the way to being saved with their account (decision 0062). */
+const stepUrl = (step: string) => carry(`${location.pathname}?step=${step}`, senderIn(location.search));
 /**
  * Another step in the same place in the history. Next keeps a note of its own there, which has to stay. Once Next listens
  * to the history (its replaceState is then history's own) it has to hear of the new address too, or its next server
@@ -57,7 +60,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
   const unsaid = useRef<string[]>([]);
 
   // Made once. Everything in it reads the newest state, so it never goes out of date.
-  const [{ stage, sees, open, write, cleared }] = useState(() => {
+  const [{ stage, sees, open, write, cleared, countAgain }] = useState(() => {
     const store = createStartStore(known);
     const keep = openKeep(cleanStart, known.account?.id ?? null);
     const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -67,6 +70,8 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
     let saving = 0;
     let [said, gone] = [0, 0];
     let dropped = false;
+    /** The step they had got to when this page was loaded. */
+    let was: string | undefined;
 
     /** A copy of the answers, unless there is nothing in them to keep. `leaving`: the page is going, or may be. */
     const write = (leaving = false) => {
@@ -198,6 +203,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       pause: () => void stage.dispatch({ do: "aside", aside: "pause" }),
       clear() {
         keep.clear();
+        void clearGraph();
         again();
         say("Your answers and files are cleared.");
       },
@@ -213,6 +219,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
         if (kept) write(true);
         else keep.clear();
         store.look({ ready: false });
+        countLeaving(href);
         location.assign(href);
       },
       async restart(leaving) {
@@ -223,7 +230,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
           const said = await fetch("/api/build/state", { cache: "no-store" }).catch(() => null);
           if (said?.status === 401 || (said?.ok && ((await said.json().catch(() => null)) as { id?: string } | null)?.id !== known.account?.id)) break;
         }
-        location.replace(location.pathname);
+        location.replace(carry(location.pathname, senderIn(location.search)));
       },
     };
 
@@ -239,6 +246,8 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       const mine = keep.ours() || (!!saved && arrived.get("for") === saved.build.id);
       let s = openStart({ saved, who: store.get().who, mine, buildId: crypto.randomUUID(), now, param: arrived.get("step"), sameVisit: seenThisVisit(), inApp: !!inAppBrowser(navigator.userAgent), roadmapJob: known.roadmapJob ?? undefined });
       store.replace(s);
+      // The browser's copy knows better than the address, where the account and the build are one step.
+      was = saved?.step ?? arrived.get("step") ?? s.step;
       if (early.trim() && !s.name && s.step === "name") s = store.dispatch({ do: "name", name: early }, false);
       // Typed on Home or the ads page, so it isn't asked again. What they had here already, or have on their account, stays.
       else if (given && !s.name && s.step === "name") {
@@ -257,7 +266,12 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
         void willHold().then((yes) => yes || store.look({ holds: false }));
       }, 1_000);
     };
-    return { stage, sees, open, write, cleared };
+    /** Counts the start itself when it was loaded again, which only it can: the page before is the step that was up. Otherwise it is counted already. */
+    const countAgain = () => {
+      if (was) countPage(location.pathname, `${location.pathname}/${was}`);
+      was = undefined;
+    };
+    return { stage, sees, open, write, cleared, countAgain };
   });
 
   const { s, look } = useSyncExternalStore(stage.store.subscribe, stage.store.shown, stage.store.shown);
@@ -403,6 +417,13 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
     const to = type ? field : screen === "clear" ? el.querySelector<HTMLElement>(".start-go") : el.querySelector<HTMLElement>("#start-q");
     if (!first || type || screen === "welcome") to?.focus({ preventScroll: true });
   }, [screen, ready]);
+
+  // A step is counted as a page of its own once its screen is up, by its name alone (decision 0061). A screen over it isn't one.
+  useEffect(() => {
+    if (!ready || (screen !== s.step && screen !== "sent")) return;
+    countAgain();
+    countPage(`${location.pathname}/${s.step}`);
+  }, [ready, screen, s.step, countAgain]);
 
   // ---- a press ----
 

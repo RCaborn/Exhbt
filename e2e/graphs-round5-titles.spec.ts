@@ -249,7 +249,14 @@ test("which titles stand, are mended or are asked about", async () => {
   await set(
     "limit",
     `# Noise at home\n\nI measured noise at night in four rooms. The guideline is 40 dB.\n\n${tab(["Room", "Average level, dB"], L)}`,
-    { measure: "Average level, dB", rows: r(L), rowIs: "room", rowsAre: "rooms", strong: ["Porch"], limit: { value: "40", name: "Guideline", on: "values" } },
+    {
+      measure: "Average level, dB",
+      rows: r(L),
+      rowIs: "room",
+      rowsAre: "rooms",
+      strong: ["Porch"],
+      limit: { value: "40", name: "Guideline", on: "values" },
+    },
     [
       "Two of four rooms were over the 40 dB guideline",
       "The porch was loudest, 12 dB over the guideline",
@@ -316,7 +323,16 @@ test("which titles stand, are mended or are asked about", async () => {
   await set(
     "bank",
     `# The food bank\n\nThe manager gave me yearly counts of what was handed out, in hundreds.\n\n${tab(["Kind", ...Y2], S2)}`,
-    { kind: "lines", measure: "Handed out, hundreds", across: Y2, acrossName: "Year", rows: r(S2), rowIs: "kind", rowsAre: "kinds", strong: ["Tins"] },
+    {
+      kind: "lines",
+      measure: "Handed out, hundreds",
+      across: Y2,
+      acrossName: "Year",
+      rows: r(S2),
+      rowIs: "kind",
+      rowsAre: "kinds",
+      strong: ["Tins"],
+    },
     [
       "Tins overtook boxes in 2022",
       "Boxes peaked in 2020 and fell every year after",
@@ -474,7 +490,16 @@ test("which titles stand, are mended or are asked about", async () => {
   await set(
     "attendance",
     `# Who comes to school\n\nI took attendance by term from the school's report for three year groups.\n\n${tab(["Year group", ...H3], B3)}`,
-    { kind: "lines", measure: "Attendance, %", across: H3, acrossName: "Term", rows: r(B3), rowIs: "year group", rowsAre: "year groups", strong: ["Year 9"] },
+    {
+      kind: "lines",
+      measure: "Attendance, %",
+      across: H3,
+      acrossName: "Term",
+      rows: r(B3),
+      rowIs: "year group",
+      rowsAre: "year groups",
+      strong: ["Year 9"],
+    },
     [
       "Year 9 attendance fell fastest, from 92.5% to 86.4%",
       "Only Year 11 improved over the year",

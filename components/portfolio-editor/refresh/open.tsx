@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import { again } from "@/components/exhbt-editor/again";
-import { looksFor } from "@/lib/updates";
+import { looksBeside } from "@/lib/updates";
 import { usePortfolioData, useRuntime, type Runtime } from "../runtime";
 import { unsay, useAnswers } from "./answers";
 import { hereOf, onTrying, TRYING } from "./here";
@@ -67,7 +67,7 @@ export function leaveHistory(): Promise<void> {
 export async function reopen(rt: Runtime, data: PortfolioData): Promise<boolean> {
   const { newThemes, locks } = data.builder;
   const { themeId } = rt.state.get().arrangement;
-  if (!looksFor(newThemes, locks).some((t) => t.id !== themeId)) return false;
+  if (!looksBeside(newThemes, locks, themeId).length) return false;
   const view = await fetchView(data);
   // They have gone on again while it was on its way.
   if (!onTrying() || rt.ui.get().sheet === "refresh") return true;

@@ -247,6 +247,18 @@
     display: block;
     padding-right: 8.25rem;
   }
+  /* In a narrow column there is no room for both side by side: the words take the whole width, and the tools stand under them. */
+  .xe-turn {
+    container-type: inline-size;
+  }
+  @container (width < 17rem) {
+    .xe-turn[data-turn] > .xe-turn-words {
+      padding-right: 0;
+    }
+    .xe-turn-tools {
+      top: 100%;
+    }
+  }
   .xe-turn:hover > .xe-turn-tools,
   .xe-turn:focus-within > .xe-turn-tools {
     opacity: 1;

@@ -1,6 +1,7 @@
 import { book, isGap, parseDay, squash } from "./num";
 import { tidied } from "./measure";
-import { KINDS, type Kind } from "./plan";
+import { isOffer } from "./offers";
+import { KINDS, PICTURE, type Kind } from "./plan";
 import { cellNumbers, written } from "./written";
 
 /**
@@ -64,10 +65,13 @@ const decoded = (s: string) =>
   });
 /** No answer has a sentence longer than this. What is over it is noise, and slow to look for. */
 const LONGEST = 600;
+/** Plain words and numbers with one space between them: nothing in them to put straight. Nearly every name and every number of an answer is one. */
+const CLEAN = /^[A-Za-z\d.,%]+(?: [A-Za-z\d.,%]+)*$/;
 /** Any value as the words it holds, without the characters a database refuses: half of a pair, and the ones nobody can see. */
 export function said(v: unknown): string {
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
   if (typeof v !== "string") return "";
+  if (v.length <= LONGEST && CLEAN.test(v)) return v;
   let s = decoded(decoded(v.slice(0, LONGEST)))
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u2060\ufeff]/g, "")
     .replace(/[\ud800-\udfff]/gu, "");
@@ -102,6 +106,15 @@ const KIND: Record<string, Kind> = book({
   pair: "pairs",
   paired: "pairs",
   "before and after": "pairs",
+  side: "sides",
+  "two sides": "sides",
+  groups: "sides",
+  wholes: "whole",
+  stacked: "whole",
+  "stacked bar": "whole",
+  composition: "whole",
+  breakdown: "whole",
+  pie: "whole",
   line: "lines",
   time: "lines",
   run: "lines",
@@ -206,12 +219,15 @@ export function mend(raw: unknown): Answer | null {
   const across = list(o.across)
       .map(nameIn)
       .filter((s, i, all) => s || all.length === 2),
-    kind0 = kindIn(o.kind),
+    taken = new RegExp(`^(?:a |the |one )?${PICTURE}s?\\b`, "i").test(said(o.kind)),
+    kind0 = taken ? null : kindIn(o.kind),
     given = o.rows;
   let rows = (
     isMap(given)
       ? Object.entries(given).map(([k, v]) =>
-          isMap(v) && (v.values ?? v.value) !== undefined ? rowIn({ ...v, name: said(v.name) || k }, across) : { name: said(k), values: many(v, across) },
+          isMap(v) && (v.values ?? v.value) !== undefined
+            ? rowIn({ ...v, name: said(v.name) || k }, across)
+            : { name: said(k), values: many(v, across) },
         )
       : list(given).map((r) => rowIn(r, across))
   ).filter((r): r is { name: string; values: string[] } => !!r);
@@ -227,15 +243,19 @@ export function mend(raw: unknown): Answer | null {
     return !seen.has(k) && !!seen.add(k);
   });
   if (rows.length < whole) note("a row given twice was taken once");
-  const f = isMap(o.file) ? o.file : {},
+  const f0 = isMap(o.file) ? o.file : { form: o.file },
+    /* Its code beside the wrong name: { table: "O2" }. */ f = !some(f0.form) && isOffer(some(f0.table)) ? { ...f0, form: f0.table, table: "" } : f0,
     file =
-      some(f.table) && some(f.form) ? { table: some(f.table), form: some(f.form), x: some(f.x), y: list(f.y).map(some).filter(Boolean), by: some(f.by) } : null;
+      some(f.form) && (some(f.table) || isOffer(some(f.form)))
+        ? { table: some(f.table), form: some(f.form), x: some(f.x), y: list(f.y).map(some).filter(Boolean), by: some(f.by) }
+        : null;
   const lim = isMap(o.limit) ? o.limit : { value: o.limit },
     on = some(lim.on).toLowerCase(),
     n = isMap(o.note) ? o.note : { text: o.note };
   for (const k of ["kind", "measure", "across", "rows", "title", "note", "limit"]) if (o[k] === undefined) note(`${k} was missing`);
   const wide = Math.max(0, ...rows.map((r) => r.values.length));
-  /* "file", with a view of a long file and no rows */ let kind = kind0 ?? (file && !rows.length ? "dots" : "none");
+  /* "file", with a view of a long file and no rows */ let kind = kind0 ?? ((file && !rows.length) || (taken && !rows.length) ? "dots" : "none");
+  if (taken && !file) note("a picture was taken and not named");
   if (kind === "none" && rows.length && !rows.every((r) => !r.values.some(Boolean))) {
     kind = guessed(rows, across, wide);
     note(`kind was "${said(o.kind)}" over ${rows.length} rows: read as ${kind}`);

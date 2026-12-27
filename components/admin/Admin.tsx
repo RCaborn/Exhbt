@@ -59,12 +59,15 @@ export function DataTable({
   rows,
   numeric = [],
   empty = "Nothing yet.",
+  buttons,
 }: {
   caption: string;
   head: string[];
   rows: ReactNode[][];
   numeric?: number[];
   empty?: string;
+  /** Rows with a button: their words stand level with it. */
+  buttons?: boolean;
 }) {
   if (rows.length === 0) return <p className="text-[0.9rem] text-graphite">{empty}</p>;
   return (
@@ -84,7 +87,7 @@ export function DataTable({
           {rows.map((r, j) => (
             <tr key={j} className="border-b border-line last:border-0">
               {r.map((cell, k) => (
-                <td key={k} className={`px-2 py-1.5 align-top text-ink ${numeric.includes(k) ? "text-right font-mono text-[0.82rem] tabular-nums" : "break-words"}`}>
+                <td key={k} className={`px-2 py-1.5 text-ink ${buttons ? "align-middle" : "align-top"} ${numeric.includes(k) ? "text-right font-mono text-[0.82rem] tabular-nums" : "break-words"}`}>
                   {cell}
                 </td>
               ))}

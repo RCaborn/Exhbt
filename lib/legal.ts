@@ -3,12 +3,15 @@
  * print them and the sitemap reads them as `lastmod`. Change the date when the wording changes.
  */
 export const LEGAL_UPDATED = {
-  privacy: "2026-12-24",
+  privacy: "2026-12-26",
   terms: "2026-12-25",
-  cookies: "2026-12-24",
+  cookies: "2026-12-26",
 } as const;
 
 export type LegalKey = keyof typeof LEGAL_UPDATED;
+
+/** When the terms for affiliates last changed (/affiliates/terms, decision 0062). It is the version somebody agrees to as they join. */
+export const AFFILIATE_TERMS = "2026-12-26";
 
 /**
  * The day the start's own lines joined two of the pages: the day it opened to everyone (decision 0045). They show only while
@@ -38,7 +41,6 @@ export const START_NOW_NEEDED =
   "We can only start your plan straight away if you ask us to, so tick the box and choose your plan again. Nothing was charged.";
 
 /** "16 December 2026" */
-export const legalUpdatedLabel = (key: LegalKey, start = false) => {
-  const day = [LEGAL_UPDATED[key], (start && START_LINES[key]) || ""].sort().at(-1);
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-};
+export const legalUpdatedLabel = (key: LegalKey, start = false) => dayLabel([LEGAL_UPDATED[key], (start && START_LINES[key]) || ""].sort().at(-1)!);
+export const dayLabel = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

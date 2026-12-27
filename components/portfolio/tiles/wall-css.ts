@@ -130,6 +130,8 @@ ${[1, 2, 3, 4].map((z) => `.hg-tile[data-z="${z}"]{--pz:var(--p${z})}`).join("")
 /* The line comes down beside the steps, across under the last one and up into the graph. Under its words, as on a phone, where the graph stands below them. */
 .hg{container:story/inline-size}
 .hg-slot .hg-tile>.st{flex:1;display:grid;min-height:0}.hg-slot .hg-tile>.st:has(+.hg-fig){flex-grow:0}
+/* Over a chart or a picture the words are as tall as they are: told only not to grow, they had no height, and what follows them slid up under them. */
+.hg-slot .hg-tile[data-lay=stack]>.st:has(+.hg-fig){flex:none}
 .hg-slot .hg-tile .st .st-in{--st-words:${u("var(--cw)")};--st-gap:${u(GAP.side3)}}.hg-slot .hg-tile[data-lay=wide] .st .st-in{--st-gap:${u(GAP.wide)};--row:${whole("44*var(--u)")}}.hg-slot .hg-tile .st .st-in:has(.st-come) .st-fall{margin-right:calc(var(--r) - var(--gap)/2 - 1px)}
 .hg-slot .hg-tile[data-lay=wide] .st .st-steps{margin-top:${u(20)}}.hg-slot .hg-tile[data-lay=wide] .st .st-s{font-size:max(16px,${u(18.5)})}.hg-slot .hg-tile[data-run] .st .st-s{font-size:max(16px,${u(17.5)})}
 /* A Full tile's steps use the height there is, up to a step's own room each. */

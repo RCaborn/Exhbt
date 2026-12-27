@@ -129,6 +129,34 @@ const NEW_THEMES_FILES = [
   "lib/portfolio.ts",
 ];
 
+/**
+ * The labels along the foot of a line graph, which ran into each other on a narrow page (components/charts/LineChart.tsx). Only
+ * which labels show has changed, in the goldens of the earlier looks that draw one. The copies signed off are those in d8b9b977.
+ * @type {Allowance}
+ */
+const WEEK_LABELS = {
+  why: "the labels under a line graph no longer run into each other; signed off by the founder on 25 Dec 2026, from a status page that says 'Clearer week labels on students' graphs. This changes pages that are already live, so I need your yes': 'Go forth with all you are waiting on'",
+  at: "d8b9b977dd3b27ce667a3a1ba9f2aa0f8719aef7",
+};
+/** The portfolio goldens recorded again for WEEK_LABELS. Each name is exactly two files: its .boxes.json and its .html. */
+const WEEK_LABELS_GOLDENS = [
+  "featured-hidden", "featured-image", "featured-set", "job-link", "legacy-layout", "long-name-exhbt",
+  "long-name-studio", "look-bloom", "look-bloom-blue", "look-bloom-lavender", "look-bloom-mint", "look-classic",
+  "look-classic-black", "look-classic-burgundy", "look-classic-ochre", "look-exhbt", "look-ledger", "look-night",
+  "look-studio", "look-studio-black", "look-studio-green", "look-studio-mint", "look-studio-pink", "no-photo-exhbt",
+  "no-photo-studio", "sections-about-only", "sections-all-six-reversed", "sections-default",
+];
+
+/**
+ * A graph of more than 400 rows is drawn on a visitor's page as its owner made it, in place of its plain chart: the page asks for the file its
+ * rows are kept in (decision 0046). Two lines of one page.
+ * @type {Allowance}
+ */
+const LONG_GRAPHS = {
+  why: "a visitor's page fetches the rows of a long graph (decision 0046); signed off by the founder on 25 Dec 2026: 'You have approval to put all things live to all when they are done!'",
+  at: "a125e785e43b38eb3d8fc477be34a89fd0d3a4ef",
+};
+
 /** @type {Map<string, Allowance>} */
 const ALLOWED = new Map([
   ["app/(portfolio)/p/[username]/page.tsx", FOOT_LINKS],
@@ -157,6 +185,14 @@ const ALLOWED = new Map([
   ...NEW_NAMES_GOLDENS.map((name) => /** @type {[string, Allowance]} */ ([`e2e/golden/portfolio/${name}`, NEW_NAMES])),
   // After every other list, for the same reason.
   ...NEW_THEMES_FILES.map((path) => /** @type {[string, Allowance]} */ ([path, NEW_THEMES])),
+  // Last of all: every one of these is listed above too.
+  ...WEEK_LABELS_GOLDENS.flatMap((name) =>
+    [`e2e/golden/portfolio/${name}.boxes.json`, `e2e/golden/portfolio/${name}.html`].map(
+      (path) => /** @type {[string, Allowance]} */ ([path, WEEK_LABELS]),
+    ),
+  ),
+  // The last word on this page: its earlier copies are on main.
+  ["app/(portfolio)/p/[username]/[slug]/page.tsx", LONG_GRAPHS],
 ]);
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();

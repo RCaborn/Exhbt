@@ -9,7 +9,9 @@ export function unseen(g: Checked): string[] {
   const r = g.recipe,
     out: string[] = [];
   for (const wide of [720, 340]) {
-    const words = [...figure(g, [wide], { id: "t" }).html.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)].map((q) => q[1]!.replace(/<[^>]+>/g, " ")).join(" | ");
+    const words = [...figure(g, [wide], { id: "t" }).html.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)]
+      .map((q) => q[1]!.replace(/<[^>]+>/g, " "))
+      .join(" | ");
     const nums = [...words.matchAll(/\d[\d,]*(?:\.\d+)?/g)].flatMap((q) => [q[0], ...(q[0].includes(".") ? [q[0].replace(/\.?0+$/, "")] : [])]),
       of = (id?: string) => r.facts.find((f) => f.id === id) ?? r.stated.find((f) => f.id === id);
     // As the title prints it, which is a fact's `say` where it has one.
@@ -58,7 +60,8 @@ export function unseen(g: Checked): string[] {
             const c = g.data!.cols.find((q) => q.name === n);
             return i < 0 || !c?.v ? NaN : c.v[i]! / 10 ** (c.dp ?? 0);
           });
-        if (cells.every((c) => nums.includes(c.toLocaleString("en-GB"))) && Math.abs(Math.abs(cells[1]! - cells[0]!) - Math.abs(mark.value)) < 1e-6) continue;
+        if (cells.every((c) => nums.includes(c.toLocaleString("en-GB"))) && Math.abs(Math.abs(cells[1]! - cells[0]!) - Math.abs(mark.value)) < 1e-6)
+          continue;
       }
       out.push(`${id} ${f?.text ?? ""} at ${wide}: ${words}`);
     }

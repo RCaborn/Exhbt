@@ -1,6 +1,6 @@
 /**
  * Short texts that only this server can have written: each is sent out with an HMAC of itself, in a cookie or a link, and
- * read back only if the two still match. lib/access.ts keeps a browser's roadmaps this way, and invites, referrals and
+ * read back only if the two still match. lib/access.ts keeps a browser's roadmaps this way, and invites, affiliates and
  * unsubscribe links use it too. Web Crypto and nothing of Node's, so the middleware can read one (lib/try-first.ts).
  */
 

@@ -25,6 +25,9 @@ const { memorySnapshot, setPlanForDevelopment } = require("../lib/store") as typ
 export const jar = new Map<string, string>();
 let asking: { id: string; email: string } | null = null;
 
+/** Nobody is logged in from here on, until the next person signs in or a page is opened. */
+export const logOut = () => void (asking = null);
+
 const swaps: [Answers, string, unknown][] = [
   [request, "cookies", async () => ({ get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined) })],
   [request, "headers", async () => new Headers({ host: "localhost:3000" })],

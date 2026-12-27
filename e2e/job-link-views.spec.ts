@@ -38,6 +38,8 @@ test("a robot, a preview, a page fetched ahead and a move inside the site are no
 
 test("a pasted link's previews add nothing; an employer who opens it, reads a project and goes back adds one", async ({ page, browser, baseURL }) => {
   const f = withLinks("views");
+  // The number itself is shown while the part that says when (decision 0059) is off.
+  await page.request.get("/dev/pages?set=story.tiles", { maxRedirects: 0 });
   await openEditor(page, f);
   await expect(row(page, new RegExp(`^${NORTHFIELD} Live 0 views$`))).toBeVisible();
   const link = `/p/${f.username}/northfield-analyst`;

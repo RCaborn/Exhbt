@@ -8,6 +8,7 @@ import { linesOf } from "./lines";
 import { dayText, plainNumber } from "./num";
 import { tame, type Said } from "./text";
 import { has, type Col, type Table } from "./table";
+import { severalIn } from "./several";
 
 /** The material with its facts and stated numbers named, best first, and the engine's own ranking of views. */
 export type Settled = Material & {
@@ -53,13 +54,16 @@ export function settle(m: Material): Settled {
     .forEach((f) => order.length < PLOT_LIMITS.cardFacts && push(f));
   // Shares and counts that meet nothing the write-up says are left off, unless they belong with one that does. So is a wide table that is drawn turned round.
   const told = new Set(
-      order.filter((f) => f.meets.length).map((f) => `${f.table}|${f.kind === "count" || f.kind === "share" ? "n" : f.kind}|${[...f.cols].sort().join("|")}`),
+      order
+        .filter((f) => f.meets.length)
+        .map((f) => `${f.table}|${f.kind === "count" || f.kind === "share" ? "n" : f.kind}|${[...f.cols].sort().join("|")}`),
     ),
     lead = new Set(views.slice(0, 3).flatMap((v) => [v.mark, ...(v.mark?.parts ?? [])]));
   let idle = 0;
   const kept = order.filter((f) => {
     if (m.tables.find((t) => t.id === f.table)?.turnedInto) return false;
-    const loose = m.tables.find((t) => t.id === f.table)?.turned && f.kind === "value" && f.meets.every((h) => h.s.where.every((w) => w.under === "table"));
+    const loose =
+      m.tables.find((t) => t.id === f.table)?.turned && f.kind === "value" && f.meets.every((h) => h.s.where.every((w) => w.under === "table"));
     if ((f.meets.length && !loose) || lead.has(f) || f.kind === "rows") return true;
     const part = f.kind === "count" || f.kind === "share";
     return (!part || told.has(`${f.table}|n|${[...f.cols].sort().join("|")}`)) && ++idle <= 18;
@@ -77,7 +81,9 @@ export function settle(m: Material): Settled {
     shown,
     ready: [] as View[],
     stated: all
-      .filter((s) => !(s.cell && s.where.every((w) => w.under === "table") && m.facts.some((f) => f.kind === "value" && f.meets.some((h) => h.s === s))))
+      .filter(
+        (s) => !(s.cell && s.where.every((w) => w.under === "table") && m.facts.some((f) => f.kind === "value" && f.meets.some((h) => h.s === s))),
+      )
       .slice(0, PLOT_LIMITS.cardStated),
     ids: (s: Said) => id.get(s)!,
     sid: (q: string) => back.get(q),
@@ -120,7 +126,8 @@ function columnCard(t: Table, c: Col): ColumnCard {
       return l && !l.includes(String(v)) ? l : "";
     },
     say = (v: number) => lv(v) || (year ? String(v) : c.type === "date" ? dayText(v, c.grain ?? "day") : plainNumber(v, c.dp).replace("\u2212", "-"));
-  const count = c.levels?.map((value, k) => ({ value, n: c.lv!.reduce((a, v) => a + (v === k ? 1 : 0), 0) })).filter((l) => l.n);
+  const count = c.levels?.map((value, k) => ({ value, n: c.lv!.reduce((a, v) => a + (v === k ? 1 : 0), 0) })).filter((l) => l.n),
+    many = severalIn(c);
   return {
     name: c.name,
     type: c.type,
@@ -128,7 +135,11 @@ function columnCard(t: Table, c: Col): ColumnCard {
     n,
     gaps: t.n - n,
     ...(c.num && n && c.type !== "group" ? { min: say(lo), max: say(hi), dp: c.dp } : {}),
-    ...(count && c.type === "group" ? { levels: (c.ordered ? count : count.sort((a, b) => b.n - a.n)).slice(0, PLOT_LIMITS.cardLevels) } : {}),
+    ...(many
+      ? { several: true as const, levels: many.names.slice(0, 12).map((q) => ({ value: q.name, n: q.n })) }
+      : count && c.type === "group"
+        ? { levels: (c.ordered ? count : count.sort((a, b) => b.n - a.n)).slice(0, PLOT_LIMITS.cardLevels) }
+        : {}),
     ...(c.type === "group" && c.num ? { numeric: true } : {}),
     ...(c.made ? { made: c.made } : {}),
   };
@@ -144,6 +155,7 @@ export function cardOf(m: Settled): Card {
       rows: t.n,
       columns: t.cols.map((c) => columnCard(t, c)),
       notes: t.notes,
+      ...(t.over ? { over: t.over } : {}),
       sample: Array.from({ length: Math.min(PLOT_LIMITS.cardSampleRows, t.n) }, (_, i) =>
         t.cols.filter((c) => !c.made && c.raw.length).map((c) => tame(c.raw[i]!).slice(0, 40)),
       ),
@@ -190,7 +202,7 @@ export function cardText(m: Settled, card = cardOf(m)): string {
       .map((s) => tame(s!))
       .join(", ") || t.from.kind;
   const column = (c: ColumnCard, brief: boolean) =>
-    `  "${c.name}" ${c.type}${c.unit ? `, ${c.unit}` : ""}${c.levels ? `: ${c.levels.map((l) => `${tame(l.value).slice(0, 48)} (${l.n})`).join(", ")}` : c.min !== undefined ? `, ${c.min} to ${c.max}` : ""}${c.gaps ? `, ${c.gaps} gaps` : ""}${c.made && !brief ? `; made: ${tame(c.made)}` : c.made ? "; made" : ""}`;
+    `  "${c.name}" ${c.several ? "holds several answers in a cell, each counted by itself" : c.type}${c.unit ? `, ${c.unit}` : ""}${c.levels ? `: ${c.levels.map((l) => `${tame(l.value).slice(0, 48)} (${l.n})`).join(", ")}` : c.min !== undefined ? `, ${c.min} to ${c.max}` : ""}${c.gaps ? `, ${c.gaps} gaps` : ""}${c.made && !brief ? `; made: ${tame(c.made)}` : c.made ? "; made" : ""}`;
   const words = new Map(m.facts.map((f) => [f.id, f]));
   const build = (nf: number, ns: number, nt: number, brief: boolean) => {
     const out: string[] = [],
@@ -206,6 +218,13 @@ export function cardText(m: Settled, card = cardOf(m)): string {
             : ""
         }`,
       );
+      if (t.over?.length)
+        out.push(
+          `  the file opens with: ${t.over
+            .slice(0, brief ? 1 : 4)
+            .map((q) => `"${tame(q).slice(0, 160)}"`)
+            .join(", ")}`,
+        );
       for (const c of t.columns.slice(0, brief ? 12 : 16)) out.push(column(c, brief));
       if (!brief && t.sample.length && !card.tables.find((q) => q.id === t.id)!.columns.every((c) => c.made))
         out.push(`  first row: ${t.sample[0]!.join(" | ").slice(0, 180)}`);
@@ -263,7 +282,8 @@ export const inert = (s: string) => s.replace(/<(\/?)\s*(material|data_card|syst
 const MATERIAL_CHARS = 24_000;
 /** The whole stand-alone call. In the joined draft call only <data_card> and PICK_RULES are new. */
 export function promptOf(m: Settled, material: string): { system: string; user: string } {
-  const cut = material.length > MATERIAL_CHARS ? `${material.slice(0, MATERIAL_CHARS * 0.7)}\n[…]\n${material.slice(-MATERIAL_CHARS * 0.3)}` : material;
+  const cut =
+    material.length > MATERIAL_CHARS ? `${material.slice(0, MATERIAL_CHARS * 0.7)}\n[…]\n${material.slice(-MATERIAL_CHARS * 0.3)}` : material;
   return {
     system: `${SYSTEM_LINE}\n\nAnswer with one object holding these fields.\n${PICK_RULES}`,
     user: `<material>\n${inert(cut)}\n</material>\n\n<data_card>\n${inert(cardText(m))}\n</data_card>`,

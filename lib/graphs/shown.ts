@@ -130,7 +130,10 @@ export function dayShown(iso: string, code: string): string {
     part = Number(m[7] ?? 0),
     step = 10 ** -tenths,
     near = part && /s/i.test(split(code)[0]!) ? Math.round(Number((part / step).toFixed(6))) * step : part,
-    on = near >= 1 ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 0), Number(m[5] ?? 0), Number(m[6] ?? 0) + 1)) : null,
+    on =
+      near >= 1
+        ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 0), Number(m[5] ?? 0), Number(m[6] ?? 0) + 1))
+        : null,
     tail = tenths ? (near >= 1 ? 0 : near).toFixed(tenths).slice(1) : "";
   const [y, mo, d, h, mi, s] = (
       on

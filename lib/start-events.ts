@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 /**
  * What the start counts once somebody is signed in (decision 0045), sent to POST /api/build/event. Every prop is one of a
  * fixed set of words, a yes or no, or a whole number, so nothing a person typed can be in one. Nothing is sent before
- * the account: who saw which screen is read from the page views (lib/page-views.ts).
+ * the account but each step's page view, by its name (components/site/count.ts).
  */
 const count = (max: number) => z.number().int().min(0).max(max);
 

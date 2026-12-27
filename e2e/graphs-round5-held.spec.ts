@@ -64,7 +64,11 @@ The carpet heap was the hottest at 61.7 °C. The bare heap never got to the targ
     const { paper } = await planOf([heaps]),
       read = (a: any) => copied(a, paper),
       plan = (a: any) => read(a).plan as any;
-    is("the heap: the right answer stands", askAgain(heap(), paper) === null && plan(heap()).limit?.v === 55 && plan(heap()).unit === "°C", plan(heap()));
+    is(
+      "the heap: the right answer stands",
+      askAgain(heap(), paper) === null && plan(heap()).limit?.v === 55 && plan(heap()).unit === "°C",
+      plan(heap()),
+    );
     is("the heap: 60 kg is no limit on a scale in °C", !plan(heap({ limit: { value: "60", name: "Safe heap", on: "values" } })).limit);
     is("the heap: 40 cm is no limit on a scale in °C", !plan(heap({ limit: { value: "40", name: "Heat limit", on: "values" } })).limit);
     is(
@@ -154,8 +158,10 @@ The heavier the load, the slower the turn.
     is("the crane: seconds in the write-up win over minutes in the answer", p.unit === "s", [p.unit, p.tail]);
     is(
       "the crane: under 30 seconds is a limit",
-      (copied(a({ measure: "Time for a quarter turn, seconds", limit: { value: "30", name: "Site manager's limit", on: "values" } }), paper).plan as any).limit
-        ?.v === 30,
+      (
+        copied(a({ measure: "Time for a quarter turn, seconds", limit: { value: "30", name: "Site manager's limit", on: "values" } }), paper)
+          .plan as any
+      ).limit?.v === 30,
     );
     is(
       "the crane: ten goes isn't",
@@ -337,7 +343,11 @@ The heavier the load, the slower the turn.
       askAgain(a("The starter rose to 8.3 cm by day 7"), paper) === null,
       askAgain(a("The starter rose to 8.3 cm by day 7"), paper),
     );
-    is("the starter: it didn't rise every day", askAgain(a("The starter rose every day"), paper) !== null, askAgain(a("The starter rose every day"), paper));
+    is(
+      "the starter: it didn't rise every day",
+      askAgain(a("The starter rose every day"), paper) !== null,
+      askAgain(a("The starter rose every day"), paper),
+    );
   }
   /* ---- a title that stops before the end, and a note that says nothing new ---- */
   {
@@ -476,7 +486,11 @@ The heavier the load, the slower the turn.
     };
     const quiet = size("Water got saltier towards the sea"),
       loud = size("Salt dips to 5.1 g/l at 6 km, where a stream comes in");
-    is("the estuary: 5.1 is marked and no larger than the rest when the title is about something else", quiet[0]! > 0 && quiet[0]! <= quiet[1]! + 1, quiet);
+    is(
+      "the estuary: 5.1 is marked and no larger than the rest when the title is about something else",
+      quiet[0]! > 0 && quiet[0]! <= quiet[1]! + 1,
+      quiet,
+    );
     is("the estuary: and large when the title gives it", loud[0]! > loud[1]! + 4, loud);
   }
   /* ---- a name the source has no word for: it stands, nobody is asked again, and the page is told it is the answer's own ---- */
@@ -601,15 +615,16 @@ The heavier the load, the slower the turn.
     const one = await seen(kitchen("I weighed the bins every night for five weeks.")),
       two = await seen(kitchen("I weighed the bins every night for five weeks.", "Week,Day,Waste (kg)", (i) => String(i + 1))),
       three = await seen(kitchen("I weighed the bins for the whole of the autumn term."));
-    is("the kitchen: a row under Week and Night is a night, however long it went on", /"row":"night"/.test(one.words), one.words);
-    is("the kitchen: and a day where the column says Day", /"row":"day"/.test(two.words), two.words);
-    is("the kitchen: and a night where the write-up counts nothing", /"row":"night"/.test(three.words), three.words);
+    // 25 rows and five values under Night: nothing tells 25 nights apart, so they are readings (ASKED.md, B2).
+    is("the kitchen: a row under Week and Night is a reading, however long it went on", /"row":"reading"/.test(one.words), one.words);
+    is("the kitchen: and where the column says Day", /"row":"reading"/.test(two.words), two.words);
+    is("the kitchen: and where the write-up counts nothing", /"row":"reading"/.test(three.words), three.words);
     for (const [n, q] of [
       ["in words", one],
       ["in numbers", two],
       ["with nothing counted", three],
     ] as const)
       is(`the kitchen, ${n}: the scale is named Week and never Group`, /(?:^|\|)Week(?:\||$)/.test(q.words) && !/\bGroup\b/.test(q.words), q.words);
-    is("the kitchen: both weeks the title gives are picked out, and the one the note is on", one.dark >= 21, one.dark);
+    is("the kitchen: both weeks the title gives are picked out, and the one the note is on isn't", one.dark >= 14 && one.dark < 21, one.dark);
   }
 });

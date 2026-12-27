@@ -3,13 +3,21 @@ import { ChartFrame, MarkerShape } from "./ChartFrame";
 import { scaleFor, tickLabel } from "./scale";
 import { CHART_RAMP, DASHES, MARKERS, seriesRank } from "./series";
 
+type Fits = (j: number) => boolean;
+/** Which labels along the foot have room beside each other: every one, every second and so on, and always the last. */
+const fitting = (n: number, need: number, plot: number): Fits => {
+  const every = n <= 1 ? 1 : Math.max(1, Math.ceil((need * (n - 1)) / plot));
+  return (j: number) => j === n - 1 || (j % every === 0 && n - 1 - j >= every);
+};
+
 /**
  * Up to four lines over an ordered axis (weeks, months, rounds). The lines are SVG, stretched to
  * the plot with strokes that keep their 2px width; markers, values and labels are HTML laid over
  * it, so text stays crisp at any width. Each line has its own shade, dash and marker shape.
  * The highlighted line's values are printed above its points (on a narrow graph with many
  * points, the first and last only); each other line's last value is printed at its end where
- * it doesn't collide. Every figure is in the hidden table.
+ * it doesn't collide. Along the foot, every label that has room is printed, and the last always is.
+ * Every figure is in the hidden table.
  */
 export function LineChart({ data }: { data: ChartOf<"line"> }) {
   const c = displayed(data) as ChartOf<"line">;
@@ -23,6 +31,14 @@ export function LineChart({ data }: { data: ChartOf<"line"> }) {
   const rank = (k: number) => seriesRank(k, n, c.highlight);
   const top = c.series.findIndex((_, k) => rank(k) === 0);
   const crowded = pts > 6;
+  // The plot is about 190px wide on a phone, 310px in a column of 28rem and 380px in one of 32rem; a letter of a label is
+  // about 6.5px. The first label starts at its point and the next one is centred on its own, so two of them need one
+  // and a half times their width.
+  const letters = Math.max(1, ...c.rows.map((r) => r.label.length));
+  const need = Math.min(112, letters * 6.5) * 1.5 + 6;
+  const [narrow, middle, wide] = [190, 310, 380].map((plot) => fitting(pts, need, plot)) as [Fits, Fits, Fits];
+  const shown = (j: number) =>
+    [narrow(j) ? "" : "hidden", middle(j) === narrow(j) ? "" : middle(j) ? "@md:block" : "@md:hidden", wide(j) === middle(j) ? "" : wide(j) ? "@lg:block" : "@lg:hidden"].filter(Boolean).join(" ");
 
   // End labels for the other lines, dropped where they'd sit on top of one already placed.
   const ends: { k: number; at: number }[] = [];
@@ -98,9 +114,7 @@ export function LineChart({ data }: { data: ChartOf<"line"> }) {
           {c.rows.map((r, j) => (
             <span
               key={j}
-              className={`absolute top-[calc(100%+6px)] w-max max-w-[7rem] text-center text-[0.72rem] leading-tight text-graphite ${j === 0 ? "" : j === pts - 1 ? "-translate-x-full text-right" : "-translate-x-1/2"} ${
-                crowded && j % 2 === 1 && j !== pts - 1 ? "hidden @lg:block" : ""
-              }`}
+              className={`absolute top-[calc(100%+6px)] w-max max-w-[7rem] text-center text-[0.72rem] leading-tight text-graphite ${j === 0 ? "" : j === pts - 1 ? "-translate-x-full text-right" : "-translate-x-1/2"} ${shown(j)}`}
               style={{ left: `${x(j)}%` }}
             >
               {r.label}

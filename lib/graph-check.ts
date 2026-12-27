@@ -1,10 +1,14 @@
-import { layout } from "@/components/graphs/draw";
+import { layout, speak } from "@/components/graphs/draw";
+import { figure } from "@/components/graphs/draw/figure";
 import { sketch } from "@/components/graphs/draw/sketch";
 import { isProtected, type Chart } from "./exhbt/charts";
 import type { ExhbtDoc, SectionOf } from "./exhbt/blocks";
 import { GraphAskSchema, isSaid, plainLeft, readRecipe, recipesIn, rightMark, rowsFileOf, withoutRecipe, type GraphAsk } from "./graph-recipe";
+import { less } from "./graph-as-read";
+import { heldBack } from "./graph-values";
 import { looseNumbers } from "./graph-words";
 import { markOf, protectedTwin, twinOf } from "./graph-twin";
+import { formOf } from "./graphs/forms";
 import { PLOT_LIMITS, PlotDataSchema, RecipeSchema, type PlotData, type Recipe } from "./graphs/recipe";
 import { recheck } from "./graphs/recheck";
 import { sameJson, stableJson } from "./json";
@@ -25,7 +29,7 @@ export const RECIPE_LIMITS = {
   /** Any one piece of text. */
   textChars: 400,
   /** Decimal places a column may keep. */
-  places: 10,
+  places: 24,
 } as const;
 
 export type GraphChecked = {
@@ -47,10 +51,16 @@ const no = (why: string): GraphRefused => ({ ok: false, why });
 const HOSTILE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\uffff]/;
 const bad = (s: string) => HOSTILE.test(s) || !s.isWellFormed();
 
+/**
+ * The largest number a graph holds. A column keeps its values in units of its last decimal place, so an error that shrinks from 0.2 to a millionth of a billionth
+ * is stored as numbers past what a whole number holds exactly. They are drawn as the file has them; what is further off than this comes from no file.
+ */
+const MOST = 1e30;
+
 /** The first thing wrong with any text or number in `v`, however deep, or null. */
 function wrongIn(v: unknown, depth = 0): string | null {
   if (typeof v === "string") return bad(v) ? "It holds characters that can't be shown." : v.length > RECIPE_LIMITS.textChars ? "One of its texts is too long." : null;
-  if (typeof v === "number") return Number.isFinite(v) && Math.abs(v) <= Number.MAX_SAFE_INTEGER ? null : "One of its numbers can't be drawn.";
+  if (typeof v === "number") return Math.abs(v) <= MOST ? null : "One of its numbers can't be drawn.";
   if (!v || typeof v !== "object") return null;
   if (depth > 6) return "It isn't in the right shape.";
   for (const [k, q] of Object.entries(v)) {
@@ -83,7 +93,7 @@ function onlyUsed(recipe: Recipe, rows: PlotData): PlotData {
     if (typeof v === "string") said.push(v.toLowerCase());
     else if (v && typeof v === "object") Object.values(v).forEach(read);
   };
-  read({ ...recipe, data: 0, names: 0, misses: 0, notes: 0, title: 0, note: 0, tested: 0, stated: 0, from: 0, sketch: 0 });
+  read({ ...recipe, data: 0, names: 0, misses: 0, notes: 0, title: 0, note: 0, tested: 0, chance: 0, stated: 0, from: 0, sketch: 0 });
   const cols = rows.cols.filter((c) => c.type === "label" || said.some((s) => s === c.name.toLowerCase() || (/[=<>]/.test(s) && s.includes(c.name.toLowerCase()))));
   if (cols.length === rows.cols.length) return rows;
   const less = { ...rows, cols }, still = recheck(recipe, less);
@@ -105,7 +115,8 @@ export function checkGraph(raw: unknown, rowsRaw?: unknown, { quotes, strict = f
     if (!recipe) return no("The graph isn't in the right shape.");
     const { data, sketch: _drawn, ...bare } = recipe;
     void _drawn;
-    if (JSON.stringify(bare).length > RECIPE_LIMITS.recipeChars) return no("The graph holds too much text.");
+    // The mark of the rows as they were read is code's own, and takes none of the room for words.
+    if (JSON.stringify({ ...bare, asRead: undefined }).length > RECIPE_LIMITS.recipeChars) return no("The graph holds too much text.");
     const rows = rowsRaw ?? (data && "in" in data ? data.in : undefined);
     const wrong = wrongIn(bare) ?? wrongIn(rows);
     if (wrong) return no(wrong);
@@ -128,10 +139,20 @@ export function checkGraph(raw: unknown, rowsRaw?: unknown, { quotes, strict = f
     // A fact the check let go of (a smallest value nothing refers to) isn't kept either.
     const facts = new Set(read.graph.recipe.facts.map((f) => f.id));
     if (facts.size < bare.facts.length) bare.facts = bare.facts.filter((f) => facts.has(f.id));
-    const used = kept && bare.form !== "few" ? onlyUsed(bare, kept) : undefined;
+    const own = formOf(bare.form);
+    // Each column of a form that is a module of its own is a part it reads by name, whether or not the recipe says so.
+    const used = kept && bare.form !== "few" ? (own ? kept : onlyUsed(bare, kept)) : undefined;
+    // Columns nothing draws are let go of here, which nobody did by hand.
+    if (bare.asRead !== undefined && kept && used && used !== kept) bare.asRead = less(bare.asRead, kept, used);
     const graph = { recipe: { ...read.graph.recipe, data: undefined }, data: used };
     // Rows can pass every check and still leave nowhere to stand a mark.
     if (/="[^"]*(?:NaN|Infinity)/.test(layout(graph, 320).svg)) return no("The graph can't be drawn.");
+    // A form draws a wide page by other rules than a narrow one, and its words are its own: all of it is tried before it is kept.
+    if (own) {
+      if (/="[^"]*(?:NaN|Infinity)/.test(layout(graph, 680).svg)) return no("The graph can't be drawn.");
+      figure(graph, [680], { id: "c" });
+      speak(graph);
+    }
     return {
       ok: true,
       recipe: { ...bare, sketch: sketch(graph) },
@@ -162,8 +183,10 @@ export const newGraphSection = (id: string, g: GraphChecked, data: Recipe["data"
   ...graphSection(id, g, data),
   ...(more.other ? { other: more.other } : {}),
   said: "",
-  ask: askOf(more.ask, g.look),
+  ask: more.other ? askOf(more.ask, g.look) : withoutToldOther(askOf(more.ask, g.look)),
 });
+/** With no other graph there is nothing to say of one. */
+const withoutToldOther = (ask: GraphAsk): GraphAsk => (ask.toldOther ? (Object.fromEntries(Object.entries(ask).filter(([k]) => k !== "toldOther")) as GraphAsk) : ask);
 /** What the page asks, with these words added to the ones to look at. Anything that isn't in the right shape, or holds hidden characters, is left out. */
 export function askOf(ask: unknown, look: readonly string[] = []): GraphAsk {
   const own = GraphAskSchema.safeParse(ask), kept: GraphAsk = own.success && !wrongIn(own.data) ? own.data : { questions: [], marked: [] };
@@ -199,6 +222,7 @@ export function protectGraphs(doc: ExhbtDoc): ExhbtDoc {
  * The person's yes is kept as it was sent. A graph that comes with none is one nobody has said is right, unless the
  * stored project holds a graph that says the same thing: then what that one has stands, and one kept before the
  * question existed goes on counting as said.
+ * A yes is taken off a graph that holds a value that can't be, or whose own sums don't agree (lib/graph-values.ts).
  *
  * `rowsOf` reads a stored rows file, or answers null when it isn't this project's.
  */
@@ -243,7 +267,12 @@ export async function checkGraphs(
       const known = s.other && kept.get(bareJson(s.other)), pair = !s.other || known ? null : await check(s.other, s.ask?.quotes), other = known ?? (pair && recipeKept(pair.g, pair.data));
       const said = s.said ?? saidOf(base.recipe!);
       const ask = s.ask || fresh?.g.look.length ? askOf(s.ask, fresh?.g.look) : same?.ask;
-      return { id: s.id, kind: "graph" as const, chart: base.chart, recipe: base.recipe, twin: base.twin, ...(other ? { other } : {}), ...(said === undefined ? {} : { said }), ...(ask ? { ask } : {}) };
+      // The picture it was read from stays with it (decision 0058): it says nothing, and only its owner is ever sent it.
+      const out = { id: s.id, kind: "graph" as const, chart: base.chart, recipe: base.recipe, twin: base.twin, ...(other ? { other } : {}), ...(said === undefined ? {} : { said }), ...(ask ? { ask } : {}), ...(s.mine ? { mine: s.mine } : {}) };
+      // A yes that is new is only for a graph that can be so. The editor holds the button back, and a request from anywhere else is held to the same.
+      if (!isSaid(out) || (same && isSaid(same))) return out;
+      const file = rowsFileOf(out.recipe), rows = fresh ? fresh.g.rows : file ? ((await rowsOf(file)) as PlotData | null) : out.recipe?.data && "in" in out.recipe.data ? out.recipe.data.in : undefined;
+      return rows && heldBack(out.recipe!, rows) ? { ...out, said: "" } : out;
     }),
   );
   return { ...doc, sections };

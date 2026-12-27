@@ -67,8 +67,7 @@ function describe(e: unknown): string {
 
 /**
  * Tests only: the e2e server sets EXHBT_STRIPE_CANCEL_TEST=1 (playwright.config.ts), and the route then cancels through
- * standInCancel instead of Stripe, so no test calls Stripe. Ignored in production and with Supabase, as the referrals'
- * stand-in is (lib/referrals.ts).
+ * standInCancel instead of Stripe, so no test calls Stripe. Ignored in production and with Supabase.
  */
 export const cancelStandInOn = (supabaseConfigured: boolean) =>
   process.env.NODE_ENV !== "production" && process.env.EXHBT_STRIPE_CANCEL_TEST === "1" && !supabaseConfigured;

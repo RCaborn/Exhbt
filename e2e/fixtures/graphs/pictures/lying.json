@@ -1,0 +1,115 @@
+{
+ "size": [
+  480,
+  300
+ ],
+ "tool": "matplotlib 3.11.2",
+ "kind": "bars",
+ "title": "",
+ "plot": {
+  "l": 61.8,
+  "t": 15.0,
+  "r": 465.0,
+  "b": 236.11
+ },
+ "x": {
+  "type": "names",
+  "title": "",
+  "ticks": [
+   {
+    "says": "Train",
+    "py": 204.9
+   },
+   {
+    "says": "Bus",
+    "py": 152.0
+   },
+   {
+    "says": "Cycle",
+    "py": 99.11
+   },
+   {
+    "says": "Walk",
+    "py": 46.21
+   }
+  ]
+ },
+ "y": {
+  "type": "numbers",
+  "title": "Students (%)",
+  "ticks": [
+   {
+    "says": "0",
+    "px": 61.8
+   },
+   {
+    "says": "5",
+    "px": 112.33
+   },
+   {
+    "says": "10",
+    "px": 162.85
+   },
+   {
+    "says": "15",
+    "px": 213.38
+   },
+   {
+    "says": "20",
+    "px": 263.91
+   },
+   {
+    "says": "25",
+    "px": 314.43
+   },
+   {
+    "says": "30",
+    "px": 364.96
+   },
+   {
+    "says": "35",
+    "px": 415.48
+   }
+  ]
+ },
+ "legend": null,
+ "sets": [
+  {
+   "name": "",
+   "colour": "brown",
+   "drawn": "bars"
+  }
+ ],
+ "marks": [
+  {
+   "set": 0,
+   "x": "Train",
+   "y": 38,
+   "px": 445.8,
+   "py": 204.9
+  },
+  {
+   "set": 0,
+   "x": "Bus",
+   "y": 27,
+   "px": 334.64,
+   "py": 152.0
+  },
+  {
+   "set": 0,
+   "x": "Cycle",
+   "y": 12,
+   "px": 183.06,
+   "py": 99.11
+  },
+  {
+   "set": 0,
+   "x": "Walk",
+   "y": 23,
+   "px": 294.22,
+   "py": 46.21
+  }
+ ],
+ "sideways": true,
+ "saved": "png"
+}

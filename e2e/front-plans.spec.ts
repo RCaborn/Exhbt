@@ -29,6 +29,15 @@ for (const newThemes of [false, true]) {
   });
 }
 
+test("Max alone says links show when they were opened, once everyone has that", () => {
+  const line = "See when each link was opened";
+  for (const of of [planFeatures, planLines]) {
+    for (const p of PLANS) expect(of(p), p).not.toContain(line);
+    expect(of("max", { opened: true }).filter((l) => !of("max").includes(l))).toEqual([line]);
+    for (const p of ["free", "premium"] as const) expect(of(p, { opened: true })).toEqual(of(p));
+  }
+});
+
 test("no plan's figure is typed on Pricing or For universities", () => {
   for (const file of ["app/(front)/new/pricing/page.tsx", "app/(front)/new/universities/page.tsx"]) {
     const code = readFileSync(path.join(ROOT, file), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");

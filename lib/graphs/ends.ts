@@ -45,7 +45,13 @@ export function ended(m: Settled, s: string, at: At): string | null {
     /\b(peak(?:s|ed)?|bottomed out|hit (?:its|their) (?:high|low)(?:est)?(?: point)?|(?:was|were) (?:at (?:its|their) |the )?(?:highest|lowest|busiest|quietest))\b/i.exec(
       s,
     );
-  if (top && !/\b(?:except|but|apart from|other than|every|all)\b/i.test(s) && x?.num && ys.length === 1 && (at.v.small === "run" || at.v.form === "time")) {
+  if (
+    top &&
+    !/\b(?:except|but|apart from|other than|every|all)\b/i.test(s) &&
+    x?.num &&
+    ys.length === 1 &&
+    (at.v.small === "run" || at.v.form === "time")
+  ) {
     const is = rowsOf(t, at, x, y).filter((i) => !it || !by || nameAt(by, i) === it),
       when = (q: string) =>
         whenIn({ cells: [], names: [], whens: [...new Map(is.map((i) => [x.num![i]!, x.raw[i]!]))].map(([v, label]) => ({ v, label })) }, x, q),
@@ -118,7 +124,9 @@ export function ended(m: Settled, s: string, at: At): string | null {
     }
     const own = [
         ...new Set(
-          [...moves(did[0], y.unit), ...waysOf(did[0], kindOf(y.unit, y.name))].filter((q) => !/^(?:most|least|improv\w*)$/i.test(q.word)).map((q) => q.way),
+          [...moves(did[0], y.unit), ...waysOf(did[0], kindOf(y.unit, y.name))]
+            .filter((q) => !/^(?:most|least|improv\w*)$/i.test(q.word))
+            .map((q) => q.way),
         ),
       ],
       all = [...d.values()],
@@ -222,7 +230,12 @@ function setOf(m: Settled, by: Col, phrase: string): string[] | null {
     for (const part of w.text.split(/;/)) {
       const low = part.toLowerCase(),
         its = all.filter((l) => l && low.includes(l.toLowerCase()));
-      if (its.length && its.length < all.length && want.every((q) => low.includes(q.slice(0, 5))) && !/\b(?:not|never|without|no)\b|n['\u2019]t\b/i.test(low))
+      if (
+        its.length &&
+        its.length < all.length &&
+        want.every((q) => low.includes(q.slice(0, 5))) &&
+        !/\b(?:not|never|without|no)\b|n['\u2019]t\b/i.test(low)
+      )
         return its;
     }
   return null;
@@ -276,14 +289,20 @@ export function pairSays(m: Settled, s: string, at: At): string | true | null {
       n = /\b(no|one|two|three|four|five|six|seven|eight|nine|ten|all|every|each)\b/i.exec(s)?.[1]?.toLowerCase(),
       k = n === undefined ? undefined : /^(?:all|every|each)$/.test(n) ? is.length : n === "no" ? 0 : MANY[n],
       bad = it ? !down.includes(it) || (/\bonly\b/i.test(s) && down.length !== 1) : k !== undefined && k !== down.length;
-    if (it || k !== undefined) return bad ? `losing money, and in ${plainName(c.name)} it was ${down.length ? down.join(" and ") : "none of them"}` : true;
+    if (it || k !== undefined)
+      return bad ? `losing money, and in ${plainName(c.name)} it was ${down.length ? down.join(" and ") : "none of them"}` : true;
   }
   // "The north thinned most": a word for the change that isn't on any list still means the biggest change there is, in size or as a share.
   const far = /\b([a-z]{2,}ed) (?:the )?most\b(?!\s+of\b)(?!\s+[a-z]+s\b)/i.exec(s);
   if (far && it && lone && !moves(far[1]!, a.unit).length) {
-    const d = is.map((i) => ({ n: nameAt(by, i), by: Math.abs(b.num![i]! - a.num![i]!), of: a.num![i]! ? Math.abs(b.num![i]! / a.num![i]! - 1) : 0 })),
+    const d = is.map((i) => ({
+        n: nameAt(by, i),
+        by: Math.abs(b.num![i]! - a.num![i]!),
+        of: a.num![i]! ? Math.abs(b.num![i]! / a.num![i]! - 1) : 0,
+      })),
       me = d.find((q) => q.n === it);
-    if (me && me.by < Math.max(...d.map((q) => q.by)) && me.of < Math.max(...d.map((q) => q.of))) return `"${far[0]}", and it changed less than another`;
+    if (me && me.by < Math.max(...d.map((q) => q.by)) && me.of < Math.max(...d.map((q) => q.of)))
+      return `"${far[0]}", and it changed less than another`;
   }
   // "More than halved at every farm": every one of them, or the ones the write-up says it is about.
   const h = TIMES.flatMap(([re, w]) => {
@@ -354,7 +373,9 @@ export function fewClaims(m: Settled, s: string, drawn: Said[], names: string[])
   };
   // "Nearly four in five": the share itself.
   const po =
-      /\b(one|two|three|four|five|six|seven|eight|nine)(?: [a-z]+)?(?: out of| in| of)(?: every)? (two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(s),
+      /\b(one|two|three|four|five|six|seven|eight|nine)(?: [a-z]+)?(?: out of| in| of)(?: every)? (two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(
+        s,
+      ),
     shares = drawn.map(share);
   if (po && shares.every((q) => q !== undefined)) {
     const p = (100 * MANY[po[1]!.toLowerCase()]!) / MANY[po[2]!.toLowerCase()]!,
@@ -496,7 +517,8 @@ export function fewClaims(m: Settled, s: string, drawn: Said[], names: string[])
 
 /** "The north sent fewer orders on time than the south": how many of each group's rows gave the answer the picture is about, one group against the other. */
 export function moreOf(m: Settled, s: string, at: At): string | true | null {
-  if (!at || at.v.form !== "shares" || /\{|\d|\bn['\u2019]t\b|\b(?:not|never|no|late|without|twice|times|half|third|quarter|much|far)\b/i.test(s)) return null;
+  if (!at || at.v.form !== "shares" || /\{|\d|\bn['\u2019]t\b|\b(?:not|never|no|late|without|twice|times|half|third|quarter|much|far)\b/i.test(s))
+    return null;
   const h = /\b(more|fewer|less)\b(?: [a-z]+){0,5}? than\b/i.exec(s),
     over = at.v.by ?? at.v.x,
     t = tableOf(m, at.v.table)!,

@@ -115,7 +115,10 @@ export class Sheet {
     for (let r = 0; r < this.R; r++) this.head[r] = this.isHead(r);
     // "None" at the side of a row is its name; under a heading it is a gap.
     for (let c = 0; c < this.C; c++)
-      if (this.text.some((r, k) => r[c] && !this.head[k]) && !this.g.cells.some((r, k) => !this.head[k] && r.slice(0, c).some((x) => x.trim()) && r[c]?.trim()))
+      if (
+        this.text.some((r, k) => r[c] && !this.head[k]) &&
+        !this.g.cells.some((r, k) => !this.head[k] && r.slice(0, c).some((x) => x.trim()) && r[c]?.trim())
+      )
         for (let r = 0; r < this.R; r++) if (!this.num[r]![c]!.length && /^[A-Za-z]{2}/.test(this.cell(r, c))) this.text[r]![c] = true;
     // "None, 0.1%, 0.5%" and "18-34, 35-64, 65+": a first column with a word among its numbers holds names.
     for (let c = 0; c < this.C; c++) {
@@ -126,7 +129,10 @@ export class Sheet {
         if (!this.head[r] && this.cell(r, c) && this.num[r]!.slice(c + 1).some((w) => w.length)) {
           if (isSum([this.cell(r, c)])) continue;
           all++;
-          if ((!this.num[r]![c]!.length && /[A-Za-z]{2}/.test(this.cell(r, c))) || /\d\s?[-\u2013]\s?\d|^[<>\u2264\u2265]\s?\d|\d\+$/.test(this.cell(r, c)))
+          if (
+            (!this.num[r]![c]!.length && /[A-Za-z]{2}/.test(this.cell(r, c))) ||
+            /\d\s?[-\u2013]\s?\d|^[<>\u2264\u2265]\s?\d|\d\+$/.test(this.cell(r, c))
+          )
             words++;
         }
       if ((words > 0 && words < all && all > 1) || (words > 1 && words === all && this.num.some((r, k) => !this.head[k] && r[c]!.length > 0)))

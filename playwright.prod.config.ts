@@ -48,7 +48,7 @@ export default defineConfig({
   ],
   // Started one after the other, so the second finds the first one's build.
   webServer: [
-    { command: `npx next build && npx next start -p ${PORT}`, url: `http://localhost:${PORT}`, timeout: 600_000, reuseExistingServer: false, env },
+    { command: `node scripts/check-parts.mjs .next --build npx next build && npx next start -p ${PORT}`, url: `http://localhost:${PORT}`, timeout: 600_000, reuseExistingServer: false, env },
     { command: `npx next start -p ${LIVE_PORT}`, url: `http://localhost:${LIVE_PORT}`, timeout: 60_000, reuseExistingServer: false, env: { ...env, ...liveParts() } },
   ],
 });

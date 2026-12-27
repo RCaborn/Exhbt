@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import { flowShown, FORMAT_LIMITS, FORMAT_RULES, FORMATS, formatOf, isFormat, isShown, shownSections, type Format, type Need } from "./formats";
-import { asChart, CHART_LIMITS, ChartSchema, chartIssues, chartTexts, isProtected, publicChart, untouchedChart, type Chart } from "./charts";
-import { GraphAskSchema, isSaid, publicRecipe, readRecipe, withoutOwn, withoutRecipe, type GraphExtras } from "../graph-recipe";
+import { asChart, CHART_LIMITS, ChartSchema, chartIssues, chartTexts, isReading, isProtected, publicChart, untouchedChart, type Chart } from "./charts";
+import { GraphAskSchema, isSaid, publicRecipe, readRecipe, withoutMine, withoutOwn, withoutRecipe, type GraphExtras } from "../graph-recipe";
 import type { Recipe } from "../graphs/recipe";
 import { safeHref } from "./safe-href";
 
@@ -214,6 +214,10 @@ export const FindingsSectionSchema = z.object({ id: SectionId, kind: z.literal("
  * lib/graph-recipe.ts), and `ask` is what the page asks about it. Until there is a yes, a visitor gets the project
  * as if the graph had never been made. A graph that loses its recipe while it waits leaves its chart waiting, with an
  * empty `said` (plainLeft).
+ *
+ * `mine` (decision 0058) is the student's own picture that this graph was read from, as its section stood when they said
+ * "Yes, that's my graph". It is the owner's alone too, kept for "Use my picture again": publicDoc and liveDoc leave it
+ * behind whatever else the graph keeps, and its file counts as one of the project's (lib/exhbt/doc-files.ts).
  */
 export const GraphSectionSchema = z.object({
   id: SectionId,
@@ -224,6 +228,7 @@ export const GraphSectionSchema = z.object({
   other: z.custom<Recipe>((v) => readRecipe(v) !== undefined).optional().catch(undefined),
   said: z.string().max(40).optional().catch(""),
   ask: GraphAskSchema.optional().catch(undefined),
+  mine: z.lazy(() => ImageSectionSchema).optional().catch(undefined),
 });
 /** Where a picked figure sits on its page: fractions of the page's width and height, from the top left. */
 export const FigureBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() });
@@ -404,6 +409,8 @@ function withIds(sections: unknown[]): unknown[] {
     if (out.kind === "graph" && "other" in out && !readRecipe(out.other)) delete out.other;
     if (out.kind === "graph" && "said" in out && typeof out.said !== "string") out.said = "";
     if (out.kind === "graph" && "ask" in out && !GraphAskSchema.safeParse(out.ask).success) delete out.ask;
+    // The picture a graph was read from (decision 0058) is a whole picture section or nothing.
+    if (out.kind === "graph" && "mine" in out && !ImageSectionSchema.safeParse(out.mine).success) delete out.mine;
     // Formatting kept beside a plain string (decision 0032) is read only while it spells that string, and has some formatting in it.
     const beside = BESIDE[String(out.kind)];
     if (beside && beside[1] in out && !spells(out[beside[1]], out[beside[0]])) delete out[beside[1]];
@@ -474,7 +481,7 @@ export const graphsLeft = (d: Pick<ExhbtDoc, "sections">): { id: string; index: 
  * publicDoc never writes either, so this is for a copy some other hand wrote. The same object comes back when it is clean.
  */
 export function liveDoc(d: ExhbtDoc): ExhbtDoc {
-  const sections = d.sections.flatMap((s): Section[] => (waits(s) ? [] : [s.kind !== "graph" ? s : isProtected(s.chart) ? withoutRecipe(s) : withoutOwn(s)]));
+  const sections = d.sections.flatMap((s): Section[] => (waits(s) ? [] : [s.kind !== "graph" ? s : isProtected(s.chart) ? withoutMine(withoutRecipe(s)) : withoutOwn(s)]));
   return sections.length === d.sections.length && sections.every((s, i) => s === d.sections[i]) ? d : { ...d, sections };
 }
 
@@ -660,7 +667,8 @@ export function sectionTexts(s: Section): string[] {
     case "findings":
       return s.items.map(plain);
     case "graph":
-      return chartTexts(s.chart);
+      // A graph drawn from the person's files keeps a plain table of itself, and its readings aren't words, no more than the values of any other graph are (decision 0009).
+      return s.recipe ? chartTexts(s.chart).filter((t) => !isReading(t)) : chartTexts(s.chart);
     case "image":
       return [plain(s.caption)];
     case "quote":
@@ -865,6 +873,8 @@ export function validateForPublish(d: ExhbtDoc): Issue[] {
         break;
       case "graph":
         if (!waits(s)) out.push(...chartIssues(s.chart, `${p}.chart`));
+        // A graph drawn again from a figure of their upload shows what that figure showed, so it is held to the figure's own tick (decisions 0017 and 0058).
+        need(!s.mine?.picked || s.mine.picked.shareOk, `${p}.mine.picked.shareOk`, "This graph was drawn from a figure in your report. Use my picture again, tick that you may share it, then draw it again.");
         break;
       case "image":
         // A figure picked from their upload may not be theirs to share (decision 0017).
@@ -967,7 +977,8 @@ export function publicDoc(raw: ExhbtDoc): ExhbtDoc {
         // Nobody has said this one is right: the page is the one it would be if the graph had never been made.
         if (waits(s)) return [];
         // A graph whose numbers are protected is today's chart and nothing else: no row, row name or column goes live.
-        const shown = { ...withoutRecipe(s), chart: publicChart(s.chart) };
+        // Nor does the picture it was read from (decision 0058): that is kept for its owner alone.
+        const shown = { ...withoutMine(withoutRecipe(s)), chart: publicChart(s.chart) };
         return [s.recipe && !isProtected(s.chart) ? { ...shown, recipe: publicRecipe(s.recipe) } : shown];
       }
       case "image": {

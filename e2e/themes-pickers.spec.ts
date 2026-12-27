@@ -13,6 +13,8 @@ import { expect, fresh, openEditor, READY, saveState, seed, setKind, settle, sig
  */
 
 const themes = async (page: Page, to: string) => expect((await page.request.get(`/dev/themes?set=${to}`, { maxRedirects: 0 })).status()).toBe(307);
+/** The grid of all eight, for somebody whose plan has them all: with "Refresh your page" on they stand in a view of their own instead (decision 0055, e2e/refresh.spec.ts). */
+const noRefresh = async (page: Page) => expect((await page.request.get("/dev/pages?set=story.tiles.opened", { maxRedirects: 0 })).status()).toBe(307);
 const home = (page: Page) => page.locator(`${READY} [data-portfolio-home]`);
 const openLook = (page: Page) => page.getByRole("toolbar", { name: "Your exhbt" }).getByRole("button", { name: "Look" }).click();
 /** Waits until a menu that is sliding open has stopped. */
@@ -33,6 +35,7 @@ test.describe("The Look menu, with the new themes on", () => {
 
   test("a press shows the theme on the page and saves nothing; Use saves it, and Undo puts the old one back", async ({ page }) => {
     await themes(page, "on");
+    await noRefresh(page);
     await openEditor(page, fresh(FULL, "theme-use"));
     await openLook(page);
     const menu = page.locator("[data-themes-menu]");
@@ -138,6 +141,7 @@ test.describe("The Look menu, with the new themes on", () => {
   test("on a phone it is a sheet, and nothing in it is wider than the screen", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await themes(page, "on");
+    await noRefresh(page);
     await openEditor(page, fresh(FULL, "theme-phone"), { query: "?open=look" });
     const sheet = page.locator('[data-sheet="look"]');
     await expect(sheet.locator("[data-themes-menu]")).toBeVisible();

@@ -1,9 +1,16 @@
 import { Graph } from "@/components/graphs/draw/scene";
 import { isSided } from "@/components/graphs/draw/sided";
 import { conditions, dayOf, match, type Condition } from "@/components/graphs/draw/slice";
-import { date } from "@/components/graphs/draw/text";
-import { fitLine, rankLink, stats, unitFactor } from "./num";
-import { FORM_RULES, PLOT_LIMITS, PlotDataSchema, RecipeSchema, type Fact, type PlotData, type Recipe } from "./recipe";
+import { date, fill } from "@/components/graphs/draw/text";
+import { scaleOf } from "@/lib/graph-cells";
+import { bears } from "./backed";
+import { formOf } from "./forms";
+import { portionAgain, Ties } from "./forms/kit";
+import type { Form, Vouched } from "./forms/types";
+import { between, fitLine, normaliseUnit, rankLink, stats, unitFactor } from "./num";
+import { FORM_RULES, isForm, PLOT_LIMITS, PlotDataSchema, RecipeSchema, type Fact, type PlotData, type Recipe, type Stated } from "./recipe";
+import { totalOf } from "./recount";
+import { written } from "./written";
 
 /**
  * A stored graph checked against its own rows, on the server, before it is saved and again before it is
@@ -16,8 +23,12 @@ import { FORM_RULES, PLOT_LIMITS, PlotDataSchema, RecipeSchema, type Fact, type 
  * the draft checks against their words (lib/exhbt/verify.ts).
  *
  * `look` holds the printed numbers that can be true and that these rows alone don't prove: an average the person's
- * own table makes over rows that aren't drawn, and one of a rate, which is worked out from totals the graph hasn't
- * got. Each is held to what the rows allow, and the person is asked to look at it before anyone else sees the graph.
+ * own table makes over rows that aren't drawn, one of a rate, which is worked out from totals the graph hasn't got, and
+ * how many people a table that isn't drawn counts. Each is held to what the rows allow, and the person is asked to look
+ * at it before anyone else sees the graph.
+ *
+ * A form that is a module of its own (lib/graphs/forms) vouches for its own numbers, and is asked for each by its key
+ * (`byItself`). Its code has to be there: a server loads every form, a browser the one it shows (lib/graphs/forms/one.ts).
  */
 export type Rechecked = { ok: true; graph: { recipe: Recipe; data?: PlotData }; unread: string[]; look: string[] } | { ok: false; why: string };
 
@@ -49,7 +60,13 @@ export function recheck(recipe: unknown, rows?: unknown): Rechecked {
     if (f.against !== undefined && !r.stated.some((q) => q.id === f.against)) return no(`${f.id} is measured from ${f.against}, and that isn't there.`);
     if (!settles(f, r.facts)) return no(`${f.id} is made of numbers that aren't there.`);
   }
-  for (const q of [...r.facts, ...r.stated]) if (!prints(q, fallsBy(r, q.id))) return no(`${q.id} prints as ${q.text} and is ${q.value}.`);
+  const own = isForm(r.form) ? undefined : formOf(r.form);
+  if (own) return byItself(own, r, data);
+  if (!isForm(r.form)) return no("Nobody here knows this kind of graph.");
+  for (const q of [...r.facts, ...r.stated]) {
+    const wrong = [q.text, "say" in q ? q.say : undefined].find((t) => t !== undefined && !prints({ ...q, text: t, say: undefined }, fallsBy(r, q.id)) && !asTyped({ ...q, text: t }, data));
+    if (wrong !== undefined) return no(`${q.id} prints as ${wrong} and is ${q.value}.`);
+  }
   // A stated number is copied out of a sentence, which goes with it until the graph is published.
   for (const q of r.stated) if (q.quote && !quoted(q)) return no(`${q.id} says ${q.text}, and its sentence doesn't.`);
 
@@ -68,6 +85,8 @@ export function recheck(recipe: unknown, rows?: unknown): Rechecked {
     thinned = !!r.thin && r.thin.of > data.rows;
   const odd = pointsWrong(g) ?? otherUnits(g);
   if (odd) return no(odd);
+  // "Nothing" is the form that says the rows don't clearly differ. A graph renamed to it would say that of rows that do, so the rows are asked.
+  if (r.form === "nothing" && !thinned && differs(g)) return no("The rows do differ, so the graph can't say nothing changed.");
   for (const f of r.facts) {
     // Where a line stands (a week, a day, no difference) is a place on a scale. It must be on the scale.
     if (f.id === r.guide?.at && f.kind === "min" && !f.where) {
@@ -80,6 +99,11 @@ export function recheck(recipe: unknown, rows?: unknown): Rechecked {
     // Where a line stood before the graph was given a limit in its place. Nothing prints it, so it goes, and the table can't call it the smallest.
     if (f.kind === "min" && !f.where && !points.includes(f.id) && r.mark !== f.id && !r.facts.some((q) => q.parts?.includes(f.id)) && !worked(g, f, r.facts)?.some((v) => near(v, f))) {
       spare.add(f.id);
+      continue;
+    }
+    // "Sixty people asked": the write-up's own table counts them, and it isn't the one that is drawn.
+    if (f.kind === "count" && !f.cols.length && !f.where && !f.parts) {
+      look.push(f.say ?? f.text);
       continue;
     }
     if (!saidOf(g, f, r.facts)) return no(`${f.id} is said of rows its own numbers aren't of.`);
@@ -101,6 +125,78 @@ export function recheck(recipe: unknown, rows?: unknown): Rechecked {
     if (!thinned && f.of !== undefined && !wholes(g, f).includes(f.of)) return no(`${f.id} is out of ${f.of}, and the rows don't give that.`);
   }
   return { ok: true, graph: { recipe: spare.size ? { ...r, facts: r.facts.filter((f) => !spare.has(f.id)) } : r, data }, unread, look };
+}
+
+/** What only the drawings of draw/ read. On a form of its own nobody checks them, so none may come with one. */
+const NOT_A_FORMS = ["small", "x", "mark", "strong", "lead", "flip", "steps", "each", "centre", "only", "holds", "guide", "log", "window", "thin", "clamp"] as const;
+/**
+ * A graph in a form of its own. Each number in its words has a key, and the form works that number out again from the
+ * rows alone. The sentence a stated number came from has to have it. When the form finds the title untrue of its picture
+ * (`means`), the title is what the person is asked to look at.
+ */
+function byItself(f: Form, r: Recipe, d: PlotData | undefined): Rechecked {
+  if (!d) return no("The graph's rows aren't there.");
+  const odd = NOT_A_FORMS.find((k) => r[k] !== undefined) ?? (r.minis.length ? "minis" : undefined);
+  if (odd) return no(`This kind of graph has no ${odd}.`);
+  const wrong = misfit(r, d) ?? (d.cols.length > PLOT_LIMITS.partColumns ? "The graph has too many columns." : null);
+  if (wrong) return no(wrong);
+  if (r.y.some((n) => !d.cols.some((c) => c.name === n)) || (r.by !== undefined && !d.cols.find((c) => c.name === r.by)?.levels)) return no("A column the graph draws isn't there.");
+  if (r.form === "tree" && loops(d.cols.find((c) => c.name === "up")?.v ?? [])) return no("A fork can't hang from one of its own branches.");
+  // A map as wide as nothing, or wider than the world: its places would lie so far apart that setting out their names never ends.
+  if (r.form === "places" && ["w", "h"].some((k) => { const v = r.set?.[k]; return v !== undefined && !(typeof v === "number" && v > 0 && v < 1e6); })) return no("The size of this map isn't one a map can have.");
+  const lost = r.strongs?.find((s) => !d.cols.some((c) => c.levels?.includes(s)));
+  if (lost !== undefined) return no(`Nothing in the graph is called ${lost}.`);
+  try {
+    const g = new Graph(r, d), now = new Map(f.facts(g).map((v) => [v.key, v]));
+    for (const q of r.facts) {
+      const v = q.key === undefined ? undefined : now.get(q.key);
+      if (!v || q.kind !== "value" || q.cols.length || q.where !== undefined || q.parts || q.against || q.agrees || q.of !== undefined || q.pm !== undefined) return no(`${q.id} isn't a number this graph gives.`);
+      if (!(Math.abs(v.value - q.value) <= 1e-9 * Math.max(1, Math.abs(v.value)))) return no(`${q.id} says ${q.text}, and the rows don't give that.`);
+      const bad = [q.text, q.say].find((t) => t !== undefined && !gives(t, v));
+      if (bad !== undefined) return no(`${q.id} prints as ${bad} and is ${q.value}.`);
+    }
+    for (const q of r.stated) {
+      const bad = [q.text, q.say].find((t) => t !== undefined && !(Math.abs(Math.abs(alone(t)?.v ?? NaN) - Math.abs(q.value)) <= 1e-9 * Math.max(1, Math.abs(q.value))));
+      if (bad !== undefined) return no(`${q.id} prints as ${bad} and is ${q.value}.`);
+      if (q.quote && !quotes(q)) return no(`${q.id} says ${q.text}, and its sentence doesn't.`);
+    }
+    const title = fill(r.title, r), falls = r.facts.filter((q) => q.value < 0 && !/[-\u2212]/.test(q.text) && /\d/.test(q.text) && !fallsBy(r, q.id)).map((q) => q.text);
+    return { ok: true, graph: { recipe: r, data: d }, unread: [], look: [...falls, ...(f.means(g, { title }).length ? [title] : [])] };
+  } catch (e) {
+    console.error("a form couldn't be checked", r.form, (e as Error).message);
+    return no("The graph can't be drawn.");
+  }
+}
+/** Whether following each row to the one it hangs from ever comes round again. */
+const loops = (up: readonly (number | null)[]) => up.some((v, at) => {
+  let k = v, n = 0;
+  while (typeof k === "number" && k !== at && n++ <= up.length) k = up[k] ?? null;
+  return typeof k === "number";
+});
+/** The one number a text is, or null when it holds none, or more than a number. */
+const alone = (t: string) => {
+  const all = written(t), [w] = all;
+  return w && all.length === 1 && !t.slice(0, w.at).trim() && !t.slice(w.end).trim() ? w : null;
+};
+/** The sentence has the stated number, by the rule that found it there (backed.ts): "42K" and "42,000" are one, and so are "10 seconds" and the write-up's 9.9. */
+const quotes = ({ text, quote }: Stated) => {
+  const w = alone(text);
+  return !!w && bears(quote, w);
+};
+/** Whether a text gives a form's number: rounded to the place it is written to, in the number's own unit, or as a share in words that still holds ("nearly half"). */
+function gives(t: string, v: Vouched): boolean {
+  const share = portionAgain(t, v, false);
+  if (share !== undefined) return share === t;
+  const w = alone(t);
+  if (!w) return false;
+  // Three risks of twelve are "a third", and "25%" once an edit has made that too far off.
+  if (v.of && v.unit !== "%" && /^\d[\d.]*\s?%$/.test(t.trim())) return gives(t, { ...v, value: (100 * v.value) / v.of, unit: "%", of: undefined, whole: undefined });
+  const digits = /\d[\d,]*(?:\.(\d+))?|\.(\d+)/.exec(t), typed = Number(digits?.[0].replace(/,/g, "")), k = digits && typed ? Math.abs(w.v) / typed : 1;
+  if (Math.abs(Math.abs(v.value) - Math.abs(w.v)) > 0.501 * k * 10 ** -(digits?.[1] ?? digits?.[2] ?? "").length + 1e-9 || (w.v < 0 && v.value > 0)) return false;
+  // A small number in a word has no unit to ask about.
+  if (!digits) return true;
+  const tied = new Ties([{ ...v, value: w.v, of: undefined, whole: undefined }], "").tie(t);
+  return !tied.loose.length && tied.words === "{F1}";
 }
 
 /**
@@ -130,9 +226,18 @@ function otherUnits(g: Graph): string | null {
   const other = (a?: string | null, b?: string) => !!a && !!b && a !== b && !(/^[£$€]$/.test(b) && a[0] === b) && unitFactor(a, b) !== 1;
   // How far one percentage is from another is in points.
   const points = (f: Fact, t: string, unit: string) => unit === "%" && f.kind === "diff" && /\bpoints?$/.test(t);
+  // "£73,000 more" over a column in £k, and "43 seconds faster" over one of times: `step` is how many of the one make the other.
+  const finer = (f: Fact, t: string): boolean => {
+    const c = g.col(f.cols[0]), s = c?.unit ? { unit: c.unit, k: 1 } : c && scaleOf(c), to = normaliseUnit((end(t) || "").replace(/\s.*$/, ""));
+    // Times are kept in minutes, or in hours where the scale says so.
+    const from = s && "clock" in s && /^hours/.test(r.names.scale ?? "") ? "h" : s?.unit;
+    return !!s && Math.abs((unitFactor(from, to) ?? 0) * s.k - f.step!) < 1e-6 * f.step!;
+  };
   for (const f of r.facts) {
-    const c = g.col(f.cols[0]);
-    if (c?.unit && !["share", "percent", "count", "rows", "ratio", "link", "fit", "slope", "tail", "top"].includes(f.kind) && [f.text, f.say].some((t) => t && !clock(t) && !points(f, t, c.unit!) && other(end(t), c.unit))) return `${f.id} says ${f.text}, and its column is in ${c.unit}.`;
+    const c = g.col(f.cols[0]), step = f.kind === "diff" && f.step !== undefined && c?.type !== "date";
+    if (step && ![f.text, f.say].every((t) => !t || finer(f, t))) return `${f.id} says ${f.text}, and its gap is counted ${f.step} to the unit.`;
+    if (step) continue;
+    if (c?.unit && !["share", "percent", "count", "rows", "ratio", "link", "fit", "slope", "tail", "top"].includes(f.kind) && [f.text, f.say].some((t) => t && !clock(t) && !points(f, t, c.unit!) && !asTyped({ ...f, text: t }, g.data) && other(end(t), c.unit))) return `${f.id} says ${f.text}, and its column is in ${c.unit}.`;
   }
   const s = r.guide?.kind === "level" && r.stated.find((q) => q.id === r.guide!.at), c = g.col(r.guide?.axis === "x" ? r.x : r.y[0]);
   return s && (other(s.unit, c?.unit) || other(end(s.text), c?.unit)) ? `The line at ${s.text} is in another unit than ${c!.unit}.` : null;
@@ -166,6 +271,33 @@ function settles(f: Fact, all: Fact[], above: string[] = []): boolean {
 export const sizeOf = (f: Fact, all: Fact[]): Fact | undefined =>
   f.value > 0 ? all.find((q) => q !== f && q.kind === f.kind && q.value === -f.value && q.where === f.where && q.cols.join("|") === f.cols.join("|")) : undefined;
 
+/**
+ * Whether the rows of a "nothing" graph clearly differ, by the rule the engine makes one with (lib/graphs/facts.ts): two measures go together more than
+ * chance would have them, or every two groups stand further apart than twice the standard error of their gap, by their averages and by their middles.
+ * Among more than two groups the graph is about one pair, the two its marked number is the gap between, and those two are asked. Where it marks no such
+ * pair, one pair that doesn't differ is enough to pass.
+ */
+function differs(g: Graph): boolean {
+  const r = g.r, y = g.val(r.y[0]!), x = r.x ? g.val(r.x) : null;
+  if (x) {
+    const both = y.flatMap((v, i) => (v !== null && x[i] !== null ? [[x[i]!, v] as const] : [])), X = both.map((p) => p[0]), Y = both.map((p) => p[1]);
+    return both.length > 2 && Math.abs(both.length <= 20_000 ? rankLink(X, Y) : (fitLine(X, Y)?.r ?? 0)) >= 2 / Math.sqrt(both.length);
+  }
+  const by = g.col(r.by), each = (by?.levels ?? []).flatMap((name, k) => {
+    const s = stats(y.filter((v, i): v is number => v !== null && by!.v![i] === k));
+    return s && s.n > 1 ? [{ ...s, name }] : [];
+  });
+  const apart = (a: (typeof each)[number], b: (typeof each)[number]) => Math.min(Math.abs(b.mean - a.mean), Math.abs(b.median - a.median)) >= 2 * Math.sqrt(a.sd ** 2 / a.n + b.sd ** 2 / b.n);
+  // "Before" against "With the card": the two groups the marked gap is between, each named by the one condition its number has.
+  const names = g.data.cols.map((c) => c.name), groupOf = (id: string) => {
+    const cs = conditions(r.facts.find((f) => f.id === id)?.where, names) ?? [], c = cs.length === 1 ? cs[0]! : undefined;
+    return c && c.op === "=" && (c.col || r.by) === r.by ? each.find((e) => e.name === c.value) : undefined;
+  };
+  const [a, b, ...more] = (r.facts.find((f) => f.id === r.mark)?.parts ?? []).map(groupOf);
+  if (a && b && a !== b && !more.length) return apart(a, b);
+  return each.length > 1 && each.every((a, i) => each.every((b, j) => i === j || apart(a, b)));
+}
+
 /** A gap or a distance is said of the rows its own two numbers are of, or of nothing. */
 function saidOf(g: Graph, f: Fact, all: Fact[]): boolean {
   const names = g.data.cols.map((c) => c.name), of = (q: Fact | undefined) => (conditions(q?.where, names) ?? []).map((c) => `${c.col || g.r.x}${f.kind === "change" ? " " : c.op}${c.value}`);
@@ -173,15 +305,22 @@ function saidOf(g: Graph, f: Fact, all: Fact[]): boolean {
   return of(f).every((c) => f.parts!.some((id) => of(all.find((q) => q.id === id)).includes(c)));
 }
 
-/** The rows as a table: every column whole, every group real, and the columns the form needs. */
+/** The first day of the year 1 and the last of 9999, counted from 1970. */
+const FIRST_DAY = -719162, LAST_DAY = 2932897;
+/** The rows as a table: every column whole, every group real, every day a day, and the columns the form needs. */
 function misfit(r: Recipe, d: PlotData): string | null {
   if (d.rows < 1 || d.rows > PLOT_LIMITS.rows) return "There are no rows, or more than a graph draws.";
   if (new Set(d.cols.map((c) => c.name)).size !== d.cols.length) return "Two columns share a name.";
   for (const c of d.cols) {
     if ((c.v ?? c.text)?.length !== d.rows || (c.text && c.text.length !== d.rows)) return `${c.name} doesn't have a value for each row.`;
-    if (c.levels && c.v?.some((v) => v !== null && !c.levels![v])) return `${c.name} has a group with no name.`;
+    // One line drawn from a file with nothing to split it by is a single group with no name ("asked", by "name", levels [""]), and so is the one set of a graph of the student's own (decision 0058).
+    const lone = c.levels?.length === 1 && c.levels[0] === "";
+    if (c.levels && c.v?.some((v) => v !== null && (lone ? v !== 0 : !c.levels![v]))) return `${c.name} has a group with no name.`;
+    if (c.type === "date" && c.v?.some((v) => v !== null && !(v >= FIRST_DAY && v <= LAST_DAY))) return `${c.name} has a day no calendar holds.`;
     if (c.at && (c.at.length !== c.levels?.length || c.at.some((v, i) => i > 0 && !(v > c.at![i - 1]!)) || !stepsFit(c.levels, c.at))) return `${c.name} doesn't say where each step stands.`;
   }
+  // A form that is a module of its own answers for the rest itself (byItself).
+  if (!isForm(r.form)) return null;
   const rule = FORM_RULES[r.form],
     col = (n: string) => d.cols.find((c) => c.name === n);
   const suits = (n: string, types: readonly string[]) => {
@@ -196,6 +335,8 @@ function misfit(r: Recipe, d: PlotData): string | null {
   if (r.y.length < rule.y.min || r.y.length > Math.max(rule.y.max, 2) || r.y.some((n) => !suits(n, [...rule.y.types, "group"])))
     return "A measured column doesn't suit the graph.";
   if (r.by !== undefined && !col(r.by)?.levels) return "The groups aren't there.";
+  // A scale that grows tenfold at a time has no place for nought.
+  for (const n of [...(r.log?.includes("x") && r.x ? [r.x] : []), ...(r.log?.includes("y") ? r.y : [])]) if ((col(n)?.at ?? col(n)?.v ?? []).some((v) => v !== null && v <= 0)) return `${n} has a value the scale can't show.`;
   const off = isSided(r) ? offItsLine(r, d) : null;
   if (off) return off;
   // "" is none darker than another.
@@ -244,14 +385,13 @@ function holdsUp(r: Recipe, d: PlotData): boolean {
   });
 }
 
-/** One to twelve, as the reader of the write-up takes them out of a sentence. */
-const SPELT = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-/** Whether the sentence a stated number was copied from has it, in figures or as a word. */
+/** Whether the sentence a stated number was copied from has it, in figures or in words as the reader of the write-up takes them: "fifteen", "a hundred and four". */
 function quoted({ text, quote, pm }: Recipe["stated"][number]): boolean {
   const figures = (t: string) => [...t.matchAll(/\d+(?:,\d{3})*(?:\.\d+)?|\.\d+/g)].map((m) => Number(m[0].replace(/,/g, ""))),
     [n] = figures(text);
   if (pm !== undefined && !figures(quote).includes(pm)) return false;
-  return n === undefined || figures(quote).includes(n) || (!!SPELT[n] && new RegExp(`\\b${SPELT[n]}\\b`, "i").test(quote));
+  const w = alone(text);
+  return n === undefined || figures(quote).includes(n) || written(quote).some((q) => q.v === n) || (!!w && bears(quote, w));
 }
 /** A number worked out from the rows and the write-up's own, said to be the same: they are, to the places the write-up gives and in its unit. */
 function agree(g: Graph, f: Fact, s: Recipe["stated"][number], exact: number[]): boolean {
@@ -286,6 +426,13 @@ function hourOf(t: string): number | null {
   return m && (Number(m[1]) % 12) + (m[3]!.toLowerCase() === "p" ? 12 : 0) + Number(m[2] ?? 0) / 60;
 }
 
+/** Whether a cell's number prints the way its own cell was typed: "£1.35m" beside "£850k" in a column of thousands. */
+function asTyped(q: { text: string; kind?: string; cols?: string[]; where?: string }, d: PlotData | undefined): boolean {
+  const c = q.kind === "value" ? d?.cols.find((x) => x.name === q.cols?.[0]) : undefined;
+  if (!d || !c?.say || !c.v) return false;
+  const on = match(d, q.where)?.flatMap((v, i) => (v ? [i] : [])) ?? [];
+  return on.length === 1 && c.say[on[0]!]?.trim() === q.text.trim() && scaleOf(c) !== null;
+}
 /** The number a person reads is the number kept, to the places it is printed at. A day or a name prints as itself. */
 function prints(q: { value: number; text: string; say?: string; of?: number }, less = false): boolean {
   return [q.text, q.say].every((t) => {
@@ -384,6 +531,11 @@ function worked(g: Graph, f: Fact, all: Fact[], said: Recipe["stated"] = []): nu
     case "min":
     case "max":
       return one(middle(rows, f.kind));
+    // What the rows of one group add up to.
+    case "sum": {
+      const v = isNumber(g, a) ? of(rows, a) : [];
+      return v.length ? [v.reduce((p, q) => p + q, 0)] : null;
+    }
     // One cell of a small table: its slice must leave exactly one row.
     case "value": {
       const v = isNumber(g, a) ? of(rows, a) : [];
@@ -396,8 +548,16 @@ function worked(g: Graph, f: Fact, all: Fact[], said: Recipe["stated"] = []): nu
       return from && level ? (worked(g, from, all, said)?.map((v) => v - level.value) ?? null) : null;
     }
     case "count":
-    case "tail":
-      return pair && f.of !== undefined ? [pair[0]] : cs.length ? [size(rows)] : null;
+    case "tail": {
+      if (pair && f.of !== undefined) return [pair[0]];
+      // "Food and the venue together cost £1,075": two of the graph's own numbers added up.
+      if (f.parts?.length === 2) {
+        const [p, q] = f.parts.map((id) => worked(g, all.find((x) => x.id === id)!, all, said));
+        return p && q ? p.flatMap((x) => q.map((y) => x + y)) : null;
+      }
+      // "104 animals taken in": everybody in the column they are counted in.
+      return cs.length ? [size(rows)] : one(totalOf(g.data, f.cols));
+    }
     case "share":
       return pair ? one(share(rows)) : cs.length ? wholes(g, f).map((n) => (100 * size(rows)) / n) : null;
     case "link":
@@ -417,7 +577,9 @@ function worked(g: Graph, f: Fact, all: Fact[], said: Recipe["stated"] = []): nu
     case "percent":
     case "ratio":
     case "change": {
-      const gap = (p: number, q: number) => (f.kind === "percent" ? (100 * (q - p)) / p : f.kind === "ratio" ? Math.max(p / q, q / p) : q - p),
+      // A gap may be said in a smaller unit than its column's, or in the years between two days.
+      const far = (p: number, q: number) => (f.kind !== "diff" || f.step === undefined ? q - p : g.col(a)?.type === "date" ? between(p, q, f.step) : (q - p) * f.step);
+      const gap = (p: number, q: number) => (f.kind === "percent" ? (100 * (q - p)) / p : f.kind === "ratio" ? Math.max(p / q, q / p) : far(p, q)),
         out: number[] = [];
       // The two numbers it says it is made of settle it.
       const two = f.parts?.map((id) => all.find((q) => q.id === id)) ?? [];

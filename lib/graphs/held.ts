@@ -1,5 +1,5 @@
 import { wordsOf, type Word } from "./alike";
-import { headingUnit, isUnit, normaliseUnit, squash, unitFactor } from "./num";
+import { headingUnit, isStep, isUnit, normaliseUnit, squash, unitFactor } from "./num";
 import type { Paper } from "./paper";
 import type { Cell } from "./plan";
 import { same } from "./said";
@@ -83,7 +83,8 @@ function stock(paper: Paper): Word[] {
   return l;
 }
 /** "LN" for Lane, "RD" for Road: its first letter and others of it in order, with no vowel among them. */
-const clipped = (s: string, w: string): boolean => /^[b-df-hj-np-tv-z]{2,3}$/.test(s) && s[0] === w[0] && new RegExp(`^${s.split("").join("[a-z]*")}`).test(w);
+const clipped = (s: string, w: string): boolean =>
+  /^[b-df-hj-np-tv-z]{2,3}$/.test(s) && s[0] === w[0] && new RegExp(`^${s.split("").join("[a-z]*")}`).test(w);
 const heard = (w: Word, l: Word[]) =>
   l.some(
     (q) =>
@@ -100,7 +101,8 @@ export function unknownName(name: string, paper: Paper, fuller = false): string 
     l0 = stock(paper),
     odd = l.filter(
       (w) =>
-        !heard(w, l0) && !(l0.some((q) => q.w.length > 1 && q.w.length <= 3 && (w.w.startsWith(q.w) || clipped(q.w, w.w))) && w.w.length > 3 && l.length > 1),
+        !heard(w, l0) &&
+        !(l0.some((q) => q.w.length > 1 && q.w.length <= 3 && (w.w.startsWith(q.w) || clipped(q.w, w.w))) && w.w.length > 3 && l.length > 1),
     );
   if (!l.length || (fuller ? odd.length * 2 <= l.length : odd.length * 2 < l.length) || wordsOf(spelt(name)).some((w) => heard(w, l0))) return null;
   return name.split(/[^A-Za-z\u00c0-\u024f'-]+/).find((x) => wordsOf(x).some((q) => q.w === odd[0]!.w)) ?? odd[0]!.w;
@@ -135,8 +137,32 @@ export function headingAlong(T: Tracer, tables: Table[], of: "points" | "things"
     }
   return null;
 }
+/** What the steps are called where the answer doesn't say: the heading of the column they stand in, or, where they are headings themselves, what the corner cell has after its stroke, "Minutes" of "Cup / minutes". A corner that names only the rows says nothing of the steps, and "km/h" is a unit. */
+export function stepsCalled(T: Tracer, tables: Table[]): string {
+  const own = headingAlong(T, tables);
+  if (own) return own;
+  const t = tables[0];
+  if (!t || t.points === "down" || !t.used[0]) return "";
+  const g = T.sheets[t.g]!.g,
+    p = t.used[0].p,
+    c = p.side[0] ? (g.cells[p.r] ?? []).findIndex((x) => squash(x) === squash(p.side[0]!)) : -1;
+  if (c < 0 || !p.heads[0]) return "";
+  for (let r = p.r - 1; r >= 0; r--)
+    if (squash(g.cells[r]?.[p.c] ?? "") === squash(p.heads[0])) {
+      const m = /^([^/()]*[A-Za-z]{3}[^/()]*?)\s*\/\s*([A-Za-z]{4}[^/]*)$/.exec(squash(g.cells[r]![c] ?? ""));
+      return m && !isUnit(m[1]!.trim().split(/\s+/).at(-1)!) ? m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1) : "";
+    }
+  return "";
+}
 /** The unit written with the numbers, or over them, or on the file's own column, or beside the same numbers in the write-up. Null when they don't say, or don't agree. */
-export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | null)[][], paper: Paper, column?: string): string | null {
+export function unitThere(
+  tr: Trace[][],
+  own: Map<Cell, string>,
+  cells: (Cell | null)[][],
+  paper: Paper,
+  column?: string,
+  /** The unit in the corner of a table with steps along its top. */ corner?: string,
+): string | null {
   const most = (n: Map<string, number>, all: number): string | null => {
       const top = [...n].sort((a, b) => b[1] - a[1])[0];
       return top && top[1] * 2 > all ? top[0] : null;
@@ -152,7 +178,11 @@ export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | 
       all++;
       const p = t.hit.spot,
         up = p
-          ? [...p.heads, ...p.titles.slice(0, 1), ...(p.block ? [p.block] : [])].map((h) => headingUnit(h).unit ?? measured(h).unit ?? opens(h)).find(Boolean)
+          ? ([...p.heads, ...p.titles.slice(0, 1), ...(p.block ? [p.block] : [])]
+              // "Decay extrapolated to 60 dB" is an amount in a line over the table, and no unit of the numbers under it.
+              .filter((h) => !/\d\s?[^\s\d()]{1,6}$/.test(h.trim()))
+              .map((h) => headingUnit(h).unit ?? measured(h).unit ?? opens(h))
+              .find(Boolean) ?? (p.heads[0] && isStep(p.heads[0]) ? corner : undefined))
           : undefined,
         u = own.get(c) ?? t.hit.w.unit ?? up;
       if (u) add(n, u);
@@ -174,7 +204,10 @@ export function unitThere(tr: Trace[][], own: Map<Cell, string>, cells: (Cell | 
       found++;
       add(m, w.unit);
     }
-  return found > 1 ? most(m, found) : null;
+  /* Under steps the headings can't say, so one sentence with one of the numbers in it is enough. */ return found >
+    (tr.flat().some((t) => t.hit?.spot?.heads[0] && isStep(t.hit.spot.heads[0])) ? 0 : 1)
+    ? most(m, found)
+    : null;
 }
 /** The answer's unit isn't the one beside the numbers: seconds over a column in ms. */
 export const otherUnit = (mine: string, there: string): boolean => {
@@ -196,7 +229,7 @@ export const opens = (s: string): string | undefined => {
 
 /** Words that make a number a line to be held against. */
 const LINE =
-  /\b(?:limits?|targets?|threshold|cut-?off|guidelines?|minimum|maximum|at least|at most|no (?:more|less|fewer|higher|lower) than|pass mark|standards?|goal|should|must|need(?:s|ed)?|legal|safe|safety|recommend\w*|expect\w*|benchmark|plan(?:ned)?|designed (?:for|to)|design (?:strength|value|load|limit|stress|temperature|figure|speed)|rated|rating|stop(?:s|ped)?|gave up|required|requirement|timetable|advertised|allowed|chance|guess\w*|predict\w*|theor\w*|accepted|textbook|true value|brief|capacity|promised?|claims?|budget|break[- ]?even|warning|danger|national average|working stress|too (?:hot|cold|cool|high|low|slow|loud|bright|dark|much|many))\b/i;
+  /\b(?:limits?|targets?|threshold|cut-?off|guidelines?|guidance|ask(?:s|ed) for|(?:fell|falls?|dropp?(?:ed|s)?|dipp?(?:ed|s)?|sank|stay(?:s|ed)|kept|went|rose|climbed) (?:below|under|above|over|past)|minimum|maximum|at least|at most|no (?:more|less|fewer|higher|lower) than|pass mark|standards?|goal|should|must|need(?:s|ed)?|legal|safe|safety|recommend\w*|expect\w*|benchmark|plan(?:ned)?|designed (?:for|to)|design (?:strength|value|load|limit|stress|temperature|figure|speed)|rated|rating|stop(?:s|ped)?|gave up|required|requirement|timetable|advertised|allowed|chance|guess\w*|predict\w*|theor\w*|accepted|textbook|true value|brief|capacity|promised?|claims?|budget|break[- ]?even|warning|danger|national average|working stress|too (?:hot|cold|cool|high|low|slow|loud|bright|dark|much|many)|or (?:more|less|fewer|higher|lower|above|below|over|under) (?:counts?|means?|is|are|was|were|passe[sd]|shows?|suggests?|taken|classed|considered|treated|judged|seen))\b/i;
 const KIND =
   /\b(?:limit|target|threshold|cut-?off|guideline|minimum|maximum|standard|goal|pass mark|benchmark|planned|required|timetable|expected|rated|capacity|budget)\b/i;
 /** The one reason that is about words alone: the number is there, and none of the words above stands by it. The second look can read whether it is a limit; code can't. */
@@ -209,7 +242,8 @@ export function limitThere(w: Written, name: string, measure: string, unit: stri
     of = telling(measure),
     mine = telling(name).filter((k) => !of.some((q) => same(q, k))),
     basis = /\bas\s+([A-Za-z]\w*)/i.exec(`${measure} ${unit ?? ""}`)?.[1];
-  let why = UNCALLED;
+  let why = UNCALLED,
+    /* It stands somewhere as a number of this scale: the "50 rpm" in another sentence is another matter. */ free = false;
   /** The unit at the end of a list is the unit of each: "20, 40 and 60 s". */
   const listUnit = (x: Written, after: string): string | undefined =>
     x.unit ??
@@ -241,7 +275,8 @@ export function limitThere(w: Written, name: string, measure: string, unit: stri
   // "50 mg/l nitrate = 11.3 mg/l as N": of two limits, the one the source gives in those units is this scale's.
   if (basis) {
     const own = (s: string, x: Written) =>
-        new RegExp(`\\bas ${basis}\\b`, "i").test(s.slice(x.end, x.end + 40).split(/[=;(]|\d/)[0]!) || /\b(?:those|these) units\b/i.test(s.slice(0, x.at)),
+        new RegExp(`\\bas ${basis}\\b`, "i").test(s.slice(x.end, x.end + 40).split(/[=;(]|\d/)[0]!) ||
+        /\b(?:those|these) units\b/i.test(s.slice(0, x.at)),
       said = [...lines.map((s) => s.text), ...cells.filter((c) => /[A-Za-z]/.test(c.cell)).map((c) => c.cell)]
         .filter((s) => /\b(?:limit|target|guideline|threshold|standard)\b/i.test(s) || own(s, w))
         .flatMap((s) => written(s).map((x) => ({ x, own: own(s, x) })))
@@ -253,7 +288,8 @@ export function limitThere(w: Written, name: string, measure: string, unit: stri
   if (
     cells.some(
       ({ cell, g }) =>
-        cell.length < 24 && cellNumbers(cell, g.comma).some((x) => is(x) && /^[>\u2265]?\s*[\d.,]+\s*\+?$/.test(cell.trim()) && /[>\u2265+]/.test(cell)),
+        cell.length < 24 &&
+        cellNumbers(cell, g.comma).some((x) => is(x) && /^[>\u2265]?\s*[\d.,]+\s*\+?$/.test(cell.trim()) && /[>\u2265+]/.test(cell)),
     ) ||
     lines.some((s) => written(s.text).some((x) => is(x) && cut(s.text, x)))
   )
@@ -271,11 +307,14 @@ export function limitThere(w: Written, name: string, measure: string, unit: stri
         (mine.length && mine.filter((k) => words.some((q) => q.n === undefined && same(q, k))).length >= Math.max(1, mine.length * 0.6))
       )
         return null;
+      free = true;
     }
   for (const { g, row, r, cell, c } of cells)
     for (const x of cellNumbers(cell, g.comma).concat(/[A-Za-z]/.test(cell) ? written(cell) : [])) {
       if (!is(x)) continue;
-      const near = [cell, ...row.filter((k) => /[A-Za-z]/.test(k)), ...g.cells.slice(0, Math.min(r + 1, 4)).map((l) => l[c] ?? ""), g.name].join(" | ");
+      const near = [cell, ...row.filter((k) => /[A-Za-z]/.test(k)), ...g.cells.slice(0, Math.min(r + 1, 4)).map((l) => l[c] ?? ""), g.name].join(
+        " | ",
+      );
       if (KIND.test(near) || (mine.length && mine.every((k) => wordsOf(near).some((q) => q.n === undefined && same(q, k))))) {
         const bad = fits(x, cell.slice(x.end), near);
         if (!bad) return null;
@@ -283,5 +322,5 @@ export function limitThere(w: Written, name: string, measure: string, unit: stri
       }
     }
   for (const f of paper.facts) if (Math.abs(f.value - w.v) < 1e-9 && LINE.test(f.text)) return null;
-  return why;
+  return free ? UNCALLED : why;
 }

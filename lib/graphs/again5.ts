@@ -6,7 +6,7 @@ import { PLOT_LIMITS } from "./recipe";
  * The one follow-up message: which numbers aren't in the source or stand beside another name, which name in the
  * title isn't on the graph, and what was left out. At most ninety words, however much is wrong. `null` when nothing is.
  */
-const END = "Read the source again and send the whole object again.";
+export const END = "Read the source again and send the whole object again.";
 const words = (s: string): number => s.split(/\s+/).filter(Boolean).length;
 const short = (s: string, most = 36): string => (s.length <= most ? s : `${s.slice(0, most - 1).replace(/[\s,;]+\S*$/, "")}…`),
   quoted = (s: string): string => `"${short(s).replace(/"/g, "'")}"`;
@@ -39,7 +39,8 @@ export function again5(read: Read): string | null {
       }
     }
   };
-  if (a.shape) say(a.shape === "column" && a.column ? `The numbers aren't the ones your measure names. Those are under ${quoted(a.column)}.` : SHAPES[a.shape]);
+  if (a.shape)
+    say(a.shape === "column" && a.column ? `The numbers aren't the ones your measure names. Those are under ${quoted(a.column)}.` : SHAPES[a.shape]);
   const at = (n: Ask["numbers"][number]) => `${quoted(n.text)} for ${short(n.row)}${n.at ? `, ${short(n.at, 24)}` : ""}`,
     gone = a.numbers.filter((n) => !n.moved),
     moved = a.numbers.filter((n) => n.moved);

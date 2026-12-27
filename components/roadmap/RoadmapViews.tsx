@@ -84,7 +84,7 @@ export function RoadmapViews({ id, roadmap, view, emailedTo, signedIn, projects,
   const buildFor = build?.state === "signed-out" && emailedTo ? { ...build, email: emailedTo } : build;
 
   return (
-    <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
+    <div className="min-h-[calc(100svh-var(--site-head))] bg-mist px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
       <div className="mx-auto max-w-[52rem]">
         <nav aria-label="Roadmap sections">
           <p className="text-sm font-semibold text-graphite sm:hidden">

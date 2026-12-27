@@ -4,14 +4,15 @@ import { cookies } from "next/headers";
 import { Button } from "@/components/ui/Button";
 import { Page, PageSection } from "@/components/ui/Page";
 import { requireAdmin } from "@/lib/admin";
+import { AFFILIATE_REWARD } from "@/lib/entitlements";
 import { folderSwitch } from "@/lib/folder-switch";
-import { homeForEveryone } from "@/lib/home-switch-server";
+import { homeForEveryone, planetsForEveryone } from "@/lib/home-switch-server";
 import { toolHostEnabled } from "@/lib/hosts";
-import { graphsSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { affiliatesSwitch, graphsSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
-import { passGood, startPassGood, TRY_HOME_COOKIE, TRY_PARTS, TRY_START_COOKIE, type TryPart } from "@/lib/try-first";
+import { passGood, startPassGood, TRY_HOME_COOKIE, TRY_PARTS, TRY_PLANETS_COOKIE, TRY_START_COOKIE, type TryPart } from "@/lib/try-first";
 import { tryingOut } from "@/lib/try-first-server";
 
 export const metadata: Metadata = { title: "Try what’s next", robots: { index: false, follow: false } };
@@ -38,6 +39,16 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     pass: async () => (await cookies()).get(TRY_HOME_COOKIE)?.value,
     everyone: async () => (await homeForEveryone()) === "on",
     here: async () => passGood("home", (await cookies()).get(TRY_HOME_COOKIE)?.value),
+  },
+  planets: {
+    name: "Home with 12,000 planets",
+    line: "Home opens on one project’s graph. Press a dot to read it. Two buttons show how it was done and whether it could be luck.",
+    stays: "It stays open here for a day, logged in or out.",
+    href: "/",
+    link: "Open Home with the planets",
+    pass: async () => (await cookies()).get(TRY_PLANETS_COOKIE)?.value,
+    everyone: planetsForEveryone,
+    here: async () => passGood("planets", (await cookies()).get(TRY_PLANETS_COOKIE)?.value),
   },
   themes: {
     name: "Themes",
@@ -93,6 +104,24 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "Try a new look",
     everyone: refreshSwitch,
     here: () => tryingOut("refresh"),
+  },
+  opened: {
+    name: "Job links that show when they’ve been opened",
+    line: "Copy a job link, send it, and see the day and time it was opened.",
+    stays: "It shows while you’re logged in. Your links are counted whether this is on or off, and their pages tell the employer so.",
+    href: "/job-links/opened",
+    link: "See your links",
+    everyone: openedSwitch,
+    here: () => tryingOut("opened"),
+  },
+  affiliates: {
+    name: `${AFFILIATE_REWARD} for whoever sends a student`,
+    line: `Somebody shares their link. When a new student pays for a first year through it, they get ${AFFILIATE_REWARD}, and you pay them on the 1st.`,
+    stays: "The pages show while you’re logged in. No sale counts for anybody until it’s on for everyone.",
+    href: "/affiliates",
+    link: "Open affiliates",
+    everyone: affiliatesSwitch,
+    here: () => tryingOut("affiliates"),
   },
 };
 

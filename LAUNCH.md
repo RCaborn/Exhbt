@@ -52,7 +52,7 @@ You'll come back to Supabase in step 5 once you know the site's address.
    - Build command: `npx opennextjs-cloudflare build` (**not** plain `npm run build` — OpenNext calls that itself for the Next step; pointing both at OpenNext recurses until the job is killed)
    - Deploy command: `npx opennextjs-cloudflare deploy`
    - If an existing Worker fails with "Could not find compiled Open Next config", fix the Build command under **Settings > Build**, then retry under **Deployments**.
-   - Backup path: GitHub Actions workflow **Deploy** on `main` (builds the Worker, runs it there and asks it for every public page, and uploads it only when each one answers). Repo secrets needed: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. The Supabase URL is set in `wrangler.jsonc` and the keys are read at runtime from the Worker's secrets, and `keep_vars` stops a deploy from wiping variables set in the dashboard. Open `/api/health` after any deploy: it lists any setting that's missing. `npm run check:live` asks the live site for the same pages. Run it by hand after a deploy: Cloudflare turns GitHub's machines away with a 403, so it can't be a step there.
+   - Backup path: GitHub Actions workflow **Deploy** on `main` (builds the Worker, checks that every page has all the parts it uses, runs it there, asks it for every public page and reads its memory, and uploads it only when each one answers and the memory is within its limit). Repo secrets needed: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. The Supabase URL is set in `wrangler.jsonc` and the keys are read at runtime from the Worker's secrets, and `keep_vars` stops a deploy from wiping variables set in the dashboard. Open `/api/health` after any deploy: it lists any setting that's missing. `npm run check:live` asks the live site for the same pages. Run it by hand after a deploy: Cloudflare turns GitHub's machines away with a 403, so it can't be a step there. Once in a long while Next leaves a part off a page's list, and that page then fails for everybody, so a build with a part missing is made once more by itself (`scripts/check-parts.mjs`).
 4. Click **Deploy**. The first deploy will build but won't work yet (no keys). That's expected.
 5. In the new Worker, open **Settings**:
    - **Build > Variables and secrets** (used while building): nothing to add. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are no longer needed here: the server reads both while running, Google log-in included, and nothing in the browser's code reads them. If they are already there, they may be used in place of the running values, the URL in `wrangler.jsonc` and the key in the table below (Next.js can write a build variable whose name starts `NEXT_PUBLIC_` into the server's code too), so keep them the same as those, or delete them.
@@ -84,7 +84,7 @@ You'll come back to Supabase in step 5 once you know the site's address.
 1. In Google Cloud, **APIs & Services > Credentials > Create credentials > OAuth client ID**, type **Web application**. Under **Authorised redirect URIs** add `https://<project-ref>.supabase.co/auth/v1/callback`, where `<project-ref>` is the part before `.supabase.co` in `NEXT_PUBLIC_SUPABASE_URL` in `wrangler.jsonc`. Keep the client id and secret it gives you. On the OAuth consent screen (in newer consoles, **Google Auth Platform > Audience**), the user type must be **External** and the app published (**In production**): while it is in **Testing**, only the test users listed there can log in, so your own Google log-in can work while students are turned away.
 2. In Supabase, **Authentication > Sign In / Providers > Google**: switch it on and paste that client id and secret. The same email should stay one account: turn on automatic linking if Supabase offers it.
 3. In Supabase, **Authentication > URL Configuration**: set the Site URL to `https://app.exhbt.co.uk`, and under Redirect URLs add `https://app.exhbt.co.uk/**`. Google comes back to `https://app.exhbt.co.uk/auth/callback?next=…`, and Supabase checks the whole address, query included, so an entry of just `https://app.exhbt.co.uk/auth/callback` doesn't cover it. (Supabase's own auth library says the query counts; how far `/**` reaches is Supabase's wildcard rule, which nothing in this repository checks.) If Google sends someone back to the home page without logging them in, this entry is missing.
-4. Wait about 10 minutes. The Google button then shows by itself on `/login` and `/login/new`. Each server keeps Supabase's answer for 10 minutes, or for 1 minute when Supabase didn't answer (no answer within 2.5 seconds, an error, or a reply it can't read), then asks again. `/api/health` says which: `"google": true` once it's offered. `"googleAnswer"` says what that server last heard: `"on"`; `"off"`, when Google is switched off in Supabase; or `"no answer"`, when Supabase didn't answer (that server asks again a minute later; a server with no Supabase settings says `"no answer"` too). Switching Google off in Supabase hides the button the same way, and email and password work throughout.
+4. Wait about 20 minutes. The Google button then shows by itself on `/login` and `/login/new`. Strangers may be handed a finished copy of those pages that is up to 10 minutes old (decision 0064), and each server keeps Supabase's answer for 10 minutes, or for 1 minute when Supabase didn't answer (no answer within 2.5 seconds, an error, or a reply it can't read), then asks again. `/api/health` says which: `"google": true` once it's offered. `"googleAnswer"` says what that server last heard: `"on"`; `"off"`, when Google is switched off in Supabase; or `"no answer"`, when Supabase didn't answer (that server asks again a minute later; a server with no Supabase settings says `"no answer"` too). Switching Google off in Supabase hides the button the same way, and email and password work throughout.
 5. **To check (not confirmed):** Supabase's **Allow new users to sign up** setting should be on. With it off, a person's first Google log-in may be refused while `/api/health` still says `"google": true`. Email and password accounts may not show the problem: the site makes them through Supabase's admin API (`lib/password-auth.ts`), not through Supabase's own sign-up.
 
 `"google": true` means only that the provider is switched on in Supabase, not that the client id, the secret, the redirect addresses or the sign-up setting above are right. To check those, log in once in a private window at `https://app.exhbt.co.uk/login`, with a Google account that has never logged in to Exhbt.
@@ -100,7 +100,7 @@ You'll come back to Supabase in step 5 once you know the site's address.
 
 Then tell Claude the address. It can run a fuller automated check against the live site.
 
-**If something's wrong:** in Cloudflare open the Worker's **Logs**. A missing key shows a clear message such as `ANTHROPIC_API_KEYS is not set.`
+**If something's wrong:** in Cloudflare open the Worker's **Logs**. A missing key shows a clear message such as `ANTHROPIC_API_KEYS is not set.` The log holds errors and the lines our own code writes, for seven days. It has no line for each visit, because the privacy page says a page view is kept without an IP address (decision 0021).
 
 ---
 
@@ -121,7 +121,7 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
 4. **Developers > API keys**: copy the **Secret key** (starts `sk_test_` in test mode).
 5. **Developers > Webhooks > Add endpoint**:
    - URL: `https://app.exhbt.co.uk/api/stripe/webhook`
-   - Events: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`
+   - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`
    - After saving, reveal the **Signing secret** (starts `whsec_`).
 6. Add both as Worker secrets, either in Cloudflare (Worker > **Settings > Variables and Secrets**, type **Secret**) or from a terminal:
    ```
@@ -136,7 +136,7 @@ Payments stay off until Phase 2 is switched on. With Phase 2 on they stay closed
 8. Optional, for a new-joiner discount later: **Product catalogue > Coupons**, then add a **promotion code**. Checkout already shows a box for codes.
 9. Open `/api/health`. Under `phase2`, every setting should be `true` and `stripe.ok` should be `true`. (This section doesn't change the overall `ok` until payments are meant to be live.)
 10. Try it in test mode: sign in, open `/account/billing`, choose Premium and pay with card `4242 4242 4242 4242`, any future date and any CVC. Back on the billing page the plan should read Premium within a minute. **Manage billing** should open Stripe's page, where you can cancel; the plan should go back to Free when the subscription ends.
-11. **Referrals stay off.** The code is built (decision 0020) but `REFERRALS_LIVE` in `lib/referrals.ts` is `false`. Before it goes on: Stripe is live, the cookie question in the decision is settled, and the cookie and privacy pages are updated. The credit uses Stripe's customer balance, so it needs no extra Stripe setup; the secret key must be allowed to write customers.
+11. **Affiliates stay off** until these are done, in this order (decision 0062). `supabase/migrations/20261226000000_affiliates.sql` is applied. The live Stripe key may read charges, and the live webhook is sent `checkout.session.async_payment_succeeded` too. Somebody who knows the law has read `/affiliates/terms`. The dates of the privacy and cookie pages and of the affiliate terms, in `lib/legal.ts`, are set to the day. An admin has been through it at `/admin/try`. Then `EXHBT_AFFILIATES` is set to `on` in `wrangler.jsonc`. On the 1st of each month, open `/admin/affiliates`, email whoever is listed for an account, make each transfer with the reference shown, and press the button beside that person.
 
 ---
 
@@ -201,6 +201,25 @@ Do these first:
 - verify it in Resend
 
 The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (top-level `vars`), and the production build step in `.github/workflows/deploy.yml` must set it too, because pages are built with it (the value is read at build time). That removes the preview bar and lets search engines index the public pages. The preview Worker (`env.preview`) leaves it unset, so it keeps the bar and stays hidden. Without the flag a site always stays hidden.
+
+## Before the new graphs go on for everyone
+
+`EXHBT_GRAPHS` is off, and only the founders have it on. Before anyone else gets it:
+
+- **The privacy policy needs a new sentence, and a founder has to say yes to it first.** Haiku now looks at each graph before the student sees it. The proposed words, for the list of what we use Anthropic's Claude Haiku model for: "We then send a picture of the finished graph, with your write-up, so it can check that the graph is right." It isn't on the live policy yet.
+- **The cookie policy needs one too, with the same yes.** Under "What your browser stores" it says the start keeps files "until you finish, clear them or log out". With the new graphs they can stay after someone has finished, while the graph is made. The proposed words, after that sentence: "If your graph isn't ready when you finish, this browser keeps the project's files until it is, and then the graph until you open the project's editor, for up to 7 days in all. Clearing your answers or logging out removes them." It isn't on the live policy yet either.
+- **Apply `supabase/migrations/20261224000000_graph_plan.sql`** to the live database, so that the cost of each call is logged. The graphs work without it.
+- **Run `npm run probe:ai` and `npm run measure:ai -- --only graph`** by hand. They are paid for, so say what they cost first (decision 0029).
+- **"Is this your graph?" sends nothing to any AI today**, so the privacy policy needs no new sentence for it yet (decision 0058). A graph drawn in a PDF is read in the student's own browser from their stored report. The road for a picture that isn't a page of a PDF is not built. When it is, that one picture is sent to Haiku to be read, and the policy needs this sentence first, with a founder's yes, in the list of what we use Anthropic's Claude Haiku model for: "To redraw a graph from your report, we send that one picture again, so that it can be read." The cost of that call is to be logged as `graph_picture`, which `supabase/migrations/20261224000000_graph_plan.sql` does not name yet.
+
+One change came with the new graphs and is not behind the switch, so every student has it. A plain table chart on a public page now breaks a heading or a cell only between words, keeps a number with its unit on one line, is set a little smaller when its words are long, and scrolls in its own box on a phone if it still doesn't fit (`components/charts/TableChart.tsx`, `components/charts/themed/ThemedChart.tsx`). Before, a long word broke in the middle.
+
+## Turning on what is still off
+
+Each of these is a runtime variable. To turn one on for everyone, add it as `on` to the top-level `vars` in `wrangler.jsonc` and merge. Until then a founder can try each at `/admin/try`.
+
+- `EXHBT_GRAPHS`: the new graphs.
+- `EXHBT_PLANETS`: Home opens on 12,000 planets. It waits for `EXHBT_GRAPHS`, so turn that on first or with it. Check it at `https://www.exhbt.co.uk/api/health?only=planets`.
 
 ## Search engines
 

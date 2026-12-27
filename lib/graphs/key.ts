@@ -1,4 +1,4 @@
-import { squash } from "./num";
+import { esc, squash } from "./num";
 import type { Col, Table } from "./table";
 import type { Sentence } from "./text";
 
@@ -64,7 +64,7 @@ const codesOf = (c: Col, n: number) => {
   for (let i = 0; i < n; i++) {
     const k = codeAt(c, i);
     if (k) s.set(k, (s.get(k) ?? 0) + 1);
-    if (s.size > 12) break;
+    if (s.size > 40) break;
   }
   return s;
 };
@@ -74,12 +74,19 @@ const codeAt = (c: Col, i: number): string => {
   return c.num ? String(c.num[i]) : raw;
 };
 
+/** Where a line says a column's whole name, as the file writes it or with spaces for its joins. */
+const saidAt = (c: Col, s: string): number => {
+  const parts = squash(c.name.replace(/\([^)]*\)|\[[^\]]*\]/g, " "))
+    .split(/[\s_.-]+/)
+    .filter(Boolean);
+  return parts.join("").length < 3 ? -1 : s.search(new RegExp(`(?<!\\w)${parts.map(esc).join("[\\s_.-]+")}(?!\\w)`, "i"));
+};
 /** Turns each column of codes into its words, where the heading, the caption, a line under the table or a sentence about the column gives them. */
 export function readKeys(t: Table, near: string[], all: Sentence[]): void {
   for (const c of t.cols) {
     if (c.made || !c.raw.length || c.type === "date" || c.type === "order") continue;
     const codes = codesOf(c, t.n);
-    if (codes.size < 2 || codes.size > 10 || [...codes.keys()].some((k) => k.length > 3) || [...codes.values()].every((v) => v < 2)) continue;
+    if (codes.size < 2 || codes.size > 40 || [...codes.keys()].some((k) => k.length > 3) || [...codes.values()].every((v) => v < 2)) continue;
     const covers = (q: { to: Map<string, string> } | null) => !!q && [...codes.keys()].every((k) => q.to.has(k));
     const bare = squash(c.name.replace(/\([^)]*\)|\[[^\]]*\]/g, " ")),
       own = keyIn(c.name),
@@ -95,39 +102,58 @@ export function readKeys(t: Table, near: string[], all: Sentence[]): void {
         q.type !== "date" &&
         q.type !== "order" &&
         [...codesOf(q, t.n).keys()].sort().join() === [...codes.keys()].sort().join(),
-    ).length;
+    );
     const about = (s: string) =>
-      words.some((w) => new RegExp(`\\b${w}`, "i").test(s)) || (!alike && /=|\bkey\b|\bcoded?\b|\bmeans?\b|\bstands? for\b/i.test(s));
+      words.some((w) => new RegExp(`\\b${w}`, "i").test(s)) || (!alike.length && /=|\bkey\b|\bcoded?\b|\bmeans?\b|\bstands? for\b/i.test(s));
     let key = covers(own) ? own : null,
       from = "heading";
+    // "cond_emp: 1 = employed, 2 = unemployed" is no word on cond_prior, whose own line comes next. A line that says this column's whole name goes first, from
+    // that name to the next one's.
+    const mine = (s: string): { to: Map<string, string>; at: number } | null => {
+        const at = saidAt(c, s);
+        if (at < 0) return null;
+        const next = Math.min(
+            ...t.cols
+              .filter((q) => q !== c && !q.made)
+              .map((q) => saidAt(q, s.slice(at + 1)))
+              .filter((k) => k >= 0),
+            s.length,
+          ),
+          q = keyIn(s.slice(at, at + 1 + next));
+        return covers(q) ? q : null;
+      },
+      others = (s: string): boolean => alike.some((q) => saidAt(q, s) >= 0),
+      lines = [...near.map((s) => ["table", s] as const), ...all.map((s) => ["write-up", s.text] as const)];
     if (!key)
-      for (const s of near) {
-        const q = keyIn(s);
-        if (covers(q) && about(s)) {
+      for (const [where, s] of lines) {
+        const q = mine(s);
+        if (q) {
           key = q;
-          from = "table";
+          from = where;
           break;
         }
       }
     if (!key)
-      for (const s of all) {
-        const q = keyIn(s.text);
-        if (covers(q) && about(s.text)) {
+      for (const [where, s] of lines) {
+        const q = keyIn(s);
+        if (covers(q) && about(s) && !others(s)) {
           key = q;
-          from = "write-up";
+          from = where;
           break;
         }
       }
     if (!key) {
       const e = EVERYDAY.find(
-        ([re, to]) => (re.test(bare) || [...c.name.matchAll(/[A-Za-z]\/[A-Za-z]/g)].some((q) => re.test(q[0]))) && [...codes.keys()].every((k) => to[k]),
+        ([re, to]) =>
+          (re.test(bare) || [...c.name.matchAll(/[A-Za-z]\/[A-Za-z]/g)].some((q) => re.test(q[0]))) && [...codes.keys()].every((k) => to[k]),
       );
       if (e) key = { to: new Map(Object.entries(e[1])), at: -1 };
     }
     if (!key) continue;
     // Marks on a scale are measured. Their words name the ends of it, and an average of them still means something.
     const said = [...codes.keys()].map((k) => key!.to.get(k)!);
-    if (new Set(said.map((w) => w.toLowerCase())).size !== said.length || (c.num && codes.size > 2 && said.filter((w) => SCALE.test(w)).length > 1)) continue;
+    if (new Set(said.map((w) => w.toLowerCase())).size !== said.length || (c.num && codes.size > 2 && said.filter((w) => SCALE.test(w)).length > 1))
+      continue;
     const order = [...codes.keys()].sort((a, b) => (c.num ? Number(a) - Number(b) : 0)),
       levels = order.map((k) => {
         const w = key!.to.get(k)!;

@@ -4,7 +4,8 @@
  */
 import type { Case } from "./cases3";
 type Cell = string | number;
-const csv = (rows: Cell[][]) => rows.map((r) => r.map((c) => (/[",]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(",")).join("\n") + "\n";
+const csv = (rows: Cell[][]) =>
+  rows.map((r) => r.map((c) => (/[",]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(",")).join("\n") + "\n";
 const md = (rows: Cell[][]) => rows.map((r, i) => `| ${r.join(" | ")} |${i ? "" : `\n|${r.map(() => "---").join("|")}|`}`).join("\n");
 const dice = (seed: number) => () => {
   seed = (seed * 1103515245 + 12345) % 2147483648;

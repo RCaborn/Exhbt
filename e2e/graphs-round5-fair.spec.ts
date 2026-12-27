@@ -193,7 +193,7 @@ test("twelve unseen projects' faults, held for good", async () => {
     );
     is(
       "two names side by side where it doesn't",
-      /No answer, of pupils/.test(ask("No answer", ["No answer", "Pupils"])),
+      /No answer, out of all pupils/.test(ask("No answer", ["No answer", "Pupils"])),
       ask("No answer", ["No answer", "Pupils"]),
     );
   }

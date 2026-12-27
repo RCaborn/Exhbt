@@ -102,7 +102,12 @@ export const WAYS: Record<string, (r: Rng) => Way> = {
   "each name a column": (r) => {
     const rows = Array.from({ length: int(r, 18, 60) }, (_, i): Row => {
         const b = 40 + 9 * gauss(r);
-        return { learner: `L${i + 1}`, "wk1 quiz": Math.round(b), "wk4 quiz": Math.round(b + 5 + 4 * gauss(r)), "wk8 quiz": Math.round(b + 9 + 5 * gauss(r)) };
+        return {
+          learner: `L${i + 1}`,
+          "wk1 quiz": Math.round(b),
+          "wk4 quiz": Math.round(b + 5 + 4 * gauss(r)),
+          "wk8 quiz": Math.round(b + 9 + 5 * gauss(r)),
+        };
       }),
       of = (k: string) => [mean(rows.map((q) => q[k] as number))];
     return way("each name a column", [file("quiz.csv", csv(rows))], "wk1 quiz", "mean", {
@@ -138,14 +143,21 @@ export const WAYS: Record<string, (r: Rng) => Way> = {
     const rows = Array.from({ length: int(r, 40, 120) }, (_, i): Row => {
         const d = ["clay", "sand", "loam"][i % 3]!,
           b = 14 + 3 * gauss(r);
-        return { pot: `P${i + 1}`, soil: d, "height wk2 (cm)": b.toFixed(1), "height wk5 (cm)": (b + 8 + (d === "loam" ? 4 : 0) + 2 * gauss(r)).toFixed(1) };
+        return {
+          pot: `P${i + 1}`,
+          soil: d,
+          "height wk2 (cm)": b.toFixed(1),
+          "height wk5 (cm)": (b + 8 + (d === "loam" ? 4 : 0) + 2 * gauss(r)).toFixed(1),
+        };
       }),
       of = (s: string, k: string) => mean(rows.filter((q) => q.soil === s).map((q) => Number(q[k])));
     return way("groups by columns", [file("pots.csv", csv(rows))], "height wk2 (cm)", "mean", {
       kind: "pairs",
       measure: "Mean height",
       unit: "cm",
-      rows: ["clay", "sand", "loam"].map((s) => [s[0]!.toUpperCase() + s.slice(1), [of(s, "height wk2 (cm)"), of(s, "height wk5 (cm)")]] as [string, number[]]),
+      rows: ["clay", "sand", "loam"].map(
+        (s) => [s[0]!.toUpperCase() + s.slice(1), [of(s, "height wk2 (cm)"), of(s, "height wk5 (cm)")]] as [string, number[]],
+      ),
       across: ["Week 2", "Week 5"],
       rowIs: "soil",
       dp: 1,
@@ -345,7 +357,11 @@ export const WAYS: Record<string, (r: Rng) => Way> = {
     const B = ["Never", "1 to 2 times", "3 to 4 times", "5 or more times"],
       rows = Array.from({ length: int(r, 120, 300) }, (_, i): Row => {
         const c = r() < 0.4;
-        return { reply: i + 1, member: c ? "Yes" : "No", "How often do you exercise each week?": B[Math.min(3, Math.floor(r() * 4 + (c ? 0.8 : 0)))]! };
+        return {
+          reply: i + 1,
+          member: c ? "Yes" : "No",
+          "How often do you exercise each week?": B[Math.min(3, Math.floor(r() * 4 + (c ? 0.8 : 0)))]!,
+        };
       }),
       k = "How often do you exercise each week?",
       of = (c: string) => {
@@ -396,7 +412,12 @@ export const WAYS: Record<string, (r: Rng) => Way> = {
       const g = ["Warm", "Cold"][i % 2]!,
         b = 70 + 6 * gauss(r);
       for (let k = 1; k <= 6; k++)
-        rows.push({ battery: `B${i + 1}`, store: g, cycle: k, "capacity mAh": Math.round((b - k * (g === "Warm" ? 1.9 : 1.1)) * 30 + 20 * gauss(r)) });
+        rows.push({
+          battery: `B${i + 1}`,
+          store: g,
+          cycle: k,
+          "capacity mAh": Math.round((b - k * (g === "Warm" ? 1.9 : 1.1)) * 30 + 20 * gauss(r)),
+        });
     }
     const of = (g: string) => {
       const q = rows.filter((x) => x.store === g),
@@ -426,7 +447,9 @@ export const WAYS: Record<string, (r: Rng) => Way> = {
     const of = (t: string) => {
       const q = rows.filter((x) => x.team === t);
       return mean(
-        q.filter((x) => x.state === "music").map((x, i) => (x["pulse bpm"] as number) - (q.filter((y) => y.state === "rest")[i]!["pulse bpm"] as number)),
+        q
+          .filter((x) => x.state === "music")
+          .map((x, i) => (x["pulse bpm"] as number) - (q.filter((y) => y.state === "rest")[i]!["pulse bpm"] as number)),
       );
     };
     return way("two rows a person", [file("pulse.csv", csv(rows))], "pulse change", "mean", {

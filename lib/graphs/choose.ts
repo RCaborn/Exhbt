@@ -1,3 +1,4 @@
+import { stepped } from "./steps";
 import { inWords, many, rowNoun, spell } from "./reader";
 import { DRAWER_OF, FORM_RULES, PLOT_LIMITS, READ_LIMITS, type Form, type Pick, type PlotData, type Recipe } from "./recipe";
 import type { Material } from "./read-all";
@@ -9,6 +10,8 @@ import { farRow, lineWithout } from "./apart";
 import { fuller, withRange } from "./called";
 import { nullWords, saysNothing, type Said } from "./text";
 import { levelOf } from "./lines";
+import { centreSaid } from "./centre";
+import { namesRow, placesRow } from "./serial";
 import { SMALL, isSmall, keySaid, nameCol, runCol, smallView, type Small } from "./small";
 
 /**
@@ -94,6 +97,7 @@ const SHOWN: Record<Form, Partial<Record<F["kind"], number>>> = {
   time: { value: 1, past: 1, mean: 1, median: 1, diff: 1, percent: 1, count: 0.5, min: 0.5, max: 0.6 },
   cloud: { value: 0.8, past: 0.8, slope: 1, link: 1, fit: 0.7, change: 1, mean: 0.8, median: 0.4, min: 0.5, max: 0.4 },
   shares: { share: 1, count: 1, diff: 1 },
+  whole: { share: 1, count: 0.8, diff: 1 },
   spreads: { p95: 1, ratio: 1, percent: 1, median: 0.8, mean: 0.2, max: 0.3 },
   tail: { tail: 1, p95: 0.8, max: 0.8 },
   calendar: { max: 0.8, mean: 0.6, count: 0.6 },
@@ -122,11 +126,15 @@ function about(v: View, f: F, t: Table): boolean {
   if (v.small)
     return ["slope", "link", "fit"].includes(f.kind)
       ? v.small === "points" && f.cols[0] === v.y[0] && f.cols[1] === v.x
-      : v.y.includes(f.cols[0]!) || (v.small === "pair" && f.cols[0] === gapCol(t, v)) || (v.small === "points" && f.cols[0] === v.x && f.kind === "value");
+      : v.y.includes(f.cols[0]!) ||
+          (v.small === "pair" && f.cols[0] === gapCol(t, v)) ||
+          (v.small === "points" && f.cols[0] === v.x && f.kind === "value");
   if (v.form === "spreads" && (f.kind === "percent" || f.kind === "ratio") && !ofKind(f, "p95")) return false;
   if (v.form !== "spreads" && v.form !== "tail" && v.form !== "marks" && ofKind(f, "p95")) return false;
   if (v.form === "shares")
-    return f.kind !== "diff" ? v.y.includes(f.cols[0]!) || (!!colOf(t, v.y[0])?.tests && colOf(t, v.y[0])!.tests!.on === f.cols[0]) : ofKind(f, "share");
+    return f.kind !== "diff"
+      ? v.y.includes(f.cols[0]!) || (!!colOf(t, v.y[0])?.tests && colOf(t, v.y[0])!.tests!.on === f.cols[0])
+      : ofKind(f, "share");
   if (v.form === "cloud" || (v.form === "nothing" && v.x)) {
     if (f.kind === "slope" || f.kind === "link" || f.kind === "fit" || f.kind === "change") return f.cols[0] === v.y[0] && f.cols[1] === v.x;
   }
@@ -148,7 +156,12 @@ function viewsFor(m: Material, f: F): View[] {
   const t = tableOf(m, f.table)!,
     y = f.cols[0],
     out: View[] = [],
-    put = (v: Omit<View, "table" | "score">) => out.push({ ...v, table: t.id, score: 0 });
+    /* "28: yes" and "28: no" of a column that only ever says 7 or 28 days are those two, by name. */ two = (n?: string) => {
+      const c = colOf(t, n),
+        on = c?.tests && c.made ? colOf(t, c.tests.on) : undefined;
+      return on?.levels?.length === 2 && !/^(?:yes|no|y|n|true|false)$/i.test(on.levels[0]!) ? on.name : n;
+    },
+    put = (v: Omit<View, "table" | "score">) => out.push({ ...v, ...(v.by ? { by: two(v.by) } : {}), table: t.id, score: 0 });
   if (f.kind === "rows" || !y) return out;
   if (t.turned || isSmall(t)) {
     const k = nameCol(t) ?? runCol(t),
@@ -166,6 +179,13 @@ function viewsFor(m: Material, f: F): View[] {
     }
     if (out.length && !(m.parts.get(t.id) ?? []).length) return out;
   }
+  // Where the table measured anything at all, the week, the site's number or the test's own number isn't it.
+  const own = colOf(t, y)!;
+  if (
+    (namesRow(t, own) || placesRow(t, own)) &&
+    t.cols.some((c) => c !== own && !c.made && c.type === "number" && !namesRow(t, c) && !placesRow(t, c))
+  )
+    return out;
   const col = colOf(t, y)!,
     condCols = [...new Set([...(f.over ? [f.over] : []), ...f.conds.map((c) => c.col)])].map((c) => colOf(t, c)!).filter((c) => c && c.name !== y),
     only = (...show: (string | undefined)[]) => {
@@ -188,13 +208,19 @@ function viewsFor(m: Material, f: F): View[] {
         if (x.type === "number") put({ form: "cloud", x: x.name, y: [y], only: only(y, x.name) });
       }
       if (g.num) put({ form: "cloud", x: g.name, y: [y], only: only(y, g.name) });
-      for (const h of gs) if (h !== g && g.num && h.levels!.length <= 3) put({ form: "cloud", x: g.name, y: [y], by: h.name, only: only(y, g.name, h.name) });
+      for (const h of gs)
+        if (h !== g && g.num && h.levels!.length <= 3) put({ form: "cloud", x: g.name, y: [y], by: h.name, only: only(y, g.name, h.name) });
     }
     // Two columns in one unit over the same months: a line each.
     const pr = (m.pairs.get(t.id) ?? []).find((p) => p.a === y || p.b === y),
       when = t.cols.find((c) => c.type === "date" && distinctOf(c, t) >= 12 && t.n / distinctOf(c, t) < 1.1);
     if (pr && when && !gs.length)
-      put({ form: "time", x: when.name, y: t.cols.filter((c) => c.name === pr.a || c.name === pr.b).map((c) => c.name), only: only(pr.a, pr.b, when.name) });
+      put({
+        form: "time",
+        x: when.name,
+        y: t.cols.filter((c) => c.name === pr.a || c.name === pr.b).map((c) => c.name),
+        only: only(pr.a, pr.b, when.name),
+      });
     if (!gs.length) {
       const s = condCols.find((c) => c.type === "number");
       put({ form: "marks", y: [y], only: only(y) });
@@ -259,7 +285,13 @@ export function fits(t: Table, v: Pick2): string | null {
   if (ys.length < r.y.min || ys.length > r.y.max || (v.form === "dated" && ys.length)) return "too few or too many measures";
   if (ys.some((c) => !ok(c!, r.y.types))) return "a measure isn't numbers";
   if (new Set([v.x, ...v.y, v.by].filter(Boolean)).size !== [v.x, ...v.y, v.by].filter(Boolean).length) return "one column used twice";
-  if (ys.length > 1 && v.form !== "shares" && new Set(ys.map((c) => c!.unit ?? "")).size > 1) return "two units on one scale";
+  if (
+    ys.length > 1 &&
+    v.form !== "shares" &&
+    /* Over one run they stand one over the other. */ !(v.form === "time" && ys.length === 2 && !v.by) &&
+    new Set(ys.map((c) => c!.unit ?? "")).size > 1
+  )
+    return "two units on one scale";
   if (v.form === "shares" && ys.length === 1 && !(ys[0]!.type === "group" && ys[0]!.levels!.length === 2)) return "a share needs its whole";
   if (v.form === "shares" && ys.length === 2) {
     const [a, b] = [ys[0]!, ys[1]!];
@@ -353,7 +385,8 @@ function scored(m: Material, v: View, t: Table, n: number, rich: boolean): View 
   // The file's order is most often what was set, then what was measured.
   if (v.form === "cloud" && t.cols.indexOf(colOf(t, v.x)!) > t.cols.indexOf(colOf(t, v.y[0])!) && !colOf(t, v.x)!.made) score *= 0.9;
   // The same groups as rows of dots before the same groups as columns of dots.
-  if (v.form === "cloud" && colOf(t, v.x)?.type === "group" && !vis.some((f) => (f.kind === "slope" || f.kind === "link") && f.meets.length)) score *= 0.9;
+  if (v.form === "cloud" && colOf(t, v.x)?.type === "group" && !vis.some((f) => (f.kind === "slope" || f.kind === "link") && f.meets.length))
+    score *= 0.9;
   if (t.from.kind === "doc-table" && !t.made && m.tables.some((q) => q.from.kind !== "doc-table" && q.n >= t.n)) score *= 0.9;
   const w = { ...v, score },
     mark = markOf(m, w, vis);
@@ -413,10 +446,12 @@ export function markOf(m: Material, v: View, vis = visible(m, v)): F | undefined
           (v.small === "pair" && !f.meets.length && f.parts?.[0]?.kind === "value" && f.parts[0].cols[0] === f.parts[1]?.cols[0] ? 0.2 : 1) *
           (v.by && !f.conds.length && !f.parts ? 0.8 : 1) *
           (v.form === "shares" && !f.conds.some((c) => c.col === v.x || colOf(t, c.col)?.spans?.on === v.x) && f.over === undefined ? 0.4 : 1) *
-          (v.form === "shares" && colOf(t, v.y[0])?.tests && !f.conds.some((c) => c.col === v.y[0] && c.value === yesOf(colOf(t, v.y[0])!)) ? 0.3 : 1) *
+          (v.form === "shares" && colOf(t, v.y[0])?.tests && !f.conds.some((c) => c.col === v.y[0] && c.value === yesOf(colOf(t, v.y[0])!))
+            ? 0.3
+            : 1) *
           (f.conds.some((c) => {
             const g = colOf(t, c.col);
-            return g?.ordered && !g.from && (g.spans || g.levels!.length === 2 || g.num) && g.levels![0] !== c.value;
+            return g?.ordered && !g.from && !!g.levels && (g.spans || g.levels.length === 2 || g.num) && g.levels[0] !== c.value;
           })
             ? 1.2
             : 1) *
@@ -438,7 +473,9 @@ export function markOf(m: Material, v: View, vis = visible(m, v)): F | undefined
       return (
         vis.find(
           (f) =>
-            f.kind === top.kind && f.conds.length === top.conds.length && f.conds.some((q) => q.col === c.col && q.value === c.value.split(", without ")[1]),
+            f.kind === top.kind &&
+            f.conds.length === top.conds.length &&
+            f.conds.some((q) => q.col === c.col && q.value === c.value.split(", without ")[1]),
         ) ?? top
       );
   }
@@ -458,7 +495,27 @@ export function markOf(m: Material, v: View, vis = visible(m, v)): F | undefined
         ) ?? top
       );
   }
-  return top;
+  return top && sameCentre(m, t, v, top, vis);
+}
+/** A gap between medians that the write-up never gives is its gap between means, where means are what the write-up's numbers are, and the other way about. */
+function sameCentre(m: Material, t: Table, v: View, f: F, vis: F[]): F {
+  const own = f.parts?.[0].kind ?? f.kind,
+    y = colOf(t, f.cols[0]);
+  if ((own !== "mean" && own !== "median") || (f.parts ? f.parts.some((p) => p.meets.length) : f.meets.length) || !y?.num) return f;
+  const said = centreSaid(t, y, [colOf(t, v.x), colOf(t, v.by)], m.said, m.sentences);
+  if (!said || said === own) return f;
+  const as = (k: F["conds"]) => key(k);
+  return (
+    vis.find(
+      (q) =>
+        (q.parts?.[0].kind ?? q.kind) === said &&
+        !!q.parts === !!f.parts &&
+        (f.parts ? q.kind === f.kind : true) &&
+        q.cols.join("|") === f.cols.join("|") &&
+        as(q.conds) === as(f.conds) &&
+        (q.parts ?? []).every((p, i) => as(p.conds) === as(f.parts![i]!.conds)),
+    ) ?? f
+  );
 }
 
 /** What the write-up's own table calls the same numbers: "Attendance" over 61%, 78% and 70%, where the file says "Att n". */
@@ -548,7 +605,8 @@ function placeOf(c: Col, level: string): string {
 }
 export type Titled = { title: string; uses: F[] };
 /** A small table read out of the write-up's own sentences: "5 of 6 found the opening hours". */
-const counted = (t: Table) => !!t.caption && wordCount(t.caption) <= PLOT_LIMITS.noteWords && t.cols[1]?.name === "Count" && t.cols[2]?.name === "Out of";
+const counted = (t: Table) =>
+  !!t.caption && wordCount(t.caption) <= PLOT_LIMITS.noteWords && t.cols[1]?.name === "Count" && t.cols[2]?.name === "Out of";
 const LABEL = 9;
 const aloud = (s: string) => wordCount(s) <= LABEL && !/:|\babout\b/i.test(s) && (s.match(/\bof\b/gi) ?? []).length < 2;
 /** Columns headed only by when they were taken: 2023 and 2024, May and June. */
@@ -659,7 +717,8 @@ export function labelOf(m: Material, v: View, names: Record<string, string> = {}
   else if (by) s = by.type === "label" || v.small ? `${Y} for each ${row}` : `${Y} ${split(by)}`;
   else s = `${Y} for each ${row}`;
   // One year on its own: "Visitors at each museum, 2024".
-  if (!v.small || v.small === "names") if (raw && dated2([raw]) && row) s = `${whatOf(m, t, v.y, names) ?? "The count"} ${atEach(row)}, ${plainName(raw)}`;
+  if (!v.small || v.small === "names")
+    if (raw && dated2([raw]) && row) s = `${whatOf(m, t, v.y, names) ?? "The count"} ${atEach(row)}, ${plainName(raw)}`;
   // A heading that is only a number names nothing, so the write-up's word for what was counted stands in for it.
   if (Y && !/[a-z]{2}/i.test(Y.replace(/[£$€%°]/g, "")) && !dated2([raw])) s = `${whatOf(m, t, v.y, names) ?? "The count"} ${row ? atEach(row) : ""}`;
   // "Share finished by version" reads as the version's doing.
@@ -764,13 +823,18 @@ export function compose(
       st = vis.filter((f) => plain(f, stage, kind));
     st.sort(
       (a, b) =>
-        stage.levels!.indexOf(a.conds.find((c) => c.col === stage.name)!.value) - stage.levels!.indexOf(b.conds.find((c) => c.col === stage.name)!.value),
+        stage.levels!.indexOf(a.conds.find((c) => c.col === stage.name)!.value) -
+        stage.levels!.indexOf(b.conds.find((c) => c.col === stage.name)!.value),
     );
     if (st.length > 1) steps = st.slice(0, 4).map((f) => take(f)!.id);
   }
   const strips = ["marks", "nothing", "tail"].includes(v.form) && !v.x && !v.small,
     centre: "mean" | "median" | undefined =
-      strips || (!v.small && (v.form === "cloud" || v.form === "time")) ? (saysMean(vis, mark) ? "mean" : "median") : undefined;
+      strips || (!v.small && (v.form === "cloud" || v.form === "time"))
+        ? ((ys[0] && !(mark && (["mean", "median", "p95"] as const).some((k) => ofKind(mark, k)))
+            ? centreSaid(t, ys[0], [x, by], m.said, m.sentences)
+            : null) ?? (saysMean(vis, mark) ? "mean" : "median"))
+        : undefined;
   // The average row of a table of pairs, and the average line of a wide one, print facts of their own.
   if (v.small === "pair" && mark && (mark.kind === "mean" || mark.parts?.[0].kind === "mean"))
     for (const n of v.y) take(vis.find((f) => f.kind === "mean" && f.cols[0] === n && !f.conds.length));
@@ -805,7 +869,9 @@ export function compose(
       : undefined;
   const level = levelOf(m, v, mark),
     named =
-      level && o.line && o.line.key === level.key ? `${cap(o.line.name.replace(/^the /i, ""))}${level.kind === "aim" ? ` ${level.text}` : ""}` : level?.name;
+      level && o.line && o.line.key === level.key
+        ? `${cap(o.line.name.replace(/^the /i, ""))}${level.kind === "aim" ? ` ${level.text}` : ""}`
+        : level?.name;
   if (level?.said) guide = { kind: "level", at: state(level.said), axis: level.axis, ...(level.side ? { side: level.side } : {}), name: named };
   else if (level?.kind === "cut" || level?.kind === "zero") {
     // The line's place is a value on the scale, so it is kept as a fact of its own.
@@ -883,24 +949,22 @@ export function compose(
       .join(" and ");
     return q || undefined;
   };
-  const facts = [...use.values()]
-    .slice(0, PLOT_LIMITS.facts)
-    .map((f) => ({
-      id: f.id,
-      kind: f.kind,
-      table: f.table,
-      cols: f.cols,
-      ...(strip(f) ? { where: strip(f) } : {}),
-      ...(f.pm !== undefined ? { pm: f.pm } : {}),
-      value: f.value,
-      text: f.text,
-      ...(f.of !== undefined ? { of: f.of } : {}),
-      ...(f.step !== undefined ? { step: f.step } : {}),
-      ...(f.parts?.every((p) => use.has(p.id)) ? { parts: f.parts.map((p) => p.id) } : f.stands ? { parts: [take(f.stands)!.id] } : {}),
-      ...(f.level ? { against: state(f.level) } : {}),
-      from: f.from,
-      ...(f.meets[0] && f.meets[0].q >= 0.3 ? { agrees: state(f.meets[0].s) } : {}),
-    }));
+  const facts = [...use.values()].slice(0, PLOT_LIMITS.facts).map((f) => ({
+    id: f.id,
+    kind: f.kind,
+    table: f.table,
+    cols: f.cols,
+    ...(strip(f) ? { where: strip(f) } : {}),
+    ...(f.pm !== undefined ? { pm: f.pm } : {}),
+    value: f.value,
+    text: f.text,
+    ...(f.of !== undefined ? { of: f.of } : {}),
+    ...(f.step !== undefined ? { step: f.step } : {}),
+    ...(f.parts?.every((p) => use.has(p.id)) ? { parts: f.parts.map((p) => p.id) } : f.stands ? { parts: [take(f.stands)!.id] } : {}),
+    ...(f.level ? { against: state(f.level) } : {}),
+    from: f.from,
+    ...(f.meets[0] && f.meets[0].q >= 0.3 ? { agrees: state(f.meets[0].s) } : {}),
+  }));
   for (const id of [...slots(title), ...slots(note)])
     if (id[0] === "S") {
       const s = m.said.find((q) => o.ids(q) === id);
@@ -936,7 +1000,9 @@ export function compose(
     data = plot(rows, cols, v);
   }
 
-  const names: Record<string, string> = { row: t.rowName === "row" && t.cols.some((c) => c.type === "number" && c.num && !c.made) ? "reading" : t.rowName };
+  const names: Record<string, string> = {
+    row: t.rowName === "row" && t.cols.some((c) => c.type === "number" && c.num && !c.made) ? "reading" : t.rowName,
+  };
   for (const c of cols) names[c.name] = cap(spell(sayCol(t, c.name), m.sentences, c.unit)).slice(0, PLOT_LIMITS.nameChars);
   // Lines from columns of their own have no one heading, so what they measure is said by the words in every bracket or by the table's caption.
   if (v.small === "run" && v.y.length > 1 && !v.by && !colOf(t, "scale")) {
@@ -974,7 +1040,7 @@ export function compose(
     notes = [
       ...t.notes.filter(
         (n) =>
-          /left out|shown in|worked out|average|only a year|missing|drawn there|has no (?:number|date) (?:where|for)/.test(n) &&
+          /left out|shown in|worked out|average|only a year|missing|drawn there|has no (?:number|date) where/.test(n) &&
           (!/"/.test(n) || cols.some((c) => n.includes(`"${c.name}"`) || c.made?.includes(`"${n.split('"')[1]}"`)) || /row/.test(n)),
       ),
       ...cols
@@ -986,14 +1052,15 @@ export function compose(
           ? [`${cap(rowSaid(t, farRow(m, v)!.row))} is left out of the line.`]
           : []),
     ];
-  notes.push(...missing(t, v, notes));
+  notes.push(...placeless(t, v));
   // "51 pupils in 3 groups": the drawn counts add up to it, the column it comes from goes with the rows undrawn, or the sentence that says so goes with the graph.
   const size = each?.holds?.col,
     sum = (c: Col) => rows.reduce((a, i) => a + (c.num?.[i] || 0), 0),
     inside = each ? size && { n: sum(size), what: each.holds!.what } : t.holds,
     everyone = v.small && inside && inside.n > t.n ? inside : undefined,
     adds = !!everyone && (!!size || ys.some((c) => !!c.num && sum(c) === everyone.n));
-  const says = everyone && !adds ? m.said.find((s) => s.value === everyone.n && s.where.some((q) => q.text.toLowerCase().includes(everyone.what))) : undefined;
+  const says =
+    everyone && !adds ? m.said.find((s) => s.value === everyone.n && s.where.some((q) => q.text.toLowerCase().includes(everyone.what))) : undefined;
   if (says) state(says);
   const holds = everyone && (adds || says) ? `${plainNumber(everyone.n, 0)} ${many(everyone.what)}` : undefined;
   if (holds && size && !cols.includes(size)) data = plot(rows, [...cols, size], v);
@@ -1090,62 +1157,39 @@ export function compose(
   };
   return { recipe, data };
 }
-/** Rows with a place on the graph and no value to put there, said in a line: "Hires is missing for March." */
-function missing(t: Table, v: View, told: string[]): string[] {
+/** Readings typed as "<2" were taken, and the graph can't place them: how many, and what they were. A blank gets no words. */
+function placeless(t: Table, v: View): string[] {
   if (t.turned || t.summary || v.form === "few" || t.n > 20_000) return [];
   const all = rowsIn(t, { ...v, y: [] }),
     by = colOf(t, v.small === "run" ? v.x : (v.by ?? v.x));
-  // Two columns with the same rows missing are said together.
-  const out2: string[] = [],
-    lost = new Map<string, { gone: number[]; what: string[] }>();
-  for (const n of v.y) {
+  return v.y.flatMap((n) => {
     const c = colOf(t, n);
-    if (!c || c.type !== "number" || (c.made && !t.few)) continue;
-    // A reading given as "<2" is told with its sign, since it was taken and the graph can't place it.
+    if (!c || c.type !== "number" || (c.made && !t.few)) return [];
     const under = all.filter((i) => !has(c, i) && bound(c.raw[i]!));
-    if (under.length) {
-      const qs = under.map((i) => bound(c.raw[i]!)!),
-        same2 = qs.every((q) => q.way === qs[0]!.way && q.than === qs[0]!.than),
-        what = same2
-          ? `${qs[0]!.way} than ${withUnit(qs[0]!.than, c.unit)}`
-          : `only as ${qs.every((q) => q.way === "less") ? "less" : "more or less"} than a number`,
-        row = t.rowName === "row" ? "reading" : t.rowName;
-      out2.push(
-        under.length <= 3 && v.small && by && same2
-          ? `${cap(
-              under
-                .map((i) => keySaid(t, by, i))
-                .join(", ")
-                .replace(/, ([^,]*)$/, " and $1"),
-            )} read ${what} and ${under.length > 1 ? "are" : "is"} left out.`
-          : `${cap(under.length < 100 ? inWords(under.length) : plainNumber(under.length, 0))} ${under.length === 1 ? row : many(row)} that read ${what} ${under.length > 1 ? "are" : "is"} left out.`,
-      );
+    if (!under.length) return [];
+    const qs = under.map((i) => bound(c.raw[i]!)!),
+      same = qs.every((q) => q.way === qs[0]!.way && q.than === qs[0]!.than),
+      what = same
+        ? `${qs[0]!.way} than ${withUnit(qs[0]!.than, c.unit)}`
+        : `only as ${qs.every((q) => q.way === "less") ? "less" : "more or less"} than a number`,
+      row = t.rowName === "row" ? "reading" : t.rowName;
+    if (under.length <= 3 && v.small && by && same) {
+      const who = under
+        .map((i) => keySaid(t, by, i))
+        .join(", ")
+        .replace(/, ([^,]*)$/, " and $1");
+      return [`${cap(who)} read ${what} and ${under.length > 1 ? "are" : "is"} left out.`];
     }
-    if (told.some((q) => q.includes(`"${n}"`))) continue;
-    const gone = all.filter((i) => !has(c, i) && !under.includes(i));
-    if (!gone.length || gone.length === all.length) continue;
-    const k = gone.join(),
-      had = lost.get(k),
-      what = plainName(sayCol(t, n));
-    if (had) had.what.push(what);
-    else lost.set(k, { gone, what: [what] });
-  }
-  return [
-    ...out2,
-    ...[...lost.values()].map(({ gone, what }) => {
-      const w = `${cap(what.join(" and "))} ${what.length > 1 ? "are" : "is"} missing for`,
-        row = t.rowName === "row" ? "reading" : t.rowName;
-      return gone.length <= 2 && v.small && by
-        ? `${w} ${gone.map((i) => keySaid(t, by, i)).join(" and ")}.`
-        : `${w} ${gone.length < 100 ? inWords(gone.length) : plainNumber(gone.length, 0)} ${gone.length === 1 ? row : many(row)}.`;
-    }),
-  ];
+    const many1 = under.length < 100 ? inWords(under.length) : plainNumber(under.length, 0);
+    return [`${cap(many1)} ${under.length === 1 ? row : many(row)} that read ${what} ${under.length > 1 ? "are" : "is"} left out.`];
+  });
 }
 /** The before-and-after column that stands for this across column: the one the finding is about, or the first. */
 export const stageOf = (t: Table, x: Col, vis: F[], mark?: F) =>
   t.cols.find(
     (c) =>
-      c.spans?.on === x.name && vis.some((f) => f.conds.some((q) => q.col === c.name) && (mark?.conds.some((q) => q.col === c.name) || mark?.over === c.name)),
+      c.spans?.on === x.name &&
+      vis.some((f) => f.conds.some((q) => q.col === c.name) && (mark?.conds.some((q) => q.col === c.name) || mark?.over === c.name)),
   ) ?? t.cols.find((c) => c.spans?.on === x.name);
 export const statedOf = (id: string, s: Said) => ({
   id,
@@ -1167,8 +1211,10 @@ export const strength = (s: Said) =>
   )
     ? 10
     : 0) + s.weight;
-const saysMean = (vis: F[], mark?: F) =>
-  mark && (ofKind(mark, "median") || ofKind(mark, "p95")) ? false : (mark && ofKind(mark, "mean")) || vis.some((f) => f.kind === "mean" && f.meets.length);
+export const saysMean = (vis: F[], mark?: F) =>
+  mark && (ofKind(mark, "median") || ofKind(mark, "p95"))
+    ? false
+    : (mark && ofKind(mark, "mean")) || vis.some((f) => f.kind === "mean" && f.meets.length);
 export const inReach = (rows: number[], c: Col, v: number) => {
   let lo = Infinity,
     hi = -Infinity;
@@ -1178,10 +1224,8 @@ export const inReach = (rows: number[], c: Col, v: number) => {
   }
   return v >= lo - (hi - lo) * 0.6 && v <= hi + (hi - lo) * 0.6;
 };
-const repeats = (t: Table, c: Col) => {
-  const d = distinctOf(c, t);
-  return d <= 24 && t.n >= d * 2.5;
-};
+const repeats = (t: Table, c: Col) =>
+  c.num ? stepped(Array.from(c.num).filter((v, i) => t.keep[i] && has(c, i))) : distinctOf(c, t) <= 24 && t.n >= distinctOf(c, t) * 2.5;
 const rowSaid = (t: Table, f: F) => {
   const i = [...Array(t.n).keys()].find((k) => f.conds.every((c) => holds(colOf(t, c.col)!, k, c))),
     l = t.cols.find((c) => c.type === "label");
@@ -1229,7 +1273,8 @@ function windowOf(rows: number[], x: Col, mark: F | undefined, t: Table, one?: n
     hi = v[v.length - 1]!,
     w = (hi - lo) * 0.18,
     hot = mark?.conds.length ? rows.filter((i) => mark.conds.every((c) => holds(colOf(t, c.col)!, i, c))).map((i) => x.num![i]!) : [];
-  const mid = one !== undefined ? x.num![one]! : hot.length && hot.length < rows.length / 2 ? hot.reduce((a, b) => a + b, 0) / hot.length : hi - w / 2,
+  const mid =
+      one !== undefined ? x.num![one]! : hot.length && hot.length < rows.length / 2 ? hot.reduce((a, b) => a + b, 0) / hot.length : hi - w / 2,
     a = Math.max(lo, Math.min(hi - w, mid - w / 2));
   return [Number(a.toFixed(4)), Number((a + w).toFixed(4))];
 }
@@ -1297,6 +1342,7 @@ function plot(rows: number[], cols: Col[], v: View): PlotData {
         ...(c.unit ? { unit: prettyUnit(c.unit) } : {}),
         dp,
         v: rows.map((i) => (has(c, i) ? Math.round(c.num![i]! * k) : null)),
+        ...(c.work && rows.length <= 400 ? { how: rows.map((i) => c.work!.each[i] ?? "") } : {}),
       };
     }),
   };

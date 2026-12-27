@@ -2,6 +2,7 @@
 
 import "../css/jobs.css";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { BriefcaseBusiness, ChevronDown, House } from "lucide-react";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
@@ -9,6 +10,7 @@ import { Text } from "@astryxdesign/core/Text";
 import type { JobPage } from "@/app/(app)/portfolio/load";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
+import { SEE_OPENED } from "@/lib/opened/words";
 import { usePortfolioApi, usePortfolioData, usePortfolioUi } from "../runtime";
 import { Sheet } from "../ui/Sheet";
 import { jobName } from "./drafts";
@@ -74,7 +76,7 @@ function Picker(): ReactNode {
   );
 }
 
-/** Live or Off, as a dot and the word, and the views: one link's line. */
+/** Live or Off, as a dot and the word, and its views, or when it was opened: one link's line. */
 function LinkState({ link }: { link: JobPage }): ReactNode {
   const { jobLinks, builder } = usePortfolioData();
   // As the link's own bar has it (JobCanvas.tsx): on, on a plan that has them, at an address.
@@ -91,7 +93,8 @@ function LinkState({ link }: { link: JobPage }): ReactNode {
         </Text>
       </span>
       <Text type="supporting" color="secondary">
-        {J.views(link.viewCount)}
+        {/* Dressed as it is on the page of links, so one that was opened is found without reading each row. */}
+        {link.opened ? <span className={link.opened.ever ? "font-semibold text-jade" : undefined}>{link.opened.said}</span> : J.views(link.viewCount)}
       </Text>
     </span>
   );
@@ -135,6 +138,11 @@ function JobList({ inSheet = false }: { inSheet?: boolean }): ReactNode {
           return <ListItem key={l.id} label={<span className="pe-joblink-name">{name}</span>} description={<LinkState link={l} />} isSelected={job === l.id} onClick={() => choose(l.id, name)} align="first-line" />;
         })}
       </List>
+      {links.some((l) => l.opened !== undefined) && (
+        <Link href="/job-links/opened" className="link justify-self-start text-sm font-semibold">
+          {SEE_OPENED}
+        </Link>
+      )}
       <Foot />
     </div>
   );

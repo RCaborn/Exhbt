@@ -31,7 +31,7 @@ export function Generating({ id, role, emailing }: { id: string; role: string; e
   }, [id, attempt, router]);
 
   return (
-    <div className="min-h-[calc(100svh-4.75rem)] bg-mist px-4 py-16 sm:px-8 sm:py-24">
+    <div className="min-h-[calc(100svh-var(--site-head))] bg-mist px-4 py-16 sm:px-8 sm:py-24">
       {/* A card that lies in the page: the satin finish's ground and soft shadow, from the theme (decision 0034). */}
       <div
         className="mx-auto max-w-[40rem] rounded-[24px] border border-line bg-surface p-8 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:p-12"

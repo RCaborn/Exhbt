@@ -3,7 +3,7 @@ import { siteOrigin } from "@/lib/auth";
 import { sendEmail } from "@/lib/email/send";
 import { confirmNewPlan } from "@/lib/plan-confirmation";
 import { getStore, LIVE_SUBSCRIPTION_STATUSES, type SubscriptionRecord } from "@/lib/store";
-import { applyReferralsOnCheckout } from "@/lib/referrals";
+import { recordSale } from "@/lib/affiliates-server";
 import { isPaidPlan, planForPrice, stripe, verifyWebhook, type PaidPlan, type Stripe } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ const CONFIRMATION_TIME_LIMIT_MS = 4_000;
  * A renewal (`invoice.paid`) and a failed card (`invoice.payment_failed`) refresh the same row from
  * the subscription, so access stays right even when the subscription event itself is late.
  * - Checkout's completion sends one email confirming the new plan (confirmCheckout, lib/plan-confirmation.ts).
- * Nothing about amounts or cards is stored or logged.
+ * Nothing about cards is stored or logged, and an amount only where somebody sent the student (recordSale, lib/affiliates-server.ts).
  */
 export async function POST(req: NextRequest) {
   // The signature covers the exact bytes, so read the raw body before anything parses it.
@@ -36,7 +36,9 @@ export async function POST(req: NextRequest) {
 
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      // The second is for a way of paying that takes days to clear: the first came with nothing paid yet.
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
         if (session.mode !== "subscription" || !session.subscription) break;
         // The session doesn't carry the subscription's period or price, so fetch it (unless it came expanded).
@@ -44,14 +46,22 @@ export async function POST(req: NextRequest) {
           typeof session.subscription === "string" ? await stripe().subscriptions.retrieve(session.subscription) : session.subscription;
         await confirmCheckout(sub, session.client_reference_id);
         const userId = await save(sub, session.client_reference_id, event.created);
-        // Referrals (decision 0020; does nothing while they are off). After the plan is saved, so a
-        // Stripe failure here makes the webhook retry without losing the subscription. A free first
-        // checkout (a 100% code) doesn't count as a payment.
-        if (userId) {
-          const customer = typeof sub.customer === "string" ? sub.customer : (sub.customer?.id ?? null);
-          const paidNow = session.payment_status === "paid" && (session.amount_total ?? 0) > 0;
-          await applyReferralsOnCheckout(userId, customer, paidNow);
-        }
+        // Whoever sent them (decision 0062; does nothing while the switch is off). After the plan is saved, so a failure
+        // here makes Stripe send the event again without losing the subscription.
+        const bought = session.metadata?.plan;
+        const plan = isPaidPlan(bought) ? bought : planOf(sub);
+        if (userId && plan)
+          await recordSale({
+            userId,
+            livemode: event.livemode,
+            paid: session.payment_status === "paid",
+            pence: session.amount_total ?? 0,
+            currency: session.currency,
+            plan,
+            customerId: customerOf(sub),
+            subscriptionId: sub.id,
+            at: new Date(event.created * 1000),
+          });
         break;
       }
       case "customer.subscription.updated":
@@ -99,6 +109,8 @@ function subscriptionRef(invoice: Stripe.Invoice): string | Stripe.Subscription 
 /** Our user the subscription is for: Checkout puts our user id on the session and on the subscription's metadata (billing/actions.ts). */
 const userOf = (sub: Stripe.Subscription, clientReferenceId: string | null): string | null => clientReferenceId || sub.metadata?.user_id || null;
 
+const customerOf = (sub: Stripe.Subscription): string | null => (typeof sub.customer === "string" ? sub.customer : (sub.customer?.id ?? null));
+
 /** The plan the subscription's price is for, or null for a price we don't sell. */
 const planOf = (sub: Stripe.Subscription): PaidPlan | null =>
   planForPrice(sub.items?.data?.[0]?.price?.id) ?? (isPaidPlan(sub.metadata?.plan) ? sub.metadata.plan : null);
@@ -133,7 +145,7 @@ async function confirmCheckout(sub: Stripe.Subscription, clientReferenceId: stri
 /**
  * Writes a subscription to our table and logs the change. Returns the user it was for, or null
  * when the event named no user or a price we don't sell. An event older than the stored one, or
- * one for a subscription already cancelled, still returns the user: the plan is already right, but a referral on the checkout still needs doing.
+ * one for a subscription already cancelled, still returns the user: the plan is already right, but whoever sent them still has to get their sale.
  */
 async function save(sub: Stripe.Subscription, clientReferenceId: string | null, eventCreated: number, forceStatus?: string): Promise<string | null> {
   const userId = userOf(sub, clientReferenceId);
@@ -150,7 +162,7 @@ async function save(sub: Stripe.Subscription, clientReferenceId: string | null, 
     userId,
     plan,
     status: forceStatus ?? sub.status,
-    customerId: typeof sub.customer === "string" ? sub.customer : (sub.customer?.id ?? null),
+    customerId: customerOf(sub),
     subscriptionId: sub.id,
     renewsAt: periodEndOf(sub),
     // When Stripe created the event (seconds), so an older event delivered late can't undo a newer one.

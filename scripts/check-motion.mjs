@@ -161,6 +161,11 @@ const BASELINE = {
   // A story's step opened by a press: its arrow turns over. Still with less motion.
   "components/exhbt-editor/css/story.css": { transition: 1 },
   "components/exhbt-editor/css/core.css": { transition: 1, "@starting-style": 1 },
+  // "Is this your graph?" (decision 0058), only once a person has pressed "Draw it in our style": the sheet comes up a
+  // little way from where it stands, and our graph's marks come up as the readings land on them. The readings' own way
+  // across is drawn on a canvas by components/exhbt-editor/figures/redraw/pair.ts. None of it under reduced motion.
+  "components/exhbt-editor/css/redraw-sheet.css": { "@starting-style": 1 },
+  "components/exhbt-editor/css/redraw.css": { transition: 1 },
   // The finish (decision 0033, the fourth): when a first publish goes live in the new exhbt editor with the portfolio
   // switch at `steps`, its ticks fill and the address settles. At `page` a first publish goes back to the portfolio
   // instead, and the classic editor has no finish.
@@ -168,6 +173,12 @@ const BASELINE = {
   // A graph's zoom handle gives a little under the finger, never under reduced motion (decision 0046). One transition,
   // and the guard that takes it off.
   "components/graphs/draw/css.ts": { transition: 1 },
+  // "How it was done" under a graph (decision 0057), only once a reader has pressed it: the marks a stage adds come in over
+  // half a second, and the pale ones they take the place of stay until they have. Words and numbers change at once, and with
+  // less motion so do the marks. The dots of "Could it be luck?" come in a frame at a time, in script, for a second and a half.
+  "components/graphs/css.ts": { animation: 1, transition: 1, "@keyframes graph-in": 1 },
+  // Pressed at the foot of a window the pile opens past its edge, so the page goes as far as shows it. At once with less motion.
+  "components/graphs/depths-press.ts": { "smooth scrolling": 1 },
   // The new Home and public pages (decision 0051): a row's arrow gives under a press, and a question's plus turns to a
   // minus when it is opened. Both stop under reduced motion.
   "components/front/front.css": { transition: 2 },
@@ -178,6 +189,9 @@ const BASELINE = {
   "components/front/home/looks.css": { transition: 1 },
   // A project's story: a step, the turn or the findings slide open when a person presses them, and their arrow turns over. Still with less motion.
   "components/exhbt/story-css.ts": { transition: 2 },
+  // Home's 12,000 planets (decision 0060): the graph, a dot that was pressed, or the coins that were asked for, are brought above the foot
+  // of the window. At once under reduced motion. The dots move on a canvas, only after a press on "How it was done".
+  "components/front/planets/live.ts": { "smooth scrolling": 1 },
   // The trust ticks' delays, with .tick-in above.
   "components/exhbt/TrustBadge.tsx": { "animationDelay:": 1 },
   // The example exhbt on Home and on What is an exhbt (decision 0036): its parts arrive whole and its marks draw as it

@@ -8,7 +8,7 @@ import { Copy, ListRestart, Settings2 } from "lucide-react";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
-import { turnOnJobLink } from "@/app/(app)/job-links/actions";
+import { noteJobLinkCopied, turnOnJobLink } from "@/app/(app)/job-links/actions";
 import type { JobPage } from "@/app/(app)/portfolio/load";
 import type { JobEdit } from "@/components/portfolio/job-ctx";
 import { JobLinkPage } from "@/components/portfolio/themes/pages-lazy";
@@ -201,7 +201,7 @@ function JobBar({ link, shown, wall }: { link: JobPage; shown: number; wall: boo
       <div className="pe-jobbar-end">
         {username && viewHref ? (
           // Where the plan closes the link there is nothing to copy: the line beside it says so.
-          data.jobLinks && <CopyJobLink href={`${viewHref}/${link.slug}`} turnOn={byCopy ? link : null} onRefused={setRefused} />
+          data.jobLinks && <CopyJobLink href={`${viewHref}/${link.slug}`} kept={link.opened === undefined ? null : link.id} turnOn={byCopy ? link : null} onRefused={setRefused} />
         ) : (
           <Button size="sm" onClick={(e) => api.open("address", e.currentTarget as HTMLElement)}>
             {J.claim}
@@ -242,9 +242,9 @@ function JobBar({ link, shown, wall }: { link: JobPage; shown: number; wall: boo
 
 /**
  * Copy link: copies the job link's address and says so in a toast, and to a screen reader (the address sheet's own way).
- * With `turnOn`, a link that is off is stored as it stands here and turned on first, and copied only once it is.
+ * `kept`: the link whose copying is kept, for someone who is shown when it is opened (decision 0059). With `turnOn`, a link that is off is stored as it stands here and turned on first, and copied only once it is.
  */
-function CopyJobLink({ href, turnOn, onRefused }: { href: string; turnOn: JobPage | null; onRefused(why: { reason: string; upgradeTo?: Plan } | null): void }): ReactNode {
+function CopyJobLink({ href, kept, turnOn, onRefused }: { href: string; kept: string | null; turnOn: JobPage | null; onRefused(why: { reason: string; upgradeTo?: Plan } | null): void }): ReactNode {
   const toast = useToast();
   const api = usePortfolioApi();
   const rt = useRuntime();
@@ -303,6 +303,7 @@ function CopyJobLink({ href, turnOn, onRefused }: { href: string; turnOn: JobPag
     const said = on ? J.copiedOn : J.copied;
     toast({ body: said, uniqueID: "pe-job-link-copied" });
     api.say(`${said}.`);
+    if (kept) noteJobLinkCopied(kept).catch((e) => console.error("That the link was copied wasn't kept.", e));
   }
   return (
     <Button size="sm" onClick={copy} label={J.copy} loading={busy}>
