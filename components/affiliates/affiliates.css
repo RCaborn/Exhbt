@@ -451,6 +451,16 @@
     color: var(--color-graphite);
     white-space: nowrap;
   }
+  /* A month's name belongs to one column, a week's to all the weeks from there on. */
+  .aff-weeks[data-by="month"] span {
+    left: 50%;
+    translate: -50%;
+  }
+  @media (width < 48rem) {
+    .aff-weeks[data-by="month"] > :nth-last-child(even) span {
+      display: none;
+    }
+  }
   .aff-path {
     display: grid;
     gap: 15px;

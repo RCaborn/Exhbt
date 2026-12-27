@@ -12,7 +12,7 @@ Somebody shares their link. When a new student they sent pays for a first year, 
 
 They are in `lib/affiliates.ts`, whose top note says what each function is for.
 
-- **Joining**: 18 or over, not on a UK Student visa, and they agree to say it's an ad. A name of 3 to 20 letters, digits and single hyphens. Ours, a few that would pass for us, a university's own, the worst swear words, and any that is taken can't be had. It can't be changed later.
+- **Joining**: 18 or over, not on a UK Student visa, and they agree to say it's an ad. A name of 3 to 30 letters, digits and single hyphens, as long as an exhbt's own address may be, so that "durham-physics-society" fits. Ours, a few that would pass for us, a university's own, the worst swear words, and any that is taken can't be had. It can't be changed later.
 - **A sale**: a first plan, paid for in real money, at the full price of that plan or up to a pound under it, within 90 days of making the account, by somebody other than the sender. What the sender gets for it is written on the row that day, so a later change of the figure changes nothing already earned.
 - **Due** 30 days after the student paid. Paid once it comes to `LEAST_PENCE`, or whatever there is when they have left.
 - **Which 1st.** A payment is made of what was ready on the 1st it belongs to (`nextPayment`). Until it is marked it stays that 1st's, late or not, and what has become ready since waits for the next. So a founder who opens the list again on the 4th sees the list of the 1st, and the affiliate's dashboard names the same day and the same sum.

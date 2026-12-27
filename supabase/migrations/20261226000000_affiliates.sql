@@ -16,7 +16,7 @@ end $$;
 alter table profiles
   add column affiliate_at timestamptz,
   add column affiliate_terms text,
-  add column affiliate_name text unique check (affiliate_name ~ '^[a-z0-9-]{3,20}$'),
+  add column affiliate_name text unique check (affiliate_name ~ '^[a-z0-9-]{3,30}$'),
   add column affiliate_closed_at timestamptz,
   add column affiliate_paused boolean not null default false;
 

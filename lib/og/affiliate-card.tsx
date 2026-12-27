@@ -18,8 +18,12 @@ const Code = ({ link, size }: { link: string; size: number }) => (
 
 const Ad = ({ on = "white" }: { on?: string }) => <div style={{ display: "flex", background: on, color: on === INK ? "white" : INK, borderRadius: 14, padding: "10px 26px", fontSize: 52, fontWeight: 600 }}>Ad</div>;
 
+/** The address as it is drawn: whole, and as large as `room` has space for. A long one on the picture breaks after its last stroke. */
+const sizeFor = (letters: number, room: number, most: number) => Math.min(most, Math.floor(room / (letters * 0.57)));
+
 export function affiliateCard(name: string) {
-  const link = affiliateLink(name);
+  const link = affiliateLink(name), shown = link.replace("https://", "");
+  const lines = name.length > 12 ? [shown.slice(0, -name.length), name] : [shown];
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: INK, color: "white", padding: 80, fontFamily: "Inter" }}>
@@ -34,7 +38,9 @@ export function affiliateCard(name: string) {
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14, fontSize: 32, color: "#C9CBCF" }}>
             <span>{FREE_TO_BUILD}</span>
-            <span style={{ color: MINT, fontWeight: 600, fontSize: name.length > 12 ? 34 : 42 }}>{link.replace("https://", "")}</span>
+            <div style={{ display: "flex", flexDirection: "column", color: MINT, fontWeight: 600, lineHeight: 1.2, fontSize: sizeFor(Math.max(...lines.map((l) => l.length)), 640, 42) }}>
+              {lines.map((l) => <span key={l}>{l}</span>)}
+            </div>
           </div>
           <div style={{ display: "flex", background: "white", borderRadius: 24 }}>
             <Code link={link} size={250} />
@@ -50,7 +56,7 @@ export const qrCard = (name: string) =>
   new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "center", background: "white", color: INK, paddingTop: 48, fontFamily: "Inter" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 24, fontSize: name.length > 12 ? 40 : 48, fontWeight: 600 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 24, fontSize: sizeFor(affiliateLink(name).length - 8, 860, 48), fontWeight: 600 }}>
           <Ad on={INK} />
           <span>{affiliateLink(name).replace("https://", "")}</span>
         </div>

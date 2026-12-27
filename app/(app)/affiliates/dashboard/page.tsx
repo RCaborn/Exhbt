@@ -71,7 +71,8 @@ export default async function AffiliateDashboard() {
       )}
       {mine.state === "open" && (
         <div className="aff-link">
-          <p>{link.replace("https://", "")}</p>
+          {/* On the narrowest phones a long one breaks after its last stroke. */}
+          <p>{link.slice("https://".length, -mine.name.length)}<wbr />{mine.name}</p>
           <div>
             <CopyLink href={link} variant="ink" />
             <Button href="#qr">QR code</Button>

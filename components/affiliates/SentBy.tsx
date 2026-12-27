@@ -34,7 +34,7 @@ export async function SentBy({ sender, ask, at }: { sender: string | string[] | 
               </>
             ) : (
               <>
-                <p id="sent-by-ask">Remember for 30 days, with a cookie, that {who} sent me, so {who} gets {AFFILIATE_REWARD} if I make a new account and pay.</p>
+                <p id="sent-by-ask">Remember for 30 days, with a cookie, that {who} sent me, so they get {AFFILIATE_REWARD} if I make a new account and pay.</p>
                 <div role="group" aria-labelledby="sent-by-ask">
                   <Button type="submit" name="yes" value="1" size="sm">Yes</Button>
                   <Button type="submit" name="yes" value="0" size="sm">No</Button>

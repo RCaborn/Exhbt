@@ -1,7 +1,7 @@
 /**
  * A QR code for a short address, drawn here so that no package comes with it. One size only: version 4 (33 squares across) at
- * the M level, which reads with 15% of it hidden and holds 62 letters. An affiliate's link has 45 at the most
- * (lib/affiliates.ts, NAME_MAX). e2e/affiliates-words.spec.ts reads one back.
+ * the M level, which reads with 15% of it hidden and holds 62 letters. An affiliate's link has 55 at the most
+ * (lib/with.ts, NAME_MAX). e2e/affiliates-words.spec.ts reads one back.
  *
  *   qrSquares   the squares, row by row, true where one is dark
  *   qrPath      the same as an SVG path, in a box of QR_BOX across with the clear edge a reader needs

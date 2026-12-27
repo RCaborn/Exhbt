@@ -1,6 +1,7 @@
 import { AFFILIATE_PENCE, PRICE_PENCE } from "./entitlements";
 import { APEX, usernameClaimProblem } from "./hosts";
 import type { Affiliate, Referral } from "./store";
+import { NAME_MAX } from "./with";
 
 /**
  * AFFILIATES: somebody shares their link, a new student pays for a first year, and the sender gets AFFILIATE_PENCE in their
@@ -50,7 +51,7 @@ const MANY_IN_A_MONTH = 5;
 
 /* ---------------- The name, and joining ---------------- */
 
-export const NAME_MAX = 20;
+export { NAME_MAX };
 /** Ours, on top of the names an exhbt's address keeps back (lib/hosts.ts). */
 const OURS = ["alex", "rory", "founder", "founders", "affiliate", "affiliates"];
 export const TAKEN = "Somebody has that one";

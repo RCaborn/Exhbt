@@ -120,6 +120,7 @@ export default async function AdminAffiliates() {
         {marked.length > 0 && (
           <PageSection id="marked" title="Paid lately" lead="Undo one if it was pressed by mistake, or the transfer never went. It goes back to being due.">
             <DataTable
+              buttons
               caption="Payments marked in the last 40 days"
               head={["Name", "Paid", "Marked on", "By", "Reference", ""]}
               rows={marked.map((m) => [m.toName, pounds(m.pence), dayOf(new Date(m.at)), m.by || "No name set", m.ref, <UndoButton key="undo" reference={m.ref} sum={pounds(m.pence)} to={m.toName} />])}
@@ -130,6 +131,7 @@ export default async function AdminAffiliates() {
       {everyone.length > 0 && (
         <PageSection id="everyone" title="Everyone with a link">
           <DataTable
+            buttons
             caption="Everyone with a link"
             head={["Name", "Link", "State", "Students", "Waiting", "Paid", ""]}
             numeric={[3, 4, 5]}

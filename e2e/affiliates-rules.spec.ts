@@ -41,18 +41,20 @@ test.describe("Who sent somebody, in the address", () => {
   });
 
   test("nothing but a name is read", () => {
-    for (const none of [null, undefined, "", "/", "?with=", "?with=ma", "?with=Maya", "?with=a%20b", "?with=maya/../x", "?with=aaaaaaaaaaaaaaaaaaaaaaaaa", "?without=maya", "/with/maya", "?next=/build%3Fwith%3Dmaya", "#with=maya"]) expect(senderIn(none), String(none)).toBeNull();
+    for (const none of [null, undefined, "", "/", "?with=", "?with=ma", "?with=Maya", "?with=a%20b", "?with=maya/../x", `?with=${"a".repeat(31)}`, "?without=maya", "/with/maya", "?next=/build%3Fwith%3Dmaya", "#with=maya"]) expect(senderIn(none), String(none)).toBeNull();
     // A page whose address has none is given undefined, which is letters enough for a name once it is written out.
     expect([undefined, null, ["maya"], "", "ma"].map(asSender)).toEqual([null, null, null, null, null]);
     expect(asSender("maya")).toBe("maya");
+    // The longest name somebody may have goes all the way (NAME_MAX).
+    expect(senderIn(`/?with=${"a".repeat(30)}`)).toBe("a".repeat(30));
   });
 });
 
 test.describe("The name, and joining", () => {
   test("three to twenty of a to z, numbers and single hyphens, and none that passes for us or for somebody else", () => {
-    for (const ok of ["maya", "leeds-physics", "abc", "a1b2", "physics2027", "a".repeat(20)]) expect(nameProblem(ok), ok).toBeNull();
+    for (const ok of ["maya", "leeds-physics", "abc", "a1b2", "physics2027", "durham-physics-society", "a".repeat(30)]) expect(nameProblem(ok), ok).toBeNull();
     for (const short of ["", "a", "ab"]) expect(nameProblem(short)).toBe("At least 3 letters");
-    expect(nameProblem("a".repeat(21))).toBe("At most 20 letters");
+    expect(nameProblem("a".repeat(31))).toBe("At most 30 letters");
     for (const bad of ["Maya", "ma ya", "maya!", "-maya", "maya-", "ma--ya", "zoë"]) expect(nameProblem(bad), bad).toBe("Letters, numbers and single hyphens only");
     for (const ours of ["exhbt", "admin", "alex", "rory", "exhbt-help", "support", "google", "affiliates", "example"]) expect(nameProblem(ours), ours).toBe(TAKEN);
   });
