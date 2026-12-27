@@ -1,6 +1,6 @@
 /**
- * Asks for every page a stranger can reach by pressing links: from Home, through every link to our own two hosts. It fails when
- * a page answers 500 or more, or not at all, or when a link on our pages leads nowhere (404).
+ * Asks for every page a stranger can reach by pressing links: from Home, Log in, Create an account and the start, through every
+ * link to our own two hosts. It fails when a page answers 500 or more, or not at all, or when a link on our pages leads nowhere (404).
  *
  *   npm run check:built   asks the built Worker (npm run build:worker), run on this machine as Cloudflare runs it, with the live
  *                         switches and no keys. It stands in the deploy between the build and the upload, so a release with a
@@ -9,7 +9,8 @@
  *                         can't be a step of the deploy.
  *
  * From 24 to 25 December 2026 the example's four projects answered 500 on the live site for a day. A test on a finished build
- * couldn't see it, because Next serves the copy the build made and hides the failure behind it. The Worker keeps no such copy.
+ * couldn't see it, because Next serves the copy the build made and hides the failure behind it. Our own copies at Cloudflare's edge
+ * could hide one too (decision 0064), so a page that comes as an old copy is asked for again in a way that has it drawn.
  *
  * On 27 December about one request in seven got Cloudflare's error 1102, because the program had outgrown the 128 MB it may use.
  * This check asked such a page again and saw nothing. So the built Worker's memory is read after all those pages, and has a limit;
@@ -22,7 +23,12 @@
 import { spawn } from "node:child_process";
 
 const BUILT = process.argv.includes("--built");
-const WWW = "www.exhbt.co.uk", APP = "app.exhbt.co.uk", START = `https://${WWW}/`;
+const WWW = "www.exhbt.co.uk", APP = "app.exhbt.co.uk";
+/** On app, what strangers get copies of. Asked for by itself too, so that no switch can take the link to it away. */
+const APPS = ["/login", "/login/new", "/build"];
+const START = [`https://${WWW}/`, ...APPS.map((path) => `https://${APP}${path}`)];
+/** On www, what is drawn for everybody all the same: which page /start is depends on where the visitor comes from. */
+const ALWAYS_DRAWN = ["/start"];
 const MOST = 200, AT_ONCE = BUILT ? 4 : 6, TRIES = 3;
 /** In MB, for what the program keeps. The rest of the 128 is for what a busy minute adds: many pages at once, uploads and pictures. */
 const MEMORY = 80;
@@ -35,7 +41,7 @@ const HERE = { [WWW]: 8788, [APP]: 8789 };
 /** Addresses that do something, and files. */
 const LEAVE = /^\/(api|auth|_next|r|cdn-cgi)(\/|$)|\.(png|jpe?g|svg|ico|pdf|xml|txt|webmanifest)$/i;
 
-const queue = [START], from = new Map([[START, "the start"]]), answers = new Map();
+const queue = [...START], from = new Map(START.map((url) => [url, "this check"])), answers = new Map();
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const place = (url) => {
   if (!BUILT) return url;
@@ -43,12 +49,16 @@ const place = (url) => {
   return `http://localhost:${HERE[at.host]}${at.pathname}${at.search}`;
 };
 
-/** The built Worker, once for each host. Its database's address leads nowhere, so nothing real can be read or changed. */
+/**
+ * The built Worker, once for each host. Its database's address leads nowhere, so nothing real can be read or changed. The kind of
+ * portfolio is a secret on the live site, and Home's buttons go by it. Each has a cache of its own, or one write in a hundred is lost.
+ */
 const workers = [];
 async function serve() {
   for (const [host, port] of Object.entries(HERE)) {
-    const args = ["dev", "--local", "--host", host, "--port", String(port), "--inspector-port", String(port + 1000)];
-    const w = spawn("node_modules/.bin/wrangler", [...args, "--var", "NEXT_PUBLIC_SUPABASE_URL:http://127.0.0.1:9", "--show-interactive-dev-session=false"], {
+    const args = ["dev", "--local", "--host", host, "--port", String(port), "--inspector-port", String(port + 1000), "--persist-to", `.wrangler/check-${port}`];
+    const vars = ["NEXT_PUBLIC_SUPABASE_URL:http://127.0.0.1:9", "EXHBT_PORTFOLIO:page"].flatMap((v) => ["--var", v]);
+    const w = spawn("node_modules/.bin/wrangler", [...args, ...vars, "--show-interactive-dev-session=false"], {
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
       // Without WRITE_LOGS a picture of the memory goes into a file of a hundred MB.
@@ -109,26 +119,71 @@ async function faults(host) {
   const wrong = [], port = HERE[host], before = await memory(port), mb = Math.round(before / 1048576);
   console.log(`${host}: the program keeps ${mb} MB of memory after those pages (at most ${MEMORY}).`);
   if (mb > MEMORY) wrong.push(`${host} keeps too much memory.`);
-  // With a cookie nobody else has, each is drawn.
-  for (let n = 0; n < DRAWN; n++) for (const path of WORN[host]) await (await here(host, path, { cookie: "drawn=1" })).text();
-  const each = Math.round((await memory(port) - before) / 1024 / DRAWN / WORN[host].length);
-  console.log(`${host}: a page leaves ${each} KB behind each time it is drawn (at most ${LEAVES}; ${WORN[host].join(", ")}).`);
-  if (each > LEAVES) wrong.push(`${host} loses memory with each drawing.`);
-  const drawn = await here(host, WORN[host][0], { cookie: "drawn=1" }), copy = await here(host, WORN[host][0]);
-  const [a, b] = [await drawn.text(), await copy.text()];
-  if (drawn.headers.has("x-exhbt-copy") || !copy.headers.has("x-exhbt-copy")) wrong.push(`${host}: a stranger should get a copy of ${WORN[host][0]} by now, and somebody with a cookie none.`);
-  if (copy.status !== 200 || copy.headers.get("cache-control") !== drawn.headers.get("cache-control") || Math.abs(a.length - b.length) > 500) wrong.push(`${host}: the copy of ${WORN[host][0]} isn't the page.`);
+  // With a cookie nobody else has, each is drawn. The first few also fill what the program keeps for the next.
+  const draw = async (path, times) => {
+    for (let n = 0; n < times; n++) await (await here(host, path, { cookie: "drawn=1" })).text();
+  };
+  for (const path of WORN[host]) await draw(path, 5);
+  let was = await memory(port);
+  // Each by itself: one page that loses 130 KB is lost among three that don't.
+  for (const path of WORN[host]) {
+    await draw(path, DRAWN);
+    const is = await memory(port), each = Math.round((is - was) / 1024 / DRAWN);
+    was = is;
+    console.log(`${host}${path}: ${each} KB stay behind each time it is drawn (at most ${LEAVES}).`);
+    if (each > LEAVES) wrong.push(`${host}${path} loses memory with each drawing.`);
+  }
+  return [...wrong, ...(await shared(host))];
+}
+
+/** What is wrong with the copies: every public page has one, whole, for the second stranger who asks, and somebody with a cookie none. */
+async function shared(host) {
+  const wrong = [];
+  let had = 0;
+  for (const [url, { status, html }] of answers) {
+    const at = new URL(url), path = at.pathname + at.search;
+    if (at.host !== host || status !== 200 || !html) continue;
+    if (host === APP ? !APPS.includes(path) : ALWAYS_DRAWN.includes(at.pathname) || !/^(\?look=[a-z0-9]+)?$/.test(at.search)) continue;
+    const copy = await here(host, path), words = await copy.text();
+    if (!copy.headers.has("x-exhbt-copy")) wrong.push(`${url} is drawn for everybody who asks. Give it a copy in PAGES (lib/edge-copies.ts), or name it in ALWAYS_DRAWN here.`);
+    else if (copy.status !== 200 || Math.abs(words.length - html.length) > 500) wrong.push(`${url}: the copy isn't the page (${words.length} letters, and ${html.length} when it was drawn).`);
+    else had++;
+  }
+  const first = WORN[host][0], drawn = await here(host, first, { cookie: "drawn=1" }), copy = await here(host, first);
+  await Promise.all([drawn.text(), copy.text()]);
+  if (drawn.headers.has("x-exhbt-copy")) wrong.push(`${host}${first}: somebody with a cookie got a copy.`);
+  if (copy.headers.get("cache-control") !== drawn.headers.get("cache-control")) wrong.push(`${host}${first}: the copy tells a browser to keep it, and the page doesn't.`);
+  // A search engine finds the title at the top of the page, and a press on a link gets a part of one. Neither may get a person's copy.
+  for (const [who, headers, right] of [
+    ["a robot", { "user-agent": "Twitterbot/1.0" }, (type, words) => type.includes("text/html") && words.slice(0, words.indexOf("</head>")).includes("<title>")],
+    ["a press on a link", { rsc: "1" }, (type, words) => type.includes("text/x-component") && words.length > 0],
+  ]) {
+    const path = host === WWW ? "/pricing" : "/login", answered = [];
+    for (const go of [1, 2]) {
+      const res = await here(host, path, headers), words = await res.text();
+      answered.push(right(res.headers.get("content-type") ?? "", words) && (go === 1 || res.headers.has("x-exhbt-copy")) ? words.length : `not right the ${go === 1 ? "first" : "second"} time`);
+    }
+    if (answered.some((a) => typeof a === "string") || Math.abs(answered[0] - answered[1]) > 500) wrong.push(`${host}${path}, for ${who}: ${answered.join(", ")}.`);
+  }
+  console.log(`${host}: ${had} public pages come as a copy the second time.`);
   return wrong;
 }
 
 let refused = 0, copies = 0;
 async function ask(url) {
+  // Somebody with a cookie is always drawn for.
+  let who = {};
   for (let go = 1; ; go++) {
     try {
-      const res = await fetch(place(url), { redirect: "manual", headers: { "user-agent": "exhbt-deploy-check" }, signal: AbortSignal.timeout(30_000) });
-      const html = (res.headers.get("content-type") ?? "").includes("text/html") ? await res.text() : "";
+      const res = await fetch(place(url), { redirect: "manual", headers: { "user-agent": "exhbt-deploy-check", ...who }, signal: AbortSignal.timeout(30_000) });
+      const html = (res.headers.get("content-type") ?? "").includes("text/html") ? await res.text() : "", age = res.headers.get("x-exhbt-copy");
       if (res.status === 503) refused++;
-      if (res.headers.has("x-exhbt-copy")) copies++;
+      if (age !== null) copies++;
+      if (Number(age) > 60) {
+        who = { cookie: "drawn=1" };
+        go--;
+        continue;
+      }
       // A new version takes some seconds to reach every place, so a page that errs is asked again.
       if (res.status < 500 || go === TRIES) return { status: res.status, to: res.headers.get("location"), html };
     } catch (e) {

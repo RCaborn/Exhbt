@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
-import { COPY_HEADER, copyOf, door, DRAW_EVERY_MS, FRESH_MS, hasCopy, keepable, nobodysPage, ROBOT } from "../lib/edge-copies";
+import { COPY_HEADER, copyOf, door, DRAW_EVERY_MS, FRESH_MS, hasCopy, keepable, NO_COPY, nobodysPage, ROBOT } from "../lib/edge-copies";
 import { demoExhbts } from "../lib/exhbt";
 import { APP_HOST, MARKETING_HOST, portfolioHost } from "../lib/hosts";
 import { NEW_PAGES } from "../lib/home-switch";
@@ -114,6 +114,12 @@ test.describe("which requests get a copy", () => {
     expect(await copyOf(ask(`${WWW}/`), undefined)).toBeNull();
   });
 
+  test("a page that says what Supabase or the database told it is kept for minutes, and the rest for a day", async () => {
+    const keptFor = async (url: string) => (await copyOf(ask(url), "r1"))!.keptFor / 60;
+    for (const url of [`${APP}/login`, `${APP}/login/new`, `${APP}/build`, `${WWW}/?with=maya`, `${WWW}/pricing?utm_source=x&with=maya`]) expect(await keptFor(url), url).toBe(10);
+    for (const url of [`${WWW}/`, `${WWW}/pricing`, `${WWW}/demo?look=plate`, `${WWW}/legal/privacy`, `${WWW}/sitemap.xml`]) expect(await keptFor(url), url).toBe(24 * 60);
+  });
+
   test("nothing of the visitor's is in what a copy is drawn from", async () => {
     const { ask: drawn } = (await copyOf(
       ask(`${WWW}/?utm_source=<script>&with=maya`, { referer: "https://evil.example/", "accept-language": "cy", "x-forwarded-host": "evil.example", "x-middleware-subrequest": "1", "cf-connecting-ip": "203.0.113.9", "next-url": "/evil", cookie: "__cf_bm=1" }),
@@ -142,6 +148,14 @@ test.describe("what may be kept", () => {
     expect(keepable(200, html, page.replace("</body>", '<script>self.__next_f.push([1,"7:E{\\"digest\\":\\"99\\"}\\n"])</script></body>'))).toBe(false);
   });
 
+  test("not a page that had to leave something out, and each place that may leave something out says so", () => {
+    expect(keepable(200, html, page.replace("</body>", `<span hidden="" ${NO_COPY}=""></span></body>`))).toBe(false);
+    expect(keepable(200, flight, `0:["$","span",null,{"hidden":true,"${NO_COPY}":""}]\n`)).toBe(false);
+    // Google's button on the three pages that may have one, and who sent somebody.
+    for (const file of ["app/(app)/login/GoogleOrEmail.tsx", "app/(start)/build/page.tsx", "components/affiliates/SentBy.tsx"]) expect(readFileSync(file, "utf8"), file).toContain("<NoCopy />");
+    for (const file of ["app/(app)/login/page.tsx", "app/(app)/login/new/page.tsx"]) expect(readFileSync(file, "utf8"), file).toContain("<GoogleOrEmail ");
+  });
+
   test("a part, a picture and a list for search engines, and no other kind of answer", () => {
     expect(keepable(200, flight, '0:{"b":"x"}\n1:I[1,[],"A"]\n')).toBe(true);
     expect(keepable(200, flight, '0:{"b":"x"}\n1a:E{"digest":"99"}\n')).toBe(false);
@@ -152,6 +166,7 @@ test.describe("what may be kept", () => {
 });
 
 test.describe("the door", () => {
+  const soon = (ms: number) => new Promise((done) => setTimeout(done, ms));
   /** A site that counts what it draws, a shelf like Cloudflare's, and a clock. */
   function set(draw: (n: number, req: Request) => Response | Promise<Response> = (n) => new Response(`<html><body>drawn ${n}</body></html>`, { headers: { "content-type": "text/html", "cache-control": "private, no-store", vary: "rsc" } })) {
     const shelf = new Map<string, Response>(), later: Promise<unknown>[] = [];
@@ -186,6 +201,28 @@ test.describe("the door", () => {
     expect([...second.headers.keys()].filter((h) => h.startsWith("x-copy"))).toEqual([]);
   });
 
+  test("what is drawn for the shelf is asked for by us, the first time and each time after, and a deploy starts again", async () => {
+    const s = set(), url = `${WWW}/?utm_source=<script>`, visitor = { referer: "https://evil.example/", "x-forwarded-host": "evil.example", "x-middleware-subrequest": "1", "accept-language": "cy" };
+    expect((await s.get(url, visitor)).age).toBeNull();
+    await s.settle();
+    s.clock += FRESH_MS + 1;
+    expect((await s.get(url, visitor)).age).not.toBeNull();
+    await s.settle();
+    s.env.CF_VERSION_METADATA = { id: "r2" };
+    expect((await s.get(url, visitor)).age, "nothing of the last release's").toBeNull();
+    await s.settle();
+    const ours = Object.fromEntries((await copyOf(ask(`${WWW}/`), "r1"))!.ask.headers);
+    expect(s.asked.map((r) => [r.url, Object.fromEntries(r.headers)])).toEqual(Array.from({ length: 3 }, () => [`${WWW}/`, ours]));
+  });
+
+  test("the shelf is told how long to keep each, and a copy is new for a minute", async () => {
+    const s = set();
+    for (const url of [`${WWW}/`, `${APP}/login`]) await s.get(url);
+    await s.settle();
+    expect([...s.shelf].map(([k, r]) => [new URL(k).host, r.headers.get("cache-control")])).toEqual([[MARKETING_HOST, "public, max-age=86400"], [APP_HOST, "public, max-age=600"]]);
+    expect([FRESH_MS, DRAW_EVERY_MS]).toEqual([60_000, 1_000]);
+  });
+
   test("a robot that walks through old copies starts one drawing a second and no more", async () => {
     const s = set(), paths = ["/", "/pricing", "/universities", "/demo", "/legal/privacy", "/legal/terms"];
     for (const path of paths) await s.get(WWW + path);
@@ -210,6 +247,45 @@ test.describe("the door", () => {
     await s.settle();
     expect(s.drawn).toBe(2);
     expect((await s.get()).words).toContain("drawn 2");
+  });
+
+  test("a crowd at a page that has no copy yet waits for one drawing, even when the first of them has gone", async () => {
+    const s = set(async (n) => (await soon(120), new Response(`<html><body>drawn ${n}</body></html>`, { headers: { "content-type": "text/html" } })));
+    const crowd = await Promise.all([...Array.from({ length: 60 }, () => s.get()), s.get(`${WWW}/pricing`)]);
+    await s.settle();
+    expect(s.drawn, "one for each page").toBe(2);
+    expect(new Set(crowd.slice(0, 60).map((c) => c.words)).size).toBe(1);
+    expect(crowd.slice(0, 60).filter((c) => c.age === null)).toHaveLength(1);
+  });
+
+  test("where the first one's page can't be kept, everybody who waited for it is drawn for at once, and nobody waits for them", async () => {
+    const s = set(async (n) => (await soon(n === 1 ? 60 : 400), new Response(`<html><body>${n}<i ${NO_COPY}></i></body></html>`, { headers: { "content-type": "text/html" } })));
+    const began = performance.now(), crowd = await Promise.all(Array.from({ length: 12 }, () => s.get()));
+    // The first drawing, a look or two after it, and each one's own, all side by side.
+    expect(performance.now() - began).toBeLessThan(1_500);
+    expect(new Set(crowd.map((c) => c.words)).size).toBe(12);
+    await s.settle();
+    expect([s.drawn, s.shelf.size]).toEqual([12, 0]);
+  });
+
+  test("a drawing that never ends holds the others up for three seconds at most, and a shelf that never answers for half of one", async () => {
+    const s = set((n) => (n === 1 ? new Promise<Response>(() => {}) : new Response(`<html>${n}</html>`, { headers: { "content-type": "text/html" } })));
+    void s.get();
+    const began = performance.now();
+    expect((await s.get()).words).toBe("<html>2</html>");
+    expect(performance.now() - began).toBeLessThan(4_000);
+    // One that was cut off long ago holds up nobody.
+    const cut = set(() => (cut.drawn === 1 ? new Promise<Response>(() => {}) : new Response("<html></html>", { headers: { "content-type": "text/html" } })));
+    void cut.get();
+    await expect.poll(() => cut.drawn).toBe(1);
+    cut.clock += 6_000;
+    const later = performance.now();
+    await cut.get();
+    expect(performance.now() - later).toBeLessThan(500);
+    const never = () => new Promise<never>(() => {});
+    const hung = door({ fetch: async () => new Response("drawn") }, () => ({ match: never, put: never, delete: never })), then = performance.now();
+    expect(await (await hung(ask(`${WWW}/`), { CF_VERSION_METADATA: { id: "r1" } }, { waitUntil: () => {} })).text()).toBe("drawn");
+    expect(performance.now() - then).toBeLessThan(1_500);
   });
 
   test("while drawing fails the last good copy stays, and once a page has gone its copy goes too", async () => {

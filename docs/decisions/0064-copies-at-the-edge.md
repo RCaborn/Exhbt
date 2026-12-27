@@ -15,11 +15,11 @@ Measured on the built Worker, on a developer's machine:
 | After 200 drawings of Home in a row, before the engine tidies up | 175 MB |
 | After handing out 600 copies of Home, six at a time | 71 MB |
 | What each drawing of a page Next kept left for good (legal pages, the two guides, "not found") | 0.08 to 0.21 MB |
-| What each drawing of any page leaves now | under 0.01 MB |
+| What each drawing of any page leaves now | 0.01 MB or less, once the program is warm |
 
 Nothing in our code holds on to that memory. For a page Next keeps, Next opens streams it never closes ([opennextjs-cloudflare issue 1455](https://github.com/opennextjs/opennextjs-cloudflare/issues/1455)). For the rest the engine only tidies up late, and a Worker can't ask it to. Others see the same on the live network ([issue 1381](https://github.com/opennextjs/opennextjs-cloudflare/issues/1381)).
 
-**No page is made by the build and kept by Next.** `dynamic = "force-dynamic"` in `app/layout.tsx` covers every page, "not found" too. Nothing is lost by it: the live site has nowhere to keep Next's pages, so it made them again for every visitor anyway.
+**No page is made by the build and kept by Next.** `dynamic = "force-dynamic"` in `app/layout.tsx` covers every page, "not found" too. (The sitemap, `robots.txt` and the icons are files, and Next still keeps those.) The live site has nowhere to keep Next's pages, so it made them again for every visitor anyway. One thing is given up: a browser fetched the guides and the legal pages whole as their links came into view, and now asks for them at the press, as it always did for Home and Pricing.
 
 **A stranger gets a copy.** `worker.mjs` is what Cloudflare runs. It hands out a finished page from Cloudflare's cache, which costs no drawing, and sends everything else to the site. The rule is `lib/edge-copies.ts`:
 
@@ -28,12 +28,17 @@ Nothing in our code holds on to that memory. For a page Next keeps, Next opens s
 - Never a person's own address. What they change or take down has to show at once.
 - Search engines and link previews have copies of their own, because Next puts a page's title and picture somewhere else for them.
 - A copy is drawn from a request of our own with nothing of the visitor's in it, so nobody can put words into the next visitor's page.
-- A page that failed in part isn't kept.
+- A page that failed in part isn't kept. Nor is one that had to leave something out because nobody answered in time: Google's button while Supabase is slow, or who sent somebody while the database is. Such a place puts `<NoCopy />` on the page.
+- The ads page `/start` is always drawn, because which page it is depends on where the visitor comes from. Give it a copy before paying for many ads.
 
-**A minute old, or older when nobody asked.** A copy older than a minute is still handed out while a new one is drawn, one drawing a second at most. On a quiet day a visitor may see a page from hours ago. That is fine, because these pages change with a deploy or a variable in the dashboard, and either starts with no copies: the Worker's own number is in each copy's address.
+**A minute old, or older when nobody asked.** A copy older than a minute is still handed out while a new one is drawn, one drawing a second at most. On a quiet day a visitor may see a page from hours ago. That is fine for the pages on www, because they change with a deploy or a variable in the dashboard, and either starts with no copies: the Worker's own number is in each copy's address. Log in and the start also go by a setting in Supabase, and a page from somebody's link by the database, so those are kept for ten minutes at most.
+
+**A crowd at a page with no copy yet**, as in the first second after a deploy, waits for the first one's page instead of having it drawn two hundred times. Each looks at the cache every so often, for three seconds at most, because at Cloudflare one visitor's request can't wait on what another's started. A cache that hangs holds nobody up for more than half a second.
 
 **Robots that look for a way in** ask for a few hundred addresses such as `/wp-login.php` or `/.env` in a row. They get two words, not our "not found" page.
 
 `EXHBT_COPIES` set to `off` in the Worker's dashboard draws every page again, until it is taken out.
 
-`npm run check:built` holds all of it before each deploy: the memory after asking for every page, what forty drawings leave behind, and that a second visitor gets a copy and somebody with a cookie doesn't.
+`npm run check:built` stands before each deploy. It reads the memory after asking for every page, and what forty drawings of one page leave behind, for six pages. Every public page has to come as a whole copy the second time. Robots and a press on a link have to get their own, and somebody with a cookie none. `e2e/edge-copies.spec.ts` holds the rule and the door.
+
+**A new public page** needs its address in `PAGES` in `lib/edge-copies.ts`, or it is drawn for everybody, and both checks say so. It may go by nothing of the visitor's but what `copyOf` lets through.

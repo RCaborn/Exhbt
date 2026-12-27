@@ -6,7 +6,7 @@ import { storyOn } from "@/lib/story-switch";
  * only an admin's pass opens them (0054). They are then drawn finished, with the graph engine's graphs, a project told as its
  * story and the eight new themes, whatever EXHBT_GRAPHS, EXHBT_STORY and EXHBT_THEMES say. Once EXHBT_HOME is on they follow
  * those three, so a visitor is never shown a graph, a story or a look that students can't have yet. A test server follows its
- * own switches. It reads no request, so a page that is kept can ask it too.
+ * own switches. It reads no request, so a page that strangers get a finished copy of (0064) can ask it too.
  */
 export const foundersPreview = ({ home = process.env.EXHBT_HOME, production = process.env.NODE_ENV === "production" }: { home?: string; production?: boolean } = {}): boolean => production && home !== "on";
 

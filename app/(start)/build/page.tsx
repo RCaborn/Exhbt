@@ -7,7 +7,8 @@ import { canView } from "@/lib/access";
 import { startOpened } from "@/lib/affiliates-server";
 import { fitAim } from "@/lib/aim";
 import { getCurrentUser, type SessionUser } from "@/lib/auth";
-import { googleLoginOffered } from "@/lib/google-login-server";
+import { NoCopy } from "@/components/site/NoCopy";
+import { googleLoginOffered, googleLoginUnsure } from "@/lib/google-login-server";
 import { GIVEN } from "@/lib/start/given";
 import { inAppBrowser } from "@/lib/start/in-app";
 import { KEEP_KEY } from "@/lib/start/keep";
@@ -56,6 +57,7 @@ export default async function BuildPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: WAIT }} />
+      {!google && (await googleLoginUnsure()) && <NoCopy />}
       <Start known={{ account, paymentsOpen: open, google, roadmapJob }} waits={!!account || inApp || (!!step && step !== "name")} />
     </>
   );

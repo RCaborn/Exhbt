@@ -19,6 +19,19 @@ export const FRESH_MS = 60_000;
 export const DRAW_EVERY_MS = 1_000;
 /** After a day nobody asked, the copy is gone and the page is drawn. */
 const KEPT_S = 86_400;
+/**
+ * After ten minutes, where a page says something that can change without a deploy: Supabase tells the pages on app whether Google
+ * logs people in, and the database tells a page from somebody's link who sent it.
+ */
+const TOLD_S = 600;
+/** Everybody who asks for a page that has no copy yet, while it is being drawn for the first of them, looks for that one this often before being drawn for. In all it is under three seconds. */
+const LOOKS = 10, LOOK_AFTER_MS = 50;
+/** One that began longer ago than this was most likely cut off, and nobody waits for it. */
+const CUT_OFF_MS = 5_000;
+/** The shelf has this long to say what it holds. Then the visitor is drawn for, so a shelf that hangs holds nobody up. */
+const SHELF_MS = 500;
+/** What a page carries when it couldn't find something out as it was drawn (components/site/NoCopy.tsx). The next visitor's may have it. */
+export const NO_COPY = "data-no-copy";
 
 const PAGES: Record<string, RegExp> = {
   [MARKETING_HOST]: /^\/(?:|pricing|universities|what-is-an-exhbt|how-to-read-an-exhbt|demo|(?:demo|legal)\/[a-z0-9-]+|robots\.txt|sitemap\.xml|og\/[a-z0-9-]+\.png)$/,
@@ -51,6 +64,8 @@ export type Copy = {
   at: string;
   /** What it is drawn from. Nothing of the visitor's is in it, so nobody can put anything into what the next one gets. */
   ask: Request;
+  /** How long it may stand there, in seconds. */
+  keptFor: number;
 };
 
 /** The copy a request may have, or null where it goes to the site. `release` tells one deploy from the next: an old page names files that have gone. */
@@ -76,7 +91,11 @@ export async function copyOf(request: Request, release: string | undefined): Pro
   const headers = new Headers({ host: url.host, "x-forwarded-proto": "https", "user-agent": robot ? "exhbt-copy (like Twitterbot)" : "exhbt-copy", accept: part ? "*/*" : "text/html" });
   for (const name of PARTS) if (part && h.has(name)) headers.set(name, h.get(name)!);
   const kind = part ? await short(PARTS.map((name) => h.get(name) ?? "").join("\n")) : robot ? "robot" : "page";
-  return { at: `https://${url.host}/.copies/${release}/${kind}${url.pathname}${words}`, ask: new Request(`https://${url.host}${url.pathname}${words}`, { headers }) };
+  return {
+    at: `https://${url.host}/.copies/${release}/${kind}${url.pathname}${words}`,
+    ask: new Request(`https://${url.host}${url.pathname}${words}`, { headers }),
+    keptFor: url.host === APP_HOST || asked.has("with") ? TOLD_S : KEPT_S,
+  };
 }
 
 async function short(words: string): Promise<string> {
@@ -84,9 +103,9 @@ async function short(words: string): Promise<string> {
   return Array.from(sum, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Whether an answer may be kept for the next visitor. It has to be the whole page, with nothing set in the browser and no part that failed while it was drawn. */
+/** Whether an answer may be kept for the next visitor. It has to be the whole page, with nothing set in the browser, no part that failed while it was drawn, and nothing it had to leave out. */
 export function keepable(status: number, headers: Headers, words: string): boolean {
-  if (status !== 200 || headers.has("set-cookie")) return false;
+  if (status !== 200 || headers.has("set-cookie") || words.includes(NO_COPY)) return false;
   const type = headers.get("content-type") ?? "";
   if (type.includes("text/html")) return /<\/html>\s*$/.test(words) && !/data-dgst=|id="__next_error__"|:E\{\\?"digest/.test(words);
   if (type.includes("text/x-component")) return words.length > 0 && !/(?:^|\n)[0-9a-f]+:E\{/.test(words);
@@ -109,11 +128,18 @@ const ASIDE = [
 /** On what was handed out from the shelf: how old it is, in seconds. scripts/check-pages.mjs looks for it. */
 export const COPY_HEADER = "x-exhbt-copy";
 
+const pause = (ms: number) => new Promise<undefined>((done) => setTimeout(done, ms, undefined));
+
 /** The front door. `shelf` is Cloudflare's cache on the live site. With EXHBT_COPIES set to off in the Worker's dashboard everything goes to the site. */
 export function door(site: Site, shelf: () => Shelf, now: () => number = Date.now) {
   let lastDrawn = -Infinity;
+  /** What is being drawn now for an address that had no copy, and since when. */
+  const drawing = new Map<string, { since: number }>();
 
-  async function keep(at: string, drawn: Response) {
+  /** What the shelf holds. One that fails or hangs holds nothing. */
+  const look = (at: string) => Promise.race([shelf().match(at), pause(SHELF_MS)]).catch(() => undefined);
+
+  async function keep({ at, keptFor }: Copy, drawn: Response) {
     const body = await drawn.arrayBuffer();
     if (keepable(drawn.status, drawn.headers, new TextDecoder().decode(body))) {
       const headers = new Headers(drawn.headers);
@@ -122,12 +148,16 @@ export function door(site: Site, shelf: () => Shelf, now: () => number = Date.no
         headers.delete(name);
         if (own !== null) headers.set(aside, own);
       }
-      headers.set("cache-control", `public, max-age=${KEPT_S}`);
+      headers.set("cache-control", `public, max-age=${keptFor}`);
       headers.set(MADE, String(now()));
       await shelf().put(at, new Response(body, { headers }));
-      // The page has gone, or leads somewhere else now. Where drawing it failed, the last good copy is better than none.
+      // The page has gone, or leads somewhere else now.
     } else if (drawn.status < 500 && drawn.status !== 200) await shelf().delete(at);
+    // Drawing it failed, in part or whole. The last good copy, if there is one, is better than none.
+    else throw new Error(`the answer (${drawn.status}) isn't one to keep`);
   }
+  /** Strangers may go on getting the last good copy, so the log has to say that there is no new one. */
+  const tell = (at: string) => (e: unknown) => console.error(`[copies] none kept of ${new URL(at).pathname}: ${(e as Error)?.message ?? e}`);
 
   function handOut(copy: Response, age: number): Response {
     const headers = new Headers(copy.headers);
@@ -147,17 +177,31 @@ export function door(site: Site, shelf: () => Shelf, now: () => number = Date.no
     const copy = env.EXHBT_COPIES === "off" ? null : await copyOf(request, env.CF_VERSION_METADATA?.id);
     if (!copy) return site.fetch(request, env, ctx);
 
-    const kept = await shelf().match(copy.at).catch(() => undefined);
+    let kept = await look(copy.at);
+    // A crowd at a page with no copy, as just after a deploy. At Cloudflare nobody can wait on what another visitor's request
+    // started, so each looks at the shelf until the first one's page is there, or nobody is drawing it any more.
+    const theirs = kept ? undefined : drawing.get(copy.at);
+    for (let n = 1; theirs && !kept && n <= LOOKS && drawing.get(copy.at) === theirs && now() - theirs.since < CUT_OFF_MS; n++) {
+      await pause(n * LOOK_AFTER_MS);
+      kept = await look(copy.at);
+    }
     if (kept) {
       const time = now(), age = time - Number(kept.headers.get(MADE));
       if (!(age <= FRESH_MS) && time - lastDrawn >= DRAW_EVERY_MS) {
         lastDrawn = time;
-        ctx.waitUntil(site.fetch(copy.ask, env, ctx).then((drawn) => keep(copy.at, drawn)).catch(() => {}));
+        ctx.waitUntil(site.fetch(copy.ask, env, ctx).then((drawn) => keep(copy, drawn)).catch(tell(copy.at)));
       }
       return handOut(kept, age);
     }
-    const drawn = await site.fetch(copy.ask, env, ctx);
-    ctx.waitUntil(keep(copy.at, drawn.clone()).catch(() => {}));
-    return drawn;
+    const mine = { since: now() }, drawn = site.fetch(copy.ask, env, ctx);
+    drawing.set(copy.at, mine);
+    // Kept even when the visitor who asked has gone by then, for the others who wait for it.
+    ctx.waitUntil(
+      drawn
+        .then((page) => keep(copy, page.clone()))
+        .catch(tell(copy.at))
+        .then(() => void (drawing.get(copy.at) === mine && drawing.delete(copy.at))),
+    );
+    return await drawn;
   };
 }

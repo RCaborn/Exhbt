@@ -25,8 +25,8 @@ async function facts(): Promise<PortfolioFacts> {
 
 /**
  * What an ordinary person gets now. /api/health reports this, and the landings after sign-in follow it. On the live site it
- * reads nothing of the request, as startForEveryone doesn't: a page made once and kept asks it through startWaysIn, and Next
- * answers 500 when such a page reads a cookie. The example's projects did, from 24 to 25 Dec 2026.
+ * reads nothing of the request, as startForEveryone doesn't: the public pages ask it through startWaysIn, and strangers get
+ * finished copies of those (decision 0064).
  */
 export async function portfolioKindForEveryone(): Promise<PortfolioKind> {
   const production = process.env.NODE_ENV === "production";

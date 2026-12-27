@@ -65,15 +65,15 @@ async function remembered(): Promise<string | null> {
   return word === "with" && Date.now() - Number(at) < REMEMBERED_S * 1000 ? name! : null;
 }
 
-/** The student's side of a page they came to by a link: who sent them, and whether they said to remember it. Null for a name nobody has. */
-export async function sentBy(said: unknown): Promise<{ name: string; kept: boolean } | null> {
+/** The student's side of a page they came to by a link: who sent them, and whether they said to remember it. Null for a name nobody has, and "unread" when the database didn't say. */
+export async function sentBy(said: unknown): Promise<{ name: string; kept: boolean } | "unread" | null> {
   const name = asSender(said);
   try {
     const a = name && (await affiliatesSwitch()) ? await findOpen(name) : null;
     return a && { name: a.name, kept: (await remembered()) === a.name };
   } catch (e) {
     console.error(`[affiliates] sender not read: ${(e as Error).message}`);
-    return null;
+    return "unread";
   }
 }
 

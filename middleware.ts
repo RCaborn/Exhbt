@@ -21,7 +21,7 @@ import { passCookie, passGood, startPassGood, TRY_HOME_COOKIE, TRY_PLANETS_COOKI
  *    Supabase is not configured (local dev).
  */
 
-/** Routes that read the session. Marketing pages stay static and fast. */
+/** Routes that read the session. Marketing pages don't. */
 const SESSION_PATHS = [
   "/admin",
   "/api/admin",

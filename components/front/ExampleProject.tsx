@@ -19,8 +19,8 @@ export type ExampleProps = { params: Promise<{ slug: string }>; searchParams: Pr
  * 0018). The parts are the ones a person's own project page is drawn by, in the same column
  * (app/(portfolio)/p/[username]/[slug]). Its story, its graph and what is left out: lib/front/example-project.ts.
  *
- * It reads ?look= from the address, so it is drawn each time it is asked for, as /demo is, and may read the request. Today's
- * page (app/(marketing)/demo/[slug]) is kept, and must go on reading nothing of it.
+ * It reads ?look= from the address, as /demo does, and nothing else of the visitor's: strangers get finished copies of both, one
+ * for each look (decision 0064).
  *
  * `dress` is what the look brings (project-dress.tsx). The two pages that use this pass it, so that the one a visitor is sent
  * while graphs are off (newPageAt, lib/home-switch.ts) carries none of the graph engine's script.
