@@ -10,11 +10,13 @@ import { EXHBTS_PER_JOB_LINK, PLAN_NAMES, type Plan } from "@/lib/entitlements";
 import { cleanJobIntro, EDITOR_NOT_SERVED, jobIntroProblem, nextJobPicks, pickAgain } from "@/lib/job-link-edit";
 import { isJobLinkId, pickableExhbts, toCandidate } from "@/lib/job-links";
 import { fetchListing, urlProblem, type ListingResult } from "@/lib/jobs/fetch-listing";
+import { readCards } from "@/lib/jobs/cards";
+import type { JobCard } from "@/lib/jobs/lines";
 import { MAX_LISTING_CHARS, listingTextProblem } from "@/lib/jobs/listing-text";
 import { INTRO_MAX_CHARS } from "@/lib/jobs/limits";
 import { editExtras, type PickEdit } from "@/lib/jobs/pick";
 import { recordCopy } from "@/lib/opened/server";
-import { openedHere, tilesHere } from "@/lib/pages-here-server";
+import { linesHere, openedHere, tilesHere } from "@/lib/pages-here-server";
 import { canMakeJobLinks, getPlan, limitsFor } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
@@ -269,9 +271,10 @@ export async function deleteJobLink(id: string) {
 /**
  * The editor's draft of a link's page. Each pick comes with its reason, which the save never reads: the link's own is stored
  * (nextJobPicks). It may also carry the student's answer to its match, its size and what its tile shows; one that isn't sent
- * keeps what is stored, so an editor that knows nothing of tiles loses none of it, and null takes it away.
+ * keeps what is stored, so an editor that knows nothing of tiles loses none of it, and null takes it away. `lines` are the lines
+ * for this job (decision 0067), the whole list of them: not sent, they stay as they are stored too.
  */
-export type JobLinkPageEdit = { picks: ({ exhbtId: string; reason: string } & PickEdit)[]; intro: string };
+export type JobLinkPageEdit = { picks: ({ exhbtId: string; reason: string } & PickEdit)[]; intro: string; lines?: JobCard[] };
 /**
  * `savedAt` is the server's time once the link is stored: the editor's gate will not open on data loaded before it.
  * `gone`: the link is not there to save to (deleted, in another tab or on its own page, or never this person's), so the
@@ -283,6 +286,7 @@ export type JobLinkPageResult = { ok: true; savedAt: string } | { ok: false; err
 const MOST_PICKS_SENT = 50;
 const MOST_INTRO_SENT = 4000;
 const MOST_REASON_SENT = 2000;
+const MOST_CARDS_SENT = 60;
 
 /** What the save says of a link that is not there: the same whether it was deleted or is someone else's, so it tells nobody which. */
 const LINK_GONE = "This job link has gone. Reload the page to see your links.";
@@ -317,7 +321,8 @@ export async function saveJobLinkPage(id: string, edit: JobLinkPageEdit): Promis
     picks.length > MOST_PICKS_SENT ||
     picks.some((p) => typeof p?.reason === "string" && p.reason.length > MOST_REASON_SENT) ||
     typeof edit.intro !== "string" ||
-    edit.intro.length > MOST_INTRO_SENT
+    edit.intro.length > MOST_INTRO_SENT ||
+    (edit.lines !== undefined && (!Array.isArray(edit.lines) || edit.lines.length > MOST_CARDS_SENT))
   ) {
     return { ok: false, error: "That change could not be read. Reload the page and try again." };
   }
@@ -334,7 +339,9 @@ export async function saveJobLinkPage(id: string, edit: JobLinkPageEdit): Promis
   if (!next.ok) return next;
   const problem = jobIntroProblem(edit.intro);
   if (problem) return { ok: false, error: problem };
+  // Someone who hasn't got the lines for a job changes none: what is stored stays. Only what a card may hold is kept of them (readCards).
+  const lines = edit.lines && (await linesHere()) ? readCards(edit.lines) : undefined;
   // Owner-scoped in both stores: false when the link went between the read above and this write.
-  if (!(await store.updateJobLink(link.id, user.id, { picks: next.picks, intro: cleanJobIntro(edit.intro) }))) return { ok: false, error: LINK_GONE, gone: true };
+  if (!(await store.updateJobLink(link.id, user.id, { picks: next.picks, intro: cleanJobIntro(edit.intro), ...(lines ? { lines } : {}) }))) return { ok: false, error: LINK_GONE, gone: true };
   return { ok: true, savedAt: new Date().toISOString() };
 }

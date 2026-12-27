@@ -12,7 +12,7 @@
  *   npm run measure:ai -- --only draft,roadmap
  *   npm run measure:ai -- --dry        # no API calls: each request's cap and size
  *
- * Every form but --dry calls the real API and is paid for: 108 calls for the whole run (the 102
+ * Every form but --dry calls the real API and is paid for: 120 calls for the whole run (the 102
  * of 24 Dec 2026 were about 26 US cents), and a penny or two for one or two features with --only. Nothing runs
  * this script automatically: no push, pull request, deploy or schedule. It is run by hand
  * (.github/workflows/ai-shapes.yml, or here), with the owner's say-so, the cost stated first
@@ -25,7 +25,8 @@
  * - at the app's maximum: the roadmap's every field (ROADMAP_INPUT_MAX), the draft's and the
  *   rewrite's material (MAX_MATERIAL_CHARS), the listing (MAX_LISTING_CHARS), 10 candidates
  *   (the Max plan's exhbts) each with LIMITS' most findings and skills, 30 page images
- *   (FIGURE.maxImages), the intro's CV (MAX_CV_CHARS) and the write-up a graph's calls send
+ *   (FIGURE.maxImages), the lines for a job with the Max plan's exhbts and all the text that is sent of them
+ *   (MAX_LINES_MATERIAL), the intro's CV (MAX_CV_CHARS) and the write-up a graph's calls send
  *   (lib/graph-wire.ts);
  * - not at the maximum: a graph's tables, its second try and the number of its pictures; the 30 page images are 8 distinct pages used in turn; the heavy scans are
  *   a 6-page CV and a 12-page report, not the largest file a plan allows; and the intro's "heavy"
@@ -46,6 +47,7 @@ import { AnswerSchema, figurePickRequest, repairAnswer, type PageImage } from "@
 import { graphRequest } from "@/lib/ai/graph-plan";
 import { graphStandIn } from "@/lib/ai/graph-stand-in";
 import { jobMatchRequest, MatchSchema, TilesMatchSchema } from "@/lib/ai/job-match";
+import { JobLinesSchema, jobLinesRequest, lastLookRequest, LastLookSchema, MAX_LINES_MATERIAL, type JobLinesAnswer, type JobLinesInput } from "@/lib/ai/job-lines";
 import { MAX_CV_CHARS, type IntroFacts } from "@/lib/ai/intro-facts";
 import { IntroSchema, introRequest } from "@/lib/ai/portfolio-intro";
 import { ideasRequest, IdeasSchema, swapRequest, SwapSchema } from "@/lib/ai/projects";
@@ -56,10 +58,11 @@ import { readTranscript, transcribeRequest } from "@/lib/ai/transcribe";
 import { anthropicApiKey, costUsd } from "@/lib/ai/model";
 import { extractTextInBrowser } from "@/lib/doc-readers";
 import { ENTITLEMENTS, EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
-import { LIMITS } from "@/lib/exhbt/blocks";
+import { LIMITS, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { DRAFT_BLOCKS } from "@/lib/exhbt/draft-blocks";
 import { fullDoc, openBankingDoc } from "@/lib/exhbt/sample";
 import type { JobProfile } from "@/lib/jobs";
+import { lineProject } from "@/lib/jobs/line-project";
 import type { MatchCandidate } from "@/lib/jobs/rank";
 import { MAX_LISTING_CHARS } from "@/lib/jobs/listing-text";
 import { FIGURE } from "@/lib/figures/rules";
@@ -302,6 +305,22 @@ function candidates(n: number, full: boolean): MatchCandidate[] {
     full ? { ...c, skills: [...c.skills, ...moreSkills].slice(0, LIMITS.skills.max), findings: [...c.findings, ...moreFindings].slice(0, LIMITS.findings.max) } : c,
   );
 }
+/** What the lines for a job are written from (decision 0067): `n` projects, on a page of the first few, with `text` as what they were drafted from. */
+const linesInput = (n: number, doc: ExhbtDoc, description: string, text: string): JobLinesInput => ({
+  company: "Department for Education",
+  roleTitle: "Graduate Policy Analyst",
+  description,
+  projects: Array.from({ length: n }, (_, i) => lineProject(`e${i + 1}`, doc, text.slice((i * MAX_LINES_MATERIAL) / n, ((i + 1) * MAX_LINES_MATERIAL) / n), i < EXHBTS_PER_JOB_LINK)),
+});
+/** An answer for the last look to read: a line that tells the whole of each project and `more` under it. */
+const linesAnswer = (n: number, more: number): JobLinesAnswer => {
+  const l = { shows: "A1", needs: "The town and the years.", line: "Linked 4,812 pupils to their nearest campus and tested whether distance lowers entry to higher education." };
+  return {
+    asks: LISTING.split("\n").filter((s) => s.startsWith("- ")).slice(0, 8).map((s, i) => ({ id: `A${i + 1}`, ask: s.slice(2).replace(/\.$/, "") })),
+    work: Array.from({ length: n }, (_, i) => ({ ref: `E${i + 1}`, thing: "Distance and entry to university", with: "", whole: l, more: Array.from({ length: more }, () => l) })),
+    missing: ["A7"],
+  };
+};
 const STEPS = ["Cleaned and linked the public records", "Chose the comparison group", "Ran the first model", "Checked it on a held-out year", "Asked two readers to check it", "Wrote it up for a policy team"];
 const withSteps = (list: MatchCandidate[], n: number): MatchCandidate[] => list.map((c) => ({ ...c, steps: STEPS.slice(0, n) }));
 const LISTING = `Graduate Policy Analyst, Department for Education (Analysis Directorate)
@@ -395,6 +414,8 @@ async function cases(): Promise<Case[]> {
   const heavyGraph = await graphMaterial([inFile("07-results-only.csv"), { name: "report.txt", bytes: new TextEncoder().encode(heavyText) }], "heavy");
   const plan = structured("graph", AskedSchema as z.ZodType<unknown>);
   const look = structured("graph", EyeSchema as z.ZodType<unknown>);
+  const fewLines = linesInput(EXHBTS_PER_JOB_LINK, openBankingDoc, LISTING, materialText(f01));
+  const manyLines = linesInput(ENTITLEMENTS.max.exhbts, fullDoc, heavyListing(), heavyText);
   const out: Case[] = [
     { feature: "draft", size: "typical", request: () => draftRequest(typicalDraft), read: draft },
     { feature: "draft", size: "heavy", request: () => draftRequest(heavyDraft), read: draft },
@@ -409,6 +430,10 @@ async function cases(): Promise<Case[]> {
     // The same for a page of tiles (decision 0049), where EXHBT_TILES is on: each project with its steps, as many as an exhbt holds in the heavy one.
     { feature: "job match: tiles", size: "typical", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: LISTING, candidates: withSteps(candidates(EXHBTS_PER_JOB_LINK, false), 4), tiles: true }), read: structured("job_match", TilesMatchSchema) },
     { feature: "job match: tiles", size: "heavy", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: heavyListing(), candidates: withSteps(candidates(ENTITLEMENTS.max.exhbts, true), LIMITS.flow.max), tiles: true }), read: structured("job_match", TilesMatchSchema) },
+    { feature: "job lines", size: "typical", request: () => jobLinesRequest(fewLines), read: structured("job_match", JobLinesSchema) },
+    { feature: "job lines", size: "heavy", request: () => jobLinesRequest(manyLines), read: structured("job_match", JobLinesSchema) },
+    { feature: "job lines: the last look", size: "typical", request: () => lastLookRequest(fewLines, linesAnswer(fewLines.projects.length, 3)), read: structured("job_match", LastLookSchema) },
+    { feature: "job lines: the last look", size: "heavy", request: () => lastLookRequest(manyLines, linesAnswer(manyLines.projects.length, 3)), read: structured("job_match", LastLookSchema) },
     { feature: "portfolio intro", size: "typical", request: () => introRequest(introFacts(false), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "portfolio intro", size: "heavy", request: () => introRequest(introFacts(true), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "figure pick", size: "typical", request: () => figurePickRequest(pageImages(3)), read: structured("figure_pick", AnswerSchema, repairAnswer) },

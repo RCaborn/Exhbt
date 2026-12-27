@@ -229,6 +229,10 @@ Each of these is a runtime variable. To turn one on for everyone, add it as `on`
 
 - `EXHBT_GRAPHS`: the new graphs.
 - `EXHBT_PLANETS`: Home opens on 12,000 planets. It waits for `EXHBT_GRAPHS`, so turn that on first or with it. Check it at `https://www.exhbt.co.uk/api/health?only=planets`.
+- `EXHBT_LINES`: lines for a job (decision 0067). Check it at `https://www.exhbt.co.uk/api/health?only=lines`. Before it goes on:
+  - **A founder says yes to the privacy policy's new words.** They come by themselves while it is on: that the words of every published project and the text each was drafted from go to Anthropic, what is taken out first, and what we keep. They are in `app/(marketing)/legal/[doc]/page.tsx`, under `lines`. Set the policy's date in `lib/legal.ts` to the day it goes on.
+  - **Max's list on the Pricing page needs a line for it.** `planFeatures` in `lib/entitlements.ts` is the one place; the line about openings there shows how a line waits for its switch. It isn't written yet.
+  - **Run `npm run probe:ai` and `npm run measure:ai -- --only "job lines"`** by hand. They are paid for, so say what they cost first (decision 0029).
 
 ## Search engines
 

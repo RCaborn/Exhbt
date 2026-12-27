@@ -31,6 +31,7 @@ import { rewriteOutputConfig } from "@/lib/ai/exhbt-rewrite";
 import { FIGURE_PICK_OUTPUT_CONFIG } from "@/lib/ai/figure-pick";
 import { graphRequest } from "@/lib/ai/graph-plan";
 import { JOB_MATCH_OUTPUT_CONFIG, TILES_MATCH_OUTPUT_CONFIG } from "@/lib/ai/job-match";
+import { JOB_LINES_OUTPUT_CONFIG, LAST_LOOK_OUTPUT_CONFIG } from "@/lib/ai/job-lines";
 import { INTRO_OUTPUT_CONFIG } from "@/lib/ai/portfolio-intro";
 import { IDEAS_OUTPUT_CONFIG, SWAP_OUTPUT_CONFIG } from "@/lib/ai/projects";
 import { ROADMAP_OUTPUT_CONFIG } from "@/lib/ai/roadmap";
@@ -61,6 +62,8 @@ const APP_SHAPES: Shape[] = [
   { name: "graph: the look at the pictures", config: cfg(graphRequest({ step: "eye", question: { finding: "", proof: "", pictures: [], paper: "" }, pngs: {} }).output_config), kind: "app" },
   { name: "job match", config: cfg(JOB_MATCH_OUTPUT_CONFIG), kind: "app" },
   { name: "job match: a page of tiles", config: cfg(TILES_MATCH_OUTPUT_CONFIG), kind: "app" },
+  { name: "job lines: writing them", config: cfg(JOB_LINES_OUTPUT_CONFIG), kind: "app" },
+  { name: "job lines: the last look", config: cfg(LAST_LOOK_OUTPUT_CONFIG), kind: "app" },
   { name: "portfolio intro", config: cfg(INTRO_OUTPUT_CONFIG), kind: "app" },
   { name: "project ideas", config: cfg(IDEAS_OUTPUT_CONFIG), kind: "app" },
   { name: "project swap", config: cfg(SWAP_OUTPUT_CONFIG), kind: "app" },

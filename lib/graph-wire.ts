@@ -91,7 +91,7 @@ function cut(words: string): string {
  */
 export const tidied = (text: string): string =>
   tidyForSending(text, false)
-    .replace(/(?<![\d.,])\(?0[1238]\d{1,3}\)?[ -]?\d{3,4}[ -]?\d{3,4}(?![\d.])/g, (m) => (/^\d{10,11}$/.test(m.replace(/\D/g, "")) ? "" : m))
+    .replace(/(?<![\d.,])\(?0[1238]\d{1,3}\)?[ -]?\d{3,4}[ -]?\d{3,4}(?!\d|\.\d)/g, (m) => (/^\d{10,11}$/.test(m.replace(/\D/g, "")) ? "" : m))
     .replace(/\b(id(?: ?(?:number|no\.?))?\s?[:#=]\s?)[a-z]{0,2}\d{6,10}\b/gi, "$1")
     .replace(/[\w.+-]{1,64} ?(?:\(at\)|\[at\]|\bat\b) ?[\w-]{1,60}(?:\.[\w-]{1,60}){0,3}\.(?:ac\.uk|edu)\b/gi, "");
 

@@ -30,6 +30,7 @@ const DID: Record<string, string> = {
   job_link_created: "Made a job link",
   job_link_fetched: "Read in a job advert",
   job_link_copied: "Copied a job link",
+  job_lines_written: "Had AI write lines for a job",
   teammate_invited: "Invited a teammate",
   teammate_joined: "Joined a teammate’s project",
   intro_suggested: "Had AI suggest an intro",

@@ -7,6 +7,7 @@ import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import type { SaveStatus } from "@/app/(app)/portfolio/useBuilder";
 import { useAtom, type Atom } from "@/components/exhbt-editor/atom";
 import type { HomePath } from "@/components/portfolio/home-ctx";
+import type { JobCard } from "@/lib/jobs/lines";
 import type { JobLinkPick } from "@/lib/store";
 import { triedDraft, tryingOf } from "./tiles/trying";
 
@@ -26,9 +27,10 @@ export type PortfolioSheet = "photo" | "look" | "address" | "job-links" | "team"
 
 /**
  * One job link's page as it is being edited (decision 0031: "the job links are all sub portfolios"): the picks
- * in the order the employer sees them, each with its reason, and the intro, paragraphs a blank line apart.
+ * in the order the employer sees them, each with its reason, and the intro, paragraphs a blank line apart. `lines` are the lines for
+ * the job, which only the person sees (decision 0067): absent until they are written, or where this person hasn't got them.
  */
-export type JobDraft = { picks: JobLinkPick[]; intro: string };
+export type JobDraft = { picks: JobLinkPick[]; intro: string; lines?: JobCard[] };
 /** Every job link's draft, by the link's id. Saved by its own `useBuilder`, as the portfolio's state is. */
 export type JobDrafts = Record<string, JobDraft>;
 
@@ -65,7 +67,7 @@ export type PortfolioEditorApi = {
   jobOn(id: string, at: string): void;
   /**
    * Applies a change to one job link's page at once and saves it shortly after, as `change` does the portfolio's.
-   * `undo` names a change to its picks for Undo ("took out Library seats"); the intro's typing passes none.
+   * `undo` names a change to its picks or its lines for Undo ("took out Library seats"); the intro's typing passes none.
    */
   changeJob(id: string, update: (d: JobDraft) => JobDraft, undo?: string): void;
 };
@@ -145,8 +147,10 @@ export type Runtime = {
    * save asked for until that is over waits for it. To this page, only while a save is on its way.
    */
   navigating(to: Going): void;
-  /** This job link's draft as it is sent: only what this visit changed (picksToSend, jobs/drafts.ts). Call it as it goes. */
-  picksOf(id: string, draft: JobDraft): JobLinkPageEdit["picks"];
+  /** This job link's draft as it is sent: only what this visit changed (editToSend, jobs/drafts.ts). Call it as it goes. */
+  editOf(id: string, draft: JobDraft): JobLinkPageEdit;
+  /** Whether the editor is still on the page: an answer that comes after it has gone waits for the next (jobs/ask-lines.ts). */
+  here(): boolean;
 };
 
 /** Where a navigation the editor sees goes: another page of the app, or this page, fetched afresh. */
@@ -206,11 +210,21 @@ export function usePortfolioUndo(): { label: string | null; undo(): void } {
   return { label, undo: rt.undoLast };
 }
 
-/** One job link's page as it is being edited: re-renders only when that page changes. Undefined for a link the visit does not hold. */
-export function usePortfolioJob(id: string): JobDraft | undefined {
+/**
+ * One job link's page as it is being edited: its picks and its intro, and re-renders only when one of them changes. Its lines are no part
+ * of the page, so a key typed in one draws nothing of it again (usePortfolioJobLines). Undefined for a link the visit does not hold.
+ */
+export function usePortfolioJob(id: string): Omit<JobDraft, "lines"> | undefined {
   const rt = useRuntime();
-  const draft = useAtom(rt.jobs, (j) => j[id]);
+  const picks = useAtom(rt.jobs, (j) => j[id]?.picks);
+  const intro = useAtom(rt.jobs, (j) => j[id]?.intro);
+  const draft = useMemo(() => (picks && intro !== undefined ? { picks, intro } : undefined), [picks, intro]);
   // A tile being tried in another place is drawn there, and nothing is saved until the hand lets go (tiles/hand.ts).
   const trying = useAtom(tryingOf(rt), (t) => (t?.page === id ? t.order : null));
   return useMemo(() => (draft && trying ? triedDraft(draft, trying) : draft), [draft, trying]);
+}
+
+/** The lines for one job as they are being edited: undefined until they are written. */
+export function usePortfolioJobLines(id: string): JobCard[] | undefined {
+  return useAtom(useRuntime().jobs, (j) => j[id]?.lines);
 }

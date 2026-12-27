@@ -1,5 +1,7 @@
 import { EXHBTS_PER_JOB_LINK } from "./entitlements";
 import { INTRO_MAX_CHARS, INTRO_SAVE_WORDS } from "./jobs/limits";
+import { readCards } from "./jobs/cards";
+import type { JobCard } from "./jobs/lines";
 import { editExtras, hasExtras, readExtras, readPhrase, type PickEdit, type PickExtras } from "./jobs/pick";
 import type { JobLinkPick } from "./store";
 
@@ -90,32 +92,33 @@ export const cleanPick = (p: JobLinkPick): JobLinkPick => ({ exhbtId: p.exhbtId,
 
 /**
  * The last entry of a `ranking`: the order the projects were matched in, on a link whose page is one of tiles (decision
- * 0049), and what no project shows. It has no id, so code that reads the picks passes over it.
+ * 0049), what no project shows, and the lines for the job (0067). It has no id, so code that reads the picks passes over it.
  */
-type Last = { matched?: string[]; missing?: string };
+type Last = { matched?: string[]; missing?: string; lines?: JobCard[] };
 /** The most ids `matched` keeps, and the longest of them: more than any link is made with. */
 const readMatched = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 64).slice(0, EXHBTS_PER_JOB_LINK) : undefined);
 
 /**
  * A link's `ranking` as the Supabase store writes it (curated_links.ranking, jsonb): the picks in order, each with its
- * reason and its extras, then what the link keeps for each exhbt that is not picked, then `matched` and `missing` when there is either.
+ * reason and its extras, then what the link keeps for each exhbt that is not picked, then `matched`, `missing` and `lines` when there is any.
  * `exhbt_ids` holds the picks alone, in the same order, so the database's own limit on them still holds, and a reader
  * that looks up only the picks' reasons (the code before the reasons were kept) still finds each one.
  */
-export function rankingOf(picks: readonly JobLinkPick[], reasons: Readonly<Record<string, string>>, { kept, missing, matched }: { kept?: Kept; missing?: string; matched?: string[] } = {}): (JobLinkPick | Last)[] {
+export function rankingOf(picks: readonly JobLinkPick[], reasons: Readonly<Record<string, string>>, { kept, missing, matched, lines }: { kept?: Kept; missing?: string; matched?: string[]; lines?: JobCard[] } = {}): (JobLinkPick | Last)[] {
   const picked = new Set(picks.map((p) => p.exhbtId));
   const out = new Set([...Object.keys(reasons).filter((id) => keptReason(reasons, id) !== ""), ...Object.keys(kept ?? {})]);
   const gone = readPhrase(missing);
   const order = readMatched(matched);
+  const cards = readCards(lines);
   return [
     ...picks.map(cleanPick),
     ...[...out].filter((id) => !picked.has(id)).map((id) => ({ exhbtId: id, reason: keptReason(reasons, id), ...readExtras(ownOf(kept, id)) })),
-    ...(gone || order ? [{ ...(order ? { matched: order } : {}), ...(gone ? { missing: gone } : {}) }] : []),
+    ...(gone || order || cards ? [{ ...(order ? { matched: order } : {}), ...(gone ? { missing: gone } : {}), ...(cards ? { lines: cards } : {}) }] : []),
   ];
 }
 
-/** A stored `ranking` read back against the picks the row holds: each pick whole, what is kept for the others, the order they were matched in, and what is missing. Reads a row of any age. */
-export function linkOfRanking(ids: readonly string[], ranking: unknown): { picks: JobLinkPick[]; kept?: Record<string, PickExtras>; matched?: string[]; missing?: string } {
+/** A stored `ranking` read back against the picks the row holds: each pick whole, what is kept for the others, the order they were matched in, what is missing, and the lines for the job. Reads a row of any age. */
+export function linkOfRanking(ids: readonly string[], ranking: unknown): { picks: JobLinkPick[]; kept?: Record<string, PickExtras>; matched?: string[]; missing?: string; lines?: JobCard[] } {
   const all = Array.isArray(ranking) ? ranking.filter((e): e is Record<string, unknown> => typeof e === "object" && e !== null) : [];
   const byId = new Map(all.flatMap((e) => (typeof e.exhbtId === "string" ? [[e.exhbtId, e] as const] : [])));
   const picks = ids.map((exhbtId): JobLinkPick => {
@@ -126,7 +129,8 @@ export function linkOfRanking(ids: readonly string[], ranking: unknown): { picks
   const last = all.filter((e) => !("exhbtId" in e));
   const missing = readPhrase(last.find((e) => "missing" in e)?.missing);
   const matched = readMatched(last.find((e) => "matched" in e)?.matched);
-  return { picks, ...(kept ? { kept } : {}), ...(matched ? { matched } : {}), ...(missing ? { missing } : {}) };
+  const lines = readCards(last.find((e) => "lines" in e)?.lines);
+  return { picks, ...(kept ? { kept } : {}), ...(matched ? { matched } : {}), ...(missing ? { missing } : {}), ...(lines ? { lines } : {}) };
 }
 
 /** The reasons a stored `ranking` holds, by exhbt: each entry whose id and reason are strings and whose reason is not empty. Anything else is passed over. */

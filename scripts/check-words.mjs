@@ -37,7 +37,7 @@ import { isLab, read, walk } from "./lib-walk.mjs";
 const HOUSE = JSON.parse(read(new URL("../lib/ai/house-words.json", import.meta.url)));
 
 /** Prompts that write sentences a person reads: each must carry HOUSE_STYLE. */
-const WRITES = ["lib/ai/exhbt-draft.ts", "lib/ai/exhbt-rewrite.ts", "lib/ai/job-match.ts", "lib/ai/portfolio-intro.ts", "lib/ai/projects.ts", "lib/ai/roadmap.ts"];
+const WRITES = ["lib/ai/exhbt-draft.ts", "lib/ai/exhbt-rewrite.ts", "lib/ai/job-lines.ts", "lib/ai/job-match.ts", "lib/ai/portfolio-intro.ts", "lib/ai/projects.ts", "lib/ai/roadmap.ts"];
 
 /** Prompts that only copy or label, and why each needs no house style. */
 const COPIES = {

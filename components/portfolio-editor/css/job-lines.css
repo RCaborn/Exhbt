@@ -1,0 +1,188 @@
+/* The lines for a job, for the student alone (jobs/JobLines.tsx): app chrome between the link's row and the page, on Astryx's own
+   tokens. The lines are typed in the exhbt editor's plain fields, whose colours are the page's look: here they are the app's. */
+@layer components {
+  [data-editor="portfolio"] .pe-cv {
+    --xp-link: var(--color-jade);
+    --xp-muted: var(--color-text-secondary);
+    container: pe-cv / inline-size;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-background-surface);
+    color: var(--color-text-primary);
+    font: var(--font-weight-normal) var(--font-size-base) / 1.5 var(--font-family-body);
+  }
+  [data-editor="portfolio"] .pe-cv details {
+    max-width: 76rem;
+    padding: var(--spacing-2) var(--spacing-4);
+  }
+  [data-editor="portfolio"] .pe-cv details[open] {
+    padding-bottom: var(--spacing-6);
+  }
+  [data-editor="portfolio"] .pe-cv summary {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    width: fit-content;
+    max-width: 100%;
+    min-height: 2.75rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  [data-editor="portfolio"] .pe-cv summary::-webkit-details-marker {
+    display: none;
+  }
+  [data-editor="portfolio"] .pe-cv h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: var(--font-size-lg);
+    line-height: 1.3;
+  }
+  [data-editor="portfolio"] .pe-cv-chevron {
+    flex: none;
+  }
+  [data-editor="portfolio"] .pe-cv details[open] .pe-cv-chevron {
+    rotate: 180deg;
+  }
+  [data-editor="portfolio"] .pe-cv p {
+    margin: 0;
+  }
+  [data-editor="portfolio"] .pe-cv-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3) var(--spacing-6);
+  }
+  [data-editor="portfolio"] .pe-cv-what {
+    color: var(--color-text-secondary);
+  }
+  [data-editor="portfolio"] .pe-cv-status {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    outline: none;
+  }
+  [data-editor="portfolio"] .pe-cv-status:not(:empty) {
+    margin-top: var(--spacing-3);
+  }
+  [data-editor="portfolio"] .pe-cv-ask {
+    margin-top: var(--spacing-3);
+  }
+
+  /* ---------- The cards ---------- */
+  [data-editor="portfolio"] .pe-cv-cards,
+  [data-editor="portfolio"] .pe-cv-lines {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  [data-editor="portfolio"] .pe-cv-cards {
+    gap: var(--spacing-3);
+    margin-top: var(--spacing-4);
+  }
+  [data-editor="portfolio"] .pe-cv-more + .pe-cv-cards {
+    margin-top: var(--spacing-3);
+  }
+  @container pe-cv (width >= 48rem) {
+    [data-editor="portfolio"] .pe-cv-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  [data-editor="portfolio"] .pe-cv-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-3);
+    min-width: 0;
+    padding: var(--spacing-4);
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+    overflow-wrap: anywhere;
+  }
+  /* What no project shows yet. */
+  [data-editor="portfolio"] .pe-cv-card[data-line-card="gap"] {
+    border-style: dashed;
+    border-color: var(--color-border-emphasized);
+  }
+  [data-editor="portfolio"] .pe-cv-card[data-line-card="gap"] > button {
+    align-self: flex-start;
+  }
+  [data-editor="portfolio"] .pe-cv-asks,
+  [data-editor="portfolio"] .pe-cv-foot > p,
+  [data-editor="portfolio"] .pe-cv-full {
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+  [data-editor="portfolio"] .pe-cv-card h3 {
+    margin: 0;
+    font: var(--font-weight-semibold) var(--font-size-base) / 1.4 var(--font-family-body);
+    letter-spacing: normal;
+    text-wrap: balance;
+  }
+  [data-editor="portfolio"] .pe-cv-more {
+    margin: var(--spacing-5) 0 0;
+    font-size: 1.125rem;
+  }
+  [data-editor="portfolio"] .pe-cv-lines {
+    gap: var(--spacing-2);
+  }
+  [data-editor="portfolio"] h3 + .pe-cv-lines {
+    margin-top: var(--spacing-2);
+  }
+  [data-editor="portfolio"] .pe-cv-lines > li {
+    position: relative;
+    padding-inline-start: var(--spacing-4);
+  }
+  [data-editor="portfolio"] .pe-cv-lines > li::before {
+    content: "";
+    position: absolute;
+    top: 0.75em;
+    left: 0;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--color-jade);
+    translate: 0 -50%;
+  }
+  /* One ring, as a field of the app's has: the base layer's halo would be a second, over the ask above. */
+  [data-editor="portfolio"] .pe-cv .xe-text:focus-visible {
+    box-shadow: none;
+  }
+  [data-editor="portfolio"] .pe-cv-foot {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+    margin-top: auto;
+  }
+  [data-editor="portfolio"] .pe-cv-foot > p {
+    min-width: 0;
+  }
+  [data-editor="portfolio"] .pe-cv-foot > button {
+    flex: none;
+    margin-inline-start: auto;
+  }
+  /* With large letters on a narrow phone a button's words take a second row, and it grows with them. */
+  [data-editor="portfolio"] .pe-cv button {
+    height: auto;
+    min-height: var(--size-element-sm);
+    padding-block: 0.25rem;
+  }
+  [data-editor="portfolio"] .pe-cv button * {
+    white-space: normal;
+  }
+  [data-editor="portfolio"] .pe-cv .pe-cv-all {
+    min-height: var(--size-element-md);
+  }
+  [data-editor="portfolio"] .pe-cv-all {
+    width: 100%;
+    margin-top: var(--spacing-4);
+  }
+  @container pe-cv (width >= 48rem) {
+    [data-editor="portfolio"] .pe-cv-all {
+      width: auto;
+      min-width: 20rem;
+    }
+  }
+}

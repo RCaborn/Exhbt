@@ -6,12 +6,13 @@ import { storyOn } from "./story-switch";
 import { tilesOn } from "./tiles-switch";
 
 export { affiliatesSwitch } from "./affiliates-switch-server";
+export { linesSwitch } from "./lines-switch-server";
 export { openedSwitch } from "./opened-switch-server";
 export { PAGES_COOKIE } from "./pages-told";
 
 /*
  * What everyone gets of stories (decision 0053), of tiles with the pages for a job (0050, 0049), of new graphs (0046) and of
- * "Refresh your page" (0055), of job links that show when they've been opened (0059) and of affiliates (0062): the runtime variables.
+ * "Refresh your page" (0055), of job links that show when they've been opened (0059), of affiliates (0062) and of the lines for a job (0067): the runtime variables.
  * /api/health asks these, and so does the page an admin tries things from. This file can't reach what an admin is trying
  * (./pages-here-server.ts), so whatever is drawn for everyone may import it (e2e/try-first-rules.spec.ts).
  */
