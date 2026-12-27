@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
-import { COPY_HEADER, copyOf, door, FRESH_MS, hasCopy, keepable, nobodysPage, ROBOT } from "../lib/edge-copies";
+import { COPY_HEADER, copyOf, door, DRAW_EVERY_MS, FRESH_MS, hasCopy, keepable, nobodysPage, ROBOT } from "../lib/edge-copies";
 import { demoExhbts } from "../lib/exhbt";
 import { APP_HOST, MARKETING_HOST, portfolioHost } from "../lib/hosts";
 import { NEW_PAGES } from "../lib/home-switch";
@@ -77,14 +77,17 @@ test.describe("which requests get a copy", () => {
     expect(await at(`${APP}/build?utm_source=tiktok`)).toBe(await at(`${APP}/build`));
   });
 
-  test("robots and link previews are drawn for, by Next's own list and ours, and people's browsers aren't taken for one", async () => {
+  test("robots and link previews have copies of their own, by Next's list and ours, and people's browsers aren't taken for one", async () => {
     // Next's list, name by name, with the two of its patterns that aren't names written out.
     const names = HTML_LIMITED_BOT_UA_RE.source.split("|").map((n) => (n === "[\\w-]+-Google" ? "AdsBot-Google" : n === "Google-[\\w-]+" ? "Google-InspectionTool" : n));
     expect(names.length).toBeGreaterThan(20);
     for (const n of [...names, "Googlebot/2.1", "GPTBot/1.2", "ClaudeBot/1.0", "TelegramBot (like TwitterBot)", "bingbot/2.0", "WhatsApp/2.24", "facebookexternalhit/1.1"]) {
       expect(ROBOT.test(`Mozilla/5.0 (compatible; ${n})`), n).toBe(true);
-      expect(await at(`${WWW}/`, { "user-agent": `Mozilla/5.0 (compatible; ${n})` }), n).toBeNull();
+      expect(await at(`${WWW}/?utm_source=x`, { "user-agent": `Mozilla/5.0 (compatible; ${n})` }), n).toBe(`${WWW}/.copies/r1/robot/`);
     }
+    // Drawn by a request that Next takes for a robot's too, and a person's by one it doesn't.
+    const who = async (agent: string) => (await copyOf(ask(`${WWW}/`, { "user-agent": agent }), "r1"))!.ask.headers.get("user-agent")!;
+    expect([HTML_LIMITED_BOT_UA_RE.test(await who("Googlebot/2.1")), HTML_LIMITED_BOT_UA_RE.test(await who(CHROME))]).toEqual([true, false]);
     expect(await copyOf(new Request(`${WWW}/`), "r1")).toBeNull();
     const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.1 Mobile/15E148 Safari/604.1";
     const people = [phone, `${phone} DuckDuckGo/7`, `${phone.replace("Safari/604.1", "Instagram 360.0")}`, `${CHROME} Edg/143.0`, `${phone} [LinkedInApp]/9.30`, `${phone.replace("Safari/604.1", "musical_ly_38 TikTok")}`, "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"];
@@ -183,6 +186,20 @@ test.describe("the door", () => {
     expect([...second.headers.keys()].filter((h) => h.startsWith("x-copy"))).toEqual([]);
   });
 
+  test("a robot that walks through old copies starts one drawing a second and no more", async () => {
+    const s = set(), paths = ["/", "/pricing", "/universities", "/demo", "/legal/privacy", "/legal/terms"];
+    for (const path of paths) await s.get(WWW + path);
+    await s.settle();
+    s.clock += FRESH_MS + 1;
+    for (const path of paths) expect((await s.get(WWW + path)).age).not.toBeNull();
+    await s.settle();
+    expect(s.drawn).toBe(paths.length + 1);
+    s.clock += DRAW_EVERY_MS;
+    for (const path of paths) await s.get(WWW + path);
+    await s.settle();
+    expect(s.drawn).toBe(paths.length + 2);
+  });
+
   test("an old copy is handed out at once while one new one is drawn, however many ask", async () => {
     const s = set();
     await s.get();
@@ -245,12 +262,12 @@ test.describe("the door", () => {
 
   test("a robot after a way in gets two words and no drawing, and no address of ours looks like one of those", async () => {
     const s = set();
-    for (const path of ["/wp-login.php", "/.env", "/.git/config", "/wp-admin/", "/wp-content/x", "/a/b.aspx", "/cgi-bin/x", "/wp-json", "/index.PHP"]) {
+    for (const path of ["/wp-login.php", "/.env", "/.env.production", "/api/.env", "/.git/config", "/.aws/credentials", "/.vscode/sftp.json", "/wp-admin/", "/wp-content/x", "/a/b.aspx", "/cgi-bin/x", "/wp-json", "/index.PHP", "/backup.zip", "/site.tar.gz", "/config.yml"]) {
       const res = await s.get(WWW + path);
       expect([res.status, res.words], path).toEqual([404, "Not found"]);
     }
     expect(s.drawn).toBe(0);
-    for (const path of ["/", "/wp-content-analysis", "/a-php-project", "/environment", "/demo/small-planets", "/preview.png", "/robots.txt", "/exhbts/1/edit", "/api/health", "/git-basics"]) expect(nobodysPage(path), path).toBe(false);
+    for (const path of ["/", "/wp-content-analysis", "/a-php-project", "/environment", "/demo/small-planets", "/preview.png", "/robots.txt", "/sitemap.xml", "/initials.svg", "/.well-known/security.txt", "/exhbts/1/edit", "/api/health", "/git-basics", "/opened.js"]) expect(nobodysPage(path), path).toBe(false);
   });
 });
 

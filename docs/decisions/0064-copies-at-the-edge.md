@@ -11,10 +11,11 @@ Measured on the built Worker, on a developer's machine:
 | What | Memory |
 |---|---|
 | The program at rest, once its text is held at one byte a letter (RCaborn/Exhbt#116) | 49 MB |
-| After 80 drawings of Home in a row, before the engine tidies up | 142 MB |
-| What each drawing of a page Next keeps leaves for good (legal pages, the two guides, "not found") | 0.08 to 0.21 MB |
-| What each drawing of any other page leaves for good | 0.006 MB |
 | Cloudflare's limit | 128 MB |
+| After 200 drawings of Home in a row, before the engine tidies up | 175 MB |
+| After handing out 600 copies of Home, six at a time | 71 MB |
+| What each drawing of a page Next kept left for good (legal pages, the two guides, "not found") | 0.08 to 0.21 MB |
+| What each drawing of any page leaves now | under 0.01 MB |
 
 Nothing in our code holds on to that memory. For a page Next keeps, Next opens streams it never closes ([opennextjs-cloudflare issue 1455](https://github.com/opennextjs/opennextjs-cloudflare/issues/1455)). For the rest the engine only tidies up late, and a Worker can't ask it to. Others see the same on the live network ([issue 1381](https://github.com/opennextjs/opennextjs-cloudflare/issues/1381)).
 
@@ -25,13 +26,13 @@ Nothing in our code holds on to that memory. For a page Next keeps, Next opens s
 - The public pages on www, with the example's looks and an affiliate's name in the address, and the first screens of Log in and the start on app.
 - Only without a cookie of ours. Somebody signed in, a founder with a pass and an admin trying a part get their own page, drawn for them.
 - Never a person's own address. What they change or take down has to show at once.
-- Search engines and link previews are drawn for, because Next puts a page's title and picture somewhere else for them.
+- Search engines and link previews have copies of their own, because Next puts a page's title and picture somewhere else for them.
 - A copy is drawn from a request of our own with nothing of the visitor's in it, so nobody can put words into the next visitor's page.
 - A page that failed in part isn't kept.
 
-**A minute old, or older for one person.** A copy older than a minute is still handed out while a new one is drawn. On a quiet day that one visitor may see a page from hours ago. That is fine, because these pages change with a deploy, and a deploy starts with no copies: its own number is in each copy's address.
+**A minute old, or older when nobody asked.** A copy older than a minute is still handed out while a new one is drawn, one drawing a second at most. On a quiet day a visitor may see a page from hours ago. That is fine, because these pages change with a deploy or a variable in the dashboard, and either starts with no copies: the Worker's own number is in each copy's address.
 
-**Robots that look for a way in** ask for a few hundred addresses such as `/wp-login.php` in a row. They get two words, not our "not found" page.
+**Robots that look for a way in** ask for a few hundred addresses such as `/wp-login.php` or `/.env` in a row. They get two words, not our "not found" page.
 
 `EXHBT_COPIES` set to `off` in the Worker's dashboard draws every page again, until it is taken out.
 

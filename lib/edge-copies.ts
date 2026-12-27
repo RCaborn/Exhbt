@@ -9,12 +9,14 @@ import { inAppBrowser } from "./start/in-app";
  * engine clears only now and then, so after a hundred or two in a row the Worker is over Cloudflare's 128 MB and everybody who is
  * asking at that moment gets "Error 1102". Handing out a copy fills nothing.
  *
- * Who gets a copy: a stranger who asks for a public page. No cookie of ours, nothing in the address that the page would have to
- * read, and no robot. Everything else goes to the site as if this file weren't there.
+ * Who gets a copy: a stranger who asks for a public page. No cookie of ours, and nothing in the address that the page would have
+ * to read. Everything else goes to the site as if this file weren't there.
  */
 
-/** A copy is a minute old at most when it is handed out, unless nobody asked for longer: then one person gets the old one while a new one is drawn. */
+/** A copy older than a minute is still handed out, at once, and a new one is drawn meanwhile. */
 export const FRESH_MS = 60_000;
+/** A Worker starts one such drawing a second at most, so a crowd, or a robot that walks through every page, doesn't start fifty. */
+export const DRAW_EVERY_MS = 1_000;
 /** After a day nobody asked, the copy is gone and the page is drawn. */
 const KEPT_S = 86_400;
 
@@ -36,7 +38,7 @@ const aStranger = (cookies: string | null) => (cookies ?? "").split(";").every((
 
 /**
  * Search engines, and what makes the preview of a link in a chat. Next puts a page's title and picture at its top for them and
- * further down for a browser, so a browser's copy would leave them without. e2e/edge-copies.spec.ts holds this against Next's own list.
+ * further down for a browser, so they have copies of their own. e2e/edge-copies.spec.ts holds this against Next's own list.
  */
 export const ROBOT =
   /bot|crawl|spider|slurp|preview|lighthouse|google|facebookexternalhit|facebookcatalog|whatsapp|tumblr|vkshare|yandex|sogou|yeti|ia_archiver|embedly|outbrain|w3c_validator/i;
@@ -56,11 +58,11 @@ export async function copyOf(request: Request, release: string | undefined): Pro
   const url = new URL(request.url), h = request.headers, browser = h.get("user-agent");
   if (!release || request.method !== "GET" || !hasCopy(url.host, url.pathname)) return null;
   if (!aStranger(h.get("cookie")) || ["authorization", "range", "x-prerender-revalidate"].some((name) => h.has(name))) return null;
-  if (!browser || ROBOT.test(browser)) return null;
+  if (!browser) return null;
   // The start opens another way inside Instagram, TikTok and the like (app/(start)/build/page.tsx).
   if (url.pathname === "/build" && inAppBrowser(browser)) return null;
 
-  const part = h.has("rsc"), asked = new URLSearchParams();
+  const part = h.has("rsc"), robot = !part && ROBOT.test(browser), asked = new URLSearchParams();
   for (const [name, value] of url.searchParams) {
     const known = Object.hasOwn(ASKED, name) ? url.host === MARKETING_HOST && ASKED[name]!.test(value) : part && name === "_rsc";
     if (known && !asked.has(name)) asked.append(name, value);
@@ -70,9 +72,10 @@ export async function copyOf(request: Request, release: string | undefined): Pro
   asked.sort();
   const words = asked.size ? `?${asked}` : "";
 
-  const headers = new Headers({ host: url.host, "x-forwarded-proto": "https", "user-agent": "exhbt-copy", accept: part ? "*/*" : "text/html" });
+  // Next knows a robot by its name.
+  const headers = new Headers({ host: url.host, "x-forwarded-proto": "https", "user-agent": robot ? "exhbt-copy (like Twitterbot)" : "exhbt-copy", accept: part ? "*/*" : "text/html" });
   for (const name of PARTS) if (part && h.has(name)) headers.set(name, h.get(name)!);
-  const kind = part ? await short(PARTS.map((name) => h.get(name) ?? "").join("\n")) : "page";
+  const kind = part ? await short(PARTS.map((name) => h.get(name) ?? "").join("\n")) : robot ? "robot" : "page";
   return { at: `https://${url.host}/.copies/${release}/${kind}${url.pathname}${words}`, ask: new Request(`https://${url.host}${url.pathname}${words}`, { headers }) };
 }
 
@@ -91,7 +94,7 @@ export function keepable(status: number, headers: Headers, words: string): boole
 }
 
 /** Addresses that only a robot looking for a way in asks for, a few hundred in a row. Our "not found" page is a page to draw like any other, so they get two words. */
-export const nobodysPage = (path: string): boolean => /\.(?:php\d?|aspx?|jsp|cgi|env|ini|bak|sql)$|^\/(?:wp-(?:admin|content|includes|json)|\.git|\.env|\.aws|cgi-bin)(?:\/|$)/i.test(path);
+export const nobodysPage = (path: string): boolean => /\.(?:php\d?|aspx?|jsp|cgi|env|ini|bak|sql|ya?ml|log|zip|rar|7z|tar|t?gz)$|\/\.(?!well-known\/)|^\/(?:wp-(?:admin|content|includes|json)|cgi-bin)(?:\/|$)/i.test(path);
 
 type Site = { fetch(request: Request, env: unknown, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> };
 type Shelf = { match(at: string): Promise<Response | undefined>; put(at: string, copy: Response): Promise<void>; delete(at: string): Promise<boolean> };
@@ -108,8 +111,7 @@ export const COPY_HEADER = "x-exhbt-copy";
 
 /** The front door. `shelf` is Cloudflare's cache on the live site. With EXHBT_COPIES set to off in the Worker's dashboard everything goes to the site. */
 export function door(site: Site, shelf: () => Shelf, now: () => number = Date.now) {
-  /** Copies this Worker is drawing again already, so a crowd starts one drawing and not twenty. */
-  const drawing = new Set<string>();
+  let lastDrawn = -Infinity;
 
   async function keep(at: string, drawn: Response) {
     const body = await drawn.arrayBuffer();
@@ -147,11 +149,10 @@ export function door(site: Site, shelf: () => Shelf, now: () => number = Date.no
 
     const kept = await shelf().match(copy.at).catch(() => undefined);
     if (kept) {
-      const age = now() - Number(kept.headers.get(MADE));
-      if (!(age <= FRESH_MS) && !drawing.has(copy.at)) {
-        drawing.add(copy.at);
-        const again = site.fetch(copy.ask, env, ctx).then((drawn) => keep(copy.at, drawn));
-        ctx.waitUntil(again.catch(() => {}).finally(() => drawing.delete(copy.at)));
+      const time = now(), age = time - Number(kept.headers.get(MADE));
+      if (!(age <= FRESH_MS) && time - lastDrawn >= DRAW_EVERY_MS) {
+        lastDrawn = time;
+        ctx.waitUntil(site.fetch(copy.ask, env, ctx).then((drawn) => keep(copy.at, drawn)).catch(() => {}));
       }
       return handOut(kept, age);
     }
