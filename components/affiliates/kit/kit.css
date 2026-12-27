@@ -35,6 +35,8 @@
     font-weight: 600;
     line-height: 1;
     letter-spacing: -0.02em;
+    /* On a small picture the letters are 4px high. Some computers round each one to a whole pixel, and a long address then runs out of its bar. */
+    text-rendering: geometricPrecision;
     /* A long one goes over two lines on a strip, and says where itself. */
     white-space: pre;
   }

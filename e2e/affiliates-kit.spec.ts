@@ -333,6 +333,8 @@ test("a name of wide letters stays in its bar, on the page and in what is saved,
     expect(said, l).toBeGreaterThanOrEqual(wide - 0.001);
     if (wide > 0.56) expect(said, l).toBeLessThan(wide + 0.012);
   }
+  // Where a computer rounds letters to whole pixels, half of these names ran 1 to 7% over on the small pictures (measured on 27 Dec 2026).
+  expect(await page.locator(".aff-pic > span").evaluateAll((all) => [...new Set(all.map((s) => getComputedStyle(s).textRendering.toLowerCase()))])).toEqual(["geometricprecision"]);
   const laid = await page.locator(".aff-paper .aff-hung, .aff-wall .aff-hung").evaluateAll((links) =>
     links.map((a) => ({ id: (a as HTMLElement).dataset.piece!, at: a.querySelector(".aff-pic")!.getBoundingClientRect().width, spans: [...a.querySelectorAll(".aff-pic > span")].map((s) => s.getBoundingClientRect()).map((r) => Math.max(r.width, r.height)) })),
   );
