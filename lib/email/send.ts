@@ -8,6 +8,8 @@ export type Email = {
   text: string;
   /** Adds a List-Unsubscribe header (marketing-capable mail). */
   unsubscribeUrl?: string;
+  /** Resend sends one email for each key in 24 hours: for one that is tried again when nobody knows whether it went. */
+  key?: string;
 };
 
 export type OutboxEntry = Email & { id: string; sentAt: string; via: "resend" | "outbox" };
@@ -42,6 +44,7 @@ export async function sendEmail(email: Email): Promise<OutboxEntry> {
     headers: {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
+      ...(email.key ? { "Idempotency-Key": email.key } : {}),
     },
     body: JSON.stringify({
       from: process.env.EMAIL_FROM ?? `Exhbt <${CONTACT_EMAIL}>`,

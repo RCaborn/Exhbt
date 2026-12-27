@@ -5,7 +5,6 @@ import { Card } from "@astryxdesign/core/Card";
 import { Sender } from "@/components/affiliates/Sender";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
-import { CheckboxField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { PortfolioPreview } from "@/components/billing/PortfolioPreview";
 import { Page, PageSection } from "@/components/ui/Page";
@@ -14,8 +13,6 @@ import { isAdmin } from "@/lib/admin";
 import { ifReady, NOT_READY, senderOf } from "@/lib/affiliates-server";
 import { getCurrentUser } from "@/lib/auth";
 import { PLAN_NAMES, PRICES, billingPeriod, planFeatures, priceEach, type Plan } from "@/lib/entitlements";
-import { CONTACT_EMAIL } from "@/lib/business";
-import { CHANGE_OF_MIND_DAYS, START_NOW_NEEDED, START_NOW_REQUEST } from "@/lib/legal";
 import { affiliatesHere } from "@/lib/pages-here-server";
 import { openedSwitch } from "@/lib/pages-switch-server";
 import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN, publicStripeReason } from "@/lib/payments";
@@ -27,8 +24,7 @@ import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/li
 import { isStripeConfigured, PAID_PLANS, paymentsOpen, type PaidPlan } from "@/lib/stripe";
 import { themesHere } from "@/lib/themes-here-server";
 import { asSender, carry } from "@/lib/with";
-import { openPortal, setDevelopmentPlan, startCheckout } from "./actions";
-import { InView } from "./InView";
+import { openPortal, setDevelopmentPlan } from "./actions";
 
 export const metadata: Metadata = { title: "Billing", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -39,6 +35,7 @@ const STATUS: Record<string, string> = {
   cancelled: "Checkout was cancelled. Nothing was charged.",
   already: "You already have a subscription. Use Manage billing to change it.",
   unavailable: PAYMENTS_NOT_OPEN,
+  choose: "Choose a plan first.",
   "no-subscription": "There's no subscription on this account to manage.",
   error: "Something went wrong with Stripe. Nothing was charged. Please try again.",
 };
@@ -53,7 +50,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // Pricing's buttons lead here, so whoever sent them goes on to the log-in (decision 0062).
   if (!user) redirect(carry("/login?next=/account/billing", asSender((await searchParams).with)));
 
-  const [plan, sub, { status, reason }] = await Promise.all([getPlan(user.id), getStore().getSubscription(user.id), searchParams]);
+  const [plan, sub, { status, reason, with: said }] = await Promise.all([getPlan(user.id), getStore().getSubscription(user.id), searchParams]);
   const live = sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub : null;
   const paidByStripe = Boolean(live) && (plan === "premium" || plan === "max");
   // Manage billing needs only the keys; choosing a plan needs payments open (lib/stripe.ts paymentsOpen).
@@ -79,7 +76,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const reserves = await startOpen();
   const opened = await openedSwitch();
   // Who sent them, asked while they can still buy a first plan (decision 0062). Null while affiliates aren't here.
-  const sender = plan === "free" && open && (await affiliatesHere()) ? ((await ifReady(senderOf(user.id, (await searchParams).with))) ?? "not ready") : null;
+  const sender = plan === "free" && open && (await affiliatesHere()) ? ((await ifReady(senderOf(user.id, said))) ?? "not ready") : null;
   const paidNow = status === "success" && (plan === "premium" || plan === "max");
   // An address reserved on Free (decision 0045) is theirs already, so nobody is asked to choose one twice.
   const named = profile?.username ?? (paidNow ? (await store.getPortfolioProfile(user.id)).username : null);
@@ -165,13 +162,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               </div>
             </>
           ) : (
-            // One form for both plans, so the price, renewal, cancelling and refund words, the tick and the line about
-            // the terms come once, directly above the plan buttons (reg 14(2) and reg 36(1) of the Consumer Contracts
-            // Regulations 2013). Each button posts the form to Checkout for its own plan. noValidate: the action checks
-            // the tick and Billing says why it refused, as the page's other refusals do.
+            // Each plan's button leads to the page with its key facts, its tick and the way to pay (./order, decision 0066).
             <>
             {sender === "not ready" ? <p className="hint mb-4">{NOT_READY}</p> : sender && <Sender key={sender.is.name} {...sender.is} />}
-            <form noValidate>
               <ul className="grid gap-4 sm:grid-cols-2">
                 {/* Each plan is an Astryx Card at its resting elevation, so the theme's satin finish reaches it (decision 0034). */}
                 {PAID_PLANS.map((p) => (
@@ -182,42 +175,15 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                         <span className="font-mono text-ink">{PRICES[p]}</span> a {billingPeriod(p)}
                       </p>
                       <FeatureList items={planFeatures(p, { newThemes, reserves, opened })} className="mt-3 text-sm" />
+                      <div className="mt-auto pt-5">
+                        <Button href={carry(`/account/billing/order?plan=${p}`, asSender(said))} variant={p === "premium" ? "primary" : "secondary"}>
+                          {`Choose ${PLAN_NAMES[p]}`}
+                        </Button>
+                      </div>
                     </Card>
                   </li>
                 ))}
               </ul>
-              <div id="start-now" className="mt-6 flex flex-col gap-4">
-                {/* Agrees with the terms' "Paid plans" and "Cancelling and refunds" (app/(marketing)/legal/[doc]/page.tsx). */}
-                {/* Cancelling here stops the renewal and refunds nothing, so the refund line says how to ask for one. */}
-                <p data-plan-terms="">
-                  {PAID_PLANS.map((p) => `${PLAN_NAMES[p]} is ${priceEach(p)}`).join(" and ")}, paid through Stripe.
-                  Your plan renews automatically until you cancel, and you can cancel here at any time. If you change
-                  your mind within {CHANGE_OF_MIND_DAYS} days of your first payment, email{" "}
-                  <a href={`mailto:${CONTACT_EMAIL}`} className="link">{CONTACT_EMAIL}</a> and we&rsquo;ll refund it in
-                  full.
-                </p>
-                {status === "agree" && (
-                  <InView>
-                    <Notice status="error" title={START_NOW_NEEDED} />
-                  </InView>
-                )}
-                <CheckboxField name="startNow" label={START_NOW_REQUEST} required />
-                {/* The log-in pages' line (app/(app)/login/AgreeLine.tsx) at the plan buttons too: whoever made their
-                    account before that line was there hasn't seen it. Outside the tick, which asks only to start now. */}
-                <p className="hint" data-plan-agree="">
-                  By choosing a plan you agree to the <Link href="/legal/terms#cancelling" className="link">terms</Link>,
-                  which say how cancelling and refunds work. The{" "}
-                  <Link href="/legal/privacy" className="link">privacy policy</Link> says how we use your data.
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  {PAID_PLANS.map((p) => (
-                    <Button key={p} type="submit" formAction={startCheckout.bind(null, p)} variant={p === "premium" ? "primary" : "secondary"}>
-                      {`Choose ${PLAN_NAMES[p]}`}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            </form>
             </>
           )}
           <p className="mt-6 text-sm text-graphite">

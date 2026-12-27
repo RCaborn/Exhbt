@@ -641,7 +641,7 @@ test.describe("Billing and pricing", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Put your exhbt online" })).toBeVisible();
     await expect(page.getByText("Your address is reserved for you. Choose a plan below to publish your page there.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Upgrade" })).toBeVisible();
-    await expect(page.getByRole("button", { name: `Choose ${PLAN_NAMES.premium}` })).toBeVisible();
+    await expect(page.getByRole("link", { name: `Choose ${PLAN_NAMES.premium}` })).toBeVisible();
     await expect(page.locator("[data-free-closed]")).toHaveCount(0);
     await expect(page.getByText(/^Payments aren['’]t open yet/)).toHaveCount(0);
   });
@@ -682,22 +682,23 @@ test.describe("Billing and pricing", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Create an account" })).toBeVisible();
   });
 
-  test("checkout asks too: Choose pressed once payments have closed goes back to Billing, never to Stripe", async ({ page }) => {
+  test("checkout asks too: Go to payment pressed once payments have closed goes back to Billing, never to Stripe", async ({ page }) => {
     await signInAs(page, freshName("closedcheckout"), "free");
     await page.goto("/account/billing");
-    // Drawn while payments were open: the plans to choose.
-    const choose = page.getByRole("button", { name: `Choose ${PLAN_NAMES.premium}` });
-    await expect(choose).toBeVisible();
+    await page.getByRole("link", { name: `Choose ${PLAN_NAMES.premium}` }).click();
+    // Drawn while payments were open: the order, with its way to pay.
+    const pay = page.getByRole("button", { name: "Go to payment" });
+    await expect(pay).toBeVisible();
     // Closed without a reload, as if the settings changed under an open page or the action were called directly.
     await closePayments(page);
-    await choose.click();
+    await pay.click();
     await page.waitForURL(/\/account\/billing\?status=unavailable$/);
     // Said once: the page says it first, so the refusal's own notice adds no second line (either apostrophe).
     const closedLine = page.getByText(/^Payments aren['’]t open yet\.$/);
     await expect(closedLine).toHaveCount(1);
     await expect(closedLine).toBeVisible();
     await expect(page.locator("[data-free-closed]")).toContainText(PAYMENTS_NOT_OPEN);
-    await expect(page.getByRole("button", { name: /^Choose / })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Choose / })).toHaveCount(0);
 
     // On a paid plan with no Stripe subscription, Change plan says it, and the refusal again adds nothing.
     await page.getByRole("group", { name: "Development: set plan" }).getByRole("button", { name: PLAN_NAMES.premium, exact: true }).click();

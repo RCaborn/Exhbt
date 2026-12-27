@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { affiliatesSwitch } from "@/lib/affiliates-switch-server";
-import { CONTACT_EMAIL } from "@/lib/business";
+import { CONTACT_EMAIL, sellerSaid } from "@/lib/business";
 import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } from "@/lib/legal";
 import { APP_HOST, MARKETING_HOST } from "@/lib/hosts";
 import { marketingMetadata } from "@/lib/seo";
 import { KEEP_MS } from "@/lib/start/keep";
 import { folderSwitch, type FolderSwitch } from "@/lib/folder-switch";
 import { refreshSwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { REMIND, REMIND_EARLY } from "@/lib/plan-facts";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { BILLING_PERIODS, PLAN_NAMES, AFFILIATE_REWARD, billedLine, priceEach } from "@/lib/entitlements";
 
@@ -93,7 +94,9 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           <li>
             If you pay for a plan: which plan, its status and renewal date, and Stripe&rsquo;s reference for you and
             your subscription. Not your card details. When you tick the box to start a plan straight away and choose
-            it, we keep a record that you asked, with the plan, the price shown and the date of the terms.
+            it, we keep a record that you asked, with the plan, the price shown, the dates of the terms and of the details
+            you read, and Stripe&rsquo;s reference for the payment page. We also keep a
+            record of each email we send you about your plan: which one, the day it is about and when it went.
           </li>
           {affiliates && (
             <>
@@ -310,7 +313,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             which sets no cookies.
           </li>
           <li>Anthropic: the AI steps above.</li>
-          <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, one email confirming each new paid plan, and one email when your first project goes live on your exhbt, with a link to the project.</li>
+          <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, one email confirming each new paid plan, emails before and on the day a plan renews and when it ends, and one email when your first project goes live on your exhbt, with a link to the project.</li>
           <li>
             Stripe, when you buy a paid plan: payments. You pay on Stripe&rsquo;s own page, so your card details go
             straight to Stripe and never reach us.
@@ -335,8 +338,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           deleting your account from the Account page removes your profile, exhbt, projects, roadmaps, teammate records, saved
           ideas, job links and the times they were opened or copied, subscription records and every stored file from our live systems straight away. Copies in
           Supabase backups age out afterwards. The usage events recorded under your account stay for our counts,
-          without the link to it and without any IP address hash or any reference to a project, file, roadmap or
-          Stripe subscription. AI usage logs stay, with the link to your account removed. {affiliates && <>If an
+          without the link to it and without any IP address hash or any reference to a project, file, roadmap,
+          payment page or Stripe subscription. AI usage logs stay, with the link to your account removed. {affiliates && <>If an
           affiliate sent you and you paid, we keep the sale after your account has gone: the day, the plan, the amount,
           Stripe&rsquo;s customer number and who we paid, with no name or email of yours. If you were the affiliate, what
           we paid stays on record without your name. </>}Stripe keeps its own
@@ -415,7 +418,14 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <p>
           {PLAN_NAMES.premium} costs {priceEach("premium")} and {PLAN_NAMES.max} costs {priceEach("max")}.{" "}
           {billedLine()}, through Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them or
-          change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again.
+          change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again. We can&rsquo;t change
+          your price, or how often you pay, while your plan goes on. You buy a plan from {sellerSaid()}
+        </p>
+        <p>
+          Before you pay, we show you what the plan costs, how it renews and how to end it, and we email you the same when it
+          starts. Before each renewal we email you twice: {REMIND_EARLY.to} to {REMIND_EARLY.from} days before it, and {REMIND.to} to{" "}
+          {REMIND.from} days before it. On the day it renews we email you to say that you can still change your mind, and when you
+          end a plan we email you straight away to say which day it stops.
         </p>
         <p>
           If you move to a smaller plan, or your plan ends, nothing is deleted. Your exhbt shows as many published
@@ -425,8 +435,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
 
         <h2 id="cancelling">Cancelling and refunds</h2>
         <p>
-          You can cancel a plan at any time from the Billing page. It stays on until the end of the period you&rsquo;ve
-          paid for, and then your account goes back to {PLAN_NAMES.free}.
+          You can cancel a plan at any time from the Billing page, or by emailing <Email />. You don&rsquo;t have to give notice or a
+          reason. It stays on until the end of the period you&rsquo;ve paid for, and then your account goes back to {PLAN_NAMES.free}.
         </p>
         <p>
           Your plan starts as soon as you pay, because you ask us to start it straight away when you buy. You can still
@@ -437,7 +447,9 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
               {" "}The same goes when {YEARLY.join(" or ")} renews each year: tell us within {CHANGE_OF_MIND_DAYS} days
               of the renewal and we refund the renewal in full.
             </>
-          )}
+          )}{" "}
+          The {CHANGE_OF_MIND_DAYS} days run to the end of the {CHANGE_OF_MIND_DAYS}th day after you pay, or after the day it renews. The
+          money goes back the way you paid, within {CHANGE_OF_MIND_DAYS} days of your message.
         </p>
         <p>
           There&rsquo;s no refund button in the app, so email <Email /> to tell us; any message that says clearly

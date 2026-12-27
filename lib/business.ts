@@ -1,7 +1,7 @@
 /**
  * Facts about the business that the site prints, each typed once (AGENTS.md, "One owner per fact"). Only facts
- * already published belong here. Today that is the contact address; the trader's name, postal address and company
- * number are not settled, and come here when they are (audit T2), never into a page.
+ * already published belong here. Today that is the contact address; the trader's name and postal address are not settled,
+ * and come here when they are (SELLER, audit T2), never into a page.
  */
 
 /**
@@ -9,6 +9,18 @@
  * plan, the universities form's error, the account page, the sender of our emails and "Report this page".
  */
 export const CONTACT_EMAIL = "hello@exhbt.co.uk";
+
+/** Who sells the plans: the trader's own name, and the address it does business at. */
+export type Seller = { name: string; address: string };
+/**
+ * Null until the founders give both, which they have to before anybody pays with real money (LAUNCH.md): a subscription's
+ * details must say them (the Digital Markets, Competition and Consumers Act 2024, Schedule 23, paragraphs 15 and 16). Filled in
+ * here, they stand on the page before the order, in the emails about a plan and in the terms. /api/health says which it is.
+ */
+export const SELLER: Seller | null = null;
+
+/** Who the plans are bought from, as a sentence. */
+export const sellerSaid = (seller: Seller | null = SELLER): string => (seller ? `${seller.name}, trading as Exhbt, ${seller.address}.` : "Exhbt.");
 
 /** A mailto link to CONTACT_EMAIL, with a subject and a body when given, each encoded for the address. */
 export function contactMailto(subject?: string, body?: string): string {

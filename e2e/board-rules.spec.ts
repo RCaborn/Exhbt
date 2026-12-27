@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { AdminRowMap } from "../lib/admin-types";
 import { againSaid, aroundPage, aroundTitle, leavingTitle, pageRows, ribbons } from "../lib/board/leaving";
-import { failedCalls, inOrder, lookLine, missing, openBucket, payments, unconfirmed, unconfirmedPeople, unfinished, unfinishedPeople, waiting, waitingPeople } from "../lib/board/look";
+import { failedCalls, inOrder, lookLine, missing, openBucket, payments, remindersStopped, unconfirmed, unconfirmedPeople, untold, untoldPeople, unfinished, unfinishedPeople, waiting, waitingPeople } from "../lib/board/look";
 import { hasName, nameOf } from "../lib/board/names";
 import { daysCovered, londonMidnight, parseBoardRange, saidAs, sinceOf } from "../lib/board/period";
 import { lastDid, saysSomething } from "../lib/board/people";
@@ -431,6 +431,16 @@ test.describe("needs a look", () => {
     expect(unconfirmedPeople([ev("plan_confirmation_failed", ago(31))], NOW)).toEqual([]);
     expect(unconfirmed([])).toBeNull();
     expect(unconfirmed(["a"])!.say).toBe("1 person paid and may not have had the email confirming it");
+  });
+
+  test("an email about a renewal or an ending that failed, until one goes, and a job that has stopped once payments are real", () => {
+    const failed = ev("plan_notice_failed", ago(2));
+    expect([untoldPeople([failed], NOW), untoldPeople([ev("plan_notice_emailed", ago(1)), failed], NOW), unconfirmedPeople([failed], NOW)]).toEqual([["a"], [], []]);
+    expect(untold([])).toBeNull();
+    expect(untold(["a"])!.say).toBe("1 person may not have had an email about their plan renewing or ending");
+    const ran = (hours: number) => ev("plan_reminders_ran", ago(hours / 24));
+    expect([remindersStopped([], "test", NOW), remindersStopped([], null, NOW), remindersStopped([ran(1), ran(5)], "live", NOW)]).toEqual([null, null, null]);
+    for (const events of [[], [ran(4)]]) expect(remindersStopped(events, "live", NOW)!.say).toBe("The reminders before a renewal have stopped");
   });
 
   test("pages that weren't there: from three, with what sent them", () => {

@@ -10,7 +10,7 @@ import { openBuckets, stripeState } from "../health";
 import { countingBegan, type Flow } from "../page-flow";
 import { getStore, LIVE_SUBSCRIPTION_STATUSES } from "../store";
 import { aroundPage, leavingTitle, pageRows, type Around, type PageRow } from "./leaving";
-import { failedCalls, inOrder, lookLine, LOOK_BACK_DAYS, missing, openBucket, payments, unconfirmed, unconfirmedPeople, unfinished, unfinishedPeople, waiting, waitingPeople, type LookItem } from "./look";
+import { failedCalls, inOrder, lookLine, LOOK_BACK_DAYS, missing, openBucket, payments, remindersStopped, unconfirmed, unconfirmedPeople, untold, untoldPeople, unfinished, unfinishedPeople, waiting, waitingPeople, type LookItem } from "./look";
 import { londonMidnight, saidAs, sinceOf, daysCovered, dayOfMonth, type BoardRange, type Period } from "./period";
 import { aiLines, cameFrom, makingLines, moneyLines, subsOf, type Line } from "./rest";
 import { starters, startsTitle, weeksOf, type Starter } from "./starts";
@@ -55,13 +55,14 @@ function part<T, L extends readonly [Read, ...Read[]]>(needs: L, make: (rows: { 
 }
 
 /** The people behind a line of "Needs a look", newest account first. */
-export const LISTS = ["waiting", "unfinished", "unconfirmed"] as const;
+export const LISTS = ["waiting", "unfinished", "unconfirmed", "untold"] as const;
 export type ListName = (typeof LISTS)[number];
 export const isList = (v: unknown): v is ListName => (LISTS as readonly unknown[]).includes(v);
 export const LIST_TITLES: Record<ListName, string> = {
   waiting: "A project drafted over two days ago, and nothing published",
   unfinished: "Signed up in the last 30 days, with no project or roadmap",
   unconfirmed: "Paid, and may not have had the email confirming it",
+  untold: "May not have had an email about their plan renewing or ending",
 };
 const lookBack = (now: number) => new Date(londonMidnight(now, LOOK_BACK_DAYS)).toISOString();
 
@@ -69,7 +70,7 @@ export async function peopleIn(name: ListName, now = Date.now()): Promise<string
   const { id: admin } = await requireAdmin();
   const [profiles, exhbts, roadmaps, events] = await Promise.all([load(admin, "profiles", null), load(admin, "exhbts", null), load(admin, "roadmaps", null), load(admin, "events", lookBack(now))]);
   if (!profiles || !exhbts || !roadmaps || !events) return null;
-  const ids = new Set(name === "waiting" ? waitingPeople(exhbts.rows, now) : name === "unconfirmed" ? unconfirmedPeople(events.rows, now) : unfinishedPeople(profiles.rows, madeSomething(exhbts.rows, roadmaps.rows), now));
+  const ids = new Set(name === "waiting" ? waitingPeople(exhbts.rows, now) : name === "unconfirmed" ? unconfirmedPeople(events.rows, now) : name === "untold" ? untoldPeople(events.rows, now) : unfinishedPeople(profiles.rows, madeSomething(exhbts.rows, roadmaps.rows), now));
   return profiles.rows.filter((p) => ids.has(p.id)).map((p) => p.id);
 }
 const madeSomething = (exhbts: AdminRowMap["exhbts"], roadmaps: AdminRowMap["roadmaps"]): Set<string> => new Set([...exhbts.map((e) => e.userId), ...roadmaps.flatMap((r) => r.userId ?? [])]);
@@ -118,12 +119,14 @@ export async function loadBoard(range: BoardRange, now = Date.now()): Promise<Bo
   });
 
   const paying = stripe && payments(stripe);
-  const unread = [!events && "failed AI calls and confirmations", !exhbts && "who is waiting", (!profiles || !roadmaps) && "who never finished", !views && "pages that aren’t there", !stripe && "Stripe", !open && "whether files are private"].filter((x): x is string => Boolean(x));
+  const unread = [!events && "failed AI calls and the emails about plans", !exhbts && "who is waiting", (!profiles || !roadmaps) && "who never finished", !views && "pages that aren’t there", !stripe && "Stripe", !open && "whether files are private"].filter((x): x is string => Boolean(x));
   const items = inOrder({
     bucket: open && openBucket(open),
     payments: paying?.bad ? paying : null,
     "test-mode": paying && !paying.bad ? paying : null,
     unconfirmed: events && unconfirmed(unconfirmedPeople(events.rows, now)),
+    reminders: events && stripe && remindersStopped(events.rows, stripe.mode, now),
+    untold: events && untold(untoldPeople(events.rows, now)),
     ai: events && failedCalls(events.rows, FAILURE_ROWS, FAILURE_WORDS, now),
     missing: views && missing(views.rows, saidAs(period), range),
     waiting: exhbts && waiting(waitingPeople(exhbts.rows, now)),

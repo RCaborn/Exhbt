@@ -18,7 +18,7 @@ export const OUR_PAGES: readonly string[] = [
   "/exhbts", "/exhbts/new", "/exhbts/*", "/exhbts/*/edit", "/exhbts/*/team", "/team/accept",
   "/portfolio", "/portfolio/customise",
   "/job-links", "/job-links/new", "/job-links/opened", "/job-links/*", "/job-links/*/preview",
-  "/account", "/account/billing", "/account/portfolio",
+  "/account", "/account/billing", "/account/billing/order", "/account/portfolio",
 ];
 
 /** An address that isn't one of ours: a link gone wrong, or something typed. */

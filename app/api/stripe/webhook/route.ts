@@ -1,15 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { siteOrigin } from "@/lib/auth";
-import { sendEmail } from "@/lib/email/send";
-import { confirmNewPlan } from "@/lib/plan-confirmation";
-import { getStore, LIVE_SUBSCRIPTION_STATUSES, type SubscriptionRecord } from "@/lib/store";
 import { recordSale } from "@/lib/affiliates-server";
-import { isPaidPlan, planForPrice, stripe, verifyWebhook, type PaidPlan, type Stripe } from "@/lib/stripe";
+import { noticeDeps, soldFeatures } from "@/lib/plan-notices-server";
+import { tellEnded, tellRenewed, tellStarted, toldItEnds, tryAgain, type NoticeResult } from "@/lib/plan-notices";
+import { getStore, type SubscriptionRecord } from "@/lib/store";
+import { isPaidPlan, stripe, verifyWebhook, type Stripe } from "@/lib/stripe";
+import { endedNow, endingMade, isLive, periodEndOf, planOf, renewalOf, setToEnd, withoutUnpaid, type Ending } from "@/lib/subscription";
 
 export const dynamic = "force-dynamic";
-
-/** The longest the plan confirmation email may hold up the rest of Checkout's completion (saving the plan). */
-const CONFIRMATION_TIME_LIMIT_MS = 4_000;
 
 /**
  * Stripe tells us about subscriptions here (docs/phase-2.md section 2). Set up in Stripe as
@@ -21,7 +18,9 @@ const CONFIRMATION_TIME_LIMIT_MS = 4_000;
  * - Order is handled: each row keeps the newest event's time, and an older event arriving late is ignored.
  * A renewal (`invoice.paid`) and a failed card (`invoice.payment_failed`) refresh the same row from
  * the subscription, so access stays right even when the subscription event itself is late.
- * - Checkout's completion sends one email confirming the new plan (confirmCheckout, lib/plan-confirmation.ts).
+ * - The emails the law asks for go out from here too, once each (lib/plan-notices.ts, decision 0066): a plan has started, has
+ * renewed, or has been ended. The plan is saved first. One that couldn't be sent answers 500, so that Stripe sends the event
+ * again: by then the plan is saved and the sale recorded, which a repeat leaves as they are, and only the email is tried.
  * Nothing about cards is stored or logged, and an amount only where somebody sent the student (recordSale, lib/affiliates-server.ts).
  */
 export async function POST(req: NextRequest) {
@@ -44,8 +43,8 @@ export async function POST(req: NextRequest) {
         // The session doesn't carry the subscription's period or price, so fetch it (unless it came expanded).
         const sub =
           typeof session.subscription === "string" ? await stripe().subscriptions.retrieve(session.subscription) : session.subscription;
-        await confirmCheckout(sub, session.client_reference_id);
-        const userId = await save(sub, session.client_reference_id, event.created);
+        const userId = (await save(sub, session.client_reference_id, event.created))?.userId ?? null;
+        const told = await started(sub, userId, event.created, session.amount_total);
         // Whoever sent them (decision 0062; does nothing while the switch is off). After the plan is saved, so a failure
         // here makes Stripe send the event again without losing the subscription.
         const bought = session.metadata?.plan;
@@ -62,19 +61,41 @@ export async function POST(req: NextRequest) {
             subscriptionId: sub.id,
             at: new Date(event.created * 1000),
           });
+        sentOr500(told);
         break;
       }
-      case "customer.subscription.updated":
-        await save(event.data.object, null, event.created);
+      case "customer.subscription.updated": {
+        const sub = event.data.object;
+        const saved = await save(sub, null, event.created);
+        const ending = endingMade(sub, event.data.previous_attributes, event.created);
+        if (!saved || !ending) break;
+        // Something newer has come since, so this one is late or sent again. They may have undone it, or the plan may be over, whose
+        // own event tells them. Stripe knows.
+        if (!saved.newest) {
+          const now = await stripe().subscriptions.retrieve(sub.id);
+          if (!isLive(now) || setToEnd(now) === null) break;
+        }
+        sentOr500(await ended(sub, saved.userId, ending));
         break;
-      case "customer.subscription.deleted":
-        await save(event.data.object, null, event.created, "canceled");
+      }
+      case "customer.subscription.deleted": {
+        const sub = event.data.object;
+        const userId = (await save(sub, null, event.created, "canceled"))?.userId;
+        const ending = endedNow(sub, event.created);
+        // Set to end earlier, and it has: they were told then.
+        if (userId && !(await toldItEnds(getStore(), { userId, subscription: sub.id, endsAt: ending.endsAt }))) sentOr500(await ended(sub, userId, ending));
         break;
+      }
       case "invoice.paid":
       case "invoice.payment_failed": {
         // Billing creates these invoices itself. An invoice with no subscription is not one of ours.
         const sub = await subscriptionOnInvoice(event.data.object);
-        if (sub) await save(sub, null, event.created);
+        if (!sub) break;
+        const userId = (await save(sub, null, event.created))?.userId;
+        const renewal = renewalOf(event.data.object);
+        const plan = planOf(sub);
+        if (userId && plan && renewal && isLive(sub))
+          sentOr500(await tellRenewed(noticeDeps(), { userId, plan, subscription: sub.id, ...renewal, failed: event.type === "invoice.payment_failed" }));
         break;
       }
       default:
@@ -111,43 +132,30 @@ const userOf = (sub: Stripe.Subscription, clientReferenceId: string | null): str
 
 const customerOf = (sub: Stripe.Subscription): string | null => (typeof sub.customer === "string" ? sub.customer : (sub.customer?.id ?? null));
 
-/** The plan the subscription's price is for, or null for a price we don't sell. */
-const planOf = (sub: Stripe.Subscription): PaidPlan | null =>
-  planForPrice(sub.items?.data?.[0]?.price?.id) ?? (isPaidPlan(sub.metadata?.plan) ? sub.metadata.plan : null);
+/** An email the law asks for that didn't go is a failure of the whole event, so that Stripe sends it again. */
+function sentOr500(told: NoticeResult | null) {
+  if (told && tryAgain(told)) throw new Error("an email about the plan wasn't sent");
+}
 
-/** When the period paid for ends (ISO). Recent API versions keep the period on each item; older ones on the subscription. */
-function periodEndOf(sub: Stripe.Subscription): string | null {
-  const end = sub.items?.data?.[0]?.current_period_end ?? (sub as unknown as { current_period_end?: number }).current_period_end ?? null;
-  return end ? new Date(end * 1000).toISOString() : null;
+/** Their order, to keep, when Checkout completes for a live subscription of ours: once for each, and never for a renewal. */
+async function started(sub: Stripe.Subscription, userId: string | null, at: number, pence: number | null): Promise<NoticeResult | null> {
+  const plan = planOf(sub);
+  if (!userId || !plan || !isLive(sub)) return null;
+  return tellStarted(noticeDeps(), { userId, plan, subscription: sub.id, startedAt: new Date(at * 1000).toISOString(), renewsAt: periodEndOf(sub), pence, features: await soldFeatures() });
+}
+
+async function ended(sub: Stripe.Subscription, userId: string, ending: Ending): Promise<NoticeResult | null> {
+  const plan = planOf(sub);
+  if (!plan) return null;
+  return tellEnded(noticeDeps(), { userId, plan, subscription: sub.id, ...(await withoutUnpaid(ending, sub, (id) => stripe().invoices.retrieve(id))) });
 }
 
 /**
- * The email confirming a new plan, when Checkout completes, for a live subscription of ours (lib/plan-confirmation.ts:
- * once per subscription, a plan_confirmation_failed record for one that isn't sent, and the claim given back so the
- * event, if it comes again, tries again). Renewals and other events never send it. It never throws and waits at most
- * CONFIRMATION_TIME_LIMIT_MS for the send, so nothing here can stop the plan being saved.
- */
-async function confirmCheckout(sub: Stripe.Subscription, clientReferenceId: string | null): Promise<void> {
-  try {
-    const userId = userOf(sub, clientReferenceId);
-    const plan = planOf(sub);
-    if (!userId || !plan || !LIVE_SUBSCRIPTION_STATUSES.includes(sub.status)) return;
-    await confirmNewPlan(
-      { store: getStore(), send: sendEmail, origin: siteOrigin, limitMs: CONFIRMATION_TIME_LIMIT_MS },
-      { userId, plan, subscription: sub.id, renewsAt: periodEndOf(sub) },
-    );
-  } catch (e) {
-    // confirmNewPlan catches its own failures; this is for anything before it.
-    console.error(`[stripe] plan confirmation not sent: ${e instanceof Error ? e.message : "unknown error"}`);
-  }
-}
-
-/**
- * Writes a subscription to our table and logs the change. Returns the user it was for, or null
+ * Writes a subscription to our table and logs the change. Returns the user it was for and whether this event is the newest we have, or null
  * when the event named no user or a price we don't sell. An event older than the stored one, or
  * one for a subscription already cancelled, still returns the user: the plan is already right, but whoever sent them still has to get their sale.
  */
-async function save(sub: Stripe.Subscription, clientReferenceId: string | null, eventCreated: number, forceStatus?: string): Promise<string | null> {
+async function save(sub: Stripe.Subscription, clientReferenceId: string | null, eventCreated: number, forceStatus?: string): Promise<{ userId: string; newest: boolean } | null> {
   const userId = userOf(sub, clientReferenceId);
   if (!userId) {
     console.warn(`[stripe] subscription without our user id, ignored`);
@@ -171,8 +179,8 @@ async function save(sub: Stripe.Subscription, clientReferenceId: string | null, 
   const store = getStore();
   if (!(await store.upsertSubscription(record))) {
     console.warn(`[stripe] event older than the one already applied, or for a cancelled subscription, ignored`);
-    return userId;
+    return { userId, newest: false };
   }
   await store.logEvent("subscription_changed", userId, { plan: record.plan, status: record.status });
-  return userId;
+  return { userId, newest: true };
 }

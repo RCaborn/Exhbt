@@ -274,10 +274,13 @@ export type EventName =
   | "login_link_sent_pair"
   | "login_attempt_pair"
   | "subscription_changed"
-  // Billing's tick before Checkout (app/(app)/account/billing/actions.ts): the person asked for their plan to start as
-  // soon as they've paid, inside the days they have to change their mind (reg 36(1) of the Consumer Contracts
-  // Regulations 2013). props: plan, price (as Billing showed it) and terms (the terms' date, lib/legal.ts).
+  // The tick on "Check your order" (app/(app)/account/billing/actions.ts): the person asked for their plan to start as soon as
+  // they've paid, inside the days they have to change their mind (regulation 19(2)(b) of SI 2026/1275). props: plan, price (as
+  // the page showed it), and the dates of the terms and of the facts they read there (LEGAL_UPDATED.terms and PLAN_FACTS_UPDATED).
   | "start_now_requested"
+  // Stripe's page for that order was made (lib/open-payment.ts), so that a second isn't left open beside it. props: plan, price
+  // (Stripe's id), facts (PLAN_FACTS_UPDATED) and session (the page, by Stripe's id).
+  | "checkout_opened"
   | "username_claimed"
   /** A name somebody on Free was told they can't have (decision 0045). Counted by person, with no name in it. */
   | "username_refused"
@@ -329,12 +332,19 @@ export type EventName =
   // Claimed once per person, before the first-publish email is built (claimEventOnce).
   | "first_publish_emailed"
   // Claimed once per subscription, just before the email confirming a new plan is sent, and given back when the send
-  // fails or gives no answer in time (lib/plan-confirmation.ts, claimEventOnce with per "subscription"). props: plan,
+  // fails or gives no answer in time (lib/plan-notices.ts, claimEventOnce with per "subscription"). props: plan,
   // subscription (Stripe's id) and claim.
   | "plan_confirmation_emailed"
-  // A confirmation of a new plan that wasn't sent (lib/plan-confirmation.ts). props: plan, subscription (Stripe's id) and
+  // A confirmation of a new plan that wasn't sent (lib/plan-notices.ts). props: plan, subscription (Stripe's id) and
   // reason: "no address", "error" or "timeout", never the error's own words.
   | "plan_confirmation_failed"
+  // The later emails about a plan that the law asks for, sent and missed in the same way (lib/plan-notices.ts, decision 0066): our
+  // proof that each went. props: notice ("early reminder", "reminder", "renewed" or "ended"), plan, subscription (Stripe's id), day
+  // (the renewal, or the day the plan stops), noticeKey (what is sent once) and claim; or, for one that didn't go, reason.
+  | "plan_notice_emailed"
+  | "plan_notice_failed"
+  // One for each run of the reminders' job, with no user (lib/plan-reminders.ts). props: counts. Kept for two days.
+  | "plan_reminders_ran"
   // Failed AI calls (lib/ai-failures.ts, decision 0029): feature, reason, status and tokens, never any text.
   | "exhbt_draft_failed"
   | "exhbt_rewrite_failed"
@@ -620,6 +630,8 @@ export interface Store {
    * to cancel each one Stripe could still charge (lib/account-delete.ts).
    */
   listSubscriptions(userId: string): Promise<SubscriptionRecord[]>;
+  /** Everybody's live Stripe subscriptions whose period ends from `from` and before `before` (ISO), soonest first, 1000 at most: for the reminders. */
+  subscriptionsRenewing(from: string, before: string): Promise<SubscriptionRecord[]>;
 
   /* uploads and drafts */
   /** How many events with this name this user had in the last `hours`. For per-user limits (AI drafts). */
@@ -939,11 +951,11 @@ function check<T>(res: { data: T; error: { message: string; code?: string } | nu
 
 /**
  * The keys in an event's props that point back to a person or to something of theirs (audit Z4): an IP hash (or the
- * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap, a Stripe subscription (the plan
- * confirmation's events: plan_confirmation_emailed and plan_confirmation_failed) and a start's buildId, which the
+ * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap, a Stripe subscription (the emails about a
+ * plan: plan_confirmation_* and plan_notice_*, by its id and in noticeKey), a payment page (session) and a start's buildId, which the
  * person's browser keeps too, a graph's turn (its project and draft, lib/graph-planning.ts) and a job link. Deleting an account takes them out of its events, which stay for the counts with no user.
  */
-const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "buildId", "turn", "linkId"] as const;
+const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "noticeKey", "session", "buildId", "turn", "linkId"] as const;
 
 /** What a job link's row in `events` is called. They go with the link, and with the account: each is about one link and says nothing else. */
 const JOB_LINK_EVENTS: EventName[] = ["job_link_opened", "job_link_copied"];
@@ -1699,6 +1711,22 @@ function supabaseStore(): Store {
         subscriptionId: r.provider_subscription_id,
         renewsAt: r.renews_at,
       }));
+    },
+    async subscriptionsRenewing(from, before) {
+      const rows = check(
+        await db
+          .from("subscriptions")
+          .select("user_id, plan, status, provider_customer_id, provider_subscription_id, renews_at")
+          .in("status", LIVE_SUBSCRIPTION_STATUSES)
+          .not("provider_subscription_id", "is", null)
+          .gte("renews_at", from)
+          .lt("renews_at", before)
+          .order("renews_at")
+          .limit(1000),
+      ) as { user_id: string; plan: Plan; status: string; provider_customer_id: string | null; provider_subscription_id: string; renews_at: string }[];
+      return rows
+        .filter((r) => r.provider_subscription_id.startsWith("sub_"))
+        .map((r) => ({ userId: r.user_id, plan: r.plan, status: r.status, customerId: r.provider_customer_id, subscriptionId: r.provider_subscription_id, renewsAt: r.renews_at }));
     },
     /* uploads and drafts */
     async countRecentEventsForUser(name, userId, hours) {
@@ -3167,6 +3195,13 @@ function memoryStore(): Store {
       return [...m.subscriptions.values()]
         .filter((x) => x.userId === userId)
         .reverse()
+        .map((x) => ({ ...x }));
+    },
+    async subscriptionsRenewing(from, before) {
+      const [a, b] = [Date.parse(from), Date.parse(before)];
+      return [...m.subscriptions.values()]
+        .filter((x) => LIVE_SUBSCRIPTION_STATUSES.includes(x.status) && x.subscriptionId.startsWith("sub_") && x.renewsAt && Date.parse(x.renewsAt) >= a && Date.parse(x.renewsAt) < b)
+        .sort((x, y) => Date.parse(x.renewsAt!) - Date.parse(y.renewsAt!))
         .map((x) => ({ ...x }));
     },
     /* uploads and drafts */

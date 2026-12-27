@@ -62,6 +62,7 @@ const NAMES: Record<string, string> = {
   "/job-links/:id/preview": "Job link preview",
   "/account": "Account",
   "/account/billing": "Billing",
+  "/account/billing/order": "Check your order",
   "/account/portfolio": "Link and address",
   portfolio: "A student’s page",
   [NO_SUCH_PAGE]: "A page that isn’t there",
