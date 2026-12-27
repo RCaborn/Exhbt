@@ -23,8 +23,8 @@ import { spawn } from "node:child_process";
 const BUILT = process.argv.includes("--built");
 const WWW = "www.exhbt.co.uk", APP = "app.exhbt.co.uk", START = `https://${WWW}/`;
 const MOST = 200, AT_ONCE = BUILT ? 4 : 6, TRIES = 3;
-/** In MB. The rest of the 128 is for what a busy minute adds: many pages at once, uploads and pictures. */
-const MEMORY = 96;
+/** In MB, for what the program keeps. The rest of the 128 is for what a busy minute adds: many pages at once, uploads and pictures. */
+const MEMORY = 80;
 /** Where the built Worker answers for each host, on this machine. */
 const HERE = { [WWW]: 8788, [APP]: 8789 };
 /** Addresses that do something, and files. */
@@ -72,20 +72,26 @@ function stop() {
     }
 }
 
-/** The memory the built Worker holds, in MB, read the way a browser's own tools read a page's. */
+/** The memory the built Worker keeps, in MB, read the way a browser's own tools read a page's. */
 async function memory(port) {
   const [{ webSocketDebuggerUrl: at }] = await (await fetch(`http://127.0.0.1:${port + 1000}/json`)).json();
   // Wrangler lets only Cloudflare's own tools in.
   const line = new WebSocket(at, { headers: { Origin: "https://devtools.devprod.cloudflare.dev" } });
   return new Promise((done, no) => {
-    setTimeout(() => no(new Error("no answer in 20 seconds")), 20_000).unref();
+    setTimeout(() => no(new Error("no answer in two minutes")), 120_000).unref();
+    const ask = (id, method) => line.send(JSON.stringify({ id, method }));
     line.onerror = () => no(new Error("the line was refused"));
-    line.onopen = () => line.send(JSON.stringify({ id: 1, method: "Runtime.getHeapUsage" }));
+    // A picture of the memory makes the engine first clear away whatever nothing uses any more.
+    line.onopen = () => ask(1, "HeapProfiler.takeHeapSnapshot");
     line.onmessage = (m) => {
-      const { id, result } = JSON.parse(m.data);
-      if (id !== 1) return;
-      line.close();
-      done(Math.round((result.usedSize + result.backingStorageSize) / 1048576));
+      if (m.data.startsWith('{"method"')) return;
+      const { id, result, error } = JSON.parse(m.data);
+      if (error) no(new Error(error.message));
+      else if (id === 1) ask(2, "Runtime.getHeapUsage");
+      else if (id === 2) {
+        line.close();
+        done(Math.round((result.usedSize + result.backingStorageSize) / 1048576));
+      }
     };
   });
 }
@@ -140,7 +146,7 @@ for (const [host, port] of BUILT ? Object.entries(HERE) : []) {
   const mb = await memory(port).catch((e) => e.message);
   // A check that couldn't read the memory has checked nothing, so that fails too.
   if (!(mb <= MEMORY)) heavy = true;
-  console.log(typeof mb === "number" ? `${host}: ${mb} MB of memory after those pages (at most ${MEMORY}).` : `${host}: the memory couldn't be read (${mb}).`);
+  console.log(typeof mb === "number" ? `${host}: the program keeps ${mb} MB of memory after those pages (at most ${MEMORY}).` : `${host}: the memory couldn't be read (${mb}).`);
 }
 stop();
 

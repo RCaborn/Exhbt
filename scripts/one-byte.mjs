@@ -53,7 +53,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const files = rewrite(), text = program(), wide = [...text.matchAll(/[^\x00-\xff]/g)];
   const mb = (n) => (n / 1048576).toFixed(1);
   if (wide.length) {
-    console.error(`${wide.length} letters outside Latin-1 are still in the Worker, so its ${mb(text.length)} MB of text would take ${mb(text.length * 2)} MB of the 128 it has.`);
+    console.error(`Letters outside Latin-1 are still in the Worker (${wide.length}), so its ${mb(text.length)} MB of text would take ${mb(text.length * 2)} MB of the 128 it has.`);
     for (const m of wide.slice(0, 10)) console.error(`  ${JSON.stringify(text.slice(Math.max(0, m.index - 60), m.index + 40))}`);
     process.exit(1);
   }
