@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Text } from "@astryxdesign/core/Text";
 import { Said } from "@/components/exhbt-editor/ui/Said";
 import { Button } from "@/components/ui/Button";
+import { handFocus } from "@/components/ui/hand-focus";
 import { EDITOR_NOT_SERVED } from "@/lib/job-link-edit";
 import { isLive } from "@/lib/live-page";
 import { usePortfolioApi, usePortfolioData, usePortfolioSave, usePortfolioState, usePortfolioUi, useRuntime, type SaveView } from "../runtime";
@@ -62,8 +63,8 @@ export function SaveStatus(): ReactNode {
 
   const state = stale ? "stale" : status.kind;
   // Retry goes as it is pressed, and the focus would go with it: it stays in the bar.
-  const retry = () => {
-    document.getElementById(HEADING_ID)?.focus();
+  const retry = (e: MouseEvent) => {
+    handFocus(e, document.getElementById(HEADING_ID));
     rt.retry();
   };
   return (

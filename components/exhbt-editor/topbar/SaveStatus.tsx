@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { handFocus } from "@/components/ui/hand-focus";
 import { STALE_EDITOR, useSave } from "../context";
 import { Said } from "../ui/Said";
 
@@ -33,8 +34,8 @@ export function SaveStatus(): ReactNode {
 
   // Retry goes as it is pressed, and the focus would go with it: it stays with the words, which are in the same box (React keeps it).
   const box = useRef<HTMLSpanElement>(null);
-  const retry = () => {
-    box.current?.focus();
+  const retry = (e: MouseEvent) => {
+    handFocus(e, box.current);
     void flush();
   };
 

@@ -18,6 +18,7 @@ import { parseHost, portfolioHost } from "@/lib/hosts";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
+import { handFocus } from "@/components/ui/hand-focus";
 import { CopyLink } from "@/components/ui/CopyLink";
 import type { FieldPath } from "@/components/portfolio/page-ctx";
 import { STALE_EDITOR, useEnv, useIssues, useRuntime, useSave, useUi, type PageEditorProps } from "../context";
@@ -432,9 +433,9 @@ function FreeEnding() {
           ) : (
             <Button
               variant="danger"
-              onClick={() => {
+              onClick={(e) => {
                 // The button goes as it is pressed, and the focus would leave this sheet with it.
-                review.current?.focus();
+                handFocus(e, review.current);
                 void flush();
               }}
             >
