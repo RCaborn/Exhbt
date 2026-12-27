@@ -1,7 +1,6 @@
 import "server-only";
-import type { CallLimits } from "./ai/call";
 import { AIFailure } from "./ai/failure";
-import { writeJobLines, MAX_LINES_MATERIAL } from "./ai/job-lines";
+import { MAX_LINES_MATERIAL, writeJobLines, type LinesLimits } from "./ai/job-lines";
 import { anthropicApiKey } from "./ai/model";
 import { recordAIFailure, tooManyFailures } from "./ai-failures";
 import { loadDraftSource } from "./draft-tools";
@@ -24,10 +23,10 @@ import { getStore, type ExhbtRecord, type JobLink } from "./store";
 const PROJECTS_READ = 10;
 
 /**
- * How long each call may take in all. The first, which writes, may be tried twice, as the draft's is (DRAFT_AI_MS). Without the
- * second look the lines are still checked by code, so it gets one try.
+ * How long each call may take in all: the first, which reads the advert, then for every project at once one that writes its lines and
+ * one that reads them again (writeJobLines). Without the last a project's lines are still checked by code, so it gets one try.
  */
-export const LINES_CALLS: { first: CallLimits; last: CallLimits } = { first: { timeout: 120_000, maxRetries: 1 }, last: { timeout: 60_000, maxRetries: 0 } };
+export const LINES_CALLS: LinesLimits = { advert: { timeout: 40_000, maxRetries: 1 }, write: { timeout: 60_000, maxRetries: 1 }, last: { timeout: 45_000, maxRetries: 0 } };
 
 /**
  * What a project was drafted from, as it may leave the server: no email, phone number, student number or secret, whatever was

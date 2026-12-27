@@ -25,7 +25,7 @@
  * - at the app's maximum: the roadmap's every field (ROADMAP_INPUT_MAX), the draft's and the
  *   rewrite's material (MAX_MATERIAL_CHARS), the listing (MAX_LISTING_CHARS), 10 candidates
  *   (the Max plan's exhbts) each with LIMITS' most findings and skills, 30 page images
- *   (FIGURE.maxImages), the lines for a job with the Max plan's exhbts and all the text that is sent of them
+ *   (FIGURE.maxImages), the lines for a job with the Max plan's exhbts, and for one of them all the text that is sent
  *   (MAX_LINES_MATERIAL), the intro's CV (MAX_CV_CHARS) and the write-up a graph's calls send
  *   (lib/graph-wire.ts);
  * - not at the maximum: a graph's tables, its second try and the number of its pictures; the 30 page images are 8 distinct pages used in turn; the heavy scans are
@@ -47,7 +47,7 @@ import { AnswerSchema, figurePickRequest, repairAnswer, type PageImage } from "@
 import { graphRequest } from "@/lib/ai/graph-plan";
 import { graphStandIn } from "@/lib/ai/graph-stand-in";
 import { jobMatchRequest, MatchSchema, TilesMatchSchema } from "@/lib/ai/job-match";
-import { JobLinesSchema, jobLinesRequest, lastLookRequest, LastLookSchema, MAX_LINES_MATERIAL, type JobLinesAnswer, type JobLinesInput } from "@/lib/ai/job-lines";
+import { advertRequest, AdvertSchema, JobLinesSchema, jobLinesRequest, lastLookRequest, LastLookSchema, MAX_LINES_MATERIAL, type AdvertAnswer, type JobLinesAnswer, type JobLinesInput } from "@/lib/ai/job-lines";
 import { MAX_CV_CHARS, type IntroFacts } from "@/lib/ai/intro-facts";
 import { IntroSchema, introRequest } from "@/lib/ai/portfolio-intro";
 import { ideasRequest, IdeasSchema, swapRequest, SwapSchema } from "@/lib/ai/projects";
@@ -60,7 +60,7 @@ import { extractTextInBrowser } from "@/lib/doc-readers";
 import { ENTITLEMENTS, EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
 import { LIMITS, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { DRAFT_BLOCKS } from "@/lib/exhbt/draft-blocks";
-import { fullDoc, openBankingDoc } from "@/lib/exhbt/sample";
+import { fullDoc, libraryDoc, openBankingDoc } from "@/lib/exhbt/sample";
 import type { JobProfile } from "@/lib/jobs";
 import { lineProject } from "@/lib/jobs/line-project";
 import type { MatchCandidate } from "@/lib/jobs/rank";
@@ -305,22 +305,55 @@ function candidates(n: number, full: boolean): MatchCandidate[] {
     full ? { ...c, skills: [...c.skills, ...moreSkills].slice(0, LIMITS.skills.max), findings: [...c.findings, ...moreFindings].slice(0, LIMITS.findings.max) } : c,
   );
 }
-/** What the lines for a job are written from (decision 0067): `n` projects, on a page of the first few, with `text` as what they were drafted from. */
-const linesInput = (n: number, doc: ExhbtDoc, description: string, text: string): JobLinesInput => ({
+/**
+ * The project the lines for a job are measured on (decision 0067). Its page says what its own text says (01-econ-dissertation): a page
+ * and a text at odds make the model think for longer than any student's project does.
+ */
+const distanceDoc: ExhbtDoc = {
+  ...openBankingDoc,
+  title: "Does living far from a university keep young people out of one?",
+  context: "BSc Economics dissertation",
+  whereWhen: "University of Brackenford, 2026",
+  summary: "Each extra 10 km goes with a slightly lower chance of starting a degree, and more so for poorer pupils.",
+  skills: ["Regression", "Fixed effects", "Panel data"],
+  gap: [{ t: "Policy has looked at fees and grants, and seldom at how far away a campus is." }],
+  flow: [
+    { step: "Took 4,812 young people in 312 areas from a household survey" },
+    { step: "Measured how far each had lived from the nearest campus at 16" },
+    { step: "Estimated the effect of distance in three models, the last within one local authority" },
+    { step: "Checked the estimates with a second kind of model" },
+    { step: "Tested whether distance counts for more among pupils on free school meals" },
+    { step: "Each extra 10 km went with 1.9 points less chance of starting a degree" },
+  ],
+  sections: [
+    {
+      id: "findings",
+      kind: "findings",
+      items: [[{ t: "For pupils on free school meals each 10 km counts for 4.1 points, against 1.7 for the others." }], [{ t: "The estimate shrinks as controls are added, so it may not all be cause." }]],
+    },
+  ],
+};
+/** `n` projects, on a page of the first few; the first with `text` as what it was drafted from. */
+const linesInput = (n: number, description: string, text: string): JobLinesInput => ({
   company: "Department for Education",
   roleTitle: "Graduate Policy Analyst",
   description,
-  projects: Array.from({ length: n }, (_, i) => lineProject(`e${i + 1}`, doc, text.slice((i * MAX_LINES_MATERIAL) / n, ((i + 1) * MAX_LINES_MATERIAL) / n), i < EXHBTS_PER_JOB_LINK)),
+  projects: Array.from({ length: n }, (_, i) => lineProject(`e${i + 1}`, [distanceDoc, openBankingDoc, libraryDoc, fullDoc][i % 4]!, i ? "" : text.slice(0, MAX_LINES_MATERIAL), i < EXHBTS_PER_JOB_LINK)),
 });
-/** An answer for the last look to read: a line that tells the whole of each project and `more` under it. */
-const linesAnswer = (n: number, more: number): JobLinesAnswer => {
-  const l = { shows: "A1", needs: "The town and the years.", line: "Linked 4,812 pupils to their nearest campus and tested whether distance lowers entry to higher education." };
-  return {
-    asks: LISTING.split("\n").filter((s) => s.startsWith("- ")).slice(0, 8).map((s, i) => ({ id: `A${i + 1}`, ask: s.slice(2).replace(/\.$/, "") })),
-    work: Array.from({ length: n }, (_, i) => ({ ref: `E${i + 1}`, thing: "Distance and entry to university", with: "", whole: l, more: Array.from({ length: more }, () => l) })),
-    missing: ["A7"],
-  };
+/** That project's lines, for the last look to read. */
+const DISTANCE_LINES: JobLinesAnswer = {
+  thing: "distance to campus and who goes to university",
+  with: "",
+  whole: { shows: "A2", needs: "", line: "Tested with survey data on 4,812 young people whether living far from a campus lowers the chance of going to university, by about 2 points for every 10 km." },
+  more: [
+    { shows: "A2", needs: "", line: "Compared people within the same local authority, so that jobs and schools nearby couldn't explain the difference." },
+    { shows: "A1", needs: "", line: "Checked every estimate with a second kind of model, which agreed within 0.002." },
+    { shows: "A1", needs: "", line: "Dropped 337 people whose school results or postcodes were missing before the analysis." },
+    { shows: "", needs: "", line: "Suggested satellite campuses and travel support where distance and free school meals are both high." },
+  ],
+  shown: ["A1", "A2"],
 };
+
 const STEPS = ["Cleaned and linked the public records", "Chose the comparison group", "Ran the first model", "Checked it on a held-out year", "Asked two readers to check it", "Wrote it up for a policy team"];
 const withSteps = (list: MatchCandidate[], n: number): MatchCandidate[] => list.map((c) => ({ ...c, steps: STEPS.slice(0, n) }));
 const LISTING = `Graduate Policy Analyst, Department for Education (Analysis Directorate)
@@ -414,8 +447,9 @@ async function cases(): Promise<Case[]> {
   const heavyGraph = await graphMaterial([inFile("07-results-only.csv"), { name: "report.txt", bytes: new TextEncoder().encode(heavyText) }], "heavy");
   const plan = structured("graph", AskedSchema as z.ZodType<unknown>);
   const look = structured("graph", EyeSchema as z.ZodType<unknown>);
-  const fewLines = linesInput(EXHBTS_PER_JOB_LINK, openBankingDoc, LISTING, materialText(f01));
-  const manyLines = linesInput(ENTITLEMENTS.max.exhbts, fullDoc, heavyListing(), heavyText);
+  const fewLines = linesInput(EXHBTS_PER_JOB_LINK, LISTING, materialText(f01));
+  const manyLines = linesInput(ENTITLEMENTS.max.exhbts, heavyListing(), heavyText);
+  const linesAsks: Pick<AdvertAnswer, "asks"> = { asks: LISTING.split("\n").filter((l) => l.startsWith("- ")).slice(0, 8).map((l, i) => ({ id: `A${i + 1}`, ask: l.slice(2).replace(/\.$/, "") })) };
   const out: Case[] = [
     { feature: "draft", size: "typical", request: () => draftRequest(typicalDraft), read: draft },
     { feature: "draft", size: "heavy", request: () => draftRequest(heavyDraft), read: draft },
@@ -430,10 +464,18 @@ async function cases(): Promise<Case[]> {
     // The same for a page of tiles (decision 0049), where EXHBT_TILES is on: each project with its steps, as many as an exhbt holds in the heavy one.
     { feature: "job match: tiles", size: "typical", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: LISTING, candidates: withSteps(candidates(EXHBTS_PER_JOB_LINK, false), 4), tiles: true }), read: structured("job_match", TilesMatchSchema) },
     { feature: "job match: tiles", size: "heavy", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: heavyListing(), candidates: withSteps(candidates(ENTITLEMENTS.max.exhbts, true), LIMITS.flow.max), tiles: true }), read: structured("job_match", TilesMatchSchema) },
-    { feature: "job lines", size: "typical", request: () => jobLinesRequest(fewLines), read: structured("job_match", JobLinesSchema) },
-    { feature: "job lines", size: "heavy", request: () => jobLinesRequest(manyLines), read: structured("job_match", JobLinesSchema) },
-    { feature: "job lines: the last look", size: "typical", request: () => lastLookRequest(fewLines, linesAnswer(fewLines.projects.length, 3)), read: structured("job_match", LastLookSchema) },
-    { feature: "job lines: the last look", size: "heavy", request: () => lastLookRequest(manyLines, linesAnswer(manyLines.projects.length, 3)), read: structured("job_match", LastLookSchema) },
+    { feature: "job lines: the advert", size: "typical", request: () => advertRequest(fewLines), read: structured("job_match", AdvertSchema) },
+    { feature: "job lines: the advert", size: "heavy", request: () => advertRequest(manyLines), read: structured("job_match", AdvertSchema) },
+    { feature: "job lines: one project", size: "typical", request: () => jobLinesRequest(fewLines, fewLines.projects[0]!, linesAsks, 1), read: structured("job_match", JobLinesSchema) },
+    { feature: "job lines: one project", size: "heavy", request: () => jobLinesRequest(manyLines, manyLines.projects[0]!, linesAsks, 1), read: structured("job_match", JobLinesSchema) },
+    { feature: "job lines: the last look", size: "typical", request: () => lastLookRequest(fewLines, fewLines.projects[0]!, linesAsks, DISTANCE_LINES, 1), read: structured("job_match", LastLookSchema) },
+    { feature: "job lines: the last look", size: "heavy", request: () => lastLookRequest(manyLines, manyLines.projects[0]!, linesAsks, DISTANCE_LINES, 1), read: structured("job_match", LastLookSchema) },
+    { feature: "job lines, low: the advert", size: "typical", request: () => { const r = advertRequest(fewLines); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", AdvertSchema) },
+    { feature: "job lines, low: the advert", size: "heavy", request: () => { const r = advertRequest(manyLines); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", AdvertSchema) },
+    { feature: "job lines, low: one project", size: "typical", request: () => { const r = jobLinesRequest(fewLines, fewLines.projects[0]!, linesAsks, 1); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", JobLinesSchema) },
+    { feature: "job lines, low: one project", size: "heavy", request: () => { const r = jobLinesRequest(manyLines, manyLines.projects[0]!, linesAsks, 1); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", JobLinesSchema) },
+    { feature: "job lines, low: the last look", size: "typical", request: () => { const r = lastLookRequest(fewLines, fewLines.projects[0]!, linesAsks, DISTANCE_LINES, 1); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", LastLookSchema) },
+    { feature: "job lines, low: the last look", size: "heavy", request: () => { const r = lastLookRequest(manyLines, manyLines.projects[0]!, linesAsks, DISTANCE_LINES, 1); return { ...r, output_config: { ...r.output_config, effort: "low" as const } }; }, read: structured("job_match", LastLookSchema) },
     { feature: "portfolio intro", size: "typical", request: () => introRequest(introFacts(false), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "portfolio intro", size: "heavy", request: () => introRequest(introFacts(true), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "figure pick", size: "typical", request: () => figurePickRequest(pageImages(3)), read: structured("figure_pick", AnswerSchema, repairAnswer) },
