@@ -92,9 +92,9 @@ test("somebody with a link has it on every picture and in every text, and the pa
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(address);
   expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain("https://");
   // Who a text is for stands beside it, and isn't copied with it.
-  const noted = page.locator(".aff-texts .aff-words").filter({ has: page.locator(".aff-note") }).first();
+  const noted = page.locator(".aff-texts .aff-words").filter({ has: page.locator(".aff-for") }).first();
   await noted.evaluate((words) => (words.closest("details")!.open = true));
-  const note = await noted.locator(".aff-note").innerText();
+  const note = await noted.locator(".aff-for").innerText();
   await noted.getByRole("button").click();
   await expect.poll(async () => kitWords(carries(name)).captions.filter((c) => c.note === note).map((c) => c.words).includes(await page.evaluate(() => navigator.clipboard.readText()))).toBe(true);
   // From the top, where the row of parts lies over nothing: scrolled, it covers half a button now and then, as any header that stays does.

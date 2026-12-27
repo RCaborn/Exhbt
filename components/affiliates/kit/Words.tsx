@@ -8,7 +8,7 @@ export function Words({ words, note, name, heading: Heading, copy = "Copy words"
   return (
     <div className="aff-words">
       {Heading && <Heading>{name}</Heading>}
-      {note && <p className="aff-note">{note}</p>}
+      {note && <p className="aff-for">{note}</p>}
       <p>
         <Marked words={words} />
       </p>

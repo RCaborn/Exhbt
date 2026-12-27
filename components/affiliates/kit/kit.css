@@ -374,7 +374,7 @@
   .aff-folds > .aff-fold:last-child {
     border-bottom: 1px solid var(--color-line);
   }
-  .aff-two > .aff-folds:first-child > .aff-fold:last-child {
+  .aff-lists > .aff-folds:first-child > .aff-fold:last-child {
     border-bottom: 0;
   }
   .aff-fold > summary {
@@ -435,7 +435,7 @@
     font-weight: 600;
     color: var(--color-graphite);
   }
-  .aff-words > .aff-note {
+  .aff-words > .aff-for {
     margin-bottom: 10px;
     font-weight: 600;
   }
@@ -625,13 +625,13 @@
       grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
       gap: 56px;
     }
-    .aff-two {
+    .aff-lists {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
       gap: 48px;
     }
-    .aff-two > .aff-folds > .aff-fold:last-child {
+    .aff-lists > .aff-folds > .aff-fold:last-child {
       border-bottom: 1px solid var(--color-line);
     }
     .aff-talk {

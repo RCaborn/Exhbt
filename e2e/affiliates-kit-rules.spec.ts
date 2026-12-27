@@ -301,3 +301,10 @@ test("each film shown is there with its cover", () => {
 test("paper is what is printed, and nothing else", () => {
   expect(["post", "story", "a4", "a4-wide", "wide"].filter(isPaper)).toEqual(["a4", "a4-wide"]);
 });
+
+test("no name of the kit's is also one of the affiliates' other pages, whose sheet is loaded with it", () => {
+  const names = (sheet: string) => new Set([...readFileSync(`components/affiliates/${sheet}.css`, "utf8").matchAll(/\.(aff-[a-z0-9-]+)/g)].map((m) => m[1]!));
+  const theirs = names("affiliates");
+  // Two are meant: the buttons in a sheet, and the few pictures on the page for strangers.
+  expect([...names("kit/kit")].filter((n) => theirs.has(n)).sort()).toEqual(["aff-do", "aff-part"]);
+});

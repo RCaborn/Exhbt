@@ -213,7 +213,7 @@ export const Scripts = ({ scripts }: { scripts: Script[] }) => (
 export const Replies = ({ replies }: { replies: KitWords["replies"] }) => {
   const half = Math.ceil(replies.length / 2);
   return (
-    <div className="aff-two">
+    <div className="aff-lists">
       {[replies.slice(0, half), replies.slice(half)].map((its, n) => (
         <div key={n} className="faq aff-folds">
           {its.map((r) => (
