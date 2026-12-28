@@ -292,7 +292,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           )}{" "}
           {lines && (
             <>
-              When you first open a new job link in the editor, and again when you ask, we send Anthropic the company, the role, the
+              When you first open a job link that isn&rsquo;t live yet, and again when you ask, we send Anthropic the company, the role, the
               description, the words of every project you have published and the text each was drafted from. It writes short
               lines from them that answer the description. We first take email addresses, UK phone numbers, student numbers and lines that look
               like passwords or keys out of the text a project was drafted from. We can miss some, and people&rsquo;s names stay in. Only you
