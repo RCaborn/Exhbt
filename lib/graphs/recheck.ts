@@ -144,6 +144,8 @@ function byItself(f: Form, r: Recipe, d: PlotData | undefined): Rechecked {
   if (r.form === "tree" && loops(d.cols.find((c) => c.name === "up")?.v ?? [])) return no("A fork can't hang from one of its own branches.");
   // A map as wide as nothing, or wider than the world: its places would lie so far apart that setting out their names never ends.
   if (r.form === "places" && ["w", "h"].some((k) => { const v = r.set?.[k]; return v !== undefined && !(typeof v === "number" && v > 0 && v < 1e6); })) return no("The size of this map isn't one a map can have.");
+  // The squares of a map laid in squares stand where the engine put them, a few dozen across at most. The border round far-off ones is looked for square by square, and that never ends either.
+  if (r.form === "places" && r.set?.map !== "ground" && ["x", "y"].some((n) => d.cols.find((c) => c.name === n)?.v?.some((v) => v !== null && !(v >= 0 && v < 100)))) return no("A place isn't on this map.");
   const lost = r.strongs?.find((s) => !d.cols.some((c) => c.levels?.includes(s)));
   if (lost !== undefined) return no(`Nothing in the graph is called ${lost}.`);
   try {

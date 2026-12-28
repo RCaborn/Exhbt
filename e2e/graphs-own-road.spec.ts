@@ -155,6 +155,14 @@ test("no setting sent by hand makes the check or a drawing endless, or throws", 
   expect(slow).toEqual([]);
   // A map no wider than nothing, or wider than the world, is refused before it is drawn.
   for (const w of [-1e12, 0, 1e12]) expect(checkGraph(sent({ ...land, set: { ...land.set, w } }), sent(rows!))).toMatchObject({ ok: false, why: "The size of this map isn't one a map can have." });
+  // Nor are the squares of the other kind drawn where the engine never puts one.
+  const squares = own.find((g) => g.recipe.set?.map === "squares")!;
+  expect(checkGraph(sent(squares.recipe), sent(squares.data)).ok).toBe(true);
+  for (const [n, far] of [["x", -7000], ["y", 43_000]] as const) {
+    const data = sent(squares.data);
+    data.cols.find((c) => c.name === n)!.v![0] = far;
+    expect(checkGraph(sent(squares.recipe), data)).toMatchObject({ ok: false, why: "A place isn't on this map." });
+  }
 });
 
 test("a fork sent hanging from its own branch is refused with a reason, not followed round for ever", async () => {

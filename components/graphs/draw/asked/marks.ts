@@ -307,11 +307,17 @@ export const frameOf = (g: Graph): { wide: number; along: [number, number]; up: 
 /** A share of its whole, as a percentage: one already, or a count out of its whole. */
 export const share = (g: Graph, m: One): number | null => (m.v === null ? null : setting(g, "pct", false) ? m.v : m.of ? (100 * m.v) / m.of : null);
 const sumOf = (g: Graph, row: number): number => marksOf(g).reduce((a, m) => a + (m.row === row ? (m.v ?? 0) : 0), 0);
-/** "All trees, 10,705": a whole that says its own number, where its parts on the page come to less. A year in its name is no number of trees. */
+/**
+ * "All trees, 10,705": a whole that says its own number, where its parts on the page come to less. It ends with that number, after a comma, a colon or an equals sign or
+ * in brackets, or has it after "all". The one in "Week 12", "Site 14" or "Aged 18 to 24" is part of its name, and a year is no number of trees.
+ */
 export const wholeSaid = (g: Graph): number | undefined => {
   const sum = sumOf(g, 0),
-    own = names(g).length === 1 ? written(names(g)[0] ?? "").at(-1) : undefined;
-  return own && !own.unit && !(own.v >= 1800 && own.v <= 2100 && !/,/.test(own.text)) && own.v > sum && sum * 2 > own.v ? own.v : undefined;
+    name = names(g).length === 1 ? (names(g)[0] ?? "") : "",
+    own = written(name).at(-1);
+  if (!own || own.unit || (own.v >= 1800 && own.v <= 2100 && !/,/.test(own.text)) || own.v <= sum || sum * 2 <= own.v) return undefined;
+  const before = name.slice(0, own.at);
+  return /^\s*(?:all|total)\s+$/i.test(before) || ((own.held || /[,:=(]\s*$/.test(before)) && /^\s*\)?\s*$/.test(name.slice(own.end))) ? own.v : undefined;
 };
 /** What a part's share is a share of: that number, or what the parts add up to. A title with a share of its own has it of the parts. */
 export const outOf = (g: Graph, row = 0): number => (/%/.test(titleOf(g)) ? undefined : wholeSaid(g)) ?? sumOf(g, row);

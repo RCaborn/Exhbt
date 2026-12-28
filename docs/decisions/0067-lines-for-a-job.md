@@ -69,4 +69,5 @@ The company, the role, the advert, and for every live project its published word
 - A founder's own try, on real job links.
 - The privacy page's words need a founder's yes before the switch goes on for everyone (LAUNCH.md).
 - The note over the link can still say "No project shows Tableau" above a line that says the student used it. The note is made with the link, from the projects' pages, and the lines read their files too.
+- A release from before the lines doesn't know them. If the site ever goes back to one, the first change to a job link drops that link's lines for good, so copy `curated_links.ranking` first.
 - Nobody has measured the lines with real students' projects.

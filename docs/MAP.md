@@ -16,7 +16,7 @@ flowchart LR
   person --> job["A path per job, on Max"]
 ```
 
-The bare apex (exhbt.co.uk) redirects to www with a 308, keeping the path and query, because sign-in cookies are host-only (`canonicalRedirectUrl` in `lib/hosts.ts`, called first in `middleware.ts`). Register the Stripe webhook on www.
+The bare apex (exhbt.co.uk) redirects to www with a 308, keeping the path and query, because sign-in cookies are host-only (`canonicalRedirectUrl` in `lib/hosts.ts`, called first in `middleware.ts`). Register the Stripe webhook on the app host, at the address in `LAUNCH.md`.
 
 **Search engines and link previews.** `lib/seo.ts` is the one table of marketing pages (address, title, description, preview-image words) and builds each page's canonical, Open Graph and Twitter metadata and the JSON-LD (Organization and WebSite in the marketing layout, Person on an exhbt home, CreativeWork on a project). `metadataBase` is set in `app/(marketing)/layout.tsx` only; exhbt pages give absolute addresses on the person's own host (`portfolioCanonical`). Marketing previews are `/og/<page>.png` (`app/(marketing)/og/[key]/route.tsx`, `marketingCard` in `lib/og/card.tsx`); exhbt previews are the `preview.png` routes. Each exhbt host serves its own `/sitemap.xml` and `/robots.txt` (`app/(portfolio)/p/[username]/`; the middleware matcher no longer skips robots.txt). Hidden-from-search exhbts, projects left off the home page, job links and owner previews are noindex and out of the sitemap. Rory's Search Console steps are in `LAUNCH.md`.
 

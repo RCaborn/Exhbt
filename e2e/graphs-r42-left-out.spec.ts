@@ -301,6 +301,11 @@ test("r42-left-out", async () => {
     has("a whole without a number of its own is what its parts come to", ask(m, whole("All loans")), /412 \(59%\)/);
     has("a whole without its own number has only its sum", ask(m, whole("All loans")), /The rows add up to 699(?! of)/);
     has("a year is no number of loans", ask(m, whole("Loans in 1998")), /The rows add up to 699(?! of)/);
+    for (const name of ["Loans (787)", "Loans (n = 787)", "All 787 loans", "Loans: 787"])
+      has(`"${name}" says its number too`, ask(m, whole(name)), /The rows add up to 699 of the 787/);
+    // A number that is part of a name counts nothing, though it is a little more than the parts come to.
+    for (const name of ["Week 787", "Aged 700 to 787", "Site 787", "Branch, 787 High Street"])
+      has(`the number in "${name}" is no number of loans`, ask(m, whole(name)), /The rows add up to 699(?! of)/);
   }
   {
     // A year that was left out has a total among its rows, and that one is no reading.
