@@ -1,4 +1,4 @@
-import { tidyForSending } from "./folder/tidy";
+import { NO_ANSWER, tidyForSending } from "./folder/tidy";
 import type { EyeQuestion, Printed } from "./graphs/eye-ask";
 import { PLAN_LIMITS } from "./graphs/plan";
 
@@ -116,23 +116,73 @@ export const tidied = (text: string): string =>
     .replace(/\b(id(?: ?(?:number|no\.?))?\s?[:#=]\s?)[a-z]{0,2}\d{6,10}\b/gi, "$1")
     .replace(/[\w.+-]{1,64} ?(?:\(at\)|\[at\]|\bat\b) ?[\w-]{1,60}(?:\.[\w-]{1,60}){0,3}\.(?:ac\.uk|edu)\b/gi, "");
 
-/** Headings over a person's own details, and what a cell under one has to look like to be left out: "Mobile" may be a kind of screen. */
-const PRIVATE: readonly [heading: RegExp, cell: RegExp][] = [
-  [/\b(?:student|candidate|matriculation|registration|enrolment|exam|library|nhs|banner)\b.{0,12}\b(?:id|no|num|number|code)\b|^(?:urn|sid|candidate)\b/i, /^[a-z]{0,3}\d{4,10}[a-z]?$/i],
-  [/\bid\b/i, /^[a-z]{0,3}\d{6,10}[a-z]?$/i],
-  [/\b(?:phone|mobile|telephone|tel|whatsapp|contact)\b/i, /^\+?(?:[ ().-]*\d){9,14}$/],
-  [/\be-?mail\b/i, /[@.]|\bat\b/i],
+/** Somebody's number wherever it stands under such a heading. A shorter one may be a year or a count. */
+const LONG = /^[a-z]{0,3}\d{7,10}[a-z]?$/i;
+const PHONE = /^\+?(?:[ ().-]*\d){9,14}$/, ADDRESS = /@|\w\.\p{L}|\bat\b/iu;
+/**
+ * Headings over a person's own details, and what a cell under one has to look like to be left out: "Mobile" may be a kind of screen, and "Email open rate" stands over
+ * 23.4%. `later` is what still counts once the column has gone on to something else.
+ */
+const PRIVATE: readonly [heading: RegExp, cell: RegExp, later: RegExp][] = [
+  [
+    /\b(?:student|candidate|matric(?:ulation)?|registration|enrolment|exam|library|nhs|banner)\b.{0,12}\b(?:id|no|num|number|code)\b|\b(?:student|candidate|matric(?:ulation)?)\b.{0,12}\bref(?:erence)?\b|^uni(?:versity)? (?:id|no|num|number)\b\.?$|^(?:urn|sid|candidate)\b/i,
+    /^[a-z]{0,3}\d{4,10}[a-z]?$/i,
+    LONG,
+  ],
+  [/\bid\b/i, /^[a-z]{0,3}\d{6,10}[a-z]?$/i, LONG],
+  [/\b(?:phone|mobile|telephone|tel|whatsapp|contact)\b/i, PHONE, PHONE],
+  [/\be-?mail\b/i, ADDRESS, ADDRESS],
 ];
-/** Where a person's own details stand in these rows, and under which heading. A heading holds for the cells under it, down to the next one. */
-export function detailsIn(rows: readonly (readonly string[])[]): { row: number; column: number; under: string }[] {
-  const over = new Map<number, { under: string; cell: RegExp }>();
-  return rows.flatMap((cells, row) =>
-    cells.flatMap((cell, column) => {
-      const c = cell.trim(), heading = /^[^\d@]{2,40}$/.test(c) && PRIVATE.find(([h]) => h.test(c)), at = over.get(column);
-      if (heading) over.set(column, { under: c, cell: heading[1] });
-      return !heading && at?.cell.test(c) ? [{ row, column, under: at.under }] : [];
-    }),
-  );
+/** Which of them a heading is. "student_id" and "StudentID" are "Student ID", but a "sample_id" is nobody's. */
+function privately(heading: string): (typeof PRIVATE)[number] | undefined {
+  const apart = heading.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_+/g, " ");
+  return PRIVATE.find((kind, i) => kind[0].test(heading) || (i !== 1 && kind[0].test(apart)));
+}
+/** Words, as a heading is. One that opens something new is neither a missing answer nor a note in brackets under the heading itself. */
+const WORDS = /^[^\d@]{2,40}$/, opens = (c: string) => WORDS.test(c) && !NO_ANSWER.test(c) && !/^\(.*\)$/.test(c);
+
+type Rows = readonly (readonly string[])[];
+/** The cells beside a heading that hold its detail, as they do in a form: "Candidate number, 40213". Years beside it may be headings too, over each year's marks. */
+function besideIt(rows: Rows, row: number, column: number, like: RegExp): number[] {
+  const cells = rows[row]!, found: number[] = [];
+  for (let i = column + 1; i < cells.length; i++) {
+    const c = cells[i]!.trim();
+    if (c && !like.test(c)) break;
+    if (c) found.push(i);
+  }
+  if (!found.length || !found.every((i) => /^(?:19|20)\d\d$/.test(cells[i]!.trim()))) return found;
+  let at = row + 1;
+  while (at < rows.length && !rows[at]![column]?.trim()) at++;
+  const below = rows[at]?.[column]?.trim();
+  return found.length === 1 && (!below || opens(below)) ? found : [];
+}
+/**
+ * Where a person's own details stand in these rows, and under which heading. A heading holds for the cells under it, down to the next one. Where the column goes on to
+ * something else, a table of years under "Candidate number, 40213" or a second table after a gap, only a long number still counts.
+ */
+export function detailsIn(rows: Rows): { row: number; column: number; under: string }[] {
+  const out: { row: number; column: number; under: string }[] = [], over = new Map<number, { under: string; cell: RegExp; later: RegExp; had: boolean; gap: boolean }>();
+  rows.forEach((cells, row) => {
+    let taken = -1;
+    cells.forEach((cell, column) => {
+      const c = cell.trim(), kind = WORDS.test(c) ? privately(c) : undefined, at = over.get(column);
+      if (kind) {
+        // An address beside its heading goes with the text itself (EMAIL, lib/folder/tidy.ts), and "Sent at" beside "Email" is a heading.
+        const beside = kind[1] === ADDRESS ? [] : besideIt(rows, row, column, kind[1]);
+        out.push(...beside.map((i) => ({ row, column: i, under: c })));
+        taken = beside.at(-1) ?? taken;
+        over.set(column, { under: c, cell: beside.length ? kind[2] : kind[1], later: kind[2], had: false, gap: false });
+      } else if (at && column > taken) {
+        if (!c) at.gap = true;
+        else if (at.cell.test(c)) {
+          out.push({ row, column, under: at.under });
+          at.had = true;
+          at.gap = false;
+        } else if (opens(c) && (!at.had || at.gap)) at.cell = at.later;
+      }
+    });
+  });
+  return out;
 }
 /** The small tables without those cells. Each table is its name and then its rows, with tabs between cells (typed, lib/graphs/paper.ts). */
 const withoutDetails = (tables: string): string =>
@@ -158,7 +208,7 @@ function cardsWithoutDetails(cards: string): string {
       const [, name, type, rest] = /^ {2}"([^\n]{1,200}?)" (\w+)([^\n]*)$/.exec(line) ?? [];
       if (name !== undefined) {
         columns.push(name);
-        const cell = PRIVATE.find(([h]) => h.test(name))?.[1];
+        const cell = privately(name)?.[1];
         if (!cell) return [line];
         over.set(name, cell);
         const held = rest!.replace(/(?<=\d),(?=\d{3})/g, "").split(/, |: | to /).map((v) => v.replace(/ \(\d+\)$/, "").trim());

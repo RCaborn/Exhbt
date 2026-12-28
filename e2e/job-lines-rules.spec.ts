@@ -34,6 +34,27 @@ test.describe("What of somebody's files is sent", () => {
     expect(sent.split("\n")).toHaveLength(text.split("\n").length);
   });
 
+  test("a number beside its heading goes, as in a form, and the years and results under it stay", () => {
+    for (const gap of [[], [" | "]]) {
+      const sent = sendable(["File: sales.csv", "Candidate number | 40213", ...gap, "Year | Sales (£)", "2019 | 12000", "2020 | 15500"].join("\n"));
+      expect(sent).not.toContain("40213");
+      for (const row of ["Year | Sales (£)", "2019 | 12000", "2020 | 15500"]) expect(sent).toContain(row);
+    }
+    expect(sendable("Student number | 21012345 | Module | BIO2034")).toBe("Student number | | Module | BIO2034");
+    expect(sendable("Student ID | 21012345 | 21054321\nMark | 61 | 66")).toMatch(/^Student ID \| +\| *\nMark \| 61 \| 66$/);
+    // Years beside "Student ID" are headings of their own, and the ID stands below them.
+    expect(sendable("Student ID | 2019 | 2020\n21012345 | 61 | 66")).toMatch(/^Student ID \| 2019 \| 2020\n +\| 61 \| 66$/);
+    // A second table in the same column: its years stay, and a long number still goes.
+    const two = sendable("Student ID | Mark\n21012345 | 61\n | \nYear | Entries\n2019 | 120\n21054321 | 3");
+    expect(two).toContain("2019 | 120");
+    expect(two).not.toMatch(/21012345|21054321/);
+  });
+
+  test("a heading written the way a program writes it counts, and an email's open rate is nobody's address", () => {
+    for (const heading of ["student_id", "StudentID", "Matric no.", "Student ref", "University number", "Candidate No"]) expect(sendable(`${heading} | score\n21012345 | 67\nn/a | 60\n21054321 | 71`), heading).not.toMatch(/21012345|21054321/);
+    for (const rows of ["Week | Email open rate\n1 | 23.4%\n2 | 27.9%", "Email | Sent at | Opens\n | 10.30 | 4", "sample_id | Mass\n100234 | 4.1"]) expect(sendable(rows)).toBe(rows);
+  });
+
   test("a number in a file's name goes, and two files that differ by nothing else keep names of their own", () => {
     const sent = sendable("File: 21012345_dissertation.pdf\nStudent number: 21012345\nThe bus was late 21 times.\n\nFile: 40213.csv\nDay | Late\nMon | 3\n\nFile: 40214.csv\nDay | Late\nTue | 4");
     expect(sent.split("\n").filter((l) => l.startsWith("File: "))).toEqual(["File: dissertation.pdf", "File: file.csv", "File: file 2.csv"]);

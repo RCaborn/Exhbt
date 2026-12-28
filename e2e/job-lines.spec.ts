@@ -622,6 +622,6 @@ test("the privacy page says what is sent and kept only while everyone has them",
     await page.goto("/legal/terms");
     return (await page.locator(".prose-read").innerText()).replace(/\s+/g, " ");
   };
-  expect(await terms("lines.tiles")).toContain("when you ask for a draft or a job match, or open a job link that has no lines yet), and");
+  expect(await terms("lines.tiles")).toContain("when you ask for a draft or a job match, ask for lines for a job, or open a job link that isn’t live and has no lines yet), and");
   expect(await terms("tiles")).toContain("when you ask for a draft or a job match), and");
 });

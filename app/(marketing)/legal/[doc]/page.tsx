@@ -406,7 +406,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <p>
           You keep ownership of everything you upload and write. You give us a licence to store it, process it to
           provide the service (including sending it to our AI provider when you ask for a draft or a job match
-          {lines && ", or open a job link that has no lines yet"}), and
+          {lines && ", ask for lines for a job, or open a job link that isn\u2019t live and has no lines yet"}), and
           show published projects to anyone with the link. The licence ends when you delete the content or your account,
           apart from copies in backups that age out. You can delete your account at any time from the Account page; if
           you pay for a plan, that cancels the plan first, so it won&rsquo;t renew.

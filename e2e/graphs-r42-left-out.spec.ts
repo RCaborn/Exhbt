@@ -288,10 +288,10 @@ test("r42-left-out", async () => {
     );
   }
   {
-    const whole = (name: string) => ({
+    const whole = (name: string, measure = "Times borrowed") => ({
         kind: "whole" as const,
         title: "Novels went out far more than maps",
-        measure: "Times borrowed",
+        measure,
         across: ["Novels", "Comics", "Maps"],
         rows: [[name, "412", "230", "57"]] as [string, ...string[]][],
       }),
@@ -301,11 +301,18 @@ test("r42-left-out", async () => {
     has("a whole without a number of its own is what its parts come to", ask(m, whole("All loans")), /412 \(59%\)/);
     has("a whole without its own number has only its sum", ask(m, whole("All loans")), /The rows add up to 699(?! of)/);
     has("a year is no number of loans", ask(m, whole("Loans in 1998")), /The rows add up to 699(?! of)/);
-    for (const name of ["Loans (787)", "Loans (n = 787)", "All 787 loans", "Loans: 787"])
+    for (const name of [
+      ...["Loans (787)", "Loans (n = 787)", "All 787 loans", "Loans: 787", "787 loans", "The 787 loans", "All of the 787 loans"],
+      ...["Autumn, 787 loans", "Week 12 (787 loans)", "787 Year 9 loans", "Sample of 787", "787 in all"],
+    ])
       has(`"${name}" says its number too`, ask(m, whole(name)), /The rows add up to 699 of the 787/);
     // A number that is part of a name counts nothing, though it is a little more than the parts come to.
-    for (const name of ["Week 787", "Aged 700 to 787", "Site 787", "Branch, 787 High Street"])
+    for (const name of [
+      ...["Week 787", "Aged 700 to 787", "Site 787", "Branch, 787 High Street", "787 weeks", "787 day loans", "All 787 days", "787 metres"],
+      ...["787 bus", "787 plus", "Week 787 loans"],
+    ])
       has(`the number in "${name}" is no number of loans`, ask(m, whole(name)), /The rows add up to 699(?! of)/);
+    has("weeks are a number of things where it's weeks that the parts are", ask(m, whole("787 weeks", "Weeks, by what was borrowed most")), /The rows add up to 699 of the 787/);
   }
   {
     // A year that was left out has a total among its rows, and that one is no reading.

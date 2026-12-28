@@ -62,7 +62,7 @@ A person may ask ten times in 24 hours (`GOES_A_DAY`, `lib/jobs/lines-wire.ts`),
 
 ## What is sent
 
-The company, the role, the advert, and for every live project its published words and the words of the files and notes it was drafted from. Email addresses, UK phone numbers, student numbers and lines that look like passwords or keys are taken out of those first (`sendable`, `lib/jobs/line-project.ts`). A student number is known by the words beside it, by the heading of its column or by standing in a file's name. One alone on a cover page stays, because code can't tell it from a result. A project with a graph that keeps its numbers back, on the live copy or the one being changed, sends only its page. The privacy page says all this while the switch is on for everyone, and the terms say when it is sent.
+The company, the role, the advert, and for every live project its published words and the words of the files and notes it was drafted from. Email addresses, UK phone numbers, student numbers and lines that look like passwords or keys are taken out of those first (`sendable`, `lib/jobs/line-project.ts`). A student number is known by the words beside it, by the heading over it or next to it in a sheet, or by standing in a file's name. One alone on a cover page stays, and so can one in a table of a Word file, because code can't tell it from a result. A project with a graph that keeps its numbers back, on the live copy or the one being changed, sends only its page. The privacy page says all this while the switch is on for everyone, and the terms say when it is sent.
 
 ## What waits
 

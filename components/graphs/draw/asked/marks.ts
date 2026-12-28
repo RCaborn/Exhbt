@@ -307,17 +307,28 @@ export const frameOf = (g: Graph): { wide: number; along: [number, number]; up: 
 /** A share of its whole, as a percentage: one already, or a count out of its whole. */
 export const share = (g: Graph, m: One): number | null => (m.v === null ? null : setting(g, "pct", false) ? m.v : m.of ? (100 * m.v) / m.of : null);
 const sumOf = (g: Graph, row: number): number => marksOf(g).reduce((a, m) => a + (m.row === row ? (m.v ?? 0) : 0), 0);
+/** What a number in front of it counts, up to the first plural: "140 students", "28 Year 9 pupils". "43 bus" and "18 plus" count nothing. */
+const THINGS =
+    /^\s+(?:year \d{1,2}\s+)?((?:[\p{L}'\u2019-]+\s+){0,3}?(?:(?!\p{L}*(?:ss|us|is)(?!\p{L}))[\p{L}'\u2019-]+s|people|men|women|children|staff|mice|sheep|fish))(?![\p{L}-])/iu,
+  /** How long or how far something is: "12 weeks", "10 year olds" and "100 metres" are no number of things, unless the parts are measured in the same. */
+  LENGTH = /^(?:second|minute|hour|day|night|week|weekend|fortnight|month|term|year|metre|meter|mile|yard|feet|foot|inch|inche|litre|liter|watt|volt|point)s?$/i;
 /**
- * "All trees, 10,705": a whole that says its own number, where its parts on the page come to less. It ends with that number, after a comma, a colon or an equals sign or
- * in brackets, or has it after "all". The one in "Week 12", "Site 14" or "Aged 18 to 24" is part of its name, and a year is no number of trees.
+ * "All trees, 10,705": a whole that says its own number, where its parts on the page come to less. It has that number after "all", in front of what it counts, or at its
+ * end after a comma, a colon or an equals sign or in brackets. The one in "Week 12", "Site 14" or "Aged 18 to 24" is part of its name, and a year is no number of trees.
  */
 export const wholeSaid = (g: Graph): number | undefined => {
   const sum = sumOf(g, 0),
-    name = names(g).length === 1 ? (names(g)[0] ?? "") : "",
-    own = written(name).at(-1);
-  if (!own || own.unit || (own.v >= 1800 && own.v <= 2100 && !/,/.test(own.text)) || own.v <= sum || sum * 2 <= own.v) return undefined;
-  const before = name.slice(0, own.at);
-  return /^\s*(?:all|total)\s+$/i.test(before) || ((own.held || /[,:=(]\s*$/.test(before)) && /^\s*\)?\s*$/.test(name.slice(own.end))) ? own.v : undefined;
+    name = names(g).length === 1 ? (names(g)[0] ?? "") : "";
+  return written(name).find((q) => {
+    if (q.unit || (q.v >= 1800 && q.v <= 2100 && !/,/.test(q.text)) || q.v <= sum || sum * 2 <= q.v) return false;
+    const [before, after] = [name.slice(0, q.at), name.slice(q.end)],
+      things = THINGS.exec(after)?.[1],
+      long = !!things?.split(/\s+/).some((w) => LENGTH.test(w) && !new RegExp(`\\b${w.replace(/s$/i, "")}`, "i").test(g.name("v"))),
+      counts = (!!things && !long) || /^\s+(?:in total|in all|altogether)(?!\p{L})/iu.test(after);
+    if (/^\s*(?:the\s+)?$/i.test(before)) return counts;
+    if (/^\s*(?:all|total)(?:\s+of)?(?:\s+the)?\s+$/i.test(before)) return !long;
+    return (q.held || /[,:=(]\s*$/.test(before) || /\b(?:sample|survey|class|group|cohort|team|total)\s+of\s+$/i.test(before)) && (counts || /^\s*\)?\s*$/.test(after));
+  })?.v;
 };
 /** What a part's share is a share of: that number, or what the parts add up to. A title with a share of its own has it of the parts. */
 export const outOf = (g: Graph, row = 0): number => (/%/.test(titleOf(g)) ? undefined : wholeSaid(g)) ?? sumOf(g, row);
