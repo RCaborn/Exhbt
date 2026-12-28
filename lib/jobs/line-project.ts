@@ -2,6 +2,8 @@ import { filledFlow, findingsOf, plain, type ExhbtDoc, type Section } from "../e
 import { asChart, isProtected, type Chart } from "../exhbt/charts";
 import { flowShown } from "../exhbt/formats";
 import { stepLines, storyOf } from "../exhbt/story";
+import { tidyForSending, tidyNames } from "../folder/tidy";
+import { detailsIn, tidied } from "../graph-wire";
 import type { LineProject } from "./lines";
 
 /**
@@ -83,6 +85,29 @@ export function pageWords(d: ExhbtDoc): string {
 
 /** Does any graph keep its numbers to itself? Then nothing but the page may be used: the text it was drafted from has them. */
 export const keepsNumbersBack = (d: Pick<ExhbtDoc, "sections">): boolean => d.sections.some((s) => s.kind === "graph" && isProtected(s.chart));
+
+/** What stands over each file's text (filesText, lib/draft-intake.ts). */
+const FILE = "File: ";
+/**
+ * The text a project was drafted from, as it may leave the server: no email address, phone number, student number, or line with a
+ * password or a key. The words beside a student number say what it is, or the heading of its column ("Student number"), or that it
+ * stands in a file's name. One alone on a cover page stays, because a bare number may be a result.
+ */
+export function sendable(text: string): string {
+  const lines = tidied(tidyForSending(text, true)).split("\n");
+  const files = lines.flatMap((l, i) => (l.startsWith(FILE) ? [i] : []));
+  tidyNames(files.map((i) => lines[i]!.slice(FILE.length))).forEach((name, k) => (lines[files[k]!] = FILE + name));
+  // A table is a run of rows with bars between their cells (tableToText, lib/doc-readers.ts). A heading holds as far as its own table goes.
+  for (let from = 0; from < lines.length; ) {
+    let to = from;
+    while (lines[to]?.includes("|")) to++;
+    const rows = lines.slice(from, to).map((l) => l.split("|"));
+    for (const { row, column } of detailsIn(rows)) rows[row]![column] = " ";
+    rows.forEach((cells, k) => (lines[from + k] = cells.join("|")));
+    from = to + 1;
+  }
+  return lines.join("\n").trim();
+}
 
 /** `doc` is the published copy; `on`: is it on the job's own page. `source` is dropped for a project that keeps numbers back. */
 export const lineProject = (id: string, doc: ExhbtDoc, source: string | null, on: boolean): LineProject => ({

@@ -37,7 +37,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (first === true && link.lines) return say({ ok: true, cards: link.lines, kept: true });
 
   const work = linesFor(link, first === true);
-  // Somebody who leaves the page has paid for this one, so it ends properly, and is counted, without them.
+  // Somebody who leaves the page has paid for this one, so it goes on without them. Cloudflare gives it 30 seconds more: one that
+  // takes longer is cut off there, with its go used and what it cost uncounted.
   runInBackground(work);
   return say(await work);
 }

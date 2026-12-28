@@ -125,7 +125,16 @@ export const toldSteps = (g: Graph): number[] => {
 export const partKey = (g: Graph, m: One): string => `${names(g)[m.row] ?? ""}|${steps(g)[m.at ?? -1] ?? ""}`;
 export const shade = (g: Graph, row: number): Exclude<Shade, "ink" | "quiet"> => (darkRows(g).includes(row) ? "strong" : "soft");
 
-export function marksOf(g: Graph): One[] {
+export function marksOf(g: Graph): readonly One[] {
+  const had = marked.get(g);
+  if (had) return had;
+  const made = markedOut(g);
+  marked.set(g, made);
+  return made;
+}
+/** Each graph's marks, worked out once: what a press says is read mark by mark, and a log of 5,000 readings has 5,000 of them. */
+const marked = new WeakMap<Graph, readonly One[]>();
+function markedOut(g: Graph): One[] {
   const row = g.col("name")?.v ?? new Array(g.n).fill(0),
     at = g.val("at"),
     v = g.val("v"),

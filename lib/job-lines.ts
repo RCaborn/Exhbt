@@ -4,10 +4,8 @@ import { MAX_LINES_MATERIAL, writeJobLines, type LinesLimits } from "./ai/job-li
 import { anthropicApiKey } from "./ai/model";
 import { recordAIFailure, tooManyFailures } from "./ai-failures";
 import { loadDraftSource } from "./draft-tools";
-import { tidyForSending } from "./folder/tidy";
-import { tidied } from "./graph-wire";
 import { pickableExhbts } from "./job-links";
-import { keepsNumbersBack, lineProject } from "./jobs/line-project";
+import { keepsNumbersBack, lineProject, sendable } from "./jobs/line-project";
 import type { LineProject } from "./jobs/lines";
 import { GOES_A_DAY, type LinesAnswer } from "./jobs/lines-wire";
 import { keepStartAndEnd, LEFT_OUT, sharesOf } from "./material";
@@ -30,14 +28,14 @@ const PROJECTS_READ = 10;
 export const LINES_CALLS: LinesLimits = { advert: { timeout: 40_000, maxRetries: 1 }, write: { timeout: 60_000, maxRetries: 1 }, last: { timeout: 50_000, maxRetries: 0 } };
 
 /**
- * What a project was drafted from, as it may leave the server: no email, phone number, student number or secret, whatever was
- * done to it when it was stored. Nothing where the page is all that may be used, because a graph keeps its numbers back on the copy
- * that is live or on the one they are changing, and where the text can't be read just now.
+ * What a project was drafted from, as it may leave the server (sendable), whatever was done to it when it was stored. Nothing where
+ * the page is all that may be used, because a graph keeps its numbers back on the copy that is live or on the one they are changing,
+ * and where the text can't be read just now.
  */
 async function sourceOf(userId: string, { id, published, doc }: ExhbtRecord): Promise<string> {
   if (keepsNumbersBack(doc) || (published && keepsNumbersBack(published))) return "";
   const text = await loadDraftSource(userId, id).catch(() => null);
-  return text ? tidied(tidyForSending(text, true)).trim() : "";
+  return text ? sendable(text) : "";
 }
 
 /**

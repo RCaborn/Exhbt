@@ -516,8 +516,8 @@ export const asked: Form = {
   },
   press(g, k) {
     const all = marksOf(g).length,
-      q = midsOf(g)[k - all];
-    if (k >= all && q)
+      q = k < all ? undefined : midsOf(g)[k - all];
+    if (q)
       return {
         title: midName(g, q),
         rows: [

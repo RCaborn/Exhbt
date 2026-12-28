@@ -228,8 +228,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           <li>drafting a project&rsquo;s write-up from your project material, and rewriting a block when you ask;</li>
           {lines && (
             <li>
-              writing short lines for your CV or a form on a job link (see &ldquo;Job links&rdquo;): the company, the role, the
-              job description, and every project you have published, with the text each was drafted from, are sent;
+              writing short lines to paste into your CV or an employer&rsquo;s form (see &ldquo;Job links&rdquo;): the company, the role, the
+              job description, and every project you have published, with the words of the files and notes each was drafted from, are sent;
             </li>
           )}
           <li>
@@ -292,10 +292,11 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           )}{" "}
           {lines && (
             <>
-              When you first open a job link that isn&rsquo;t live yet, and again when you ask, we send Anthropic the company, the role, the
-              description, the words of every project you have published and the text each was drafted from. It writes short
-              lines from them that answer the description. We first take email addresses, UK phone numbers, student numbers and lines that look
-              like passwords or keys out of the text a project was drafted from. We can miss some, and people&rsquo;s names stay in. Only you
+              When you open a job link that isn&rsquo;t live and has no lines yet, and again when you ask, we send Anthropic the company, the role, the
+              description, the words of every project you have published, and the words of the files and notes each was drafted from. It writes short
+              lines from them that answer the description. If a graph in a project protects its real numbers, we send only the words on that
+              project&rsquo;s page. We first take email addresses, UK phone numbers, student numbers that are labelled as one, and lines that look
+              like passwords or keys out of your files and notes. We can miss some, and people&rsquo;s names stay in. Only you
               see the lines. We keep them, with your changes, until you delete the link or your account, and we keep a record of
               each time some were written.{" "}
             </>
@@ -404,7 +405,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>Your content</h2>
         <p>
           You keep ownership of everything you upload and write. You give us a licence to store it, process it to
-          provide the service (including sending it to our AI provider when you ask for a draft or a job match), and
+          provide the service (including sending it to our AI provider when you ask for a draft or a job match
+          {lines && ", or open a job link that has no lines yet"}), and
           show published projects to anyone with the link. The licence ends when you delete the content or your account,
           apart from copies in backups that age out. You can delete your account at any time from the Account page; if
           you pay for a plan, that cancels the plan first, so it won&rsquo;t renew.

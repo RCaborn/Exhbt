@@ -39,7 +39,7 @@ import type { Made } from "./stages-made";
 type Kit = {
   w: Told;
   g: Graph;
-  /** Every mark, and those with a number. */ marks: One[];
+  /** Every mark, and those with a number. */ marks: readonly One[];
   real: One[];
   made?: Made;
   /** What each dot is, or "" where all the graph knows is that it's a dot. */ thing: (n: number) => string;

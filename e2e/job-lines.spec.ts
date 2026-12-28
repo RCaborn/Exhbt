@@ -134,13 +134,19 @@ test.describe("Having them written", () => {
     let answer: object = { ok: false, reason: "goes" };
     await page.route("**/api/job-links/*/lines", (r) => r.fulfill({ json: answer }));
     await button(page, "Try again").click();
-    await expect(panel(page)).toContainText("That’s ten goes today. You can ask again tomorrow.");
+    await expect(panel(page)).toContainText("That’s ten goes in 24 hours. Try again later.");
     await expect(panel(page).getByRole("button")).toHaveCount(0);
     await visit(page, id);
     answer = { ok: true, cards: [] };
     await button(page, "Write my lines").click();
     await expect(panel(page)).toContainText("Your projects gave no lines for this advert.");
     await expect(button(page, "Try again")).toBeVisible();
+    // Another tab has deleted the link or turned the lines off: asking again could never help.
+    await page.unroute("**/api/job-links/*/lines");
+    await page.route("**/api/job-links/*/lines", (r) => r.fulfill({ status: 404, json: { error: "Not found" } }));
+    await button(page, "Try again").click();
+    await expect(panel(page)).toContainText("This link or its lines have changed since you opened the page. Reload it.");
+    await expect(panel(page).getByRole("button")).toHaveCount(0);
   });
 
   test("with no connection it says so and the page can still be worked on; back online, the second try brings them", async ({ page, context }) => {
@@ -485,10 +491,10 @@ test.describe("Whose they are", () => {
     await expect(again(page)).toHaveCount(0);
   });
 
-  test("a project taken down since keeps its lines, without its title", async ({ page }) => {
+  test("a project taken down since keeps its lines, and its card says it isn't live", async ({ page }) => {
     await open(page, "down", { lines: [{ from: "a-project-taken-down", lines: [{ text: "Ran a survey nobody can open now.", ask: "machine learning in Python" }] }, LINES[0]!] });
     await expect(line(cards(page).first())).toHaveValue("Ran a survey nobody can open now.");
-    await expect(cards(page).first().locator(".pe-cv-foot > p")).toHaveCount(0);
+    await expect(cards(page).first().locator(".pe-cv-foot > p")).toHaveText("From a project that isn’t live now.");
     await expect(cards(page).first().getByRole("button", { name: "Copy the line for machine learning in Python" })).toBeVisible();
   });
 
@@ -601,8 +607,8 @@ test("the privacy page says what is sent and kept only while everyone has them",
   };
   // Written out here on purpose, so a change to them is made twice.
   const NEW = [
-    "writing short lines for your CV or a form on a job link (see “Job links”): the company, the role, the job description, and every project you have published, with the text each was drafted from, are sent;",
-    "When you first open a job link that isn’t live yet, and again when you ask, we send Anthropic the company, the role, the description, the words of every project you have published and the text each was drafted from. It writes short lines from them that answer the description. We first take email addresses, UK phone numbers, student numbers and lines that look like passwords or keys out of the text a project was drafted from. We can miss some, and people’s names stay in. Only you see the lines. We keep them, with your changes, until you delete the link or your account, and we keep a record of each time some were written. A visit to the link adds one",
+    "writing short lines to paste into your CV or an employer’s form (see “Job links”): the company, the role, the job description, and every project you have published, with the words of the files and notes each was drafted from, are sent;",
+    "When you open a job link that isn’t live and has no lines yet, and again when you ask, we send Anthropic the company, the role, the description, the words of every project you have published, and the words of the files and notes each was drafted from. It writes short lines from them that answer the description. If a graph in a project protects its real numbers, we send only the words on that project’s page. We first take email addresses, UK phone numbers, student numbers that are labelled as one, and lines that look like passwords or keys out of your files and notes. We can miss some, and people’s names stay in. Only you see the lines. We keep them, with your changes, until you delete the link or your account, and we keep a record of each time some were written. A visit to the link adds one",
     "We also keep the days you press “Copy link” or copy your lines with the link. We keep the times",
   ];
   const on = await said("lines.tiles");
@@ -610,4 +616,12 @@ test("the privacy page says what is sent and kept only while everyone has them",
   const off = await said("tiles");
   expect(off).not.toMatch(/short lines|your lines|lines with the link/);
   expect(off).toContain("We also keep the days you press “Copy link”. We keep the times");
+  // The terms say when what somebody wrote goes to the AI.
+  const terms = async (set: string) => {
+    await page.request.get(`/dev/pages?set=${set}`, { maxRedirects: 0 });
+    await page.goto("/legal/terms");
+    return (await page.locator(".prose-read").innerText()).replace(/\s+/g, " ");
+  };
+  expect(await terms("lines.tiles")).toContain("when you ask for a draft or a job match, or open a job link that has no lines yet), and");
+  expect(await terms("tiles")).toContain("when you ask for a draft or a job match), and");
 });

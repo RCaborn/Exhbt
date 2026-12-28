@@ -11,9 +11,9 @@ A student who applies for a job needs words for the CV and the form as much as a
 On the page they make for one job, under the link's own row, a student sees "Lines for this job": short CV lines written from their own live projects over what the advert asks for. They check them, change them where they stand and copy one card or all of them. Where no project shows something the advert asks for, the card says so, and a line of their own can go there.
 
 - **Only the student sees them.** They are never in the page an employer gets, in the data sent with it, or in "See as a visitor".
-- **A new link's lines are written by themselves,** once, when its page is first opened. A link that is already on waits for "Write my lines".
+- **A new link's lines are written by themselves** when its page is opened. If they don't come, or the tab is closed before they do, the next visit asks again. A link that is already on waits for "Write my lines".
 - **What a student has changed is theirs.** "Write them again" replaces the rest and leaves those cards alone, and Undo brings the old ones back.
-- **Each project may answer, on the page or not.** A line from a project that isn't on the page says so, since an employer who opens the link won't find it there.
+- **Each project may answer, on the page or not.** A line from a project that isn't on the page says so, since an employer who opens the link won't find it there. So does one from a project that has been taken down since.
 
 ## How a line is written
 
@@ -54,18 +54,19 @@ Whatever is read or saved goes through `readCards` (`lib/jobs/cards.ts`), which 
 
 **The route stores nothing.** `POST /api/job-links/<id>/lines` answers with the lines, and the editor puts them in as a change of the link's page. So the student's words and the AI's are saved by one writer, in order, with the same Undo and the same "Saved". If the route stored them too, an answer that came while somebody was typing could write over their words. It is a route and not a server action because Next runs a page's actions one at a time: a save would wait behind a minute of writing.
 
-A tab closed while the lines are being written loses that answer, and the next visit asks again.
+A tab closed while the lines are being written loses that answer, and the next visit asks again. Cloudflare gives the first one 30 seconds more. If it takes longer it is cut off there, its go stays used, and nobody writes down what it cost.
 
 ## Limits
 
-A person may ask ten times a day (`GOES_A_DAY`, `lib/jobs/lines-wire.ts`). A go is counted before the call and the count is looked at again, so that several at once can't pass the limit, and it is given back if nothing came. The day's limit on failed calls holds too, with a count of its own: a new link asks by itself, so lines that fail never stop somebody making a job link.
+A person may ask ten times in 24 hours (`GOES_A_DAY`, `lib/jobs/lines-wire.ts`), the asks a new link's page makes by itself among them. A go is counted before the call and the count is looked at again, so that several at once can't pass the limit. It is given back if the calls failed, and kept if they answered with no line that could be used. The day's limit on failed calls holds too, with a count of its own: a new link asks by itself, so lines that fail never stop somebody making a job link.
 
 ## What is sent
 
-The company, the role, the advert, and for every live project its published words and the text it was drafted from. Email addresses, UK phone numbers, student numbers and lines that look like passwords or keys are taken out of that text first (`lib/job-lines.ts`). A project with a graph that keeps its numbers back, on the live copy or the one being changed, sends only its page. The privacy page says all this while the switch is on for everyone.
+The company, the role, the advert, and for every live project its published words and the words of the files and notes it was drafted from. Email addresses, UK phone numbers, student numbers and lines that look like passwords or keys are taken out of those first (`sendable`, `lib/jobs/line-project.ts`). A student number is known by the words beside it, by the heading of its column or by standing in a file's name. One alone on a cover page stays, because code can't tell it from a result. A project with a graph that keeps its numbers back, on the live copy or the one being changed, sends only its page. The privacy page says all this while the switch is on for everyone, and the terms say when it is sent.
 
 ## What waits
 
 - A founder's own try, on real job links.
 - The privacy page's words need a founder's yes before the switch goes on for everyone (LAUNCH.md).
+- The note over the link can still say "No project shows Tableau" above a line that says the student used it. The note is made with the link, from the projects' pages, and the lines read their files too.
 - Nobody has measured the lines with real students' projects.

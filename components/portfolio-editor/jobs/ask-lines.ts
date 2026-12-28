@@ -13,8 +13,10 @@ import { J } from "./words";
  * put in as a change of the link's page, so it is saved, and taken back by Undo, as any other is.
  */
 
+/** `gone`: the link or the lines are no longer there to be asked about, as when another tab has deleted the one or turned off the other. */
+type Answer = LinesAnswer | { ok: false; reason: "gone" };
 /** How a link's asking stands. Nothing while none is under way and the last one went well. `empty`: an answer with nothing in it. */
-export type Asking = "writing" | "empty" | NoLines;
+export type Asking = "writing" | "empty" | "gone" | NoLines;
 
 const kept = <T,>() => {
   const atoms = new WeakMap<Runtime, Atom<Record<string, T>>>();
@@ -33,14 +35,15 @@ export const openOf = kept<boolean>();
 const WAIT_MS = 180_000;
 
 /** By whose and which link: the answers on their way, and those that came when nobody was here to take them. */
-const answers = new Map<string, Promise<LinesAnswer>>();
+const answers = new Map<string, Promise<Answer>>();
 const keyOf = (owner: string, id: string) => `${owner} ${id}`;
 /** Whether an answer for this link is on its way, or waits to be taken. */
 export const awaited = (owner: string, id: string): boolean => answers.has(keyOf(owner, id));
 
-async function send(id: string, first: boolean): Promise<LinesAnswer> {
+async function send(id: string, first: boolean): Promise<Answer> {
   try {
     const r = await fetch(`/api/job-links/${id}/lines`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ first }), signal: AbortSignal.timeout(WAIT_MS) });
+    if (r.status === 404) return { ok: false, reason: "gone" };
     const a = (await r.json()) as LinesAnswer;
     return a.ok === true && Array.isArray(a.cards) ? a : { ok: false, reason: a.ok === false && a.reason in J.lines.none ? a.reason : "ai" };
   } catch (e) {

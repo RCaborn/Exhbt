@@ -94,8 +94,9 @@ function Panel({ link, cards, advert, young, shown }: { link: JobPage; cards: Jo
   const list = cards ?? [];
   const many = list.filter((c) => c.from).length > 1;
   const footOf = (c: JobCard) => {
-    const title = c.from && titles.get(c.from);
-    if (!title) return undefined;
+    if (!c.from) return undefined;
+    const title = titles.get(c.from);
+    if (!title) return W.notLive;
     return picks?.some((p) => p.exhbtId === c.from) ? (many ? title : undefined) : W.notOnPage(title);
   };
   const draw = (c: JobCard, at: number) => <Card key={cardKey(c)} id={id} card={c} at={at} title={c.from ? titles.get(c.from) : undefined} foot={footOf(c)} copy={copy} />;

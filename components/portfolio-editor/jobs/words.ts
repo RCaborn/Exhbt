@@ -79,6 +79,7 @@ export const J = {
     /** A line at LINE_CHARS. */
     full: (n: number) => `A line stops at ${n} characters, so this one is full.`,
     notOnPage: (t: string) => `${t}${/[.?!…]$/.test(t) ? "" : "."} It isn’t on this page.`,
+    notLive: "From a project that isn’t live now.",
     copy: "Copy",
     copyOf: (n: number, about: string) => `Copy ${n === 1 ? "the line" : "the lines"} ${about}`,
     copied: (n: number) => (n === 1 ? "Line copied" : "Lines copied"),
@@ -98,11 +99,12 @@ export const J = {
     none: {
       empty: "Your projects gave no lines for this advert.",
       ai: "Your lines didn’t come through.",
-      goes: "That’s ten goes today. You can ask again tomorrow.",
-      failures: "Your lines didn’t come through today. You can ask again tomorrow.",
+      goes: "That’s ten goes in 24 hours. Try again later.",
+      failures: "Your lines haven’t come through. You can ask again in a day.",
       "no advert": "This link has no advert with it, so there’s nothing to write lines for.",
       plan: `Lines for a job come with ${PLAN_NAMES.max}.`,
       session: "You’re logged out. Log in again to have your lines written.",
+      gone: "This link or its lines have changed since you opened the page. Reload it.",
     },
     wrote: "wrote your lines",
     wroteAgain: "wrote your lines again",

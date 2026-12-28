@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { linkOfRanking, rankingOf } from "../lib/job-link-edit";
 import { allText, cardKey, CARDS_KEPT, cardText, dropLine, LINE_CHARS, LINES_A_CARD, partsOf, readCards, sameCards, takeBack, typeLine, withAnswer } from "../lib/jobs/cards";
+import { sendable } from "../lib/jobs/line-project";
 import { ASK_CHARS, askIn, CARDS, GAPS, LINE_WORDS, lineFault, LINES, LINES_EACH, mockLines, saidAlready, startsWithVerb, tidyLines, UNDER, type JobCard, type LeftOut, type LineProject, type RawLines } from "../lib/jobs/lines";
 import { asStored, on, STORES, tables } from "./graphs-stores";
 
@@ -19,6 +20,34 @@ Found: Balances worked out rose from 17 to 22 of 40, which could be chance
 Would do next: Keep the line, which costs nothing, and run a third audit in the spring with more charts`;
 const under = (line: string, facts = AUDIT, ask = "") => lineFault(line, { facts, ask, thing: "", under: true });
 const whole = (line: string, thing: string, facts = AUDIT, ask = "") => lineFault(line, { facts, ask, thing });
+
+test.describe("What of somebody's files is sent", () => {
+  test("a column of student numbers, emails and phones goes, whoever they belong to, and what was measured stays", () => {
+    const sheet = ["Student number | Email            | Mobile       | Hours slept", "21012345       | sj1@example.org  | 07700 900123 | 6.5", "21054321       |                  | 07700900456  | 7", "2 more rows not shown"];
+    const text = `File: sleep.csv\n${sheet.join("\n")}\n\nFile: totals.csv\nWeek | Steps\n1 | 21054321\n\nNotes: ten of us`;
+    const sent = sendable(text);
+    expect(sent).not.toMatch(/21012345|sj1|07700|900123|900456/);
+    expect(sent).toContain("Student number | Email            | Mobile       | Hours slept");
+    expect(sent.split("\n").filter((l) => /\| (?:6\.5|7)$/.test(l))).toHaveLength(2);
+    // The heading holds for its own table alone: the same digits under "Steps" are a count.
+    expect(sent).toContain("1 | 21054321");
+    expect(sent.split("\n")).toHaveLength(text.split("\n").length);
+  });
+
+  test("a number in a file's name goes, and two files that differ by nothing else keep names of their own", () => {
+    const sent = sendable("File: 21012345_dissertation.pdf\nStudent number: 21012345\nThe bus was late 21 times.\n\nFile: 40213.csv\nDay | Late\nMon | 3\n\nFile: 40214.csv\nDay | Late\nTue | 4");
+    expect(sent.split("\n").filter((l) => l.startsWith("File: "))).toEqual(["File: dissertation.pdf", "File: file.csv", "File: file 2.csv"]);
+    expect(sent).not.toMatch(/21012345|4021/);
+    expect(sent).toContain("The bus was late 21 times.");
+    expect(sent).toContain("Mon | 3");
+  });
+
+  test("a line with a password goes whole, and text with neither files nor tables comes back as it was", () => {
+    expect(sendable("Notes\npassword = 'hunter2'\nTwelve loaves a day")).toBe("Notes\nTwelve loaves a day");
+    expect(sendable("I counted the unsold bread each night for a month.\n\nIt fell by a third.")).toBe("I counted the unsold bread each night for a month.\n\nIt fell by a third.");
+    expect(sendable("")).toBe("");
+  });
+});
 
 test.describe("What a line is held to", () => {
   test("a real line passes", () => {

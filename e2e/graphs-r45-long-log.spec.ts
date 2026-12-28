@@ -1,7 +1,9 @@
 import { test } from "@playwright/test";
+import { depthsOf } from "../components/graphs/depths";
 import { figure } from "../components/graphs/draw/figure";
 import { slim } from "../components/graphs/draw/asked/lines";
 import { PLOT_LIMITS } from "../lib/graphs/limits";
+import { DEFAULT_THEME } from "../lib/portfolio-themes";
 import { is } from "./graphs";
 import { ask, withFile } from "./fixtures/graphs/cases/r15-asked-kit";
 
@@ -52,5 +54,10 @@ test("a log of 5,040 readings draws in seconds, and as the same line", async () 
       took = (performance.now() - from) / 1000;
     is("both widths are drawn in seconds", took < 20, `${took.toFixed(1)} s`);
     is("with a line and the limit's name", JSON.stringify(svgs).includes("gx-l") && JSON.stringify(svgs).includes("Mould limit"));
+    // The words under it are read mark by mark. Until 28 December they worked out all 5,040 marks again for each one, and took longer than the drawing.
+    const then = performance.now(),
+      words = depthsOf(made.g.recipe, made.g.data, DEFAULT_THEME),
+      more = (performance.now() - then) / 1000;
+    is("so are the words of how it was done", !!words && more < 3 + took, `${more.toFixed(1)} s`);
   }
 });
