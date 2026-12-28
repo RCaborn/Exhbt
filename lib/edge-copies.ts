@@ -1,4 +1,4 @@
-import { APP_HOST, MARKETING_HOST } from "./hosts";
+import { APEX, APP_HOST, isPersonsPage, MARKETING_HOST } from "./hosts";
 import { inAppBrowser } from "./start/in-app";
 
 /**
@@ -34,7 +34,7 @@ const SHELF_MS = 500;
 export const NO_COPY = "data-no-copy";
 
 const PAGES: Record<string, RegExp> = {
-  [MARKETING_HOST]: /^\/(?:|pricing|universities|what-is-an-exhbt|how-to-read-an-exhbt|demo|(?:demo|legal)\/[a-z0-9-]+|affiliates(?:\/(?:kit|terms))?|robots\.txt|sitemap\.xml|og\/[a-z0-9-]+\.png)$/,
+  [MARKETING_HOST]: /^\/(?:|start|pricing|universities|what-is-an-exhbt|how-to-read-an-exhbt|demo|(?:demo|legal)\/[a-z0-9-]+|affiliates(?:\/(?:kit|terms))?|robots\.txt|sitemap\.xml|og\/[a-z0-9-]+\.png)$/,
   [APP_HOST]: /^\/(?:login|login\/new|build)$/,
 };
 /** Whether a public address has a copy, for the two hosts the site itself answers at. A person's own address never has one: what they take down has to be gone at once. */
@@ -43,7 +43,7 @@ export const hasCopy = (host: string, path: string): boolean => !!PAGES[host]?.t
 /** What may stand behind the "?" on www and has a copy of its own: the look an example is drawn in, and the name in somebody's link. (On app a name is counted as the start is drawn.) */
 const ASKED: Record<string, RegExp> = { look: /^[a-z0-9]{1,20}$/, with: /^[a-z0-9-]{1,30}$/ };
 /** What other sites hang on a link to follow it. No page reads these on the server, so they get the page's own copy. */
-const FOLLOWED = /^(?:utm_[a-z_]{1,20}|fbclid|gclid|gbraid|wbraid|msclkid|ttclid|twclid|li_fat_id|igsh|igshid|mc_cid|mc_eid|srsltid)$/;
+const FOLLOWED = /^(?:utm_[a-z_]{1,20}|fbclid|gclid|gbraid|wbraid|gad_[a-z]{1,20}|msclkid|ttclid|twclid|li_fat_id|igsh|igshid|mc_cid|mc_eid|srsltid)$/;
 
 /** Cloudflare's own cookies, which no page reads. Any other means somebody we may know something about. */
 const NOT_OURS = /^(?:__cf_bm|cf_clearance|_cfuvid|__cflb)$/;
@@ -55,6 +55,9 @@ const aStranger = (cookies: string | null) => (cookies ?? "").split(";").every((
  */
 export const ROBOT =
   /bot|crawl|spider|slurp|preview|lighthouse|google|facebookexternalhit|facebookcatalog|whatsapp|tumblr|vkshare|yandex|sogou|yeti|ia_archiver|embedly|outbrain|w3c_validator/i;
+
+/** The ads page is one of two: another for somebody from a person's page (adsPageAt, lib/home-switch.ts). That one is drawn as if they came from here, an address that is nobody's. */
+const A_PERSONS_PAGE = `https://somebody.${APEX}/`;
 
 /** Next's own headers for a part of a page, which it asks for when a link on our site is pressed. */
 const PARTS = ["rsc", "next-router-prefetch", "next-router-segment-prefetch", "next-router-state-tree", "next-url"];
@@ -90,9 +93,11 @@ export async function copyOf(request: Request, release: string | undefined): Pro
   // Next knows a robot by its name.
   const headers = new Headers({ host: url.host, "x-forwarded-proto": "https", "user-agent": robot ? "exhbt-copy (like Twitterbot)" : "exhbt-copy", accept: part ? "*/*" : "text/html" });
   for (const name of PARTS) if (part && h.has(name)) headers.set(name, h.get(name)!);
+  const persons = url.pathname === "/start" && isPersonsPage(h.get("referer"));
+  if (persons) headers.set("referer", A_PERSONS_PAGE);
   const kind = part ? await short(PARTS.map((name) => h.get(name) ?? "").join("\n")) : robot ? "robot" : "page";
   return {
-    at: `https://${url.host}/.copies/${release}/${kind}${url.pathname}${words}`,
+    at: `https://${url.host}/.copies/${release}/${kind}${persons ? "-from-a-person" : ""}${url.pathname}${words}`,
     ask: new Request(`https://${url.host}${url.pathname}${words}`, { headers }),
     keptFor: url.host === APP_HOST || asked.has("with") || url.pathname === "/affiliates/kit" ? TOLD_S : KEPT_S,
   };

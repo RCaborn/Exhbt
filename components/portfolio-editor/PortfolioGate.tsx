@@ -171,6 +171,8 @@ function useFresh(owner: string, loadedAt: string): { state: "yes" | "wait" | "f
   return {
     state: fresh ? "yes" : failed ? "failed" : "wait",
     retry: () => {
+      // The button goes with its banner, and the focus would go with the button.
+      document.getElementById("main")?.focus({ preventScroll: true });
       setFailed(false);
       setAttempt((n) => n + 1);
     },

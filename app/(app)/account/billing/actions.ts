@@ -9,7 +9,9 @@ import { LEGAL_UPDATED, PLAN_FACTS_UPDATED } from "@/lib/legal";
 import { paymentPageOpen, rememberPaymentPage } from "@/lib/open-payment";
 import { affiliatesHere } from "@/lib/pages-here-server";
 import { checkoutPriceProblem, publicStripeReason } from "@/lib/payments";
-import { paySentence } from "@/lib/plan-facts";
+import { MOVE_FAILED, OFF_FOR_PREMIUM, paySentence } from "@/lib/plan-facts";
+import { moveNote } from "@/lib/plan-move";
+import { CARD_ONLY_DAYS, moveFrom, OPEN_S, type MoveNow } from "@/lib/plan-move-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES, setPlanForDevelopment } from "@/lib/store";
 import { isPaidPlan, isStripeConfigured, paymentsOpen, priceForPlan, stripe, type PaidPlan, type Stripe } from "@/lib/stripe";
@@ -45,8 +47,20 @@ export async function saySenderAction(_: string | null, form: FormData): Promise
 }
 
 /**
+ * What comes off for Premium, as a coupon for this one page (decision 0068). It can be used once, on one payment, and goes out of date
+ * soon after the page has closed.
+ */
+async function offForPremium({ left }: MoveNow, currency: string): Promise<Stripe.Checkout.SessionCreateParams.Discount[]> {
+  if (left === 0) return [];
+  const coupon = await stripe().coupons.create({ amount_off: left, currency, duration: "once", max_redemptions: 1, redeem_by: Math.floor(Date.now() / 1000) + OPEN_S + 3600, name: OFF_FOR_PREMIUM });
+  return [{ coupon: coupon.id }];
+}
+
+/**
  * Opens Checkout. Two refusals never stop somebody paying. If it's our word for the button, Stripe's own stands there. If it's a
  * customer Stripe doesn't know, one from its test mode once the live keys are in or one deleted in its dashboard, they pay as a new one.
+ * Everything else in the order goes again as it was, and any other refusal opens nothing: what comes off for Premium (`discounts`) is
+ * never left out, because their page has told them the sum without it.
  */
 async function openCheckout(order: Stripe.Checkout.SessionCreateParams, email: string): Promise<Stripe.Checkout.Session> {
   const { sessions } = stripe().checkout;
@@ -83,8 +97,12 @@ export async function startCheckout(plan: PaidPlan, form: FormData) {
 
   const store = getStore();
   const existing = await store.getSubscription(user.id);
-  // Already paying: changes go through the portal, so nobody ends up with two subscriptions.
-  if (existing && LIVE_SUBSCRIPTION_STATUSES.includes(existing.status)) redirect(`${PAGE}?status=already`);
+  // Already paying: from Premium they can move to Max, which takes its place (decision 0068), so nobody ends up with two subscriptions.
+  const found = existing && LIVE_SUBSCRIPTION_STATUSES.includes(existing.status) ? await moveFrom(existing, plan) : null;
+  // The order page asks Stripe again, and says so if it still doesn't answer.
+  if (found === "away") redirect(`${orderPage(plan)}&status=away`);
+  if (typeof found === "string") redirect(`${PAGE}?status=${found}`);
+  const move: MoveNow | null = found;
 
   // A plan starts as soon as it's paid for, inside the days the buyer has to change their mind, so they must ask for
   // that first (regulation 19(2)(b) of SI 2026/1275): the tick above the button. Without it
@@ -95,9 +113,12 @@ export async function startCheckout(plan: PaidPlan, form: FormData) {
     redirect(errorUrl("Something went wrong on our side, so nothing went to Stripe and nothing was charged. Please try again."));
   }
   if (form.get("startNow") !== "on") redirect(`${orderPage(plan)}&status=agree#start-now`);
+  // The page showed one sum, and today's is another: midnight has passed, a payment has changed, or Premium has started or ended since.
+  // What the form says is only compared.
+  if ((form.get("left") ?? "") !== (move ? `${move.left}` : "")) redirect(`${orderPage(plan)}&status=changed`);
   // The record of that request: the plan, its price as the page showed it, and the dates of the terms and of the facts they
   // read there, so that we can say later which words they saw. None of it is sent to Stripe.
-  await store.logEvent("start_now_requested", user.id, { plan, price: priceEach(plan), terms: LEGAL_UPDATED.terms, facts: PLAN_FACTS_UPDATED });
+  await store.logEvent("start_now_requested", user.id, { plan, price: priceEach(plan), terms: LEGAL_UPDATED.terms, facts: PLAN_FACTS_UPDATED, ...(move && { left: move.left, replaces: move.replaces }) });
 
   const origin = await siteOrigin();
   await store.logEvent("upgrade_clicked", user.id, { plan, from: "billing" });
@@ -109,25 +130,29 @@ export async function startCheckout(plan: PaidPlan, form: FormData) {
       recurring: priceObj.recurring ? { interval: priceObj.recurring.interval } : null,
     });
     if (problem) redirect(errorUrl(problem));
-    const order = { plan, price };
+    const order = { plan, price, ...(move && { left: move.left, replaces: move.replaces }) };
+    const back = `${origin}${PAGE}?status=${move ? "moved" : "success"}`;
     const open = await paymentPageOpen(store, user.id, order);
-    if (open) redirect(open === "paid" ? `${PAGE}?status=success` : open.url);
+    if (open === "away") redirect(`${orderPage(plan)}&status=away`);
+    if (open) redirect(open === "paid" ? back.slice(origin.length) : open.url);
+    const note = { user_id: user.id, plan, ...(move && moveNote(move)) };
     const session = await openCheckout({
       mode: "subscription",
       line_items: [{ price, quantity: 1 }],
       // Reuse the Stripe customer from an earlier subscription, so their history stays in one place.
       ...(existing?.customerId ? { customer: existing.customerId } : { customer_email: user.email }),
       client_reference_id: user.id,
-      metadata: { user_id: user.id, plan },
-      subscription_data: { metadata: { user_id: user.id, plan } },
-      // A new-joiner discount can be a Stripe promotion code later, with no code change.
-      allow_promotion_codes: true,
-      success_url: `${origin}${PAGE}?status=success`,
+      metadata: note,
+      subscription_data: { metadata: note },
+      // A new-joiner discount can be a Stripe promotion code later, with no code change. Not in a move: Stripe takes a discount of ours
+      // or a code, never both.
+      ...(move ? { discounts: await offForPremium(move, priceObj.currency), ...(move.closes && { expires_at: move.closes }), ...(move.days <= CARD_ONLY_DAYS && { allowed_payment_method_types: ["card" as const] }) } : { allow_promotion_codes: true }),
+      success_url: back,
       cancel_url: `${origin}${PAGE}?status=cancelled`,
       // The last press has to say that it means paying, or nobody is bound by it (s.257(2) and (5) of the Digital Markets,
       // Competition and Consumers Act 2024): the button says so, and so does the sentence beside it.
       submit_type: "pay",
-      custom_text: { submit: { message: paySentence(plan) } },
+      custom_text: { submit: { message: paySentence(plan, undefined, move ?? undefined) } },
     }, user.email);
     if (!session.url) redirect(errorUrl("Stripe did not return a checkout page. Nothing was charged."));
     await rememberPaymentPage(store, user.id, order, session.id);
@@ -136,28 +161,21 @@ export async function startCheckout(plan: PaidPlan, form: FormData) {
     unstable_rethrow(e);
     // The message only: a Stripe error object can carry the request, and that carries the key.
     console.error("startCheckout failed", e instanceof Error ? e.message : "unknown");
-    redirect(errorUrl(stripeSaid(e)));
+    redirect(errorUrl(move ? MOVE_FAILED : stripeSaid(e)));
   }
 }
 
-/**
- * Opens the Stripe Billing Portal (card, invoices, cancel). With `change`, it opens straight on
- * the plan-change screen, which is how someone moves between Premium and Max.
- */
-export async function openPortal(change = false) {
+/** Opens the Stripe Billing Portal (card, invoices, cancel). Plans aren't changed there: a move to Max is an order of its own. */
+export async function openPortal() {
   const user = await signedIn();
   if (!isStripeConfigured()) redirect(`${PAGE}?status=unavailable`);
   const sub = await getStore().getSubscription(user.id);
   if (!sub?.customerId) redirect(`${PAGE}?status=no-subscription`);
   const origin = await siteOrigin();
-  const live = LIVE_SUBSCRIPTION_STATUSES.includes(sub.status);
   try {
     const session = await stripe().billingPortal.sessions.create({
       customer: sub.customerId,
       return_url: `${origin}${PAGE}`,
-      ...(change && live
-        ? { flow_data: { type: "subscription_update" as const, subscription_update: { subscription: sub.subscriptionId } } }
-        : {}),
     });
     redirect(session.url);
   } catch (e) {

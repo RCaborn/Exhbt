@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import { demoExhbts } from "../lib/exhbt";

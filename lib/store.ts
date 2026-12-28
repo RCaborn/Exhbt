@@ -277,9 +277,10 @@ export type EventName =
   // The tick on "Check your order" (app/(app)/account/billing/actions.ts): the person asked for their plan to start as soon as
   // they've paid, inside the days they have to change their mind (regulation 19(2)(b) of SI 2026/1275). props: plan, price (as
   // the page showed it), and the dates of the terms and of the facts they read there (LEGAL_UPDATED.terms and PLAN_FACTS_UPDATED).
+  // A move from Premium to Max (decision 0068) adds left (pence, what came off for Premium) and replaces (Stripe's id for it).
   | "start_now_requested"
   // Stripe's page for that order was made (lib/open-payment.ts), so that a second isn't left open beside it. props: plan, price
-  // (Stripe's id), facts (PLAN_FACTS_UPDATED) and session (the page, by Stripe's id).
+  // (Stripe's id), facts (PLAN_FACTS_UPDATED) and session (the page, by Stripe's id); and left and replaces, as above, for a move.
   | "checkout_opened"
   | "username_claimed"
   /** A name somebody on Free was told they can't have (decision 0045). Counted by person, with no name in it. */
@@ -333,7 +334,7 @@ export type EventName =
   | "first_publish_emailed"
   // Claimed once per subscription, just before the email confirming a new plan is sent, and given back when the send
   // fails or gives no answer in time (lib/plan-notices.ts, claimEventOnce with per "subscription"). props: plan,
-  // subscription (Stripe's id) and claim.
+  // subscription (Stripe's id) and claim; for a move from Premium, left and replaces too, as start_now_requested has them.
   | "plan_confirmation_emailed"
   // A confirmation of a new plan that wasn't sent (lib/plan-notices.ts). props: plan, subscription (Stripe's id) and
   // reason: "no address", "error" or "timeout", never the error's own words.
@@ -343,6 +344,9 @@ export type EventName =
   // (the renewal, or the day the plan stops), noticeKey (what is sent once) and claim; or, for one that didn't go, reason.
   | "plan_notice_emailed"
   | "plan_notice_failed"
+  // A plan paid for once its account had gone, ended by the webhook (app/api/stripe/webhook/route.ts), with no user. props: plan and
+  // subscription (Stripe's id), for the founders' refund. Kept for thirty days, as long as /admin shows it.
+  | "paid_without_account"
   // One for each run of the reminders' job, with no user (lib/plan-reminders.ts). props: counts. Kept for two days.
   | "plan_reminders_ran"
   // Failed AI calls (lib/ai-failures.ts, decision 0029): feature, reason, status and tokens, never any text.
@@ -358,7 +362,9 @@ export type EventName =
   // When we began to keep times for this person: no props.
   | "job_link_opened"
   | "job_link_copied"
-  | "job_link_times_began";
+  | "job_link_times_began"
+  // Resend turned an email away because the day's or the month's are used up (lib/email/send.ts). No user and no address: props reason.
+  | "emails_used_up";
 
 /** A Stripe subscription as we keep it (the `subscriptions` table). No amounts or card details. */
 export type SubscriptionRecord = {
@@ -516,6 +522,8 @@ export interface Store {
   saveRoadmapOutput(id: string, output: Roadmap): Promise<boolean>;
   /** Atomically marks the roadmap email as sent. Returns false if it was already sent. */
   markEmailSent(id: string): Promise<boolean>;
+  /** It was turned away, so the page doesn't say it went. */
+  unmarkEmailSent(id: string): Promise<void>;
   setMarketingOptIn(email: string, optIn: boolean): Promise<void>;
   /** Records the gate's details. The email is set only if the roadmap has none yet. */
   unlockRoadmap(id: string, details: UnlockDetails): Promise<void>;
@@ -552,8 +560,11 @@ export interface Store {
   deleteUserData(userId: string, email?: string): Promise<void>;
 
   /* Phase 2: portfolios and exhbts (docs/phase-2.md) */
-  /** The plan that applies now: an active subscription, else an institution licence, else free. */
-  planFor(userId: string): Promise<Plan>;
+  /**
+   * The plan that applies now: an active subscription, else an institution licence, else free. With `once`, the one that will
+   * apply when that subscription (Stripe's id) is over, on the day it stops.
+   */
+  planFor(userId: string, once?: { subscription: string; at: string }): Promise<Plan>;
   /** A person's profile, for any page. Never their aim: a public page reads this. */
   getPortfolioProfile(userId: string): Promise<PortfolioProfile>;
   /** The same with their aim, for the owner's own builder only. Never call it for a page anyone else can open. */
@@ -944,6 +955,8 @@ const ideaFields = (p: Project) => ({
 
 /** What the database said, with its code, which tells one refusal from another (lib/affiliates-server.ts). */
 const fault = ({ message, code }: { message: string; code?: string }) => Object.assign(new Error(message), { code });
+/** Whether a live subscription couldn't be saved because its account has been deleted: the database's own word (23503, no such profile), and no other failure. */
+export const accountGone = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === "23503";
 function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
   if (res.error) throw fault(res.error);
   return res.data;
@@ -952,10 +965,10 @@ function check<T>(res: { data: T; error: { message: string; code?: string } | nu
 /**
  * The keys in an event's props that point back to a person or to something of theirs (audit Z4): an IP hash (or the
  * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap, a Stripe subscription (the emails about a
- * plan: plan_confirmation_* and plan_notice_*, by its id and in noticeKey), a payment page (session) and a start's buildId, which the
+ * plan: plan_confirmation_* and plan_notice_*, by its id, in noticeKey, and as the one a move `replaces`), a payment page (session) and a start's buildId, which the
  * person's browser keeps too, a graph's turn (its project and draft, lib/graph-planning.ts) and a job link. Deleting an account takes them out of its events, which stay for the counts with no user.
  */
-const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "noticeKey", "session", "buildId", "turn", "linkId"] as const;
+const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "replaces", "noticeKey", "session", "buildId", "turn", "linkId"] as const;
 
 /** What a job link's row in `events` is called. They go with the link, and with the account: each is about one link and says nothing else. */
 const JOB_LINK_EVENTS: EventName[] = ["job_link_opened", "job_link_copied"];
@@ -1180,6 +1193,9 @@ function supabaseStore(): Store {
           .select("id"),
       ) as { id: string }[];
       return rows.length === 1;
+    },
+    async unmarkEmailSent(id) {
+      check(await db.from("roadmaps").update({ email_sent_at: null }).eq("id", id));
     },
     async setMarketingOptIn(email, optIn) {
       const at = optIn ? new Date().toISOString() : null;
@@ -1409,13 +1425,10 @@ function supabaseStore(): Store {
       check(await db.from("events").delete().is("user_id", null).in("name", JOB_LINK_EVENTS));
     },
 
-    async planFor(userId) {
+    async planFor(userId, once) {
+      const live = db.from("subscriptions").select("plan").eq("user_id", userId).in("status", ["active", "trialing", "past_due"]);
       const sub = check(
-        await db
-          .from("subscriptions")
-          .select("plan")
-          .eq("user_id", userId)
-          .in("status", ["active", "trialing", "past_due"])
+        await (once ? live.neq("provider_subscription_id", once.subscription) : live)
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
@@ -1425,7 +1438,7 @@ function supabaseStore(): Store {
         await db.from("profiles").select("institution_id, institutions(licence_end)").eq("id", userId).maybeSingle(),
       ) as { institution_id: string | null; institutions: { licence_end: string | null } | null } | null;
       const end = prof?.institutions?.licence_end;
-      if (prof?.institution_id && (!end || Date.parse(end) >= Date.now())) return "institutional";
+      if (prof?.institution_id && (!end || Date.parse(end) >= (once ? Date.parse(once.at) : Date.now()))) return "institutional";
       return "free";
     },
     async getPortfolioProfile(userId) {
@@ -1664,9 +1677,9 @@ function supabaseStore(): Store {
       if (ins.error.code === "23505") return newer();
       // The account is gone (23503: no profile for user_id). Deleting an account cancels its plan in Stripe first, and
       // its subscription rows go with it, so Stripe's later event saying that plan ended has nothing to update. A live
-      // status still fails loudly, and Stripe retries: a plan paid for just before the account went is still charging.
+      // status says so by its code (accountGone), and the webhook ends that plan: it is still charging.
       if (ins.error.code === "23503" && !LIVE_SUBSCRIPTION_STATUSES.includes(sub.status)) return false;
-      throw new Error(ins.error.message);
+      throw fault(ins.error);
     },
     async getSubscription(userId) {
       const rows = check(
@@ -2747,9 +2760,9 @@ function memoryStore(): Store {
   m.referrals ??= new Map();
   const files = () => m.files as Map<string, MemFile>;
   const isOpen = (i: TeamInvite) => !i.acceptedAt && !i.cancelledAt;
-  const liveSubscription = (userId: string): SubscriptionRecord | null => {
+  const liveSubscription = (userId: string, but?: string): SubscriptionRecord | null => {
     // Newest last in insertion order, so look from the end.
-    const mine = [...m.subscriptions.values()].filter((x) => x.userId === userId).reverse();
+    const mine = [...m.subscriptions.values()].filter((x) => x.userId === userId && x.subscriptionId !== but).reverse();
     const s = mine.find((x) => LIVE_SUBSCRIPTION_STATUSES.includes(x.status)) ?? mine[0];
     return s ? { ...s } : null;
   };
@@ -2846,6 +2859,10 @@ function memoryStore(): Store {
       if (!r || r.emailSentAt) return false;
       r.emailSentAt = new Date().toISOString();
       return true;
+    },
+    async unmarkEmailSent(id) {
+      const r = m.roadmaps.get(id);
+      if (r) r.emailSentAt = null;
     },
     async setMarketingOptIn(email, optIn) {
       m.optIns.set(email, optIn);
@@ -3023,11 +3040,11 @@ function memoryStore(): Store {
       if (userId.startsWith("dev-") && userId.includes("@")) forgetDevPassword(userId.slice(4));
     },
 
-    async planFor(userId) {
+    async planFor(userId, once) {
       // The development override wins, then a live subscription, then free.
       const dev = m.plans.get(userId);
       if (dev) return dev;
-      const sub = liveSubscription(userId);
+      const sub = liveSubscription(userId, once?.subscription);
       return sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub.plan : "free";
     },
     async getPortfolioProfile(userId) {
@@ -3632,10 +3649,11 @@ function memSubs(m: Mem) {
     plan: s.plan,
     status: s.status,
     subscriptionId: s.subscriptionId as string | null,
+    customerId: s.customerId,
     createdAt: s.lastEventAt ?? "1970-01-01T00:00:00.000Z",
   }));
   for (const [userId, plan] of m.plans) {
-    if (plan !== "free") subs.push({ userId, plan, status: "active", subscriptionId: "dev-override", createdAt: new Date().toISOString() });
+    if (plan !== "free") subs.push({ userId, plan, status: "active", subscriptionId: "dev-override", customerId: null, createdAt: new Date().toISOString() });
   }
   return subs;
 }
@@ -3668,6 +3686,7 @@ function memAdminRows(m: Mem, table: AdminTable, since: string | null): AdminRow
             cached: typeof e.props.cached === "boolean" ? e.props.cached : null,
             project: typeof e.props.project === "boolean" ? e.props.project : null,
             reason: typeof e.props.reason === "string" ? e.props.reason : null,
+            subscription: typeof e.props.subscription === "string" ? e.props.subscription : null,
             inputTokens: typeof e.props.inputTokens === "number" ? e.props.inputTokens : null,
             outputTokens: typeof e.props.outputTokens === "number" ? e.props.outputTokens : null,
           }));

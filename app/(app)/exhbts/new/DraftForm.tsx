@@ -13,6 +13,7 @@ import type { DraftRefused } from "@/lib/draft-wire";
 import { useDraftIntake } from "@/lib/use-draft-intake";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
+import { handFocus } from "@/components/ui/hand-focus";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import type { Plan } from "@/lib/entitlements";
@@ -272,7 +273,17 @@ export function DraftForm({ maxFileMb, into, preload = [], graphs = false }: { m
           status="error"
           title={error.message}
           action={
-            <Button variant="primary" size="sm" label="Try again" disabled={!canDraft} onClick={() => void submit()}>
+            <Button
+              variant="primary"
+              size="sm"
+              label="Try again"
+              disabled={!canDraft}
+              onClick={(e) => {
+                // The button goes with its notice, and the focus would go with the button.
+                handFocus(e, document.getElementById("main"));
+                void submit();
+              }}
+            >
               Try again
             </Button>
           }

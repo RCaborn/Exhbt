@@ -761,6 +761,9 @@ test.describe("A save on its way when the person leaves", () => {
         .waitFor({ timeout: 15_000 })
         .then(() => true)
         .catch(() => false);
+      // The button goes with its banner, and the focus stays on the page.
+      await page.locator("[data-stale-data]").getByRole("button", { name: "Try again" }).press("Enter");
+      facts.focus = await page.evaluate(() => document.activeElement?.id);
       // The slow save reaches the server now.
       await slow.route?.continue();
       facts.opened = await page
@@ -786,6 +789,7 @@ test.describe("A save on its way when the person leaves", () => {
     }
     expect(facts.openedWhileItWasOnItsWay, "the editor stays shut while the first visit's save can still land").toBe(false);
     expect(facts.saidSo, "and the gate says it could not fetch the newest copy yet, with Try again").toBe(true);
+    expect(facts.focus, "which keeps the focus on the page as it goes").toBe("main");
     expect(facts.opened, "once that save has landed, the editor opens").toBe(true);
     expect(facts.shown, "on the words that save carried").toBe(first);
     expect(facts.offer, "with nothing to offer back").toBe(null);

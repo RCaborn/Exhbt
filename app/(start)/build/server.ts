@@ -1,14 +1,17 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod/v4";
 import { getCurrentUser, sendMagicLink } from "@/lib/auth";
 import { LOGGED_OUT_SAVE } from "@/lib/auth-errors";
+import { NO_EMAIL, usedUp } from "@/lib/email/refused";
 import { emptyDoc, LIMITS } from "@/lib/exhbt/blocks";
+import { googleLoginOffered } from "@/lib/google-login-server";
 import { emailLimits } from "@/lib/login-limits-server";
 import { canCreateExhbt, getPlan } from "@/lib/plan";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
 import { withRefresh } from "@/lib/refresh-note";
+import { inAppBrowser } from "@/lib/start/in-app";
 import { startLayout, StartAnswersSchema, type StartWrote } from "@/lib/start-save";
 import { holdBuild, isBuildId, releaseBuild } from "@/lib/start-draft";
 import { startForEveryone } from "@/lib/start-everyone-server";
@@ -174,6 +177,8 @@ export async function emailStartLink(address: unknown, buildId: unknown, sender?
     return { ok: true, ...(await sendMagicLink(email.data, carry(await backWithPass(buildId), asSender(sender)), { start: true })) };
   } catch (e) {
     console.error("the start's sign-in email failed", (e as Error).message);
+    // Google can't log anybody in inside another app, so the screen has no button for it there.
+    if (usedUp(e)) return { ok: false, error: NO_EMAIL.start((await googleLoginOffered()) && !inAppBrowser((await headers()).get("user-agent") ?? "")) };
     return { ok: false, error: "We couldn’t send the email just now. Your answers are safe in this browser. Try again in a minute." };
   }
 }

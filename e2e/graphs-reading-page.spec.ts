@@ -1,4 +1,4 @@
-import { AxeBuilder } from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { project, sectionOf } from "./graphs-reading";

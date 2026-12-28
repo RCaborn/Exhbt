@@ -9,6 +9,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { MediaTheme } from "@astryxdesign/core/theme";
 import { AddressLine } from "@/components/brand/AddressLine";
 import { Button } from "@/components/ui/Button";
+import { handFocus } from "@/components/ui/hand-focus";
 import { Tick } from "@/components/ui/Tick";
 import { useSay } from "@/components/ui/toast";
 import { portfolioAddress } from "@/lib/exhbt/publish-words";
@@ -203,7 +204,11 @@ function FreePanel({ words, onClose, save }: { words: FreeFinish; onClose?: () =
         </div>
         {save?.action && (
           <div>
-            <Button variant={save.action.danger ? "danger" : "secondary"} onClick={save.action.run}>
+            <Button variant={save.action.danger ? "danger" : "secondary"} onClick={(e) => {
+                // The button goes as it is pressed, and the focus would go with it.
+                handFocus(e, title.current);
+                save.action?.run();
+              }}>
               {save.action.label}
             </Button>
           </div>

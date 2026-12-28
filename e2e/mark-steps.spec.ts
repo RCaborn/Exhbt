@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Page } from "@playwright/test";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
 import { flowHeading, FORMATS, sharedFlowHeading } from "../lib/exhbt/formats";

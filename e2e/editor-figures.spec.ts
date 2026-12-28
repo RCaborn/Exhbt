@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { DRAFT_WITH_AI } from "./add-exhbt";
 import { expect, test, type Locator, type Page } from "./editor-test";
 import { text, validateForPublish, type ExhbtDoc, type Section, type SectionOf } from "../lib/exhbt/blocks";

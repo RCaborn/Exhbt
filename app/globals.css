@@ -36,6 +36,9 @@
   --font-sans: "Inter", system-ui, sans-serif;
   --font-mono: "Inter", system-ui, sans-serif;
 
+  /* Tailwind's step, 4px. With the letters large on a narrow window the room round things stays as it was: the words need it. */
+  --spacing: min(0.25rem, 1.25vw);
+
   --radius-sm: 8px;
   --radius: 14px;
   --radius-doc: 8px;
@@ -43,12 +46,33 @@
   --shadow-pack: 0 1px 2px rgb(14 15 18 / 0.05), 0 12px 32px rgb(14 15 18 / 0.08);
 }
 
+/* Astryx's steps, by the same rule. */
+@layer astryx-theme {
+  :root {
+    --spacing-0-5: calc(0.5 * var(--spacing));
+    --spacing-1: var(--spacing);
+    --spacing-1-5: calc(1.5 * var(--spacing));
+    --spacing-2: calc(2 * var(--spacing));
+    --spacing-3: calc(3 * var(--spacing));
+    --spacing-4: calc(4 * var(--spacing));
+    --spacing-5: calc(5 * var(--spacing));
+    --spacing-6: calc(6 * var(--spacing));
+    --spacing-7: calc(7 * var(--spacing));
+    --spacing-8: calc(8 * var(--spacing));
+    --spacing-9: calc(9 * var(--spacing));
+    --spacing-10: calc(10 * var(--spacing));
+    --spacing-11: calc(11 * var(--spacing));
+    --spacing-12: calc(12 * var(--spacing));
+  }
+}
+
 @layer base {
   html {
     background: var(--color-surface);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-size: 16px;
+    /* The size the reader chose in the browser: 16px unless they changed it. Every rem on the site follows it. */
+    font-size: 100%;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -56,6 +80,7 @@
   body {
     background: var(--color-surface);
     min-height: 100dvh;
+    overflow-wrap: break-word;
   }
   /* The kit's web scale: 48, 32, 22, 16, 13 px. Headings take their size from here, not from
      per-page classes, so there is one heading scale. Phones step h1 and h2 down. */
@@ -69,11 +94,12 @@
     text-wrap: balance;
     color: var(--color-ink);
   }
+  /* The vw holds only letters the reader made larger: a word like "Premium" stays whole on a narrow phone. */
   h1 {
-    font-size: 2.25rem;
+    font-size: min(2.25rem, 17vw);
   }
   h2 {
-    font-size: 1.75rem;
+    font-size: min(1.75rem, 14vw);
     line-height: 1.1;
   }
   h3 {
@@ -179,16 +205,68 @@
     --exhbt-shadow-bar: none;
     --exhbt-finish-ground: none;
   }
+  /* A list cuts what stands outside it at its sides, and the focus ring of a row or of a button at its end stands there. */
+  .astryx-list {
+    overflow-x: visible;
+  }
+  /* Words too long for their button take a second line: Astryx cuts them short with dots. A bar is one line tall, so it keeps that,
+     and the golden files hold the note over an owner's own page (it is said again below, for large letters alone). */
+  :where(.astryx-button:not(.glass-bar *, [data-testid="owner-preview"] *)) {
+    height: auto;
+    min-height: var(--size-element-md);
+    min-width: min-content;
+    padding-block: var(--spacing-1);
+    text-align: center;
+    & span {
+      white-space: normal;
+    }
+  }
+  :where(.astryx-button[data-size="sm"]:not(.glass-bar *, [data-testid="owner-preview"] *)) {
+    min-height: var(--size-element-sm);
+  }
+  :where(.astryx-button[data-size="lg"]:not(.glass-bar *, [data-testid="owner-preview"] *)) {
+    min-height: var(--size-element-lg);
+  }
+  /* Two or three choices side by side: large letters on a narrow window take their room from the padding. */
+  .astryx-segmented-control-item {
+    padding-inline: min(var(--spacing-3), 3vw);
+  }
+  /* The editor's tools hang over the page: as wide as their words, in letters that grow with the reader's as far as a narrow
+     window has room for, so they don't cover what is under them. */
+  :where([data-tools], .pe-line-tools, .pe-photo-button) .astryx-button {
+    font-size: min(1rem, 5vw);
+    width: max-content;
+    max-width: calc(100vw - 8 * var(--spacing));
+  }
+  /* Forced colours paint over a ground, so what is only its ground is drawn another way there: a button gets an edge, and
+     what is pressed, and a switch's knob, are filled with the reader's own colours. */
+  @media (forced-colors: active) {
+    .astryx-button:is([data-variant="primary"], [data-variant="ink"], [data-variant="destructive"]),
+    .nh-btn,
+    a[class*="bg-[var("] {
+      border: 1px solid;
+    }
+    [aria-pressed="true"] {
+      forced-color-adjust: none;
+      background: Highlight !important;
+      border-color: Highlight !important;
+      color: HighlightText !important;
+    }
+    .astryx-switch-thumb {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+  }
   /* Buttons are Astryx Buttons (components/ui/Button.tsx); the theme makes them pills.
      These size steps sit on top of Astryx's own sizes. */
   .btn-lg {
     min-height: 48px;
-    padding-inline: 1.5rem;
+    padding-inline: calc(6 * var(--spacing));
     font-size: 1rem;
   }
   .btn-xl {
     min-height: 56px;
-    padding-inline: 1.75rem;
+    padding-inline: calc(7 * var(--spacing));
     font-size: 1.1rem;
   }
   /* The home call to action is the mint pill without the satin halo (decision 0034). */
@@ -715,10 +793,6 @@
       border: 0;
       border-radius: var(--glass-round, 99rem);
     }
-    .glass-mint:not(:focus-visible) {
-      outline: 1px solid ButtonText;
-      outline-offset: -1px;
-    }
   }
   @media print {
     :is(.glass-clear, .glass-bar, .glass-panel, .glass-ink):not(.glass-behind),
@@ -1192,6 +1266,78 @@
   }
   .xp-card .xp-muted {
     color: var(--xp-card-muted);
+  }
+  /* Large letters on a narrow window, on a person's page and a project's. Their HTML is held by the golden files, so this is
+     said here, over their utilities. Letters of the ordinary size meet none of it (320px is 20rem of them): a name keeps 8rem beside its photo, a row
+     of a list 6rem beside its year, a graph's figures the size the window has room for, and what doesn't fit goes under. */
+  @container xp (width < 17rem) {
+    .xp-aside > .xp-card {
+      flex-wrap: wrap;
+      & > .min-w-0 {
+        flex: 1 1 8rem;
+      }
+    }
+  }
+  .xp-outline-button.h-11 {
+    height: auto !important;
+    min-height: 44px;
+  }
+  [data-checks] .whitespace-nowrap {
+    display: inline-block;
+    white-space: normal !important;
+  }
+  /* A theme's graph is laid out for letters of the ordinary size (components/charts/themed/lay.ts): its figures and the room
+     beside its marks keep about that size on a phone, and its title, keys and names grow. */
+  @media screen and (width < 20rem) {
+    .tc :is(.tc-val, .tc-num, .tc-name, .tc-change) {
+      font-size: 4.4vw !important;
+    }
+    .tc .tc-axis b {
+      font-size: 3.8vw !important;
+    }
+    .tc-lanes[data-room] {
+      --room: 21vw !important;
+    }
+    .tc-lanes[data-below] {
+      --before: 21vw !important;
+    }
+    .tc-lanes:has(.tc-change) {
+      --room: 17.5vw !important;
+    }
+  }
+  @media (width < 20rem) {
+    [data-testid="owner-preview"] .astryx-button {
+      height: auto;
+      min-height: var(--size-element-sm);
+      padding-block: var(--spacing-1);
+      & span {
+        white-space: normal;
+      }
+    }
+  }
+  @container (width < 17rem) {
+    .pf-rows > div:has(> dd.shrink-0) {
+      flex-wrap: wrap;
+      & > dt {
+        flex: 1 1 6rem;
+      }
+    }
+  }
+  [data-portfolio-home] nav {
+    & > ul {
+      flex-wrap: wrap;
+    }
+    & > p {
+      min-width: 0;
+    }
+  }
+  @container (width < 28rem) {
+    [data-chart] [role="img"] > .grid:has(> :nth-child(3)) {
+      grid-template-columns: minmax(0, 1fr) min(3.5rem, 25vw) !important;
+    }
+  }
+  [data-chart] [title] > .font-mono {
+    font-size: min(0.72rem, 3.8vw) !important;
   }
   .xp-pill {
     background: var(--xp-pill);

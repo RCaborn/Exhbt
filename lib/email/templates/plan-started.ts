@@ -5,7 +5,7 @@
  */
 import { PLAN_NAMES, PRICE_PENCE, billingPeriod, priceEach } from "@/lib/entitlements";
 import { dayLabel } from "@/lib/legal";
-import { fullDetails, keyFacts, londonDay, type DetailOptions, type PaidPlanName } from "@/lib/plan-facts";
+import { fullDetails, keyFacts, londonDay, oldPlanStops, type DetailOptions, type PaidPlanName } from "@/lib/plan-facts";
 import { planEmail, type PlanEmail, type PlanEmailLinks } from "./plan-email";
 
 export function planStartedEmail(o: {
@@ -20,6 +20,8 @@ export function planStartedEmail(o: {
   told?: string;
   features?: DetailOptions["features"];
   seller?: DetailOptions["seller"];
+  /** They moved here from Premium (decision 0068), and this is what came off. */
+  move?: DetailOptions["move"];
   links: PlanEmailLinks;
 }): PlanEmail {
   const name = PLAN_NAMES[o.plan];
@@ -31,10 +33,11 @@ export function planStartedEmail(o: {
     heading: `Your ${name} plan has started`,
     parts: [
       { is: "p", said: `${name} is ${priceEach(o.plan)}, paid through Stripe. Your plan is on now. It renews automatically every ${billingPeriod(o.plan)} until you end it.${renews ? ` The next renewal is on ${dayLabel(renews)}.` : ""}` },
-      { is: "facts", facts: keyFacts(o.plan, undefined, { day, pence: o.pence ?? PRICE_PENCE[o.plan] }) },
+      ...(o.move ? [{ is: "p" as const, said: `${name} takes the place of ${PLAN_NAMES.premium}. ${oldPlanStops(o.move, true)}` }] : []),
+      { is: "facts", facts: keyFacts(o.plan, undefined, { day, pence: o.pence ?? PRICE_PENCE[o.plan] - (o.move?.left ?? 0) }, o.move) },
       { is: "button", label: "Open Billing", href: o.links.billingUrl },
       { is: "title", said: "The full details" },
-      { is: "details", details: fullDetails(o.plan, { day, paid: true, pence: o.pence, told: o.told, renews, features: o.features, seller: o.seller }) },
+      { is: "details", details: fullDetails(o.plan, { day, paid: true, pence: o.pence, told: o.told, renews, features: o.features, seller: o.seller, move: o.move }) },
     ],
     links: o.links,
     reason: "You’re getting this because you started a paid plan on Exhbt. Keep it as your record of what you bought.",

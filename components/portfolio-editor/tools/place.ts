@@ -104,13 +104,16 @@ export function placeTool(intro: HTMLElement, tool: HTMLElement, size: { w: numb
  * the corner where the section's own toolbar goes (F's sections/place.ts tries the gap above the top
  * right corner, half over the top edge, then the corner itself: `bar` is that toolbar's height). Tried
  * just under that corner, at the end; then at the section's foot, at the end; then at its foot, at the
- * start. When none is clear, just under that corner.
+ * start; then over its heading, at the start. When none is clear, just under that corner. "Add a section"
+ * lies over the last section's foot, and is in the way as a word is.
  */
 export function placeLinks(section: HTMLElement, tool: HTMLElement, size: { w: number; h: number }, bar: number): { x: number; y: number } {
   const page = section.closest("[data-portfolio-home]") ?? document.body;
   const s = section.getBoundingClientRect();
   const p = page.getBoundingClientRect();
   const words = wordBoxes(page, tool, { top: s.top - size.h, bottom: s.bottom + size.h });
+  const add = page.querySelector(".pe-add-section:not(.pe-add-section-flow)")?.getBoundingClientRect();
+  if (add) words.push(add);
   // The toolbar's corner, generously: its rows above, on and under the top edge, up to four buttons wide.
   const corner = { left: s.right - 4 * bar - 48, top: s.top - bar - 16, right: s.right + 8, bottom: s.top + bar + 8 };
   // The section's two ends, kept 8px in from the screen's edges: on a phone or a tablet the section is as wide as the screen.
@@ -118,7 +121,7 @@ export function placeLinks(section: HTMLElement, tool: HTMLElement, size: { w: n
   const end = Math.min(s.width, Math.min(p.right, document.documentElement.clientWidth) - 8 - s.left) - size.w;
   const foot = s.height - size.h - 8;
   const under = { x: end, y: bar + 16 };
-  for (const { x, y } of [under, { x: end, y: foot }, { x: start, y: foot }]) {
+  for (const { x, y } of [under, { x: end, y: foot }, { x: start, y: foot }, { x: start, y: 8 }]) {
     const box = { left: s.left + x, top: s.top + y, right: s.left + x + size.w, bottom: s.top + y + size.h };
     if (meets(box, corner) || words.some((w) => meets(w, box))) continue;
     return { x, y };

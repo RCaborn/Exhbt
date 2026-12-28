@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "./editor-test";
 import { LIMITS, wordCount, type ExhbtDoc, type Section } from "../lib/exhbt/blocks";
 import { formatOf, FORMAT_RULES, type Format } from "../lib/exhbt/formats";

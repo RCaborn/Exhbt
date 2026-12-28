@@ -1,4 +1,4 @@
-Status: accepted, and switched off (`EXHBT_AFFILIATES`, in no config file). The rules, the money and the pages are built. The database change is applied nowhere
+Status: accepted, and switched off (`EXHBT_AFFILIATES`, in no config file). The rules, the money and the pages are built. The database change has been on the live database since 27 December 2026
 Date: 26 Dec 2026
 Replaces: 0020 (referrals, which paid in account credit and never went on)
 
@@ -33,7 +33,7 @@ The affiliate sees how many opened the link, started, made an account and paid. 
 
 ## The switch, and the database
 
-`EXHBT_AFFILIATES=on` in the live Worker. The change to the database, `supabase/migrations/20261226000000_affiliates.sql`, goes in first. It adds columns to `profiles` and `referrals`, and stops with nothing changed if it has run before or if `referrals` isn't there.
+`EXHBT_AFFILIATES=on` in the live Worker. The change to the database, `supabase/migrations/20261226000000_affiliates.sql`, has been in since 27 December 2026. It added columns to `profiles` and `referrals`, and on any other database it stops with nothing changed if it has run before or if `referrals` isn't there.
 
 - **Off**: links answer 404, nothing is saved at sign-up or at a payment, and nothing anywhere names a new column. `e2e/affiliates-stores.spec.ts` runs the live store on a database without them.
 - **An admin trying it** (0054) has the pages for themselves. No sale is saved for anybody until it is on for everyone, because a visitor's roads ask the switch and nothing else.

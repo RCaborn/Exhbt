@@ -63,7 +63,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           <li>
             The text of your CV and what you type into the roadmap form: the job you want, its advert if you paste one,
             your education and your skills. Your browser reads a CV file itself. If it can&rsquo;t (a scan or a photo) and you choose to send
-            it, Anthropic reads the file to turn it into text. We keep the text, not the file.
+            it, Anthropic reads the file to turn it into text. We keep the text, not the file. Until
+            your roadmap is made, what you typed is also kept in the browser tab you typed it in.
           </li>
           <li>Your roadmaps, and the project ideas you save from them. A saved idea is a copy that stays on your list.</li>
           <li>
@@ -97,6 +98,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             it, we keep a record that you asked, with the plan, the price shown, the dates of the terms and of the details
             you read, and Stripe&rsquo;s reference for the payment page. We also keep a
             record of each email we send you about your plan: which one, the day it is about and when it went.
+            If you move from {PLAN_NAMES.premium} to {PLAN_NAMES.max}, these records also say what came off the price and Stripe&rsquo;s
+            reference for the plan it was for.
           </li>
           {affiliates && (
             <>
@@ -417,8 +420,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>Paid plans</h2>
         <p>
           {PLAN_NAMES.premium} costs {priceEach("premium")} and {PLAN_NAMES.max} costs {priceEach("max")}.{" "}
-          {billedLine()}, through Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them or
-          change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again. We can&rsquo;t change
+          {billedLine()}, through Stripe. Each renews automatically until you cancel. From the Billing page you can move from {PLAN_NAMES.premium} to{" "}
+          {PLAN_NAMES.max} or change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again. We can&rsquo;t change
           your price, or how often you pay, while your plan goes on. You buy a plan from {sellerSaid()}
         </p>
         <p>
@@ -426,6 +429,11 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           starts. Before each renewal we email you twice: {REMIND_EARLY.to} to {REMIND_EARLY.from} days before it, and {REMIND.to} to{" "}
           {REMIND.from} days before it. On the day it renews we email you to say that you can still change your mind, and when you
           end a plan we email you straight away to say which day it stops.
+        </p>
+        <p>
+          When you move from {PLAN_NAMES.premium} to {PLAN_NAMES.max}, what&rsquo;s left of the year you&rsquo;ve paid for comes off the price of {PLAN_NAMES.max}, counted in whole days.{" "}
+          {PLAN_NAMES.premium} stops when your payment goes through, and a new year starts on the day you pay. To go from {PLAN_NAMES.max} to {PLAN_NAMES.premium}, end {PLAN_NAMES.max}{" "}
+          and choose {PLAN_NAMES.premium} once it has stopped.
         </p>
         <p>
           If you move to a smaller plan, or your plan ends, nothing is deleted. Your exhbt shows as many published
@@ -441,7 +449,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <p>
           Your plan starts as soon as you pay, because you ask us to start it straight away when you buy. You can still
           change your mind: tell us within {CHANGE_OF_MIND_DAYS} days of the first payment for a plan and we refund what
-          you paid in full, keeping nothing back for the days you&rsquo;ve used.
+          you paid in full, keeping nothing back for the days you&rsquo;ve used. If you moved from {PLAN_NAMES.premium} to{" "}
+          {PLAN_NAMES.max}, we also send back what came off the price for {PLAN_NAMES.premium}.
           {YEARLY.length > 0 && (
             <>
               {" "}The same goes when {YEARLY.join(" or ")} renews each year: tell us within {CHANGE_OF_MIND_DAYS} days
@@ -567,6 +576,10 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             log out.
           </p>
         )}
+        <p>
+          The roadmap form keeps what you type into it, your CV&rsquo;s text included, in this tab only, until your roadmap
+          is made, you log out or you close the tab.
+        </p>
         <h2>Statistics</h2>
         <p>
           Cloudflare Web Analytics gives us basic visit counts without cookies or fingerprinting your device. Visits to

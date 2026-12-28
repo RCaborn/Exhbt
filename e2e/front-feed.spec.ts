@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { buildAhead } from "./helpers";
 
@@ -37,7 +37,7 @@ const read = (page: Page, of: "scroll" | "hand" = "scroll") =>
     const pane = feed.querySelector("[data-pane]")!.getBoundingClientRect();
     const cuts = [...feed.querySelectorAll("[data-cut]")].map((el) => {
       const box = el.getBoundingClientRect(), face = el.querySelector(".front-face")!.getBoundingClientRect(), page = el.querySelector(".front-face > div")!.getBoundingClientRect();
-      return { top: box.top - top, tall: box.height, out: face.bottom - box.top, drift: page.top - box.top, heads: (el.querySelector(".front-file-heads")?.getBoundingClientRect().top ?? NaN) - top };
+      return { top: box.top - top, tall: box.height, out: face.bottom - box.top, drift: page.top - box.top, low: el.querySelector(".front-file")!.getBoundingClientRect().top - box.top, heads: (el.querySelector(".front-file-heads")?.getBoundingClientRect().top ?? NaN) - top };
     });
     const names = [...feed.querySelectorAll<HTMLElement>(".front-pane-name b")].filter((b) => getComputedStyle(b).visibility === "visible").map((b) => b.textContent);
     return { glass: pane.top + pane.height / 2 - top, paneTop: pane.top, paneFoot: pane.bottom, paneTall: pane.height, tall: feed.offsetHeight, cuts, names, hand: feed.hasAttribute("data-hand"), y: scrollY };
@@ -64,7 +64,7 @@ test.beforeEach(async ({ page }) => {
   await page.request.get("/dev/home?switch=on", { maxRedirects: 0 });
 });
 
-for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE], ["a short phone", { width: 390, height: 664 }], ["the narrowest phone", { width: 320, height: 640 }], ["a small laptop", { width: 1024, height: 768 }]] as const) {
+for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE], ["a short phone", { width: 390, height: 664 }], ["a small phone", { width: 360, height: 640 }], ["the narrowest phone", { width: 320, height: 640 }], ["a small laptop", { width: 1024, height: 768 }]] as const) {
   for (const graphs of ["on", "off"]) {
     test(`${name}, graphs ${graphs}: the first screen has the heading, what was found and the button, and nothing scrolls sideways`, async ({ page }) => {
       await page.setViewportSize(viewport);
@@ -80,16 +80,36 @@ for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE], ["a sh
       expect(found!.y + found!.height, "what was found is clear of the glass").toBeLessThanOrEqual(at.paneTop + 1);
       const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
       expect(heading!.y).toBeGreaterThan(0);
+      if (graphs === "off" && viewport.width >= 360) {
+        const title = page.locator(".front-chart-title").first();
+        expect(await title.evaluate((el) => el.getClientRects()[0]!.height / parseFloat(getComputedStyle(el).lineHeight)), "the graph's title is one line").toBeLessThan(1.5);
+      }
       expect(await sideways(page)).toBeLessThanOrEqual(0);
       await expect(page.locator('[data-feed="hand"]')).toHaveCount(graphs === "on" ? 1 : 0);
     });
   }
 }
 
-for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as const) {
-  test(`scrolling on ${name} feeds both files through, and back`, async ({ page }) => {
+for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE], ["the narrowest phone", { width: 320, height: 640 }]] as const)
+  test(`${name}, graphs off: the second project follows the first with no blank between them`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto(TOP);
+    await page.goto(`${TOP}?graphs=off`);
+    await ready(page);
+    const blank = await page.evaluate(() => {
+      const [first, second] = document.querySelectorAll('[data-feed="scroll"] .front-cut');
+      // Both pages have the same line of sight, whatever of them is out: from the page's own box.
+      const at = (cut: Element, el: Element) => el.getBoundingClientRect().top - cut.querySelector(".front-face > div")!.getBoundingClientRect().top + cut.getBoundingClientRect().top;
+      const last = first!.querySelector(".front-face > div")!.lastElementChild!, next = second!.querySelector(".front-found")!;
+      return at(second!, next) + parseFloat(getComputedStyle(next).paddingTop) - at(first!, last) - last.getBoundingClientRect().height;
+    });
+    expect(blank).toBeGreaterThan(20);
+    expect(blank).toBeLessThan(120);
+  });
+
+for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as const) for (const graphs of ["on", "off"]) {
+  test(`scrolling on ${name}, graphs ${graphs}, feeds both files through, and back`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(`${TOP}?graphs=${graphs}`);
     await ready(page);
     const start = await read(page);
     expect(start.names).toEqual(["Test planets.xlsx"]);
@@ -98,15 +118,22 @@ for (const [name, viewport] of [["a laptop", LAPTOP], ["a phone", PHONE]] as con
       const f = document.querySelector<HTMLElement>('[data-feed="scroll"]')!, p = f.querySelector<HTMLElement>("[data-pane]")!;
       return f.getBoundingClientRect().top + scrollY + f.offsetHeight - p.offsetHeight / 2 - parseFloat(getComputedStyle(p).top);
     });
-    for (const part of [0.2, 0.45, 0.6, 0.8, 1, 0.5, 0.1]) {
-      await scrollTo(page, Math.round(end * part));
+    // By the scroll, then by the keys, which move the same parts with the script.
+    for (const part of [0.2, 0.45, 0.6, 0.8, 1, 0.5, "a key from 0.5", "a key from there", 0.1]) {
+      if (typeof part === "number") await scrollTo(page, Math.round(end * part));
+      else {
+        await slider(page).focus({ timeout: 5_000 });
+        await page.keyboard.press("ArrowDown");
+        await drawn(page);
+      }
       const at = await read(page);
       right(at, `${part} of the way`);
-      const second = at.glass > at.cuts[1]!.top + 1;
+      // The second page may come up over the first file's end: the glass is on the second file from where that begins.
+      const second = at.glass > at.cuts[1]!.top + at.cuts[1]!.low + 1;
       expect(at.names, `${part} of the way`).toEqual([second ? "Sign-in counts.xlsx" : "Test planets.xlsx"]);
       // The file's own headings stay under the glass, as a frozen row does.
       const c = at.cuts[second ? 1 : 0]!, under = at.glass + at.paneTall / 2;
-      if (under > c.top + 40 && under < c.top + c.tall - 90) expect(Math.abs(c.heads - under), `the headings at ${part}`).toBeLessThanOrEqual(2.5);
+      if (under > c.top + c.low + 40 && under < c.top + c.tall - 90) expect(Math.abs(c.heads - under), `the headings at ${part}`).toBeLessThanOrEqual(2.5);
     }
     await scrollTo(page, Math.ceil(end) + 200);
     expect(whole(await read(page)), "both pages are out at the end").toBe(true);

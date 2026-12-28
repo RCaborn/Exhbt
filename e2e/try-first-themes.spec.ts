@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import { LOOK_NOT_SAVED } from "../lib/plan-rules";

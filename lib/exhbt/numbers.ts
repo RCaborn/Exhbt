@@ -2,7 +2,7 @@ import type { DraftNumber } from "@/lib/ai/exhbt-draft";
 import type { ExhbtDoc } from "./blocks";
 import { asChart, chartTexts, chartValues, fmtMeasure, isReading, valueFormatter, type Chart } from "./charts";
 import { unmarked } from "./emphasis";
-import { misquoted, normaliseNumber, numbersIn, numbersInDoc, numberPaths, numberSpans, unverifiedNumbers } from "./verify";
+import { docTexts, misquoted, normaliseNumber, numbersIn, numbersInDoc, numberPaths, numberSpans, TIME, unverifiedNumbers } from "./verify";
 
 /** What a person still has to check on an AI draft (decision 0048). The list is the doc's `unverified`; these are the rules over it. */
 
@@ -54,9 +54,30 @@ export function leftToCheck(doc: ExhbtDoc): string[] {
   return list.filter((n) => normaliseNumber(n) === null || here.has(key(n)));
 }
 
+/**
+ * The times a draft's numbers belong to: "1:03" is a 1 and a 03 that nobody checks apart. Each number still waits by itself;
+ * this is how they are counted and shown. Only a number that stands nowhere outside a time is in it. A time whose numbers
+ * other times have already goes with the last of them, so every time is shown. Empty without `checks`: that list stays as it was.
+ */
+function timesIn(doc: ExhbtDoc): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  if (!doc.checks) return out;
+  const texts = docTexts(doc);
+  const alone = new Set(texts.flatMap((t) => numbersIn(t.replace(TIME, "x"))).map(key));
+  for (const time of new Set(texts.flatMap((t) => t.match(TIME) ?? []))) {
+    const parts = numbersIn(time).map(key).filter((k) => !alone.has(k));
+    const free = parts.filter((k) => !out.has(k));
+    for (const k of free) out.set(k, [time]);
+    if (!free.length && parts.length) out.get(parts.at(-1)!)!.push(time);
+  }
+  return out;
+}
+
 /** What is left before it can be published. The store, the publish action, the editors and the tiles all ask this one function. */
 export function thingsLeft(doc: ExhbtDoc): Left {
-  return { numbers: leftToCheck(doc).length, read: doc.checks?.read === true, we: doc.checks?.we === true };
+  const left = leftToCheck(doc);
+  const times = left.length ? timesIn(doc) : new Map<string, string[]>();
+  return { numbers: times.size ? new Set(left.flatMap((n) => times.get(key(n)) ?? [n])).size : left.length, read: doc.checks?.read === true, we: doc.checks?.we === true };
 }
 
 /** The doc with these numbers checked: taken off the list, by value. */
@@ -223,7 +244,9 @@ export function numbersAsWritten(doc: ExhbtDoc): (n: string) => string {
   const out = new Map<string, string>();
   const undashed = (d: ExhbtDoc) => numbersInDoc(d).filter((n) => !/^[-−–]/.test(n));
   const formed = (list: string[]) => list.filter((n) => !/^[\d.]+$/.test(n));
-  const words = undashed({ ...doc, sections: doc.sections.filter((s) => s.kind !== "graph") });
+  const wordy = { ...doc, sections: doc.sections.filter((s) => s.kind !== "graph") };
+  // "3 weeks" says how a 3 is written, not the "03" of a time beside it.
+  const words = [...docTexts(wordy).flatMap((t) => numbersIn(t.replace(TIME, "x"))).filter((n) => !/^[-−–]/.test(n)), ...undashed(wordy)];
   const graphs = doc.sections.flatMap((s) => (s.kind === "graph" ? printed(s.chart) : []));
   for (const form of [...formed(words), ...words, ...formed(undashed(doc)), ...graphs]) {
     // A unit can hold a figure of its own ("per 100"): the value is the first number. One the graph rounds isn't this number.
@@ -231,6 +254,14 @@ export function numbersAsWritten(doc: ExhbtDoc): (n: string) => string {
     if (k && !out.has(k)) out.set(k, form);
   }
   return (n) => out.get(key(n)) ?? n.replace(/^–\s?/, "");
+}
+
+/** What a row shows, once each: its graph's own figures, its times whole, and each other number as the project writes it. A draft without `checks` keeps its list to the letter. */
+export function rowWords(doc: ExhbtDoc, row: CheckRow): string[] {
+  if (row.shown) return row.shown;
+  if (!doc.checks) return row.numbers;
+  const times = timesIn(doc), written = numbersAsWritten(doc);
+  return [...new Set(row.numbers.flatMap((n) => times.get(key(n)) ?? [written(n)]))];
 }
 
 /** The most quotes one row shows. */
@@ -250,21 +281,33 @@ const partOf = (path: string | null): string => {
 export function checkRows(doc: ExhbtDoc, sources: NumberSource[] | null): CheckRow[] {
   const left = leftToCheck(doc);
   const paths = left.length ? numberPaths(doc) : new Map<string, string>();
-  const one = (kind: "missing" | "unknown", list: string[]): CheckRow[] => list.map((n) => ({ kind, numbers: [n], path: paths.get(key(n)) ?? null, quotes: [] }));
+  const times = left.length ? timesIn(doc) : new Map<string, string[]>();
+  // The first waiting number of the time this one is in, or itself: they share a row.
+  const firstOf = new Map<string, string>();
+  const together = new Map(left.map((n) => {
+    const time = times.get(key(n))?.[0];
+    if (time && !firstOf.has(time)) firstOf.set(time, n);
+    return [n, time ? firstOf.get(time)! : n];
+  }));
+  const one = (kind: "missing" | "unknown", list: string[]): CheckRow[] =>
+    [...new Set(list.map((n) => together.get(n)!))].map((n) => ({ kind, numbers: list.filter((m) => together.get(m) === n), path: paths.get(key(n)) ?? null, quotes: [] }));
   if (!doc.checks) return one("missing", left);
   const { read, we } = thingsLeft(doc);
   const rest: CheckRow[] = [...(read ? (["read"] as const) : []), ...(we ? (["we"] as const) : [])].map((kind) => ({ kind, numbers: [], path: null, quotes: [] }));
   if (!sources) return [...one("unknown", left), ...rest];
 
   const quoteOf = new Map(sources.map((s) => [key(s.value), s.quote]));
-  const missing = left.filter((n) => !quoteOf.has(key(n)) && !onOurGraph(doc, paths.get(key(n))));
+  // A time with one of its numbers not found is not found.
+  const lost = new Set(left.filter((n) => !quoteOf.has(key(n)) && !onOurGraph(doc, paths.get(key(n)))).map((n) => together.get(n)));
+  const missing = left.filter((n) => lost.has(together.get(n)));
   const parts = new Map<string, CheckRow>();
   const prints = doc.sections.map((s) => (s.kind === "graph" && s.recipe ? shownOn(s.chart).map((form) => ({ form, holds: new Set(numbersIn(form).map(key)) })) : []));
   for (const n of left) {
-    let quote = quoteOf.get(key(n));
-    const path = paths.get(key(n)) ?? null;
+    if (lost.has(together.get(n))) continue;
+    const mates = left.filter((m) => together.get(m) === together.get(n)).map((m) => quoteOf.get(key(m)));
+    let quote = mates.find((q) => times.get(key(n))?.some((t) => q?.includes(t))) ?? quoteOf.get(key(n));
+    const path = paths.get(key(together.get(n)!)) ?? null;
     const drawn = onOurGraph(doc, path);
-    if (quote === undefined && !drawn) continue;
     const row = parts.get(partOf(path)) ?? { kind: "found" as const, numbers: [], path, quotes: [], ...(drawn ? { drawn, shown: [] } : {}) };
     parts.set(partOf(path), row);
     row.numbers.push(n);

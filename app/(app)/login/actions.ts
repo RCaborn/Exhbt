@@ -5,6 +5,8 @@ import { z } from "zod/v4";
 import { callerIpHash, callerPairHashes } from "@/lib/access";
 import { safeNext, sendMagicLink } from "@/lib/auth";
 import { checkEmailHref, emailLinkHref } from "@/lib/auth-links";
+import { NO_EMAIL, usedUp } from "@/lib/email/refused";
+import { googleLoginOffered } from "@/lib/google-login-server";
 import { addressToFill, logInRefusal, signUpRefusal } from "@/lib/login-limits";
 import { emailLimits, limited, LIMITS } from "@/lib/login-limits-server";
 import { createAccount, EXISTS, saveNewPassword, sendConfirmAgain, sendPasswordReset, signInWithIdentifier } from "@/lib/password-auth";
@@ -151,9 +153,9 @@ export async function savePassword(_prev: FormState, form: FormData): Promise<Fo
 /**
  * The fallback: a one-time sign-in link by email. Same reply whether or not the address has an account (the link makes
  * one if not), and the same limits: every request is counted before anything looks the address up. It works on any
- * device, so a roadmap `next` goes back to, made signed out here, goes with the address once the email is sent
- * (keepRoadmapFor). `confirm`: asked for by somebody whose new account is waiting to be confirmed, who gets the email
- * that does it again (emailLinkHref, lib/auth-links.ts).
+ * device, so a roadmap `next` goes back to, made signed out here, goes with the address once the email is sent, or once no
+ * more can go that day (keepRoadmapFor). `confirm`: asked for by somebody whose new account is waiting to be confirmed, who
+ * gets the email that does it again (emailLinkHref, lib/auth-links.ts).
  */
 export async function requestLink(_prev: FormState, form: FormData): Promise<FormState> {
   const email = z.email().safeParse(String(form.get("email") ?? "").trim().toLowerCase());
@@ -167,6 +169,10 @@ export async function requestLink(_prev: FormState, form: FormData): Promise<For
     ({ devLink } = await (confirming ? sendConfirmAgain : sendMagicLink)(email.data, next));
   } catch (e) {
     console.error("sign-in email failed", (e as Error).message);
+    if (usedUp(e)) {
+      await keepRoadmapFor(email.data, next); // "Nothing you made is lost": it waits for the day they do log in.
+      return { error: NO_EMAIL[confirming ? "confirm" : "link"](await googleLoginOffered()) };
+    }
     return { error: "We could not send the email just now. Please try again in a minute." };
   }
   await keepRoadmapFor(email.data, next);

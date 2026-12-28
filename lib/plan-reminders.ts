@@ -1,4 +1,5 @@
 import "server-only";
+import { LOOK_BACK_DAYS } from "./board/look";
 import { londonMidnight } from "./board/period";
 import type { NoticeDeps } from "./plan-notices";
 import { reminded, tellReminder, tryAgain } from "./plan-notices";
@@ -80,6 +81,7 @@ export async function sendReminders(deps: NoticeDeps & { store: Pick<Store, "sub
   }
   console.info(`[plans] reminders: ${Object.entries(run).map(([k, v]) => `${k} ${v}`).join(", ")}`);
   await store.logEvent("plan_reminders_ran", null, run);
-  await store.clearOldEvents(["plan_reminders_ran"], 48).catch((e) => console.error("[plans] old runs not cleared", (e as Error).message));
+  for (const [name, hours] of [["plan_reminders_ran", 48], ["paid_without_account", LOOK_BACK_DAYS * 24]] as const)
+    await store.clearOldEvents([name], hours).catch((e) => console.error("[plans] old records not cleared", (e as Error).message));
   return run;
 }

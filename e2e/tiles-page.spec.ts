@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";

@@ -29,7 +29,7 @@ Nothing in our code holds on to that memory. For a page Next keeps, Next opens s
 - Search engines and link previews have copies of their own, because Next puts a page's title and picture somewhere else for them.
 - A copy is drawn from a request of our own with nothing of the visitor's in it, so nobody can put words into the next visitor's page.
 - A page that failed in part isn't kept. Nor is one that had to leave something out because nobody answered in time: Google's button while Supabase is slow, or who sent somebody while the database is. Such a place puts `<NoCopy />` on the page.
-- The ads page `/start` is always drawn, because which page it is depends on where the visitor comes from. Give it a copy before paying for many ads.
+- The ads page `/start` is one of two pages, by where the visitor comes from, so it has two copies (added later the same day). What an ad put in the address is read in the browser, by the page's own form.
 
 **A minute old, or older when nobody asked.** A copy older than a minute is still handed out while a new one is drawn, one drawing a second at most. On a quiet day a visitor may see a page from hours ago. That is fine for the pages on www, because they change with a deploy or a variable in the dashboard, and either starts with no copies: the Worker's own number is in each copy's address. Log in and the start also go by a setting in Supabase, a page from somebody's link by the database, and the affiliates' kit by the month, so those are kept for ten minutes at most.
 

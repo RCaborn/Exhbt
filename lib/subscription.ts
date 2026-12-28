@@ -1,6 +1,7 @@
 import "server-only";
 import type { EndedWhy } from "./email/templates/plan-notices";
 import { lastDayToCancel, londonDay } from "./plan-facts";
+import { readMove } from "./plan-move";
 import { LIVE_SUBSCRIPTION_STATUSES } from "./store";
 import { isPaidPlan, planForPrice, type PaidPlan, type Stripe } from "./stripe";
 
@@ -15,6 +16,12 @@ export const planOf = (sub: Stripe.Subscription): PaidPlan | null =>
 /** Recent API versions keep the period on each item; older ones on the subscription. */
 const period = (sub: Stripe.Subscription, end: "current_period_start" | "current_period_end"): number | null =>
   sub.items?.data?.[0]?.[end] ?? (sub as unknown as { current_period_start?: number; current_period_end?: number })[end] ?? null;
+
+/** When the period it is in began (ISO). */
+export function periodStartOf(sub: Stripe.Subscription): string | null {
+  const start = period(sub, "current_period_start");
+  return start ? iso(start) : null;
+}
 
 /** When the period paid for ends (ISO). */
 export function periodEndOf(sub: Stripe.Subscription): string | null {
@@ -33,8 +40,19 @@ function stillReturnable(sub: Stripe.Subscription, now: number): string | null {
   return start && londonDay(now) <= lastDayToCancel(londonDay(start * 1000)) ? iso(start) : null;
 }
 
-/** `paidAt`: the last payment, while they can still have it back. `owed`: it was turned down instead, and Stripe is still trying. */
-export type Ending = { endsAt: string; stopped: boolean; why: EndedWhy; paidAt: string | null; owed?: { until: string | null }; once: string };
+/** What came off the first payment for the plan this one took the place of (decision 0068), while it is that payment they could have back. */
+const cameOffOf = (sub: Stripe.Subscription): { cameOff?: number } => {
+  const move = readMove(sub.metadata), start = period(sub, "current_period_start");
+  return move?.left && start && start === sub.billing_cycle_anchor ? { cameOff: move.left } : {};
+};
+
+/** Written on a Premium that ended because Max took its place, for Stripe's own event about it: that one is no news to anybody. */
+const MOVED = "Moved to Max: ";
+export const movedNote = (to: string): string => `${MOVED}${to}`;
+export const wasLeftForMax = (sub: Stripe.Subscription): boolean => Boolean(sub.cancellation_details?.comment?.startsWith(`${MOVED}sub_`));
+
+/** `paidAt`: the last payment, while they can still have it back. `cameOff`: what came off it for Premium, in pence. `owed`: it was turned down instead, and Stripe is still trying. */
+export type Ending = { endsAt: string; stopped: boolean; why: EndedWhy; paidAt: string | null; cameOff?: number; owed?: { until: string | null }; once: string };
 
 /**
  * Whether anything was paid for the period, by its last invoice. A subscription that is over no longer says so itself, and its email
@@ -55,7 +73,7 @@ export function endingMade(sub: Stripe.Subscription, before: Partial<Stripe.Subs
   if (ends === null || !isLive(sub) || !before || setToEnd({ ...sub, ...before }) === ends) return null;
   const since = stillReturnable(sub, at * 1000);
   const owed = sub.status === "past_due" ? { owed: { until: since && lastDayToCancel(londonDay(since)) } } : {};
-  return { endsAt: iso(ends), stopped: false, why: "asked", paidAt: sub.status === "past_due" ? null : since, ...owed, once: `asked ${sub.canceled_at ?? at}` };
+  return { endsAt: iso(ends), stopped: false, why: "asked", paidAt: sub.status === "past_due" ? null : since, ...cameOffOf(sub), ...owed, once: `asked ${sub.canceled_at ?? at}` };
 }
 
 /** A subscription that is over. One that ran to the day it was set to end stopped that day, whatever minute Stripe closed it. */
@@ -68,6 +86,7 @@ export function endedNow(sub: Stripe.Subscription, at: number, why?: EndedWhy): 
     stopped: true,
     why: why ?? (reason === "payment_failed" ? "unpaid" : reason && reason !== "cancellation_requested" ? "other" : "asked"),
     paidAt: reason === "payment_failed" ? null : stillReturnable(sub, over * 1000),
+    ...cameOffOf(sub),
     once: "stopped",
   };
 }

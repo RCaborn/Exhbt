@@ -8,6 +8,8 @@
   /* The top bar's one fixed height: the loading view (StandIn.tsx) leaves exactly this much room. */
   [data-editor="page"] {
     --xe-topbar-h: 3.5rem;
+    /* The clear border round a glass row of tools at the window's edge is no room to scroll to. */
+    overflow-x: clip;
   }
 
   /* ---------- The top bar (H's topbar.css takes over its look) ---------- */
@@ -487,8 +489,8 @@
     align-items: center;
     justify-content: center;
     gap: 0.25rem;
-    min-width: 2.25rem;
-    height: 2.25rem;
+    min-width: 36px;
+    height: 36px;
     padding: 0 0.5rem;
     border: 1px solid var(--xp-outline-edge);
     border-radius: 999px;
@@ -627,8 +629,8 @@
     }
     /* A finding's own small controls keep their size: at 44px they would cover its words (L's bar carries them on a phone). */
     .xe-tool:not(.xe-tool-sm) {
-      min-width: 2.75rem;
-      height: 2.75rem;
+      min-width: 44px;
+      height: 44px;
     }
     /* ...but each takes a 44px press (a tablet: the review's vision-2), and so do the formatting buttons over a field; spaced so
        that no two presses overlap. */
@@ -735,7 +737,7 @@
     z-index: 15;
     display: flex;
     gap: 0.25rem;
-    padding-bottom: 0.25rem;
+    padding-bottom: var(--spacing-1);
   }
   /* Over the part's top left: its top right is the section's toolbar's. On a touch screen it moves
      along beside the "+", which sits at the left of the gap there (as "Add a finding" does, phone.css).
@@ -755,13 +757,14 @@
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    min-height: 1.75rem;
-    padding: 0 0.625rem;
+    min-height: calc(7 * var(--spacing));
+    padding: 0 min(0.625rem, 3.2vw);
     border: 1px solid var(--xp-outline-edge);
     border-radius: 999px;
     background: var(--xp-card);
     color: var(--xp-ink);
-    font: 600 0.8125rem/1 var(--xp-font, var(--font-sans));
+    /* It lies over the page, so it grows with the reader's letters only as far as a narrow window has room for. */
+    font: 600 min(0.8125rem, 5vw) / 1 var(--xp-font, var(--font-sans));
     white-space: nowrap;
   }
   .xe-chip[aria-pressed="true"] {

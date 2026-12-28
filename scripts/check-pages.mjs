@@ -27,8 +27,6 @@ const WWW = "www.exhbt.co.uk", APP = "app.exhbt.co.uk";
 /** On app, what strangers get copies of. Asked for by itself too, so that no switch can take the link to it away. */
 const APPS = ["/login", "/login/new", "/build"];
 const START = [`https://${WWW}/`, ...APPS.map((path) => `https://${APP}${path}`)];
-/** On www, what is drawn for everybody all the same: which page /start is depends on where the visitor comes from. */
-const ALWAYS_DRAWN = ["/start"];
 const MOST = 200, AT_ONCE = BUILT ? 4 : 6, TRIES = 3;
 /** In MB, for what the program keeps. The rest of the 128 is for what a busy minute adds: many pages at once, uploads and pictures. */
 const MEMORY = 80;
@@ -143,9 +141,9 @@ async function shared(host) {
   for (const [url, { status, html }] of answers) {
     const at = new URL(url), path = at.pathname + at.search;
     if (at.host !== host || status !== 200 || !html) continue;
-    if (host === APP ? !APPS.includes(path) : ALWAYS_DRAWN.includes(at.pathname) || !/^(\?look=[a-z0-9]+)?$/.test(at.search)) continue;
+    if (host === APP ? !APPS.includes(path) : !/^(\?look=[a-z0-9]+)?$/.test(at.search)) continue;
     const copy = await here(host, path), words = await copy.text();
-    if (!copy.headers.has("x-exhbt-copy")) wrong.push(`${url} is drawn for everybody who asks. Give it a copy in PAGES (lib/edge-copies.ts), or name it in ALWAYS_DRAWN here.`);
+    if (!copy.headers.has("x-exhbt-copy")) wrong.push(`${url} is drawn for everybody who asks. Give it a copy in PAGES (lib/edge-copies.ts).`);
     else if (copy.status !== 200 || Math.abs(words.length - html.length) > 500) wrong.push(`${url}: the copy isn't the page (${words.length} letters, and ${html.length} when it was drawn).`);
     else had++;
   }

@@ -1,10 +1,13 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import Stripe from "stripe";
 import { ENTITLEMENTS, JOB_LINKS_LIVE, ORIGINALITY_CHECK_LIVE, PLAN_NAMES, PRICES, billingPeriod, priceEach } from "../lib/entitlements";
+import { openBankingDoc } from "../lib/exhbt/sample";
+import { portfolioHost } from "../lib/hosts";
 import { asItWas } from "./as-it-was";
 import { ADD, DRAFT_WITH_AI } from "./add-exhbt";
 import { openPublishSheet, signInAs, startFromScratch } from "./editor";
+import { freshName, waitReady } from "./page-editor";
 import { uniqueBytes } from "./unique-bytes";
 
 // Billing polish: Stripe events out of order, the upgrade offer where a limit stops something,
@@ -96,6 +99,57 @@ test.describe("Upgrade at the point of need", () => {
     await expect(alert.getByRole("link", { name: new RegExp(`^Upgrade to ${PLAN_NAMES.max}`) })).toHaveAttribute("href", "/account/billing");
     await expect(page.getByRole("button", { name: "Draft my write-up" })).toHaveCount(0);
   });
+});
+
+test("a published project past the plan's limit is never called live: both editors, the list, the step builder on Free, and Billing once Max shows them all", async ({ page }) => {
+  test.setTimeout(240_000);
+  const name = freshName("shover");
+  const slugs = Array.from({ length: ENTITLEMENTS.premium.exhbts + 1 }, (_, i) => `project-${i + 1}`);
+  const ids: string[] = [];
+  for (const slug of slugs) {
+    const res = await page.request.post("/dev/parity", { data: { username: name, slug, doc: { ...openBankingDoc, title: `Called ${slug}` }, plan: "max" } });
+    ids.push(((await res.json()) as { id: string }).id);
+  }
+  await page.request.get(`/auth/dev?email=${name}@example.com&next=/account`, { maxRedirects: 0 });
+
+  // Everything is online on Max, so nobody is told to publish.
+  await page.goto("/account/billing?status=success");
+  await expect(page.getByRole("status").filter({ hasText: `You're on ${PLAN_NAMES.max}.` })).toHaveText(`You're on ${PLAN_NAMES.max}. Your exhbt is online at ${portfolioHost(name)}.`);
+
+  // Premium shows one fewer. The page itself says which.
+  await page.request.get("/dev/plan?plan=premium", { maxRedirects: 0 });
+  const status = await Promise.all(slugs.map(async (slug) => (await page.request.get(`/p/${name}/${slug}`)).status()));
+  expect(status.filter((n) => n === 404)).toHaveLength(1);
+  const shut = status.indexOf(404), open = status.indexOf(200);
+  const why = "Your plan shows fewer, so its link doesn't open. Nothing is deleted.";
+
+  await page.goto(`/exhbts/${ids[shut]}/edit`);
+  await waitReady(page);
+  await expect(page.locator(".xe-chip-state")).toHaveText("Over your plan's limit");
+  await page.getByRole("button", { name: "Review and publish" }).click();
+  await expect(page.getByRole("dialog")).toContainText(why);
+  await expect(page.getByRole("dialog")).not.toContainText("Live at");
+  await page.goto(`/exhbts/${ids[shut]}/edit?editor=classic`);
+  const card = page.getByRole("region", { name: "Publish", exact: true });
+  await expect(card).toContainText(why);
+  await expect(card).not.toContainText("Live at");
+  await expect(page.locator(".chip").first()).toHaveText("Over your plan's limit");
+  // One the plan shows still says where it is.
+  await page.goto(`/exhbts/${ids[open]}/edit`);
+  await waitReady(page);
+  await expect(page.locator(".xe-chip-state")).toHaveText("Live");
+
+  // The list and the step builder, for whoever still has them.
+  await page.request.get("/dev/portfolio-kind?kind=steps", { maxRedirects: 0 });
+  await page.goto("/exhbts");
+  const row = page.getByRole("listitem").filter({ hasText: `Called ${slugs[shut]}` });
+  await expect(row).toContainText("Over your plan's limit");
+  await expect(row.getByRole("link", { name: /^View / })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^View / })).toHaveCount(ENTITLEMENTS.premium.exhbts);
+  await page.request.get("/dev/plan?plan=free", { maxRedirects: 0 });
+  await page.goto("/portfolio?step=projects");
+  await expect(page.getByText("Preview only", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Draft", { exact: true })).toHaveCount(0);
 });
 
 test.describe("Pricing with Phase 2 on", () => {

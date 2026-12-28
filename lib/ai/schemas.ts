@@ -1,4 +1,7 @@
 import { z } from "zod/v4";
+import { ROADMAP_INPUT_MAX } from "@/lib/roadmap/limits";
+
+export { ROADMAP_INPUT_MAX };
 
 export const SITUATIONS = {
   at_university: "At university",
@@ -16,8 +19,6 @@ export const SKILL_MAP_MAX = 6;
  * What the four-step builder collects. Order (docs/decisions/0003-cv-step-and-skill-radar.md):
  * job, CV (skippable), situation with education and skills, email.
  */
-/** The most the builder takes in each field (also the measuring script's heavy roadmap input). */
-export const ROADMAP_INPUT_MAX = { targetRole: 300, advert: 8_000, cvText: 20_000, situationDetail: 200, education: 1_000, skills: 1_000 } as const;
 type Limited = keyof typeof ROADMAP_INPUT_MAX;
 
 const count = (n: number) => n.toLocaleString("en-GB");

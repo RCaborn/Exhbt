@@ -20,3 +20,7 @@ export const liveLine = (changed: boolean, hidden: boolean): string => `${change
  * components/editor/PublishWhere.tsx, which says this at the publish step to people who can.
  */
 export const whereAPublishedExhbtGoes = (address: string): string => `Once published, a project sits on your exhbt at ${address}, with its own link to send with applications.`;
+
+/** A project that is published but past what the plan shows. Its link is closed as well: visibleOnPortfolio (lib/plan-rules.ts) decides both. */
+export const OVER_LIMIT = "Over your plan's limit";
+export const OVER_LIMIT_WHY = "Your plan shows fewer, so its link doesn't open. Nothing is deleted.";

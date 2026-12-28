@@ -100,11 +100,11 @@ async function read(db: SupabaseClient, table: AdminTable, since: string | null)
       };
     }
     case "subscriptions": {
-      type R = { user_id: string; plan: PlanName; status: string; provider_subscription_id: string | null; created_at: string };
+      type R = { user_id: string; plan: PlanName; status: string; provider_subscription_id: string | null; provider_customer_id: string | null; created_at: string };
       const r = await readAll<R>((a, b) =>
-        db.from("subscriptions").select("user_id, plan, status, provider_subscription_id, created_at").order("created_at", { ascending: false }).order("id").range(a, b),
+        db.from("subscriptions").select("user_id, plan, status, provider_subscription_id, provider_customer_id, created_at").order("created_at", { ascending: false }).order("id").range(a, b),
       );
-      return { truncated: r.truncated, rows: r.rows.map((s) => ({ userId: s.user_id, plan: s.plan, status: s.status, subscriptionId: s.provider_subscription_id, createdAt: s.created_at })) };
+      return { truncated: r.truncated, rows: r.rows.map((s) => ({ userId: s.user_id, plan: s.plan, status: s.status, subscriptionId: s.provider_subscription_id, customerId: s.provider_customer_id, createdAt: s.created_at })) };
     }
     case "roadmaps": {
       type R = { id: string; user_id: string | null; created_at: string; project_swaps_used: number | null; ideas_failed_at?: string | null };
@@ -135,9 +135,9 @@ async function read(db: SupabaseClient, table: AdminTable, since: string | null)
       };
     }
     case "events": {
-      type R = { name: string; user_id: string | null; created_at: string; cached: string | null; project: string | null; reason: string | null; tin: string | null; tout: string | null };
+      type R = { name: string; user_id: string | null; created_at: string; cached: string | null; project: string | null; reason: string | null; subscription: string | null; tin: string | null; tout: string | null };
       const r = await readAll<R>((a, b) =>
-        ranged(db.from("events").select("name, user_id, created_at, cached:props->>cached, project:props->>project, reason:props->>reason, tin:props->>inputTokens, tout:props->>outputTokens").not("name", "in", NOT_VISITORS))
+        ranged(db.from("events").select("name, user_id, created_at, cached:props->>cached, project:props->>project, reason:props->>reason, subscription:props->>subscription, tin:props->>inputTokens, tout:props->>outputTokens").not("name", "in", NOT_VISITORS))
           .order("created_at", { ascending: false })
           .order("id")
           .range(a, b),
@@ -145,7 +145,7 @@ async function read(db: SupabaseClient, table: AdminTable, since: string | null)
       const n = (v: string | null) => (v === null || !Number.isFinite(Number(v)) ? null : Number(v));
       return {
         truncated: r.truncated,
-        rows: r.rows.map((e) => ({ name: e.name, userId: e.user_id, at: e.created_at, cached: e.cached === null ? null : e.cached === "true", project: e.project === null ? null : e.project === "true", reason: e.reason, inputTokens: n(e.tin), outputTokens: n(e.tout) })),
+        rows: r.rows.map((e) => ({ name: e.name, userId: e.user_id, at: e.created_at, cached: e.cached === null ? null : e.cached === "true", project: e.project === null ? null : e.project === "true", reason: e.reason, subscription: e.subscription, inputTokens: n(e.tin), outputTokens: n(e.tout) })),
       };
     }
     case "pageViews": {

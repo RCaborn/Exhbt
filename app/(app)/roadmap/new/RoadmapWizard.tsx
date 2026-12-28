@@ -1,7 +1,7 @@
 "use client";
 
 import { SiteLink as Link } from "@/components/site/SiteLink";
-import { useActionState, useEffect, useRef, useState, type ClipboardEvent } from "react";
+import { useActionState, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent } from "react";
 import { flushSync, useFormStatus } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -11,12 +11,14 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { startRoadmap, type FormState } from "../actions";
 import { CvError, CvNeedsServer, extractCvTextInBrowser, readCvOnServer } from "@/lib/cv-client";
 import { SITUATIONS, turnedDown, type RoadmapInput, type Situation } from "@/lib/ai/schemas";
-import { advertInPlace, advertInRole, isAdvert, kept, putIn } from "@/lib/roadmap/advert";
+import { advertIn, advertInPlace, advertInRole, isAdvert, kept, putIn } from "@/lib/roadmap/advert";
+import { keptAnswers, useKeep } from "@/lib/roadmap/keep";
 import { Button } from "@/components/ui/Button";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Steps } from "@/components/ui/Steps";
 import { Tick } from "@/components/ui/Tick";
+import { typedIn } from "@/components/ui/typed-early";
 
 /**
  * Order (docs/decisions/0003 and 0004): the job, the CV (preferred, skippable), where they are
@@ -85,6 +87,43 @@ export function RoadmapWizard({ defaultRole, sender, initial }: Props) {
   // Buttons stay inert until the page is interactive, so early clicks can't lose answers.
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
+
+  // `asked` and `from` are what the address said when these were typed.
+  const from = params.get("from") ?? "";
+  useKeep("builder", { asked: defaultRole, from, role, advert, took, situation, detail, education, skills, cvMode, cvText, cvFileName: cvFileName ?? "" });
+  // What was typed in this tab before the page was loaded again, and an advert from the ads page. What the address says and what was
+  // typed before this script came (useTypedEarly) both come before it.
+  const back = useRef(false);
+  useLayoutEffect(() => {
+    if (back.current) return; // React strict-mode double run
+    back.current = true;
+    const box = (id: string) => document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement;
+    const was = keptAnswers("builder");
+    if (!from || was.from === from) {
+      const put = (id: string, value: string | undefined, set: (v: string) => void) => value !== undefined && !typedIn(box(id)) && set(value);
+      put(FIELD_ID.situationDetail, was.detail, setDetail);
+      put(FIELD_ID.education, was.education, setEducation);
+      put(FIELD_ID.skills, was.skills, setSkills);
+      // One they took out stays out.
+      if (was.cvText !== undefined && !typedIn(box(FIELD_ID.cvText))) {
+        setCvText(was.cvText);
+        setCvFileName(was.cvFileName || null);
+        setCvMode(was.cvMode === "paste" ? "paste" : "upload");
+      }
+      if (was.situation && was.situation in SITUATIONS) setSituation(was.situation as Situation);
+      // An advert belongs to its job, so the two come back together or not at all.
+      if ((!defaultRole || was.asked === defaultRole) && !typedIn(box(FIELD_ID.targetRole)) && !typedIn(box(FIELD_ID.advert))) {
+        setRole(was.role ?? defaultRole);
+        setAdvert(was.advert ?? "");
+        setTook(was.took ?? "");
+      }
+    }
+    const pasted = advertIn(location.hash);
+    if (!pasted) return;
+    toAdvert(pasted, box(FIELD_ID.targetRole).value);
+    history.replaceState(history.state, "", location.pathname + location.search);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page arrives
+  }, []);
 
   const goTo = (n: number) => {
     const q = new URLSearchParams(params.toString());
@@ -443,7 +482,7 @@ export function RoadmapWizard({ defaultRole, sender, initial }: Props) {
         </section>
       ))}
 
-      <div className="mt-10 flex items-center justify-between gap-4 border-t border-line pt-6">
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
         {step > 1 ? (
           <Button label="Back" onClick={() => goTo(step - 1)}>
             <ArrowLeft aria-hidden size={18} strokeWidth={2.25} /> Back

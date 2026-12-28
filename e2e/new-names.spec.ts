@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Page } from "@playwright/test";
 import { knewOldNames, NAMES_LIVE, NOTE_ENDS } from "../lib/new-names";
 import { FULL } from "./fixtures/portfolio-pages";

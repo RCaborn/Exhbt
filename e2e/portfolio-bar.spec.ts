@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Page, Route } from "@playwright/test";
 import { PLAN_NAMES } from "../lib/entitlements";
 import { portfolioHost } from "../lib/hosts";
@@ -243,6 +243,9 @@ test.describe("The bar", () => {
       if (width < 544) await expect(primary).toBeHidden();
       else await expect(primary).toBeInViewport({ ratio: 1 });
     }
+    // Retry goes as it is pressed. The focus stays in the bar, not at the top of the page.
+    await saveState(page).getByRole("button", { name: "Retry" }).press("Enter");
+    await expect(page.locator("#pe-heading")).toBeFocused();
   });
 
   /** Every save waits until `fail` is called, then finds no network. */
@@ -1170,7 +1173,18 @@ test.describe("Job links and Team", () => {
     await expect(menu).toContainText("Not opened yet");
     await expect(menu).not.toContainText(/\bviews?\b/);
     await expect(menu.getByRole("link", { name: "See when each was opened" })).toHaveAttribute("href", "/job-links/opened");
-    await expect(menu.getByRole("link", { name: "Edit Northfield Foods · Graduate Operations Analyst" })).toBeVisible();
+    const edit = menu.getByRole("link", { name: "Edit Northfield Foods · Graduate Operations Analyst" });
+    await edit.focus();
+    // Its focus ring stands 5px outside it: nothing round it cuts that off.
+    const cut = await edit.evaluate((e) => {
+      const ring = e.getBoundingClientRect(), by: string[] = [];
+      for (let on = e.parentElement; on && on !== document.body; on = on.parentElement) {
+        const box = on.getBoundingClientRect(), style = getComputedStyle(on);
+        if (style.overflowX !== "visible" && (box.left > ring.left - 5 || box.right < ring.right + 5)) by.push(on.className);
+      }
+      return by;
+    });
+    expect(cut).toEqual([]);
     await expect(menu.getByRole("link", { name: "New job link" })).toHaveAttribute("href", "/job-links/new");
     await expect(menu).toContainText(/\d+ of \d+ live links left/);
     await page.keyboard.press("Escape");

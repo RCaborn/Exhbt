@@ -240,6 +240,31 @@ test("a refresh half way, and a second page, still make one project from one dra
   await expect(main(page).locator("[data-lead=chart], [data-lead=image]")).toBeVisible();
 });
 
+test("each step of How I did it is read whole, on a phone and beside a graph", async ({ page }) => {
+  await standIn(page, () => "");
+  await begin(page);
+  await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  const steps = wall(page).locator(".start-steps");
+  await expect(steps).toBeVisible();
+  // As long as a step can be, and one word wider than the frame.
+  const long = "Timed 212 visits across four weeks and removed the mis-scanned repeats";
+  for (const words of [null, long]) {
+    for (const [width, height] of [[320, 640], [360, 640], [390, 844], [412, 915], [820, 1180], [1024, 768], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      const cut = await steps.evaluate((list, words) => {
+        if (words) for (const li of list.children) li.textContent = words;
+        const piece = list.closest("[data-piece]")!, frame = list.closest("[data-frame]")!;
+        const [p, f, under] = [piece.getBoundingClientRect(), frame.getBoundingClientRect(), piece.querySelector("h3")!.getBoundingClientRect()];
+        return [...list.children]
+          .filter((li) => li.scrollWidth > li.clientWidth || li.scrollHeight > li.clientHeight + 1 || li.getBoundingClientRect().bottom > under.top + 0.5)
+          .map((li) => li.textContent)
+          .concat(p.bottom > f.bottom + 0.5 || under.bottom > p.bottom ? ["the piece runs out of its frame"] : []);
+      }, words);
+      expect(cut, `${words ? "long steps" : "the steps"} at ${width}`).toEqual([]);
+    }
+  }
+});
+
 test("refreshed once it is finished, the page still has a graph: by now the picture picked from their file", async ({ page }) => {
   const asked = await standIn(page, () => "");
   await begin(page);

@@ -12,11 +12,11 @@ import { portfolioHost } from "@/lib/hosts";
 import { isAdmin } from "@/lib/admin";
 import { ifReady, NOT_READY, senderOf } from "@/lib/affiliates-server";
 import { getCurrentUser } from "@/lib/auth";
-import { PLAN_NAMES, PRICES, billingPeriod, planFeatures, priceEach, type Plan } from "@/lib/entitlements";
+import { PLAN_NAMES, PRICES, billingPeriod, planFeatures, type Plan } from "@/lib/entitlements";
 import { affiliatesHere } from "@/lib/pages-here-server";
 import { openedSwitch } from "@/lib/pages-switch-server";
 import { FREE_STAYS_PRIVATE, PAYMENTS_NOT_OPEN, publicStripeReason } from "@/lib/payments";
-import { getPlan } from "@/lib/plan";
+import { getPlan, visibleOnPortfolio } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { startOpen } from "@/lib/start-switch-server";
@@ -33,7 +33,11 @@ export const dynamic = "force-dynamic";
 const STATUS: Record<string, string> = {
   success: "Thanks. Your payment went through. Your plan changes here once Stripe confirms it, usually within a minute.",
   cancelled: "Checkout was cancelled. Nothing was charged.",
-  already: "You already have a subscription. Use Manage billing to change it.",
+  // Just back from paying for Max on Premium, before Stripe has told us (decision 0068).
+  moved: `Thanks. Your payment went through. You move to ${PLAN_NAMES.max} here once Stripe confirms it, usually within a minute.`,
+  already: "You already have a paid plan. What you can change is under “Change or cancel” below.",
+  unpaid: `You can move to ${PLAN_NAMES.max} once your last payment for ${PLAN_NAMES.premium} has gone through. If your card was turned down, update it in Manage billing.`,
+  soon: `Your year of ${PLAN_NAMES.premium} is over within the hour. Come back after that to choose ${PLAN_NAMES.max}. Nothing was charged.`,
   unavailable: PAYMENTS_NOT_OPEN,
   choose: "Choose a plan first.",
   "no-subscription": "There's no subscription on this account to manage.",
@@ -68,7 +72,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const stripeReason = status === "error" ? publicStripeReason(reason) : undefined;
   const message = stripeReason ?? (status && !(status === "unavailable" && saysClosed) ? STATUS[status] : undefined);
   const back = portfolioFirst ? { href: "/portfolio", label: "Back to your exhbt" } : { href: "/exhbts", label: "Back to your projects" };
-  const other: PaidPlan = plan === "max" ? "premium" : "max";
+  // A step up is an order of its own (decision 0068). Not from a plan we gave, or one whose last payment didn't come.
+  const pastDue = live?.status === "past_due";
+  const canMove = open && paidByStripe && plan === "premium" && live!.subscriptionId.startsWith("sub_");
   // Free while anyone can pay: a drawing of their page, at the address reserved for them or one like it. Paid and just back from Stripe: what comes next.
   const store = getStore();
   const [profile, exhbts] = plan === "free" && open ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
@@ -78,8 +84,27 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // Who sent them, asked while they can still buy a first plan (decision 0062). Null while affiliates aren't here.
   const sender = plan === "free" && open && (await affiliatesHere()) ? ((await ifReady(senderOf(user.id, said))) ?? "not ready") : null;
   const paidNow = status === "success" && (plan === "premium" || plan === "max");
+  const movedNow = status === "moved" && plan === "max";
   // An address reserved on Free (decision 0045) is theirs already, so nobody is asked to choose one twice.
   const named = profile?.username ?? (paidNow ? (await store.getPortfolioProfile(user.id)).username : null);
+  // Somebody who comes back to a plan with projects published before is online at once, so they aren't told to publish.
+  const online = paidNow && named && visibleOnPortfolio(plan, await store.listExhbts(user.id)).length > 0 ? portfolioHost(named) : null;
+
+  /** A plan to buy, with the button to its order. An Astryx Card at its resting elevation, so the theme's satin finish reaches it (decision 0034). */
+  const card = (p: PaidPlan, label: string, variant: "primary" | "secondary") => (
+    <li key={p} className="flex">
+      <Card padding={5} className="flex grow flex-col">
+        <h3>{PLAN_NAMES[p]}</h3>
+        <p className="mt-1 text-graphite">
+          <span className="font-mono text-ink">{PRICES[p]}</span> a {billingPeriod(p)}
+        </p>
+        <FeatureList items={planFeatures(p, { newThemes, reserves, opened })} className="mt-3 text-sm" />
+        <div className="mt-auto pt-5">
+          <Button href={carry(`/account/billing/order?plan=${p}`, asSender(said))} variant={variant}>{label}</Button>
+        </div>
+      </Card>
+    </li>
+  );
 
   return (
     <Page title="Billing" back={{ href: "/account", label: "Account" }}>
@@ -101,11 +126,13 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </div>
       )}
       {paidNow ? (
-        <Notice status="success" title={`You're on ${PLAN_NAMES[plan]}. Next: ${named ? "publish your projects" : "choose your address, then publish"}.`} />
+        <Notice status="success" title={`You're on ${PLAN_NAMES[plan]}. ${online ? `Your exhbt is online at ${online}.` : `Next: ${named ? "publish your projects" : "choose your address, then publish"}.`}`} />
+      ) : movedNow ? (
+        <Notice status="success" title={`You’re on ${PLAN_NAMES.max} now. Your page and your projects stay as they are.`} />
       ) : (
-        message && <Notice status={status === "success" ? "success" : status === "error" ? "error" : "info"} title={message} />
+        message && <Notice status={status === "success" || status === "moved" ? "success" : status === "error" ? "error" : "info"} title={message} />
       )}
-      {status === "success" && portfolioFirst && (
+      {(status === "success" || status === "moved") && portfolioFirst && (
         <div>
           <Button href="/portfolio" size="sm">Back to your exhbt</Button>
         </div>
@@ -128,7 +155,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             and nothing stored here says it was cancelled (audit L21). */}
         {live?.renewsAt && (
           <p className="mt-4 text-graphite">
-            {live.status === "past_due"
+            {pastDue
               ? "Your last payment didn't go through. Stripe will try again; you can update your card in Manage billing."
               : `Paid up to ${dateFormat.format(new Date(live.renewsAt))}. It renews then unless you’ve cancelled.`}
           </p>
@@ -152,42 +179,40 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           ) : paidByStripe ? (
             <>
               <p>Change your card, see invoices or cancel in Stripe&rsquo;s billing page.</p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <form action={openPortal.bind(null, false)}>
+              <div className="mt-4">
+                <form action={openPortal}>
                   <Button type="submit" variant="primary">Manage billing</Button>
                 </form>
-                <form action={openPortal.bind(null, true)}>
-                  <Button type="submit">{`Switch to ${PLAN_NAMES[other]} (${priceEach(other)})`}</Button>
-                </form>
               </div>
+              {plan === "max" ? (
+                <p className="mt-6" data-to-premium="">
+                  To go to {PLAN_NAMES.premium}, end {PLAN_NAMES.max} in Manage billing, and choose {PLAN_NAMES.premium} here when it stops. Nothing is deleted.
+                </p>
+              ) : canMove && pastDue ? (
+                // Said once: sent back here from the order, the line at the top says it.
+                status !== "unpaid" && <p className="mt-6">You can move to {PLAN_NAMES.max} once your last payment has gone through.</p>
+              ) : (
+                canMove && (
+                  <>
+                    <p className="mt-6" data-to-max="">
+                      Move to {PLAN_NAMES.max} and what&rsquo;s left of {PLAN_NAMES.premium} comes off your first payment. You see the sum before you pay.
+                    </p>
+                    <ul className="mt-4 grid gap-4 sm:grid-cols-2">{card("max", `Move to ${PLAN_NAMES.max}`, "secondary")}</ul>
+                  </>
+                )
+              )}
             </>
           ) : (
             // Each plan's button leads to the page with its key facts, its tick and the way to pay (./order, decision 0066).
             <>
             {sender === "not ready" ? <p className="hint mb-4">{NOT_READY}</p> : sender && <Sender key={sender.is.name} {...sender.is} />}
               <ul className="grid gap-4 sm:grid-cols-2">
-                {/* Each plan is an Astryx Card at its resting elevation, so the theme's satin finish reaches it (decision 0034). */}
-                {PAID_PLANS.map((p) => (
-                  <li key={p} className="flex">
-                    <Card padding={5} className="flex grow flex-col">
-                      <h3>{PLAN_NAMES[p]}</h3>
-                      <p className="mt-1 text-graphite">
-                        <span className="font-mono text-ink">{PRICES[p]}</span> a {billingPeriod(p)}
-                      </p>
-                      <FeatureList items={planFeatures(p, { newThemes, reserves, opened })} className="mt-3 text-sm" />
-                      <div className="mt-auto pt-5">
-                        <Button href={carry(`/account/billing/order?plan=${p}`, asSender(said))} variant={p === "premium" ? "primary" : "secondary"}>
-                          {`Choose ${PLAN_NAMES[p]}`}
-                        </Button>
-                      </div>
-                    </Card>
-                  </li>
-                ))}
+                {PAID_PLANS.map((p) => card(p, `Choose ${PLAN_NAMES[p]}`, p === "premium" ? "primary" : "secondary"))}
               </ul>
             </>
           )}
           <p className="mt-6 text-sm text-graphite">
-            If you move to a smaller plan, nothing is deleted. Your exhbt shows as many published projects as that plan
+            {plan === "max" && paidByStripe ? "On a smaller plan, your" : "If you move to a smaller plan, nothing is deleted. Your"} exhbt shows as many published projects as that plan
             allows, in your order. On {PLAN_NAMES.free} it isn&rsquo;t public, so your address stops opening until
             you&rsquo;re back on {PLAN_NAMES.premium} or {PLAN_NAMES.max}.
           </p>

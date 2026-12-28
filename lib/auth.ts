@@ -90,6 +90,9 @@ export async function sendMagicLink(email: string, next: string, { start = false
     await sendEmail({ to: email, ...content });
     return {};
   }
+  const { usedUpHere } = await import("./email/refused");
+  const no = usedUpHere(email);
+  if (no) throw await (await import("./email/send")).noted(no);
   return { devLink: `/auth/dev?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}` };
 }
 

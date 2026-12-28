@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 import { BILLING_PERIODS, PLAN_NAMES, priceEach } from "../lib/entitlements";
 import { CHANGE_OF_MIND_DAYS, legalUpdatedLabel } from "../lib/legal";

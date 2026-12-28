@@ -463,6 +463,8 @@ function placePluses(main: HTMLElement, coarse: boolean) {
     for (let hit = controls.filter((c) => overlap(plus, c)); hit.length; hit = controls.filter((c) => overlap({ ...plus, x: plus.x + shift }, c))) {
       shift = Math.ceil(Math.max(...hit.map((c) => c.x + c.w)) + reach + (coarse ? 0 : 4) - left);
     }
+    // Where the row has no room past them (large letters on a narrow window), it stays where it was.
+    if (left + shift + size > at.x + at.w) shift = 0;
     return () => {
       attr(insert, "data-small", small ? "" : null);
       prop(insert, "--xe-plus-shift", shift ? `${shift}px` : null);

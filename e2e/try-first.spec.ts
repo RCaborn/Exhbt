@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { sign } from "../lib/signed";
 import { PASS_SECONDS, startPass, TRY_PARTS, TRY_START_COOKIE } from "../lib/try-first";

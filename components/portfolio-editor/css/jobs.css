@@ -93,7 +93,7 @@
      what is wider than the window, so the name is held to the window less the room round it. */
   [data-editor="portfolio"] .pe-picker-where {
     min-width: 0;
-    max-width: calc(100vw - 9rem);
+    max-width: calc(100vw - 36 * var(--spacing));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

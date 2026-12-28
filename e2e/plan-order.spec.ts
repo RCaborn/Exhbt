@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { nameShown } from "../lib/affiliates";
 import { CONTACT_EMAIL } from "../lib/business";
@@ -157,13 +157,18 @@ test("whoever can't order is sent to where they can do something about it", asyn
 test("somebody who already pays is told so on Billing, and can't order twice", async ({ page, request }) => {
   const { default: Stripe } = await import("stripe");
   const email = uniqueEmail("already"), now = Math.floor(Date.now() / 1000);
-  const sub = { id: `sub_${unique("order")}`, object: "subscription", customer: "cus_order", status: "active", metadata: { user_id: `dev-${email}`, plan: "premium" }, items: { data: [{ price: { id: "price_test_premium" }, current_period_end: now + 300 * 86_400 }] } };
+  const sub = { id: `sub_${unique("order")}`, object: "subscription", customer: "cus_order", status: "active", metadata: { user_id: `dev-${email}`, plan: "max" }, items: { data: [{ price: { id: "price_test_max" }, current_period_end: now + 300 * 86_400 }] } };
   const payload = JSON.stringify({ id: "evt_order", object: "event", type: "customer.subscription.updated", created: now, data: { object: sub } });
   const res = await request.post("/api/stripe/webhook", { data: payload, headers: { "stripe-signature": Stripe.webhooks.generateTestHeaderString({ payload, secret: "whsec_test" }), "content-type": "application/json" } });
   expect(res.status()).toBe(200);
-  await signIn(page, `${ORDER}?plan=max`, email);
-  await expect(page).toHaveURL(/\/account\/billing\?status=already$/);
-  await expect(page.getByText("You already have a subscription. Use Manage billing to change it.")).toBeVisible();
+  await signIn(page, "/account", email);
+  // From Premium to Max is an order of its own (e2e/plan-move.spec.ts). Nothing else is.
+  for (const plan of ["premium", "max"]) {
+    await page.goto(`${ORDER}?plan=${plan}`);
+    await expect(page).toHaveURL(/\/account\/billing\?status=already$/);
+    await expect(page.getByText("You already have a paid plan. What you can change is under “Change or cancel” below.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Change or cancel" })).toBeVisible();
+  }
 });
 
 test("logging in for an order brings them back to it, and a sender is asked about on Billing and not here", async ({ page }) => {

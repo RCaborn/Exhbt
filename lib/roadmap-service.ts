@@ -5,6 +5,7 @@ import { findJobProfile } from "./jobs";
 import { getStore, type RoadmapRecord } from "./store";
 import { siteOrigin, signInLinkFor } from "./auth";
 import { sign } from "./access";
+import { usedUp } from "./email/refused";
 import { sendEmail } from "./email/send";
 import { roadmapReadyEmail } from "./email/templates/roadmap-ready";
 import type { Project, Roadmap } from "./ai/schemas";
@@ -79,6 +80,7 @@ export async function emailRoadmapOnce(record: RoadmapRecord, roadmap: Roadmap, 
   } catch (e) {
     // The roadmap is already on screen; a failed email must not break that.
     console.error("roadmap email failed", (e as Error).message);
+    if (usedUp(e)) await store.unmarkEmailSent(record.id).catch(() => {});
   }
 }
 

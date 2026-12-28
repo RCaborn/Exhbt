@@ -8,7 +8,7 @@ import { mergeUnverified } from "@/lib/exhbt/draft-blocks";
 import { FORMAT_RULES, formatOf } from "@/lib/exhbt/formats";
 import { graphPlace } from "@/lib/exhbt/graph-in";
 import { insertBlock } from "@/lib/exhbt/layouts";
-import { leftToCheck, withNewNumbers } from "@/lib/exhbt/numbers";
+import { thingsLeft, withNewNumbers } from "@/lib/exhbt/numbers";
 import { roomFor } from "@/lib/exhbt/sections";
 import { useEnv, useRuntime } from "../context";
 import { useDoc, useStoreInternal } from "../store";
@@ -51,7 +51,7 @@ function PutBack() {
       const r = await draftedGraph(env.id, 0);
       if (!r.ok) return setError(r.error);
       const added = { id: "" };
-      const waiting = leftToCheck(store.get()).length;
+      const waiting = thingsLeft(store.get()).numbers;
       store.patchDoc((d) => {
         const ins = insertBlock(d, "graph", graphPlace(d));
         if (!ins) return d;
@@ -63,7 +63,7 @@ function PutBack() {
       }, "put the drafted graph back");
       const now = store.get();
       if (!added.id) return setError("There's no room for a graph in this layout.");
-      const n = now.checks ? leftToCheck(now).length - waiting : r.flags.length;
+      const n = now.checks ? thingsLeft(now).numbers - waiting : r.flags.length;
       uiApi.say(`The drafted graph is back.${n ? ` Check the ${n === 1 ? "number" : `${n} numbers`} flagged at the top.` : ""}`);
       // This line goes with it: the cursor goes to the graph's "Edit figures".
       requestAnimationFrame(() =>

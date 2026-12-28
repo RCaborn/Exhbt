@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { plain, wordCount, words, LIMITS, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { NEW_THEMES } from "../lib/every-theme";

@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { AS_IT_WAS } from "./as-it-was";
 import { withoutFinish } from "./helpers";

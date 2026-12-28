@@ -135,6 +135,10 @@
     0 16px 26px -16px rgb(14 15 18 / 0.34);
   transform-origin: 50% -12.5px;
 }
+/* A list of steps is read whole: its frame grows with it. */
+.start .start-piece:has(.start-steps) {
+  position: relative;
+}
 .start .start-wire {
   position: absolute;
   left: 50%;
@@ -343,11 +347,10 @@
   flex: 1;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 0;
+  gap: 6px;
   height: 100%;
   margin: 0 0 8px;
   padding: 0;
-  overflow: hidden;
   list-style: none;
 }
 .start .start-steps::before {
@@ -363,12 +366,10 @@
   position: relative;
   flex: none;
   padding-left: 18px;
-  overflow: hidden;
   font-size: 14px;
   line-height: 18px;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .start .start-steps li::before {
   content: "";
@@ -468,7 +469,6 @@
   .start-wall:has(.start-below) .start-hang:not(:has([data-frame="left"] [data-piece])) [data-frame="right"] .start-steps li {
     font-size: 16px;
     line-height: 21px;
-    white-space: normal;
   }
   .start-wall:has(.start-below) .start-hang:not(:has([data-frame="left"] [data-piece])) [data-frame="right"] .start-steps li::before {
     top: 6px;

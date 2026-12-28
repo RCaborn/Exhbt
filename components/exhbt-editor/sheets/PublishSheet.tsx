@@ -12,12 +12,13 @@ import { freeFinish, liveChecks, liveHeadline, type LiveFinish } from "@/compone
 import { exhbtSummary, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { headlineFor } from "@/lib/exhbt/headline";
 import { thingsLeft } from "@/lib/exhbt/numbers";
-import { liveLine } from "@/lib/exhbt/publish-words";
+import { liveLine, OVER_LIMIT_WHY } from "@/lib/exhbt/publish-words";
 import { holdsNumber } from "@/lib/exhbt/verify";
 import { parseHost, portfolioHost } from "@/lib/hosts";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
+import { handFocus } from "@/components/ui/hand-focus";
 import { CopyLink } from "@/components/ui/CopyLink";
 import type { FieldPath } from "@/components/portfolio/page-ctx";
 import { STALE_EDITOR, useEnv, useIssues, useRuntime, useSave, useUi, type PageEditorProps } from "../context";
@@ -253,14 +254,16 @@ function PublishBody() {
         </div>
       ) : (
         liveUrl &&
-        published && (
+        published && (live.over ? (
+          <p>{OVER_LIMIT_WHY}</p>
+        ) : (
           <p className="break-words">
             Live at{" "}
             <a href={liveUrl} className="link font-semibold">
               {shortOf(liveUrl)}
             </a>
           </p>
-        )
+        ))
       )}
       {env.planBlock && <UpgradePrompt reason={env.planBlock.reason} upgradeTo={env.planBlock.upgradeTo} primary={false} />}
       {(!base || (!published && !result?.ok)) && <WhereItGoes liveBase={base} hidden={hidden} className="text-graphite" />}
@@ -428,7 +431,14 @@ function FreeEnding() {
           {stale ? (
             <Button onClick={() => window.location.reload()}>Reload</Button>
           ) : (
-            <Button variant="danger" onClick={() => void flush()}>
+            <Button
+              variant="danger"
+              onClick={(e) => {
+                // The button goes as it is pressed, and the focus would leave this sheet with it.
+                handFocus(e, review.current);
+                void flush();
+              }}
+            >
               Retry
             </Button>
           )}

@@ -406,24 +406,40 @@
     }
   }
 
-  @media (width < 24rem) {
+  /* Out of sight and of the row, and still there: it holds the focus once Retry is pressed (SaveStatus.tsx). */
+  @media (width < 24.375rem) {
     .xe-save:not(.xe-save-bad) {
-      display: none;
+      position: absolute;
+      width: 0;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+  }
+  /* A count of two figures or more takes that room sooner, and on the narrowest phone any count takes the word count's too. */
+  @media (width < 26rem) {
+    .xe-topbar-row:has([data-many]) .xe-save:not(.xe-save-bad) {
+      position: absolute;
+      width: 0;
+      clip-path: inset(50%);
+      overflow: hidden;
     }
   }
 
-  /* A phone: the row keeps its short list, every control 44px, and the panels are as wide as the screen. */
+  /* A phone: the row keeps its short list, every control 44px, and the panels are as wide as the screen. The bar is as
+     tall as two rows of them in large letters, where they need it. */
   @media (width < 48rem) {
     .xe-topbar .xe-topbar-row {
-      gap: 0.25rem;
+      flex-wrap: wrap;
+      align-content: center;
+      gap: 0 0.25rem;
       padding: 0 0.5rem;
     }
     .xe-topbar .xe-tb,
     .xe-back {
-      min-height: 2.75rem;
+      min-height: 44px;
     }
     .xe-back {
-      min-width: 2.75rem;
+      min-width: 44px;
       justify-content: center;
       padding: 0;
     }
@@ -432,7 +448,7 @@
     }
     .xe-topbar .xe-tb-icon,
     .xe-topbar .xe-fix-button {
-      min-width: 2.75rem;
+      min-width: 44px;
       padding-inline: 0.5rem;
     }
     .xe-wordbar {
@@ -440,8 +456,8 @@
     }
     /* "Review and publish" is one line here, and the bar's one mint button. Its room comes from the parts that
        yield: the word count stacks its unit under the number (it was one long line), the gaps are small, and under
-       24rem the routine "Saved" gives way (a failed save still shows, below). */
-    .xe-topbar .xe-publish {
+       24.375rem the routine "Saved" gives way (a failed save still shows, below). */
+    .xe-topbar :is(.xe-publish, .xe-fix-button) {
       padding-inline: 0.375rem;
     }
     .xe-topbar .xe-publish,
@@ -483,6 +499,35 @@
     .xe-topbar-row:has(.xe-save-bad) .xe-wordbar {
       display: none;
     }
+    /* Narrower still, the row has no room for the button: it goes down into the card, beside why. */
+    @media (width < 24.375rem) {
+      .xe-topbar .xe-topbar-row > .xe-save-bad {
+        position: absolute;
+        top: calc(100% + 0.25rem);
+        right: 0.5rem;
+        left: 0.5rem;
+        justify-content: space-between;
+        padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-sm);
+        background: var(--color-surface);
+        box-shadow: var(--shadow-pack);
+      }
+      .xe-save-bad .xe-save-words {
+        position: static;
+        order: -1;
+        flex: 1;
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+      }
+    }
+    @media (width < 22.5rem) {
+      .xe-topbar-row:has(.xe-fix-button) .xe-wordbar {
+        display: none;
+      }
+    }
     .xe-pop {
       position: static;
     }
@@ -506,7 +551,7 @@
       position: static;
     }
     .xe-menu-items .xe-tb {
-      min-height: 2.75rem;
+      min-height: 44px;
     }
     .xe-layout-panel,
     .xe-fix-panel {

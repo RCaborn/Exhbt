@@ -9,6 +9,9 @@
     padding-bottom: 0;
     border-bottom: 0;
   }
+  .pe-refresh-lines button span {
+    white-space: normal;
+  }
   .pe-refresh-lines b {
     font-weight: var(--font-weight-semibold);
   }

@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { devices, expect, test, type Page } from "./editor-test";
 import { KNOWN_FILE } from "../lib/ai/story-stand-in";
 import { publicDoc, SCHEMA_VERSION, text, type ExhbtDoc } from "../lib/exhbt/blocks";

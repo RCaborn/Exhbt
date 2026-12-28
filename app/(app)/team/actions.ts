@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { askToJoin, decideJoinRequest, markMine } from "@/lib/duplicates";
+import { NO_EMAIL } from "@/lib/email/refused";
 import { isPhase2Enabled } from "@/lib/site";
 import { acceptInvite, cancelInvite, inviteTeammate, leaveTeam, makeOwnExhbt, removeTeammate, resendInvite } from "@/lib/team";
 import { startPageOnNew } from "@/lib/themes-here-server";
@@ -41,7 +42,7 @@ const back = (exhbtId: string, said: string) => redirect(`${teamPage(exhbtId)}?s
 export async function resendInviteAction(exhbtId: string, inviteId: string) {
   const user = await signedIn(teamPage(exhbtId));
   const res = await resendInvite(user, exhbtId, inviteId);
-  back(exhbtId, res.ok ? "resent" : "not-sent");
+  back(exhbtId, res.ok ? "resent" : res.reason === NO_EMAIL.invite() ? "no-emails" : "not-sent");
 }
 
 export async function cancelInviteAction(exhbtId: string, inviteId: string) {
@@ -60,7 +61,7 @@ export async function decideAction(exhbtId: string, matchId: string, approve: bo
   const user = await signedIn(teamPage(exhbtId));
   const res = await decideJoinRequest(user.id, matchId, approve);
   revalidatePath("/exhbts");
-  back(exhbtId, !res.ok ? "full" : approve ? "approved" : "declined");
+  back(exhbtId, !res.ok ? "full" : !approve ? "declined" : res.told ? "approved" : "approved-untold");
 }
 
 /* ---------------- Accepting an invite ---------------- */

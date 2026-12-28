@@ -10,7 +10,7 @@ import { openBuckets, stripeState } from "../health";
 import { countingBegan, type Flow } from "../page-flow";
 import { getStore, LIVE_SUBSCRIPTION_STATUSES } from "../store";
 import { aroundPage, leavingTitle, pageRows, type Around, type PageRow } from "./leaving";
-import { failedCalls, inOrder, lookLine, LOOK_BACK_DAYS, missing, openBucket, payments, remindersStopped, unconfirmed, unconfirmedPeople, untold, untoldPeople, unfinished, unfinishedPeople, waiting, waitingPeople, type LookItem } from "./look";
+import { emailsUsedUp, failedCalls, inOrder, lookLine, LOOK_BACK_DAYS, missing, openBucket, paidWithoutAccount, payments, payTwice, remindersStopped, twoPlans, unconfirmed, unconfirmedPeople, untold, untoldPeople, unfinished, unfinishedPeople, waiting, waitingPeople, type LookItem } from "./look";
 import { londonMidnight, saidAs, sinceOf, daysCovered, dayOfMonth, type BoardRange, type Period } from "./period";
 import { aiLines, cameFrom, makingLines, moneyLines, subsOf, type Line } from "./rest";
 import { starters, startsTitle, weeksOf, type Starter } from "./starts";
@@ -119,11 +119,14 @@ export async function loadBoard(range: BoardRange, now = Date.now()): Promise<Bo
   });
 
   const paying = stripe && payments(stripe);
-  const unread = [!events && "failed AI calls and the emails about plans", !exhbts && "who is waiting", (!profiles || !roadmaps) && "who never finished", !views && "pages that aren’t there", !stripe && "Stripe", !open && "whether files are private"].filter((x): x is string => Boolean(x));
+  const unread = [!events && "failed AI calls, emails that weren’t sent, the emails about plans and payments for deleted accounts", !subs && "who pays for two plans", !exhbts && "who is waiting", (!profiles || !roadmaps) && "who never finished", !views && "pages that aren’t there", !stripe && "Stripe", !open && "whether files are private"].filter((x): x is string => Boolean(x));
   const items = inOrder({
     bucket: open && openBucket(open),
     payments: paying?.bad ? paying : null,
+    emails: events && emailsUsedUp(events.rows, now),
     "test-mode": paying && !paying.bad ? paying : null,
+    "without-account": events && paidWithoutAccount(events.rows, now),
+    "two-plans": subs && payTwice(twoPlans(subs.rows, LIVE_SUBSCRIPTION_STATUSES)),
     unconfirmed: events && unconfirmed(unconfirmedPeople(events.rows, now)),
     reminders: events && stripe && remindersStopped(events.rows, stripe.mode, now),
     untold: events && untold(untoldPeople(events.rows, now)),

@@ -30,7 +30,7 @@ Added 24 Dec 2026, after every door and every screen was read against that:
 - "Reserved" is said only of a person's own address. A name nobody can have "isn't available".
 - The sentence and the rule live in `lib/link-rules.ts`. `e2e/reserved-links.spec.ts` holds the screens and what a stranger gets, and `e2e/reserved-rules.spec.ts` the rest.
 - A subscription that Stripe has cancelled is never changed by a message that arrives late, so an address can't open again by accident. Buying again makes a new subscription.
-- Three things wait for a founder: the database rule "published exhbts are public", the look of the "not found" page at a reserved address with the old address's redirect, and a sentence each in the terms and the privacy page.
+- The database rule "published exhbts are public" has gone from the live database (`supabase/migrations/20261215000000_drop_public_exhbts_policy.sql`). Two things wait for a founder: the look of the "not found" page at a reserved address with the old address's redirect, and a sentence each in the terms and the privacy page.
 
 Why Free can have one at all:
 

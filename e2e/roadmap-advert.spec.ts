@@ -315,6 +315,57 @@ test("a roadmap for a different job starts with no advert, and a job too long fo
   expect(await (await page.request.get("/api/account/export")).text()).toContain(ADVERT_LAST);
 });
 
+test.describe("The ads page's one field", () => {
+  const start = (page: Page) => page.getByRole("textbox", { name: "Describe the job you want" });
+  const build = (page: Page) => page.getByRole("button", { name: "Build your roadmap" }).click();
+  const ads = "/start?utm_source=tiktok&utm_campaign=jan&other=1&with=maya-o";
+
+  for (const [device, viewport] of [["a phone", { width: 390, height: 844 }], ["a laptop", { width: 1440, height: 900 }]] as const) {
+    test(`on ${device}, a whole advert pasted there is in the advert's own box, to its last line, and the ad and the sender come with it`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.goto(ads);
+      await expect(page.locator('input[name="utm_source"]')).toHaveValue("tiktok");
+      await paste(page, start(page), ADVERT);
+      await build(page);
+      await page.waitForURL(/\/roadmap\/new/);
+      await waitForBuilder(page);
+      await expectStep(page, 1);
+      await expect(advert(page)).toHaveValue(ADVERT);
+      await expect(job(page)).toHaveValue(ADVERT_TITLE);
+      await expect(said(page)).toHaveText("We put the advert in the box below, and took the job from its first line.");
+      // Nothing of the advert stays in the address, and what does is what they came with.
+      const at = new URL(page.url());
+      expect([Object.fromEntries(at.searchParams), at.hash]).toEqual([{ utm_source: "tiktok", utm_campaign: "jan", with: "maya-o" }, ""]);
+      await go(page);
+      await expectStep(page, 2);
+    });
+  }
+
+  test("a job longer than the field once took goes whole, with the ad and the sender", async ({ page }) => {
+    const long = "Junior data analyst in the NHS, somewhere near Leeds, in a team that looks at waiting times and sits with the people who run the wards every day";
+    await page.goto(ads);
+    await expect(page.locator('input[name="utm_source"]')).toHaveValue("tiktok");
+    await start(page).fill(long);
+    await start(page).press("Enter");
+    await page.waitForURL(/\/roadmap\/new/);
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ utm_source: "tiktok", utm_campaign: "jan", with: "maya-o", role: long });
+    await waitForBuilder(page);
+    await expect(page.locator("#role")).toHaveValue(long);
+  });
+
+  test("with no script a short job still goes, and so does whoever sent them", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+    const page = await context.newPage();
+    await page.goto(ads);
+    await start(page).fill("Data analyst");
+    await start(page).press("Enter");
+    await page.waitForURL(/\/roadmap\/new/);
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ with: "maya-o", role: "Data analyst" });
+    await context.close();
+  });
+});
+
 test.describe("Whoever sent them goes on with them", () => {
   /** Every address on the page that could lead to an account, or to another page that does, with the names that lack it. */
   const without = (page: Page, name: string) =>

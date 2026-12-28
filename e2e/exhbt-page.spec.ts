@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { exhbtSummary, findingsOf, plain, text, wordCount, words, LIMITS, validateForPublish, withHighlight, type ExhbtDoc } from "../lib/exhbt/blocks";
 import { fullDoc, openBankingDoc, sampleDocs } from "../lib/exhbt/sample";
