@@ -182,7 +182,7 @@ test("round 33: what readers who didn't know our rules found wrong in finished g
       });
     for (const w of [720, 360]) {
       const l = written(r.g, w),
-        k = l.findIndex((t) => /^20% lower$/.test(t));
+        k = l.findIndex((t) => /^fell 20%$/.test(t));
       is(`the fall stands under its line's name, ${w} wide`, k > 0 && l[k - 1] === "Worktop" && /^40/.test(l[k + 1] ?? ""), r.cant, l.join(" | "));
     }
   }
@@ -226,10 +226,10 @@ test("round 33: what readers who didn't know our rules found wrong in finished g
         title: "Scales with a metronome gained 24 bpm; scales by ear gained 16",
         finding: "Scales with a metronome gained 24 bpm and scales by ear gained 16.",
       });
-    is("both rises are told", !!r.g && ["24", "16"].every((n) => new RegExp(`>${n}[^<]*<`).test(svgOf(r.g))), r.cant);
+    is("both rises are told", !!r.g && ["24", "16"].every((n) => new RegExp(`>rose ${n}[^<]*<`).test(svgOf(r.g))), r.cant);
     for (const w of [720, 500, 340]) {
       const sizes = [...svgOf(r.g, w).matchAll(/<text([^>]*)>([\s\S]*?)<\/text>/g)]
-        .filter((q) => /higher/.test(q[2]!.replace(/<[^>]+>/g, " ")))
+        .filter((q) => /rose/.test(q[2]!.replace(/<[^>]+>/g, " ")))
         .map((q) => /font-size="?([\d.]+)/.exec(q[1]!)?.[1] ?? /class="([^"]*)"/.exec(q[1]!)?.[1]);
       is(`the two rises have one size at ${w}`, sizes.length > 1 && new Set(sizes).size === 1, JSON.stringify(sizes));
     }
@@ -290,6 +290,28 @@ test("round 33: what readers who didn't know our rules found wrong in finished g
       said("partly", "yes", "B", [{ said: "degrees", source: "per cent" }]) === "B",
     );
     is("neither shows all of it: neither opens", said("partly", "partly", "A") === "none");
+    // The last word, when no better plan is to come: a picture that lacks something never opens, whatever stands beside it.
+    const both = {
+        pictures: ["A", "B"].map((l) => ({ letter: l, told: "dots", shows: "yes", untrue: [] })),
+        best: "B",
+        why: "",
+      } as Parameters<typeof chosen>[1],
+      pieces = {
+        asked: "",
+        result: "The steeper the path, the deeper it is cut.",
+        needs: [],
+        pictures: [
+          { letter: "A", holds: [], lacks: ["the depths"], shows: "piece" },
+          { letter: "B", holds: [], lacks: [], shows: "piece" },
+        ],
+        better: "",
+      } as unknown as Parameters<typeof chosen>[2],
+      at = (last: boolean): string => {
+        const c = chosen(list, both, pieces, last);
+        return "g" in c ? c.letter : "none";
+      };
+    is("two pieces wait while another plan can come", at(false) === "none");
+    is("and at the end the one that lacks nothing opens, not the scatter that lacks the depths", at(true) === "B", at(true));
   }
 
   /* 7. A thing is said once: "runs with a failed test", never "runs runs with a failed test". */

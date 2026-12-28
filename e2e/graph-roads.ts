@@ -1,5 +1,6 @@
 import type { AskedPlan } from "../lib/graphs/asked-plan";
 import type { EyeAnswer } from "../lib/graphs/eye-ask";
+import type { MainAnswer } from "../lib/graphs/main-ask";
 
 /**
  * A plan for each project in e2e/fixtures/graphs/roads, as Haiku's would be in the question's present shape: the simplest graph
@@ -7,7 +8,7 @@ import type { EyeAnswer } from "../lib/graphs/eye-ask";
  */
 
 const EMPTY: AskedPlan = {
-  finding: "", proof: "One mark stands well above the rest.", kind: "dots", title: "", measure: "",
+  result: "", needs: [], finding: "", proof: "One mark stands well above the rest.", kind: "dots", title: "", measure: "",
   file: { table: "", y: [], over: "", times: "", x: "", by: "", how: "", values: [], step: "", called: [], leaveOut: [], rowIs: "" },
   rows: [], across: [], acrossName: "",
   scale: "", limit: { low: "", high: "", name: "", on: "" }, strong: [], note: { text: "", on: "", at: "" }, oneIs: "", tested: "", also: ["O1"],
@@ -29,11 +30,17 @@ export const ROAD_PLANS: Record<string, AskedPlan> = {
   "knee-angle-agreement": typed("The phone app read knee bend 2.5 degrees higher than the clinic goniometer", "Average knee bend, degrees", "reading", { "Average difference": "2.5", "Worth acting on": "5" }),
 };
 
-/** An eye that takes this picture of so many, and calls every one of them right. */
-export const eyeFor = (letter: string, of: number): EyeAnswer => ({
-  pictures: [..."ABCD"].slice(0, of).map((l) => ({ letter: l, told: "", shows: "yes" as const, untrue: [] })),
-  best: letter as EyeAnswer["best"],
-  why: "Its marks show the finding.",
+/** Both answers about so many pictures: the look takes this one and calls every one of them right, and the check finds the project's result in each. */
+export const eyeFor = (letter: string, of: number): { look: EyeAnswer; main: MainAnswer } => ({
+  look: {
+    pictures: [..."ABCD"].slice(0, of).map((l) => ({ letter: l, told: "", shows: "yes" as const, untrue: [] })),
+    best: letter,
+    why: "Its marks show the finding.",
+  },
+  main: {
+    asked: "", result: "The project's own result.", needs: ["every group"], better: "",
+    pictures: [..."ABCD"].slice(0, of).map((l) => ({ letter: l, holds: ["every group"], lacks: [], shows: "main" as const })),
+  },
 });
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- an answer to an older question */

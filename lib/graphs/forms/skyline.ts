@@ -347,6 +347,12 @@ function draw(s: Scene, g: Graph): void {
   for (const [x, y] of dark) s.room.dot(x, y, 1);
   for (const [x, y] of quiet) if (y < foot - (foot - top) * 0.1) s.room.dot(x, y);
   s.room.line([left, L.y(line(g))], [right, L.y(line(g))], 1, true);
+  // The marks that passed on one stretch are one column: no words of another stretch stand in it.
+  for (const q of F) {
+    const X = q.hits.map((r) => L.x(r)),
+      from = L.y(q.top.y) - 4;
+    s.room.hold({ x: Math.min(...X) - 4, y: from, w: Math.max(...X) - Math.min(...X) + 8, h: L.y(line(g)) - from }, "mark");
+  }
   const box = { x: left + 2, y: top - 6, w: right - left - 2, h: L.y(line(g)) - top + 2 },
     named = F.filter((q) => says(titleOf(g), stretch(g, q.k)) || /\d/.test(titleOf(g))),
     tell = (named.length ? F : F).slice(0, n > 12 ? 3 : 4);
@@ -387,16 +393,16 @@ function draw(s: Scene, g: Graph): void {
     4,
   );
   if (along(g)) {
-    let reach = -Infinity;
-    const hot = new Set(F.map((q) => q.k));
-    for (const [k, [a, b]] of L.ends.entries()) {
+    const hot = new Set(F.map((q) => q.k)),
+      put: [number, number][] = [];
+    for (const [a, b] of L.ends) if (b > a) s.line("ground", `M${r1(a)} ${r1(foot + 7)}H${r1(b)}`, "gx-tick");
+    // The stretches the finding is about have their names first, and the others wherever there is still room beside them.
+    for (const [k, [a, b]] of [...L.ends.entries()].sort(([p], [q]) => Number(hot.has(q)) - Number(hot.has(p)) || p - q)) {
       if (b <= a) continue;
-      s.line("ground", `M${r1(a)} ${r1(foot + 7)}H${r1(b)}`, "gx-tick");
       const t = g.col("on")!.levels![k]!,
         w = s.m(t, sz, hot.has(k) ? "b" : "r"),
         c = (a + b) / 2;
-      if (c - w / 2 < reach + 4 && !hot.has(k)) continue;
-      if (c - w / 2 < reach + 1) continue;
+      if (put.some(([from, to]) => c - w / 2 < to + 4 && c + w / 2 > from - 4)) continue;
       s.write(
         "ground",
         [{ text: t, size: sz, tick: true, ...(hot.has(k) ? { weight: "b" as const } : { tone: "muted" as const }) }],
@@ -404,7 +410,7 @@ function draw(s: Scene, g: Graph): void {
         foot + 12,
         "middle",
       );
-      reach = c + w / 2;
+      put.push([c - w / 2, c + w / 2]);
     }
     s.h = foot + 12 + sz * LEAD;
     s.write("ground", [{ text: g.brief ? cap(along(g)) : `${cap(along(g))}, end to end`, size: sz, tone: "muted" }], right, s.h, "end");

@@ -12,7 +12,7 @@
  *   npm run measure:ai -- --only draft,roadmap
  *   npm run measure:ai -- --dry        # no API calls: each request's cap and size
  *
- * Every form but --dry calls the real API and is paid for: 108 calls for the whole run (the 102
+ * Every form but --dry calls the real API and is paid for: 132 calls for the whole run (the 102
  * of 24 Dec 2026 were about 26 US cents), and a penny or two for one or two features with --only. Nothing runs
  * this script automatically: no push, pull request, deploy or schedule. It is run by hand
  * (.github/workflows/ai-shapes.yml, or here), with the owner's say-so, the cost stated first
@@ -25,7 +25,8 @@
  * - at the app's maximum: the roadmap's every field (ROADMAP_INPUT_MAX), the draft's and the
  *   rewrite's material (MAX_MATERIAL_CHARS), the listing (MAX_LISTING_CHARS), 10 candidates
  *   (the Max plan's exhbts) each with LIMITS' most findings and skills, 30 page images
- *   (FIGURE.maxImages), the intro's CV (MAX_CV_CHARS) and the write-up a graph's calls send
+ *   (FIGURE.maxImages), the lines for a job with the Max plan's exhbts, and for one of them all the text that is sent
+ *   (MAX_LINES_MATERIAL), the intro's CV (MAX_CV_CHARS) and the write-up a graph's calls send
  *   (lib/graph-wire.ts);
  * - not at the maximum: a graph's tables, its second try and the number of its pictures; the 30 page images are 8 distinct pages used in turn; the heavy scans are
  *   a 6-page CV and a 12-page report, not the largest file a plan allows; and the intro's "heavy"
@@ -46,6 +47,8 @@ import { AnswerSchema, figurePickRequest, repairAnswer, type PageImage } from "@
 import { graphRequest } from "@/lib/ai/graph-plan";
 import { graphStandIn } from "@/lib/ai/graph-stand-in";
 import { jobMatchRequest, MatchSchema, TilesMatchSchema } from "@/lib/ai/job-match";
+import { advertRequest, AdvertSchema, type Ask, type JobLinesInput } from "@/lib/ai/job-asks";
+import { JobLinesSchema, jobLinesRequest, lastLookRequest, LastLookSchema, MAX_LINES_MATERIAL, type JobLinesAnswer } from "@/lib/ai/job-lines";
 import { MAX_CV_CHARS, type IntroFacts } from "@/lib/ai/intro-facts";
 import { IntroSchema, introRequest } from "@/lib/ai/portfolio-intro";
 import { ideasRequest, IdeasSchema, swapRequest, SwapSchema } from "@/lib/ai/projects";
@@ -56,16 +59,20 @@ import { readTranscript, transcribeRequest } from "@/lib/ai/transcribe";
 import { anthropicApiKey, costUsd } from "@/lib/ai/model";
 import { extractTextInBrowser } from "@/lib/doc-readers";
 import { ENTITLEMENTS, EXHBTS_PER_JOB_LINK } from "@/lib/entitlements";
-import { LIMITS } from "@/lib/exhbt/blocks";
+import { LIMITS, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { DRAFT_BLOCKS } from "@/lib/exhbt/draft-blocks";
-import { fullDoc, openBankingDoc } from "@/lib/exhbt/sample";
+import { fullDoc, libraryDoc, openBankingDoc } from "@/lib/exhbt/sample";
 import type { JobProfile } from "@/lib/jobs";
+import { lineProject } from "@/lib/jobs/line-project";
 import type { MatchCandidate } from "@/lib/jobs/rank";
 import { MAX_LISTING_CHARS } from "@/lib/jobs/listing-text";
 import { FIGURE } from "@/lib/figures/rules";
 import { graphSteps } from "@/lib/graph-maker/steps";
+import type { TitleAsk } from "@/lib/graph-wire";
 import { AskedSchema } from "@/lib/graphs/asked-plan";
 import { EyeSchema, type EyeQuestion } from "@/lib/graphs/eye-ask";
+import { MainSchema } from "@/lib/graphs/main-ask";
+import { PickSchema, TitleSchema } from "@/lib/graphs/title-ask";
 import type { InFile } from "@/lib/graphs/read";
 import { imageSize } from "@/lib/figures/image-size";
 import { PLAN_SIZE } from "@/lib/store";
@@ -106,8 +113,12 @@ async function heaviestMaterial(): Promise<string> {
 }
 
 const GRAPHS = join(ROOT, "evals/ai-room/graphs");
-type GraphMaterial = { paper: string; before: { answer: string; reason: string }; look: { question: EyeQuestion; pngs: Record<string, string> } };
-/** What a graph's calls send for some files, set out by the browser's own steps: the paper, the first answer with why it came to nothing, and the pictures of the plan the stand-in makes. */
+type Seen<Q> = { question: Q; pngs: Record<string, string> };
+type GraphMaterial = { paper: string; before: { answer: string; reason: string }; look: Seen<EyeQuestion>; title: Seen<TitleAsk>; pick: Seen<TitleAsk> };
+/**
+ * What a graph's calls send for some files, set out by the browser's own steps: the paper, the first answer with why it came to nothing, the pictures of the plan the
+ * stand-in makes, and the first of them under its title and under another. That one is sent twice for the pick, since a title hardly changes how large a picture is.
+ */
 async function graphMaterial(files: InFile[], name: string): Promise<GraphMaterial> {
   const steps = graphSteps();
   const paper = await steps.paper(files);
@@ -115,7 +126,14 @@ async function graphMaterial(files: InFile[], name: string): Promise<GraphMateri
   const made = plan && (await steps.pictures(plan));
   if (!paper || !made || !("shown" in made)) throw new Error(`No graph can be made of ${files.map((f) => f.name).join(", ")}.`);
   const pngs = Object.fromEntries(made.shown.map(({ letter }) => [letter, readFileSync(join(GRAPHS, `${name}-${letter}.png`)).toString("base64")]));
-  return { paper, before: { answer: JSON.stringify(plan), reason: "There are 61 rows, and 40 is the most a list can hold." }, look: { question: made.question, pngs } };
+  const { pictures, paper: seen } = made.question, first = pictures[0]!, other = { letter: "B", words: { ...first.words, title: "Entry fell by 2.1 percentage points for each 10 km to the nearest campus" } };
+  return {
+    paper,
+    before: { answer: JSON.stringify(plan), reason: "There are 61 rows, and 40 is the most a list can hold." },
+    look: { question: made.question, pngs },
+    title: { question: { pictures: [first], paper: seen }, pngs },
+    pick: { question: { pictures: [first, other], paper: seen }, pngs: { A: pngs.A!, B: pngs.A! } },
+  };
 }
 const inFile = (name: string): InFile => ({ name, bytes: new Uint8Array(readFileSync(join(FIXTURES, name))) });
 
@@ -302,6 +320,56 @@ function candidates(n: number, full: boolean): MatchCandidate[] {
     full ? { ...c, skills: [...c.skills, ...moreSkills].slice(0, LIMITS.skills.max), findings: [...c.findings, ...moreFindings].slice(0, LIMITS.findings.max) } : c,
   );
 }
+/**
+ * The project the lines for a job are measured on (decision 0067). Its page says what its own text says (01-econ-dissertation): a page
+ * and a text at odds make the model think for longer than any student's project does.
+ */
+const distanceDoc: ExhbtDoc = {
+  ...openBankingDoc,
+  title: "Does living far from a university keep young people out of one?",
+  context: "BSc Economics dissertation",
+  whereWhen: "University of Brackenford, 2026",
+  summary: "Each extra 10 km goes with a slightly lower chance of starting a degree, and more so for poorer pupils.",
+  skills: ["Regression", "Fixed effects", "Panel data"],
+  gap: [{ t: "Policy has looked at fees and grants, and seldom at how far away a campus is." }],
+  flow: [
+    { step: "Took 4,812 young people in 312 areas from a household survey" },
+    { step: "Measured how far each had lived from the nearest campus at 16" },
+    { step: "Estimated the effect of distance in three models, the last within one local authority" },
+    { step: "Checked the estimates with a second kind of model" },
+    { step: "Tested whether distance counts for more among pupils on free school meals" },
+    { step: "Each extra 10 km went with 1.9 points less chance of starting a degree" },
+  ],
+  sections: [
+    {
+      id: "findings",
+      kind: "findings",
+      items: [[{ t: "For pupils on free school meals each 10 km counts for 4.1 points, against 1.7 for the others." }], [{ t: "The estimate shrinks as controls are added, so it may not all be cause." }]],
+    },
+  ],
+};
+/** `n` projects, on a page of the first few; the first with `text` as what it was drafted from. */
+const linesInput = (n: number, description: string, text: string): JobLinesInput => ({
+  company: "Department for Education",
+  roleTitle: "Graduate Policy Analyst",
+  description,
+  projects: Array.from({ length: n }, (_, i) => lineProject(`e${i + 1}`, [distanceDoc, openBankingDoc, libraryDoc, fullDoc][i % 4]!, i ? "" : text.slice(0, MAX_LINES_MATERIAL), i < EXHBTS_PER_JOB_LINK)),
+});
+/** That project's lines, for the last look to read. */
+const DISTANCE_LINES: JobLinesAnswer = {
+  thing: "distance to campus and who goes to university",
+  with: "",
+  whole: { shows: "A2", needs: "", line: "Tested with survey data on 4,812 young people whether living far from a campus lowers the chance of going to university, by about 2 points for every 10 km." },
+  more: [
+    { shows: "A2", needs: "", line: "Compared people within the same local authority, so that jobs and schools nearby couldn't explain the difference." },
+    { shows: "A1", needs: "", line: "Checked every estimate with a second kind of model, which agreed within 0.002." },
+    { shows: "A1", needs: "", line: "Dropped 337 people whose school results or postcodes were missing before the analysis." },
+    { shows: "", needs: "", line: "Suggested satellite campuses and travel support where distance and free school meals are both high." },
+  ],
+  shown: ["A1", "A2"],
+  unseen: [],
+};
+
 const STEPS = ["Cleaned and linked the public records", "Chose the comparison group", "Ran the first model", "Checked it on a held-out year", "Asked two readers to check it", "Wrote it up for a policy team"];
 const withSteps = (list: MatchCandidate[], n: number): MatchCandidate[] => list.map((c) => ({ ...c, steps: STEPS.slice(0, n) }));
 const LISTING = `Graduate Policy Analyst, Department for Education (Analysis Directorate)
@@ -395,6 +463,12 @@ async function cases(): Promise<Case[]> {
   const heavyGraph = await graphMaterial([inFile("07-results-only.csv"), { name: "report.txt", bytes: new TextEncoder().encode(heavyText) }], "heavy");
   const plan = structured("graph", AskedSchema as z.ZodType<unknown>);
   const look = structured("graph", EyeSchema as z.ZodType<unknown>);
+  const main = structured("graph", MainSchema as z.ZodType<unknown>);
+  const title = structured("graph", TitleSchema as z.ZodType<unknown>);
+  const pick = structured("graph", PickSchema as z.ZodType<unknown>);
+  const fewLines = linesInput(EXHBTS_PER_JOB_LINK, LISTING, materialText(f01));
+  const manyLines = linesInput(ENTITLEMENTS.max.exhbts, heavyListing(), heavyText);
+  const linesAsks: Ask[] = LISTING.split("\n").filter((l) => l.startsWith("- ")).slice(0, 8).map((l, i) => ({ id: `A${i + 1}`, ask: l.slice(2).replace(/\.$/, ""), gap: false }));
   const out: Case[] = [
     { feature: "draft", size: "typical", request: () => draftRequest(typicalDraft), read: draft },
     { feature: "draft", size: "heavy", request: () => draftRequest(heavyDraft), read: draft },
@@ -409,6 +483,12 @@ async function cases(): Promise<Case[]> {
     // The same for a page of tiles (decision 0049), where EXHBT_TILES is on: each project with its steps, as many as an exhbt holds in the heavy one.
     { feature: "job match: tiles", size: "typical", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: LISTING, candidates: withSteps(candidates(EXHBTS_PER_JOB_LINK, false), 4), tiles: true }), read: structured("job_match", TilesMatchSchema) },
     { feature: "job match: tiles", size: "heavy", request: () => jobMatchRequest({ company: "Department for Education", roleTitle: "Graduate Policy Analyst", description: heavyListing(), candidates: withSteps(candidates(ENTITLEMENTS.max.exhbts, true), LIMITS.flow.max), tiles: true }), read: structured("job_match", TilesMatchSchema) },
+    { feature: "job lines: the advert", size: "typical", request: () => advertRequest(fewLines), read: structured("job_match", AdvertSchema) },
+    { feature: "job lines: the advert", size: "heavy", request: () => advertRequest(manyLines), read: structured("job_match", AdvertSchema) },
+    { feature: "job lines: one project", size: "typical", request: () => jobLinesRequest(fewLines, fewLines.projects[0]!, linesAsks, 1), read: structured("job_match", JobLinesSchema) },
+    { feature: "job lines: one project", size: "heavy", request: () => jobLinesRequest(manyLines, manyLines.projects[0]!, linesAsks, 1), read: structured("job_match", JobLinesSchema) },
+    { feature: "job lines: the last look", size: "typical", request: () => lastLookRequest(fewLines, fewLines.projects[0]!, linesAsks, DISTANCE_LINES, 1), read: structured("job_match", LastLookSchema) },
+    { feature: "job lines: the last look", size: "heavy", request: () => lastLookRequest(manyLines, manyLines.projects[0]!, linesAsks, DISTANCE_LINES, 1), read: structured("job_match", LastLookSchema) },
     { feature: "portfolio intro", size: "typical", request: () => introRequest(introFacts(false), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "portfolio intro", size: "heavy", request: () => introRequest(introFacts(true), INTRO_AIM), read: structured("portfolio_intro", IntroSchema) },
     { feature: "figure pick", size: "typical", request: () => figurePickRequest(pageImages(3)), read: structured("figure_pick", AnswerSchema, repairAnswer) },
@@ -417,8 +497,14 @@ async function cases(): Promise<Case[]> {
     { feature: "graph: the plan", size: "heavy", request: () => graphRequest({ step: "plan", material: heavyGraph.paper }), read: plan },
     { feature: "graph: the second try", size: "typical", request: () => graphRequest({ step: "again", material: graph.paper, before: graph.before }), read: plan },
     { feature: "graph: the second try", size: "heavy", request: () => graphRequest({ step: "again", material: heavyGraph.paper, before: heavyGraph.before }), read: plan },
-    { feature: "graph: the look", size: "typical", request: () => graphRequest({ step: "eye", ...graph.look }), read: look },
-    { feature: "graph: the look", size: "heavy", request: () => graphRequest({ step: "eye", ...heavyGraph.look }), read: look },
+    { feature: "graph: the look", size: "typical", request: () => graphRequest({ step: "eye", asks: "look", ...graph.look }), read: look },
+    { feature: "graph: the look", size: "heavy", request: () => graphRequest({ step: "eye", asks: "look", ...heavyGraph.look }), read: look },
+    { feature: "graph: the main finding", size: "typical", request: () => graphRequest({ step: "eye", asks: "main", ...graph.look }), read: main },
+    { feature: "graph: the main finding", size: "heavy", request: () => graphRequest({ step: "eye", asks: "main", ...heavyGraph.look }), read: main },
+    { feature: "graph: the title", size: "typical", request: () => graphRequest({ step: "title", ...graph.title }), read: title },
+    { feature: "graph: the title", size: "heavy", request: () => graphRequest({ step: "title", ...heavyGraph.title }), read: title },
+    { feature: "graph: the title to print", size: "typical", request: () => graphRequest({ step: "pick", ...graph.pick }), read: pick },
+    { feature: "graph: the title to print", size: "heavy", request: () => graphRequest({ step: "pick", ...heavyGraph.pick }), read: pick },
     { feature: "file read: cv", size: "typical", request: () => transcribeRequest(scan("cv-typical.jpg"), "image/jpeg", "cv"), read: { kind: "transcript" } },
     { feature: "file read: cv", size: "heavy", request: () => transcribeRequest(scan("cv-long.pdf"), "application/pdf", "cv"), read: { kind: "transcript" } },
     { feature: "file read: project", size: "typical", request: () => transcribeRequest(scan("project-page.jpg"), "image/jpeg", "project"), read: { kind: "transcript" } },

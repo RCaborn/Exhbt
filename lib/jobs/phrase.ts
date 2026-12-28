@@ -37,7 +37,8 @@ function even(s: string): { text: string; at: number[] } {
   }
   return { text, at };
 }
-const evenly = (s: string | null | undefined) => even(s ?? "").text.trim();
+/** A text as it is compared: small letters, one kind of quote and dash, single spaces. */
+export const evenly = (s: string | null | undefined): string => even(s ?? "").text.trim();
 const plainQuotes = (s: string) => s.replace(/[\u2018\u2019\u02bc]/g, "'");
 
 /* ---------- what the advert turns down ---------- */
@@ -60,8 +61,11 @@ const DROPPED = /\b(?:replac(?:e|es|ed|ing)|retir(?:e|es|ed|ing)|drop(?:s|ped|pi
 /** The person and the terms. No project shows a degree, years in a job, a right to work, a salary or a holiday. */
 const TERMS =
   /\b(?:aged|based (?:in|at|near)|closing date|degrees?|ph\.?d|doctorate|masters|master's|msc|meng|bsc|beng|gcses?|a[- ]levels?|diplomas?|qualif\w+|certificat\w+|chartered|years|years'|months|per annum|a year|right to work|visas?|clearance|citizenship|licen[cs]es?|salar(?:y|ies)|living wage|pay|bonus(?:es)?|pension (?:scheme|contributions?)|holidays?|(?:annual|parental|maternity|paternity|sick) leave|benefits|perks|overtime|hours|part-time|full-time|(?:remote|hybrid|flexible|home) ?working|relocat\w+|disabilit\w+|disabled|applicants?|(?:commercial|relevant|previous|prior|work|industry|professional|proven|practical|hands-on|demonstrable|some) experience|experience (?:of|in|with|using|working))\b|[£$€]/i;
+const EXPERIENCE = /^(?:(?:some|any|previous|prior|relevant|practical|proven|hands-on) )*experience (?:of|in|with|using|working) /;
 /** The heading over a list speaks for every item in it: "Nice to have", "You won't need", "What we offer". */
 const HEADING = /:\s*$|^(?:essential|desirable|nice[- ]to[- ]have|bonus|optional|extras?|requirements?|responsibilities|key |skills|benefits|perks|what |about |you |your |the role|who |why |how |we |our |in return|not )/i;
+/** What they would teach the person in the job, said before the phrase: "You'll learn to take samples". */
+const TAUGHT = /\b(?:you(?:'ll| will) (?:\w+ )?(?:learn|be (?:taught|trained|shown))|we(?:'ll| will| can) (?:\w+ )?(?:teach|train|show)|training (?:in|on)|learn (?:how )?to)\b/i;
 const OFFER = /\b(?:benefits|perks|we offer|we'll give|you(?:'ll| will)? get|in return|package|how to apply)\b/i;
 
 const ABBR = /(?:\be\.g|\bi\.e|\betc|\bvs|\bapprox|\bincl)$/i;
@@ -97,21 +101,30 @@ function headingOver(src: string, from: number): string {
 const EMPTY = new Set("a an and or the of to for in on at by with from as is are be you your we our us it this that will who have has can must should work working job role team person candidate experience skills".split(" "));
 
 export type Job = { company?: string; roleTitle?: string };
+/**
+ * How a phrase is held to the advert. A tile's match is printed on a page an employer reads, so in doubt it is left out. A line for
+ * the job (./lines.ts) is the person's alone and takes a longer one. `mine`: "Experience of dealing with the public" is as good as
+ * "dealing with the public" there. `loose`: something the advert only calls desirable is still worth answering, so it turns down
+ * only what the advert says it doesn't want, what it offers and what it would teach.
+ */
+export type Held = { words: number; chars: number; mine?: true; loose?: true };
+const TILE: Held = { words: PHRASE_WORDS, chars: PHRASE_CHARS };
 
 /**
  * Is this phrase really in the advert, word for word, and asked for? Answers with the advert's own spelling of it, or
  * null. When in doubt it answers null, which costs a tile its match and no more.
  */
-export function advertPhrase(advert: string | null | undefined, said: string | null | undefined, { company = "", roleTitle = "" }: Job = {}): string | null {
+export function advertPhrase(advert: string | null | undefined, said: string | null | undefined, { company = "", roleTitle = "" }: Job = {}, held: Held = TILE): string | null {
   const want = evenly(
     String(said ?? "")
       .normalize("NFC")
       .replace(/^[\s"'\u2018\u2019\u201c\u201d.,;:•-]+|[\s"'\u2018\u2019\u201c\u201d.,;:•-]+$/g, ""),
   );
   const words = want.split(" ").filter(Boolean);
-  if (!words.length || words.length > PHRASE_WORDS || want.length > PHRASE_CHARS) return null;
+  if (!words.length || words.length > held.words || want.length > held.chars) return null;
+  const about = held.mine ? want.replace(EXPERIENCE, "").replace(/\bapplicants?\b/g, "") : want;
   // "work with you" says nothing, and no project shows a degree.
-  if (words.every((w) => EMPTY.has(w)) || TERMS.test(want)) return null;
+  if (about.split(" ").every((w) => !w || EMPTY.has(w)) || TERMS.test(about)) return null;
   // Their own name, or the job's.
   if (want === evenly(company) || want === evenly(roleTitle)) return null;
   const src = String(advert ?? "").normalize("NFC").replace(/\r\n?/g, "\n");
@@ -137,6 +150,13 @@ export function advertPhrase(advert: string | null | undefined, said: string | n
     const before = plainQuotes(src.slice(from, a));
     const after = plainQuotes(src.slice(b, to));
     const over = headingOver(src, from);
+    if (held.loose) {
+      // Only its own line of the advert speaks for it: a list pasted without its marks runs on as one sentence.
+      const line = plainQuotes(src.slice(src.lastIndexOf("\n", a - 1) + 1, a));
+      const said = line.slice(Math.max(0, line.length - before.length));
+      if ((src[to] === "?" && !after.includes("\n")) || turned(said) || DROPPED.test(said) || TAUGHT.test(said) || OFFER.test(over)) continue;
+      return own.replace(/\s+/g, " ").trim();
+    }
     // "SQL? We gave that up in 2019.": what the advert asks aloud, the next sentence answers.
     if (src[to] === "?") continue;
     // "No SQL needed", "SQL is optional"; then under "Nice to have" or "What we offer".
@@ -170,15 +190,16 @@ const COMMON = new Set(
     .split(" ")
     .map(stem),
 );
-const strong = (line: string): string[] =>
+/** The words of a line that say what it is about, without their endings: not "the", "work" or "data", nor a bare number. */
+export const strongWords = (line: string): string[] =>
   even(line.normalize("NFC"))
     .text.split(/[^\p{L}\p{N}+#']+/u)
     .filter((w) => w && !EMPTY.has(w) && !/^\d+$/.test(w))
     .map(stem)
     .filter((w) => !COMMON.has(w));
 export function shares(line: string, others: readonly string[]): boolean {
-  const theirs = others.flatMap(strong);
-  return strong(line).some((x) => theirs.some((y) => x === y || (Math.min(x.length, y.length) >= 6 && (x.startsWith(y) || y.startsWith(x)))));
+  const theirs = others.flatMap(strongWords);
+  return strongWords(line).some((x) => theirs.some((y) => x === y || (Math.min(x.length, y.length) >= 6 && (x.startsWith(y) || y.startsWith(x)))));
 }
 
 /* ---------- matches ---------- */
@@ -252,8 +273,8 @@ export function opening<P extends { asks: string | null }>(matches: readonly P[]
 }
 
 /** What no project shows: a phrase from the advert that shares no word with any of the student's projects. Only the student is told. */
-export function gapOf(advert: string | null, said: string | null | undefined, projects: Readonly<Record<string, (Shown & { title?: string; finding?: string }) | undefined>>, job: Job = {}): string | null {
-  const gap = advertPhrase(advert, said, job);
+export function gapOf(advert: string | null, said: string | null | undefined, projects: Readonly<Record<string, (Shown & { title?: string; finding?: string }) | undefined>>, job: Job = {}, held: Held = TILE): string | null {
+  const gap = advertPhrase(advert, said, job, held);
   if (!gap) return null;
   const lines = Object.values(projects).flatMap((p) => [...(p?.steps ?? []), ...(p?.skills ?? []), p?.title ?? "", p?.finding ?? ""].filter(Boolean));
   return shares(gap, lines) || ` ${even(lines.join(" . ")).text} `.includes(` ${even(gap).text} `) ? null : gap;

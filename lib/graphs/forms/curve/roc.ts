@@ -8,6 +8,7 @@ import {
   has,
   kept,
   leftAxis,
+  list,
   low,
   made as column,
   groups,
@@ -236,7 +237,8 @@ export const roc: Kind = {
       ];
     // People: the area under the curve the write-up gives picks out the reading and the answer it is about.
     const two = twoSided(t);
-    for (const y of two)
+    for (const y of two) {
+      const good: { v: Col; low: boolean }[] = [];
       for (const v of measures(t)) {
         if (v === y.col || /\bid\b/i.test(plainName(v.name)) || new Set(v.raw).size < 6) continue;
         const g = bare({ kind: "roc" }, dataOf(t, v, y)),
@@ -246,7 +248,28 @@ export const roc: Kind = {
           said = says.some(
             (w) => (w.dp >= 2 && w.v > 0.5 && w.v < 1 && agrees(best, w)) || (w.unit === "%" && CURVED.test(w.s) && agrees(best * 100, w)),
           );
-        if (said)
+        // "At a cut-off of 60 the sensitivity was 63%" picks out the reading as well, where the people of the file bear it out.
+        const cut =
+          !said &&
+          best > 0.6 &&
+          says.some(
+            (w) =>
+              /\b(?:cut-?off|threshold)\b/i.test(w.s) &&
+              alikeUnits(w.unit, v.unit) &&
+              w.unit !== "%" &&
+              cutsOf(bare({ kind: "roc", ...(c.auc < 0.5 ? { low: true } : {}), cuts: [w.v] }, dataOf(t, v, y))).some((q) =>
+                says.some(
+                  (s) =>
+                    s !== w &&
+                    s.k === w.k &&
+                    s.unit === "%" &&
+                    ((agrees(q.t * 100, s) && /\b(?:sensitivity|caught|catch\w*|found|pick\w*|detect\w*)\b/i.test(s.s)) ||
+                      (agrees((1 - q.f) * 100, s) && /\b(?:specificity|cleared|clear\w*)\b/i.test(s.s))),
+                ),
+              ),
+          );
+        if (said || cut) good.push({ v, low: c.auc < 0.5 });
+        if ((said || cut) && good.length === 1)
           out.push({
             form: "curve",
             table: t.id,
@@ -255,6 +278,17 @@ export const roc: Kind = {
             says: `how well ${low(wordsFor(v))} tells ${low(wordsFor(y.col))} apart, a step for each ${t.rowName === "row" ? "record" : t.rowName}`,
           });
       }
+      // Two scores of the same people, and the write-up gives the area under each: a curve for each, one over the other.
+      const like = good.filter((q) => q.low === good[0]!.low).slice(0, 3);
+      if (like.length > 1)
+        out.unshift({
+          form: "curve",
+          table: t.id,
+          parts: { value: like[0]!.v.name, ...Object.fromEntries(like.slice(1).map((q, k) => [`value${k + 2}`, q.v.name])), hit: y.col.name },
+          set: { kind: "roc", yes: y.yes, ...(like[0]!.low ? { low: true } : {}) },
+          says: `how well ${list(like.map((q) => low(wordsFor(q.v))))} each tell ${low(wordsFor(y.col))} apart, a curve for each`,
+        });
+    }
     return out.slice(0, 1);
   },
   made(f, o, words, m) {
@@ -310,8 +344,11 @@ export const roc: Kind = {
       const v = colOf(t, o.parts.value),
         y = colOf(t, o.parts.hit);
       if (!v || !y) return { miss: "no such column" };
-      data = dataOf(t, v, { col: y, yes: String(o.set?.yes ?? "") });
-      const gone = kept(t).length - data.rows,
+      const V = [v, ...["value2", "value3"].flatMap((k) => (o.parts[k] ? (colOf(t, o.parts[k]) ?? []) : []))],
+        each = V.map((q) => dataOf(t, q, { col: y, yes: String(o.set?.yes ?? "") }));
+      data = each[0]!;
+      if (V.length > 1) data = stacked(V, each);
+      const gone = kept(t).length - each[0]!.rows,
         word = m.sentences.some((q) => /\bpeople\b/i.test(q.text))
           ? ["person", "people"]
           : /\bpatients?\b/i.test(wordsBy(m))
@@ -319,15 +356,31 @@ export const roc: Kind = {
             : t.rowName === "row"
               ? ["record", "records"]
               : [t.rowName, plural(t.rowName, 2)];
-      if (gone)
+      // Of two scores each has its own gaps, and a curve stands on those who have that score.
+      if (V.length > 1)
+        V.forEach((q, k) => {
+          const n = kept(t).length - each[k]!.rows;
+          if (n)
+            notes.push(
+              `${n} ${n === 1 ? `${word[0]} has` : `${word[1]} have`} something missing for ${low(wordsFor(q))} and ${n === 1 ? "isn't" : "aren't"} on its curve`,
+            );
+        });
+      else if (gone)
         notes.push(`${gone} ${gone === 1 ? `${word[0]} has` : `${word[1]} have`} something missing and ${gone === 1 ? "isn't" : "aren't"} counted`);
-      names = { value: cap(wordsFor(v)), hit: cap(wordsFor(y)), row: word[0]!, rows: word[1]! };
+      names = {
+        value: V.length > 1 ? "Score" : cap(wordsFor(v)),
+        ...(V.length > 1 ? { name: "Score" } : {}),
+        hit: cap(wordsFor(y)),
+        row: word[0]!,
+        rows: word[1]!,
+      };
     }
     // A cut-off counts where what it catches or clears is what the write-up says of it.
     const dpv = data.cols.find((c) => c.name === (S.rates ? "cut" : "value")),
       g0 = (cuts: number[]) => bare({ ...S, cuts }, data!),
       cuts: { v: number; at: number }[] = [];
-    if (dpv)
+    // Two scores have no cut-off in common.
+    if (dpv && !o.parts.value2)
       for (const [at, w] of says.entries()) {
         if (
           !alikeUnits(w.unit, dpv.unit) ||
@@ -388,7 +441,7 @@ export const roc: Kind = {
       out.push(
         { key: "pos", value: c.pos, dp: 0, says: `${whom(g)} yes` },
         { key: "neg", value: c.neg, dp: 0, says: "who did not no" },
-        { key: "rows", value: g.n, dp: 0, says: `${g.r.names.rows ?? "records"} in all` },
+        { key: "rows", value: c.pos + c.neg, dp: 0, says: `${g.r.names.rows ?? "records"} in all` },
       );
     if (C.length > 1) out.push({ key: "sets", value: C.length, dp: 0, says: `${low(g.name("name"))}s curves` });
     return out;
@@ -507,11 +560,15 @@ export const roc: Kind = {
     const c = lead(g),
       n = curvesOf(g).length,
       one = low(g.name("name")) || "test";
-    return people(g)
-      ? `${number(c.pos + c.neg, 0)} ${g.r.names.rows ?? "records"}, tried at every cut-off.`
-      : n > 1
-        ? `One curve for each ${one}${brief ? "." : ", at every cut-off."}`
-        : "One test, at every cut-off.";
+    const each = curvesOf(g).map((q) => q.pos + q.neg),
+      [lo, hi] = [Math.min(...each), Math.max(...each)];
+    return people(g) && n > 1
+      ? `${lo === hi ? number(hi, 0) : `${number(lo, 0)} to ${number(hi, 0)}`} ${g.r.names.rows ?? "records"}, a curve for each score.`
+      : people(g)
+        ? `${number(c.pos + c.neg, 0)} ${g.r.names.rows ?? "records"}, tried at every cut-off.`
+        : n > 1
+          ? `One curve for each ${one}${brief ? "." : ", at every cut-off."}`
+          : "One test, at every cut-off.";
   },
   speak(g) {
     const C = curvesOf(g),
@@ -618,6 +675,23 @@ function dataOf(t: Table, v: Col, y: Yes) {
         "hit",
         rows.map((i) => (y.col.raw[i] === y.yes ? 1 : 0)),
       ),
+    ],
+  };
+}
+/** The same people once for each score, one table under the other. */
+function stacked(V: readonly Col[], each: readonly ReturnType<typeof dataOf>[]): ReturnType<typeof dataOf> {
+  const dp = Math.max(...V.map((v) => v.dp)),
+    n = each.reduce((a, d) => a + d.rows, 0),
+    of = (k: number) => each.flatMap((d) => d.cols[k]!.v!.map((x) => (x === null ? null : x / 10 ** (d.cols[k]!.dp ?? 0))));
+  return {
+    rows: n,
+    cols: [
+      groups(
+        "name",
+        V.flatMap((v, k) => Array.from({ length: each[k]!.rows }, () => cap(wordsFor(v)))),
+      ),
+      column("value", of(0), dp),
+      column("hit", of(1)),
     ],
   };
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { affiliatesSwitch } from "@/lib/affiliates-switch-server";
+import { linesSwitch } from "@/lib/lines-switch-server";
 import { CONTACT_EMAIL, sellerSaid } from "@/lib/business";
 import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } from "@/lib/legal";
 import { APP_HOST, MARKETING_HOST } from "@/lib/hosts";
@@ -42,7 +43,7 @@ const hashedWhen = (start: boolean) =>
  * `refresh`: "Refresh your page" is on for everyone (decision 0055), so the cookie page names its cookie.
  * `affiliates`: they are on for everyone (decision 0062), so the privacy page says what a link keeps. It sets no cookie.
  */
-const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean, affiliates: boolean): Record<LegalKey, Doc> => ({
+const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean, affiliates: boolean, lines: boolean): Record<LegalKey, Doc> => ({
   privacy: {
     title: "Privacy policy",
     updated: legalUpdatedLabel("privacy", start),
@@ -225,6 +226,12 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           <li>reading a CV scan or photo, only if you choose to send it;</li>
           <li>transcribing a scan or photo of project material, only if you choose to send it;</li>
           <li>drafting a project&rsquo;s write-up from your project material, and rewriting a block when you ask;</li>
+          {lines && (
+            <li>
+              writing short lines to paste into your CV or an employer&rsquo;s form (see &ldquo;Job links&rdquo;): the company, the role, the
+              job description, and every project you have published, with the words of the files and notes each was drafted from, are sent;
+            </li>
+          )}
           <li>
             suggesting an intro for your exhbt when you ask: your name, headline and where you&rsquo;re based, the
             job or industry you want (what you told us when you built your exhbt, or else the job in your newest
@@ -283,11 +290,22 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
               you can see what it was made from.
             </>
           )}{" "}
+          {lines && (
+            <>
+              When you open a job link that isn&rsquo;t live and has no lines yet, and again when you ask, we send Anthropic the company, the role, the
+              description, the words of every project you have published, and the words of the files and notes each was drafted from. It writes short
+              lines from them that answer the description. If a graph in a project protects its real numbers, we send only the words on that
+              project&rsquo;s page. We first take email addresses, UK phone numbers, student numbers that are labelled as one, and lines that look
+              like passwords or keys out of your files and notes. We can miss some, and people&rsquo;s names stay in. Only you
+              see the lines. We keep them, with your changes, until you delete the link or your account, and we keep a record of
+              each time some were written.{" "}
+            </>
+          )}
           A visit to the link
           adds one to a view count. When somebody opens a job link, we keep the time, so that the person who sent it can
           see it was opened. We keep nothing about who opened it: no name, no address and no cookie. If you&rsquo;re
           logged in we use that to leave out your own openings. We also keep the days you press &ldquo;Copy
-          link&rdquo;. We keep the times for a year, and delete them when the link is deleted. We skip an opening if the
+          link&rdquo;{lines && " or copy your lines with the link"}. We keep the times for a year, and delete them when the link is deleted. We skip an opening if the
           browser sends Do Not Track or Global Privacy Control. Search engines are told not to list job links.
         </p>
 
@@ -387,7 +405,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>Your content</h2>
         <p>
           You keep ownership of everything you upload and write. You give us a licence to store it, process it to
-          provide the service (including sending it to our AI provider when you ask for a draft or a job match), and
+          provide the service (including sending it to our AI provider when you ask for a draft or a job match
+          {lines && ", ask for lines for a job, or open a job link that isn\u2019t live and has no lines yet"}), and
           show published projects to anyone with the link. The licence ends when you delete the content or your account,
           apart from copies in backups that age out. You can delete your account at any time from the Account page; if
           you pay for a plan, that cancels the plan first, so it won&rsquo;t renew.
@@ -606,8 +625,8 @@ export async function generateMetadata({ params }: { params: Promise<{ doc: stri
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isDoc(doc)) notFound();
-  const [start, folder, tiles, refresh, affiliates] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch(), refreshSwitch(), affiliatesSwitch()]);
-  const d = docsFor(start !== "off", folder, tiles, refresh, affiliates)[doc];
+  const [start, folder, tiles, refresh, affiliates, lines] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch(), refreshSwitch(), affiliatesSwitch(), linesSwitch()]);
+  const d = docsFor(start !== "off", folder, tiles, refresh, affiliates, lines)[doc];
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}

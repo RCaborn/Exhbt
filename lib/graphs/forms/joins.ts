@@ -15,6 +15,7 @@ export type Tree = {
   notes: string[];
 };
 const REF = /^(?:cluster|step|node|join|group|merge|clade|c|#)\s?[-#_]?\s?(\d+)$/i,
+  /** Between the names of those in one group. */ PLUS = /\s*(?:\+|&|\/)\s*/,
   clean = (s: string | undefined): string => squash(s ?? ""),
   said = (t: Table, c: Col): string => cap(low(sayCol(t, c.name).replace(/_/g, " "))),
   plain = (t: Table): Col[] => t.cols.filter((c) => !c.made);
@@ -106,6 +107,22 @@ function merges(t: Table, m: Material): Tree | null {
         });
         if (q) return q;
       }
+      // "Bck+Pkn" joined with "Cul": each group goes by all who are in it.
+      if (cells.some((c) => PLUS.test(c))) {
+        const had: string[] = [],
+          key = (l: string[]) =>
+            l
+              .map((x) => x.toLowerCase())
+              .sort()
+              .join("+"),
+          parts = (c: string) => c.split(PLUS).map(clean).filter(Boolean),
+          q = out((r, s) => {
+            const c = parts((s ? B : A).raw[R[r]!]!);
+            if (s) had[r] = key([...parts(A.raw[R[r]!]!), ...c]);
+            return c.length === 1 ? { tip: c[0]! } : { join: had.slice(0, r).indexOf(key(c)) };
+          });
+        if (q) return inFull(q, m);
+      }
       // As R keeps them (names by minus their number, joins by number) and as Python does (names from 0, joins after the last of them). The names are in another table.
       if (A.num && B.num && cells.every((c) => /^[-\u2212]?\d+$/.test(c.replace(/\.0+$/, "")))) {
         const names = m.tables.flatMap((x) =>
@@ -135,6 +152,25 @@ function merges(t: Table, m: Material): Tree | null {
       }
     }
   return null;
+}
+/** The ends by their whole names, where a list in the files gives one for every short one: "Nai" beside "Nairn". */
+function inFull(q: Tree, m: Material): Tree {
+  const tips = q.nodes.slice(0, q.tips).map((n) => n.name);
+  if (tips.some((n) => n.length > 5)) return q;
+  for (const t of m.tables)
+    for (const a of plain(t))
+      for (const b of plain(t)) {
+        if (a === b || a.raw.length !== t.n || b.raw.length !== t.n) continue;
+        const full = tips.map((n) => [
+          ...new Set(a.raw.flatMap((v, i) => (clean(v) === n && /[a-z]{3}/i.test(b.raw[i] ?? "") ? [clean(b.raw[i])] : []))),
+        ]);
+        if (
+          full.every((l, k) => l.length === 1 && l[0]!.length <= 40 && l[0]!.charAt(0).toLowerCase() === tips[k]!.charAt(0).toLowerCase()) &&
+          new Set(full.map((l) => l[0])).size === tips.length
+        )
+          return { ...q, nodes: q.nodes.map((n, k) => (k < q.tips ? { ...n, name: full[k]![0]! } : n)) };
+      }
+  return q;
 }
 /** One row for each thing and what it belongs to: a person and their manager, a species and its family. */
 function kin(t: Table): Tree | null {

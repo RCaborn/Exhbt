@@ -5,9 +5,9 @@ import { inAppBrowser } from "./start/in-app";
  * FINISHED COPIES OF OUR PUBLIC PAGES, kept at Cloudflare's edge (decision 0064). worker.mjs stands in front of the site and does
  * what this file says. The whole rule is here, and e2e/edge-copies.spec.ts runs it as it ships.
  *
- * Why: the live site draws a page again for everyone who asks. Each drawing fills some megabytes of the Worker's memory, which the
- * engine clears only now and then, so after a hundred or two in a row the Worker is over Cloudflare's 128 MB and everybody who is
- * asking at that moment gets "Error 1102". Handing out a copy fills nothing.
+ * Why: the live site draws a page again for everyone who asks. Each drawing takes 14 to 31 ms of processor time and fills some
+ * megabytes of the Worker's memory, which the engine clears only now and then. Past Cloudflare's limit on either, the page doesn't
+ * come: "Error 1102" (the decision says which it most likely was). Handing out a copy costs little of the one and nothing of the other.
  *
  * Who gets a copy: a stranger who asks for a public page. No cookie of ours, and nothing in the address that the page would have
  * to read. Everything else goes to the site as if this file weren't there.

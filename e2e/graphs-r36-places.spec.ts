@@ -224,7 +224,7 @@ test("round 36: names and numbers go together", async () => {
         file: { table: "depth.csv", y: ["depth_mm"], x: "minute", by: "surface", how: "each" },
       }),
       page = r.g ? figure(r.g, [680, 326]).html.replace(/<[^>]+>/g, "|") : "";
-    is("how far a line fell has its unit", /8\.5\smm lower/.test(page), page.match(/[^|]*lower[^|]*/)?.[0] ?? refused(r));
+    is("how far a line fell has its unit", /fell 8\.5\smm/.test(page), page.match(/[^|]*fell[^|]*/)?.[0] ?? refused(r));
   }
 
   /* Twelve stops of a walk, whose distances stand in another file. */

@@ -1001,9 +1001,7 @@ export const fitted: Kind = {
     } else if (lead && !many) {
       const q = paths[0]!.pts,
         at = q[Math.round(q.length * (fam === "arr" ? 0.45 : falls(only) ? 0.62 : 0.4))] ?? [left, top];
-      const say1 = [s.phone && ux(g) === "%" ? lead.words.replace(/ more .*$/, " more") : lead.words, lead.more]
-          .filter(Boolean)
-          .join(fam === "power" ? ", " : ". "),
+      const say1 = [lead.words, lead.more].filter(Boolean).join(fam === "power" ? ", " : ". "),
         prefer: [number, number] = falls(only) !== inv ? [0.8, -1] : [-0.8, -1];
       if (two?.times) {
         const e = [...only.on].sort((a, b) => a.x - b.x),

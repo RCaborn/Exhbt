@@ -27,7 +27,7 @@ const POS =
     /^(?:y|yes|true|1|in|incl(?:ude[ds]?)?|pass(?:ed)?|accept(?:ed)?|eligible|kept|keep|complete[d]?|attended|hired|offered|enrolled|randomi[sz]ed|consented|retained|reached|success(?:ful)?|done|converted|paid|continued|invited|shortlisted|through|x|\u2713|\u2714)$/i,
   NEG =
     /^(?:n|no|false|0|out|none|excl(?:ude[ds]?)?|reject(?:ed)?|fail(?:ed)?|ineligible|unsuccessful|declined|withdr[ae]wn?|dropped(?: out)?|lost(?: to follow[- ]?up)?|refused|did not attend|dna|absent|removed|missing)$/i;
-const BAD = /duplicat|exclu|remov|withdr|drop(?:ped)?[\s_-]?out|reject|ineligib|\blost\b|cancel|unsubscrib|\bleft\b/i;
+const BAD = /\bdup(?:e?s?|licat\w*)\b|duplicat|exclu|remov|withdr|drop(?:ped)?[\s_-]?out|reject|ineligib|\blost\b|cancel|unsubscrib|\bleft\b/i;
 
 /* ---------------- a log: a row for each record ---------------- */
 
@@ -177,7 +177,23 @@ const soft = (w: string): string =>
   ) && /^[A-Z]/.test(w)
     ? w
     : low(w);
-const say = (t: Table, c: Col): string => squash(sayCol(t, c.name).replace(/_/g, " ")).replace(/^title abstract$/i, "title and abstract");
+/** What a review's log heads its columns with, where it has two or more of them: "dup", "ti", "ab" and "ft". */
+const SHORT: Record<string, string> = {
+  dup: "duplicate",
+  dups: "duplicates",
+  dupe: "duplicate",
+  ti: "title",
+  ab: "abstract",
+  abs: "abstract",
+  tiab: "title and abstract",
+  ft: "full text",
+};
+const say = (t: Table, c: Col): string => {
+  const short = (q: Col) => SHORT[q.name.trim().toLowerCase()];
+  return (
+    (t.cols.filter(short).length > 1 && short(c)) || squash(sayCol(t, c.name).replace(/_/g, " ")).replace(/^title abstract$/i, "title and abstract")
+  );
+};
 /** No two counts are called the same. */
 const apart = (names: string[]): string[] => names.map((n, i) => (names.indexOf(n) < i ? `${n}, again` : n));
 
@@ -311,7 +327,12 @@ function settle(steps: string[], all: Way[], end: number): Sifted | null {
   const names = [steps[at[0]!]!, ...at.slice(1).map((k) => steps[k]!), steps.at(-1)!],
     out: Way[] = [];
   for (const w of ways)
-    if (w.n > 0) out.push({ ...w, at: at.indexOf(w.at), name: out.some((q) => q.name === w.name) ? `${w.name}, after ${steps[w.at]!}` : w.name });
+    if (w.n > 0)
+      out.push({
+        ...w,
+        at: at.indexOf(w.at),
+        name: out.some((q) => q.name === w.name) ? `${w.name}${/^read\b/.test(steps[w.at]!) ? " once" : ", after"} ${steps[w.at]!}` : w.name,
+      });
   const last = names.at(-1)!;
   return { steps: apart(names), ways: [...out, { name: out.some((q) => q.name === last) ? `${last} at the end` : last, at: at.length, n: end }] };
 }
@@ -338,12 +359,21 @@ function tokens(text: string): Token[] {
   return lines.flatMap(({ s, from }) => {
     const cells = /^\s*\|/.test(s) ? s.split("|").map(squash).filter(Boolean) : null,
       W: Written[] = written(s).filter((w) => Number.isInteger(w.v) && w.v >= 0 && !w.unit && !/^(?:19|20)\d\d$/.test(w.text));
-    let last = 0;
+    let last = 0,
+      theirs = "";
     return W.map((w, k): Token => {
-      const before = s.slice(last, w.at),
+      // "After removing 71 duplicates, 313 were screened": the duplicates are the 71, and no word on the 313.
+      // "19 withdrew and 8 moved away" goes on with what was said of the 19.
+      const between = s.slice(last, w.at),
+        own = k && !cells ? between.slice(theirs.length) : between,
+        anew =
+          !!own.trim() &&
+          (OUT.test(own) || STAY.test(own) || /\b(?:so|which|then|I|we)\b/.test(own) || /^[^,;:.(]{0,60}?\b(?:were|was|are)\b/i.test(s.slice(w.end))),
+        before = anew ? own : between,
         rest = s.slice(w.end, W[k + 1]?.at ?? s.length),
         after = /^[^,;:.(]*?(?=\s(?:and|but|which|so|then|to)\s|[,;:.(]|$)/.exec(rest)?.[0] ?? "";
       last = w.end;
+      theirs = after;
       const row = cells ? cells.find((c) => /[a-z]{2}/i.test(c)) : undefined,
         near = row ?? (OUT.test(before) || STAY.test(before) ? before : after);
       const lastOut = lastAt(OUT, near),
@@ -498,6 +528,8 @@ function called(h: Token, gone: string, last: boolean, review: boolean): string 
       .replace(/ (?:to|the|a|of|in|at|for|by)$/, "");
   const to = words.indexOf("to");
   if (to > 0 && to < 3 && words.length - to >= 2) return words.slice(to, to + 5).join(" ");
+  // "I read 45 in full."
+  if (gone && !last && /^\s*(?:(?:papers|articles|studies|of them) )?in full\b/i.test(after)) return "read in full";
   if (!gone) return "at the start";
   if (review && last) return "in the review";
   if (last) return "left at the end";

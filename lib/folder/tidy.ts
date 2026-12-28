@@ -29,20 +29,20 @@ export const saysConfidential = (text: string): boolean =>
 // Every repeat that comes before a fixed character has a limit, so one very long line (a gene, a picture as text) can't hold the worker up.
 const EMAIL = /[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 /**
- * After the words that name one: "Student ID number: 21012345", "Student number (URN): 6543210", "Exam no. 21 012 345". With a
- * plural only long ones go, so "exam numbers 20000 to 30000" stays. A bare run of digits always stays: it may be a result.
+ * After the words that name one: "Student ID number: 21012345", "Student number (URN): 6543210", "Matric no. (8 digits) 21 012 345",
+ * "Student number (21012345)". With a plural only long ones go, so "exam numbers 20000 to 30000" stays. A bare run of digits always stays: it may be a result.
  */
-const ID_WORDS = String.raw`(?:number|no\b\.?|id\b(?:\s*(?:number|no\b\.?))?|#)(?:\s*\([a-z][a-z ]{0,20}\))?`;
-const SAYS = String.raw`\s*(?:is\s*)?[:#=–-]?\s*`;
+const ID_WORDS = String.raw`(?:number|no\b\.?|id\b(?:\s*(?:number|no\b\.?))?|ref(?:erence)?\b\.?|#)(?:\s*\((?:\d{1,2} )?[a-z][a-z ]{0,20}\))?`;
+const SAYS = String.raw`\s*(?:is\s*)?[:#=–(-]?\s*`;
 const ONE = [
-  new RegExp(String.raw`\b((?:student|registration|matriculation|enrolment|exam|library|nhs)\s*(?:card\s*)?${ID_WORDS}${SAYS})[a-z]{0,3}\d(?: ?\d){4,9}[a-z]?\b`, "giu"),
+  new RegExp(String.raw`\b((?:student|registration|matric(?:ulation|\.)?|enrolment|exam|library|nhs|uni(?:versity)?)\s*(?:card\s*)?${ID_WORDS}${SAYS})[a-z]{0,3}\d(?: ?\d){4,9}[a-z]?\b`, "giu"),
   new RegExp(String.raw`\b(candidate\s*${ID_WORDS}${SAYS})[a-z]{0,3}\d(?: ?\d){3,9}[a-z]?\b`, "giu"),
   /\b((?:(?:candidate|urn|sid|banner\s*id)\s*(?:is\s*)?[:#=–-]?|student\s*[:#=])\s*)[a-z]{0,3}\d{5,10}[a-z]?\b/giu,
 ];
-const SEVERAL = /\b((?:student|candidate|registration|matriculation|enrolment|exam)\s*(?:numbers|nos\.?|ids)\s*(?:are\s*)?[:#=–-]?\s*)[a-z]{0,3}\d{7,10}[a-z]?(?:\s*(?:,|and|&|\/)\s*[a-z]{0,3}\d{7,10}[a-z]?)*\b/giu;
+const SEVERAL = /\b((?:student|candidate|registration|matric(?:ulation)?|enrolment|exam)\s*(?:numbers|nos\.?|ids)\s*(?:are\s*)?[:#=–(-]?\s*)[a-z]{0,3}\d{7,10}[a-z]?(?:\s*(?:,|and|&|\/)\s*[a-z]{0,3}\d{7,10}[a-z]?)*\b/giu;
 /** The shape many universities use, a letter and seven or eight digits, in a file that names students. */
 const LETTERED = /\b[a-z]\d{7,8}\b|\b\d{7,8}[a-z]\b/gi;
-const NAMES_STUDENTS = /\b(?:students?|candidates?|matriculation|group|team)\b/i;
+const NAMES_STUDENTS = /\b(?:students?|candidates?|matric(?:ulation)?|group|team)\b/i;
 export const namesStudents = (text: string): boolean => NAMES_STUDENTS.test(text.slice(0, 3000));
 
 /**
@@ -167,7 +167,7 @@ const COLUMN_WORD =
   /\b(?:names?|id|no|number|date|time|day|week|month|year|hour|minute|period|age|sex|gender|group|condition|type|kind|category|class|status|stage|level|grade|rank|order|score|mark|result|outcome|value|values|count|total|sum|amount|average|mean|median|min|max|sd|rate|ratio|percent|percentage|share|change|difference|error|price|cost|sales|revenue|spend|budget|income|quantity|units?|weight|height|length|width|depth|area|volume|size|distance|speed|mass|radius|temperature|pressure|energy|power|load|demand|frequency|latitude|longitude|lat|lon|lng|location|place|region|country|city|town|area|site|route|address|postcode|species|sample|subject|participant|patient|ward|respondent|student|staff|team|shift|role|job|department|company|customer|client|product|item|brand|model|method|treatment|dose|test|task|question|answer|response|said|comments?|notes?|description|reason|theme|code|topic|title|source|author|url|link|label|key|tags?|language|planet|star|object|event|game|player|film|song|book|school|store|channel|page|step|run|epoch|fold|feature|variable|metric|parameter|trial|start|end|duration|q\d+)\b/i;
 const saysColumn = (c: string) => c.length <= 40 && COLUMN_WORD.test(c.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " "));
 /** Words that stand for an answer left out. Over a number, they are an answer like it. */
-const NO_ANSWER = /^(?:n\/?a|nan|null|nil|none|missing|unknown|absent|withdrawn|declined|refused|not? .*|prefer not .*|yes|[-–?.x]+)$/i;
+export const NO_ANSWER = /^(?:n\/?a|nan|null|nil|none|missing|unknown|absent|withdrawn|declined|refused|not? .*|prefer not .*|yes|[-–?.x]+)$/i;
 const isFigure = (c: string) => /^[<>~]?\s*[-+−£$€]?\s*\d[\d.,: /-]*\s*[%a-z°]{0,3}$/i.test(c) || /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b/.test(c);
 
 /**

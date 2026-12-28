@@ -36,4 +36,21 @@ function lacking(names: readonly string[], title: string): string[] | null {
   if (out.size && /\b(?:without (?:one|it|any|them)|(?:had|got|given) none)\b/i.test(title)) out.add(hasnt);
   return out.size ? names.filter((n) => out.has(n)) : null;
 }
+/** "A - insignia cloth", "B: woven tape", "Clear film (C)": the short code that a name has beside its words. */
+const CODE = /^([A-Z]{1,2}\d{0,2})\s*[-:.\u2013]\s+\S|\S\s*\(([A-Z]{1,2}\d{0,2})\)$/u;
+/**
+ * The names that a title says by their codes: "Tape A still held 92% of patches at 90 days, C none". By words alone "tape" would be the woven one as much. Every name but one has to have
+ * a code of its own. An "A" that opens a title is the article, and "I" is whoever wrote it.
+ */
+export function byCode(names: readonly string[], title: string): string[] {
+  const code = names.map((n) => {
+      const m = CODE.exec(n.trim());
+      return m?.[1] ?? m?.[2];
+    }),
+    said = title.replace(/^\s*A\s/, " ");
+  if (names.length < 2 || new Set(code).size < code.length) return [];
+  return names.filter(
+    (_, k) => !!code[k] && code[k] !== "I" && new RegExp(`(?<![\\p{L}\\p{N}'\u2019-])${code[k]}(?![\\p{L}\\p{N}-])`, "u").test(said),
+  );
+}
 export const toldApart = (names: readonly string[], title: string): string[] | null => numbered(names, title) ?? lacking(names, title);

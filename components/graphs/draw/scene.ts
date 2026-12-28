@@ -110,6 +110,8 @@ export class Graph {
   sums = true;
   /** Every one of them this drawing was told to write, whether or not it found room for it. */
   hopes: string[] = [];
+  /** One and the same for every try at a drawing, so that what is read from the rows and the title alone is read once: a log can hold thousands of rows, and a phone's drawing takes a hundred tries. */
+  same: object = this;
   /** Labels print each number the short way; the table and the press read the recipe's own. */
   constructor(
     r: Recipe,
@@ -1001,6 +1003,7 @@ export class Scene {
       /** What it costs to lie across a line of the grid. */ grid?: number;
       others?: readonly (readonly [number, number])[];
       /** Nearer to their own mark than to any of `others`, with a pointer too. */ nearest?: boolean;
+      /** How far their line keeps from the middle of every other mark. */ wide?: number;
       off?: boolean | "hung" | -1 | 1;
     } = {},
   ): Box | null {
@@ -1138,16 +1141,39 @@ export class Scene {
       gap = o.gap ?? 5;
     let best: Box | null = null,
       cost = Infinity;
+    // A line of thousands of readings is tried at some hundreds of them, and only the part of it that a place is over is held against that place.
+    const long = pts.length > PLOT_LIMITS.slim,
+      step = long ? Math.ceil(pts.length / 300) : 1,
+      over = long ? [...pts].sort((a, b) => a[0] - b[0]) : pts,
+      from = (x: number): number => {
+        let [lo, hi] = [0, over.length];
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (over[mid]![0] > x) hi = mid;
+          else lo = mid + 1;
+        }
+        return lo;
+      },
+      crosses = (b: Box): boolean => {
+        for (let k = long ? from(b.x - 2) : 0; k < over.length; k++) {
+          const [px, py] = over[k]!;
+          if (px >= b.x + b.w + 2) {
+            if (long) return false;
+          } else if (px > b.x - 2 && py > b.y - 2 && py < b.y + b.h + 2) return true;
+        }
+        return false;
+      };
     pts.forEach(([x, y], i) => {
+      if ((pts.length - 1 - i) % step) return;
       for (const side of o.side === "over" ? [-1] : o.side === "under" ? [1] : [-1, 1])
         for (const ax of [0, 0.5, 1]) {
           const b = { x: x - s.w * ax, y: side < 0 ? y - gap - s.h : y + gap, w: s.w, h: s.h };
           if (b.x < within.x || b.y < within.y || b.x + b.w > within.x + within.w || b.y + b.h > within.y + within.h || !this.room.free(b, 5))
             continue;
           // Clear of the line it names, all the way along the words.
-          if (pts.some(([px, py]) => px > b.x - 2 && px < b.x + b.w + 2 && py > b.y - 2 && py < b.y + b.h + 2)) continue;
-          const over = this.room.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 });
-          if (o.clean && over && !this.room.clear(b)) continue;
+          if (crosses(b)) continue;
+          const marks = this.room.under({ x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 });
+          if (o.clean && marks && !this.room.clear(b)) continue;
           if (
             (o.apart && this.room.beside(b, undefined, o.apart === true ? undefined : o.apart)) ||
             ((o.grid ?? 2) < 2 && this.room.onGrid(b, o.grid ? 0 : 4, o.grid ? NUMBER : undefined))
@@ -1156,8 +1182,8 @@ export class Scene {
           const near = this.room.beside(b);
           let c =
             (o.grid !== undefined && this.room.onGrid(b) ? (this.room.onGrid(b, 0, NUMBER) ? 40 : 6) : 0) +
-            over * 9 +
-            (over && o.clean ? CLOSE : 0) +
+            marks * 9 +
+            (marks && o.clean ? CLOSE : 0) +
             (o.end === "end" ? pts.length - i : o.end === "start" ? i : 0) * 0.35 +
             (side > 0 ? 1 : 0) +
             near * 1.5;

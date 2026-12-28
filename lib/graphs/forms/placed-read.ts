@@ -233,6 +233,56 @@ function share(t: Table, x: Col, y: Col, by: Col): number {
 const LOOSE = /^(?:dim|axis|comp|component|factor|fa|ca|cv|ld|df|pls|lv|coord|function|embedding)/,
   DONE =
     /\b(?:PCA|principal (?:component|co-?ordinate)s?|PCoA|N?MDS|ordination|multi-?dimensional scaling|(?:factor|correspondence|discriminant|cluster) analysis|LDA|latent|eigen\w+|t-?SNE|UMAP|embedd\w+|autoencoder|dimension\w* reduc\w+|reduc\w+ (?:to|into) two)\b/i;
+/**
+ * The scores often stand in a file of their own, one row for each case and no word of what kind it is. The kind is in the file they were worked out from, beside the same names,
+ * and what "1", "2" and "3" stand for in a key. The table comes back with that column, or as it was.
+ */
+export function withKind(t: Table, m: Material): Table {
+  if (sorts(t, 40).length || !pair(t)) return t;
+  const text = (m.wrote ?? m.text).toLowerCase(),
+    ids = t.cols.filter(
+      (c) => !c.made && c.raw.length === t.n && new Set(c.raw.map(squash)).size === t.n && (c.type === "label" || c.type === "order"),
+    );
+  for (const id of ids)
+    for (const q of m.tables) {
+      const key =
+        q === t || q.made ? undefined : q.cols.find((c) => !c.made && c.name.toLowerCase() === id.name.toLowerCase() && c.raw.length === q.n);
+      if (!key || new Set(key.raw.map(squash)).size !== q.n) continue;
+      const at = new Map(key.raw.map((v, i) => [squash(v), i])),
+        to = id.raw.map((v) => at.get(squash(v)) ?? -1);
+      if (to.filter((i) => i >= 0).length < t.n * 0.9) continue;
+      const kinds = sorts(q, 6).flatMap((c) => {
+        const names = keyOf(c, q, m),
+          lv = to.map((i) => (i < 0 ? -1 : c.lv![i]!)),
+          levels = names ?? c.levels!,
+          // A bare number that nothing explains is no kind.
+          told = names !== null || (levels.some((l) => /[a-z]{2}/i.test(l)) && levels.some((l) => text.includes(l.toLowerCase())));
+        return told && levels.every((_, k) => lv.filter((v) => v === k).length >= 4)
+          ? [
+              {
+                col: { ...c, type: "group" as const, num: undefined, levels, lv, raw: lv.map((v) => levels[v] ?? "") } as unknown as Col,
+                said: levels.filter((l) => text.includes(l.toLowerCase())).length,
+              },
+            ]
+          : [];
+      });
+      kinds.sort((a, b) => b.said - a.said);
+      if (kinds[0] && (kinds.length === 1 || kinds[0].said > kinds[1]!.said)) return { ...t, cols: [...t.cols, kinds[0].col] };
+    }
+  return t;
+}
+/** What the codes of a column stand for: a small table with a column of the same heading, one row for each code and its meaning beside it. */
+function keyOf(c: Col, from: Table, m: Material): string[] | null {
+  for (const q of m.tables) {
+    if (q === from || q.n > 20) continue;
+    const k = q.cols.find((o) => o.name.toLowerCase() === c.name.toLowerCase() && new Set(o.raw.map(squash)).size === q.n),
+      w = q.cols.find((o) => o !== k && !o.made && !o.num && o.raw.filter((v) => /[a-z]{3}/i.test(v)).length === q.n);
+    if (!k || !w) continue;
+    const names = c.levels!.map((l) => squash(w.raw[k.raw.findIndex((v) => squash(v) === l)] ?? ""));
+    if (names.every(Boolean) && new Set(names).size === names.length && names.every((n) => n.length <= 40)) return names;
+  }
+  return null;
+}
 export function find(t: Table, m: Material): Spots | null {
   if (t.n < FEWEST || (t.made && !t.turned)) return null;
   const text = m.wrote ?? m.text,

@@ -19,6 +19,7 @@ export type Read = {
   a: (number | null)[];
   b: (number | null)[];
   then?: { a: (number | null)[]; b: (number | null)[]; name: string; now: string };
+  /** The sides are names, as two towns are. */ places?: boolean;
   /** The numbers are shares: of the side, or of everybody. */
   share?: "side" | "all";
   dp: number;
@@ -273,14 +274,14 @@ function inFives(r: Read): Read {
 
 /** Neither side, and no third group: rows with nothing recorded. They are left out, and it is said. */
 const BLANK =
-  /^(?:unknown|not (?:known|stated|recorded|specified|given|disclosed)|(?:sex |gender )?(?:unspecified|undisclosed)|unspecified|undisclosed|missing|prefer not to say|not applicable|n\/?a|indeterminate|other|another|non[- ]?binary|other\/unknown|u|x|-|\?)$/i;
+  /^(?:unknown|not (?:known|stated|recorded|specified|given|disclosed)|(?:sex |gender )?(?:unspecified|undisclosed)|unspecified|undisclosed|missing|prefer not to say|not applicable|n\/?a|indeterminate|other|another|non[- ]?binary|other\/unknown|n\/?[skr]|no answer|not said|u|x|-|\?)$/i;
 const leftOut = (said: string, n: number): string =>
   `${n.toLocaleString("en-GB")} recorded as \u201c${said}\u201d ${n === 1 ? "isn\u2019t" : "aren\u2019t"} drawn.`;
 const SKIP = /^(?:id|code|no|row|index|#|ons code|area code)$/i,
   sided = (c: Col) => c.type === "group" || c.type === "label" || (c.type === "order" && !!c.levels);
 /** Men's and women's marks, pay or turnout at each age are two measures and no two crowds, and the headings needn't say so. They are counts where the write-up gives one of their totals, or a heading says so, or nobody speaks of an average or a rate of them. */
 const RATED =
-  /\b(?:averages?|means?(?= (?!that|the|we|a\b|it|more|most|fewer|less))|median|rates?|percentages?|per ?cent|proportions?|scores?|marks?|out of (?:10|100|five|ten)|per (?:week|hour|day|year|month|1,?000|100,?000|head|person)|salary|pay in|earn\w*|cm|kg|speed|minutes? each)\b|%/i;
+  /\b(?:averages?|means?(?= (?!that|the|we|a\b|it|more|most|fewer|less))|median|rates?|percentages?|per ?cent|proportions?|scores?|marks?|out of (?:10|100|five|ten)|per (?:week|hour|day|year|month|\d[\d,]*|head|person)|salary|pay in|earn\w*|cm|kg|speed|minutes? each)\b|%/i;
 function counts(r: Read, t: Table, text: string): boolean {
   if (r.share || r.kind === "answer") return true;
   const A = sum(r.a),
@@ -314,6 +315,21 @@ function counts(r: Read, t: Table, text: string): boolean {
     .split(/(?<=[.!?])\s+|\n/)
     .some((q) => rated(q) && /\b(?:age|band|group|year|men|women|male|female|boys|girls|both|each|every)s?\b/i.test(q));
 }
+/** A column's steps, and the rows on them. The row of those who didn't say is on none: "n/s" under eight bands of age. */
+function stepped(t: Table, c: Col, rows: readonly number[]): { got: ReturnType<typeof stepsIn>; on: readonly number[]; out: number[] } {
+  const ask = (l: readonly number[]) =>
+      c.type === "date"
+        ? null
+        : stepsIn(
+            l.map((i) => c.raw[i] ?? ""),
+            `${c.name} ${sayCol(t, c.name)}`,
+          ),
+    got = ask(rows);
+  if (got) return { got, on: rows, out: [] };
+  const out = rows.filter((i) => BLANK.test(squash(c.raw[i] ?? ""))),
+    on = rows.filter((i) => !out.includes(i));
+  return out.length && out.length < rows.length * 0.2 ? { got: ask(on), on, out } : { got: null, on: rows, out: [] };
+}
 /** Every way the table could be read so, the best first. */
 export function read(t: Table, m: Material): Read | null {
   if (t.n < SMALL) return null;
@@ -324,19 +340,18 @@ export function read(t: Table, m: Material): Read | null {
       .map((c) => ({
         c,
         head: `${c.name} ${sayCol(t, c.name)}`,
-        got:
-          c.type === "date"
-            ? null
-            : stepsIn(
-                rows.map((i) => c.raw[i] ?? ""),
-                `${c.name} ${sayCol(t, c.name)}`,
-              ),
+        ...stepped(t, c, rows),
       }))
       .filter((q) => q.got)
       .sort((p, q) => Number(q.got!.kind === "age") - Number(p.got!.kind === "age") || Number(!!p.c.num) - Number(!!q.c.num));
-  for (const { c, got } of S) {
-    const r = wide(t, c, got!, rows, text) ?? long(t, c, got!, rows, text);
+  for (const { c, got, on, out } of S) {
+    const r = wide(t, c, got!, on, text) ?? long(t, c, got!, on, text);
     if (r && counts(r, t, text)) {
+      const n = out.reduce(
+        (a, i) => a + (r.parts.n ? [r.parts.n] : [r.parts.a, r.parts.b]).reduce((b, p) => b + (t.cols.find((q) => q.name === p)?.num?.[i] || 0), 0),
+        0,
+      );
+      if (n > 0 && Number.isInteger(n)) r.notes.push(leftOut(squash(c.raw[out[0]!]!), n));
       const lost = [...new Set(rows.map((i) => squash(c.raw[i] ?? "")))].filter((w) => MANGLED.test(w));
       if (lost.length)
         r.notes.push(
@@ -448,6 +463,17 @@ function wide(t: Table, c: Col, S: NonNullable<ReturnType<typeof stepsIn>>, rows
     unit: p.q.unit,
   });
 }
+/** Two columns of men and women, and the one that is their sum on every row, if there is one. */
+function inTwo(t: Table, rows: readonly number[]): { sum?: Col } | null {
+  const N = t.cols.filter((q) => !q.made && !!q.num && q.type !== "date");
+  for (const a of N)
+    for (const b of N)
+      if (a !== b && sexes(side(a.name).word, side(b.name).word)) {
+        const all = N.find((q) => q !== a && q !== b && rows.every((i) => q.num![i] === a.num![i]! + b.num![i]!));
+        return all ? { sum: all } : {};
+      }
+  return null;
+}
 function long(t: Table, c: Col, S: NonNullable<ReturnType<typeof stepsIn>>, rows: readonly number[], text: string): Read | null {
   const words = t.cols.filter((q) => q !== c && !q.made && (sided(q) || q.type === "date" || q.type === "order" || q.type === "number")),
     sum0 = /^(?:all|both|total|persons?|people|everyone)(?: (?:sexes|persons|people|groups))?$/i;
@@ -458,8 +484,11 @@ function long(t: Table, c: Col, S: NonNullable<ReturnType<typeof stepsIn>>, rows
     if (L.length !== 2) continue;
     const w = L.map((x) => side(x).word),
       known = twins(w[0]!, w[1]!),
+      // Where men and women have a column each beside the two places, everybody is in the column of their sum.
+      split = known ? null : inTwo(t, rows),
       n = t.cols.find(
         (q) =>
+          (split === null || q === split.sum) &&
           q !== c &&
           q !== g &&
           !q.made &&
@@ -488,13 +517,43 @@ function long(t: Table, c: Col, S: NonNullable<ReturnType<typeof stepsIn>>, rows
     if (G.flat().some((q) => q.length > 1) || G.flat().filter((q) => q.length).length < S.steps.length * 1.6) continue;
     const val = (q: number[][]) => q.map((l) => (l.length ? (at.get(l[0]!) ?? null) : null)),
       O = years.length > 1 ? grid(years[0]!) : null;
+    const V = [val(G[0]!), val(G[1]!)],
+      all = V.map(sum),
+      // 318 people in one place and 146 in the other: their shapes are only alike or unlike as shares, and the write-up gives them so.
+      part =
+        !known &&
+        !O &&
+        !n.unit &&
+        V.flat().every((v) => v === null || Number.isInteger(v)) &&
+        Math.max(...all) > 1.25 * Math.min(...all) &&
+        /%|\bper ?cent/i.test(text),
+      /** Two places keep their capitals in a sentence. */ places =
+        !known && (L.some((w) => new RegExp(`[a-z,] ${w.replace(/[^\\w ]/g, ".")}\\b`).test(text) && /^[A-Z]/.test(w)) || g.name === "sheet");
+    if (part)
+      return settle({
+        steps: S.steps,
+        kind: S.kind,
+        head: headOf(t, c, S.kind),
+        sides: [cap(L[0]!), cap(L[1]!)],
+        a: V[0]!.map((v) => (v === null ? null : (100 * v) / all[0]!)),
+        b: V[1]!.map((v) => (v === null ? null : (100 * v) / all[1]!)),
+        parts: { name: c.name, by: g.name, n: n.name },
+        ...(places ? { places: true } : {}),
+        dp: 1,
+        unit: "%",
+        notes: [
+          ...blank,
+          `${cap(L[0]!)} has ${all[0]!.toLocaleString("en-GB")} in all and ${L[1]!} ${all[1]!.toLocaleString("en-GB")}, so each is drawn as shares of its own total.`,
+        ],
+      });
     return settle({
       steps: S.steps,
       kind: S.kind,
       head: headOf(t, c, S.kind),
       sides: known ? called(w[0]!, w[1]!, text) : [cap(L[0]!), cap(L[1]!)],
-      a: val(G[0]!),
-      b: val(G[1]!),
+      a: V[0]!,
+      b: V[1]!,
+      ...(places ? { places: true } : {}),
       ...(O && !O.flat().some((q) => q.length > 1) ? { then: { a: val(O[0]!), b: val(O[1]!), name: years[0]!, now } } : {}),
       parts: { name: c.name, by: g.name, n: n.name },
       dp: n.dp,
@@ -620,6 +679,7 @@ export function laid(r: Read, what: string): { data: { rows: number; cols: Colum
       ...(r.steps[0]!.open ? { from: true } : {}),
       ...(r.steps.at(-1)!.open ? { on: true } : {}),
       ...(r.share ? { share: r.share } : {}),
+      ...(r.places ? { places: true } : {}),
       ...(T ? { then: T.name, now: T.now } : {}),
     },
   };

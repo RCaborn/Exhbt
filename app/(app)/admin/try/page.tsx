@@ -8,7 +8,7 @@ import { AFFILIATE_REWARD } from "@/lib/entitlements";
 import { folderSwitch } from "@/lib/folder-switch";
 import { homeForEveryone, planetsForEveryone } from "@/lib/home-switch-server";
 import { toolHostEnabled } from "@/lib/hosts";
-import { affiliatesSwitch, graphsSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { affiliatesSwitch, graphsSwitch, linesSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { SITE_ORIGIN } from "@/lib/seo";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { themesSwitch } from "@/lib/themes-switch-server";
@@ -122,6 +122,15 @@ const ROWS: Record<TryPart, { name: string; line: string; stays: string; href: s
     link: "Open affiliates",
     everyone: affiliatesSwitch,
     here: () => tryingOut("affiliates"),
+  },
+  lines: {
+    name: "Lines for a job, for a CV or a form",
+    line: "The page you make for one job writes short lines from your own projects over what the advert asks for. You check them, change them and copy them.",
+    stays: "They show while you’re logged in and your plan has job links. Lines you’ve had written stay with their link, and only you ever see them.",
+    href: "/job-links",
+    link: "Open your job links",
+    everyone: linesSwitch,
+    here: () => tryingOut("lines"),
   },
 };
 

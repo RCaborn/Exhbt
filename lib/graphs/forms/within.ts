@@ -97,13 +97,14 @@ function build(t: Parameters<Form["offers"]>[0], f: Parted, told: Told, text: st
           .replace(/^people$/, "person")
           .replace(/^children$/, "child")
           .replace(/men$/, "man")
+          .replace(/ies$/, "y")
           .replace(/s$/, ""),
       },
       y: ["step"],
       set: { take: f.take },
       notes: [
         ...(f.unsaid ? [`${number(f.unsaid.n, 0)} answered ${f.unsaid.as}, and ${f.unsaid.n === 1 ? "isn" : "aren"}\u2019t counted.`] : []),
-        ...(lost > 0 ? [`${number(lost, 0)} of ${number(t.n, 0)} left one of the two questions unanswered, and aren\u2019t counted.`] : []),
+        ...(lost > 0 ? [`${number(lost, 0)} of ${number(t.n, 0)} ${many} left out, one of the two answers blank.`] : []),
       ],
     },
     told,
@@ -216,21 +217,6 @@ function draw(s: Scene, g: Graph): void {
       dots[here].push([px, py]);
       marks.push({ x: px, y: py, k: i, shade: here });
     });
-    // Where one step ends and the next begins, on either side of the bracket's own end.
-    let past = 0;
-    if (!q.small)
-      fine(
-        s,
-        "guides",
-        "quiet",
-        q.at
-          .map((r, k) => {
-            past += r.length;
-            return k + 1 === take || past === q.n || !past ? "" : `M${r1(x0 + (W * past) / q.n)} ${r1(y - 5)}V${r1(y + deep * pitch + 3)}`;
-          })
-          .join(""),
-        1,
-      );
     s.marks("marks", "soft", dots.soft, rad, {});
     s.marks(on ? "finding" : "marks", "strong", dots.strong, rad, {});
     const H = deep * pitch;

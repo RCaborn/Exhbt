@@ -272,8 +272,21 @@ test("r28-rules", async () => {
           file: { table: "T1", x: "depth_cm", y: "pieces", how: "each" },
         }),
       o = say("Charcoal jumps to 84 pieces between 40 and 56 cm");
-    is("the only line has a level line over its one named stretch", mids(o) === "84", mids(o), o.cant);
-    is("which one line says of itself", /The level line is the average/.test(flat(o.g)), flat(o.g).slice(0, 300));
+    is("the only line has its average drawn over its one named stretch", mids(o) === "84", mids(o), o.cant);
+    // Depth goes down the page, so the average of a stretch of it stands upright. Along a path it lies level.
+    is("which one line says of itself", /The upright line is the average/.test(flat(o.g)), flat(o.g).slice(0, 300));
+    const path = ask(
+      await withFile("path.csv", [["distance_m", "pieces"], ...depth.slice(1)], text.replace("cm down", "m along").replace("core", "path")),
+      {
+        kind: "lines",
+        title: "Charcoal jumps to 84 pieces between 40 and 56 m",
+        finding: "Charcoal averages 84 pieces between 40 and 56 m.",
+        measure: "Charcoal pieces in each sample",
+        acrossName: "Distance along the path, m",
+        file: { table: "T1", x: "distance_m", y: "pieces", how: "each" },
+      },
+    );
+    is("along a path it lies level", mids(path) === "84" && /The level line is the average/.test(flat(path.g)), mids(path), path.cant);
     const peak = say("Charcoal peaks at 120 pieces, 48 cm down");
     is("a title about the peak alone has no average drawn", mids(peak) === "", mids(peak), peak.cant);
   }

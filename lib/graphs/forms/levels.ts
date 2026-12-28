@@ -52,9 +52,13 @@ const isPath = (N: readonly string[]): boolean => N.some((n) => PEAK.test(n)) ||
 type Found = { stage: Col; y: Col[]; rows: { i: number; path: string; c: Col }[] };
 function find(t: Table, text: string): Found | null {
   if (t.n < 4 || t.n > 60 || t.made || !REACT.test(text)) return null;
-  const E = numbers(t, 3).filter(
-    (c) => (c.unit && UNIT.test(c.unit)) || (ENERGY.test(c.name) && /\b(?:kJ|kcal|eV)\b/i.test(`${c.name} ${t.caption ?? ""}`)),
-  );
+  const N = numbers(t, 3);
+  let E = N.filter((c) => (c.unit && UNIT.test(c.unit)) || (ENERGY.test(c.name) && /\b(?:kJ|kcal|eV)\b/i.test(`${c.name} ${t.caption ?? ""}`)));
+  // Headed by the routes alone, "uncat" and "cat": the names down the side say what they are, from the reactants over a top to the products, and the write-up in what they are counted.
+  if (!E.length && /\b(?:kJ|kcal|eV)\b/i.test(text) && N.length && N.length < 5 && N.every((c) => !c.unit)) {
+    const down = t.cols.find((c) => !c.made && !c.num && [...ENDS, PEAK].every((re) => c.raw.some((r) => re.test(squash(r ?? "")))));
+    if (down) E = N;
+  }
   if (!E.length) return null;
   const words = t.cols.filter((c) => !c.made && !c.num && c.raw.some((r) => /[a-z]/i.test(r ?? ""))),
     stage = words.find((c) => /\b(?:stages?|species|structures?|states?|steps?|points?|geometry|label|name)\b/i.test(c.name)) ?? words[0];

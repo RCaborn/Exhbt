@@ -647,19 +647,34 @@ export const saysWhy = (s: string) =>
   /\b(?:jokes?|outliers?|errors?|mistakes?|typos?|faults?|faulty|false|wrong|glitch\w*|spikes?|slips?|the (?:other|others|first|second|last)(?: one)?|(?:one|two|three|both) (?:was|were|had|of them)|impossible|maximum|top of|test (?:entry|entries|orders?)|duplicates?)\b/i.test(
     s,
   );
-/** Whether the write-up says a row it names was left out, in the same sentence or the one after. */
+/** What somebody calls the same thing done over again: the repeat, the redo, the second go. */
+const OVER =
+    "(?:repeat(?:ed)?|re-?do(?:ne)?|re-?run|re-?test|re-?measure(?:ment|d)?|duplicate|(?:second|2nd|third|extra|spare) (?:go|run|reading|attempt|try|test|measurement|one))s?",
+  /** "The repeat of T17", "the repeats of T17 and T20": what is spoken of stands before the name. */
+  OVER_OF = new RegExp(`\\b${OVER} (?:of|for|on|from) (?:the )?(?:\\w[\\w-]*(?:, and |, | and | & ))*$`, "i"),
+  /** "T17's repeat", "the T17 redo". */
+  ITS_OVER = new RegExp(`^(?:['\u2019]s)? ${OVER}\\b`, "i"),
+  /** A row named as one: "T17 redo", "T17 (repeat)". */
+  ONE_OVER = new RegExp(`^(.*\\w)[ _-]*\\(?${OVER}\\)?$`, "i");
+/**
+ * Whether the write-up says a row it names was left out, in the same sentence or the one after. Where it speaks of the repeat of T17, that is the row "T17 redo", and T17
+ * itself stays.
+ */
 export function leftOut(label: string, all: Sentence[]): string | null {
-  const re = new RegExp(`(?<![\\w])${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i");
+  const named = (l: string) => new RegExp(`(?<![\\w])${l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i"),
+    first = ONE_OVER.exec(label)?.[1],
+    /** Where the sentence names this very row. */
+    at = (s: string): number => {
+      const own = named(label).exec(s),
+        of = first ? named(first).exec(s) : null,
+        over = (m: RegExpExecArray) => OVER_OF.test(s.slice(0, m.index)) || ITS_OVER.test(s.slice(m.index + m[0].length));
+      return own && !over(own) ? own.index : of && over(of) ? of.index : -1;
+    };
   for (let i = 0; i < all.length; i++)
-    if (re.test(all[i]!.text)) {
+    if (at(all[i]!.text) >= 0) {
       const s = all[i]!.text;
       const same = LEFT.exec(s);
-      if (
-        same &&
-        !STAYS.test(s) &&
-        !/\b(kept|with(?:out)? it|(?<!not )(?<!not been )included)\b/i.test(s) &&
-        Math.abs(same.index - s.search(re)) < 130
-      )
+      if (same && !STAYS.test(s) && !/\b(kept|with(?:out)? it|(?<!not )(?<!not been )included)\b/i.test(s) && Math.abs(same.index - at(s)) < 130)
         return tame(s);
     }
   return null;

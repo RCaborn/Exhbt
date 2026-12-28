@@ -39,6 +39,7 @@ import {
 import { Graph } from "@/components/graphs/draw/scene";
 import type { PlotData, Recipe } from "../recipe";
 import type { Col } from "../table";
+import { aboutThem, asDays, lastDay, takenOut, twoDays, onlyTime, toldEnd } from "./stay-ends";
 import type { Copied, Form, Made, Material, Offer, Paper, Scene, Shade, Table, Told, Vouched } from "./types";
 
 /**
@@ -231,7 +232,12 @@ function eventOf(t: Table, text: string): Event | null {
     // R's own files have 1 for still there and 2 for dead. Only the write-up can say so.
     else if (named && /^[12]$/.test(a) && /^[12]$/.test(b))
       gone = /\b([12])\s*(?:=|is|means|for|\()\s*(?:the\s)?(?:dead|died|death|event|left|cancelled|failed|dropped)/i.exec(text)?.[1];
-    if (!gone) continue;
+    // Any other heading is known by what the write-up says its two answers mean.
+    if (!gone) {
+      const told = named ? null : toldEnd(c, a, b, text);
+      if (told) return { col: c, ...told };
+      continue;
+    }
     return {
       col: c,
       gone,
@@ -278,12 +284,14 @@ const JOIN =
 const PLUS = /^\s*(?:>|over\s|more than\s)?\s*[\d.,]+\s*\+\s*$|^\s*>\s*[\d.,]+\s*$/i;
 
 function people(t: Table, m: Material): Offer[] {
-  const text = m.wrote ?? m.text,
+  const text = aboutThem(m.wrote ?? m.text, t),
     ev = eventOf(t, text),
     nums = numbers(t, 8).filter((c) => c !== ev?.col && kept(t).every((i) => !has(c, i) || c.num![i]! >= 0)),
-    time = nums
-      .filter((c) => HOWLONG.test(plainHead(c.name)))
-      .sort((a, b) => Number(/follow|surviv|tenure/i.test(b.name)) - Number(/follow|surviv|tenure/i.test(a.name)))[0],
+    time =
+      nums
+        .filter((c) => HOWLONG.test(plainHead(c.name)))
+        .sort((a, b) => Number(/follow|surviv|tenure/i.test(b.name)) - Number(/follow|surviv|tenure/i.test(a.name)))[0] ??
+      (ev && onlyTime(nums, text)),
     who = namer(t);
   const offer = (parts: Record<string, string>, unit: string | undefined, by: Col | undefined, more: Record<string, string>): Offer => ({
     form: "stay",
@@ -319,8 +327,12 @@ function people(t: Table, m: Material): Offer[] {
       [lasted],
     );
   const days = t.cols.filter((c) => !c.made && c.type === "date" && c.grain !== "year"),
-    from = headed(days, JOIN),
-    to = headed(days, GO, [from]);
+    open = headed(days, JOIN),
+    shut = headed(days, GO, [open]),
+    // Two dates under other headings are known by what the write-up says of them.
+    by1 = open && shut ? null : twoDays(t, text),
+    from = by1?.from ?? open,
+    to = by1?.to ?? shut;
   if (
     from &&
     to &&
@@ -336,9 +348,11 @@ function people(t: Table, m: Material): Offer[] {
           .map((i) => to.num![i]! - from.num![i]!),
       ),
       said = ["day", "week", "month", "year"].filter((u) => momentsIn(text, u).length && new RegExp(`\\b${u}s?\\b`, "i").test(text)),
+      // "Out" over the day a cutting was found dead: a blank means that it was "still alive", so the others died.
+      did = by1 && /\bstill alive\b/i.test(text) && didOf(to.name, "") === "left" ? "died" : didOf(to.name, ""),
       fit = long <= 90 ? "day" : long <= 800 ? "week" : "month",
       unit = said.includes(fit) ? fit : (said.find((u) => u !== "year" && long / (u === "day" ? 1 : u === "week" ? 7 : 30) >= 6) ?? fit);
-    return both((by) => offer({ from: from.name, to: to.name }, unit, by, { did: didOf(to.name, "") }), [from, to]);
+    return both((by) => offer({ from: from.name, to: to.name }, unit, by, { did }), [from, to]);
   }
   return [];
 }
@@ -563,7 +577,7 @@ function start(o: Offer, told: Told, m: Material): Made {
     const time = P.time ? colOf(t, P.time)! : null,
       ev = P.gone ? colOf(t, P.gone)! : null,
       from = P.from ? colOf(t, P.from)! : null,
-      to = P.to ? colOf(t, P.to)! : null,
+      to = P.to && from ? asDays(colOf(t, P.to)!, from, t) : null,
       timed = time ?? from!,
       rows = all0.filter((i) => has(timed, i) && (!name || has(name, i)) && (!ev || has(ev, i)));
     lost(all0.filter((i) => !has(timed, i)).length, low(plainHead(timed.name)));
@@ -581,7 +595,8 @@ function start(o: Offer, told: Told, m: Material): Made {
       );
       if (!ev) S.gone = "Yes";
     } else {
-      const seen = dayIn(text),
+      const out = takenOut(t, to!),
+        seen = dayIn(text) ?? lastDay(text, from!, t),
         days = t.cols.filter((c) => c.type === "date" && !c.made).flatMap((c) => all0.filter((i) => has(c, i)).map((i) => c.num![i]!)),
         late = Math.max(...days),
         end = seen !== null && seen >= late ? seen : late,
@@ -594,12 +609,17 @@ function start(o: Offer, told: Told, m: Material): Made {
         ),
         groups(
           "gone",
-          rows.map((i) => (has(to!, i) ? "Yes" : "Still there")),
+          rows.map((i) => (has(to!, i) && !out.has(i) ? "Yes" : "Still there")),
         ),
       );
       S.gone = "Yes";
+      const early = rows.filter((i) => out.has(i)).length;
+      if (early)
+        notes.push(
+          `${early} ${early > 1 ? "were" : "was"} taken out before the end, as the file\u2019s remarks say, and ${early > 1 ? "count" : "counts"} as still there until that day.`,
+        );
       notes.push(
-        `Those with no ${low(plainHead(to!.name))} count as still there on ${new Date(end * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}, ${end === seen ? "when the list was made" : "the last date in the file"}.`,
+        `Those with no ${low(plainHead(to!.name))} count as still there on ${new Date(end * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}, ${end === seen ? (dayIn(text) === null ? "the last day anybody looked" : "when the list was made") : "the last date in the file"}.`,
       );
     }
   } else if (S.across) {
@@ -686,12 +706,18 @@ function start(o: Offer, told: Told, m: Material): Made {
 }
 function axisName(head: string, unit: string, from: string): string {
   const u = unit ? plural(cap(unit), 2) : "";
+  // "On" over the first of two dates says nothing to a reader.
+  if (from && !/\w{4}/.test(from)) return `${u} from the start`;
   if (from) {
     const f = low(from).replace(/\s*date$/, ""),
       ing = /^(moved|joined|started|opened|signed|planted|entered|enrolled|registered)\b(.*)$/.exec(f);
     return `${u} after ${ing ? `${ing[1]!.replace(/pp?ed$/, "p").replace(/ed$/, "")}ing${ing[2]}` : f}`;
   }
-  const h = cap(head.replace(/\s*[([][^)\]]*[)\]]\s*$/, ""));
+  const h = cap(
+    head
+      .replace(/\s*[([][^)\]]*[)\]]\s*$/, "")
+      .replace(/\b(?:hrs?|wks?|mths?|yrs?|mins?|secs?)\b/gi, (w) => (u && clockOf(w, undefined) === unit ? low(u) : w)),
+  );
   return !u || new RegExp(`\\b${unit}`, "i").test(h) ? h : !h || /^(?:time|duration)$/i.test(h) ? u : `${h}, ${low(u)}`;
 }
 

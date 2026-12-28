@@ -25,6 +25,7 @@ import { usePortfolioApi, usePortfolioData, usePortfolioJob, usePortfolioState, 
 import { jobIntroPath } from "../runtime-core";
 import { WallTile } from "../tiles/WallTile";
 import { advertsOrder, answerPick, jobName, jobPageOf, liveExhbts, overruled, shownOf, tilesOf, type CardCache, type Tiled } from "./drafts";
+import { JobLines } from "./JobLines";
 import { useJobLive } from "./live";
 import { MatchList } from "./MatchList";
 import { OwnerPicks } from "./OwnerPicks";
@@ -41,7 +42,8 @@ import { J } from "./words";
  * Editing it: the picks are dragged or moved (PickBoard.tsx), taken out, or picked from the live exhbts not on
  * it (OwnerPicks.tsx), and the intro is typed where it sits; each change is saved as the portfolio's are, and
  * Undo takes back a change to the picks. On a page of tiles (decision 0049) the student first checks what in the advert each
- * project shows (MatchList.tsx), over the link itself: a new link is off, and Copy link turns it on. With "See as a visitor" on, or on a plan without job links, the page
+ * project shows (MatchList.tsx), over the link itself: a new link is off, and Copy link turns it on. Under the link stand the lines
+ * for the job, for a CV or a form (JobLines.tsx, decision 0067). With "See as a visitor" on, or on a plan without job links, the page
  * is drawn with no adapter: exactly the employer's.
  */
 export function JobCanvas({ id, visitor }: { id: string; visitor: boolean }): ReactNode {
@@ -67,6 +69,7 @@ export function JobCanvas({ id, visitor }: { id: string; visitor: boolean }): Re
     <section aria-label={J.bar(jobName(link))} data-canvas="job" data-job={id} data-editing={editing ? "true" : undefined}>
       {link.matched && <Matches key={id} link={link} />}
       <JobBar link={link} shown={page.items.length} wall={Boolean(theme.parts)} />
+      {editing && <JobLines key={`lines ${id}`} link={link} shown={page.items.length} />}
       {editing && link.matched && theme.parts ? (
         // A wall's tiles have a hand of their own (tiles/WallTile.tsx).
         <JobLinkPage data={page} embedded edit={edit} />
@@ -259,7 +262,7 @@ function CopyJobLink({ href, kept, turnOn, onRefused }: { href: string; kept: st
     setBusy(true);
     onRefused(null);
     try {
-      const run = turnOnJobLink(id, { picks: rt.picksOf(id, draft), intro: draft.intro });
+      const run = turnOnJobLink(id, rt.editOf(id, draft));
       noteSending(run);
       const r = await run;
       if (!r.ok) {

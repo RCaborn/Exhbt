@@ -16,6 +16,8 @@ import type { PlotData } from "./graphs/recipe";
 import { graphsOn } from "./graphs-switch";
 import type { Plan } from "./entitlements";
 import { cleanPick, keptAfter, linkOfRanking, rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
+import { readCards } from "./jobs/cards";
+import type { JobCard } from "./jobs/lines";
 import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
 import { withRefresh, type RefreshNote } from "./refresh-note";
@@ -241,7 +243,7 @@ export type UsernameLookup = { userId: string; username: string } | { redirectTo
 
 export type AICall = {
   userId: string | null;
-  step: "roadmap" | "exhbt_draft" | "exhbt_rewrite" | "originality" | "link_ranking" | "project_ideas" | "cv_read" | "file_transcribe" | "portfolio_intro" | "figure_pick" | "graph_plan" | "graph_again" | "graph_eye";
+  step: "roadmap" | "exhbt_draft" | "exhbt_rewrite" | "originality" | "link_ranking" | "project_ideas" | "cv_read" | "file_transcribe" | "portfolio_intro" | "figure_pick" | "graph_plan" | "graph_again" | "graph_eye" | "graph_main" | "graph_title";
   model: string;
   inputTokens: number;
   outputTokens: number;
@@ -294,6 +296,8 @@ export type EventName =
   | "figure_added"
   | "job_link_created"
   | "job_link_fetched"
+  // The lines for a job were written (decision 0067, lib/job-lines.ts). Counted before the AI is asked and given back when nothing came. props: ipHash (the person, for the day's limit) and how many projects, never a word of them.
+  | "job_lines_written"
   | "exhbt_rewritten"
   | "teammate_invited"
   | "teammate_joined"
@@ -472,6 +476,12 @@ export type JobLink = {
   matched?: string[];
   /** One thing the advert asks for that no project of theirs shows. The owner's only: no visitor is ever sent it (assemble in lib/job-links.ts). Absent when there is none. */
   missing?: string;
+  /**
+   * The lines for this job, for the person's CV or a form (decision 0067): the AI's, as they have changed them, and their own. The
+   * owner's only: no visitor is ever sent them (assemble in lib/job-links.ts). Absent until they are written; an empty list is an
+   * answer with nothing in it.
+   */
+  lines?: JobCard[];
   listingText: string | null;
   listingUrl: string | null;
   status: "live" | "off";
@@ -483,7 +493,7 @@ export type JobLink = {
 export type NewJobLink = Omit<JobLink, "id" | "status" | "viewCount" | "createdAt" | "reasons" | "kept"> & Partial<Pick<JobLink, "status">>;
 
 export type JobLinkChanges = Partial<
-  Pick<JobLink, "company" | "roleTitle" | "slug" | "slugStyle" | "intro" | "picks" | "status" | "listingText" | "listingUrl">
+  Pick<JobLink, "company" | "roleTitle" | "slug" | "slugStyle" | "intro" | "picks" | "lines" | "status" | "listingText" | "listingUrl">
 >;
 
 /** Whether the person saving gets the new graphs (graphsHere, lib/pages-here-server.ts). The store never reads who is asking: its caller says. Left out, it is what everyone gets. */
@@ -3309,7 +3319,7 @@ function memoryStore(): Store {
     /* job links */
     async createJobLink(l) {
       const id = crypto.randomUUID();
-      m.jobLinks.set(id, { ...structuredClone(l), picks: l.picks.map(cleanPick), reasons: reasonsAfter({}, l.picks), id, status: l.status ?? "live", viewCount: 0, createdAt: new Date().toISOString() });
+      m.jobLinks.set(id, { ...structuredClone(l), picks: l.picks.map(cleanPick), reasons: reasonsAfter({}, l.picks), ...(l.lines ? { lines: readCards(l.lines) } : {}), id, status: l.status ?? "live", viewCount: 0, createdAt: new Date().toISOString() });
       return id;
     },
     async listJobLinks(userId) {
@@ -3334,6 +3344,7 @@ function memoryStore(): Store {
       const kept = keptAfter(l, changes.picks ?? l.picks);
       for (const [k, v] of Object.entries(changes)) if (v !== undefined) (l as Record<string, unknown>)[k] = structuredClone(v);
       l.picks = l.picks.map(cleanPick);
+      if (changes.lines) l.lines = readCards(changes.lines);
       if (changes.picks) l.reasons = reasonsAfter(before, l.picks);
       if (kept) l.kept = kept;
       else delete l.kept;

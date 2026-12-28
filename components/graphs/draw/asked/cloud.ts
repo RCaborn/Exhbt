@@ -108,18 +108,43 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     for (const v of new Set([lim.low, lim.high])) if (lim.on === "values") s.line("guides", `M${r1(left)} ${r1(y(v))}H${r1(right)}`, "gx-guide");
   }
   const rad = all.length > 300 ? 1.9 : all.length > 80 ? 2.6 : s.phone ? 3.6 : 4.4,
-    pts = all.map((m) => ({ m, x: x(m.at!), y: y(m.v!) }));
+    pts = all.map((m) => ({ m, x: x(m.at!), y: y(m.v!), on: 0 }));
+  // Dots at one place would be seen as one. They are set side by side wherever they stay clear of all the others and near their own place on the scale: seven singers with 3
+  // rehearsals mustn't look like singers with 2.3 to 3.7. Otherwise the dot says how many it is.
+  const heaps = new Map<string, typeof pts>();
+  for (const p of theirs || all.length > 300 ? [] : pts) heaps.set(`${r1(p.x)} ${r1(p.y)}`, [...(heaps.get(`${r1(p.x)} ${r1(p.y)}`) ?? []), p]);
+  const several = [...heaps.values()].filter((h) => h.length > 1),
+    half = (p: (typeof pts)[number]) => ((heaps.get(`${r1(p.x)} ${r1(p.y)}`)?.length ?? 1) - 1) * (rad + 0.5),
+    beside = (p: (typeof pts)[number]) => Math.min(...pts.map((q) => Math.abs(q.x - p.x)).filter((d) => d > 1)),
+    fit = several.every(
+      (h) =>
+        (h.length < 4 || half(h[0]!) <= beside(h[0]!) / 4) &&
+        pts.every((q) => h.includes(q) || Math.abs(q.y - h[0]!.y) >= 2 * rad || Math.abs(q.x - h[0]!.x) >= half(h[0]!) + half(q) + 2 * rad + 1),
+    );
+  if (fit) for (const h of several) for (const [i, p] of h.entries()) p.on = (i - (h.length - 1) / 2) * (2 * rad + 1);
+  if (several.length && s.words)
+    below(
+      s,
+      fit
+        ? "Dots that share one place are set side by side."
+        : several.length < 7
+          ? "Where dots share one place, \u00d7 and a number say how many."
+          : "Some dots lie on one another, as they share one place.",
+      true,
+    );
   for (const t of ["quiet", "soft", "strong"] as const) {
     const own = pts.filter((p) => tone(p.m.row) === t);
     s.marks(
       t === "strong" ? "finding" : "marks",
       t,
-      own.map((p): [number, number] => [p.x, p.y]),
+      own.map((p): [number, number] => [p.x + p.on, p.y]),
       rad,
       { halo: all.length <= 80 },
     );
   }
-  for (const p of pts) s.room.dot(p.x, p.y);
+  for (const p of pts) s.room.dot(p.x + p.on, p.y);
+  if (!fit && several.length < 7 && s.words)
+    for (const h of several) near(s, "groups", `\u00d7${h.length}`, { x: h[0]!.x, y: h[0]!.y, r: rad + 1 }, box, { far: 14, prefer: [0, -1] });
   if (L) {
     const [a, b] = [Math.min(...X), Math.max(...X)].map((v, i) => [x(v), y(fitted[i]!)] as const);
     fine(s, "finding", "ink", `M${r1(a![0])} ${r1(a![1])}L${r1(b![0])} ${r1(b![1])}`, 1.7);
@@ -159,13 +184,13 @@ export function cloud(s: Scene, g: Graph): Mark[] {
     // Names: every one where each dot is a thing by itself and they are few, and otherwise those the finding is about.
     const show = pts.filter((p) => each && list[p.m.row] && (dark.includes(p.m.row) || list.length <= (s.phone ? 9 : 14)));
     for (const p of show.sort((a, b) => Number(dark.includes(b.m.row)) - Number(dark.includes(a.m.row))))
-      near(s, dark.includes(p.m.row) ? "finding" : "groups", list[p.m.row]!, { x: p.x, y: p.y, r: rad + 1 }, box, {
+      near(s, dark.includes(p.m.row) ? "finding" : "groups", list[p.m.row]!, { x: p.x + p.on, y: p.y, r: rad + 1 }, box, {
         bold: dark.includes(p.m.row),
         far: 34,
         max: s.phone ? 110 : 160,
-        others: pts.filter((q) => q !== p && (q.x !== p.x || q.y !== p.y)).map((q) => [q.x, q.y] as const),
+        others: pts.filter((q) => q !== p).map((q) => [q.x + q.on, q.y] as const),
       });
-    if (at) noteAt(s, g, { x: at.x, y: at.y, r: rad + 1 }, box, 100, s.phone ? 120 : 180);
+    if (at) noteAt(s, g, { x: at.x + at.on, y: at.y, r: rad + 1 }, box, 100, s.phone ? 120 : 180);
   }
   if (lim?.on === "across") for (const v of new Set([lim.low, lim.high])) downLine(s, "guides", x(v), top, foot, "gx-guide");
   s.shown = {
@@ -192,7 +217,7 @@ export function cloud(s: Scene, g: Graph): Mark[] {
         ]
       : [],
   };
-  return pts.map((p) => ({ x: p.x, y: p.y, k: p.m.k, shade: tone(p.m.row) }));
+  return pts.map((p) => ({ x: p.x + p.on, y: p.y, k: p.m.k, shade: tone(p.m.row) }));
 }
 
 /** Dated events, each at its own height down one line of time, the earliest at the top, with the day and what happened beside it. */
@@ -219,22 +244,30 @@ export function dates(s: Scene, g: Graph): Mark[] {
     y = scale(a, b === a ? a + 1 : b, top + 10, top + tall - 10),
     spots = all.map((m, i) => ({ m, i, y: y(m.at!), size: size[i]! }));
   if (s.words) spread(spots, top - 4, top + tall + 6, 10);
-  s.line("ground", `M${r1(axis)} ${r1(y(a))}V${r1(y(b))}`, "gx-axis");
+  // Events on one day, or a day or two apart, stand side by side: under one dot there would seem to be one of them.
+  const rad = s.phone ? 4.6 : 5.2,
+    put: { x: number; y: number }[] = [];
   for (const q of spots) {
+    const at = y(q.m.at!),
+      free = [axis, axis + 2 * rad + 1].find((x) => put.every((o) => Math.hypot(o.x - x, o.y - at) > 2 * rad));
+    put.push({ x: free ?? axis, y: at });
+  }
+  s.line("ground", `M${r1(axis)} ${r1(y(a))}V${r1(y(b))}`, "gx-axis");
+  for (const [k, q] of spots.entries()) {
     const on = dark.includes(q.m.row),
       at = y(q.m.at!),
       layer = on ? "finding" : "groups";
-    s.marks(layer, on ? "strong" : "soft", [[axis, at]], s.phone ? 4.6 : 5.2, { halo: true });
+    s.marks(layer, on ? "strong" : "soft", [[put[k]!.x, at]], rad, { halo: true });
     if (!s.words) continue;
     if (Math.abs(q.y - at) > 3)
       s.line(
         layer,
-        `M${r1(axis + 8)} ${r1(at)}L${r1(axis + 18)} ${r1(q.y)}M${r1(axis - 8)} ${r1(at)}L${r1(axis - 14)} ${r1(q.y)}`,
+        `M${r1(Math.min(put[k]!.x + 8, axis + 18))} ${r1(at)}L${r1(axis + 18)} ${r1(q.y)}M${r1(axis - 8)} ${r1(at)}L${r1(axis - 14)} ${r1(q.y)}`,
         "gx-lead gx-faded",
       );
     s.write(layer, [{ text: when[q.i]!, weight: on ? "b" : "r", tone: on ? "ink" : "muted" }], axis - 17, q.y - s.tag * 0.62, "end");
     s.write(layer, text[q.i]!, axis + 22, q.y - q.size.h / 2, "start");
   }
   s.h = s.tall ?? top + tall + 8;
-  return spots.map((q) => ({ x: axis, y: y(q.m.at!), k: q.m.k, shade: dark.includes(q.m.row) ? "strong" : "soft" }));
+  return spots.map((q, k) => ({ x: put[k]!.x, y: y(q.m.at!), k: q.m.k, shade: dark.includes(q.m.row) ? "strong" : "soft" }));
 }

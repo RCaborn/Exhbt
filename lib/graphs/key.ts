@@ -18,14 +18,18 @@ export function keyIn(text: string): { to: Map<string, string>; at: number } | n
     const w = word
       .replace(/^(?:the|a|an)\s+/i, "")
       .replace(/\s+(?:and|or|,)$/i, "")
-      .replace(/[.;,)\]]+$/, "")
+      // The bracket of "L1 (home language)" is its own.
+      .replace(/(?:[.;,\]]|(?<!\([^()]*)\))+$/, "")
       .trim();
     if (!w || w.length > 40 || !/[A-Za-z]{2}|^\d/.test(w) || to.has(code.toLowerCase())) return;
     to.set(code.toLowerCase(), w);
     if (at < 0) at = i;
   };
   // "1 = paper, 2 = screen", "0: no; 1: yes", "1=paper 2=screen"
-  const eq = new RegExp(`(?<![\\w.])(${CODE})\\s*[=:]\\s*([A-Za-z][^=:;,)\\]/]*?)(?=\\s*(?:[;,)\\]/.]|\\band\\b|$)|\\s+(?:${CODE})\\s*[=:])`, "g");
+  const eq = new RegExp(
+    `(?<![\\w.])(${CODE})\\s*[=:]\\s*([A-Za-z](?:[^=:;,()\\]/]|\\([^()]*\\))*?)(?=\\s*(?:[;,)\\]/.]|\\((?![^()]*\\))|\\band\\b|$)|\\s+(?:${CODE})\\s*[=:])`,
+    "g",
+  );
   for (const m of s.matchAll(eq)) put(m[1]!, m[2]!, m.index);
   // "paper = 1, screen = 2"
   if (to.size < 2) {

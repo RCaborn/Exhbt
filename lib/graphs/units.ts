@@ -190,3 +190,16 @@ export function giveUnits(t: Table, raw: RawTable, said: Said[], all: Sentence[]
     if (u) for (const c of cs) c.unit = u;
   }
 }
+/** "Q3_mins_phone_in_bed" and "sentence_months" say their unit in a word of their own. */
+export const unitInName = (name: string): string | undefined => {
+  const l = [
+    ...new Set(
+      (name.toLowerCase().match(/\p{L}{3,}/gu) ?? []).flatMap((w) =>
+        /^(?:mins|minutes|secs|seconds|hours|hrs|days|weeks|months|years|metres|grams|kg|litres)$/.test(w) ? [w] : [],
+      ),
+    ),
+  ];
+  return l.length === 1
+    ? (({ mins: "min", secs: "s", hrs: "h" } as Record<string, string>)[l[0]!] ?? unitWords(l[0]!) ?? normaliseUnit(l[0]!))
+    : undefined;
+};

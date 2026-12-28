@@ -97,7 +97,7 @@ export function times(steps: readonly number[]): number {
 export const wide = (v: readonly number[]) => v.length > 1 && Math.min(...v) > 0 && Math.max(...v) > 100 * Math.min(...v);
 
 const ASKED =
-  /\b(?:rat(?:ed?|ings?)|scor(?:ed?|es?)|scale|likert|marks?|marked|stars?|points?|agree\w*|felt|feel\w*|how|satisf\w*|confiden\w*|comfort\w*|importan\w*|lik(?:ed|ing)|liking|ease|pain|mood|stress|trust|enjoy\w*|difficult\w*|quality|clarity)\b/i;
+  /\b(?:rat(?:ed?|ings?)|scor(?:ed?|es?)|grad(?:ed?|es)|scale|likert|marks?|marked|stars?|points?|agree\w*|felt|feel\w*|how|satisf\w*|confiden\w*|comfort\w*|importan\w*|lik(?:ed|ing)|liking|ease|pain|mood|stress|trust|enjoy\w*|difficult\w*|quality|clarity)\b/i;
 /** Answers are whole numbers: four in five of ten or more. */
 const answered = (V: readonly number[]): boolean => V.length >= 10 && V.filter(Number.isInteger).length >= 0.8 * V.length;
 /** The scale a measure names for itself, "1 to 7", "1 (very sad) to 10 (very happy)" or "out of 10", where every number is on it. Two answers near its middle look as near each other as they are. */
@@ -106,11 +106,17 @@ export function ownEnds(words: string, V: readonly number[]): [number, number] |
     ...words.matchAll(/(?<![\d.,/\u00a3$\u20ac])([01])(?:\s?\([^()\d]{1,30}\))?\s?(?:to|-|\u2013|\u2014)\s?(\d{1,3})(?!\d|[.,:/]\d|\/|%)/g),
   ].find(
     (m) =>
-      !/(?:weeks?|days?|years?|terms?|rounds?|ages?|aged|lessons?|sessions?|trials?|months?|stages?|levels?|phases?|sites?|groups?|rooms?|parts?|runs?|from|table|figure)\s*$/i.test(
+      !/(?:weeks?|days?|years?|terms?|rounds?|ages?|aged|lessons?|sessions?|trials?|months?|stages?|levels?|phases?|grades?|sites?|groups?|rooms?|parts?|runs?|from|table|figure)\s*$/i.test(
         words.slice(0, m.index),
       ) &&
       (ASKED.test(words) || /\($/.test(words.slice(0, m.index).trimEnd()) || (/,$/.test(words.slice(0, m.index).trimEnd()) && answered(V))),
   );
+  // "5 = no change and 1 = a lot of change": both ends of a scale with what they mean.
+  const keyed = a ? [] : [...words.matchAll(/(?<![\d.,])(\d{1,2}) ?(?:=|is|means|being) ?(?=\p{L})/giu)].map((m) => Number(m[1]));
+  if (keyed.length === 2 && Math.min(...keyed) <= 1 && Math.max(...keyed) >= 4) {
+    const [lo, hi] = [Math.min(...keyed), Math.max(...keyed)];
+    return V.length > 0 && V.every((v) => v >= lo && v <= hi) ? [lo, hi] : null;
+  }
   const b = a
       ? null
       : /(?:\bout of|\(\s?\/|\s\/)\s?(\d{1,3})(?=\s*(?:$|[),.;]|points?\b|marks?\b|stars?\b|(?:for|in|by|before|after|at|on|per|and)\b))/i.exec(

@@ -85,7 +85,11 @@ export async function readAll(files: InFile[]): Promise<Material> {
       text,
     ),
   );
-  readCodebooks(tables);
+  readCodebooks(
+    tables,
+    read.flatMap((r) => r.grids ?? []),
+    text,
+  );
   nameHeadings(tables, all);
   for (const t of tables) {
     giveUnits(t, from.get(t)!, said, all, (c, i) => keySaid(t, c, i));

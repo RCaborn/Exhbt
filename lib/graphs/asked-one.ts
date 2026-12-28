@@ -31,6 +31,13 @@ export function oneThing(said: string): string {
   return /[^sui]s$/i.test(head) ? "" : noun;
 }
 
+/** A heading says "sku" where the write-up only ever writes "SKU": then so does the picture. */
+export const inItsCapitals = (one: string, text: string): string =>
+  one.replace(/(?<![\p{L}\d])\p{Ll}{2,6}(?![\p{L}\d])/gu, (w) => {
+    const said = text.match(new RegExp(`(?<![\\p{L}\\d])${w}s?(?![\\p{L}\\d])`, "giu")) ?? [];
+    return said.length && said.every((q) => q.startsWith(w.toUpperCase())) ? w.toUpperCase() : w;
+  });
+
 /** What a scale is of: "Time into the ride" is a time, and "Weeks since planting" are weeks. */
 const ofWhat = (at: string): string =>
   at

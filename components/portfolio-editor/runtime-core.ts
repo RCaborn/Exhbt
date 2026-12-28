@@ -3,6 +3,8 @@ import type { BuilderState } from "@/app/(app)/portfolio/steps";
 import { atom } from "@/components/exhbt-editor/atom";
 import type { HomePath } from "@/components/portfolio/home-ctx";
 import { jobIntroProblem } from "@/lib/job-link-edit";
+import { cardKey, sameCards, takeBack } from "@/lib/jobs/cards";
+import type { JobCard } from "@/lib/jobs/lines";
 import type { JobLinkPick } from "@/lib/store";
 import { J } from "./jobs/words";
 import { AIM_PATH, LINK_PATHS, setAtPath } from "./paths";
@@ -31,8 +33,9 @@ export type Host = {
   adopted(before: BuilderState, after: BuilderState): void;
   /** A navigation the editor started is under way (leaving.ts): a save asked for until it is over waits for it. */
   navigating(to: Going): void;
-  /** A job link's picks as this visit sends them (startVisit's). */
-  picksOf: Runtime["picksOf"];
+  /** A job link's draft as this visit sends it, and whether the editor is still on the page (startVisit's). */
+  editOf: Runtime["editOf"];
+  here: Runtime["here"];
 };
 
 /** A field or anything else that takes the keyboard. */
@@ -60,6 +63,9 @@ const backTo = (opener: HTMLElement): HTMLElement => (opener.closest("[hidden]")
 /** Where a job link's intro is, as a path: its problem is shown there, and "Show me" goes there. */
 export const jobIntroPath = (id: string): HomePath => `job.${id}.intro`;
 
+/** Where a line for a job is, as a path: the card's place in the list, and the line's in the card (jobs/JobLines.tsx). */
+export const jobLinePath = (id: string, card: number, line: number): HomePath => `job.${id}.lines.${card}.${line}`;
+
 /** Each job link's problem, at its intro's path: an intro too long to save. */
 function jobIssuesOf(jobs: JobDrafts): Record<HomePath, string> {
   const out: Record<HomePath, string> = {};
@@ -71,10 +77,10 @@ function jobIssuesOf(jobs: JobDrafts): Record<HomePath, string> {
 }
 
 /**
- * An Undo step: the portfolio's (undo.ts), or one job link's page as it was before (`job`): its picks, and its intro
- * only when that change changed it.
+ * An Undo step: the portfolio's (undo.ts), or one job link's page as it was before (`job`): its picks, its intro only when
+ * that change changed it, and its lines on either side of a change to them, so what is typed in the others since stays (takeBack).
  */
-type Step = UndoEntry & { job?: { id: string; picks: JobLinkPick[]; intro?: string } };
+type Step = UndoEntry & { job?: { id: string; picks: JobLinkPick[]; intro?: string; lines?: { before?: JobCard[]; after?: JobCard[] } } };
 
 const sameIssues = (a: Record<string, string>, b: Record<string, string>) => {
   const ka = Object.keys(a);
@@ -136,7 +142,7 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
 
   /**
    * Applies a change to one job link's page through its useBuilder and puts the same pages in the atom. `label`
-   * makes the change a step Undo can take back when it changes the picks or the intro: the picks as they were, and
+   * makes the change a step Undo can take back when it changes the picks, the intro or the lines: the picks as they were, and
    * the intro as it was only when that change changed it, which only Put back does (typing in the intro is never
    * labelled, JobCanvas.tsx). So Undo of a move keeps the intro typed since, and Undo after Put back takes back all
    * that it put back. Every change to the picks is such a step, so a step taken back last in, first out, puts them
@@ -156,8 +162,12 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     });
     const { before, after, all } = seen;
     if (!before || !after || !all) return;
-    if (label && (before.picks !== after.picks || before.intro !== after.intro)) {
-      stack.push({ label, steps: [], job: { id, picks: before.picks, ...(before.intro !== after.intro ? { intro: before.intro } : {}) } });
+    if (label && (before.picks !== after.picks || before.intro !== after.intro || before.lines !== after.lines)) {
+      stack.push({
+        label,
+        steps: [],
+        job: { id, picks: before.picks, ...(before.intro !== after.intro ? { intro: before.intro } : {}), ...(before.lines !== after.lines ? { lines: { before: before.lines, after: after.lines } } : {}) },
+      });
       if (stack.length > UNDO_LIMIT) stack.shift();
       undo.set({ label });
     }
@@ -171,9 +181,10 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
    * page, with the focus on the pick it brought back or moved.
    */
   function undoJob(entry: Step & { job: NonNullable<Step["job"]> }): void {
-    const { id, picks, intro } = entry.job;
+    const { id, picks, intro, lines: cards } = entry.job;
     const now = jobs.get()[id]?.picks ?? [];
-    changeJob(id, (d) => ({ ...d, picks, ...(intro !== undefined ? { intro } : {}) }));
+    const had = jobs.get()[id]?.lines ?? [];
+    changeJob(id, (d) => ({ ...d, picks, ...(intro !== undefined ? { intro } : {}), ...(cards ? { lines: takeBack(d.lines, cards.before, cards.after) } : {}) }));
     undo.set({ label: stack[stack.length - 1]?.label ?? null });
     if (ui.get().job !== id || ui.get().visitor) ui.set((u) => ({ ...u, job: id, visitor: false }));
     say(`Undone: ${entry.label}.`);
@@ -182,6 +193,12 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     // is, unless what had it has gone (then Undo, or the bar's heading), with no wait for a pick that is not coming.
     const subject = picks.find((p) => !now.some((n) => n.exhbtId === p.exhbtId))?.exhbtId ?? picks.find((p, i) => now[i]?.exhbtId !== p.exhbtId)?.exhbtId ?? null;
     const went = now.some((n) => !picks.some((p) => p.exhbtId === n.exhbtId));
+    // One card changed among the lines: the line that came back in it. Not under a finger, where it would open the keyboard.
+    const back = jobs.get()[id]?.lines ?? [];
+    const differ = cards ? back.filter((c) => !sameCards([c], had.filter((h) => cardKey(h) === cardKey(c)))) : [];
+    const was = differ.length === 1 ? had.find((h) => cardKey(h) === cardKey(differ[0]!))?.lines : undefined;
+    const line = differ.length === 1 ? differ[0]!.lines.findIndex((l, i) => l.text !== was?.[i]?.text) : -1;
+    const path = line < 0 || window.matchMedia("(pointer: coarse)").matches ? null : jobLinePath(id, back.indexOf(differ[0]!), line);
     let tries = 0;
     const elsewhere = () => {
       const a = document.activeElement;
@@ -189,6 +206,8 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
       document.getElementById(stack.length ? "pe-undo" : "pe-heading")?.focus();
     };
     const go = () => {
+      const field = path && root()?.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`);
+      if (field) return field.focus();
       if (!subject && !went) return elsewhere();
       const page = root();
       const target = subject
@@ -375,5 +394,5 @@ export function createRuntime(initial: BuilderState, host: Host, initialJobs: Jo
     say(J.linkGoneSaid);
   }
 
-  return { state, jobs, ui, save, stored, undo, said, lines, api, undoLast, adoptJobs, adopt, jobGone, retry: () => host.retry(), navigating: (to) => host.navigating(to), picksOf: (id, d) => host.picksOf(id, d) };
+  return { state, jobs, ui, save, stored, undo, said, lines, api, undoLast, adoptJobs, adopt, jobGone, retry: () => host.retry(), navigating: (to) => host.navigating(to), editOf: (id, d) => host.editOf(id, d), here: () => host.here() };
 }

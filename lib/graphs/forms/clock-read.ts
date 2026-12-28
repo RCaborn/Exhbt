@@ -2,6 +2,7 @@ import { cellNumber, has, kept, list, number, portions, squash } from "./kit";
 import type { Col } from "../table";
 import { hourOf } from "../hour";
 import { written } from "../written";
+import { shortFor } from "./short-for";
 import type { Material, Table } from "./types";
 
 /** Reading things that come round again: directions, hours of the day and months of the year, and the stretch of the round that words speak of. */
@@ -447,6 +448,9 @@ export function zoneSaid(z: { a: number; b: number; said: string }, kind: Kind):
 
 const WAY =
     /\b(?:aspects?|bearings?|azimuths?|(?:wind[ _-]?)?dir(?:ection|n)?s?|headings?|orientations?|facing|faces|strikes?|trends?|compass|wind[ _]from|vanishing|lineations?|long[ _]axis|(?:dip|flow|flight|travel)[ _](?:direction|azimuth)|way|wd)\b/i,
+  /** Angles that are read off a compass. A number under a short heading is a direction only where the write-up speaks of one. */ COMPASS =
+    /\bcompass|\bdegrees?\b|\u00b0|\bazimuth|\bclockwise\b|\bclinometer\b/i,
+  /** Words a heading may be short for. */ SHORT = ["bearing", "azimuth", "heading", "orientation", "direction", "aspect", "strike"],
   PLACE = /\b(?:region|area|branch|zone|country|county|district|side)\b/i,
   NOT_WAY = { test: (n: string): boolean => /\bratio\b/i.test(n) || (PLACE.test(n) && !/\b(?:facing|faces|aspect|bearing|direction)\b/i.test(n)) },
   /** A long axis in millimetres is a length. */ isAngle = (c: Col): boolean =>
@@ -456,7 +460,7 @@ const WAY =
 export const AXIS =
   /\b(?:strikes?|trends?|lineaments?|lineations?|long[ _]axis|axis|axes|axial|streets?|roads?|faults?|joints?|fractures?|cracks?|dykes?|drumlins?|ridges?)\b/i;
 const COUNT =
-    /^(?:n|no\.?|counts?|freq(?:uency)?|total|tally|number(?: of .*)?|no\.? of .*|how many|times|days|hours|observations|obs|records|cases|.*\bcount)$/i,
+    /^(?:n|no\.?|(?:n|no\.?|num) (?:of )?(?:days|times|people|trees|birds|records|cases|readings|calls|nights|visits|events|sightings)|counts?|freq(?:uency)?|total|tally|number(?: of .*)?|no\.? of .*|how many|times|days|hours|observations|obs|records|cases|.*\bcount)$/i,
   WHEN = /\b(?:time|hour|hr|when|logged|created|started?|arriv\w+|admitted|admission|opened|occurred|reported|timestamp|bed ?time|onset|born)\b/i,
   DAY = /\b(?:date|day|month|when|born|birth|dob|logged|created|occurred|reported|timestamp|admission|onset|sighted|seen)\b/i;
 /** Sentences about where on the round things fall. */
@@ -552,12 +556,13 @@ export function findRound(t: Table, m: Material): Found[] {
     const at = (kind: Kind) => rows.map((i) => placeOf({ kind, col: c }, i)),
       filled = rows.filter((i) => c.raw[i]?.trim()).length;
     if (filled < 4 || (SENT.test(name(c)) && SURVEY.test(text))) continue;
-    /* directions */
-    if ((isAngle(c) && WAY.test(name(c)) && !NOT_WAY.test(name(c))) || (c.type !== "number" && !NOT_WAY.test(name(c)))) {
+    /* directions, under their own name or a short form of it: "brg" */
+    const way = WAY.test(name(c)) || (isAngle(c) && !!c.num && COMPASS.test(text) && !!shortFor(c.name, text, SHORT));
+    if ((isAngle(c) && way && !NOT_WAY.test(name(c))) || (c.type !== "number" && !NOT_WAY.test(name(c)))) {
       const D = rows.map((i) => dirOf(c.raw[i] ?? "")),
         got = D.filter((d) => !!d),
         words = got.filter((d) => d!.word),
-        named = WAY.test(name(c)),
+        named = way,
         kinds = new Set(got.map((d) => d!.at)),
         hollow = rows.filter((i, k) => !D[k] && !CALM.test((c.raw[i] ?? "").trim())).length;
       const fits =

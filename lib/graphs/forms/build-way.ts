@@ -61,6 +61,9 @@ type Bar = Row & { from: number; to: number; /** The small ones drawn as one. */
 const FOLD = -1;
 
 const vals = (g: Graph, c: string) => (g.col(c) ? g.val(c) : []);
+/** A bar's name where there is little room. "Net profit, 2025" and "Net profit, 2026" keep what tells them apart. */
+const cutTo = (b: Bar, B: readonly Bar[]): string =>
+  B.some((q) => q !== b && q.name !== b.name && short(q.name) === short(b.name)) ? b.name : short(b.name);
 /** The rows as the file gives them. In a table of two states a line's worth is how far it moved, turned round where more of it takes away. */
 /** "the profit", "wages", "the total". */
 const theOne = (t: string): string => (!t || t === "the total" ? "the total" : `${/s$/.test(t) && !/(?:ss|surplus)$/.test(t) ? "" : "the "}${t}`);
@@ -446,7 +449,7 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
   const place = (b: Bar, k: number, max: number): Put => {
     const lead = on(b) === "strong",
       w = lead ? ("b" as const) : ("r" as const),
-      name = fitRows(s, g.brief ? short(b.name) : b.name, Math.max(max, widest(s, b.name, w)), w, 5).map((text) => ({
+      name = fitRows(s, g.brief ? cutTo(b, B) : b.name, Math.max(max, widest(s, b.name, w)), w, 5).map((text) => ({
         text,
         weight: w,
         row: true,
@@ -507,7 +510,7 @@ function up(s: Scene, f: Form, g: Graph, B: Bar[]): boolean {
     s.write("groups>marks", [{ text: tot(g, b.v), weight: "b", size: 17 }], px, (b.v < 0 && !q.cut ? base : y(b.to)) - 8 - 17 * LEAD, an);
     const at = s.write(
       "groups",
-      fitRows(s, g.brief ? short(b.name) : b.name, wide * 1.7, "b", 3).map((text) => ({ text, weight: "b" as const, row: true, keep: true })),
+      fitRows(s, g.brief ? cutTo(b, B) : b.name, wide * 1.7, "b", 3).map((text) => ({ text, weight: "b" as const, row: true, keep: true })),
       px,
       foot + 8,
       an,
@@ -609,7 +612,7 @@ function lying(s: Scene, f: Form, g: Graph, B: Bar[]): void {
       value: Line = { text: step ? signed(g, b.v) : tot(g, b.v), weight: one ? "f" : "b", size: one ? big : z },
       layer = one ? ("finding" as const) : lead ? ("finding>marks" as const) : ("groups>marks" as const),
       vw = s.size([value]).w,
-      name = fitRows(s, g.brief ? short(b.name) : b.name, s.phone ? s.w - vw - 14 : names - 12, w, 2).map((text) => ({
+      name = fitRows(s, g.brief ? cutTo(b, B) : b.name, s.phone ? s.w - vw - 14 : names - 12, w, 2).map((text) => ({
         text,
         weight: w,
         row: true,

@@ -18,6 +18,8 @@ type Some = Omit<Partial<AskedPlan>, "rows" | "file" | "limit" | "note"> & {
 };
 export const plan = (p: Some): AskedPlan =>
   AskedSchema.parse({
+    result: "",
+    needs: [],
     finding: "",
     proof: "",
     kind: "dots",

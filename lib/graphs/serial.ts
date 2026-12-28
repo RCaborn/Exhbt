@@ -47,12 +47,18 @@ export function placesRow(t: Table, c: Col): boolean {
 }
 const MEASURE = /^(?:y\d*|value\d*|v\d*|mid|est|now|was|size|n)$/,
   ALONG = /^(?:x|time)$/;
+/** 1, 2, 3 down every row of the file, under "plank" or "diver": which one it is, whatever the heading says. */
+function numbersRows(t: Table, c: Col): boolean {
+  if (!c.num || c.work || c.unit || c.dp || c.made || t.n < 8) return false;
+  const first = c.num[0]!;
+  return (first === 0 || first === 1) && c.raw.length === t.n && c.raw.every((_, i) => c.num![i] === first + i);
+}
 /** An offer that would draw such a number as though it had been measured, or run a line along the numbers of its rows. */
 export function ofSerial(t: Table, o: Offer): boolean {
   const parts = Object.entries(o.parts),
     col = (n: string) => t.cols.find((c) => c.name === n);
   return parts.some(([k, n]) => {
     const c = typeof n === "string" ? col(n) : undefined;
-    return !!c && (MEASURE.test(k) ? namesRow(t, c) || placesRow(t, c) || onlyNames(t, c) : ALONG.test(k) && namesRow(t, c));
+    return !!c && (MEASURE.test(k) ? namesRow(t, c) || numbersRows(t, c) || placesRow(t, c) || onlyNames(t, c) : ALONG.test(k) && namesRow(t, c));
   });
 }

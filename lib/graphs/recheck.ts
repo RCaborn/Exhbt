@@ -144,6 +144,8 @@ function byItself(f: Form, r: Recipe, d: PlotData | undefined): Rechecked {
   if (r.form === "tree" && loops(d.cols.find((c) => c.name === "up")?.v ?? [])) return no("A fork can't hang from one of its own branches.");
   // A map as wide as nothing, or wider than the world: its places would lie so far apart that setting out their names never ends.
   if (r.form === "places" && ["w", "h"].some((k) => { const v = r.set?.[k]; return v !== undefined && !(typeof v === "number" && v > 0 && v < 1e6); })) return no("The size of this map isn't one a map can have.");
+  // The squares of a map laid in squares stand where the engine put them, a few dozen across at most. The border round far-off ones is looked for square by square, and that never ends either.
+  if (r.form === "places" && r.set?.map !== "ground" && ["x", "y"].some((n) => d.cols.find((c) => c.name === n)?.v?.some((v) => v !== null && !(v >= 0 && v < 100)))) return no("A place isn't on this map.");
   const lost = r.strongs?.find((s) => !d.cols.some((c) => c.levels?.includes(s)));
   if (lost !== undefined) return no(`Nothing in the graph is called ${lost}.`);
   try {
@@ -374,11 +376,15 @@ function stepsFit(levels: string[], at: number[]): boolean {
 function holdsUp(r: Recipe, d: PlotData): boolean {
   const n = Number(/^(\d[\d,]*) \S/.exec(r.holds!)?.[1]!.replace(/,/g, ""));
   if (n > d.rows) return r.stated.some((q) => q.value === n) || d.cols.some((c) => !c.levels && c.v?.reduce<number>((a, v) => a + (v ?? 0), 0) === n);
-  // 24 areas before and after are 48 rows: 10, 10, 14 and 14 of them. 14 swatches at five times are 14 rows at each.
   const k = d.rows / n;
-  return Number.isInteger(k) && k > 1 && [r.by, r.x].some((name) => {
+  return [r.by, r.x].some((name) => {
     const v = d.cols.find((c) => c.name === name)?.v, each = new Map<number | null, number>();
     v?.forEach((q) => each.set(q, (each.get(q) ?? 0) + 1));
+    // Eight plates with a disc of each of five mouthwashes, where one disc slid: 8, 7, 8, 8 and 8. Fewer are missing than there are groups.
+    const gaps = each.size * n - d.rows;
+    if (gaps > 0 && gaps < each.size && Math.max(...each.values()) === n) return true;
+    // 24 areas before and after are 48 rows: 10, 10, 14 and 14 of them. 14 swatches at five times are 14 rows at each.
+    if (!Number.isInteger(k) || k <= 1) return false;
     const alike = new Map<number, number>();
     for (const size of each.values()) alike.set(size, (alike.get(size) ?? 0) + 1);
     return each.size > 1 && [...alike.keys()].every((size) => size > 1) && [...alike.values()].every((times) => times % k === 0);

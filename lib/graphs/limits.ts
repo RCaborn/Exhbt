@@ -92,6 +92,8 @@ export const PLOT_LIMITS = {
    */
   rows: 6000,
   rowsPhone: 2000,
+  /** Past this many readings a line is drawn from fewer of them, and its names are tried at fewer places: a log of 5,000 took minutes on a phone's drawing, and a visitor's page is drawn on the server. */
+  slim: 900,
   /** Rows kept inside the project's own document. More go to one stored file. */
   inlineRows: 400,
   /** The stored file, as JSON before compression (6,000 rows of three columns measured 103 KB, 46 KB gzipped). Rows are thinned until it fits. */

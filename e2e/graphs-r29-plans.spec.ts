@@ -221,6 +221,6 @@ test("r29-plans", async () => {
       notes(o),
       o.cant,
     );
-    is("under the picture too", /2 rows left out/.test(flat(o.g)), flat(o.g).slice(-400));
+    is("under the picture too", /2 of 18 readings left out/.test(flat(o.g)), flat(o.g).slice(-400));
   }
 });

@@ -57,6 +57,25 @@ test("names, room numbers and years are nobody's details, and are drawn", async 
   }
 });
 
+test("a candidate number over the table, and an email's open rate, cost nobody their graph", async () => {
+  const report = "I kept the yearly sales of a shop. Sales rose to 15,500 in 2020 and fell to 9,800 the year after.\n";
+  for (const top of ["", "Candidate number,40213\n", "Candidate number,40213\n\n"]) {
+    const { paper, came } = await made(filesWith(`${top}Year,Sales\n2019,12000\n2020,15500\n2021,9800\n2022,11200\n`, report), {
+      ...by({}, [{ name: "Sales", values: ["12000", "15500", "9800", "11200"] }]),
+      kind: "lines", finding: "Sales rose to 15,500 in 2020", title: "Sales rose to 15,500 in 2020", measure: "Sales", across: ["2019", "2020", "2021", "2022"],
+    });
+    expect(paper, top).not.toContain("40213");
+    expect(paper, top).toMatch(/2020\t15500/);
+    expect("shown" in came ? came.shown.length : JSON.stringify(came), top).toBeGreaterThan(0);
+  }
+  const { paper, came } = await made(filesWith("Week,Email open rate\n1,23.4\n2,25.1\n3,26.2\n4,27.9\n", "The email open rate rose from 23.4 to 27.9 in four weeks.\n"), {
+    ...by({}, [{ name: "Email open rate", values: ["23.4", "25.1", "26.2", "27.9"] }]),
+    kind: "lines", finding: "The email open rate rose from 23.4 to 27.9", title: "The email open rate rose from 23.4 to 27.9", measure: "Email open rate", across: ["1", "2", "3", "4"],
+  });
+  expect(paper).toContain("27.9");
+  expect("shown" in came ? came.shown.length : JSON.stringify(came)).toBeGreaterThan(0);
+});
+
 test("none of the eleven projects' own pictures is held back by this", async () => {
   test.setTimeout(120_000);
   for (const [name, plan] of Object.entries(ROAD_PLANS)) {
@@ -92,6 +111,10 @@ test("a file with nothing else to draw by: Haiku is told once, no picture is eve
     paper,
     pictures: steps.pictures,
     choose: steps.choose,
+    last: steps.last,
+    title: steps.title,
+    retitle: steps.retitle,
+    pick: steps.pick,
     photos: async (shown) => shown.map(() => pngOf(720, 400)),
     ask: async (asked) => {
       sent.push(asked.step);

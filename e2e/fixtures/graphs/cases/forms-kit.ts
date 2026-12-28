@@ -6,6 +6,7 @@
 import { writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { layout, speak, table, type Checked } from "@/components/graphs/draw";
+import { names } from "@/components/graphs/draw/asked/marks";
 import { countWords, figure } from "@/components/graphs/draw/figure";
 import { sketch } from "@/components/graphs/draw/sketch";
 import { fill } from "@/components/graphs/draw/text";
@@ -78,13 +79,16 @@ export function keeps(name: string, g: Checked | null | undefined, o: Keep = {})
   const n = Math.max(inView(g), inView(g, 340));
   say(`words in view are ${PLOT_LIMITS.seenWords} at most`, n <= PLOT_LIMITS.seenWords, `${n}: ${seen(g)}`);
   const full = f.count(G, false),
-    brief = f.count(G, true);
+    brief = f.count(G, true),
+    // Names that stand on the picture say themselves what each mark is.
+    named = f.id === "asked" && !full && !brief && names(G).length > 1 && names(G).every((q) => seen(g).includes(q) && seen(g, 340).includes(q));
   say(
-    "line under the title says something, and less when short",
-    full.length > 0 && brief.length > 0 && countWords(brief) <= Math.max(10, countWords(full)),
+    "line under the title says something, and less when short, or every row's name says it",
+    named || (full.length > 0 && brief.length > 0 && countWords(brief) <= Math.max(10, countWords(full))),
     `${full} / ${brief}`,
   );
-  for (const w of [340, 720]) say(`line under the title is there at ${w}`, /<p class="gx-each">/.test(figure(g, [w], { id: "v" }).html), seen(g, w));
+  for (const w of named ? [] : [340, 720])
+    say(`line under the title is there at ${w}`, /<p class="gx-each">/.test(figure(g, [w], { id: "v" }).html), seen(g, w));
   const own = f.own(G),
     t = new Ties(f.facts(G), "").tie(own);
   say("own title holds only its own numbers", own.length > 0 && !t.loose.length && !BAD.test(own), `${own} [${t.loose}]`);

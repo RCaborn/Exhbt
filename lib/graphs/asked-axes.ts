@@ -63,7 +63,7 @@ const LONG: Record<string, string> = {
 const SPANS: Record<string, number> = { day: 1, week: 7, month: 30.4, year: 365 },
   one = (w: string): string => w.toLowerCase().replace(/s$/, "");
 /** How many of one unit the other is: 1 for the same, null where code can't hold the two against each other. */
-function against(a: string, b: string): number | null {
+export function against(a: string, b: string): number | null {
   const [x, y] = [SPANS[one(a)], SPANS[one(b)]];
   if (x && y) return x / y;
   const [p, q] = [a, b].map((u) => (LONG[one(u)] ?? u).split("/"));
@@ -199,11 +199,14 @@ export const runsDown = (measure: string, text: string): boolean =>
     text,
   );
 
-/** 20 Hz to 200 kHz: over a thousandfold, with half of the places or more in the first twentieth of a plain scale, where nobody could tell them apart. */
-export function crammed(steps: readonly number[]): boolean {
+/**
+ * 20 Hz to 200 kHz: over a thousandfold, with half of the places or more in the first twentieth of a plain scale, where nobody could tell them apart. Where the plan asks for
+ * such a scale, a hundredfold and a third of them are enough.
+ */
+export function crammed(steps: readonly number[], wanted = false): boolean {
   const l = [...new Set(steps)].sort((a, b) => a - b),
     [lo, hi] = [l[0] ?? 0, l.at(-1) ?? 0];
-  return l.length > 5 && lo > 0 && hi / lo >= 1000 && l.filter((v) => v <= hi / 20).length * 2 >= l.length;
+  return l.length > 5 && lo > 0 && hi / lo >= (wanted ? 100 : 1000) && l.filter((v) => v <= hi / 20).length * (wanted ? 3 : 2) >= l.length;
 }
 /** Steps that each multiply the last by about the same number, such as octaves or a dilution series: at least five of them. To scale, the first few would stand on each other. */
 export function multiplying(steps: readonly number[]): boolean {

@@ -45,6 +45,9 @@ type Found = { angle: Col; vs: Col[]; by?: Col };
 /** What a heading measures, with the part that tells one line from the next taken out: "1kHz_dBFS" is "dBFS". */
 const unitIn = (c: Col): string =>
   /\bdB(?:\(?[A-Z]\)?|FS|u|V|i|m|d|SPL)?(?![a-z])/i.exec(headOf(c).replace(/(\d)(k?hz)/gi, "$1 $2"))?.[0] ?? c.unit ?? "";
+/** Every angle read more than once: "three shots at each angle", "blew it twice at every place". */
+const AGAIN =
+  /\b(?:twice|(?:two|three|four|five|six|eight|ten|\d+) (?:times|[a-z]+s))\b[^.;]{0,40}\b(?:at|for|from) (?:each|every) (?:angle|bearing|direction|place|position|point|step|stop|one)\b|\b(?:at|for|from) (?:each|every) (?:angle|bearing|direction|place|position|point|step|stop)\b[^.;]{0,40}\b(?:twice|(?:two|three|four|five|six|eight|ten|\d+) (?:times|[a-z]+s))\b/i;
 const RUN = /^(?:run|rep\w*|trial|no\.?|id|index|turn|order)\b/i;
 /** Whether a column of numbers is what was set and not what was read: two to six of them, each met at nearly every angle. */
 function setting(t: Table, c: Col, angle: Col): boolean {
@@ -56,6 +59,19 @@ function setting(t: Table, c: Col, angle: Col): boolean {
     A.add(angle.num![i]!);
   }
   return by.size > 1 && by.size <= 6 && [...by.values()].every((s) => s.size >= A.size * 0.7);
+}
+/** Whether a column only numbers the readings taken at one place: 1, 2 and 3 at every angle, for each line. */
+function countsUp(t: Table, c: Col, angle: Col, by?: Col): boolean {
+  const at = new Map<string, number[]>();
+  for (const i of kept(t)) {
+    if (!has(c, i) || !has(angle, i)) continue;
+    const k = `${angle.num![i]}|${by ? squash(by.raw[i] ?? "") : ""}`;
+    at.set(k, [...(at.get(k) ?? []), c.num![i]!]);
+  }
+  const L = [...at.values()];
+  return (
+    L.some((l) => l.length > 1) && L.every((l) => new Set(l).size === l.length && l.every((v) => Number.isInteger(v) && v > 0 && v <= l.length + 1))
+  );
 }
 /** A circle comes back to where it began. Something wound up by turning, a dial or a screw, climbs all the way round and then falls off a cliff, and it is no picture of a circle. */
 function closes(t: Table, angle: Col, vs: readonly Col[], by?: Col): boolean {
@@ -96,7 +112,8 @@ function find(t: Table, m: Material): Found | null {
   const by =
       t.cols.find((c) => !c.num && !c.made && c !== angle && (c.levels?.length ?? 0) > 1 && c.levels!.length <= 6) ??
       // A setting written as a number, "500" and "2000" down a column of hertz, tells one line from the next too: every angle comes round again for each.
-      C.find((c) => c !== angle && !RUN.test(headOf(c)) && setting(t, c, angle)),
+      // Where the write-up says that each angle was read three times, 1, 2 and 3 down a column number the readings and are no three lines. A fan's speeds 1, 2 and 3 are.
+      C.find((c) => c !== angle && !RUN.test(headOf(c)) && setting(t, c, angle) && !(AGAIN.test(wrote(m)) && countsUp(t, c, angle))),
     A = kept(t)
       .filter((i) => has(angle, i))
       .map((i) => angle.num![i]!),
@@ -113,7 +130,7 @@ function find(t: Table, m: Material): Found | null {
     Math.max(...gaps) > 3.1 * Math.min(...gaps)
   )
     return null;
-  const other = C.filter((c) => c !== angle && c !== by && !RUN.test(headOf(c)));
+  const other = C.filter((c) => c !== angle && c !== by && !RUN.test(headOf(c)) && !countsUp(t, c, angle, by));
   if (!other.length) return null;
   const u = unitIn(other[0]!),
     vs = by ? [other[0]!] : other.filter((c) => unitIn(c) === u).slice(0, 5);
@@ -139,6 +156,17 @@ function namesFor(vs: Col[]): string[] {
   });
 }
 const db = (g: Graph) => set(g, "db", false),
+  /** A sound is louder or quieter, and what an aerial picks up is stronger or weaker. */ up = (g: Graph) =>
+    set(g, "air", false) ? "stronger" : "louder",
+  down = (g: Graph) => (set(g, "air", false) ? "weaker" : "quieter"),
+  /** How many readings each dot averages, the least and the most of them. */ behind = (g: Graph): [number, number] => {
+    const [A, V, K] = [g.val("a"), g.val("v"), g.col("by")?.v],
+      n = new Map<string, number>();
+    A.forEach((a, i) => {
+      if (a !== null && V[i] !== null && V[i] !== undefined) n.set(`${a}|${K?.[i] ?? 0}`, (n.get(`${a}|${K?.[i] ?? 0}`) ?? 0) + 1);
+    });
+    return [Math.min(...n.values()), Math.max(...n.values())];
+  },
   unitOf = (g: Graph) => set(g, "u", ""),
   shown = (g: Graph, v: number, dp = g.col("v")?.dp ?? 1) => {
     const t = number(v, dp),
@@ -158,7 +186,7 @@ function curves(g: Graph): Curve[] {
     out = (K?.levels ?? [""]).map((name, k): Curve => {
       const own = A.map((a, i) => ({ i, a, v: V[i] })).filter((q) => q.a !== null && (K?.v?.[q.i] ?? 0) === k),
         front = own.filter((q) => q.a === 0 && q.v !== null && q.v !== undefined).map((q) => q.v!),
-        zero = db(g) && front.length ? front[0]! : 0,
+        zero = db(g) && front.length ? front.reduce((s, v) => s + v, 0) / front.length : 0,
         pts = steps.map((a): P | null => {
           const q = own.filter((p) => p.a === a && p.v !== null && p.v !== undefined);
           return q.length ? { i: q[0]!.i, a, v: q.reduce((s, p) => s + p.v!, 0) / q.length - zero } : null;
@@ -211,6 +239,8 @@ function build(f: Found, told: Told, t: Table, m: Material) {
           k: (call && has(f.by!, i) ? call(i) : squash(f.by!.raw[i] ?? "")) || null,
         }))
       : f.vs.flatMap((c, k) => rows.map((i) => ({ a: f.angle.num![i]!, v: has(c, i) ? c.num![i]! : null, k: names[k]! }))),
+    air = dB && (/^dB(?:m|i|d)$/i.test(u0) || /\b(?:aerials?|antennas?|antennae|radio|wi-?fi|rssi)\b/i.test(`${headOf(f.vs[0]!)} ${text}`)),
+    twice = new Set(cells.filter((c) => c.a === 0 && c.v !== null).map((c) => c.k)).size < cells.filter((c) => c.a === 0 && c.v !== null).length,
     fronted = dB && cells.some((c) => c.a === 0 && c.v !== null),
     many = f.by ? new Set(cells.map((c) => c.k)).size > 1 : f.vs.length > 1;
   const measure = squash((told.measure || "").split(/[,;(]/)[0]!) || (dB ? "Level" : cap(low(f.vs[0]!.say ?? plainName(headOf(f.vs[0]!)))));
@@ -260,10 +290,15 @@ function build(f: Found, told: Told, t: Table, m: Material) {
       },
       set: {
         ...(fronted ? { db: true } : {}),
+        ...(air ? { air: true } : {}),
         ...(BACK.test(text) && /\b(?:front|facing|on-?axis|forwards?)\b/i.test(text) ? { front: true } : {}),
         ...(dB ? { u: "dB" } : u0 ? { u: u0 } : {}),
       },
-      notes: [...(fronted ? [`Each line starts from its own reading at 0\u00b0, so 0 dB is as loud as from the front.`] : [])],
+      notes: [
+        ...(fronted
+          ? [`Each line starts from its own ${twice ? "average" : "reading"} at 0\u00b0, so 0 dB is as ${air ? "strong" : "loud"} as from the front.`]
+          : []),
+      ],
     },
     { ...told, rowIs: "reading", rowsAre: "readings" },
     text,
@@ -393,6 +428,8 @@ function draw(s: Scene, g: Graph): void {
       }, 0),
     way = [0, 45, 315, 135, 225, 90, 270].map((a) => ({ a, n: clear(a) })).sort((a, b) => a.n - b.n)[0]!.a;
   // A ring's number that a reading covers can't be read, and the rings either side of it say it.
+  const wide = (v: number) => s.m(shown(g, v, Number.isInteger(v) ? 0 : 1), sz, "r"),
+    kept1: number[] = [];
   const seen = T.filter((v) => {
     const [x, y] = spot(r, way, v),
       w = s.m(shown(g, v, Number.isInteger(v) ? 0 : 1), sz, "r");
@@ -402,9 +439,15 @@ function draw(s: Scene, g: Graph): void {
       !P.some((q) => Math.abs(q.x - x) < w / 2 + 4 && Math.abs(q.y - y) < sz * 0.8)
     );
   });
-  for (const v of seen) {
+  // Along a level line two numbers can run into each other on a phone. The outermost stays, and each further in where it has room.
+  for (const v of [...seen].reverse()) {
     const [x, y] = spot(r, way, v),
-      t = v === seen.at(-1) || (db(g) && v === seen[0]) ? shown(g, v, Number.isInteger(v) ? 0 : 1) : number(v, Number.isInteger(v) ? 0 : 1);
+      last = kept1[0] === undefined ? null : spot(r, way, kept1[0]);
+    if (!last || Math.abs(last[1] - y) > sz * 1.1 || Math.abs(last[0] - x) > (wide(v) + wide(kept1[0]!)) / 2 + 4) kept1.unshift(v);
+  }
+  for (const v of kept1) {
+    const [x, y] = spot(r, way, v),
+      t = v === kept1.at(-1) || (db(g) && v === kept1[0]) ? shown(g, v, Number.isInteger(v) ? 0 : 1) : number(v, Number.isInteger(v) ? 0 : 1);
     s.write("ground", [{ text: t, size: sz, tone: "muted", tick: true }], x, y - sz * 0.62, "middle", { halo: true });
   }
   // The place the title speaks of, on the line it names, and on the ones it compares it with.
@@ -419,7 +462,7 @@ function draw(s: Scene, g: Graph): void {
       s.ring("finding", q.x, q.y, s.phone ? 7 : 8.5);
       const v = q.p.v,
         val = db(g) ? shown(g, Math.abs(v)) : shown(g, v),
-        what = db(g) ? `${v <= 0 ? "quieter" : "louder"} ${A.said}${front ? " than in front" : " than at 0\u00b0"}` : A.said,
+        what = db(g) ? `${v <= 0 ? down(g) : up(g)} ${A.said}${front ? " than in front" : " than at 0\u00b0"}` : A.said,
         of = C.length > 1 ? `, at ${low(H.name) === H.name.toLowerCase() ? H.name : H.name}` : "",
         make = (w: number): Line[] => [{ text: val, size: big, weight: "f" }, ...fitRows(s, `${what}${of}`, w, "r", 4).map((text) => ({ text }))];
       if (slim) {
@@ -556,7 +599,7 @@ export const round: Form = {
       for (const [a, v] of c.at) if (!out.some((q) => q.key === `at:${c.name || "it"}:${number(a, 0)}`)) put(c, a, v);
     }
     out.push(
-      { key: "n", value: C.reduce((n, c) => n + c.pts.filter(Boolean).length, 0), dp: 0, says: "readings in all" },
+      { key: "n", value: g.val("v").filter((v, i) => v !== null && g.val("a")[i] !== null).length, dp: 0, says: "readings in all" },
       { key: "lines", value: C.length, dp: 0, says: "lines tones settings in all" },
     );
     return out;
@@ -578,7 +621,10 @@ export const round: Form = {
   },
   count(g, short) {
     const n = curves(g).reduce((k, c) => k + c.pts.filter(Boolean).length, 0),
-      more = db(g) ? "louder" : "more";
+      more = db(g) ? up(g) : "more",
+      [lo, hi] = behind(g);
+    if (hi > 1)
+      return `Each dot averages ${lo === hi ? hi : `${lo} to ${hi}`} readings at its angle. ${short ? "Further out" : "Further from the middle"} is ${more}.`;
     return short
       ? `${n} readings, a dot each. Further out is ${more}.`
       : `${n} readings, one dot each, at the angle it was taken. Further from the middle is ${more}.`;
@@ -609,8 +655,8 @@ export const round: Form = {
           shade: "strong" as const,
           text: db(g)
             ? Math.abs(p.v) < 0.05
-              ? "As loud as in front"
-              : `${shown(g, Math.abs(p.v))} ${p.v < 0 ? "quieter" : "louder"} than at 0\u00b0`
+              ? `As ${up(g) === "louder" ? "loud" : "strong"} as in front`
+              : `${shown(g, Math.abs(p.v))} ${p.v < 0 ? down(g) : up(g)} than at 0\u00b0`
             : `${g.name("v")} ${shown(g, p.v)}`,
         },
         ...(db(g) ? [{ text: `${shown(g, p.v + c.zero)} as read` }] : []),
@@ -624,7 +670,7 @@ export const round: Form = {
     if (db(g) && back.length) {
       const c = deepest(g)!,
         v = c.at.get(180)!;
-      return `It was ${C.length > 1 && /\d/.test(c.name) ? "up to " : ""}${shown(g, Math.abs(v))} ${v < 0 ? "quieter" : "louder"} ${set(g, "front", false) ? "behind than in front" : "half way round than at the start"}${c.name && !/\d/.test(c.name) ? `, ${low(c.name)}` : ""}`;
+      return `It was ${C.length > 1 && /\d/.test(c.name) ? "up to " : ""}${shown(g, Math.abs(v))} ${v < 0 ? down(g) : up(g)} ${set(g, "front", false) ? "behind than in front" : "half way round than at the start"}${c.name && !/\d/.test(c.name) ? `, ${low(c.name)}` : ""}`;
     }
     const c = deepest(g)!,
       l = [...c.at].sort((a, b) => a[1] - b[1])[0]!;

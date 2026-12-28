@@ -150,7 +150,7 @@ export function tidyMatch(raw: MatchResult, description: string, candidates: Mat
 /* ---------- a page of tiles (decision 0049) ---------- */
 
 /** What the stand-in looks for in an advert when it says what no project shows. */
-const ASKED = ["SQL", "Python", "Excel", "Power BI", "Tableau", "machine learning", "statistics", "forecasting", "presentations", "report writing"];
+export const ASKED = ["SQL", "Python", "Excel", "Power BI", "Tableau", "machine learning", "statistics", "forecasting", "presentations", "report writing"];
 
 /** The stand-in's answer for a page of tiles: with each pick its first skill the advert names and the step that shares a word with it, and the first of ASKED no project shows. */
 export function mockTiles(description: string, candidates: MatchCandidate[], company = "", job: Job = {}): MatchResult {

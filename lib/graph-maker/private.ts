@@ -24,7 +24,10 @@ export function detailsOf({ m }: Paper): { said: (words: string) => boolean; sho
     }
   };
   for (const g of m.grids ?? []) for (const some of [g.cells, g.rest?.cells ?? []]) look(some);
-  for (const t of m.tables) for (const c of t.cols) look([[c.name], ...c.raw.map((v) => [v])]);
+  for (const { cols } of m.tables) {
+    const n = Math.max(0, ...cols.map((c) => c.raw.length));
+    look([cols.map((c) => c.name), ...Array.from({ length: n }, (_, i) => cols.map((c) => c.raw[i] ?? ""))]);
+  }
   // A letter and seven digits is somebody's number only in work that names students, so each word is read after what says so.
   const before = namesStudents(askedPaper(m)) ? "students\n" : "";
   const said = (s: string) => tidied(before + s) !== before + s || /[\p{L}\p{N}._%+-]@[\p{L}\p{N}]/u.test(s) || cells.has(bare(s)) || s.split(/\s+/).some((w) => w.length > SHORT && cells.has(bare(w)));

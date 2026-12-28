@@ -45,14 +45,26 @@ export function clockOfRows(p: AskedPlan, cells: readonly string[], headings: st
 export const unclear = (t: string): { cant: string } => ({
   cant: `"${squash(t)}" may be minutes and seconds or hours and minutes, and neither the heading nor the write-up says which. Say it in "measure", such as "minutes and seconds".`,
 });
+/** The times along the bottom may also be hours of a log that ran on past midnight, counted from the first one: 27.5 is 03:30 of the next day. */
+export type Along = Clock | "day";
 /** The name of a scale of times, with how they are written where it doesn't say. */
-export const timeSaid = (name: string, as: Clock): string =>
-  (as === "min" ? MINUTES : HOURS).test(name) || !name ? name : `${name}, ${as === "min" ? "min:sec" : "h:min"}`;
+export const timeSaid = (name: string, as: Along): string =>
+  as === "day" || (as === "min" ? MINUTES : HOURS).test(name) || !name ? name : `${name}, ${as === "min" ? "min:sec" : "h:min"}`;
 /** One time in minutes, or in hours. */
-export const timeOf = (t: string, as: Clock): number | null => clocked(t, as)?.v ?? null;
+export const timeOf = (t: string, as: Along): number | null => clocked(t, as === "day" ? "h" : as)?.v ?? null;
+/** The clock that such times are written by. */
+export const plain = (as: Along | undefined): Clock | undefined => (as === "day" ? "h" : as);
+/** The place of a time along a log that ran on past midnight. Nothing where the log has that hour on both days, as only one of them can be meant. */
+export function placeOf(t: string, as: Along, there: readonly (number | null)[]): number | null {
+  const v = timeOf(t, as);
+  if (v === null || as !== "day") return v;
+  const l = [v, v + 24].flatMap((k) => there.find((n) => n !== null && Math.abs(n - k) < 1e-6) ?? []);
+  return l.length === 1 ? l[0]! : null;
+}
 
 /** A number of minutes as "1:39", or of hours as "7:45". Parts of a second only where the numbers have them. */
-export function clockText(v: number, as: Clock, fine = false): string {
+export function clockText(v: number, as: Along, fine = false): string {
+  if (as === "day") return clockText(((v % 24) + 24) % 24, "h").padStart(5, "0");
   const small = Math.abs(v) * 60,
     whole = fine ? Math.round(small * 10) / 10 : Math.round(small),
     big = Math.floor(whole / 60 + 1e-9),
@@ -63,14 +75,15 @@ export function clockText(v: number, as: Clock, fine = false): string {
 /** Steps of a clock, in sixtieths. */
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 300, 600, 900, 1200, 1800, 3600, 7200];
 /** Round times over a stretch, at most `n` steps of them. Whole minutes wherever two of them fit. */
-export function clockTicks(lo: number, hi: number, n: number, as: Clock): { v: number; text: string }[] {
-  const by = clockStep(lo, hi, n),
+export function clockTicks(lo: number, hi: number, n: number, as: Along): { v: number; text: string }[] {
+  const by = clockStep(lo, hi, n, as),
     out: { v: number; text: string }[] = [];
   for (let i = Math.ceil(lo / by - 1e-6); i * by <= hi + 1e-6; i++) out.push({ v: i * by, text: clockText(i * by, as) });
   return out;
 }
-export function clockStep(lo: number, hi: number, n: number): number {
+export function clockStep(lo: number, hi: number, n: number, as?: Along): number {
   const span = (hi - lo) * 60,
-    s = STEPS.find((k) => span / k <= n) ?? Math.ceil(span / n / 3600) * 3600;
+    // Four hours and six divide a day, and five don't: "16:00", "20:00", "00:00".
+    s = (as === "day" ? [...STEPS.filter((k) => k < 240), 240, 360, 720] : STEPS).find((k) => span / k <= n) ?? Math.ceil(span / n / 3600) * 3600;
   return (s < 60 && span >= 120 ? 60 : s) / 60;
 }

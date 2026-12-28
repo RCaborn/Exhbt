@@ -69,7 +69,7 @@ test("round 37, what a line joins and says", async () => {
         file: { ...PLAN("hall", "time").file, how: "each" as const },
       },
     );
-    is("and says so: a line is a hall", /each line is one hall/i.test(four.words) && same(rows(four), ["Pool", "Gym"]), refused(four));
+    is("and each line is a hall, by its name", !/each line is one/i.test(four.words) && same(rows(four), ["Pool", "Gym"]), refused(four));
     // Two kinds of day are no times. Where the title sets one hall against the other, the halls stay the ends of the lines.
     const days = HALLS.map((r, i) => (i ? [r[0]!, r[1] === "Before" ? "Weekday" : "Weekend", r[2]!] : ["hall", "day", "noise"])),
       d = ask(

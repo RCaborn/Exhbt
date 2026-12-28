@@ -1,4 +1,6 @@
 import { plainName, squash } from "./num";
+import { personLike } from "./person";
+import type { Grid } from "./read";
 import type { Table } from "./table";
 
 /**
@@ -72,13 +74,71 @@ function columnsNamed(b: Table, tables: readonly Table[]): void {
       });
   }
 }
-export function readCodebooks(tables: readonly Table[]): void {
+/** Names that fit beside a line, all cut alike: "A - insignia cloth" of "A - insignia cloth, acrylic glue". */
+const namesIn = (l: readonly string[]): string[] => l.map((s) => (l.some((q) => q.length > 34) ? squash(s.split(/\s*[,;(]/)[0]!) : s));
+/** Where something stands in time is no code: a key of weeks gives their dates, and the run along them would be lost. */
+const WHEN =
+    /^(?:days?|weeks?|wks?|months?|years?|yrs?|terms?|hours?|hrs?|min(?:ute)?s?|dates?|times?|visits?|rounds?|sessions?|periods?|quarters?|seasons?)\b/i,
+  /** Codes as somebody gives them out: 1, 2, 3 or 0, 1, and after those perhaps a 9 for "not said". "12, 22" beside two clubs are results. */
+  givenOut = (codes: readonly string[]): boolean => {
+    const n = codes.map(Number).sort((a, b) => a - b);
+    return codes.every((s) => /^\d{1,2}$/.test(s)) && n[0]! <= 1 && n.every((v, i) => !i || v === n[i - 1]! + 1 || (i > 1 && i === n.length - 1));
+  };
+/**
+ * A key with the column's own name over its codes, on a sheet of its own or in a small table: "type | tape", and under it "1 | A - insignia cloth". Its codes were given
+ * out, each stands in it once, left of a name that no other has, and in the data they come again and again. Nobody's own name is taken from one, and
+ * where the write-up itself speaks of "site 3", the site keeps its number. Codes of letters are codes.ts's.
+ */
+function keyIn(g: Grid, tables: readonly Table[], text: string): Map<string, Entry> | null {
+  const [head, ...body] = g.cells.map((r) => r.map(squash)).filter((r) => r.filter(Boolean).length > 1);
+  if (!head || body.length < 2 || body.length > 40) return null;
+  const own = tables.filter((t) => place(t.from) !== place(g.from)),
+    out = new Map<string, Entry>(),
+    each = (c: number): string[] => body.map((r) => r[c] ?? ""),
+    apart = (l: readonly string[]): boolean => l.every(Boolean) && new Set(l.map((s) => s.toLowerCase())).size === l.length,
+    /** The column in the data that these are the codes of: more rows than codes, and a code that comes again. */
+    coded = (of: string): boolean =>
+      own.some((t) =>
+        t.cols.some((q) => {
+          const v = key(q.name) === of ? q.raw.map((r) => same(r)).filter(Boolean) : [];
+          return v.length > body.length && new Set(v).size < v.length;
+        }),
+      );
+  head.forEach((h, c) => {
+    const of = key(h),
+      codes = each(c).map(same),
+      word = plainName(h).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (!of || WHEN.test(plainName(h)) || personLike(plainName(h)) || !apart(codes) || !givenOut(codes) || !coded(of)) return;
+    if (new RegExp(`\\b${word}s?\\s+(?:no\\.?\\s*)?(?:${codes.join("|")})\\b`, "i").test(text)) return;
+    const says = head.flatMap((q, d) => {
+      const l = namesIn(each(d)),
+        // "site | name" names a place, and "code | name" may name anybody.
+        whose = /^names?$/i.test(plainName(q)) ? /^(?:code|no|number|num|key)$/i.test(plainName(h)) : personLike(plainName(q));
+      return d > c && !whose && l.every((s) => /\p{L}{3}/u.test(s) && s.length <= 60) && apart(l) ? [l] : [];
+    })[0];
+    if (says) out.set(of, { asks: "", to: new Map(codes.map((s, i) => [s, says[i]!])) });
+  });
+  return out.size ? out : null;
+}
+const place = (f: { file: string; part?: string }): string => `${f.file}|${f.part ?? ""}`;
+/** Marks out of something, which may be averaged, and other steps, which have an order and no size. */
+const MARKS = /^(?:scores?|ratings?|severity|scale)\b/i,
+  STEPS = /^(?:levels?|grades?|stages?|bands?|degrees?|doses?|steps?|ranks?)\b/i,
+  /** "5 mg/L", "10 mg/L", "20 mg/L": each name has a number, and each is larger than the one before. */
+  climbs = (names: readonly string[]): boolean => {
+    const n = names.map((s) => Number(/\d+(?:\.\d+)?/.exec(s.replace(/(?<=\d),(?=\d{3})/g, ""))?.[0] ?? NaN));
+    return n.length > 2 && n.every((v, i) => !Number.isNaN(v) && (!i || v > n[i - 1]!));
+  };
+export function readCodebooks(tables: readonly Table[], grids: readonly Grid[], text = ""): void {
   for (const b of tables) columnsNamed(b, tables);
-  for (const b of tables) {
-    const book = bookIn(b, tables);
+  const books = [
+    ...tables.map((b) => ({ book: bookIn(b, tables), from: place(b.from) })),
+    ...grids.map((g) => ({ book: keyIn(g, tables, text), from: place(g.from) })),
+  ];
+  for (const { book, from } of books) {
     if (!book) continue;
     for (const t of tables) {
-      if (t === b) continue;
+      if (place(t.from) === from) continue;
       for (const c of t.cols) {
         const e = book.get(key(c.name));
         if (!e || e.to.size < 2 || c.made) continue;
@@ -93,12 +153,13 @@ export function readCodebooks(tables: readonly Table[]): void {
         c.lv = Int16Array.from(said, (w) => (w ? order.indexOf(w) : -1));
         c.gaps = c.lv.reduce((n, v) => n + (v < 0 ? 1 : 0), 0);
         delete c.unit;
-        if (order.filter((w) => STEP.test(w)).length >= order.length - 1) {
+        if (order.filter((w) => STEP.test(w)).length >= order.length - 1 || MARKS.test(plainName(c.name))) {
           c.ordered = true;
           if (c.num) c.num = Float64Array.from(c.num, (v, i) => (c.lv![i]! < 0 ? NaN : v));
         } else {
           delete c.num;
-          delete c.ordered;
+          if (climbs(order) || STEPS.test(plainName(c.name))) c.ordered = true;
+          else delete c.ordered;
         }
         if (e.asks && e.asks.length <= 90) c.say = e.asks.replace(/\?$/, "");
       }

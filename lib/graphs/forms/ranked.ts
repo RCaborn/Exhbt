@@ -321,18 +321,22 @@ function draw(s: Scene, g: Graph): void {
     x0 = over ? 2 : nameW + (s.phone ? 9 : 16),
     end = s.w - EDGE,
     pL = end - 138;
-  // "38% of 187 picking errors": the title's own number is the large one, and the count stands beside it.
+  // "38% of 187 picking errors": the title's own number stands beside the count, "71 (38%)", for 38% over a 44 and a 21 would read as the smallest of the three.
   const byShare = (r: Row): boolean => !q.several && q.lead.has(r.k) && inTitle(g, `share:${r.name}`);
   const label = (r: Row): Line[] => {
     const h = q.lead.has(r.k),
       t = number(r.n),
       share = pc(r.n, q.all);
-    return (q.several && !r.silent) || byShare(r)
+    return q.several && !r.silent
       ? [{ text: share, size: h && one ? big : z, weight: h && one ? "f" : h ? "b" : "r" }]
       : [{ text: t, size: h && one ? big : z, weight: h && one ? "f" : h ? "b" : "r" }];
   };
   const countW = Math.max(...long.map((r) => s.size(label(r)).w)),
-    after = q.several ? s.m(`${number(q.all)} of ${number(q.all)}`, z, "r") + 9 : panel && !q.few && one ? s.m("99%", z, "r") + 25 : 0,
+    after = q.several
+      ? s.m(`${number(q.all)} of ${number(q.all)}`, z, "r") + 9
+      : one && (shown.some(byShare) || (panel && !q.few))
+        ? s.m("(99%)", z, "r") + (panel ? 25 : 9)
+        : 0,
     wide = (panel ? pL - 26 : end) - x0 - (over ? 0 : countW + 9 + after),
     rowMax = over ? 19 : Math.max(s.phone ? 15 : 15.5, Math.min(s.phone ? 26 : 33, (s.phone ? 380 : 430) / long.length)),
     { h, p } = pack(marksOf(whole ? q.all : Math.max(...long.map((r) => r.n)), per), wide, rowMax, s.phone ? 8 : 11),
@@ -401,8 +405,8 @@ function draw(s: Scene, g: Graph): void {
           return w.x + w.w;
         })(),
       );
-    else if (lead && one && !q.several && e + 44 < (panel ? pL - 12 : end)) {
-      const w = beside(s, "groups", [{ text: byShare(r) ? number(r.n) : pc(r.n, q.all), tone: "muted" }], e + 7, c + 1);
+    else if (lead && one && !q.several && (byShare(r) || e + 44 < (panel ? pL - 12 : end))) {
+      const w = beside(s, "groups", [{ text: `(${pc(r.n, q.all)})`, tone: "muted" }], e + 7, c + 1);
       e = w.x + w.w;
     }
     steps.push({ y: c, n: r.n });

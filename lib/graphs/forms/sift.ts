@@ -100,6 +100,9 @@ function bundles(S: Sieve, k: number, pitch: number, top: number, hot: Way[] = [
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const words = (t: string): number => t.split(/\s+/).filter((w) => /[a-z]/i.test(w)).length;
 
+/** What only a review says of itself: records or papers found, and then screened by title, abstract or full text. */
+const SEARCHED =
+  /\b(?:records?|papers?|studies|articles?|abstracts?)\b[^]{0,400}\b(?:titles?|abstracts?|full[- ]?texts?|in full)\b[^]{0,400}\b(?:includ\w+|excluded|left)\b/i;
 export const sift: Form = {
   id: "sift",
   offers(t, m) {
@@ -107,6 +110,11 @@ export const sift: Form = {
     if (log) return [offer(t, "log", log)];
     const s = stagesOf(t);
     if (s) return [offer(t, "stages", isOdd(s) ? null : s)];
+    // A review of what is written: the numbers of its search stand in the sentences alone, and the files hold the papers it ended with. They have to add up at every step.
+    if (t === m.tables[0] && m.wrote && SEARCHED.test(m.wrote)) {
+      const q = proseOf(m.wrote);
+      if (q && !isOdd(q) && q.steps.length > 3 && !m.tables.some((x) => logOf(x) || stagesOf(x))) return [offer(t, "prose", q)];
+    }
     // A table of reasons in the write-up, whose sentences tell the rest.
     if (t.from.kind !== "doc-table" || t.n > 12 || !m.wrote) return [];
     const p = proseOf(m.wrote),
@@ -119,7 +127,21 @@ export const sift: Form = {
     if (!t) return { miss: "no such table" };
     const how = o.set?.from,
       got = how === "log" ? logOf(t, given.rowsAre || "rows") : how === "stages" ? stagesOf(t) : proseOf(m.wrote ?? m.text);
-    return build(got, t, given, m.wrote ?? m.text, how === "log");
+    // Told in sentences, what is counted is what the sentences count, "384 records", and no row of a file.
+    const first = how === "prose" && got && !isOdd(got) ? got.ways.reduce((n, w) => n + w.n, 0) : 0,
+      noun = first
+        ? new RegExp(`(?<![\\d.,])${number(first).replace(",", ",?")} ((?!(?:were|was|had|came|have|are)\\b)[a-z]{3,}s)\\b`, "i")
+            .exec(m.wrote ?? m.text)?.[1]
+            ?.toLowerCase()
+        : undefined;
+    return build(
+      got,
+      // The numbers are in the sentences, whatever file the search ended in.
+      how === "prose" && t.from.kind !== "doc-table" ? { ...t, from: { kind: "typed", file: "the write-up" } } : t,
+      noun ? { ...given, rowIs: noun.replace(/ies$/, "y").replace(/s$/, ""), rowsAre: noun } : given,
+      m.wrote ?? m.text,
+      how === "log",
+    );
   },
   /** A review's numbers are often in no file at all: the ones that were copied belong to a run of counts in the write-up, where each is the last less those who went. */
   fromCopied(p, paper) {

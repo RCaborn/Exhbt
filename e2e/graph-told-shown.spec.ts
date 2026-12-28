@@ -21,10 +21,10 @@ const gym = () =>
     return { name: f, bytes: f === "report.md" ? new TextEncoder().encode(`${new TextDecoder().decode(bytes)}\n\nMembers on the free induction stayed 35.7 weeks on average.\n`) : bytes };
   });
 const TITLE = "Members on the free induction stayed 35.7 weeks on average";
-async function pictures() {
+async function pictures(also = ["O1"], title = TITLE) {
   const steps = graphSteps();
   await steps.paper(gym());
-  const made = await steps.pictures({ ...ROAD_PLANS["gym-members-staying"]!, title: TITLE, finding: TITLE });
+  const made = await steps.pictures({ ...ROAD_PLANS["gym-members-staying"]!, title, finding: title, also });
   if (!("shown" in made)) throw new Error(JSON.stringify(made));
   return { steps, shown: made.shown };
 }
@@ -46,6 +46,32 @@ test("the fuller picture of a pair opens with the line about the title's number,
     expect(swapped.ask?.told).toEqual([LINE]);
     expect(toldNow(swapped.ask, true, false, asItReads((swapped.recipe as Recipe).title, swapped.recipe as Recipe))).toEqual([LINE]);
   }
+});
+
+test("a better title keeps the line about a number it still has, and loses the line about one it hasn't", async () => {
+  const side = { told: "", true: "yes", clear: "yes" } as const;
+  for (const [title, told] of [["The average member with a free induction stayed for 35.6 weeks", [LINE]], ["At 26 weeks more induction members were still there", []]] as const) {
+    // The curve marks the week its title names, so there a title with another number is another picture and is never put to anybody. The plain one stays as it is.
+    const { steps, shown } = await pictures(told.length ? undefined : []);
+    steps.choose(eyeFor("A", shown.length));
+    const both = await steps.retitle({ result: "", told: "", wrong: [], missing: "", title, print: "new" }), letter = both?.question.pictures.find((p) => p.words.title === title)?.letter as "A" | "B";
+    const kept = steps.pick({ A: side, B: side, pick: letter, margin: "clear" });
+    expect(kept && asItReads((kept.recipe as Recipe).title, kept.recipe as Recipe), title).toBe(title);
+    expect((kept!.ask.told ?? []).filter(aboutTitle), title).toEqual(told);
+    // The picture beside it stands under the old title, which has the number.
+    expect((kept!.ask.toldOther ?? []).filter(aboutTitle), title).toEqual([LINE]);
+  }
+});
+
+test("a line that isn't about the title goes with the title it was said under", async () => {
+  // Under the first title the graph claims a gap at a moment, so the student hears why nobody is offered the luck button. The second claims none.
+  const { steps, shown } = await pictures([], "At 26 weeks more induction members were still there"), side = { told: "", true: "yes", clear: "yes" } as const;
+  const first = steps.choose(eyeFor("A", shown.length)), title = "The average member with a free induction stayed for 35.6 weeks";
+  expect("graph" in first && first.graph.ask.told).toEqual([expect.stringContaining("Could it be luck?")]);
+  const both = await steps.retitle({ result: "", told: "", wrong: [], missing: "", title, print: "new" });
+  const kept = steps.pick({ A: side, B: side, pick: both!.question.pictures.find((p) => p.words.title === title)!.letter as "A" | "B", margin: "clear" });
+  expect(kept).not.toBeNull();
+  expect(kept!.ask.told).toBeUndefined();
 });
 
 test("a plan whose title needed no change says nothing about it on either picture", async () => {

@@ -237,6 +237,8 @@ export function headingUnit(name: string): { unit?: string; short: string } {
   if (low) return { unit: low, short: under![1]! };
   const bare = n.replace(/\([^)]*\)/g, " ");
   const words = squash(bare).split(" ");
+  // "Coliforms per 100 ml" are coliforms: the millilitres are what they were counted in.
+  if (/(?:\bper|\bper \d[\d,.]*|\bin \d[\d,.]*|[^\s/]\/\d[\d,.]*)$/i.test(words.slice(0, -1).join(" "))) return { short: n };
   for (let i = words.length - 1; i >= 1; i--) {
     const w = words[i]!;
     if (LOOSE.has(w) || LOOSE.has(normaliseUnit(w)) || (i === words.length - 1 && /^[msg]$/.test(w))) {
@@ -472,13 +474,13 @@ function at(d: number | null, m: RegExpExecArray, k: number): Day | null {
   return { d: d + t, grain: t > 0 ? "time" : "day" };
 }
 export function parseDay(raw: string, mdy = false): Day | null {
-  const s = raw.trim();
+  // "2022*" is 2022 with a note to it.
+  const s = raw.trim().replace(/(\d)\s?[*\u2020\u2021]+$/, "$1");
   let m: RegExpExecArray | null;
-  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?)?/.exec(s))) {
-    const d = dayNumber(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-    if (d === null) return null;
-    const t = (Number(m[4] ?? 0) * 3600 + Number(m[5] ?? 0) * 60 + Number(m[6] ?? 0)) / 86400;
-    return { d: d + t, grain: t > 0 ? "time" : "day" };
+  // "2026/03/01 1:11:02 pm GMT" is what an online form writes. Its afternoon is after its morning.
+  if ((m = /^(\d{4})([-/])(\d{1,2})\2(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?(?:\s?([ap]\.?m\b\.?))?)?/i.exec(s))) {
+    const d = dayNumber(Number(m[1]), Number(m[3]) - 1, Number(m[4]));
+    return d === null ? null : at(d, m, 5);
   }
   // "02/02/2026 13:25" and "3/2/26, 1:25 pm": what most loggers and spreadsheets write.
   if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:(?:\s+|,\s*|T)(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?\s?([ap]\.?m\.?)?)?$/i.exec(s))) {

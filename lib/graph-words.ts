@@ -3,6 +3,7 @@ import { fill } from "@/components/graphs/draw/text";
 import { formOf } from "./graphs/forms";
 import { Ties } from "./graphs/forms/kit";
 import type { PlotData, Recipe } from "./graphs/recipe";
+import { written } from "./graphs/written";
 
 /**
  * The numbers somebody typed into a graph's words: "40 runs", "at 28 days", "over the 11.3 limit". A number the engine
@@ -18,8 +19,8 @@ const SPELT = ["zero", "one", "two", "three", "four", "five", "six", "seven", "e
 /** ".006" is a number too, as a p-value is written. */
 const FIGURE = /\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|(?<![\d\p{L}])\.\d+/gu;
 const figures = (s: string) => [...s.matchAll(FIGURE)].map((m) => ({ n: Number(m[0].replace(/,/g, "")), at: m.index, text: m[0] }));
-/** Every number in a text, spelt ones up to twelve included. */
-const numbers = (s: string) => [...figures(s).map((f) => f.n), ...[...s.toLowerCase().matchAll(/[a-z]+/g)].flatMap((w) => { const k = SPELT.indexOf(w[0]); return k < 0 ? [] : [k]; })];
+/** Every number in a text, those in words too: "seven", "Eighteen students". */
+const numbers = (s: string) => [...figures(s).map((f) => f.n), ...written(s).map((w) => w.v), ...[...s.toLowerCase().matchAll(/[a-z]+/g)].flatMap((w) => { const k = SPELT.indexOf(w[0]); return k < 0 ? [] : [k]; })];
 
 /** The graph's own words, by the field each is in. */
 const wordsOf = (r: Recipe): [field: "title" | "note" | "chance" | "tested" | "only" | "guide", text: string][] => [
@@ -62,7 +63,7 @@ export type LooseNumber = { field: "title" | "note" | "chance" | "tested" | "onl
 
 /**
  * What the line on how much was measured may count without a sentence: how many the graph shows, all its wholes together, and two other numbers of the
- * line added up ("30 samples: 16 top field, 14 river field"). The engine wrote the line by the same rule (unproven, lib/graphs/asked-draw.ts).
+ * line added up ("30 samples: 16 top field, 14 river field", "13 samples, seven by the sea and six in town"). The engine wrote the line by the same rule (unproven, lib/graphs/asked-draw.ts).
  */
 function counts(rows: PlotData, borneOut: readonly number[]): Set<number> {
   const col = (name: string) => rows.cols.find((c) => c.name === name), v = col("v")?.v ?? [], of = col("of");
@@ -94,10 +95,12 @@ export function looseNumbers(recipe: Recipe, rows?: PlotData, quotes: readonly s
     const ties = new Ties(own.facts(new Graph(recipe, rows)), [...quotes, ...recipe.stated.map((s) => s.quote), ...Object.values(recipe.names)].join("\n"), recipe.table);
     return stated.concat(wordsOf(recipe).flatMap(([field, text]) => {
       // A number of the write-up's ("{S1}") has its own sentence, which the check reads by itself (recheck). A table's row there has no unit: that stands in its head.
-      const words = fill(text.replace(/\{S\w+\}/g, " "), recipe), loose = ties.tie(words).loose.flatMap((t) => figures(t).slice(0, 1).map((f) => ({ field, n: f.n, words: t })));
+      const words = fill(text.replace(/\{S\w+\}/g, " "), recipe), unborne = ties.tie(words).loose, loose = unborne.flatMap((t) => figures(t).slice(0, 1).map((f) => ({ field, n: f.n, words: t })));
       if (field !== "tested" || !loose.length) return loose;
-      const lost = new Set(loose.map((q) => q.n)), may = counts(rows, figures(words).map((f) => f.n).filter((n) => !lost.has(n)));
-      return loose.filter((q) => !may.has(q.n));
+      // "Seven" and "six" bear 13 out only where a sentence has them. Where none is with it, they are asked for too, so that quotesFor finds it.
+      const spelt = unborne.filter((t) => !figures(t).length).flatMap((t) => written(t).slice(0, 1).map((w) => ({ field, n: w.v, words: t })));
+      const lost = new Set([...loose, ...spelt].map((q) => q.n)), may = counts(rows, written(words).map((w) => w.v).filter((n) => !lost.has(n))), left = loose.filter((q) => !may.has(q.n));
+      return left.length ? [...left, ...spelt] : [];
     }));
   }
   return stated.concat(wordsOf(recipe).flatMap(([field, text]) => {
@@ -115,12 +118,15 @@ export function quotesFor(recipe: Recipe, rows: PlotData | undefined, writeUp: s
   const loose = looseNumbers(recipe, rows);
   if (!loose.length) return [];
   const all = writeUp.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim().slice(0, QUOTES.chars)).filter(Boolean).map((s) => ({ s, has: new Set(numbers(s)) }));
-  const left = new Set(loose.map((q) => q.n)), out: string[] = [];
-  while (left.size && out.length < QUOTES.most) {
-    const best = all.map((q) => ({ ...q, k: [...left].filter((n) => q.has.has(n)).length })).reduce((a, b) => (b.k > a.k ? b : a), { s: "", has: new Set<number>(), k: 0 });
+  // "30 seconds apart" is borne out by the sentence with "30 seconds" in it, where there is one: "starting at 21:30" only has the figure.
+  const holds = (q: LooseNumber) => { const some = all.filter((a) => a.has.has(q.n)), same = some.filter((a) => a.s.includes(q.words)); return new Set((same.length ? same : some).map((a) => a.s)); };
+  let left = loose.map(holds);
+  const out: string[] = [];
+  while (out.length < QUOTES.most) {
+    const best = all.map(({ s }) => ({ s, k: left.filter((l) => l.has(s)).length })).reduce((a, b) => (b.k > a.k ? b : a), { s: "", k: 0 });
     if (!best.k) break;
     out.push(best.s);
-    best.has.forEach((n) => left.delete(n));
+    left = left.filter((l) => !l.has(best.s));
   }
   return out;
 }

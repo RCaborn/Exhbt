@@ -37,7 +37,8 @@
     // (0047), a folder of projects (0048), projects as stories (0053), tiles with a page for each job (0050, 0049), and the
     // new Home and public pages (0051). Since 26 Dec also job links that show when they've been opened (0059) and "Refresh your
     // page" (0055; Rory: "You have approval to put all things live to all when they are done!"). EXHBT_GRAPHS and EXHBT_PLANETS
-    // aren't here, so the new graphs (0046) and Home with 12,000 planets (0060) are off for everyone but an admin trying them (0054). To switch one off in a hurry, set it to off in
+    // aren't here, so the new graphs (0046) and Home with 12,000 planets (0060) are off for everyone but an admin trying them (0054). So are the lines for a
+    // job (0067), whose EXHBT_LINES isn't here either: LAUNCH.md says what goes with it. To switch one off in a hurry, set it to off in
     // the Worker's dashboard: that holds until the next deploy from main, which sets it back to this value.
     // e2e/live-switches.spec.ts pins this list.
     "EXHBT_START": "on",

@@ -245,6 +245,7 @@ export class Room {
         number,
       ])[];
       /** The same with a pointer: a short one between two dots is easily missed. */ nearest?: boolean;
+      /** How far its line keeps from the middle of every other mark, or there is no place. */ wide?: number;
       /** Words off the level line they name, with a pointer to it. They keep well clear of all else they could be about, and with "hung" they hang straight over or under their point, with -1 only over it and with 1 only under. */ off?:
         | boolean
         | "hung"
@@ -337,8 +338,8 @@ export class Room {
               if (o.strict && !o.upright) continue;
               c += 60;
             }
-            const others = this.met(from[0], from[1], end[0], end[1], o.off ? 9 : 3);
-            if (others && o.strict === true) continue;
+            const others = this.met(from[0], from[1], end[0], end[1], o.off ? 9 : Math.max(3, o.wide ?? 0));
+            if (others && (o.strict === true || o.wide)) continue;
             // Each mark its line would run over counts against a place too, so a long one is only drawn where it can be followed.
             let met = 0;
             for (let k = 8; k < drawn - 4; k += 8)

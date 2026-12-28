@@ -1442,16 +1442,17 @@ test.describe("At other sizes", () => {
     }
   });
 
-  test("the looks stay where they are whichever is picked, and every name fits its button", async ({ page }) => {
-    await openRefresh(page, await earlierPage("staysput"));
-    await showMe(page);
-    const all = await view(page).locator("[data-try]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.try!));
-    for (const [width, height] of [
-      [820, 1180],
-      [1024, 768],
-      [1440, 900],
-      [1920, 1080],
-    ] as const) {
+  // One test for each size: all four in one took 84 of a test's 90 seconds in Safari's jobs.
+  for (const [width, height] of [
+    [820, 1180],
+    [1024, 768],
+    [1440, 900],
+    [1920, 1080],
+  ] as const) {
+    test(`the looks stay where they are whichever is picked, and every name fits its button, at ${width} by ${height}`, async ({ page }) => {
+      await openRefresh(page, await earlierPage(`staysput${width}`));
+      await showMe(page);
+      const all = await view(page).locator("[data-try]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.try!));
       await page.setViewportSize({ width, height });
       const seen = new Set<string>();
       for (const id of all) {
@@ -1473,8 +1474,13 @@ test.describe("At other sizes", () => {
         expect(room, `the room beside the words with ${id} at ${width}`).toBeGreaterThanOrEqual(8);
       }
       expect(seen.size, `the places of all of it at ${width}`).toBe(1);
-    }
-    // Where they don't all fit, the row stays put for a look with both its neighbours and more in sight, and goes along for one at its edge.
+    });
+  }
+
+  test("where the looks don't all fit, the row stays put for one with its neighbours in sight, and goes along for one at its edge", async ({ page }) => {
+    await openRefresh(page, await earlierPage("rowgoes"));
+    await showMe(page);
+    // It stays put for a look with both its neighbours and more in sight.
     await page.setViewportSize({ width: 820, height: 1180 });
     const row = view(page).locator(".pe-try-looks");
     const stands = async (id: string, end: "start" | "end") => {
