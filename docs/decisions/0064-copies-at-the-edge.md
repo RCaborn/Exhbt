@@ -4,6 +4,14 @@ Amends: 0051 (What is an exhbt and How to read an exhbt are drawn for each reque
 
 # Strangers get finished copies of the public pages
 
+> **Put right on 28 December 2026: it was most likely never the memory.** Cloudflare's error 1102 stands for two limits, memory and processor time, and what we see fits the second. Its free plan gives a request 10 ms of processor time. It lets a Worker run over for a while, and then cuts it off.
+>
+> Measured on the built Worker, on a developer's machine: a page drawn for one visitor takes 14 to 31 ms, handing out a copy 9, and a small answer such as `/api/health?only=seller` 7. On the live site the copies and the small answers kept coming while drawn pages failed beside them. A Worker over its memory would have failed them alike.
+>
+> So copies help because they are cheap to hand out, and they help strangers only. A page drawn for somebody who is logged in needs the Workers Paid plan, and a deploy after the move to it (`LAUNCH.md`, part 4). Nobody has looked yet at the one place that says for certain which limit it was: the Worker's Metrics in Cloudflare's dashboard, "Errors by outcome".
+>
+> The measurements of memory below are right, and what keeps it low stays.
+
 On 27 December 2026 pages on the live site failed with Cloudflare's "Error 1102: Worker exceeded resource limits". Asked one after another without a pause, Home failed 11 times in 30. A plain file such as robots.txt failed with it once the Worker was in that state, so everybody who was asking at that moment was hit.
 
 Measured on the built Worker, on a developer's machine:

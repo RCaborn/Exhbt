@@ -44,7 +44,7 @@ You'll come back to Supabase in step 5 once you know the site's address.
 
 ## 4. Cloudflare (hosting) · ~10 min
 
-1. **Upgrade to Workers Paid ($5/month)** under Workers & Pages > Plans. The free plan's per-request processing limit is likely too tight for this app. Pages can fail with error **1102** on it.
+1. **Upgrade to Workers Paid ($5/month)** under Workers & Pages > Plans. The free plan's limit on processing time is too tight for this app: drawing a page takes up to three times what it allows, and a page over the limit can fail with error **1102**. If you upgrade after the first deploy, run the **Deploy** workflow again, because a version keeps the limit of the plan it was uploaded on.
 2. **Workers & Pages > Create > Import a repository.** Connect GitHub and choose **`RCaborn/Exhbt`** (it was called `RCaborn/Terna` before the rename).
 3. Settings on that screen:
    - Project name: **`exhbt`** (must match `"name"` in `wrangler.jsonc`)

@@ -3,7 +3,7 @@
  *
  * Cloudflare gives a Worker 128 MB and keeps the text of the program in it. JavaScript holds a text at one byte a letter while all of
  * its letters are in Latin-1. One "’" or "€" anywhere, and the whole text takes two. On 27 December 2026 the program was 37 MB with
- * 683 such letters in it: 82 MB were gone before the first page was drawn, and about one request in seven got Cloudflare's error 1102.
+ * 683 such letters in it, and 82 MB were gone before the first page was drawn.
  *
  * esbuild writes such letters as codes in strings, and leaves the ones in regular expressions as they are. So this writes every one of
  * them as \uXXXX, which means the same in a string, a template, a regular expression and a name. In String.raw it stays six letters,

@@ -12,7 +12,7 @@
  * couldn't see it, because Next serves the copy the build made and hides the failure behind it. Our own copies at Cloudflare's edge
  * could hide one too (decision 0064), so a page that comes as an old copy is asked for again in a way that has it drawn.
  *
- * On 27 December about one request in seven got Cloudflare's error 1102, because the program had outgrown the 128 MB it may use.
+ * On 27 December about one request in seven got Cloudflare's error 1102, which stands for too much memory or too much processor time.
  * This check asked such a page again and saw nothing. So the built Worker's memory is read after all those pages, and has a limit;
  * what a drawing leaves behind for good is measured too, and that a stranger gets a finished copy (decision 0064); and on the live
  * site every 503 on the way is counted and told.
