@@ -36,10 +36,10 @@ test("a title is worth a shorter wait than the graph under it", () => {
   expect(2 * title).toBeLessThan(plan);
 });
 
-test("the questions about the pictures and their titles have one copy each, and they load nothing but zod", () => {
+test("the questions about the pictures and their titles have one copy each, and they load nothing but zod and the plain limits", () => {
   expect(existsSync(join(ROOT, "lib/graph-eye.ts"))).toBe(false);
   const loads = (f: string) => [...readFileSync(join(ROOT, f), "utf8").matchAll(/^import (type )?[^;]*? from "([^"]+)";/gm)].filter((m) => !m[1]).map((m) => m[2]);
-  expect([loads("lib/graphs/eye-ask.ts"), loads("lib/graphs/main-ask.ts"), loads("lib/graphs/title-ask.ts")]).toEqual([["zod"], ["zod", "./eye-ask"], ["zod", "./eye-ask"]]);
+  expect([loads("lib/graphs/eye-ask.ts"), loads("lib/graphs/main-ask.ts"), loads("lib/graphs/title-ask.ts"), loads("lib/graphs/limits.ts")]).toEqual([["zod"], ["zod", "./eye-ask"], ["zod", "./eye-ask", "./limits"], []]);
   // Both sides of the call take it from there, and the server's side never from the file that draws.
   for (const f of ["lib/ai/graph-plan.ts", "lib/graph-wire.ts", "lib/ai/graph-stand-in.ts"]) {
     const src = readFileSync(join(ROOT, f), "utf8");
