@@ -16,6 +16,7 @@ import { startAccount } from "@/lib/start-account";
 import { startOpen } from "@/lib/start-switch-server";
 import { getStore } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
+import { trialSwitch } from "@/lib/trial-switch-server";
 
 export const dynamic = "force-dynamic";
 
@@ -47,18 +48,19 @@ export default async function BuildPage({ searchParams }: { searchParams: Promis
   const user = await getCurrentUser();
   // Once for each visit: every address after the first has a step in it.
   if (typeof sender === "string" && !step && !user) await startOpened(sender);
-  const [account, open, google, roadmapJob] = await Promise.all([
+  const [account, open, google, roadmapJob, trial] = await Promise.all([
     user ? startAccount(user) : null,
     paymentsOpen(),
     googleLoginOffered(),
     from === "roadmap" && typeof roadmap === "string" ? jobOf(roadmap, user) : null,
+    trialSwitch(),
   ]);
   const inApp = inAppBrowser((await headers()).get("user-agent") ?? "") !== null;
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: WAIT }} />
       {!google && (await googleLoginUnsure()) && <NoCopy />}
-      <Start known={{ account, paymentsOpen: open, google, roadmapJob }} waits={!!account || inApp || (!!step && step !== "name")} />
+      <Start known={{ account, paymentsOpen: open, google, roadmapJob, trial }} waits={!!account || inApp || (!!step && step !== "name")} />
     </>
   );
 }

@@ -7,17 +7,19 @@ import { canClaimLink } from "./link-rules";
 import { getPlan, limitsFor, roomToStart } from "./plan";
 import type { DraftRoom, StartAccount } from "./start-types";
 import { getStore } from "./store";
+import { trialHere } from "./trial-server";
 
 export const DRAFTS_FROM_CONNECTION = "That’s today’s limit for new drafts from this connection.";
 
 /** The start's facts about the person signed in, for /build and GET /api/build/state. Only ever their own. */
 export async function startAccount(user: SessionUser): Promise<StartAccount> {
   const store = getStore();
-  const [profile, plan, projects, stored] = await Promise.all([
+  const [profile, plan, projects, stored, trial] = await Promise.all([
     store.getOwnPortfolioProfile(user.id),
     getPlan(user.id),
     store.listExhbts(user.id),
     store.storageBytesUsed(user.id),
+    trialHere(user.id),
   ]);
   const room = await roomToStart(plan, projects);
   const link = canClaimLink(plan, profile.username, true);
@@ -32,6 +34,7 @@ export async function startAccount(user: SessionUser): Promise<StartAccount> {
     hasPhoto: Boolean(profile.photoFileId),
     username: profile.username,
     plan,
+    trial: trial.offered,
     link: link.ok ? { ok: true } : { ok: false, reason: link.reason },
     projects: projects.length,
     newest: newest && { id: newest.id, title: newest.doc.title.trim() || "Untitled project", at: newest.updatedAt },

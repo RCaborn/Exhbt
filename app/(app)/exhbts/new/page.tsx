@@ -19,6 +19,7 @@ import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
 import { getStore } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
+import { trialHere } from "@/lib/trial-server";
 import { canDraftInto, teamFilesFor } from "@/lib/team";
 import { asSender, carry } from "@/lib/with";
 import { Back, Chooser, FreePrivateLine, NoRoom, type Where } from "./Chooser";
@@ -82,7 +83,7 @@ export default async function NewExhbtPage({ searchParams }: { searchParams: Pro
   const where: Where = ENTITLEMENTS[plan].publicPortfolio
     ? { live: true, liveBase: profile.username ? portfolioHref(profile.username, host) : null }
     : { live: false, reason: publish.ok ? "" : publish.reason };
-  return <Chooser draft={draft} offered={offered} where={where} portfolioFirst={portfolioFirst} paymentsOpen={await paymentsOpen()} fromFolder={folder === "on"} />;
+  return <Chooser draft={draft} offered={offered} where={where} portfolioFirst={portfolioFirst} mustPay={(await paymentsOpen()) && !(await trialHere(user.id)).offered} fromFolder={folder === "on"} />;
 }
 
 /**
@@ -107,7 +108,7 @@ async function DraftPage({ user, intoParam }: { user: SessionUser; intoParam?: s
       if (url) preload.push({ fileId: f.id, name: f.path.split("/").pop() ?? "file", mime: f.mime, url });
     }
   }
-  const [v, plan, open, kind] = await Promise.all([draftVerdict(user.id, undefined, into), getPlan(user.id), paymentsOpen(), portfolioKind(await isAdmin(user))]);
+  const [v, plan, open, kind, trial] = await Promise.all([draftVerdict(user.id, undefined, into), getPlan(user.id), paymentsOpen(), portfolioKind(await isAdmin(user)), trialHere(user.id)]);
   // Where this person's exhbts are listed, by the portfolio switch.
   const list = kind === "page" ? <Back href="/portfolio">Your exhbt</Back> : <Back href="/exhbts">Your projects</Back>;
 
@@ -126,7 +127,7 @@ async function DraftPage({ user, intoParam }: { user: SessionUser; intoParam?: s
               : "Add your project files and a few notes. We draft it from them; you check every word."}
           </p>
           {/* The chooser's Free line, from the same component, for a Free account that came straight here. */}
-          {!ENTITLEMENTS[plan].publicPortfolio && <FreePrivateLine className="mt-4" paymentsOpen={open} />}
+          {!ENTITLEMENTS[plan].publicPortfolio && <FreePrivateLine className="mt-4" mustPay={open && !trial.offered} />}
           <p className="mt-4 text-sm text-graphite" id="allowance">
             {v.left} of {v.perPeriod} AI {v.perPeriod === 1 ? "draft" : "drafts"} left · files up to {v.uploadMbPerFile} MB each
           </p>

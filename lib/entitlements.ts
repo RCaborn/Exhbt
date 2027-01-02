@@ -148,6 +148,14 @@ export const EXHBTS_PER_JOB_LINK = 4;
 export const AFFILIATE_PENCE = 500;
 export const AFFILIATE_REWARD = "£5";
 
+/**
+ * The free trial (decision 0069): which plan it is and for how many days. No card, and nothing is ever charged by it. It is there
+ * while the switch in lib/trial-switch.ts is on. A trial somebody has started keeps the plan and the end it was given, so a
+ * change here is for later ones.
+ */
+export const TRIAL_DAYS = 7;
+export const TRIAL_PLAN = "premium" satisfies Plan;
+
 /** Shown when a free account has used its roadmaps for the month (builder or project-ideas gate). */
 export function freeRoadmapLimitMessage(): string {
   const n = ENTITLEMENTS.free.roadmapsPer30Days;

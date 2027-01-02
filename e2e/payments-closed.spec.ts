@@ -9,7 +9,7 @@ import { DEFAULT_PORTFOLIO } from "../lib/portfolio-kind";
 import { asItWas } from "./as-it-was";
 import { ADD, ADD_EXHBT, BUILD_IT_YOURSELF, DRAFT_WITH_AI, startBlank } from "./add-exhbt";
 import { signInAs } from "./editor";
-import { buildRoadmap, waitForResult } from "./helpers";
+import { buildRoadmap, hadTheirTrial, waitForResult } from "./helpers";
 import {
   closePayments,
   freeEndingAfterAFailedSave,
@@ -322,6 +322,9 @@ test.describe("the portfolio editor, at the portfolio switch", () => {
 
   test("See as a visitor on Free: the line says visitors get not found and payments aren't open, with the plans to compare and nothing to buy", async ({ page }) => {
     await freeAtItsLimit(page, "closedvisitor");
+    await hadTheirTrial(page);
+    await page.reload();
+    await waitPortfolioEditor(page);
     await call(page, "seeAsVisitor", true);
     const line = page.locator("[data-canvas=visitor] [data-not-online]");
     await expect(line).toHaveAttribute("data-not-online", "plan");
@@ -603,6 +606,7 @@ test.describe("starting another on a full plan", () => {
 test.describe("Billing and pricing", () => {
   test("Billing on Free: Payments aren't open yet first, then that an exhbt stays private, the pricing page and the way back; nothing sells", async ({ page }) => {
     await signInAs(page, freshName("closedbill"), "free");
+    await hadTheirTrial(page);
     await closePayments(page);
     await page.goto("/account/billing");
     await expect(page.getByRole("heading", { level: 1, name: "Billing" })).toBeVisible();

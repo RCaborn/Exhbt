@@ -211,7 +211,7 @@ test.describe("what the server says about an account", () => {
     expect(res.headers()["cache-control"]).toBe("no-store");
     const said = (await res.json()) as StartState;
     expect(said).toMatchObject({ name: "", studies: [], aim: "", hasPhoto: false, username: null, plan: "free", link: { ok: true }, projects: 0, newest: null, room: { ok: true }, draft: { ok: true }, build: null });
-    expect(Object.keys(said).sort()).toEqual(["aim", "build", "draft", "hasPhoto", "id", "link", "name", "newest", "perFileBytes", "plan", "projects", "room", "storageLeftBytes", "studies", "username"]);
+    expect(Object.keys(said).sort()).toEqual(["aim", "build", "draft", "hasPhoto", "id", "link", "name", "newest", "perFileBytes", "plan", "projects", "room", "storageLeftBytes", "studies", "trial", "username"]);
     expect({ ...said, id: "" }).not.toEqual(expect.objectContaining({ email: expect.anything() }));
     // In development the id is the email with "dev-" before it; nowhere else may the address be.
     expect(JSON.stringify({ ...said, id: "" })).not.toContain("@example.com");

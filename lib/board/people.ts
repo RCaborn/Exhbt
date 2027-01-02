@@ -14,6 +14,7 @@ const DID: Record<string, string> = {
   plan_kept: "Kept their project ideas",
   upgrade_clicked: "Pressed to upgrade",
   subscription_changed: "Changed plan",
+  trial_started: "Started a free trial",
   start_now_requested: "Went to pay",
   username_claimed: "Picked their link",
   build_account_done: "Gave an email at the start",

@@ -12,6 +12,7 @@ import { Page, PageSection } from "@/components/ui/Page";
 import { ENTITLEMENTS, PLAN_NAMES } from "@/lib/entitlements";
 import { owedTo } from "@/lib/affiliates-server";
 import { getPlan } from "@/lib/plan";
+import { trialHere } from "@/lib/trial-server";
 import { CopyLink } from "@/components/ui/CopyLink";
 import { portfolioHost } from "@/lib/hosts";
 import { affiliatesHere } from "@/lib/pages-here-server";
@@ -32,17 +33,18 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   // Stripe has no record of the plan, so trying again can't help; "plan" for any other failure.
   const stopped = (await searchParams).delete;
   const phase2 = isPhase2Enabled();
-  const [plan, admin, profile, host] = await Promise.all([
+  const [plan, admin, profile, host, trial] = await Promise.all([
     getPlan(user.id),
     phase2 ? isAdmin(user) : false,
     phase2 ? getStore().getPortfolioProfile(user.id) : null,
     headers().then((h) => h.get("x-forwarded-host") ?? h.get("host")),
+    phase2 ? trialHere(user.id) : null,
   ]);
   const username = profile?.username ?? null;
   // Back from a deletion that stopped because they have money to come (lib/affiliates.ts).
   const owed = stopped === "owed" && (await affiliatesHere()) ? await owedTo(user.id) : 0;
   return (
-    <Page title="Account" lead={`Logged in as ${user.email}. Plan: ${PLAN_NAMES[plan]}.`}>
+    <Page title="Account" lead={`Logged in as ${user.email}. Plan: ${PLAN_NAMES[plan]}${trial?.last ? `, free trial until the end of ${trial.last}` : ""}.`}>
       <p>
         <Link href="/login/password" className="link">Set or change your password</Link>
       </p>

@@ -11,6 +11,7 @@ import { getPlan, roomToStart } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { getStore } from "@/lib/store";
 import { paymentsOpen } from "@/lib/stripe";
+import { trialHere } from "@/lib/trial-server";
 import { AddFrame, Back, FreePrivateLine, NoRoom } from "../Chooser";
 import { FolderFlow } from "./FolderFlow";
 import { Kept } from "./Kept";
@@ -41,13 +42,14 @@ export async function FolderPage({ user }: { user: SessionUser }) {
 
 async function Room({ user, projects, portfolioFirst, isFree }: { user: SessionUser; projects: string[]; portfolioFirst: boolean; isFree: boolean }) {
   const store = getStore();
-  const [draft, profile, files, recent, open, agent] = await Promise.all([
+  const [draft, profile, files, recent, open, trial, agent] = await Promise.all([
     draftVerdict(user.id),
     store.getPortfolioProfile(user.id),
     // Asked for each project: a file taken off a deleted one is still theirs, and is on no project.
     Promise.all(projects.map((id) => store.listFiles(user.id, id))),
     store.countRecentEventsForUser("exhbt_drafted", user.id, 1),
     paymentsOpen(),
+    trialHere(user.id),
     headers().then((h) => h.get("user-agent") ?? ""),
   ]);
   const start = TOUCH.test(agent) ? "files" : "folder";
@@ -68,7 +70,7 @@ async function Room({ user, projects, portfolioFirst, isFree }: { user: SessionU
     <AddFrame>
       <FolderFlow
         back={<Back href={ADD_EXHBT}>{CHOOSE.back}</Back>}
-        free={isFree && <FreePrivateLine paymentsOpen={open} />}
+        free={isFree && <FreePrivateLine mustPay={open && !trial.offered} />}
         start={start}
         room={Math.min(draft.left, draft.placesLeft)}
         recent={recent}

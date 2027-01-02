@@ -28,13 +28,14 @@ import "./add-exhbt.css";
 /**
  * The Free line, said before anyone starts: on Free an exhbt is private. One component for the chooser and for the
  * draft form, so a Free account reaching either says the same sentence (job 3a; `?start=draft` skips the chooser).
- * While nobody can pay (`paymentsOpen` false, lib/stripe.ts) it says nothing about paying: FREE_STAYS_PRIVATE
- * (lib/payments.ts), which the list of exhbts and Billing say too.
+ * `mustPay`: paying is the way to put it online. While nobody can pay (lib/stripe.ts paymentsOpen), and for somebody who can have
+ * the free trial (decision 0069), it isn't, so the line says nothing about paying: FREE_STAYS_PRIVATE (lib/payments.ts), which the
+ * list of exhbts and Billing say too.
  */
-export function FreePrivateLine({ paymentsOpen, className = "max-w-2xl" }: { paymentsOpen: boolean; className?: string }) {
+export function FreePrivateLine({ mustPay, className = "max-w-2xl" }: { mustPay: boolean; className?: string }) {
   return (
     <Text as="p" weight="semibold" className={className} data-free-private="">
-      {paymentsOpen ? <>On {PLAN_NAMES.free}, a project stays private: only you can see it until you pay to put it online.</> : FREE_STAYS_PRIVATE}
+      {mustPay ? <>On {PLAN_NAMES.free}, a project stays private: only you can see it until you pay to put it online.</> : FREE_STAYS_PRIVATE}
     </Text>
   );
 }
@@ -104,15 +105,15 @@ export function Chooser({
   offered,
   where,
   portfolioFirst = false,
-  paymentsOpen,
+  mustPay,
   fromFolder = false,
 }: {
   draft: DraftVerdict;
   offered: readonly Format[];
   where: Where;
   portfolioFirst?: boolean;
-  /** Whether anyone can pay now (lib/stripe.ts paymentsOpen): the Free line says nothing about paying while they can't. */
-  paymentsOpen: boolean;
+  /** Whether paying is how this person would put a project online (FreePrivateLine). */
+  mustPay: boolean;
   /** The folder switch is on (decision 0048): a third way, under the two. */
   fromFolder?: boolean;
 }) {
@@ -125,7 +126,7 @@ export function Chooser({
         </Text>
         {/* Before anyone starts: on Free an exhbt is private. (A plan with a public portfolio says where it goes, below.) */}
         {!where.live && (
-          <FreePrivateLine paymentsOpen={paymentsOpen} />
+          <FreePrivateLine mustPay={mustPay} />
         )}
       </VStack>
 

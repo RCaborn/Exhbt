@@ -22,7 +22,7 @@ const HOME = { id: "p1", title: "Forecasting demand" } as HomeProject;
 const PROJECT = { id: "p1", title: "Forecasting demand", format: "research" as const, found: 9, flagged: 2 };
 
 const ACCOUNT: StartAccount = {
-  id: "u", name: "Priya Shah", studies: [], aim: "", hasPhoto: false, username: "priya", plan: "premium", link: { ok: true }, projects: 2, newest: null, room: { ok: true }, draft: { ok: true }, storageLeftBytes: 5, perFileBytes: 6,
+  id: "u", name: "Priya Shah", studies: [], aim: "", hasPhoto: false, username: "priya", plan: "premium", trial: false, link: { ok: true }, projects: 2, newest: null, room: { ok: true }, draft: { ok: true }, storageLeftBytes: 5, perFileBytes: 6,
 };
 
 type Opened = Parameters<typeof openAs>[0];

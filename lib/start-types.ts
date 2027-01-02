@@ -44,6 +44,8 @@ export type StartAccount = {
   hasPhoto: boolean;
   username: string | null;
   plan: Plan;
+  /** Whether they can start the free trial (decision 0069). */
+  trial: boolean;
   /** Whether they may claim a link now. */
   link: { ok: true } | { ok: false; reason: string };
   /** How many projects they have, drafts included, and the newest. `at` is an ISO time. */
@@ -67,6 +69,8 @@ export type StartKnown = {
   account: StartAccount | null;
   /** Whether anyone can pay now (lib/stripe.ts). */
   paymentsOpen: boolean;
+  /** Whether the free trial is here at all (lib/trial-switch.ts): a new account can have one. */
+  trial: boolean;
   /** Whether Google can be offered (lib/google-login-server.ts). */
   google: boolean;
   /** The job of the roadmap they came from (/build?from=roadmap&roadmap=<id>), when this browser may open it. */

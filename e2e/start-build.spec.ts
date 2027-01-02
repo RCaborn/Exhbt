@@ -2,9 +2,10 @@ import { join } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { cleanStart, newStart, startReducer, whoOf, type KeptStart, type StartAction } from "../lib/start/state";
 import type { StartState } from "../lib/start-types";
-import { ENTITLEMENTS, PLAN_NAMES, priceEach } from "../lib/entitlements";
+import { ENTITLEMENTS, PLAN_NAMES, priceEach, TRIAL_DAYS } from "../lib/entitlements";
+import { TRIAL_OF_IT } from "../lib/trial-words";
 import { makePdf } from "./doc-fixtures";
-import { uniqueEmail } from "./helpers";
+import { hadTheirTrial, uniqueEmail } from "./helpers";
 import { axe, connection, fits, go, heading, kept, open, openOn, PHONE, problem, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
 
 /**
@@ -77,6 +78,8 @@ for (const [on, viewport] of SIZES) {
       // Payments are open on one and closed, as on the site today, on the other.
       const closed = viewport !== PHONE;
       if (closed) await page.request.get("/dev/payments?state=closed", { maxRedirects: 0 });
+      // With a free trial still to have, the end says that instead (below).
+      await hadTheirTrial(page);
       await begin(page, { link });
       const building = page.getByRole("heading", { name: "Building your exhbt" });
       await expect(building).toBeVisible();
@@ -174,6 +177,21 @@ test("the project's own steps, findings and next step come back with the draft",
   expect(typeof work.next).toBe("string");
   // Asked for again with the id alone, it is the same project and the same words.
   expect(((await (await page.request.post("/api/exhbts/draft", { data: { buildId } })).json()) as { work: unknown }).work).toEqual(work);
+});
+
+test("with the free trial still to have, the end offers it and leads to Billing", async ({ page }) => {
+  await standIn(page, () => "");
+  await begin(page);
+  await expect(done(page)).toBeVisible({ timeout: 60_000 });
+  await go(page).click();
+  const online = page.getByRole("button", { name: /Put it online/ });
+  await expect(online).toContainText(`Free for ${TRIAL_DAYS} days.`);
+  await online.click();
+  await expect(page.locator(".start-sheet")).toContainText(TRIAL_OF_IT);
+  await axe(page, "the trial's offer");
+  await go(page).click();
+  await expect(page).toHaveURL(/\/account\/billing$/, { timeout: 60_000 });
+  await expect(page.locator("[data-trial-card]")).toBeVisible();
 });
 
 test("a write-up that fails says so, takes no draft, and a second try works", async ({ page }) => {

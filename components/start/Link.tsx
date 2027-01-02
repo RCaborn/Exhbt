@@ -131,8 +131,11 @@ function AddressField({ label, value, onType, wrong }: { label: string; value: s
 
 type Said = { state: "wait" | "empty" | "bad" | "taken" | "yours" | "unsure" | "free"; line: string; more?: string };
 
+/** Whether somebody could have Premium today: by paying, or by the free trial (decision 0069), which a new account can have. */
+const onlineNow = (s: StartState, stage: Stage): boolean => stage.known.paymentsOpen || (s.who.signedIn ? s.who.trial : stage.known.trial);
+
 /** What the line under the address says. "Nobody has it yet" only once the server has said so of this very name. */
-function saidOf(s: StartState, others: boolean, ideas: boolean, paymentsOpen: boolean): Said {
+function saidOf(s: StartState, others: boolean, ideas: boolean, canGo: boolean): Said {
   const { link } = s;
   if (!link) return { state: "empty", line: ideas ? "Type a name, or tap one below." : "A link uses a to z, numbers and hyphens. Type your name in those letters." };
   const shape = linkShape(link);
@@ -144,7 +147,7 @@ function saidOf(s: StartState, others: boolean, ideas: boolean, paymentsOpen: bo
   if (!said) return { state: "wait", line: "Checking" };
   const free = s.who.plan === PLAN_NAMES.free;
   const keeps = !s.who.signedIn ? "A free account reserves it for you. " : free ? "We\u2019ll reserve it for you. " : "";
-  const online = free ? `You need ${PLAN_NAMES.premium} to go online or change it${paymentsOpen ? "" : ", once payments open"}.` : "";
+  const online = free ? `You need ${PLAN_NAMES.premium} to go online or change it${canGo ? "" : ", once payments open"}.` : "";
   return { state: "free", line: "Nobody has it yet.", more: keeps + online };
 }
 
@@ -207,7 +210,7 @@ export function Link(props: ScreenProps) {
   };
 
   const others = freeOnes(ideas, s.link);
-  const saidNow = (now: StartState) => saidOf(now, freeOnes(ideas, now.link).length > 0, ideas.names.length > 0 || !!ideas.chip, stage.known.paymentsOpen);
+  const saidNow = (now: StartState) => saidOf(now, freeOnes(ideas, now.link).length > 0, ideas.names.length > 0 || !!ideas.chip, onlineNow(now, stage));
   const said = saidNow(s);
 
   const goOn = () => {
@@ -289,7 +292,7 @@ export function Link(props: ScreenProps) {
     >
       <AddressField label={q} value={s.link} onType={asking ? type : () => {}} wrong={!!problem} />
       {!problem && asking && (
-        <p id="start-link-said" className="start-link-said" data-said={said.state} data-long={said.more || (said.state === "wait" && !opened) ? (stage.known.paymentsOpen ? "open" : "") : undefined}>
+        <p id="start-link-said" className="start-link-said" data-said={said.state} data-long={said.more || (said.state === "wait" && !opened) ? (onlineNow(s, stage) ? "open" : "") : undefined}>
           {said.state === "wait" && <Spinner size="md" shade="subtle" aria-hidden />}
           {(said.state === "free" || said.state === "yours") && <JadeTick key={s.link} />}
           <span>

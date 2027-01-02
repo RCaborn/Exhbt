@@ -12,6 +12,7 @@ import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
 import { themesSwitch } from "@/lib/themes-switch-server";
+import { trialSwitch } from "@/lib/trial-switch-server";
 
 export const dynamic = "force-dynamic";
 
@@ -124,6 +125,10 @@ export async function GET(req: Request) {
   if (only === "affiliates") return NextResponse.json({ affiliates }, { headers: { "Cache-Control": "no-store" } });
   const lines = (await linesSwitch()) ? "on" : "off";
   if (only === "lines") return NextResponse.json({ lines }, { headers: { "Cache-Control": "no-store" } });
+  // The free trial, "on" or "off" for everyone (EXHBT_TRIAL, lib/trial-switch.ts). ?only=trial answers at once. It doesn't say whether
+  // the database has the trial's table (LAUNCH.md).
+  const trial = (await trialSwitch()) ? "on" : "off";
+  if (only === "trial") return NextResponse.json({ trial }, { headers: { "Cache-Control": "no-store" } });
   // The new Home and public pages, "on" or "off" for everyone (EXHBT_HOME, lib/home-switch.ts); never what an admin's pass
   // shows them. ?only=home answers at once.
   const home = await homeForEveryone();
@@ -160,7 +165,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, refresh, opened, affiliates, lines, home, planets, seller, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, refresh, opened, affiliates, lines, trial, home, planets, seller, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { affiliatesSwitch } from "@/lib/affiliates-switch-server";
+import { trialSwitch } from "@/lib/trial-switch-server";
+import { PRIVACY as TRIAL_PRIVACY, TERMS as TRIAL_TERMS } from "@/lib/trial-words";
 import { linesSwitch } from "@/lib/lines-switch-server";
 import { CONTACT_EMAIL, sellerSaid } from "@/lib/business";
 import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } from "@/lib/legal";
@@ -43,7 +45,7 @@ const hashedWhen = (start: boolean) =>
  * `refresh`: "Refresh your page" is on for everyone (decision 0055), so the cookie page names its cookie.
  * `affiliates`: they are on for everyone (decision 0062), so the privacy page says what a link keeps. It sets no cookie.
  */
-const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean, affiliates: boolean, lines: boolean): Record<LegalKey, Doc> => ({
+const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean, affiliates: boolean, lines: boolean, trial: boolean): Record<LegalKey, Doc> => ({
   privacy: {
     title: "Privacy policy",
     updated: legalUpdatedLabel("privacy", start),
@@ -102,6 +104,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             If you move from {PLAN_NAMES.premium} to {PLAN_NAMES.max}, these records also say what came off the price and Stripe&rsquo;s
             reference for the plan it was for.
           </li>
+          {trial && <li>{TRIAL_PRIVACY}</li>}
           {affiliates && (
             <>
               <li>
@@ -358,7 +361,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           If you pay for a plan, deleting your account cancels the plan with Stripe first, so it won&rsquo;t renew. If
           Stripe can&rsquo;t cancel it, we delete nothing and the Account page tells you what to do. Otherwise,
           deleting your account from the Account page removes your profile, exhbt, projects, roadmaps, teammate records, saved
-          ideas, job links and the times they were opened or copied, subscription records and every stored file from our live systems straight away. Copies in
+          ideas, job links and the times they were opened or copied, subscription {trial && "and trial "}records and every stored file from our live systems straight away. Copies in
           Supabase backups age out afterwards. The usage events recorded under your account stay for our counts,
           without the link to it and without any IP address hash or any reference to a project, file, roadmap,
           payment page or Stripe subscription. AI usage logs stay, with the link to your account removed. {affiliates && <>If an
@@ -455,6 +458,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           {PLAN_NAMES.premium} stops when your payment goes through, and a new year starts on the day you pay. To go from {PLAN_NAMES.max} to {PLAN_NAMES.premium}, end {PLAN_NAMES.max}{" "}
           and choose {PLAN_NAMES.premium} once it has stopped.
         </p>
+        {trial && <p id="free-trial">{TRIAL_TERMS}</p>}
         <p>
           If you move to a smaller plan, or your plan ends, nothing is deleted. Your exhbt shows as many published
           projects as the new plan allows, in your order, the saved look falls back to the default, and on Free your
@@ -626,8 +630,8 @@ export async function generateMetadata({ params }: { params: Promise<{ doc: stri
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isDoc(doc)) notFound();
-  const [start, folder, tiles, refresh, affiliates, lines] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch(), refreshSwitch(), affiliatesSwitch(), linesSwitch()]);
-  const d = docsFor(start !== "off", folder, tiles, refresh, affiliates, lines)[doc];
+  const [start, folder, tiles, refresh, affiliates, lines, trial] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch(), refreshSwitch(), affiliatesSwitch(), linesSwitch(), trialSwitch()]);
+  const d = docsFor(start !== "off", folder, tiles, refresh, affiliates, lines, trial)[doc];
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}

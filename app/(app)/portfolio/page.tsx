@@ -3,12 +3,14 @@ import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { NAMES_COOKIE, REFRESH_COOKIE, refreshTold, STRIP_COOKIE, stripHiddenFor } from "@/components/portfolio-editor/bar/strip-cookie";
 import { PortfolioGate } from "@/components/portfolio-editor/PortfolioGate";
+import { TrialLine } from "@/components/billing/TrialLine";
 import { TeamPanel } from "@/components/team/TeamPanel";
 import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { portfolioKind, portfolioServed } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { paymentsOpen } from "@/lib/stripe";
+import { trialHere } from "@/lib/trial-server";
 import { asSender, carry } from "@/lib/with";
 import { Builder } from "./Builder";
 import { JobLinksSection } from "./JobLinksSection";
@@ -50,12 +52,15 @@ export default async function BuildPortfolioPage({ searchParams }: { searchParam
   const kind = stepsAsked(asked) ? "steps" : await portfolioKind(admin);
   const host = await headers().then((h) => h.get("x-forwarded-host") ?? h.get("host"));
   // The step builder reads only what it always read; the editor's own parts are loaded only for the editor.
-  const data = await loadPortfolioData(user.id, host, admin, { editor: kind === "page" });
+  const [data, { last }] = await Promise.all([loadPortfolioData(user.id, host, admin, { editor: kind === "page" }), trialHere(user.id)]);
+  // Above either builder: their page stops opening when the trial does (decision 0069).
+  const trial = last && <TrialLine last={last} />;
 
   if (kind === "steps") {
     const step: Step = isStep(asked.step) ? asked.step : "you";
     return (
       <>
+        {trial}
         {admin && <TryNewPortfolio />}
         <Builder step={step} {...data.builder} aim={{ aimKnown: data.aimKnown, aimFrom: data.aimFrom }} />
         <JobLinksSection userId={user.id} />
@@ -81,10 +86,13 @@ export default async function BuildPortfolioPage({ searchParams }: { searchParam
   // Whether anyone can pay, for the bar's one green button: the editor is drawn in the browser, which cannot read it.
   const payments = await paymentsOpen();
   return (
-    <PortfolioGate
-      data={{ ...data, ...(answered ? { refresh: null } : {}), stripHidden, namesNote, paymentsOpen: payments }}
-      team={<TeamPanel userId={user.id} host={host} said={said} full={asked.full === "1"} />}
-      jobLinks={<JobLinksSection compact userId={user.id} />}
-    />
+    <>
+      {trial}
+      <PortfolioGate
+        data={{ ...data, ...(answered ? { refresh: null } : {}), stripHidden, namesNote, paymentsOpen: payments }}
+        team={<TeamPanel userId={user.id} host={host} said={said} full={asked.full === "1"} />}
+        jobLinks={<JobLinksSection compact userId={user.id} />}
+      />
+    </>
   );
 }

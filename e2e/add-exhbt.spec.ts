@@ -10,7 +10,7 @@ import { WHAT_YOUR_EXHBT_IS } from "../lib/exhbt/what-it-is";
 import { portfolioHost } from "../lib/hosts";
 import { ADD, ADD_EXHBT, BUILD_IT_YOURSELF, DRAFT_WITH_AI } from "./add-exhbt";
 import { DRAFT_PROJECT, keepClassic, layoutButton, layoutGroup, openLayoutMenu, SEL, signInAs, waitEditor } from "./editor";
-import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
+import { buildRoadmap, hadTheirTrial, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 import { finger, freshName, READY } from "./page-editor";
 
 /*
@@ -515,6 +515,7 @@ test.describe("The plan's rules", () => {
 
   test("with no AI drafts left, the first way says so with the form's reason, and Write it myself still works", async ({ page }) => {
     await signInAs(page, freshName("addspent"), "free");
+    await hadTheirTrial(page);
     // Free's AI drafts for the last 30 days, used up; then the drafted exhbts deleted, so the plan has room again.
     for (let i = 0; i < ENTITLEMENTS.free.draftsPer30Days; i++) {
       expect((await page.request.post("/api/exhbts/draft", { data: { text: DRAFT_PROJECT } })).status()).toBe(200);

@@ -89,7 +89,8 @@ const WHY: Record<EndedWhy, string> = {
 };
 
 /** What becomes of the account then, by the plan it is on once this one is over (`next`). */
-function afterwards(next: Plan, stopped: boolean): string {
+function afterwards(next: Plan, stopped: boolean, trial?: string): string {
+  if (trial) return `You still have your free trial of ${PLAN_NAMES[next]}, which runs to the end of ${trial}. Nothing is deleted.`;
   if (next === "premium" || next === "max") return `This doesn’t change your other plan, ${PLAN_NAMES[next]}. Nothing is deleted.`;
   const until = "You keep everything in it until then. After that";
   return next === "institutional"
@@ -98,12 +99,12 @@ function afterwards(next: Plan, stopped: boolean): string {
 }
 
 /** As soon as a plan is ended: the day it stops, before anything else. */
-export function planEndedEmail(o: Common & { endsAt: string; /** The plan has stopped already. */ stopped: boolean; /** The plan they are on after it: Free, unless their university or another plan of theirs covers them. */ next?: Plan; why?: EndedWhy; /** The last payment, while its days to change their mind still run. */ paidAt?: string | null; /** In pence, what came off that payment for the plan it took the place of (decision 0068): they get that back too. */ cameOff?: number; /** Their last payment was turned down, and Stripe is still trying it: until when they can say they won't pay it (a day in London), or null when that day has gone. */ owed?: { until: string | null } }): PlanEmail {
+export function planEndedEmail(o: Common & { endsAt: string; /** The plan has stopped already. */ stopped: boolean; /** The plan they are on after it: Free, unless their university or another plan of theirs covers them. */ next?: Plan; /** `next` is theirs by a free trial (decision 0069): its last day. */ trial?: string; why?: EndedWhy; /** The last payment, while its days to change their mind still run. */ paidAt?: string | null; /** In pence, what came off that payment for the plan it took the place of (decision 0068): they get that back too. */ cameOff?: number; /** Their last payment was turned down, and Stripe is still trying it: until when they can say they won't pay it (a day in London), or null when that day has gone. */ owed?: { until: string | null } }): PlanEmail {
   const { why = "asked", stopped, next = "free" } = o;
   const name = PLAN_NAMES[o.plan];
   const when = dayLabel(londonDay(o.endsAt));
   const stops = `${stopped ? "stopped" : "stops"} on ${when}`;
-  const after = why === "account" ? "Your page and your projects go with your account." : afterwards(next, stopped);
+  const after = why === "account" ? "Your page and your projects go with your account." : afterwards(next, stopped, o.trial);
   const nothing = o.owed ? "Your last payment was turned down, and Stripe may try it again. Nothing else will be taken." : "Nothing more will be taken.";
   return planEmail({
     subject: why === "unpaid" || why === "other" ? `Your ${name} plan has ended. It ${stops}` : `You’ve ended your ${name} plan. It ${stops}`,

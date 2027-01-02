@@ -4,7 +4,7 @@
  */
 export const LEGAL_UPDATED = {
   privacy: "2027-01-02",
-  terms: "2026-12-28",
+  terms: "2027-01-02",
   cookies: "2026-12-28",
 } as const;
 
