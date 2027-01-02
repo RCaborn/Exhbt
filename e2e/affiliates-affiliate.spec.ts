@@ -126,14 +126,16 @@ test("the dashboard: what is paid, ready and waiting, the counts, the payments, 
   await expect(h1(page)).toHaveText(`${pounds(15)} earned`, FIRST);
   await expect(page.getByRole("img", { name: "15 students: 5 paid out, 7 ready, 3 processing" })).toBeVisible();
   const states = page.locator(".aff-states li");
-  await expect(states).toHaveText([new RegExp(`^${pounds(lines.paid)} paid on `), new RegExp(`^${pounds(lines.ready)} ready, (paid on|due since) 1 `), `${pounds(lines.waiting)} processing, which takes ${DAYS_HELD} days`]);
+  // On a day when what is processing will be ready by the next payment, the line says what the two come to.
+  const ready = new RegExp(`^${pounds(lines.ready)} ready(, (paid on|due since)|\\. ${pounds(lines.ready + lines.waiting)} (is paid on|has been due since)) 1 `);
+  await expect(states).toHaveText([new RegExp(`^${pounds(lines.paid)} paid on `), ready, `${pounds(lines.waiting)} processing, which takes ${DAYS_HELD} days`]);
   await expect(page.getByRole("heading", { name: /^15 students since / })).toBeVisible();
   const table = page.getByRole("table", { name: "Students who paid, by week" });
   const counted = (await table.locator("tbody td").allInnerTexts()).reduce((s, n) => s + Number(n), 0);
   expect(counted).toBe(15);
   await expect(page.locator(".aff-path > div")).toHaveText([/Opened your link\s*40/, /Started an exhbt or a roadmap\s*20/, /Made an account\s*15/, /Paid for a year\s*15/]);
   await expect(page.getByText("You see how many. You never see who.")).toBeVisible();
-  await expect(page.getByText(new RegExp(`${lines.ready} students, (to come|due now)\\. We’ll email you to ask which account to pay it into\\.`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`(${lines.ready}|${lines.ready + lines.waiting}) students, (to come|due now)\\. We’ll email you to ask which account to pay it into\\.`))).toBeVisible();
   await expect(page.getByText(/5 students, by bank transfer. The reference was EXHBT/)).toBeVisible();
   expect(await page.content()).not.toContain("dev-buyer");
 
