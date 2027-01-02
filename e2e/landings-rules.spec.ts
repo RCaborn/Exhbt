@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { NEW_PAGES } from "../lib/home-switch";
-import { GO_PAGES, landingIn, LANDINGS, landingSender, pickLanding, SPLIT, splitTo } from "../lib/landings";
+import { adsPageFor, GO_PAGES, landingIn, LANDINGS, landingSender, pickLanding, SPLIT, splitTo } from "../lib/landings";
 import { cleanPath } from "../lib/page-counts";
 import { marketingSitemapPages } from "../lib/seo";
 import { senderIn } from "../lib/with";
@@ -40,6 +40,13 @@ test("the split keeps the words of the address, and only the ads page has its na
 test("an affiliate who sent them stays, and anything else is the page's own name", () => {
   expect(landingSender("cv", "maya")).toBe("maya");
   for (const said of [undefined, null, "", "ma", "Maya", ["maya"], "go-video", "go-nothing", "<b>"]) expect(landingSender("cv", said), String(said)).toBe("go-cv");
+});
+
+test("a landing page that isn't here sends people to the ads page, with the words of the address and its own name or an affiliate's", () => {
+  expect(adsPageFor("trial", {})).toBe("/start?with=go-trial");
+  expect(adsPageFor("trial", { utm_source: "x", via: ["a b", "c"], gone: undefined })).toBe("/start?utm_source=x&via=a+b&via=c&with=go-trial");
+  expect(adsPageFor("trial", { with: "maya", utm_source: "x" })).toBe("/start?utm_source=x&with=maya");
+  for (const said of ["go-cv", "Maya", ["maya", "leeds"]]) expect(adsPageFor("trial", { with: said }), String(said)).toBe("/start?with=go-trial");
 });
 
 test("only a page on the list is read out of an address", () => {

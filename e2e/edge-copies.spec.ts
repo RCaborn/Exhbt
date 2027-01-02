@@ -194,7 +194,7 @@ test.describe("the door", () => {
   /** A site that counts what it draws, a shelf like Cloudflare's, and a clock. */
   function set(draw: (n: number, req: Request) => Response | Promise<Response> = (n) => new Response(`<html><body>drawn ${n}</body></html>`, { headers: { "content-type": "text/html", "cache-control": "private, no-store", vary: "rsc" } })) {
     const shelf = new Map<string, Response>(), later: Promise<unknown>[] = [];
-    const s = { drawn: 0, clock: 1_000_000, shelf, env: { CF_VERSION_METADATA: { id: "r1" } } as { CF_VERSION_METADATA?: { id?: string }; EXHBT_COPIES?: string }, asked: [] as Request[] };
+    const s = { drawn: 0, clock: 1_000_000, shelf, env: { CF_VERSION_METADATA: { id: "r1" } } as { CF_VERSION_METADATA?: { id?: string }; EXHBT_COPIES?: string; EXHBT_TRIAL?: string }, asked: [] as Request[] };
     const answer = door(
       { fetch: async (req) => (s.asked.push(req), draw(++s.drawn, req)) },
       () => ({
@@ -358,6 +358,36 @@ test.describe("the door", () => {
     const later: Promise<unknown>[] = [];
     expect((await broken(ask(`${WWW}/`), { CF_VERSION_METADATA: { id: "r1" } }, { waitUntil: (p) => void later.push(p) })).status).toBe(200);
     await Promise.all(later);
+  });
+
+  test("the trial's landing page has a copy only while the trial is on, and while it is off each visitor is sent on with the words of their address", async () => {
+    let on = true;
+    const page = () => new Response("<html><body>the trial</body></html>", { headers: { "content-type": "text/html" } });
+    const s = set((_, req) => (on ? page() : new Response(null, { status: 307, headers: { location: `/start${new URL(req.url).search}` } })));
+    const url = `${WWW}/go/trial?utm_source=x`;
+    const turn = (to: "on" | "off") => void ([on, s.env.EXHBT_TRIAL] = [to === "on", to]);
+    turn("on");
+    await s.get(url);
+    await s.settle();
+    expect([(await s.get(url)).age, s.drawn]).toEqual(["0", 1]);
+    // Off: the copy is still on the shelf, and nobody gets it.
+    turn("off");
+    for (let i = 0; i < 2; i++) {
+      const res = await s.get(url);
+      expect([res.status, res.headers.get("location"), res.age]).toEqual([307, "/start?utm_source=x", null]);
+      await s.settle();
+    }
+    delete s.env.EXHBT_TRIAL;
+    expect((await s.get(url)).status).toBe(307);
+    // On again: nothing of the way to the ads page was kept.
+    turn("on");
+    expect((await s.get(url)).words).toContain("the trial");
+    // The other landing pages don't go by it.
+    turn("off");
+    on = true;
+    await s.get(`${WWW}/go/cv`);
+    await s.settle();
+    expect((await s.get(`${WWW}/go/cv`)).age).toBe("0");
   });
 
   test("a robot after a way in gets two words and no drawing, and no address of ours looks like one of those", async () => {
