@@ -1,7 +1,7 @@
 import { asSender, carry, LANDING_NAME, senderIn } from "./with";
 
 /**
- * OUR LANDING PAGES (decision 0069): each has an angle of its own, so a link can go to one group of students and the board says
+ * OUR LANDING PAGES (decision 0070): each has an angle of its own, so a link can go to one group of students and the board says
  * which page brought starts and new accounts. This list is their one owner. What goes by it: the middleware
  * (lib/home-switch.ts), the pages a view can be kept under (lib/our-pages.ts), the edge's copies (lib/edge-copies.ts), and the
  * board's names and sums (lib/board/).

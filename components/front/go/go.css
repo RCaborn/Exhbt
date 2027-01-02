@@ -1,4 +1,4 @@
-/* The landing pages at /go/<name> (decision 0069): what each has in its first screen, and the few parts they share. */
+/* The landing pages at /go/<name> (decision 0070): what each has in its first screen, and the few parts they share. */
 @layer components {
   /* ---- the button, and what is free, beside it or under it ---- */
   .front-go-act {

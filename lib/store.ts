@@ -308,7 +308,7 @@ export type EventName =
   // Under the affiliate, and nothing of the visitor (decision 0062): their link was opened, and the start was opened from it. No props.
   | "affiliate_opened"
   | "affiliate_started"
-  // Under nobody: a new account came by one of our landing pages (decision 0069, lib/landing-signups.ts). props: page, by its name.
+  // Under nobody: a new account came by one of our landing pages (decision 0070, lib/landing-signups.ts). props: page, by its name.
   | "landing_signup"
   // Never under a user: a page view, and a press that leads to our other host (decisions 0021 and 0061, lib/page-counts.ts).
   | "page_view"

@@ -24,7 +24,7 @@ export const metadata = landingMetadata("/go/gallery", "Opening soon: you", "You
 export const dynamic = "force-dynamic";
 
 /**
- * The landing page that takes the name literally (decision 0069): an exhbt is an exhibition, and the visitor is the artist.
+ * The landing page that takes the name literally (decision 0070): an exhbt is an exhibition, and the visitor is the artist.
  * Their name goes over the door of a small white gallery as they type it, and the scroll walks them through its rooms to an
  * empty frame, which is the button.
  */

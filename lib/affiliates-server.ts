@@ -71,7 +71,7 @@ function firstIn(user: SignedIn): number {
   return seen.has(user.id) ? 0 : (seen.add(user.id), Date.now());
 }
 
-/** `next` is where sign-in goes, with the sender in it when there is one, or the landing page they came by (decision 0069). Nothing here may stop anybody signing in. */
+/** `next` is where sign-in goes, with the sender in it when there is one, or the landing page they came by (decision 0070). Nothing here may stop anybody signing in. */
 export async function recordSender(user: SignedIn, next: string): Promise<string> {
   // Asked once: in development only the first answer says that somebody is new.
   const newFor = Date.now() - firstIn(user);

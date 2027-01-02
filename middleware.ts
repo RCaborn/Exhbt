@@ -18,7 +18,7 @@ import { passCookie, passGood, startPassGood, TRY_HOME_COOKIE, TRY_PLANETS_COOKI
  * 2. The new Home and public pages (decision 0051) are rewritten to at today's addresses while their switch is on, or in
  *    a browser that holds a pass (lib/home-switch.ts). Their own addresses, under /new, 404. Home has a second page that
  *    opens on 12,000 planets, with a switch and a pass of its own (lib/planets-switch.ts, decision 0060).
- *    /go sends each visitor to one of the landing pages by chance, and keeps nothing (lib/landings.ts, decision 0069).
+ *    /go sends each visitor to one of the landing pages by chance, and keeps nothing (lib/landings.ts, decision 0070).
  * 3. Keeps the Supabase session cookie fresh on the routes that read it. A no-op when
  *    Supabase is not configured (local dev).
  */

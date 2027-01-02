@@ -85,7 +85,7 @@ export async function copyOf(request: Request, release: string | undefined): Pro
   for (const [name, value] of url.searchParams) {
     const known = Object.hasOwn(ASKED, name) ? url.host === MARKETING_HOST && ASKED[name]!.test(value) : part && name === "_rsc";
     if (known && !asked.has(name)) asked.append(name, value);
-    // The start draws the same page whichever landing page somebody came by: its script reads the name (decision 0069).
+    // The start draws the same page whichever landing page somebody came by: its script reads the name (decision 0070).
     else if (url.pathname === "/build" && !part && name === "with" && landingIn(`?with=${value}`)) continue;
     // A part's address says where the visitor stands, so what else is in it matters.
     else if (known || part || !FOLLOWED.test(name)) return null;

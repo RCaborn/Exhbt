@@ -16,7 +16,7 @@ import "@/components/front/go/go.css";
 export const metadata = landingMetadata("/go/cv", "Show the work behind your CV", "A CV has one line for a project. Build a page that shows what you asked, what you did and what you found.");
 export const dynamic = "force-dynamic";
 
-/** The landing page for somebody applying now (decision 0069): a line of a CV, and the page behind it. */
+/** The landing page for somebody applying now (decision 0070): a line of a CV, and the page behind it. */
 export default async function GoCv({ searchParams }: { searchParams: Promise<{ with?: string | string[] }> }) {
   const sender = landingSender("cv", (await searchParams).with);
   const open = await paymentsOpen();

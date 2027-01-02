@@ -5,7 +5,7 @@ import { PORTFOLIO_THEMES } from "@/lib/portfolio-themes";
 import { across, BOTH, BOX, countsOf, NEITHER, ONLY, pathOf, planetRows, say, SMALL, stepWords, up } from "./planets";
 
 /*
- * /go/zoom (decision 0069): the words and the picture's facts for the fall from one line of a CV into the project behind
+ * /go/zoom (decision 0070): the words and the picture's facts for the fall from one line of a CV into the project behind
  * it. Every count is the example's own (./planets.ts, whose rows are made up), so nothing on the page is counted twice.
  * Pure, for the server: the script reads its dots from the drawing the server sent, and is sent no rows.
  */

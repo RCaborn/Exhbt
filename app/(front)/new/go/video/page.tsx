@@ -25,7 +25,7 @@ const STEPS = [
   "Alex’s exhbt, with four projects on it, and two other looks tried on.",
 ];
 
-/** The landing page built round the demo (decision 0069). What it shows is in words too, for anybody who won't play it. */
+/** The landing page built round the demo (decision 0070). What it shows is in words too, for anybody who won't play it. */
 export default async function GoVideo({ searchParams }: { searchParams: Promise<{ with?: string | string[] }> }) {
   const sender = landingSender("video", (await searchParams).with);
   const open = await paymentsOpen();

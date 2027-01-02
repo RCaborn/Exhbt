@@ -44,7 +44,7 @@ export function startsTitle(of: readonly Starter[]): string {
 }
 
 /**
- * What can be said of the new accounts (decision 0069), or null with no landing page to say it of. The ads page is left out: its
+ * What can be said of the new accounts (decision 0070), or null with no landing page to say it of. The ads page is left out: its
  * accounts are only those /go sent there, and its views are everybody's.
  */
 export function accountsSaid(of: readonly Starter[]): string | null {

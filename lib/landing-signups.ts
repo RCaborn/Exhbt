@@ -6,7 +6,7 @@ import { asksNotToBeCounted } from "./page-views";
 import { getStore } from "./store";
 
 /**
- * NEW ACCOUNTS FROM EACH LANDING PAGE (decision 0069). One is counted as somebody logs in for the first time, by the page's name
+ * NEW ACCOUNTS FROM EACH LANDING PAGE (decision 0070). One is counted as somebody logs in for the first time, by the page's name
  * and the hour, under nobody. recordSender asks (lib/affiliates-server.ts), where sign-in's three roads meet, whether affiliates
  * are on or not.
  */

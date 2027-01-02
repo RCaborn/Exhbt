@@ -46,7 +46,7 @@ const BASELINE = {
   "components/editor": 30,
   // The new Home and Pricing (decision 0051). The looks, the jobs and the cover are never drawn: their labels are the pictures,
   // and they answer with no script. The name field keeps what was typed before the script came, and so does the gallery's
-  // (/go/gallery), which two places draw. The files in /go/final's heap are radio buttons, each drawn as its own label (0069).
+  // (/go/gallery), which two places draw. The files in /go/final's heap are radio buttons, each drawn as its own label (0070).
   "components/front": 6,
   "components/home": 2,
   "components/roadmap": 1,

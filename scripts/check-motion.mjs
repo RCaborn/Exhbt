@@ -192,7 +192,7 @@ const BASELINE = {
   // Home's 12,000 planets (decision 0060): the graph, a dot that was pressed, or the coins that were asked for, are brought above the foot
   // of the window. At once under reduced motion. The dots move on a canvas, only after a press on "How it was done".
   "components/front/planets/live.ts": { "smooth scrolling": 1 },
-  // /go/final (decision 0069, an exception to the Motion rule): the viewfinder's corners close on a file held over it, and the
+  // /go/final (decision 0070, an exception to the Motion rule): the viewfinder's corners close on a file held over it, and the
   // page a file becomes develops: its shutter, its corners, the page, what was found and the graph's bars. It follows a
   // press, a drop or a name typed, and plays once by itself. All of it only with no preference for less motion. The files
   // themselves are moved by a script, a frame at a time, as are /go/zoom's planets and /go/gallery's rooms.

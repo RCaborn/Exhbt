@@ -13,7 +13,7 @@ import "@/components/front/go/go.css";
 export const metadata = landingMetadata("/go/zoom", "There’s more behind this line", "A CV gives a project one line. Scroll into its full stop and see the work behind it, on a page of its own.");
 export const dynamic = "force-dynamic";
 
-/** The landing page that falls into a CV's full stop (decision 0069): one line, the project behind it, and the page that project is on. */
+/** The landing page that falls into a CV's full stop (decision 0070): one line, the project behind it, and the page that project is on. */
 export default async function GoZoom({ searchParams }: { searchParams: Promise<{ with?: string | string[] }> }) {
   const sender = landingSender("zoom", (await searchParams).with);
   const open = await paymentsOpen();

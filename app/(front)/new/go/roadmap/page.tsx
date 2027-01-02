@@ -21,7 +21,7 @@ const QUESTIONS = [
   { q: "Where do the levels come from?", a: `They’re AI estimates, worked out from what you tell us about yourself. ${SOURCING_LINE} Check both against the advert before you rely on them.` },
 ];
 
-/** The landing page that leads with the free roadmap (decision 0069). Its one action is the job, typed or a whole advert pasted. */
+/** The landing page that leads with the free roadmap (decision 0070). Its one action is the job, typed or a whole advert pasted. */
 export default async function GoRoadmap({ searchParams }: { searchParams: Promise<{ with?: string | string[] }> }) {
   const sender = landingSender("roadmap", (await searchParams).with);
   return (

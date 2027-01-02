@@ -6,7 +6,7 @@ import { buildAhead, uniqueEmail, waitForBuilder, warm } from "./helpers";
 import { switchOn } from "./start";
 
 /*
- * The landing pages in a browser (decision 0069): what each asks first and where that leads, with the page's own name in the
+ * The landing pages in a browser (decision 0070): what each asks first and where that leads, with the page's own name in the
  * address all the way to the account, which is counted once. The rules with no page open are e2e/landings-rules.spec.ts.
  */
 const PAGES = GO_PAGES.map((l) => l.path);

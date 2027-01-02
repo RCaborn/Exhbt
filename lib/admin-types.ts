@@ -28,7 +28,7 @@ export type AdminTable =
   | "matches"
   | "looks";
 
-/** Events a visitor makes, so no sign of what the account they are under did: a page view, a press to our other host (0061), an employer opening a job link (0059), and somebody opening an affiliate's link (0062). A new account that came by a landing page is one too (0069): it is under nobody. */
+/** Events a visitor makes, so no sign of what the account they are under did: a page view, a press to our other host (0061), an employer opening a job link (0059), and somebody opening an affiliate's link (0062). A new account that came by a landing page is one too (0070): it is under nobody. */
 export const VISITORS_EVENTS: readonly string[] = ["page_view", "page_next", "job_link_opened", "affiliate_opened", "affiliate_started", "landing_signup"];
 
 /** Tables that are read whole (totals and plan breakdowns need every row), whatever the date range. */
@@ -56,7 +56,7 @@ export type AdminRowMap = {
   pageViews: { at: string; path: string; referrer: string; isPortfolio: boolean; from: string | null; via: string; missing: boolean }[];
   /** Presses that led to our other host (`page_next`). */
   pagePresses: { at: string; from: string; to: string }[];
-  /** New accounts that came by a landing page of ours (`landing_signup`, decision 0069): which page, and never whose. */
+  /** New accounts that came by a landing page of ours (`landing_signup`, decision 0070): which page, and never whose. */
   landingSignups: { at: string; page: string }[];
   aiCalls: { userId: string | null; step: string; model: string; inputTokens: number; outputTokens: number; costUsd: number; at: string }[];
   ideas: { at: string; source: "roadmap" | "swap" }[];

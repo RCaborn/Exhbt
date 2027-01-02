@@ -57,7 +57,7 @@ const MANY_IN_A_MONTH = 5;
 /* ---------------- The name, and joining ---------------- */
 
 export { NAME_MAX };
-/** Ours, on top of the names an exhbt's address keeps back (lib/hosts.ts). So is every name that starts as a landing page's does (decision 0069). */
+/** Ours, on top of the names an exhbt's address keeps back (lib/hosts.ts). So is every name that starts as a landing page's does (decision 0070). */
 const OURS = ["alex", "rory", "founder", "founders", "affiliate", "affiliates"];
 export const TAKEN = "Somebody has that one";
 /** Home prints the name over our own page: "Leeds Uni sent you" would be the university's word, unless the rest says it's a society. */

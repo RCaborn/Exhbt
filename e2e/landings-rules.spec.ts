@@ -5,7 +5,7 @@ import { cleanPath } from "../lib/page-counts";
 import { marketingSitemapPages } from "../lib/seo";
 import { senderIn } from "../lib/with";
 
-/* The landing pages (decision 0069), with no page open: the list, the split and the names in an address. */
+/* The landing pages (decision 0070), with no page open: the list, the split and the names in an address. */
 
 test("each has a name that fits in an address, a path of its own, and no place in the sitemap", () => {
   for (const key of ["name", "path", "called"] as const) expect(new Set(LANDINGS.map((l) => l[key])).size, key).toBe(LANDINGS.length);

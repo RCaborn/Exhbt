@@ -16,7 +16,7 @@ import "@/components/front/go/go.css";
 export const metadata = landingMetadata("/go/final", "Your best work is called final_FINAL_v3.docx", "The file you’ve already got is enough. Exhbt turns it into a page you can send to employers.");
 export const dynamic = "force-dynamic";
 
-/** The landing page that starts from the file (decision 0069): a heap of badly named ones, and the page one of them becomes. */
+/** The landing page that starts from the file (decision 0070): a heap of badly named ones, and the page one of them becomes. */
 export default async function GoFinal({ searchParams }: { searchParams: Promise<{ with?: string | string[] }> }) {
   const sender = landingSender("final", (await searchParams).with);
   const open = await paymentsOpen();
