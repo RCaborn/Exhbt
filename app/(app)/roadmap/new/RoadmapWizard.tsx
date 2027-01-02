@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { useFormStatus } from "react-dom";
+import { SiteLink as Link } from "@/components/site/SiteLink";
+import { useActionState, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent } from "react";
+import { flushSync, useFormStatus } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { FileInput } from "@astryxdesign/core/FileInput";
@@ -10,12 +10,15 @@ import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { startRoadmap, type FormState } from "../actions";
 import { CvError, CvNeedsServer, extractCvTextInBrowser, readCvOnServer } from "@/lib/cv-client";
-import { CV_TOO_LONG, ROADMAP_INPUT_MAX, SITUATIONS, tooLongMessage, type RoadmapInput, type Situation } from "@/lib/ai/schemas";
+import { SITUATIONS, turnedDown, type RoadmapInput, type Situation } from "@/lib/ai/schemas";
+import { advertIn, advertInPlace, advertInRole, isAdvert, kept, putIn } from "@/lib/roadmap/advert";
+import { keptAnswers, useKeep } from "@/lib/roadmap/keep";
 import { Button } from "@/components/ui/Button";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Steps } from "@/components/ui/Steps";
 import { Tick } from "@/components/ui/Tick";
+import { typedIn } from "@/components/ui/typed-early";
 
 /**
  * Order (docs/decisions/0003 and 0004): the job, the CV (preferred, skippable), where they are
@@ -31,9 +34,14 @@ const STEPS = [
 /** What the stepper calls each step: short, as the kit asks. The titles above are the questions. */
 const STEP_NAMES = ["The job", "Your CV", "Where you are"];
 const LAST = STEPS.length;
+/** The answers with a limit (ROADMAP_INPUT_MAX), on each step, and each one's own field. */
+const ON_STEP = [["targetRole", "advert"], ["cvText"], ["situationDetail", "education", "skills"]] as const;
+const FIELD_ID = { targetRole: "role", advert: "advert", cvText: "cvPaste", situationDetail: "situationDetail", education: "education", skills: "skills" } as const;
 
 type Props = {
   defaultRole: string;
+  /** Who sent the visitor (lib/with.ts), for the action that leads on from here. */
+  sender: string | null;
   /** The details of an earlier roadmap, to start from when someone builds one for a different job. */
   initial?: Pick<RoadmapInput, "situation" | "situationDetail" | "education" | "skills" | "cvText">;
 };
@@ -43,16 +51,20 @@ type Props = {
  * so answers survive Back/Next; the step lives in ?step= so the browser Back button
  * works. One server action submits everything at the end.
  */
-export function RoadmapWizard({ defaultRole, initial }: Props) {
+export function RoadmapWizard({ defaultRole, sender, initial }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const [state, action] = useActionState<FormState, FormData>(startRoadmap, undefined);
 
   const urlStep = Number(params.get("step"));
-  const step = urlStep >= 1 && urlStep <= LAST ? urlStep : defaultRole ? 2 : 1;
+  const step = urlStep >= 1 && urlStep <= LAST ? urlStep : defaultRole && !turnedDown("targetRole", defaultRole) ? 2 : 1;
 
   const [role, setRole] = useState(defaultRole);
+  const [advert, setAdvert] = useState("");
+  // The job's name when we took it from the advert, and what the page says became of a paste (lib/roadmap/advert.ts).
+  const [took, setTook] = useState("");
+  const [said, setSaid] = useState("");
   const [situation, setSituation] = useState<Situation | "">(initial?.situation ?? "");
   const [detail, setDetail] = useState(initial?.situationDetail ?? "");
   const [education, setEducation] = useState(initial?.education ?? "");
@@ -64,11 +76,54 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
   // A scan or photo the browser couldn't read: held until the visitor chooses to send it or paste.
   const [pendingFile, setPendingFile] = useState<{ file: File; kind: "scan" | "image" } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Said as soon as an answer is over its limit or only a link, once the typing pauses: a screen reader would read each new count.
+  const answers = { targetRole: role, advert, cvText, situationDetail: detail, education, skills };
+  const settled = useSettled(answers);
+  const problem = (field: keyof typeof answers, said = errors[field]) => turnedDown(field, settled[field]) ?? said;
+  const cvProblem = problem("cvText", errors.cv);
   const headingRefs = useRef<(HTMLHeadingElement | null)[]>([]);
+  const refusal = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   // Buttons stay inert until the page is interactive, so early clicks can't lose answers.
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
+
+  // `asked` and `from` are what the address said when these were typed.
+  const from = params.get("from") ?? "";
+  useKeep("builder", { asked: defaultRole, from, role, advert, took, situation, detail, education, skills, cvMode, cvText, cvFileName: cvFileName ?? "" });
+  // What was typed in this tab before the page was loaded again, and an advert from the ads page. What the address says and what was
+  // typed before this script came (useTypedEarly) both come before it.
+  const back = useRef(false);
+  useLayoutEffect(() => {
+    if (back.current) return; // React strict-mode double run
+    back.current = true;
+    const box = (id: string) => document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement;
+    const was = keptAnswers("builder");
+    if (!from || was.from === from) {
+      const put = (id: string, value: string | undefined, set: (v: string) => void) => value !== undefined && !typedIn(box(id)) && set(value);
+      put(FIELD_ID.situationDetail, was.detail, setDetail);
+      put(FIELD_ID.education, was.education, setEducation);
+      put(FIELD_ID.skills, was.skills, setSkills);
+      // One they took out stays out.
+      if (was.cvText !== undefined && !typedIn(box(FIELD_ID.cvText))) {
+        setCvText(was.cvText);
+        setCvFileName(was.cvFileName || null);
+        setCvMode(was.cvMode === "paste" ? "paste" : "upload");
+      }
+      if (was.situation && was.situation in SITUATIONS) setSituation(was.situation as Situation);
+      // An advert belongs to its job, so the two come back together or not at all.
+      if ((!defaultRole || was.asked === defaultRole) && !typedIn(box(FIELD_ID.targetRole)) && !typedIn(box(FIELD_ID.advert))) {
+        setRole(was.role ?? defaultRole);
+        setAdvert(was.advert ?? "");
+        setTook(was.took ?? "");
+      }
+    }
+    const pasted = advertIn(location.hash);
+    if (!pasted) return;
+    toAdvert(pasted, box(FIELD_ID.targetRole).value);
+    history.replaceState(history.state, "", location.pathname + location.search);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page arrives
+  }, []);
 
   const goTo = (n: number) => {
     const q = new URLSearchParams(params.toString());
@@ -88,34 +143,86 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
   // Server-side validation can send the visitor back to a step.
   useEffect(() => {
     if (!state) return;
-    setErrors({ ...(state.fieldErrors ?? {}) });
+    const told: Record<string, string> = { ...(state.fieldErrors ?? {}) };
+    // What a field says of itself as it is filled in, it stops saying once it is put right. The server's word would stay.
+    for (const f of ON_STEP.flat()) if (turnedDown(f, answers[f])) delete told[f === "cvText" ? "cv" : f];
+    setErrors(told);
     if (state.step && state.step !== step) goTo(state.step);
+    else toFirst(told);
+    // It is said above the first question, which on a phone is far above the button that was pressed.
+    const said = refusal.current, at = said?.getBoundingClientRect();
+    if (at && (at.top < 0 || at.bottom > innerHeight)) said!.scrollIntoView({ block: "center", behavior: "instant" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
+  /** To the first question that has something to put right: its words stand beside it, and may be off the screen. */
+  function toFirst(told: Record<string, string>) {
+    const at = told.targetRole ? `#${FIELD_ID.targetRole}` : told.situation ? 'input[name="situation"]' : told.education ? `#${FIELD_ID.education}` : null;
+    if (at) document.querySelector<HTMLElement>(at)?.focus();
+  }
+
   function validate(n: number): boolean {
     const e: Record<string, string> = {};
-    // An answer over its limit (ROADMAP_INPUT_MAX, the server's) stops the step it is on, in the server's words. The
-    // fields stop at the limit as they are typed in, so this catches only what gets past them.
-    const over = (field: string, value: string, max: number) => {
-      if (value.trim().length > max) e[field] ??= tooLongMessage(max);
-    };
-    if (n === 1) {
-      if (role.trim().length < 2) e.targetRole = "Describe the job you want.";
-      over("targetRole", role, ROADMAP_INPUT_MAX.targetRole);
-    }
-    // Step 2 (the CV) can always be skipped, but a CV longer than the server takes stops it.
-    if (n === 2 && cvText.trim().length > ROADMAP_INPUT_MAX.cvText) e.cv = CV_TOO_LONG;
+    if (n === 1 && role.trim().length < 2) e.targetRole = "Describe the job you want.";
     if (n === 3) {
       if (!situation) e.situation = "Choose the option closest to where you are now.";
-      over("situationDetail", detail, ROADMAP_INPUT_MAX.situationDetail);
-      over("education", education, ROADMAP_INPUT_MAX.education);
-      over("skills", skills, ROADMAP_INPUT_MAX.skills);
       if ((education + skills + cvText).replace(/\s/g, "").length < 20) e.education = "Add your education or skills, or go back and add your CV.";
     }
     setErrors(e);
-    return Object.keys(e).length === 0;
+    // An answer it can't take stops the step it is on. Its field says so already, so the way there is all that is left to give:
+    // for a CV that was uploaded, the box with its words.
+    const over = ON_STEP[n - 1]!.find((f) => turnedDown(f, answers[f]));
+    if (over === "cvText") flushSync(() => setCvMode("paste"));
+    if (over) document.getElementById(FIELD_ID[over])?.focus();
+    else toFirst(e);
+    return Object.keys(e).length === 0 && !over;
   }
+
+  // The browser says what was pasted (onPaste). What it doesn't tell of, a phone keyboard's own clipboard or text dropped in, is
+  // caught as the box changes (onChange).
+  /** An advert put into the job's box goes to its own. `rest` is what is left in the job's. */
+  function toAdvert(pasted: string, rest: string) {
+    const now = advertInRole(pasted, kept(rest, took, pasted, advert), advert);
+    setAdvert(now.advert);
+    setErrors({});
+    name(now);
+  }
+  /** What a paste made of the job's name. `took` is one we took ourselves, so another advert may change it. */
+  function name(now: { role: string; title: string; said: string }) {
+    setRole(now.role);
+    if (now.role !== took) setTook(now.title);
+    setSaid(now.said);
+  }
+  const roleBox = {
+    onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
+      const pasted = e.clipboardData.getData("text/plain");
+      if (!isAdvert(pasted)) return;
+      e.preventDefault();
+      const { value, selectionStart, selectionEnd } = e.currentTarget;
+      toAdvert(pasted, value.slice(0, selectionStart) + value.slice(selectionEnd));
+    },
+    onChange(next: string) {
+      const dropped = putIn(role, next);
+      if (dropped) return toAdvert(dropped.put, dropped.rest);
+      setRole(next);
+      setSaid("");
+    },
+  };
+  const advertBox = {
+    // A second piece pasted under the first isn't where an advert starts, so only one that is all of it names the job.
+    onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
+      const { value, selectionStart, selectionEnd } = e.currentTarget;
+      if ((value.slice(0, selectionStart) + value.slice(selectionEnd)).trim()) return;
+      const pasted = e.clipboardData.getData("text/plain");
+      name(advertInPlace(pasted, kept(role, took, pasted, advert), role));
+    },
+    onChange(next: string) {
+      // The box itself is asked for the job: what was typed into both before this script came is told of in one go.
+      const job = document.getElementById(FIELD_ID.targetRole) as HTMLTextAreaElement;
+      if (!job.value.trim() && !advert.trim() && isAdvert(next)) name(advertInPlace(next, ""));
+      setAdvert(next);
+    },
+  };
 
   function next() {
     if (validate(step)) goTo(step + 1);
@@ -173,7 +280,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
       <Progress step={step} />
 
       {state?.error && (
-        <div className="mt-6">
+        <div ref={refusal} className="mt-6">
           <Notice
             status="error"
             title={state.error}
@@ -184,7 +291,9 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
 
       {/* Hidden fields carry the controlled answers in the single final submit. */}
       <input type="hidden" name="targetRole" value={role} />
+      <input type="hidden" name="advert" value={advert} />
       <input type="hidden" name="cvText" value={cvText} />
+      <input type="hidden" name="with" value={sender ?? ""} />
 
       {STEPS.map((s, i) => (
         <section key={s.title} hidden={step !== i + 1} aria-labelledby={`step-${i + 1}`} className="mt-8">
@@ -202,17 +311,33 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
 
           <div className="mt-7">
             {i === 0 && (
-              <TextAreaField
-                id="role"
-                label="The job you want"
-                requiredMark
-                rows={3}
-                value={role}
-                onChange={setRole}
-                placeholder="e.g. Junior data analyst in the NHS"
-                error={errors.targetRole}
-                maxLength={ROADMAP_INPUT_MAX.targetRole}
-              />
+              <>
+                <TextAreaField
+                  id={FIELD_ID.targetRole}
+                  label="The job you want"
+                  requiredMark
+                  rows={2}
+                  value={role}
+                  {...roleBox}
+                  placeholder="e.g. Junior data analyst in the NHS"
+                  error={problem("targetRole")}
+                />
+                <p role="status" className={said ? "hint mt-2" : undefined}>
+                  {said}
+                </p>
+                <div className="mt-5">
+                  <TextAreaField
+                    id={FIELD_ID.advert}
+                    label="Its advert, if you have one"
+                    hint="Then we check you against the skills it asks for."
+                    rows={6}
+                    value={advert}
+                    {...advertBox}
+                    placeholder="Paste all of it"
+                    error={problem("advert")}
+                  />
+                </div>
+              </>
             )}
 
             {i === 1 && (
@@ -231,13 +356,13 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                     placeholder={cvFileName ? "Choose a different file" : "Choose your CV"}
                     value={null}
                     onChange={(f) => void onFile(Array.isArray(f) ? f[0] : (f ?? undefined))}
-                    status={errors.cv ? { type: "error", message: errors.cv } : undefined}
+                    status={cvProblem ? { type: "error", message: cvProblem } : undefined}
                   />
                 </div>
 
                 <div hidden={cvMode !== "paste"}>
                   <TextAreaField
-                    id="cvPaste"
+                    id={FIELD_ID.cvText}
                     label="CV text"
                     rows={8}
                     value={cvText}
@@ -246,7 +371,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                       setCvFileName(null);
                     }}
                     placeholder="Paste your CV here"
-                    error={errors.cv}
+                    error={cvProblem}
                   />
                 </div>
 
@@ -322,8 +447,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                   value={detail}
                   onChange={setDetail}
                   placeholder="e.g. Second year, Economics at Leeds"
-                  error={errors.situationDetail}
-                  maxLength={ROADMAP_INPUT_MAX.situationDetail}
+                  error={problem("situationDetail")}
                 />
 
                 {cvText && <Notice status="info" title="Got your CV. Add anything it misses." live="off" />}
@@ -335,8 +459,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                   value={education}
                   onChange={setEducation}
                   placeholder="Course, university, expected grade, modules you enjoyed"
-                  error={errors.education}
-                  maxLength={ROADMAP_INPUT_MAX.education}
+                  error={problem("education")}
                 />
                 <TextAreaField
                   id="skills"
@@ -346,8 +469,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
                   value={skills}
                   onChange={setSkills}
                   placeholder="Tools, languages, part-time jobs, societies, projects"
-                  error={errors.skills}
-                  maxLength={ROADMAP_INPUT_MAX.skills}
+                  error={problem("skills")}
                 />
                 <p className="hint">
                   By continuing you agree to the <Link href="/legal/terms" className="link">terms</Link> and{" "}
@@ -360,7 +482,7 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
         </section>
       ))}
 
-      <div className="mt-10 flex items-center justify-between gap-4 border-t border-line pt-6">
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
         {step > 1 ? (
           <Button label="Back" onClick={() => goTo(step - 1)}>
             <ArrowLeft aria-hidden size={18} strokeWidth={2.25} /> Back
@@ -378,6 +500,17 @@ export function RoadmapWizard({ defaultRole, initial }: Props) {
       </div>
     </form>
   );
+}
+
+/** The answers as they were when they last stood still for half a second. */
+function useSettled<T extends Record<string, string>>(answers: T): T {
+  const [settled, setSettled] = useState(answers);
+  const key = JSON.stringify(answers);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(JSON.parse(key) as T), 500);
+    return () => clearTimeout(t);
+  }, [key]);
+  return settled;
 }
 
 /** On a phone the row folds up once its script runs, and is eight pixels shorter. It keeps the height it was first drawn at, so the question under it stays put. */

@@ -30,7 +30,9 @@ function ahead(m: Settled, l: Said[]): string[] | null {
         .filter((e) => e <= put[k]!),
     );
     return [
-      ...w.text.slice(from, put[k]!).matchAll(/\bthe ([a-z]{3,}(?: [a-z]{3,})?) (?:was|were|is|are|by|at|took|gave|had|scored|reached|held|lasted)\b/gi),
+      ...w.text
+        .slice(from, put[k]!)
+        .matchAll(/\bthe ([a-z]{3,}(?: [a-z]{3,})?) (?:was|were|is|are|by|at|took|gave|had|scored|reached|held|lasted)\b/gi),
     ].at(-1)?.[1];
   });
   return said.every((t) => t && !/^(?:average|mean|median|total|result|figure|number|rest|other|difference|gap)\b/i.test(t)) &&
@@ -93,7 +95,10 @@ export function ownWords(m: Settled, vis: F[], mark: F, ok: (s: string, facts: F
         );
         if (!at.test(text)) continue;
         const f = vis.find((k) => k.meets.some((h) => h.s === z && h.q > 0.3) && (!k.unit || k.unit === z.unit) && !k.of);
-        text = text.replace(at, f ? `{${f.id}}` : `{${m.ids(z)}} ${z.unit && !z.text.includes(z.unit) && !["points"].includes(z.unit) ? z.unit : ""}`.trim());
+        text = text.replace(
+          at,
+          f ? `{${f.id}}` : `{${m.ids(z)}} ${z.unit && !z.text.includes(z.unit) && !["points"].includes(z.unit) ? z.unit : ""}`.trim(),
+        );
         if (f) uses.push(f);
         else saids.push(z);
       }
@@ -157,7 +162,8 @@ export function few(m: Settled, given?: Said[], markId?: string): Graph | null {
   seq.forEach((_, i) => (names[ids[i]!] = called[i]!));
   const mark = markId && ids.includes(markId) ? markId : called[1] === "After" ? ids[1]! : m.ids([...seq].sort((a, b) => b.weight - a.weight)[0]!),
     unit = seq[0]!.unit,
-    sl = (i: number) => `{${ids[i]}}${unit && !seq[i]!.text.includes(unit) && unit !== "points" ? ` ${unit}` : ""}${seq[i]!.of ? ` of ${seq[i]!.of}` : ""}`;
+    sl = (i: number) =>
+      `{${ids[i]}}${unit && !seq[i]!.text.includes(unit) && unit !== "points" ? ` ${unit}` : ""}${seq[i]!.of ? ` of ${seq[i]!.of}` : ""}`;
   const own = seq[0]!.where.find(
     (w) =>
       !w.wary &&
@@ -195,7 +201,9 @@ export function few(m: Settled, given?: Said[], markId?: string): Graph | null {
 }
 /** A column with a nought in it is seldom the result: a nought has no size to compare with. */
 const weigh = (g: Said[]) =>
-  Math.round(100 * g.reduce((a, s, i) => a + s.weight * 0.8 ** i, 0) * (g[0]!.name ? 1.2 : 1) * (g.some((s) => s.value === 0) && !g[0]!.of ? 0.7 : 1)) / 100;
+  Math.round(
+    100 * g.reduce((a, s, i) => a + s.weight * 0.8 ** i, 0) * (g[0]!.name ? 1.2 : 1) * (g.some((s) => s.value === 0) && !g[0]!.of ? 0.7 : 1),
+  ) / 100;
 const place = (m: Settled, s: Said) => {
   if (s.cell) return 1e7 + s.cell[1];
   const w = s.where[0]!,

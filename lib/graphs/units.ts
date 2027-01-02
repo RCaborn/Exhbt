@@ -18,7 +18,8 @@ export function unitWords(s: string): string | undefined {
     .trim();
   if (!t || t.length > 60) return undefined;
   if (/^(?:%|per ?cent(?:age)?|percentages?)(?:\s+(?:of|who|that|with|in|for)\b.*)?$/i.test(t)) return "%";
-  const big = /^(?:£\s?|pounds? )(?:in )?(m(?:illions?)?|bn|billions?|k|thousands?|'?000s?)$/i.exec(t) ?? /^(thousands|millions|billions) of pounds$/i.exec(t);
+  const big =
+    /^(?:£\s?|pounds? )(?:in )?(m(?:illions?)?|bn|billions?|k|thousands?|'?000s?)$/i.exec(t) ?? /^(thousands|millions|billions) of pounds$/i.exec(t);
   if (big) return normaliseUnit(`£${big[1]!.toLowerCase()}`);
   const word = book<string>({
     millimetres: "mm",
@@ -189,3 +190,16 @@ export function giveUnits(t: Table, raw: RawTable, said: Said[], all: Sentence[]
     if (u) for (const c of cs) c.unit = u;
   }
 }
+/** "Q3_mins_phone_in_bed" and "sentence_months" say their unit in a word of their own. */
+export const unitInName = (name: string): string | undefined => {
+  const l = [
+    ...new Set(
+      (name.toLowerCase().match(/\p{L}{3,}/gu) ?? []).flatMap((w) =>
+        /^(?:mins|minutes|secs|seconds|hours|hrs|days|weeks|months|years|metres|grams|kg|litres)$/.test(w) ? [w] : [],
+      ),
+    ),
+  ];
+  return l.length === 1
+    ? (({ mins: "min", secs: "s", hrs: "h" } as Record<string, string>)[l[0]!] ?? unitWords(l[0]!) ?? normaliseUnit(l[0]!))
+    : undefined;
+};

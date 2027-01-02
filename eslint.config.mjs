@@ -30,6 +30,8 @@ const eslintConfig = [
       ".wrangler/**",
     ],
   },
+  // The drawings of the affiliate kit are plain scripts, read one after another by scripts/kit/draw.ts.
+  { files: ["scripts/kit/**/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
 ];
 
 export default eslintConfig;

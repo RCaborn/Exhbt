@@ -14,6 +14,7 @@ export type AdminTable =
   | "events"
   | "pageViews"
   | "pagePresses"
+  | "landingSignups"
   | "aiCalls"
   | "ideas"
   | "savedIdeas"
@@ -27,8 +28,8 @@ export type AdminTable =
   | "matches"
   | "looks";
 
-/** Events a visitor makes, so no sign of what the account they are under did: a page view, a press to our other host (0061), and an employer opening a job link (0059). */
-export const VISITORS_EVENTS: readonly string[] = ["page_view", "page_next", "job_link_opened"];
+/** Events a visitor makes, so no sign of what the account they are under did: a page view, a press to our other host (0061), an employer opening a job link (0059), and somebody opening an affiliate's link (0062). A new account that came by a landing page is one too (0070): it is under nobody. */
+export const VISITORS_EVENTS: readonly string[] = ["page_view", "page_next", "job_link_opened", "affiliate_opened", "affiliate_started", "landing_signup"];
 
 /** Tables that are read whole (totals and plan breakdowns need every row), whatever the date range. */
 export const ALL_TIME_TABLES: AdminTable[] = ["profiles", "subscriptions", "jobLinks", "members", "invites", "files", "looks"];
@@ -38,7 +39,7 @@ export type AdminPublishNumbers = { accounts: number; first: number; second: num
 
 export type AdminRowMap = {
   profiles: { id: string; email: string; createdAt: string; username: string | null; role: string; institutionActive: boolean }[];
-  subscriptions: { userId: string; plan: Plan; status: string; subscriptionId: string | null; createdAt: string }[];
+  subscriptions: { userId: string; plan: Plan; status: string; subscriptionId: string | null; customerId: string | null; createdAt: string }[];
   roadmaps: {
     id: string;
     userId: string | null;
@@ -49,16 +50,18 @@ export type AdminRowMap = {
   }[];
   /** `format` is the project's layout, null for the one every project starts in (lib/exhbt/formats.ts). */
   exhbts: { id: string; userId: string; status: "draft" | "published"; createdAt: string; publishedAt: string | null; format: string | null }[];
-  /** Named events except VISITORS_EVENTS. `cached` is only set on roadmap_completed, and `project` on build_done: whether there was one. */
-  events: { name: string; userId: string | null; at: string; cached: boolean | null; project: boolean | null; reason: string | null; inputTokens: number | null; outputTokens: number | null }[];
+  /** Named events except VISITORS_EVENTS. `cached` is only set on roadmap_completed, and `project` on build_done: whether there was one. `subscription` is Stripe's number for it, on the events about a plan. */
+  events: { name: string; userId: string | null; at: string; cached: boolean | null; project: boolean | null; reason: string | null; subscription: string | null; inputTokens: number | null; outputTokens: number | null }[];
   /** `from` is null for a view kept before the counting began (26 Dec 2026): what came before it was never asked. lib/page-flow.ts reads them. */
   pageViews: { at: string; path: string; referrer: string; isPortfolio: boolean; from: string | null; via: string; missing: boolean }[];
   /** Presses that led to our other host (`page_next`). */
   pagePresses: { at: string; from: string; to: string }[];
+  /** New accounts that came by a landing page of ours (`landing_signup`, decision 0070): which page, and never whose. */
+  landingSignups: { at: string; page: string }[];
   aiCalls: { userId: string | null; step: string; model: string; inputTokens: number; outputTokens: number; costUsd: number; at: string }[];
   ideas: { at: string; source: "roadmap" | "swap" }[];
   savedIdeas: { at: string }[];
-  referrals: { id: string; referrerId: string; referredId: string | null; status: "pending" | "earned" | "credited"; createdAt: string }[];
+  referrals: { id: string; referrerId: string | null; referredId: string | null; status: "pending" | "earned" | "credited"; createdAt: string }[];
   waitlist: { email: string; interest: string; source: string; at: string | null }[];
   leads: { name: string; email: string; institution: string; at: string | null }[];
   jobLinks: { userId: string; status: string; views: number; createdAt: string }[];

@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { W, SEE_OPENED, toldEmployer } from "../lib/opened/words";
 import { NEW_THEMES } from "../lib/every-theme";

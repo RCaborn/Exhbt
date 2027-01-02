@@ -4,13 +4,15 @@ import { AI_MODEL, ANTHROPIC_API_KEYS_ENV, anthropicApiKey } from "@/lib/ai/mode
 import { editorForEveryone } from "@/lib/editor-kind-server";
 import { folderSwitch } from "@/lib/folder-switch";
 import { googleLoginAnswer } from "@/lib/google-login-server";
+import { SELLER } from "@/lib/business";
 import { checkStorage, checkStripe, type Check } from "@/lib/health";
 import { homeForEveryone, planetsForEveryone } from "@/lib/home-switch-server";
-import { graphsSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { affiliatesSwitch, graphsSwitch, linesSwitch, openedSwitch, refreshSwitch, storySwitch, tilesSwitch } from "@/lib/pages-switch-server";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { startForEveryone } from "@/lib/start-everyone-server";
 import { isSupabaseConfigured, supabaseAdmin } from "@/lib/store";
 import { themesSwitch } from "@/lib/themes-switch-server";
+import { trialSwitch } from "@/lib/trial-switch-server";
 
 export const dynamic = "force-dynamic";
 
@@ -105,10 +107,10 @@ export async function GET(req: Request) {
   // The folder import's switch (lib/folder/switch.ts): EXHBT_FOLDER, else "off". ?only=folder answers at once.
   const folder = await folderSwitch();
   if (only === "folder") return NextResponse.json({ folder }, { headers: { "Cache-Control": "no-store" } });
-  // Projects that tell a story, tiles with the pages for a job, new graphs, "Refresh your page" and job links that show when
-  // they've been opened: "on" or "off" for everyone (EXHBT_STORY, EXHBT_TILES, EXHBT_GRAPHS, EXHBT_REFRESH and EXHBT_OPENED,
-  // lib/pages-switch-server.ts); never what an admin is trying. ?only=story, ?only=tiles, ?only=graphs, ?only=refresh and
-  // ?only=opened answer at once.
+  // Projects that tell a story, tiles with the pages for a job, new graphs, "Refresh your page", job links that show when
+  // they've been opened, affiliates and the lines for a job: "on" or "off" for everyone (EXHBT_STORY, EXHBT_TILES, EXHBT_GRAPHS, EXHBT_REFRESH,
+  // EXHBT_OPENED, EXHBT_AFFILIATES and EXHBT_LINES, lib/pages-switch-server.ts); never what an admin is trying. ?only=story, ?only=tiles,
+  // ?only=graphs, ?only=refresh, ?only=opened, ?only=affiliates and ?only=lines answer at once.
   const story = (await storySwitch()) ? "on" : "off";
   if (only === "story") return NextResponse.json({ story }, { headers: { "Cache-Control": "no-store" } });
   const tiles = (await tilesSwitch()) ? "on" : "off";
@@ -119,6 +121,14 @@ export async function GET(req: Request) {
   if (only === "refresh") return NextResponse.json({ refresh }, { headers: { "Cache-Control": "no-store" } });
   const opened = (await openedSwitch()) ? "on" : "off";
   if (only === "opened") return NextResponse.json({ opened }, { headers: { "Cache-Control": "no-store" } });
+  const affiliates = (await affiliatesSwitch()) ? "on" : "off";
+  if (only === "affiliates") return NextResponse.json({ affiliates }, { headers: { "Cache-Control": "no-store" } });
+  const lines = (await linesSwitch()) ? "on" : "off";
+  if (only === "lines") return NextResponse.json({ lines }, { headers: { "Cache-Control": "no-store" } });
+  // The free trial, "on" or "off" for everyone (EXHBT_TRIAL, lib/trial-switch.ts). ?only=trial answers at once. It doesn't say whether
+  // the database has the trial's table (LAUNCH.md).
+  const trial = (await trialSwitch()) ? "on" : "off";
+  if (only === "trial") return NextResponse.json({ trial }, { headers: { "Cache-Control": "no-store" } });
   // The new Home and public pages, "on" or "off" for everyone (EXHBT_HOME, lib/home-switch.ts); never what an admin's pass
   // shows them. ?only=home answers at once.
   const home = await homeForEveryone();
@@ -127,6 +137,10 @@ export async function GET(req: Request) {
   // new Home or the new graphs are off, because then nobody gets it. ?only=planets answers at once.
   const planets = (await planetsForEveryone()) ? "on" : "off";
   if (only === "planets") return NextResponse.json({ planets }, { headers: { "Cache-Control": "no-store" } });
+  // Whether the founders have given the seller's name and address (SELLER, lib/business.ts), which a paid plan's details must say:
+  // "set" or "missing". ?only=seller answers at once.
+  const seller = SELLER ? "set" : "missing";
+  if (only === "seller") return NextResponse.json({ seller }, { headers: { "Cache-Control": "no-store" } });
   const settings: Record<string, boolean> = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
   // Read under either name (lib/ai/model.ts).
   settings[ANTHROPIC_API_KEYS_ENV] = Boolean(anthropicApiKey());
@@ -151,7 +165,7 @@ export async function GET(req: Request) {
     storage,
   };
   return NextResponse.json(
-    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, refresh, opened, home, planets, google, googleAnswer, settings, misnamed, database, ai, phase2 },
+    { ok, editor, portfolio, start, themes, folder, story, tiles, graphs, refresh, opened, affiliates, lines, trial, home, planets, seller, google, googleAnswer, settings, misnamed, database, ai, phase2 },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -6,7 +6,7 @@ import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
 import { afterLogIn, googleFailedPath } from "@/lib/start-landing";
-import { recordReferralFromCookie } from "@/lib/referrals";
+import { recordSender } from "@/lib/affiliates-server";
 import { keepRoadmapFor } from "@/lib/roadmap-keep";
 import { getStore } from "@/lib/store";
 
@@ -32,14 +32,14 @@ export async function GET(req: NextRequest) {
   await keepRoadmapFor(user.email, next, user.id);
   await store.claimPendingRoadmaps(user.email, user.id);
   await store.logEvent("signup_completed", user.id);
-  await recordReferralFromCookie(user.id, user.created_at ?? null);
-  return NextResponse.redirect(new URL(await afterLogIn(next, landing, user), url.origin));
+  const to = await recordSender(user, next);
+  return NextResponse.redirect(new URL(await afterLogIn(to, landing, user), url.origin));
 }
 
 /** The account the code logs in to, with the session started; null with no code or when the exchange fails. */
-async function loggedIn(code: string | null): Promise<{ id: string; email: string; created_at?: string } | null> {
+async function loggedIn(code: string | null): Promise<{ id: string; email: string; created_at?: string; email_confirmed_at?: string } | null> {
   if (!code) return null;
   const { data, error } = await (await supabaseServer()).auth.exchangeCodeForSession(code);
   const email = data.user?.email;
-  return !error && data.user && email ? { id: data.user.id, email, created_at: data.user.created_at } : null;
+  return !error && data.user && email ? { id: data.user.id, email, created_at: data.user.created_at, email_confirmed_at: data.user.email_confirmed_at } : null;
 }

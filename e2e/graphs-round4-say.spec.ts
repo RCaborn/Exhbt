@@ -8,8 +8,8 @@ import { sentenceWords, shareNames } from "../lib/graphs/halves";
 import { leans, unseen } from "../lib/graphs/named";
 import { labelOf } from "../lib/graphs/choose";
 import { TITLES4 } from "./fixtures/graphs/cases/titles4";
-import { FIXTURES, is } from "./graphs";
-import { join } from "node:path";
+import { is } from "./graphs";
+import { TEN } from "./fixtures/graphs/cases/where";
 
 /** Round four, what is said and what is picked out: names, marks, notes, both halves, limits, true and false titles, labels, and the ten projects that failed before. */
 test("what is said and what is picked out: names, marks, notes, limits and labels", async () => {
@@ -89,7 +89,10 @@ test("what is said and what is picked out: names, marks, notes, limits and label
 
   /* ---------------- rows before two big numbers ---------------- */
   {
-    const rows = ["Tray,Water,Shoots", ...Array.from({ length: 24 }, (_, i) => `${i + 1},${i % 2 ? "Daily" : "Weekly"},${(i % 2 ? 24 : 13) + ((i * 7) % 11)}`)],
+    const rows = [
+        "Tray,Water,Shoots",
+        ...Array.from({ length: 24 }, (_, i) => `${i + 1},${i % 2 ? "Daily" : "Weekly"},${(i % 2 ? 24 : 13) + ((i * 7) % 11)}`),
+      ],
       mean = (w: string) => {
         const v = rows
           .slice(1)
@@ -137,7 +140,10 @@ test("what is said and what is picked out: names, marks, notes, limits and label
   }
   is(
     "half a sentence is known by its missing number",
-    leans("points higher than in spring", []) && leans("minutes apart", []) && !leans("{F1} minutes apart", []) && !leans("the only one over the line", []),
+    leans("points higher than in spring", []) &&
+      leans("minutes apart", []) &&
+      !leans("{F1} minutes apart", []) &&
+      !leans("the only one over the line", []),
   );
   is(
     "a comparison with a place on the axis can be seen",
@@ -252,7 +258,10 @@ test("what is said and what is picked out: names, marks, notes, limits and label
   }
   {
     const of = async (a: number, b: number) =>
-        read("# Milk prices\n\nI wrote down the price of a pint in two shops.\n", `Shop,Price (p)\nCorner shop,${a}\nMarket,${b}\nGarage,95\nDairy,70\n`),
+        read(
+          "# Milk prices\n\nI wrote down the price of a pint in two shops.\n",
+          `Shop,Price (p)\nCorner shop,${a}\nMarket,${b}\nGarage,95\nDairy,70\n`,
+        ),
       base = { y: ["Price (p)"], by: "Shop", names: ["Price, p", "Shop", "shop"] };
     const twice = await of(118, 60),
       exact = await of(120, 60);
@@ -278,7 +287,11 @@ test("what is said and what is picked out: names, marks, notes, limits and label
       const q = ask(m, { ...base, title: t });
       is(`kept, a count of things: ${t}`, q.kept, q.why);
     }
-    for (const t of ["The queue got shorter at all five halls", "The queue got longer at four of five halls", "The queue got shorter at three of five halls"]) {
+    for (const t of [
+      "The queue got shorter at all five halls",
+      "The queue got longer at four of five halls",
+      "The queue got shorter at three of five halls",
+    ]) {
       const q = ask(m, { ...base, title: t });
       is(`refused: ${t}`, !q.kept, q.why);
     }
@@ -323,7 +336,8 @@ test("what is said and what is picked out: names, marks, notes, limits and label
         is("a graph can be made of it", m.views.length > 0, report);
         return m.views[0] ? labelOf(m, m.views[0]) : "";
       },
-      aloud = (s: string) => s.split(/\s+/).length <= 9 && !/:|\babout\b|\bagainst\b/i.test(s) && (s.match(/\bof\b/gi) ?? []).length < 2 && /^[A-Z“]/.test(s);
+      aloud = (s: string) =>
+        s.split(/\s+/).length <= 9 && !/:|\babout\b|\bagainst\b/i.test(s) && (s.match(/\bof\b/gi) ?? []).length < 2 && /^[A-Z“]/.test(s);
     const a = await label(
       "# Footfall\n\nI counted visits at four sites. The mill had 640 visits in 2023 and 712 visits in 2024.\n",
       "Site,2023,2024\nMill,640,712\nFort,411,398\nAbbey,820,905\nCave,233,301\n",
@@ -356,7 +370,7 @@ test("what is said and what is picked out: names, marks, notes, limits and label
 
   /* ---------------- the ten projects ---------------- */
   {
-    const HERE = join(FIXTURES, "ten/"),
+    const HERE = `${TEN}/`,
       answers = JSON.parse(readFileSync(`${HERE}answers.json`, "utf8")) as Record<string, Pick>;
     const WANT: Record<string, { title: string; mark?: RegExp | null; strong?: string; sees?: RegExp[]; never?: RegExp[] }> = {
       "before-and-after": { title: "Panels quietened all four rooms; the workshop still misses the limit", mark: /After, Workshop/, sees: [/55 dB/] },
@@ -377,7 +391,9 @@ test("what is said and what is picked out: names, marks, notes, limits and label
     };
     is("all ten are here", readdirSync(HERE).filter((d) => !d.includes(".")).length === 10 && Object.keys(WANT).length === 10);
     for (const [id, w] of Object.entries(WANT)) {
-      const m = settle(await readAll(readdirSync(`${HERE}${id}`).map((f) => ({ name: f, bytes: new Uint8Array(readFileSync(`${HERE}${id}/${f}`)) })))),
+      const m = settle(
+          await readAll(readdirSync(`${HERE}${id}`).map((f) => ({ name: f, bytes: new Uint8Array(readFileSync(`${HERE}${id}/${f}`)) }))),
+        ),
         q = ask(m, answers[id]!);
       is(`${id}: keeps its title`, q.title === w.title, q.why);
       if (w.mark !== undefined) is(`${id}: picks out what the title is about`, w.mark ? w.mark.test(q.mark) : !q.r?.mark, q.why);

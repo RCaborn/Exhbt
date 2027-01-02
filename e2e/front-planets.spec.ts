@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { ONLY, planetRows, spotsOf, STEPS } from "../lib/front/planets";
 import { PASS_SECONDS, passFor, TRY_HOME_COOKIE, TRY_PLANETS_COOKIE } from "../lib/try-first";
 import { AS_IT_WAS } from "./as-it-was";

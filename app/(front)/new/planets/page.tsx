@@ -1,4 +1,6 @@
 import { RotaFeed } from "@/components/front/feed/HomeTop";
+import { PasteAdvert } from "@/components/affiliates/PasteAdvert";
+import { SentBy } from "@/components/affiliates/SentBy";
 import { Frame } from "@/components/front/Frame";
 import { CloudMarks } from "@/components/front/home/Clouds";
 import { HomeRest } from "@/components/front/home/HomeRest";
@@ -18,10 +20,11 @@ export const dynamic = "force-dynamic";
  * (lib/planets-switch.ts). It is a page of its own, so that Home as it was is sent nothing of this. Under the first screen come three
  * projects from other subjects, then the same Home, with one file going through the glass and not two.
  */
-export default function HomeWithPlanets() {
+export default async function HomeWithPlanets({ searchParams }: { searchParams: Promise<{ with?: string }> }) {
+  const sender = (await searchParams).with;
   return (
-    <Frame at="/">
-      <PlanetsTop />
+    <Frame at="/" over={<SentBy sender={sender} />}>
+      <PlanetsTop under={<PasteAdvert sender={sender} />} />
       <Subjects />
       {frontGraphs() && <CloudMarks galaxies />}
       <RotaFeed />

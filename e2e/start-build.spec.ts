@@ -2,9 +2,10 @@ import { join } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { cleanStart, newStart, startReducer, whoOf, type KeptStart, type StartAction } from "../lib/start/state";
 import type { StartState } from "../lib/start-types";
-import { ENTITLEMENTS, PLAN_NAMES, priceEach } from "../lib/entitlements";
+import { ENTITLEMENTS, PLAN_NAMES, priceEach, TRIAL_DAYS } from "../lib/entitlements";
+import { TRIAL_OF_IT } from "../lib/trial-words";
 import { makePdf } from "./doc-fixtures";
-import { uniqueEmail } from "./helpers";
+import { hadTheirTrial, uniqueEmail } from "./helpers";
 import { axe, connection, fits, go, heading, kept, open, openOn, PHONE, problem, ready, SIZES, switchOn, uniqueLink, wall } from "./start";
 
 /**
@@ -77,6 +78,8 @@ for (const [on, viewport] of SIZES) {
       // Payments are open on one and closed, as on the site today, on the other.
       const closed = viewport !== PHONE;
       if (closed) await page.request.get("/dev/payments?state=closed", { maxRedirects: 0 });
+      // With a free trial still to have, the end says that instead (below).
+      await hadTheirTrial(page);
       await begin(page, { link });
       const building = page.getByRole("heading", { name: "Building your exhbt" });
       await expect(building).toBeVisible();
@@ -176,6 +179,21 @@ test("the project's own steps, findings and next step come back with the draft",
   expect(((await (await page.request.post("/api/exhbts/draft", { data: { buildId } })).json()) as { work: unknown }).work).toEqual(work);
 });
 
+test("with the free trial still to have, the end offers it and leads to Billing", async ({ page }) => {
+  await standIn(page, () => "");
+  await begin(page);
+  await expect(done(page)).toBeVisible({ timeout: 60_000 });
+  await go(page).click();
+  const online = page.getByRole("button", { name: /Put it online/ });
+  await expect(online).toContainText(`Free for ${TRIAL_DAYS} days.`);
+  await online.click();
+  await expect(page.locator(".start-sheet")).toContainText(TRIAL_OF_IT);
+  await axe(page, "the trial's offer");
+  await go(page).click();
+  await expect(page).toHaveURL(/\/account\/billing$/, { timeout: 60_000 });
+  await expect(page.locator("[data-trial-card]")).toBeVisible();
+});
+
 test("a write-up that fails says so, takes no draft, and a second try works", async ({ page }) => {
   let notes = "stand-in: fail";
   await standIn(page, () => notes);
@@ -238,6 +256,31 @@ test("a refresh half way, and a second page, still make one project from one dra
   expect([...asked, ...more], "one draft").toHaveLength(1);
   expect((await state(page)).projects).toBe(1);
   await expect(main(page).locator("[data-lead=chart], [data-lead=image]")).toBeVisible();
+});
+
+test("each step of How I did it is read whole, on a phone and beside a graph", async ({ page }) => {
+  await standIn(page, () => "");
+  await begin(page);
+  await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  const steps = wall(page).locator(".start-steps");
+  await expect(steps).toBeVisible();
+  // As long as a step can be, and one word wider than the frame.
+  const long = "Timed 212 visits across four weeks and removed the mis-scanned repeats";
+  for (const words of [null, long]) {
+    for (const [width, height] of [[320, 640], [360, 640], [390, 844], [412, 915], [820, 1180], [1024, 768], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      const cut = await steps.evaluate((list, words) => {
+        if (words) for (const li of list.children) li.textContent = words;
+        const piece = list.closest("[data-piece]")!, frame = list.closest("[data-frame]")!;
+        const [p, f, under] = [piece.getBoundingClientRect(), frame.getBoundingClientRect(), piece.querySelector("h3")!.getBoundingClientRect()];
+        return [...list.children]
+          .filter((li) => li.scrollWidth > li.clientWidth || li.scrollHeight > li.clientHeight + 1 || li.getBoundingClientRect().bottom > under.top + 0.5)
+          .map((li) => li.textContent)
+          .concat(p.bottom > f.bottom + 0.5 || under.bottom > p.bottom ? ["the piece runs out of its frame"] : []);
+      }, words);
+      expect(cut, `${words ? "long steps" : "the steps"} at ${width}`).toEqual([]);
+    }
+  }
 });
 
 test("refreshed once it is finished, the page still has a graph: by now the picture picked from their file", async ({ page }) => {

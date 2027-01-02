@@ -168,7 +168,7 @@ export function SkillRadar({ title, skills, showAfter, note, layout }: Props) {
           <span className="text-sm font-semibold text-ink">{title}</span>
           <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-graphite" aria-hidden>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block size-2.5 rounded-[2px]" style={{ background: SERIES_LIGHT }} />
+              <span className="inline-block size-2.5 rounded-[2px] forced-color-adjust-none" style={{ background: SERIES_LIGHT }} />
               {showAfter ? <Room text={youLabel} room={YOU_LABEL.after} /> : youLabel}
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -297,7 +297,7 @@ export function SkillRadar({ title, skills, showAfter, note, layout }: Props) {
                 style={style}
               >
                 {state === "below" ? <UpMarker /> : <BagMarker />}
-                <span className="block text-[0.72rem] font-semibold text-ink sm:text-[0.85rem]">{p.skill}</span>
+                <span className="block text-[min(0.72rem,3.6vw)] font-semibold text-ink sm:text-[0.85rem]">{p.skill}</span>
               </div>
             );
           })}

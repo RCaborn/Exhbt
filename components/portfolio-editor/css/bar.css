@@ -32,6 +32,9 @@
     gap: var(--spacing-2);
     min-width: 0;
   }
+  .pe-sheet-part > .pe-bar-end {
+    flex-wrap: wrap;
+  }
   /* Short of room, only the save status gives way, to an ellipsis: a button's word is never cut. */
   .pe-bar > .pe-bar-start,
   .pe-bar-end > :not(.pe-save),
@@ -43,6 +46,22 @@
   @media (width < 48rem) {
     .pe-bar :has(> [role="toolbar"]) {
       padding-inline: var(--spacing-2) 0;
+    }
+  }
+  /* The main button gives way after the save status: in letters too large for one line its words take two. */
+  @media (width < 48rem) {
+    .pe-bar-end > .pe-save {
+      flex-shrink: 999;
+    }
+    .pe-bar-end > [data-bar-primary] > .astryx-button {
+      flex-shrink: 1;
+      min-width: min-content;
+      padding-inline: min(var(--spacing-3), 3.1vw);
+      height: auto;
+      min-height: var(--size-element-sm);
+      & span {
+        white-space: normal;
+      }
     }
   }
   /* Where the page stands: a dot in its colour and the word (no Badge for a status, decision 0033).
@@ -125,6 +144,7 @@
   /* ---------- The Look menu ---------- */
   .pe-look {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-3);
     width: min(26rem, 100%);
   }
@@ -233,8 +253,16 @@
   /* ---------- Job links (the compact list is drawn on the server: app/(app)/portfolio/JobLinksSection.tsx) ---------- */
   .pe-joblinks {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-3);
     width: min(26rem, 100%);
+  }
+  /* The job's name keeps 8rem beside "Live" and Edit. In large letters it stands between them, on a line of its own. */
+  .pe-joblinks .astryx-list-item {
+    flex-wrap: wrap;
+    & > :has(.pe-joblink-name) {
+      flex: 1 1 8rem;
+    }
   }
   .pe-joblink-name {
     font-weight: var(--font-weight-semibold);
@@ -264,6 +292,7 @@
      the sheet, and measured the sheet's words against the page. */
   .astryx-drawer[data-sheet] {
     z-index: 1;
+    overflow-wrap: break-word;
   }
   /* A sheet's one scroller holds its head, its form and its foot (ui/Sheet.tsx). The head and the foot stay at its ends,
      in glass, and a field the focus goes to stops clear of them. */
@@ -297,6 +326,7 @@
   }
   .pe-sheet-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-6);
   }
   .pe-sheet-lead {
@@ -304,6 +334,7 @@
   }
   .pe-sheet-part {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-3);
   }
   .pe-sheet-part h3 {
@@ -317,6 +348,7 @@
   }
   .pe-checks {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-2);
     margin: 0;
     padding: 0;
@@ -326,6 +358,9 @@
     display: flex;
     align-items: flex-start;
     gap: var(--spacing-2);
+  }
+  .pe-check > * {
+    min-width: 0;
   }
   .pe-check-mark {
     flex-shrink: 0;
@@ -490,14 +525,15 @@
   }
   [data-first-run="narrow"] .pe-first-head,
   .pe-first-note {
-    flex-wrap: nowrap;
     align-items: center;
   }
+  .pe-first-note {
+    flex-wrap: nowrap;
+  }
+  /* The words give way to the buttons beside them, down to 10rem. In large letters the buttons go under them. */
   .pe-first-line {
+    flex: 1 1 10rem;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .pe-first-todo {
     display: flex;

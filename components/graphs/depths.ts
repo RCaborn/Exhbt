@@ -1,0 +1,44 @@
+import { stagesOf, type Stage } from "@/lib/graphs/stages";
+import { luckOffered } from "@/lib/graph-recipe";
+import type { PortfolioTheme } from "@/lib/portfolio-themes";
+import { checked, keep, lineWidths, lookOf, WIDTHS } from "./drawn";
+import { luckWords, type DealtWords } from "./luck-words";
+
+/**
+ * What a graph can say when a reader asks more of it (decision 0057): "How it was done", its stages with a line of words
+ * each, and "Could it be luck?", the words round the pile. All of it is worked out here, where the page is made, and goes
+ * to the browser as text. This file brings every form of graph and the engine's words with it, so a reader's page never
+ * loads it: the server calls it (components/exhbt/project-dress.tsx), and the editor fetches it for "See as a visitor".
+ */
+export type Depths = {
+  /** Two to four stages, the last of them the finished picture. */
+  how?: Stage[];
+  /** Only where the student has let readers ask, and the browser can have the rows. */
+  luck?: DealtWords;
+};
+
+/**
+ * `line` is the drawing at the end of a story's steps, which has widths of its own. `rowsUrl` is null for a graph whose
+ * rows a browser can't have, and then there is nothing to deal. Undefined when the graph has nothing more to say; anything
+ * that goes wrong here costs the buttons and never the graph.
+ */
+export const depthsOf = (recipe: unknown, rows: unknown, theme: PortfolioTheme, { line = false, rowsUrl }: { line?: boolean; rowsUrl?: string | null } = {}): Depths | undefined =>
+  keep(`depths ${line} ${rowsUrl === null} ${theme.id}`, recipe, rows, () => {
+    const graph = checked(recipe, rows);
+    if (!graph) return undefined;
+    const how = tried(() => stagesOf(graph, line ? lineWidths(theme) : WIDTHS, lookOf(theme))) ?? [];
+    const own = luckOffered(graph.recipe) && rowsUrl !== null ? tried(() => luckWords(graph)) : null;
+    if (!how.length && !own) return undefined;
+    const { sure: _theirs, ...luck } = own ?? { sure: [] };
+    void _theirs; // What only the student can answer is asked in their sheet, and nowhere else.
+    return { ...(how.length ? { how } : {}), ...(own ? { luck: luck as DealtWords } : {}) };
+  });
+
+function tried<T>(make: () => T): T | null {
+  try {
+    return make();
+  } catch (e) {
+    console.error("graph depths not made", (e as Error).message);
+    return null;
+  }
+}

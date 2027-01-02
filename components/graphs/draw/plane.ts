@@ -1,10 +1,12 @@
-import { clump, pile, r1, radius } from "./marks";
+import { stepped } from "@/lib/graphs/steps";
+import { apart, clump, pile, r1, radius } from "./marks";
 import { datesOf, dateTicks, logTicks, mean, median, nice, scale, ticks, undated, type Scale, type Tick, startsAt } from "./scale";
 import { LEAD, type Graph, type Scene, type Shade, type Line } from "./scene";
 import { EDGE, endNames, fitRows, keyed, noteLine, turned, type Tag } from "./kit";
 import { match } from "./slice";
-import { fill, cell, dateShow, forEach, lineIs, number, unit, wrap } from "./text";
+import { fill, cell, dateShow, forEach, howOf, lineIs, number, unit, wrap } from "./text";
 import { levels as flat, mainStep } from "./levels";
+import { inTitle } from "./order";
 import { EACH, type Box } from "./place";
 
 export const tickSize = (s: Scene) => (s.phone ? 13 : 14);
@@ -21,7 +23,10 @@ export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: nu
   const z = tickSize(s);
   for (const t of ts) {
     const at = y(t.v);
-    if (o.grid) s.line("ground", `M${r1(left)} ${r1(at)}H${r1(right)}`, "gx-grid");
+    if (o.grid) {
+      s.line("ground", `M${r1(left)} ${r1(at)}H${r1(right)}`, "gx-grid");
+      s.room.grids.push([left, right, at]);
+    }
     if (s.words) s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], left - 8, at - z * 0.62, "end");
   }
   if (s.words && name)
@@ -32,19 +37,60 @@ export function leftAxis(s: Scene, y: Scale, ts: Tick[], left: number, right: nu
       top,
     );
 }
-export function footAxis(s: Scene, x: Scale, ts: Tick[], foot: number, left: number, right: number, name: string, o: { grid?: number; gap?: number } = {}) {
+/** Two scales of one measure name it once, on the upright one: "Phone on desk, reaction time" and then "Phone in other room". */
+const once = (foot: string, up: string, measure?: string): string => {
+  if (!measure || !up.toLowerCase().includes(measure.toLowerCase())) return foot;
+  const at = foot.toLowerCase().indexOf(`, ${measure.toLowerCase()}`);
+  return at < 3 ? foot : foot.slice(0, at) + foot.slice(at + 2 + measure.length);
+};
+export function footAxis(
+  s: Scene,
+  x: Scale,
+  ts: Tick[],
+  foot: number,
+  left: number,
+  right: number,
+  name: string,
+  o: { grid?: number; gap?: number; /** Filled with the numbers that had room. */ shown?: number[] } = {},
+) {
   const z = tickSize(s),
     gap = o.gap ?? 6;
+  const spot = (t: Tick) => {
+      const w = s.m(t.text, z, t.named ? "b" : "r");
+      return { w, cx: Math.max(w / 2, Math.min(s.w - w / 2, x(t.v))) };
+    },
+    apart = (a: { w: number; cx: number }, b: { w: number; cx: number }) => Math.abs(a.cx - b.cx) >= (a.w + b.w) / 2 + 9,
+    said = ts.filter((t) => t.text),
+    // The title's own places have their numbers first, then the two ends of the scale, which say how far it runs. Those between give way to them.
+    kept = new Map(ts.filter((t) => t.named).map((t) => [t, spot(t)]));
+  for (const t of s.words ? [said[0], said.at(-1)] : [])
+    if (t && !kept.has(t) && [...kept.values()].every((k) => apart(k, spot(t)))) kept.set(t, spot(t));
+  // Where the numbers of an even scale are too many, every second one is there, or every third: never the first two and then none.
+  const step = said.length > 3 ? (x(said.at(-1)!.v) - x(said[0]!.v)) / (said.length - 1) : NaN,
+    even = said.every((t, i) => Math.abs((x(t.v) - x(said[0]!.v)) / step - i) < 0.05),
+    clear = (t: Tick): boolean => [...kept.values()].every((k) => apart(k, spot(t))),
+    every = !even
+      ? 1
+      : ([1, 2, 3, 4, 5].find((n) => {
+          const l = said.filter((t, i) => i % n === 0 && !kept.has(t) && clear(t)).map(spot);
+          return l.slice(1).every((q, i) => apart(l[i]!, q));
+        }) ?? 1);
   let reach = -Infinity;
   for (const t of ts) {
     const at = x(t.v),
-      w = s.m(t.text, z, "r"),
-      cx = Math.max(w / 2, Math.min(s.w - w / 2, at));
+      { w, cx } = spot(t);
     if (o.grid !== undefined) s.line("ground", `M${r1(at)} ${r1(o.grid)}V${r1(foot)}`, "gx-grid");
     s.line("ground", `M${r1(at)} ${r1(foot + gap)}v5`, "gx-tick");
-    if (s.words && t.text && cx - w / 2 > reach + 9) {
-      s.write("ground", [{ text: t.text, size: z, tone: "muted", tick: true }], cx, foot + gap + 7, "middle");
+    if (s.words && t.text && cx - w / 2 > reach + 9 && (kept.has(t) || (clear(t) && said.indexOf(t) % every === 0))) {
+      s.write(
+        "ground",
+        [{ text: t.text, size: z, tick: true, ...(t.named ? { tone: "ink" as const, weight: "b" as const } : { tone: "muted" as const }) }],
+        cx,
+        foot + gap + 7,
+        "middle",
+      );
       reach = cx + w / 2;
+      o.shown?.push(t.v);
     }
   }
   if (s.words && name) {
@@ -100,6 +146,8 @@ function fitted(xs: number[], ys: number[]) {
   return { k: p / q, c: b - (p / q) * a };
 }
 
+/** Not a thing there can be more of: a score or a rate is higher. */
+const SCORED = /\b(?:scores?|ratio|index|rate|rating|grade|mark|level|density|average)$/i;
 export function plane(s: Scene, g: Graph) {
   const r = g.r,
     xn = r.x!,
@@ -120,7 +168,7 @@ export function plane(s: Scene, g: Graph) {
   const xs = rows.map((i) => X[i]!),
     ys = rows.map((i) => Y[i]!);
   const kinds = new Set(xs).size,
-    columns = kinds <= 24 && rows.length >= kinds * 2.5;
+    columns = stepped(xs);
 
   // Which rows are picked out. A slice that names a group and something more rings the rows and keeps the whole group strong.
   const mark = g.fact(r.mark),
@@ -129,6 +177,15 @@ export function plane(s: Scene, g: Graph) {
   const inGroup = (i: number) => (by && group !== null ? by.v![i] === group : false);
   const ringed = picked && by && group !== null && rows.some((i) => inGroup(i) && !picked[i]) ? rows.filter((i) => picked[i]) : null,
     L = g.leads();
+  // Of two groups the later is dark. Of three nobody is, unless the title calls it by name.
+  const late = !by?.levels
+    ? []
+    : by.levels.length < 3
+      ? [by.levels.length - 1]
+      : inTitle(
+          g,
+          by.levels.map((l) => g.called(l)),
+        );
   // More than a dozen are too many to ring: then only they are dark, the rest of their group keeps the usual shade, and the other groups step back.
   const slice = !!ringed && ringed.length > 12;
   const strong = (i: number) =>
@@ -141,7 +198,7 @@ export function plane(s: Scene, g: Graph) {
         : by && group !== null
           ? inGroup(i)
           : by && !picked
-            ? by.v![i] === by.levels!.length - 1
+            ? late.includes(by.v![i]!)
             : !!picked?.[i];
   const shade = (i: number): Exclude<Shade, "ink"> => (strong(i) ? "strong" : slice && !inGroup(i) ? "quiet" : "soft");
 
@@ -253,7 +310,15 @@ export function plane(s: Scene, g: Graph) {
           ? yt
           : ticks(x0, x1, nx).filter((t) => t.v >= Math.min(...xs) - 1e-9 || !columns);
   leftAxis(s, y, yt, left, right, title, 0, { grid: rows.length < 400 && !same });
-  let end = footAxis(s, x, xt, foot, left, right, show ? datesOf(g.title(xn), undated(Math.min(...xs), Math.max(...xs), xt, show)) : g.title(xn));
+  let end = footAxis(
+    s,
+    x,
+    xt,
+    foot,
+    left,
+    right,
+    show ? datesOf(g.title(xn), undated(Math.min(...xs), Math.max(...xs), xt, show)) : once(g.title(xn), title, r.names.measure),
+  );
   frame(s, left, top, right, foot);
   if (!ly && y0 > 0 && !flip) s.said.push(startsAt(y0, yt, (t) => unit(t, yc.unit), "The upright scale"));
   if (lx || ly) s.said.push(lx && ly ? "Both scales are logarithmic" : `The ${ly ? "upright" : "across"} scale is logarithmic`);
@@ -272,7 +337,18 @@ export function plane(s: Scene, g: Graph) {
         half,
       ).forEach((o, k) => px.set(is[k], x(v) + o));
   }
-  const at = (i: number): [number, number] => [px.get(i) ?? x(X[i]!), y(Y[i]!)];
+  const beside = new Map(
+    columns
+      ? []
+      : apart(
+          rows.map((i) => [x(X[i]!), y(Y[i]!)] as const),
+          2 * rad + 1,
+        ).map((o, k) => [rows[k]!, o] as const),
+  );
+  const at = (i: number): [number, number] => {
+    const o = beside.get(i);
+    return [(px.get(i) ?? x(X[i]!)) + (o?.[0] ?? 0), y(Y[i]!) + (o?.[1] ?? 0)];
+  };
   const hot = rows.filter(strong),
     rest = rows.filter((i) => !strong(i)),
     bold = rad * 1.25;
@@ -285,7 +361,7 @@ export function plane(s: Scene, g: Graph) {
     if (few && strong(i)) s.room.hold({ x: a - bold, y: b - bold, w: 2 * bold, h: 2 * bold }, "mark");
   }
   for (const sh of ["quiet", "soft"] as const) s.marks("marks", sh, rest.filter((i) => shade(i) === sh).map(at), rad);
-  s.marks(by && !slice ? "groups" : "finding", "strong", hot.map(at), bold, { halo: (!!by && !slice) || (few && !across) });
+  s.marks(by && !slice ? "groups>marks" : "finding", "strong", hot.map(at), bold, { halo: (!!by && !slice) || (few && !across) });
 
   const named = Math.max(key, Math.max(1, nameRows(s, title).length) * z * LEAD) + 4,
     all: Box = { x: left + 2, y: s.words ? named : 0, w: right - left - 2, h: foot - named - 4 };
@@ -293,7 +369,7 @@ export function plane(s: Scene, g: Graph) {
 
   // The middle of each column, joined, one run per group.
   let joins = "";
-  const told: { p: [number, number]; t: string }[] = [];
+  const told: { p: [number, number]; t: string; /** Where it stands, for the line under a graph that has no room for it. */ at: string }[] = [];
   const ends: { shade: Shade; name: string; pts: [number, number][] }[] = [];
   if (columns) {
     const mid = (r.centre ?? (r.facts.some((f) => f.kind === "mean") ? "mean" : "median")) === "mean" ? mean : median,
@@ -302,7 +378,7 @@ export function plane(s: Scene, g: Graph) {
       ? by.levels.map((name, k) => ({
           name,
           is: rows.filter((i) => by.v![i] === k),
-          shade: ((L ? L.includes(k) : k === group || (group === null && k === by.levels!.length - 1)) ? "strong" : "soft") as Shade,
+          shade: ((L ? L.includes(k) : k === group || (group === null && late.includes(k))) ? "strong" : "soft") as Shade,
         }))
       : [{ name: "", is: rows, shade: "ink" as Shade }];
     // A group with a line fitted through it already has its line.
@@ -317,11 +393,11 @@ export function plane(s: Scene, g: Graph) {
       });
       // Two groups take their own shades and a plain line; one group gets ink, with a bar at each average.
       if (fit === null || q.name !== by!.levels![fit])
-        s.line("guides", d, `gx-run ${q.shade === "ink" ? "gx-ink" : q.shade === "strong" ? "gx-s-strong" : "gx-s-deep"}`);
+        s.line("guides>groups", d, `gx-run ${q.shade === "ink" ? "gx-ink" : q.shade === "strong" ? "gx-s-strong" : "gx-s-deep"}`);
       if (q.shade === "ink") {
         const bar = Math.min(gap, 10);
-        for (const c of ["gx-mean-back", "gx-mid"]) s.line("guides", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), c);
-        for (const [a, b] of pts) s.room.line([a - bar, b], [a + bar, b], 2);
+        s.behind("guides>groups", pts.map(([a, b]) => `M${r1(a - bar)} ${r1(b)}h${r1(2 * bar)}`).join(""), "gx-mid");
+        for (const [a, b] of pts) s.room.line([a - bar, b], [a + bar, b], 2, false, true);
       }
       pts.forEach((p, k) => {
         if (!k || (cut !== undefined && vs[k - 1] < cut && vs[k] >= cut)) return;
@@ -329,14 +405,24 @@ export function plane(s: Scene, g: Graph) {
       });
       ends.push({ shade: q.shade, name: q.name, pts });
       // "From 65 mm to 34 mm": an average the title gives is marked and printed where it stands on the line.
-      if (!by && s.words && mid === mean) {
-        const mids = vs.map((v) => mean(q.is.filter((i) => X[i] === v).map((i) => Y[i]!)));
+      if ((by ? q.shade === "strong" && sets.filter((o) => o.shade === "strong").length === 1 : mid === mean) && s.words) {
+        const mids = vs.map((v) => mid(q.is.filter((i) => X[i] === v).map((i) => Y[i]!)));
         for (const id of [...new Set([...r.title.matchAll(/\{([FS]\d+)\}/g)].map((h) => h[1]!))]) {
           const f = g.value(id);
-          if (!f || !("text" in f) || (f as { unit?: string }).unit !== yc.unit) continue;
+          if (
+            !f ||
+            !("text" in f) ||
+            ((f as { unit?: string }).unit !== yc.unit && !("cols" in f && f.cols[0] === yn && ["mean", "median"].includes(f.kind)))
+          )
+            continue;
           const dp = /\.(\d+)/.exec(f.text)?.[1]?.length ?? 0,
             k = mids.findIndex((t) => Math.abs(t - f.value) <= 0.5 * 10 ** -dp + 1e-9);
-          if (k >= 0) told.push({ p: pts[k]!, t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit) });
+          if (k >= 0)
+            told.push({
+              p: pts[k]!,
+              at: unit(number(vs[k]!, xc.dp ?? 0), xc.unit),
+              t: f.text.includes(yc.unit ?? "") ? f.text : unit(f.text, yc.unit),
+            });
         }
         if (told.length > 3) told.length = 0;
       }
@@ -396,17 +482,21 @@ export function plane(s: Scene, g: Graph) {
   }
 
   if (joins) s.said.push(joins);
+  // "Fell from 6.1 to 2.4" is two places on one line, and neither is the finding by itself.
+  const both = !!by && told.length > 1;
+  if (by && !both) told.length = 0;
   if (told.length) {
     s.marks(
       "finding",
       "strong",
       told.map((q) => q.p),
       bold,
-      { halo: true },
+      { halo: true, mean: true },
     );
     for (const q of told)
       s.callout("finding", [[{ text: q.t, size: s.phone ? 19 : 22, weight: "f" }]], { x: q.p[0], y: q.p[1], r: bold + 2 }, plot, {
         must: true,
+        ...(both ? { say: `${q.t} at ${q.at}` } : {}),
         near: 6,
         far: 200,
         prefer: [q.p[0] < (left + right) / 2 ? 1 : -1, -1],
@@ -439,7 +529,7 @@ export function plane(s: Scene, g: Graph) {
   const noted = (g.noted()?.rows ?? []).filter((i) => rows.includes(i)),
     by1 = noted.length && noted.length < rows.length ? noted : null,
     tip = by1 ? undefined : g.tip(rows, yn),
-    rings = by1 && by1.length <= 3 ? by1 : tip !== undefined ? [tip] : slice ? [] : (ringed ?? (hot.length <= 3 ? hot : []));
+    rings = both ? [] : by1 && by1.length <= 3 ? by1 : tip !== undefined ? [tip] : slice ? [] : (ringed ?? (hot.length <= 3 ? hot : []));
   // A picked-out column gets one outline; its marks sit too close for one each.
   const col = columns && rings.length > 2 && new Set(rings.map((i) => X[i])).size === 1;
   if (col) {
@@ -466,7 +556,7 @@ export function plane(s: Scene, g: Graph) {
     const is = rows.filter((i) => picked![i]).map((i) => at(i)[0]);
     flat(s, g, [mid1], x, y, [x0, x1], plot, undefined, own1, () => [[Math.min(...is) - rad, Math.max(...is) + rad]])();
   }
-  const note = own1 >= 0 ? null : g.note(),
+  const note = own1 >= 0 || both ? null : g.note(),
     target = by1 ?? (rings.length ? rings : hot);
   let noteAt: Box | null = null;
   if (note && target.length) {
@@ -517,7 +607,9 @@ export function plane(s: Scene, g: Graph) {
             who && !g.words(r.note).toLowerCase().includes(who.toLowerCase())
               ? wrap(who, m, s.tag, "b", s.m).map((text) => ({ text, weight: "b" as const }))
               : [];
-        return n.length ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))] : l;
+        return n.length
+          ? [...l.filter((q) => q.weight === "f"), ...n, ...l.filter((q) => q.weight !== "f").map((q) => ({ ...q, weight: undefined }))]
+          : l;
       };
     noteAt = s.tell(said1, max, to, plot, { say: noteLine(g, note) });
   }
@@ -551,7 +643,8 @@ export function plane(s: Scene, g: Graph) {
       const f = g.value(r.guide.at),
         step = (f as { step?: number } | undefined)?.step ?? 1,
         num = f && note?.big?.startsWith(f.text) ? "" : f ? f.text : "",
-        rising = !!f && f.value > 0 && !yc.unit && g.name(yn).split(" ").length < 4;
+        plainY = g.name(yn).replace(/,(?!\d).*$/, ""),
+        rising = !!f && f.value > 0 && !yc.unit && plainY.split(" ").length < 4;
       const text = r.guide.name
         ? r.guide.name.includes(num) && num
           ? r.guide.name
@@ -561,8 +654,8 @@ export function plane(s: Scene, g: Graph) {
           : r.guide.kind === "fit"
             ? num && f && "kind" in f && f.kind === "slope" && (xc.unit || step !== 1) && !lx && !ly
               ? rising
-                ? `${num} more ${low(g.name(yn).replace(/,(?!\d).*$/, ""))} ${forEach(step, xc.unit, true, xc.name)}`
-                : `${num} ${forEach(step, xc.unit, false, xc.name)}`
+                ? `${num} ${SCORED.test(plainY) ? "higher" : `more ${low(plainY)}`} ${forEach(step, xc.unit, true, g.name(xn))}`
+                : `${num} ${forEach(step, xc.unit, false, g.name(xn))}`
               : ""
             : num;
       // A number the write-up works out from the slope in the same breath ("a gradient of 4.0, which gives k = 9.8") stands under it, or a title that gives it has nothing in the picture.
@@ -595,6 +688,7 @@ export function plane(s: Scene, g: Graph) {
             all,
             { must: true, near: 14, far: 240, prefer: [0.7, 0.7] },
           );
+        else if (r.guide.kind === "level") s.lineName(text, guideLine, all, 6);
         else
           void (
             s.along("guides", [{ text }], guideLine, all, { gap: 6, end: "end", clean: true }) ??
@@ -644,6 +738,7 @@ export function plane(s: Scene, g: Graph) {
           ...(lab(i) ? [{ text: `${g.name(yn).replace(/,(?!\d).*$/, "")} ${cell(yc, i)}` }] : [{ text: g.name(yn).replace(/,(?!\d).*$/, "") }]),
           { text: xc.type === "date" ? cell(xc, i) : `${g.name(xn).replace(/,(?!\d).*$/, "")} ${cell(xc, i)}` },
           ...(by ? [{ shade: shade(i), text: cell(by, i) }] : []),
+          ...howOf(yc, i),
         ],
       };
     },
@@ -715,7 +810,7 @@ function differences(
   // Its number stands clear over the zero line, to the right of its own line, or to the left where the edge is in the way.
   const said = `${m > 0 ? "+" : ""}${f?.text ?? number(m, (yc.dp ?? 0) + (far < 10 ? 1 : 0))} on average`,
     over = x(m) + 6 + s.m(said, s.tag, "b") > s.w - EDGE;
-  s.line("finding", `M${r1(x(m))} ${r1(base - high - 24)}V${r1(base + 6)}`, "gx-mean");
+  s.behind("finding", `M${r1(x(m))} ${r1(base - high - 24)}V${r1(base + 6)}`, "gx-mean");
   s.write("finding", [{ text: said, weight: "b" }], x(m) + (over ? -6 : 6), base - high - 32, over ? "end" : "start", { halo: true });
   void all;
   return footAxis(

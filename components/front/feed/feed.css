@@ -38,10 +38,13 @@
     --most: 1;
     /* Where an essay's dates have their line. */
     --line: 3.25rem;
+    /* How far the second page comes up over the end of the first (whole rows). */
+    --tail: 0px;
     position: relative;
   }
   .front-top:not([data-graphs]) .front-feed {
     --rest: 23rem;
+    --tail: calc(6 * var(--row));
   }
   .front-cut {
     position: relative;
@@ -77,8 +80,19 @@
   .front-cut:nth-last-child(2) > .front-face > div {
     padding-bottom: 3.625rem;
   }
+  /* The first page ends in white here, so that its file shows under the glass at rest. The second page comes up over most
+     of that, and its file begins where the first one ends, as it would without. */
   .front-top:not([data-graphs]) .front-cut:first-child > .front-face > div {
     padding-bottom: 13rem;
+  }
+  .front-cut + .front-cut {
+    margin-top: calc(-1 * var(--tail));
+  }
+  .front-cut + .front-cut > .front-file {
+    top: var(--tail);
+  }
+  .front-cut:first-child {
+    --tail: 0px;
   }
   /* The hairline round the page, and round the file. Drawn inside, so the moving window has nothing to cut. */
   .front-face > div::after,
@@ -240,6 +254,10 @@
   }
   .front-feed-bars {
     padding: 14px 0 6px;
+  }
+  /* Into the sheet's own margin, so the title keeps its one line on a phone 360px wide, and the button its place on the first screen. */
+  .front-feed-bars .front-chart-title {
+    margin-right: -1rem;
   }
 
   /* ---- the file: rows large enough to read ---- */
@@ -466,13 +484,13 @@
         animation: front-feed-heads auto linear both;
         animation-timeline: --front-cut;
         /* As far as the file's last row, at the glass's own pace. */
-        animation-range: exit-crossing var(--under) exit-crossing calc(100% - var(--gap) - var(--odd) - var(--pane) / 2 + 1px);
+        animation-range: exit-crossing calc(var(--under) + var(--tail)) exit-crossing calc(100% - var(--gap) - var(--odd) - var(--pane) / 2 + 1px);
       }
       /* The name on the glass turns as the second file reaches it. */
       .front-feed[data-feed="scroll"] .front-pane-name b {
         animation: front-feed-first auto step-end both;
         animation-timeline: --front-second;
-        animation-range: exit-crossing exit-crossing 1px;
+        animation-range: exit-crossing var(--tail) exit-crossing calc(var(--tail) + 1px);
       }
       .front-feed[data-feed="scroll"] .front-pane-name b + b {
         animation-name: front-feed-second;
@@ -768,6 +786,7 @@
     }
     .front-top:not([data-graphs]) .front-feed {
       --rest: 22rem;
+      --tail: calc(5 * var(--row));
     }
     .front-face > div {
       padding-bottom: 4.375rem;

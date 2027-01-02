@@ -44,6 +44,8 @@
   }
 
   .site-nav {
+    /* Where the letters are too large for one row, Menu and Account stand under the logo. */
+    flex-wrap: wrap;
     /* The gutter, plus whatever the window has beyond the 78rem line. */
     --site-gutter: max(var(--spacing-4), (100% - 78rem) / 2 + var(--spacing-4));
     /* TopNavHeading pads its logo by --spacing-2; the start side gives that back so the logo sits on the gutter. */
@@ -71,10 +73,19 @@
     pointer-events: none;
     z-index: 30;
   }
+  .site-nav > :first-child {
+    min-width: min-content;
+    /* The room between the logo and the links is the links' own, so there is none where they are in the Menu. */
+    column-gap: 0;
+  }
+  .site-nav .site-links {
+    margin-inline: var(--spacing-4) calc(var(--spacing-4) + var(--spacing-2));
+  }
   .site-float .site-nav {
     background: transparent;
     border: 0;
-    height: var(--site-bar);
+    height: auto;
+    min-height: var(--site-bar);
     padding-block: 0;
     pointer-events: auto;
   }
@@ -122,11 +133,10 @@
   }
 
   /* The links fill the room between the logo and the end controls, and sit in its middle. The heading's
-     padding and the start slot's gap are given back on the far side, so the middle is the same as today's. */
+     padding and the room before them are given back on the far side, so the middle is the same as today's. */
   .site-nav :has(> .site-links) {
     flex: 1 1 auto;
     justify-content: center;
-    margin-inline-end: calc(var(--spacing-4) + var(--spacing-2));
   }
   .site-links > ul {
     display: flex;

@@ -142,11 +142,19 @@ export const JOB_LINKS_LIVE = true;
 export const EXHBTS_PER_JOB_LINK = 4;
 
 /**
- * What a referrer gets when someone they referred makes a first payment: account credit in Stripe
- * (a customer balance), in pence and as shown. Referrals are built but off (lib/referrals.ts).
+ * What somebody gets when a new student they sent pays for a first year: money, in pence and as shown. Off while the switch in
+ * lib/affiliates-switch.ts is (decision 0062). A sale keeps what it was worth on its day, so a change here is for later ones.
  */
-export const REFERRAL_CREDIT_PENCE = 500;
-export const REFERRAL_CREDIT = "£5";
+export const AFFILIATE_PENCE = 500;
+export const AFFILIATE_REWARD = "£5";
+
+/**
+ * The free trial (decision 0069): which plan it is and for how many days. No card, and nothing is ever charged by it. It is there
+ * while the switch in lib/trial-switch.ts is on. A trial somebody has started keeps the plan and the end it was given, so a
+ * change here is for later ones.
+ */
+export const TRIAL_DAYS = 7;
+export const TRIAL_PLAN = "premium" satisfies Plan;
 
 /** Shown when a free account has used its roadmaps for the month (builder or project-ideas gate). */
 export function freeRoadmapLimitMessage(): string {

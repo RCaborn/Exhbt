@@ -41,10 +41,13 @@ const BASELINE = {
   "app/(marketing)": 1,
   // The admin board's one slider (decision 0061): Astryx's Slider is most of what the board's script may weigh, and this draws and moves with none.
   "components/admin": 1,
+  // The slider on /affiliates (decision 0062), for the same reason. Its number is printed beside it.
+  "components/affiliates": 1,
   "components/editor": 30,
   // The new Home and Pricing (decision 0051). The looks, the jobs and the cover are never drawn: their labels are the pictures,
-  // and they answer with no script. The name field keeps what was typed before the script came.
-  "components/front": 4,
+  // and they answer with no script. The name field keeps what was typed before the script came, and so does the gallery's
+  // (/go/gallery), which two places draw. The files in /go/final's heap are radio buttons, each drawn as its own label (0070).
+  "components/front": 6,
   "components/home": 2,
   "components/roadmap": 1,
   // The file, folder and photo pickers of the start (decision 0045): never drawn, opened by an Astryx Button.

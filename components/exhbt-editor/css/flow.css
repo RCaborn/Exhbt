@@ -32,8 +32,8 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 28px;
+    height: 28px;
     padding: 0;
     border: 1px solid var(--xp-outline-edge);
     border-radius: 999px;

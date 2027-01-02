@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { APIRequestContext } from "@playwright/test";
 import { ringOf } from "../lib/photo-ring";
 import { NEW_THEMES, themeById } from "../lib/every-theme";

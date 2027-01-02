@@ -14,7 +14,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { ENTITLEMENTS, PLAN_NAMES } from "@/lib/entitlements";
 import { headlineFor } from "@/lib/exhbt/headline";
 import { FREE_STAYS_PRIVATE, fullWhileClosed } from "@/lib/payments";
-import { canCreateExhbt, getPlan, limitsFor } from "@/lib/plan";
+import { OVER_LIMIT } from "@/lib/exhbt/publish-words";
+import { canCreateExhbt, getPlan, limitsFor, visibleOnPortfolio } from "@/lib/plan";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
@@ -51,6 +52,8 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
   const max = limitsFor(plan).exhbts;
   const room = canCreateExhbt(plan, exhbts);
   const canGoLive = ENTITLEMENTS[plan].publicPortfolio;
+  // The ones a visitor can open: one past the plan's count is published and shown to nobody.
+  const shown = new Set(visibleOnPortfolio(plan, exhbts).map((e) => e.id));
   const open = await paymentsOpen();
 
   // What the plan does and doesn't do here, while anyone can pay: first, with the upgrade.
@@ -133,7 +136,7 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
             {exhbts.map((e, i) => {
               const title = e.doc.title.trim() || "Untitled project";
               const headline = headlineFor(e.doc);
-              const viewHref = canGoLive && e.status === "published" && e.slug && profile.username ? `${portfolioHref(profile.username, host)}/${e.slug}` : null;
+              const viewHref = shown.has(e.id) && profile.username ? `${portfolioHref(profile.username, host)}/${e.slug}` : null;
               // Each exhbt is a card that lies in the page: the satin finish's ground and soft shadow (decision 0034).
               return (
                 <li
@@ -141,10 +144,10 @@ export default async function ExhbtsPage({ searchParams }: { searchParams: Promi
                   className="flex flex-col gap-3 rounded-[16px] border border-line bg-surface p-4 [background-image:var(--exhbt-finish-surface)] shadow-[var(--exhbt-shadow-rest)] sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
-                    <span className={canGoLive && e.status === "published" ? "chip" : "chip bg-mist text-graphite"}>
-                      {!canGoLive ? "Preview only" : e.status === "published" ? "Live" : "Draft"}
+                    <span className={shown.has(e.id) ? "chip" : "chip bg-mist text-graphite"}>
+                      {!canGoLive ? "Preview only" : shown.has(e.id) ? "Live" : e.status === "published" ? OVER_LIMIT : "Draft"}
                     </span>
-                    {canGoLive && e.status === "published" && e.hiddenOnPortfolio && <span className="chip ml-1.5 bg-mist text-graphite">Hidden from your exhbt</span>}
+                    {shown.has(e.id) && e.hiddenOnPortfolio && <span className="chip ml-1.5 bg-mist text-graphite">Hidden from your exhbt</span>}
                     <Link href={`/exhbts/${e.id}/edit`} className="link mt-1.5 block font-semibold break-words">
                       {title}
                     </Link>

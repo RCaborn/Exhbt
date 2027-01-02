@@ -4,7 +4,7 @@ import type { Chart } from "../lib/exhbt/charts";
 import { aiVersionOf, readAiVersion, replaceBlock, sameBlock } from "../lib/exhbt/draft-blocks";
 import { figureSentence } from "../lib/exhbt/drafted";
 import { withMarks } from "../lib/exhbt/marks";
-import { aiNumbers, checkRows, leftToCheck, notFoundLeft, numbersAsWritten, QUOTE_CHARS, thingsLeft, tickNumbers, withNewNumbers, withSources } from "../lib/exhbt/numbers";
+import { aiNumbers, checkRows, leftToCheck, notFoundLeft, numbersAsWritten, QUOTE_CHARS, rowWords, thingsLeft, tickNumbers, withNewNumbers, withSources } from "../lib/exhbt/numbers";
 import { withWorkVisual } from "../lib/exhbt/sections";
 import { normaliseNumber, numbersIn } from "../lib/exhbt/verify";
 import { diffEntry, applyUndo } from "../components/exhbt-editor/undo";
@@ -119,6 +119,43 @@ test.describe("the rows", () => {
     expect(rows[0]!.numbers).toEqual(values.map(String));
     expect(rows[0]!.quotes).toHaveLength(3);
     expect(leftToCheck(tickNumbers(got.doc, rows[0]!.numbers))).toEqual([]);
+  });
+
+  test("a time is one thing to check, however many numbers it is written with, and its tick takes both", () => {
+    const got = listed(fresh({ gap: text("The trip took 1:03, then 0:38."), sections: [findings("It fell to 0:38 over 5 trips.")] }), "It took 1 hour.\nTrips were 0:38 and 1:03 long.\nWe made 5 trips.");
+    // What is kept, and what waits, is every number, as it was.
+    expect(got.toCheck).toEqual(["1", "03", "0", "38", "5"]);
+    expect(thingsLeft(got.doc).numbers).toBe(3);
+    const rows = checkRows(got.doc, got.sources);
+    expect(rows.map((r) => [r.kind, r.path, rowWords(got.doc, r)])).toEqual([["found", "gap", ["1:03", "0:38"]], ["found", "sections.0.items.0", ["5"]]]);
+    // The line that holds the time, not the first one with a 1 in it.
+    expect(rows[0]!.quotes).toEqual(["Trips were 0:38 and 1:03 long."]);
+    expect(leftToCheck(tickNumbers(got.doc, rows[0]!.numbers))).toEqual(["5"]);
+  });
+
+  test("a time with one half in the files is not found, and is on one row with one tick", () => {
+    const got = listed(fresh({ gap: text("The trip took 1:47.") }), "We made 1 trip.");
+    const rows = checkRows(got.doc, got.sources);
+    expect(rows.map((r) => [r.kind, rowWords(got.doc, r)])).toEqual([["missing", ["1:47"]]]);
+    expect(leftToCheck(tickNumbers(got.doc, rows[0]!.numbers))).toEqual([]);
+    // Where it came from can't be read: still one row.
+    expect(checkRows(got.doc, null).map((r) => [r.kind, rowWords(got.doc, r)])).toEqual([["unknown", ["1:47"]]]);
+  });
+
+  test("the count is what the list shows: times that share a number, and one that stands alone as well", () => {
+    const shown = (gap: string) => {
+      const got = listed(fresh({ gap: text(gap) }), gap);
+      const each = checkRows(got.doc, got.sources).flatMap((r) => rowWords(got.doc, r));
+      expect(thingsLeft(got.doc).numbers, gap).toBe(each.length);
+      return each;
+    };
+    expect(shown("It was 0:30, 1:00 and 1:30.").sort()).toEqual(["0:30", "1:00", "1:30"]);
+    expect(shown("In 3 weeks it fell to 1:03.").sort()).toEqual(["1:03", "3"]);
+    expect(shown("It took 1:02:03 on day 9.").sort()).toEqual(["1:02:03", "9"]);
+    // Not a time.
+    expect(shown("A ratio of 1:4.").sort()).toEqual(["1", "4"]);
+    // A draft from before the rule keeps its list to the letter.
+    expect(thingsLeft(doc({ gap: text("It took 1:03."), unverified: ["1", "03"] })).numbers).toBe(2);
   });
 
   test("then read, then we", () => {

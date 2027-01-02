@@ -4,7 +4,7 @@ import "./check-rows.css";
 import { useMemo, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import type { ExhbtDoc } from "@/lib/exhbt/blocks";
-import { answerCheck, checkRows, numbersAsWritten, tickNumbers, type CheckRow, type NumberSource } from "@/lib/exhbt/numbers";
+import { answerCheck, checkRows, rowWords, tickNumbers, type CheckRow, type NumberSource } from "@/lib/exhbt/numbers";
 import { normaliseNumber, numberSpans } from "@/lib/exhbt/verify";
 
 /**
@@ -37,8 +37,7 @@ export function CheckRows({
 }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => checkRows(doc, sources), [doc, sources]);
-  // A draft with `checks` has each number as the project writes it. Any other has today's list, to the letter.
-  const written = useMemo(() => (doc.checks ? numbersAsWritten(doc) : (n: string) => n), [doc]);
+  const words = useMemo(() => new Map(rows.map((r) => [r, rowWords(doc, r)])), [doc, rows]);
   if (!rows.length) return null;
   const right = doc.checks ? "That’s right" : "That's right";
 
@@ -55,7 +54,7 @@ export function CheckRows({
   };
 
   const numberRow = (row: CheckRow) => {
-    const each = row.numbers.map(written);
+    const each = words.get(row)!;
     const shown = each.join(" · ");
     const path = row.path;
     return (
@@ -69,6 +68,7 @@ export function CheckRows({
             </>
           )}
           {row.kind === "missing" && <span className="check-more">We couldn{doc.checks ? "’" : "'"}t find it in your files. Fix it in the text, or confirm it.</span>}
+          {row.drawn && <span className="check-more">On your graph, which we drew from your files.</span>}
           {row.quotes.map((q) => (
             <q key={q} className="check-more">
               <Quote text={q} numbers={row.numbers} />
@@ -80,7 +80,7 @@ export function CheckRows({
             size="sm"
             className={buttonClass}
             label={`${right}: ${each.join(", ")}`}
-            onClick={() => answer(row, (d) => tickNumbers(d, row.numbers), `confirm ${row.numbers.length > 3 ? `${row.numbers.length} numbers` : each.join(", ")}`, `Confirmed ${each.join(", ")}.`)}
+            onClick={() => answer(row, (d) => tickNumbers(d, row.numbers), `confirm ${each.length > 3 ? `${each.length} numbers` : each.join(", ")}`, `Confirmed ${each.join(", ")}.`)}
           >
             {right}
           </Button>

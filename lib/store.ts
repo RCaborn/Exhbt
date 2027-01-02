@@ -10,12 +10,17 @@ import { thingsLeft } from "./exhbt/numbers";
 import { devBlobs } from "./files";
 import { checkGraphs, protectGraphs } from "./graph-check";
 import { plainLeft } from "./graph-recipe";
+// Every way of drawing, for whatever a server page draws of what is stored here.
+import "./graphs/forms/all";
 import type { PlotData } from "./graphs/recipe";
 import { graphsOn } from "./graphs-switch";
 import type { Plan } from "./entitlements";
 import { cleanPick, keptAfter, linkOfRanking, rankingOf, reasonsAfter, reasonsOfRanking } from "./job-link-edit";
+import { readCards } from "./jobs/cards";
+import type { JobCard } from "./jobs/lines";
 import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
+import { trialRunning, type PlanTrial, type TrialStanding } from "./trial-rules";
 import { withRefresh, type RefreshNote } from "./refresh-note";
 import type { Answered } from "./updates";
 import { accountPlan, cleanQuery, VISITORS_EVENTS, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsAsk, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
@@ -24,6 +29,7 @@ import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbe
 import { claimOnce } from "./claim-once";
 import { keptAt } from "./page-counts";
 import { storableFetch } from "./storable";
+import { trialSwitch } from "./trial-switch-server";
 
 export type RoadmapRecord = {
   id: string;
@@ -239,7 +245,7 @@ export type UsernameLookup = { userId: string; username: string } | { redirectTo
 
 export type AICall = {
   userId: string | null;
-  step: "roadmap" | "exhbt_draft" | "exhbt_rewrite" | "originality" | "link_ranking" | "project_ideas" | "cv_read" | "file_transcribe" | "portfolio_intro" | "figure_pick" | "graph_plan" | "graph_again" | "graph_look";
+  step: "roadmap" | "exhbt_draft" | "exhbt_rewrite" | "originality" | "link_ranking" | "project_ideas" | "cv_read" | "file_transcribe" | "portfolio_intro" | "figure_pick" | "graph_plan" | "graph_again" | "graph_eye" | "graph_main" | "graph_title";
   model: string;
   inputTokens: number;
   outputTokens: number;
@@ -272,10 +278,19 @@ export type EventName =
   | "login_link_sent_pair"
   | "login_attempt_pair"
   | "subscription_changed"
-  // Billing's tick before Checkout (app/(app)/account/billing/actions.ts): the person asked for their plan to start as
-  // soon as they've paid, inside the days they have to change their mind (reg 36(1) of the Consumer Contracts
-  // Regulations 2013). props: plan, price (as Billing showed it) and terms (the terms' date, lib/legal.ts).
+  // The tick on "Check your order" (app/(app)/account/billing/actions.ts): the person asked for their plan to start as soon as
+  // they've paid, inside the days they have to change their mind (regulation 19(2)(b) of SI 2026/1275). props: plan, price (as
+  // the page showed it), and the dates of the terms and of the facts they read there (LEGAL_UPDATED.terms and PLAN_FACTS_UPDATED).
+  // A move from Premium to Max (decision 0068) adds left (pence, what came off for Premium) and replaces (Stripe's id for it).
   | "start_now_requested"
+  // Stripe's page for that order was made (lib/open-payment.ts), so that a second isn't left open beside it. props: plan, price
+  // (Stripe's id), facts (PLAN_FACTS_UPDATED) and session (the page, by Stripe's id); and left and replaces, as above, for a move.
+  | "checkout_opened"
+  // A free trial began (decision 0069, lib/trial-server.ts). props: plan, and ends (the moment it does). It is never a sale, and
+  // nothing that counts money reads it. Beside it, with no user so that deleting an account doesn't start the count again, one for each
+  // start from a connection. props: ipHash and claim.
+  | "trial_started"
+  | "trial_counted"
   | "username_claimed"
   /** A name somebody on Free was told they can't have (decision 0045). Counted by person, with no name in it. */
   | "username_refused"
@@ -288,6 +303,8 @@ export type EventName =
   | "figure_added"
   | "job_link_created"
   | "job_link_fetched"
+  // The lines for a job were written (decision 0067, lib/job-lines.ts). Counted before the AI is asked and given back when nothing came. props: ipHash (the person, for the day's limit) and how many projects, never a word of them.
+  | "job_lines_written"
   | "exhbt_rewritten"
   | "teammate_invited"
   | "teammate_joined"
@@ -295,6 +312,11 @@ export type EventName =
   | "intro_suggested"
   | "referral_recorded"
   | "referral_credited"
+  // Under the affiliate, and nothing of the visitor (decision 0062): their link was opened, and the start was opened from it. No props.
+  | "affiliate_opened"
+  | "affiliate_started"
+  // Under nobody: a new account came by one of our landing pages (decision 0070, lib/landing-signups.ts). props: page, by its name.
+  | "landing_signup"
   // Never under a user: a page view, and a press that leads to our other host (decisions 0021 and 0061, lib/page-counts.ts).
   | "page_view"
   | "page_next"
@@ -324,12 +346,22 @@ export type EventName =
   // Claimed once per person, before the first-publish email is built (claimEventOnce).
   | "first_publish_emailed"
   // Claimed once per subscription, just before the email confirming a new plan is sent, and given back when the send
-  // fails or gives no answer in time (lib/plan-confirmation.ts, claimEventOnce with per "subscription"). props: plan,
-  // subscription (Stripe's id) and claim.
+  // fails or gives no answer in time (lib/plan-notices.ts, claimEventOnce with per "subscription"). props: plan,
+  // subscription (Stripe's id) and claim; for a move from Premium, left and replaces too, as start_now_requested has them.
   | "plan_confirmation_emailed"
-  // A confirmation of a new plan that wasn't sent (lib/plan-confirmation.ts). props: plan, subscription (Stripe's id) and
+  // A confirmation of a new plan that wasn't sent (lib/plan-notices.ts). props: plan, subscription (Stripe's id) and
   // reason: "no address", "error" or "timeout", never the error's own words.
   | "plan_confirmation_failed"
+  // The later emails about a plan that the law asks for, sent and missed in the same way (lib/plan-notices.ts, decision 0066): our
+  // proof that each went. props: notice ("early reminder", "reminder", "renewed" or "ended"), plan, subscription (Stripe's id), day
+  // (the renewal, or the day the plan stops), noticeKey (what is sent once) and claim; or, for one that didn't go, reason.
+  | "plan_notice_emailed"
+  | "plan_notice_failed"
+  // A plan paid for once its account had gone, ended by the webhook (app/api/stripe/webhook/route.ts), with no user. props: plan and
+  // subscription (Stripe's id), for the founders' refund. Kept for thirty days, as long as /admin shows it.
+  | "paid_without_account"
+  // One for each run of the reminders' job, with no user (lib/plan-reminders.ts). props: counts. Kept for two days.
+  | "plan_reminders_ran"
   // Failed AI calls (lib/ai-failures.ts, decision 0029): feature, reason, status and tokens, never any text.
   | "exhbt_draft_failed"
   | "exhbt_rewrite_failed"
@@ -343,7 +375,9 @@ export type EventName =
   // When we began to keep times for this person: no props.
   | "job_link_opened"
   | "job_link_copied"
-  | "job_link_times_began";
+  | "job_link_times_began"
+  // Resend turned an email away because the day's or the month's are used up (lib/email/send.ts). No user and no address: props reason.
+  | "emails_used_up";
 
 /** A Stripe subscription as we keep it (the `subscriptions` table). No amounts or card details. */
 export type SubscriptionRecord = {
@@ -362,20 +396,50 @@ export type SubscriptionRecord = {
   lastEventAt?: string | null;
 };
 
-/** A referral (decision 0020): pending until the referred person's first payment, then earned, then credited. */
-export type ReferralStatus = "pending" | "earned" | "credited";
-export type ReferralRecord = {
-  id: string;
-  referrerId: string;
-  /** Null once the referred person has deleted their account. */
-  referredId: string | null;
-  status: ReferralStatus;
-  createdAt: string;
-  earnedAt: string | null;
-  creditedAt: string | null;
-  /** Stripe's balance transaction id once credited. */
-  creditRef: string | null;
+/** Somebody who is paid for the students they send (decision 0062; the rules are lib/affiliates.ts). */
+export type Affiliate = {
+  userId: string;
+  /** In their link: /with/<name>. */
+  name: string;
+  joinedAt: string;
+  /** The version of the terms they agreed to. */
+  terms: string;
+  closedAt: string | null;
+  /** Closed by a founder. Which one isn't kept: a person can read all of their own row in the database. */
+  paused: boolean;
 };
+/** An affiliate as the founders' list has them. */
+export type AffiliatePerson = Affiliate & { email: string; person: string | null };
+
+/** One row for each account somebody sent, ever: pending until its first year is paid for, then earned, then credited, which is paid out. */
+export type Referral = {
+  id: string;
+  /** Null once the sender has deleted their account. */
+  referrerId: string | null;
+  /** Null once the student has deleted theirs. */
+  referredId: string | null;
+  status: "pending" | "earned" | "credited";
+  createdAt: string;
+  /** When the student paid. */
+  earnedAt: string | null;
+  /** When a founder pressed Paid, who, and the bank reference. */
+  creditedAt: string | null;
+  paidBy: string | null;
+  creditRef: string | null;
+  /** Stripe's customer, to ask about refunds. */
+  customerId: string | null;
+  /** What the student paid, and what the sender gets for it. */
+  pence: number | null;
+  reward: number | null;
+  plan: "premium" | "max" | null;
+  voidedAt: string | null;
+  voidWhy: "refunded" | "disputed" | null;
+  /** Voided after it was paid: the reference of the later payment it came out of. */
+  takenOff: string | null;
+};
+export type Sale = { at: string; customerId: string; pence: number; reward: number; plan: "premium" | "max" };
+/** One sale on a list that is marked paid: paid under `ref`, or, `off`, taken out of what `ref` pays. */
+export type PaidRow = { id: string; ref: string; off: boolean };
 
 /** Statuses that keep a paid plan. past_due keeps it while Stripe retries the card. */
 export const LIVE_SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due"];
@@ -421,6 +485,12 @@ export type JobLink = {
   matched?: string[];
   /** One thing the advert asks for that no project of theirs shows. The owner's only: no visitor is ever sent it (assemble in lib/job-links.ts). Absent when there is none. */
   missing?: string;
+  /**
+   * The lines for this job, for the person's CV or a form (decision 0067): the AI's, as they have changed them, and their own. The
+   * owner's only: no visitor is ever sent them (assemble in lib/job-links.ts). Absent until they are written; an empty list is an
+   * answer with nothing in it.
+   */
+  lines?: JobCard[];
   listingText: string | null;
   listingUrl: string | null;
   status: "live" | "off";
@@ -432,7 +502,7 @@ export type JobLink = {
 export type NewJobLink = Omit<JobLink, "id" | "status" | "viewCount" | "createdAt" | "reasons" | "kept"> & Partial<Pick<JobLink, "status">>;
 
 export type JobLinkChanges = Partial<
-  Pick<JobLink, "company" | "roleTitle" | "slug" | "slugStyle" | "intro" | "picks" | "status" | "listingText" | "listingUrl">
+  Pick<JobLink, "company" | "roleTitle" | "slug" | "slugStyle" | "intro" | "picks" | "lines" | "status" | "listingText" | "listingUrl">
 >;
 
 /** Whether the person saving gets the new graphs (graphsHere, lib/pages-here-server.ts). The store never reads who is asking: its caller says. Left out, it is what everyone gets. */
@@ -471,6 +541,8 @@ export interface Store {
   saveRoadmapOutput(id: string, output: Roadmap): Promise<boolean>;
   /** Atomically marks the roadmap email as sent. Returns false if it was already sent. */
   markEmailSent(id: string): Promise<boolean>;
+  /** It was turned away, so the page doesn't say it went. */
+  unmarkEmailSent(id: string): Promise<void>;
   setMarketingOptIn(email: string, optIn: boolean): Promise<void>;
   /** Records the gate's details. The email is set only if the roadmap has none yet. */
   unlockRoadmap(id: string, details: UnlockDetails): Promise<void>;
@@ -507,8 +579,22 @@ export interface Store {
   deleteUserData(userId: string, email?: string): Promise<void>;
 
   /* Phase 2: portfolios and exhbts (docs/phase-2.md) */
-  /** The plan that applies now: an active subscription, else an institution licence, else free. */
-  planFor(userId: string): Promise<Plan>;
+  /**
+   * The plan that applies now: an active subscription, else an institution licence, else a free trial that is running (while
+   * lib/trial-switch.ts is on), else free. With `once`, the one that will apply when that subscription (Stripe's id) is over, on
+   * the day it stops. A database without the trials' table has no trials: it is logged, and nobody's page stops for it.
+   */
+  planFor(userId: string, once?: { subscription: string; at: string }): Promise<Plan>;
+  /**
+   * What decides whether somebody can have the free trial, and the one they've had (decision 0069), in one query. Null when the
+   * database hasn't the trials' table yet, which is logged: then there is no trial to offer.
+   */
+  trialStanding(userId: string): Promise<TrialStanding | null>;
+  /**
+   * Starts their free trial. One for each account, ever: asked twice, or by two tabs at once, it gives back the first with the end
+   * it always had, and `began` is false. It checks nothing else (startTrialFor in lib/trial-server.ts does). Null without the table.
+   */
+  startTrial(userId: string, trial: PlanTrial): Promise<{ trial: PlanTrial; began: boolean } | null>;
   /** A person's profile, for any page. Never their aim: a public page reads this. */
   getPortfolioProfile(userId: string): Promise<PortfolioProfile>;
   /** The same with their aim, for the owner's own builder only. Never call it for a page anyone else can open. */
@@ -585,6 +671,8 @@ export interface Store {
    * to cancel each one Stripe could still charge (lib/account-delete.ts).
    */
   listSubscriptions(userId: string): Promise<SubscriptionRecord[]>;
+  /** Everybody's live Stripe subscriptions whose period ends from `from` and before `before` (ISO), soonest first, 1000 at most: for the reminders. */
+  subscriptionsRenewing(from: string, before: string): Promise<SubscriptionRecord[]>;
 
   /* uploads and drafts */
   /** How many events with this name this user had in the last `hours`. For per-user limits (AI drafts). */
@@ -725,23 +813,32 @@ export interface Store {
   /** Requests to join waiting on this owner (outcome asked), oldest first; with `exhbtId`, only that exhbt's. */
   listJoinRequests(ownerId: string, exhbtId?: string): Promise<DuplicateMatch[]>;
 
-  /* referrals (decision 0020) */
-  /** The person's referral code, made on first ask. Never changes. */
-  getReferralCode(userId: string): Promise<string>;
-  /** Whose code this is, or null. */
-  findUserByReferralCode(code: string): Promise<string | null>;
-  /** Records that referrer brought in referred. False if referred already has a referrer, or they are the same account. */
-  recordReferral(referrerId: string, referredId: string): Promise<boolean>;
-  /** The referral where this person is the referred one. */
-  getReferralByReferred(referredId: string): Promise<ReferralRecord | null>;
-  /** Pending to earned, once. Returns the referral if it is earned afterwards (so a retry carries on), else null. */
-  markReferralEarned(referredId: string): Promise<ReferralRecord | null>;
-  /** Earned referrals waiting on this referrer being a Stripe customer. */
-  listEarnedReferrals(referrerId: string): Promise<ReferralRecord[]>;
-  /** Earned to credited, once. False if it had already moved on. */
-  markReferralCredited(id: string, creditRef: string): Promise<boolean>;
-  /** The referrer's own side, for the account box. Never says who the referred person is. */
-  referralSummary(referrerId: string): Promise<{ credited: number; waiting: number }>;
+  /*
+   * Affiliates (decision 0062). Each of these names columns that are new in 20261226000000_affiliates.sql, so nothing asks
+   * one while the switch is off (lib/affiliates-switch.ts). Who may do what is lib/affiliates-server.ts's to decide.
+   */
+  getAffiliate(userId: string): Promise<Affiliate | null>;
+  /** Whose link this name is in, closed or not. */
+  findAffiliate(name: string): Promise<Affiliate | null>;
+  listAffiliates(): Promise<AffiliatePerson[]>;
+  /** "in" when they have joined already, whatever their name is. */
+  joinAffiliates(userId: string, name: string, terms: string): Promise<"ok" | "taken" | "in">;
+  /** They left, or a founder paused them, or with null open again. */
+  closeAffiliate(userId: string, how: "left" | "paused" | null): Promise<void>;
+  /** The row of the student sent. */
+  getReferral(referredId: string): Promise<Referral | null>;
+  /** Says who sent somebody, or with null that nobody did. False once they have paid: it can't change then. */
+  setReferrer(referredId: string, referrerId: string | null): Promise<boolean>;
+  /** Pending to earned, once: false for a second delivery of the same event, and when nobody sent them. */
+  earnReferral(referredId: string, sale: Sale): Promise<boolean>;
+  /** Everybody this person sent, oldest first, or everybody anybody sent. */
+  listReferrals(referrerId?: string): Promise<Referral[]>;
+  /** Refunded or disputed. The first reason stays. */
+  voidReferral(id: string, why: "refunded" | "disputed"): Promise<void>;
+  /** Every one of these rows, or none of them and false: somebody else has pressed Paid. `now` is for development, where it can be another day; the database goes by its own clock. */
+  payAffiliates(by: string, rows: PaidRow[], now?: Date): Promise<boolean>;
+  /** Undoes one payment, by its reference. False when there is none, or when one of its sales has come out of a later payment. */
+  unpayAffiliate(ref: string): Promise<boolean>;
 
   /* admin (decision 0021). Every method re-checks that `actorId` is an exhbt_admin and throws "forbidden" if not. */
   /** Whether this account's profiles.role is exhbt_admin. */
@@ -886,18 +983,32 @@ const ideaFields = (p: Project) => ({
   weeks: Math.min(12, Math.max(1, Math.round(p.weeks))),
 });
 
-function check<T>(res: { data: T; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
+/** What Postgres and PostgREST say of the free trials' table while it isn't there: of itself, and asked for along with a profile. */
+const NO_TRIALS_TABLE = ["42P01", "PGRST205", "PGRST200"];
+type TrialRow = { plan: PlanTrial["plan"]; started_at: string; ends_at: string };
+const fromTrialRow = (r: TrialRow): PlanTrial => ({ plan: r.plan, startedAt: r.started_at, endsAt: r.ends_at });
+/** What the database said, with its code, which tells one refusal from another (lib/affiliates-server.ts). */
+const fault = ({ message, code }: { message: string; code?: string }) => Object.assign(new Error(message), { code });
+/** Whether a live subscription couldn't be saved because its account has been deleted: the database's own word (23503, no such profile), and no other failure. */
+export const accountGone = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === "23503";
+/** What was read, or undefined while the trials' table isn't there, which is logged. Any other fault is thrown, as `check` throws it. */
+function orNoTrials<T>(res: { data: T; error: { message: string; code?: string } | null }): T | undefined {
+  if (!res.error || !NO_TRIALS_TABLE.includes(res.error.code ?? "")) return check(res);
+  console.error("plan_trials isn't in this database, so there are no free trials: apply supabase/migrations/20270102000000_plan_trials.sql.", res.error.message);
+  return undefined;
+}
+function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
+  if (res.error) throw fault(res.error);
   return res.data;
 }
 
 /**
  * The keys in an event's props that point back to a person or to something of theirs (audit Z4): an IP hash (or the
- * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap, a Stripe subscription (the plan
- * confirmation's events: plan_confirmation_emailed and plan_confirmation_failed) and a start's buildId, which the
+ * user id or `roadmap:<id>` kept in its place), an exhbt, a file, a roadmap, a Stripe subscription (the emails about a
+ * plan: plan_confirmation_* and plan_notice_*, by its id, in noticeKey, and as the one a move `replaces`), a payment page (session) and a start's buildId, which the
  * person's browser keeps too, a graph's turn (its project and draft, lib/graph-planning.ts) and a job link. Deleting an account takes them out of its events, which stay for the counts with no user.
  */
-const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "buildId", "turn", "linkId"] as const;
+const IDENTIFYING_EVENT_KEYS = ["ipHash", "exhbtId", "fileId", "roadmapId", "subscription", "replaces", "noticeKey", "session", "buildId", "turn", "linkId"] as const;
 
 /** What a job link's row in `events` is called. They go with the link, and with the account: each is about one link and says nothing else. */
 const JOB_LINK_EVENTS: EventName[] = ["job_link_opened", "job_link_copied"];
@@ -1123,6 +1234,9 @@ function supabaseStore(): Store {
       ) as { id: string }[];
       return rows.length === 1;
     },
+    async unmarkEmailSent(id) {
+      check(await db.from("roadmaps").update({ email_sent_at: null }).eq("id", id));
+    },
     async setMarketingOptIn(email, optIn) {
       const at = optIn ? new Date().toISOString() : null;
       check(
@@ -1291,16 +1405,17 @@ function supabaseStore(): Store {
           .in("outcome", ["asked", "approved", "declined"]),
       ]);
       // Referrals: only this person's side. Who they referred, and who referred them, stays out.
-      const [referralsMade, referredBy, usage, ai] = await Promise.all([
-        db.from("referrals").select("status, created_at, earned_at, credited_at").eq("referrer_id", userId),
+      const [referralsMade, referredBy, usage, ai, trial] = await Promise.all([
+        db.from("referrals").select("*").eq("referrer_id", userId),
         db.from("referrals").select("status, created_at").eq("referred_id", userId).maybeSingle(),
         sbEventsOf(db, userId),
         sbAiUsageOf(db, userId),
+        db.from("plan_trials").select("*").eq("user_id", userId).maybeSingle(),
       ]);
       return {
         exportedAt: new Date().toISOString(),
         profile: profile.data,
-        referralsYouMade: referralsMade.data,
+        referralsYouMade: ((referralsMade.data ?? []) as Record<string, unknown>[]).map(ownSide),
         referralOnYourAccount: referredBy.data,
         // Never an IP hash (audit P5): the hash of the connection a roadmap was built from stays out.
         roadmaps: ((roadmaps.data ?? []) as Record<string, unknown>[]).map((r) => withoutKeys(r, ["creator_ip_hash"]) ?? r),
@@ -1309,6 +1424,7 @@ function supabaseStore(): Store {
         files: files.data,
         curatedLinks: links.data,
         subscriptions: subs.data,
+        freeTrial: trial.data,
         savedIdeas: saved.data,
         teamMemberships: memberships.data,
         teammatesOnYourExhbts: teammates.data,
@@ -1333,8 +1449,9 @@ function supabaseStore(): Store {
       if (address) check(await db.from("exhbt_invites").delete().eq("email", address.toLowerCase()));
       // Referrals: one still waiting on this person's first payment goes with them. An earned or
       // credited one stays with the link to them cleared (referred_id on delete set null), so the
-      // referrer keeps what they earned.
+      // referrer keeps what they earned. So do the ones this person sent, which can no longer earn anybody anything.
       check(await db.from("referrals").delete().eq("referred_id", userId).eq("status", "pending"));
+      check(await db.from("referrals").delete().eq("referrer_id", userId).eq("status", "pending"));
       // This person's usage events stay for the counts, with nothing in them that points back to them (audit Z4): the
       // keys naming an IP hash, an exhbt, a file, a roadmap or a Stripe subscription come out here (IDENTIFYING_EVENT_KEYS),
       // before the cascade clears user_id (on delete set null), after which they could not be found. AI calls keep only
@@ -1350,13 +1467,10 @@ function supabaseStore(): Store {
       check(await db.from("events").delete().is("user_id", null).in("name", JOB_LINK_EVENTS));
     },
 
-    async planFor(userId) {
+    async planFor(userId, once) {
+      const live = db.from("subscriptions").select("plan").eq("user_id", userId).in("status", ["active", "trialing", "past_due"]);
       const sub = check(
-        await db
-          .from("subscriptions")
-          .select("plan")
-          .eq("user_id", userId)
-          .in("status", ["active", "trialing", "past_due"])
+        await (once ? live.neq("provider_subscription_id", once.subscription) : live)
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
@@ -1365,9 +1479,41 @@ function supabaseStore(): Store {
       const prof = check(
         await db.from("profiles").select("institution_id, institutions(licence_end)").eq("id", userId).maybeSingle(),
       ) as { institution_id: string | null; institutions: { licence_end: string | null } | null } | null;
+      const at = once ? Date.parse(once.at) : Date.now();
       const end = prof?.institutions?.licence_end;
-      if (prof?.institution_id && (!end || Date.parse(end) >= Date.now())) return "institutional";
-      return "free";
+      if (prof?.institution_id && (!end || Date.parse(end) >= at)) return "institutional";
+      if (!(await trialSwitch())) return "free";
+      const trial = orNoTrials(await db.from("plan_trials").select("plan, started_at, ends_at").eq("user_id", userId).maybeSingle()) as TrialRow | null;
+      return trial && trialRunning(fromTrialRow(trial), at) ? trial.plan : "free";
+    },
+    async trialStanding(userId) {
+      const row = orNoTrials(
+        await db
+          .from("profiles")
+          .select("institution_id, institutions(licence_end), subscriptions(status), plan_trials(plan, started_at, ends_at)")
+          .eq("id", userId)
+          .maybeSingle(),
+      ) as
+        | { institution_id: string | null; institutions: { licence_end: string | null } | null; subscriptions: { status: string }[]; plan_trials: TrialRow | TrialRow[] | null }
+        | null
+        | undefined;
+      if (row === undefined) return null;
+      const end = row?.institutions?.licence_end;
+      // One for each profile, so PostgREST gives the row itself, and a list from a version that doesn't see that.
+      const [trial] = [row?.plan_trials ?? []].flat();
+      return {
+        subscribed: Boolean(row?.subscriptions.length),
+        paying: Boolean(row?.subscriptions.some((s) => LIVE_SUBSCRIPTION_STATUSES.includes(s.status))),
+        licensed: Boolean(row?.institution_id) && (!end || Date.parse(end) >= Date.now()),
+        trial: trial ? fromTrialRow(trial) : null,
+      };
+    },
+    async startTrial(userId, { plan, startedAt, endsAt }) {
+      // The table has one row for a person, so of two presses at once the database lets one in and refuses the other.
+      const { error } = await db.from("plan_trials").insert({ user_id: userId, plan, started_at: startedAt, ends_at: endsAt });
+      if (error && error.code !== "23505") return orNoTrials({ data: null, error }) ?? null;
+      const row = check(await db.from("plan_trials").select("plan, started_at, ends_at").eq("user_id", userId).single()) as TrialRow;
+      return { trial: fromTrialRow(row), began: !error };
     },
     async getPortfolioProfile(userId) {
       const p = await storedProfile(userId);
@@ -1605,9 +1751,9 @@ function supabaseStore(): Store {
       if (ins.error.code === "23505") return newer();
       // The account is gone (23503: no profile for user_id). Deleting an account cancels its plan in Stripe first, and
       // its subscription rows go with it, so Stripe's later event saying that plan ended has nothing to update. A live
-      // status still fails loudly, and Stripe retries: a plan paid for just before the account went is still charging.
+      // status says so by its code (accountGone), and the webhook ends that plan: it is still charging.
       if (ins.error.code === "23503" && !LIVE_SUBSCRIPTION_STATUSES.includes(sub.status)) return false;
-      throw new Error(ins.error.message);
+      throw fault(ins.error);
     },
     async getSubscription(userId) {
       const rows = check(
@@ -1652,6 +1798,22 @@ function supabaseStore(): Store {
         subscriptionId: r.provider_subscription_id,
         renewsAt: r.renews_at,
       }));
+    },
+    async subscriptionsRenewing(from, before) {
+      const rows = check(
+        await db
+          .from("subscriptions")
+          .select("user_id, plan, status, provider_customer_id, provider_subscription_id, renews_at")
+          .in("status", LIVE_SUBSCRIPTION_STATUSES)
+          .not("provider_subscription_id", "is", null)
+          .gte("renews_at", from)
+          .lt("renews_at", before)
+          .order("renews_at")
+          .limit(1000),
+      ) as { user_id: string; plan: Plan; status: string; provider_customer_id: string | null; provider_subscription_id: string; renews_at: string }[];
+      return rows
+        .filter((r) => r.provider_subscription_id.startsWith("sub_"))
+        .map((r) => ({ userId: r.user_id, plan: r.plan, status: r.status, customerId: r.provider_customer_id, subscriptionId: r.provider_subscription_id, renewsAt: r.renews_at }));
     },
     /* uploads and drafts */
     async countRecentEventsForUser(name, userId, hours) {
@@ -2100,70 +2262,74 @@ function supabaseStore(): Store {
       return (check(await q.order("answered_at", { ascending: true })) as MatchRow[]).map(fromMatchRow);
     },
 
-    /* referrals */
-    async getReferralCode(userId) {
-      const read = async () =>
-        (check(await db.from("profiles").select("referral_code").eq("id", userId).maybeSingle()) as { referral_code: string | null } | null)
-          ?.referral_code ?? null;
-      const have = await read();
-      if (have) return have;
-      for (let i = 0; i < 5; i++) {
-        // Only fills an empty code, so two first visits can't give different codes.
-        const res = await db.from("profiles").update({ referral_code: newReferralCode() }).eq("id", userId).is("referral_code", null);
-        if (res.error && res.error.code !== "23505") throw new Error(res.error.message);
-        const now = await read();
-        if (now) return now;
-      }
-      throw new Error("Could not make a referral code.");
+    /* affiliates */
+    async getAffiliate(userId) {
+      const r = check(await db.from("profiles").select(AFFILIATE_COLS).eq("id", userId).maybeSingle()) as AffiliateRow | null;
+      return r?.affiliate_name ? fromAffiliateRow(r) : null;
     },
-    async findUserByReferralCode(code) {
-      const r = check(await db.from("profiles").select("id").eq("referral_code", code).maybeSingle()) as { id: string } | null;
-      return r?.id ?? null;
+    async findAffiliate(name) {
+      const r = check(await db.from("profiles").select(AFFILIATE_COLS).eq("affiliate_name", name).maybeSingle()) as AffiliateRow | null;
+      return r ? fromAffiliateRow(r) : null;
     },
-    async recordReferral(referrerId, referredId) {
-      if (referrerId === referredId) return false;
-      const res = await db.from("referrals").insert({ referrer_id: referrerId, referred_id: referredId });
-      if (!res.error) return true;
-      if (res.error.code === "23505") return false; // the referred account already has a referrer
-      throw new Error(res.error.message);
+    async listAffiliates() {
+      const rows = await everyRow<AffiliateRow & { email: string; name: string | null }>((a, b) =>
+        db.from("profiles").select(`${AFFILIATE_COLS}, email, name`).gte("affiliate_name", "").order("id").range(a, b),
+      );
+      return rows.map((r) => ({ ...fromAffiliateRow(r), email: r.email, person: r.name }));
     },
-    async getReferralByReferred(referredId) {
+    async joinAffiliates(userId, name, terms) {
+      const res = await db.from("profiles").update({ affiliate_name: name, affiliate_terms: terms, affiliate_at: new Date().toISOString() }).eq("id", userId).is("affiliate_name", null).select("id");
+      if (res.error?.code === "23505") return "taken";
+      return (check(res) as { id: string }[]).length ? "ok" : "in";
+    },
+    async closeAffiliate(userId, how) {
+      check(await db.from("profiles").update({ affiliate_closed_at: how && new Date().toISOString(), affiliate_paused: how === "paused" }).eq("id", userId));
+    },
+    async getReferral(referredId) {
       const r = check(await db.from("referrals").select(REFERRAL_COLS).eq("referred_id", referredId).maybeSingle()) as ReferralRow | null;
       return r ? fromReferralRow(r) : null;
     },
-    async markReferralEarned(referredId) {
+    async setReferrer(referredId, referrerId) {
+      if (referrerId === referredId) return false;
+      if (referrerId === null) {
+        check(await db.from("referrals").delete().eq("referred_id", referredId).eq("status", "pending"));
+        return !(await this.getReferral(referredId));
+      }
+      const res = await db.from("referrals").insert({ referrer_id: referrerId, referred_id: referredId, status: "pending" });
+      if (!res.error) return true;
+      if (res.error.code !== "23505") throw fault(res.error);
+      const rows = check(await db.from("referrals").update({ referrer_id: referrerId }).eq("referred_id", referredId).eq("status", "pending").select("id")) as { id: string }[];
+      return rows.length > 0;
+    },
+    async earnReferral(referredId, { at, customerId, pence, reward, plan }) {
       // One conditional update: only a pending row moves, so two deliveries change it once.
-      check(
-        await db
-          .from("referrals")
-          .update({ status: "earned", earned_at: new Date().toISOString() })
-          .eq("referred_id", referredId)
-          .eq("status", "pending")
-          .select("id"),
-      );
-      const r = check(await db.from("referrals").select(REFERRAL_COLS).eq("referred_id", referredId).maybeSingle()) as ReferralRow | null;
-      return r && r.status === "earned" ? fromReferralRow(r) : null;
-    },
-    async listEarnedReferrals(referrerId) {
       const rows = check(
-        await db.from("referrals").select(REFERRAL_COLS).eq("referrer_id", referrerId).eq("status", "earned").order("earned_at", { ascending: true }),
-      ) as ReferralRow[];
-      return rows.map(fromReferralRow);
-    },
-    async markReferralCredited(id, creditRef) {
-      const rows = check(
-        await db
-          .from("referrals")
-          .update({ status: "credited", credited_at: new Date().toISOString(), credit_ref: creditRef })
-          .eq("id", id)
-          .eq("status", "earned")
-          .select("id"),
+        await db.from("referrals").update({ status: "earned", earned_at: at, customer_id: customerId, pence, reward, plan }).eq("referred_id", referredId).eq("status", "pending").select("id"),
       ) as { id: string }[];
       return rows.length > 0;
     },
-    async referralSummary(referrerId) {
-      const rows = check(await db.from("referrals").select("status").eq("referrer_id", referrerId)) as { status: ReferralStatus }[];
-      return { credited: rows.filter((r) => r.status === "credited").length, waiting: rows.filter((r) => r.status !== "credited").length };
+    async listReferrals(referrerId) {
+      const rows = await everyRow<ReferralRow>((a, b) => {
+        const all = db.from("referrals").select(REFERRAL_COLS);
+        return (referrerId ? all.eq("referrer_id", referrerId) : all).order("created_at").order("id").range(a, b);
+      });
+      return rows.map(fromReferralRow);
+    },
+    async voidReferral(id, why) {
+      check(await db.from("referrals").update({ voided_at: new Date().toISOString(), void_why: why }).eq("id", id).is("voided_at", null));
+    },
+    async payAffiliates(by, rows) {
+      const { error } = await db.rpc("pay_affiliates", { p_by: by, p_rows: rows });
+      if (!error) return true;
+      // Two presses at the same moment can also end with Postgres stopping one of them (40P01), which changed nothing either.
+      if (error.message === "already paid" || error.code === "40P01") return false;
+      throw fault(error);
+    },
+    async unpayAffiliate(ref) {
+      const { error } = await db.rpc("unpay_affiliate", { p_ref: ref });
+      if (!error) return true;
+      if (error.message === "cannot undo" || error.code === "40P01") return false;
+      throw fault(error);
     },
 
     /* admin */
@@ -2187,18 +2353,38 @@ function supabaseStore(): Store {
   };
 }
 
-const REFERRAL_COLS = "id, referrer_id, referred_id, status, created_at, earned_at, credited_at, credit_ref";
+const AFFILIATE_COLS = "id, affiliate_name, affiliate_at, affiliate_terms, affiliate_closed_at, affiliate_paused";
+type AffiliateRow = { id: string; affiliate_name: string; affiliate_at: string; affiliate_terms: string; affiliate_closed_at: string | null; affiliate_paused: boolean };
+const fromAffiliateRow = (r: AffiliateRow): Affiliate => ({
+  userId: r.id,
+  name: r.affiliate_name,
+  joinedAt: r.affiliate_at,
+  terms: r.affiliate_terms,
+  closedAt: r.affiliate_closed_at,
+  paused: r.affiliate_paused,
+});
+
+const REFERRAL_COLS =
+  "id, referrer_id, referred_id, status, created_at, earned_at, credited_at, paid_by, credit_ref, customer_id, pence, reward, plan, voided_at, void_why, taken_off";
 type ReferralRow = {
   id: string;
-  referrer_id: string;
+  referrer_id: string | null;
   referred_id: string | null;
-  status: ReferralStatus;
+  status: Referral["status"];
   created_at: string;
   earned_at: string | null;
   credited_at: string | null;
+  paid_by: string | null;
   credit_ref: string | null;
+  customer_id: string | null;
+  pence: number | null;
+  reward: number | null;
+  plan: Referral["plan"];
+  voided_at: string | null;
+  void_why: Referral["voidWhy"];
+  taken_off: string | null;
 };
-const fromReferralRow = (r: ReferralRow): ReferralRecord => ({
+const fromReferralRow = (r: ReferralRow): Referral => ({
   id: r.id,
   referrerId: r.referrer_id,
   referredId: r.referred_id,
@@ -2206,14 +2392,29 @@ const fromReferralRow = (r: ReferralRow): ReferralRecord => ({
   createdAt: r.created_at,
   earnedAt: r.earned_at,
   creditedAt: r.credited_at,
+  paidBy: r.paid_by,
   creditRef: r.credit_ref,
+  customerId: r.customer_id,
+  pence: r.pence,
+  reward: r.reward,
+  plan: r.plan,
+  voidedAt: r.voided_at,
+  voidWhy: r.void_why,
+  takenOff: r.taken_off,
 });
 
-/** Eight characters, no look-alikes (no 0, o, 1, l, i). Short enough to read out. */
-const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-function newReferralCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+/** What the export has of the students somebody sent: their own side of each, and never who. Asked for as *, so no new column is named before the database has it. */
+const SALE_KEYS = ["status", "created_at", "earned_at", "credited_at", "credit_ref", "reward", "voided_at", "void_why", "taken_off"];
+const ownSide = (r: Record<string, unknown>) => Object.fromEntries(SALE_KEYS.filter((k) => k in r).map((k) => [k, r[k]]));
+
+/** Every row of a table, a page at a time: PostgREST hands over 1000 at most. */
+async function everyRow<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const got = check(await page(rows.length, rows.length + 999)) as T[];
+    rows.push(...got);
+    if (got.length < 1000) return rows;
+  }
 }
 
 const FILE_COLS = "id, user_id, bucket, path, mime, bytes, kind, sha256";
@@ -2539,15 +2740,17 @@ type Mem = {
   plans: Map<string, Plan>;
   /** Stripe subscriptions by subscription id (billing). */
   subscriptions: Map<string, SubscriptionRecord>;
+  /** The free trial each person has had, by user id (decision 0069). */
+  trials: Map<string, PlanTrial>;
   jobLinks: Map<string, JobLink>;
   savedIdeas: Map<string, SavedIdea>;
   /** Teammates, keyed `${exhbtId}:${userId}` (decision 0013). */
   members: Map<string, TeamMember>;
   invites: Map<string, TeamInvite>;
   matches: Map<string, DuplicateMatch>;
-  /** Referral codes by user id, and referrals by id (decision 0020). */
-  referralCodes: Map<string, string>;
-  referrals: Map<string, ReferralRecord>;
+  /** Affiliates by user id, and who sent whom by the row's id (decision 0062). */
+  affiliates: Map<string, Affiliate>;
+  referrals: Map<string, Referral>;
   /** Development and tests only: accounts whose role is exhbt_admin (the Supabase profiles.role). Set from /dev/admin. */
   admins?: Set<string>;
 };
@@ -2567,12 +2770,13 @@ const newMem = (): Mem => ({
   files: new Map(),
   plans: new Map(),
   subscriptions: new Map(),
+  trials: new Map(),
   jobLinks: new Map(),
   savedIdeas: new Map(),
   members: new Map(),
   invites: new Map(),
   matches: new Map(),
-  referralCodes: new Map(),
+  affiliates: new Map(),
   referrals: new Map(),
 });
 /** A file as the in-memory store keeps it: the record, the exhbt it's attached to, and when it was made. */
@@ -2624,18 +2828,19 @@ function memoryStore(): Store {
   m.files ??= new Map();
   m.plans ??= new Map();
   m.subscriptions ??= new Map();
+  m.trials ??= new Map();
   m.jobLinks ??= new Map();
   m.savedIdeas ??= new Map();
   m.members ??= new Map();
   m.invites ??= new Map();
   m.matches ??= new Map();
-  m.referralCodes ??= new Map();
+  m.affiliates ??= new Map();
   m.referrals ??= new Map();
   const files = () => m.files as Map<string, MemFile>;
   const isOpen = (i: TeamInvite) => !i.acceptedAt && !i.cancelledAt;
-  const liveSubscription = (userId: string): SubscriptionRecord | null => {
+  const liveSubscription = (userId: string, but?: string): SubscriptionRecord | null => {
     // Newest last in insertion order, so look from the end.
-    const mine = [...m.subscriptions.values()].filter((x) => x.userId === userId).reverse();
+    const mine = [...m.subscriptions.values()].filter((x) => x.userId === userId && x.subscriptionId !== but).reverse();
     const s = mine.find((x) => LIVE_SUBSCRIPTION_STATUSES.includes(x.status)) ?? mine[0];
     return s ? { ...s } : null;
   };
@@ -2733,6 +2938,10 @@ function memoryStore(): Store {
       r.emailSentAt = new Date().toISOString();
       return true;
     },
+    async unmarkEmailSent(id) {
+      const r = m.roadmaps.get(id);
+      if (r) r.emailSentAt = null;
+    },
     async setMarketingOptIn(email, optIn) {
       m.optIns.set(email, optIn);
     },
@@ -2826,7 +3035,7 @@ function memoryStore(): Store {
         profile: p ? { ...p } : null,
         referralsYouMade: refs
           .filter((x) => x.referrerId === userId)
-          .map((x) => ({ status: x.status, created_at: x.createdAt, earned_at: x.earnedAt, credited_at: x.creditedAt })),
+          .map((x) => ({ status: x.status, created_at: x.createdAt, earned_at: x.earnedAt, credited_at: x.creditedAt, credit_ref: x.creditRef, reward: x.reward, voided_at: x.voidedAt, void_why: x.voidWhy, taken_off: x.takenOff })),
         referralOnYourAccount: refs.filter((x) => x.referredId === userId).map((x) => ({ status: x.status, created_at: x.createdAt }))[0] ?? null,
         // Never an IP hash (audit P5), as the Supabase export.
         roadmaps: roadmaps.map((r) => withoutKeys(r, ["ipHash"]) ?? { ...r }),
@@ -2838,6 +3047,7 @@ function memoryStore(): Store {
         files: [...m.files.values()].filter((f) => f.userId === userId).map((f) => ({ ...f })),
         curatedLinks: [...m.jobLinks.values()].filter((l) => l.userId === userId).map((l) => structuredClone(l)),
         subscriptions: [...m.subscriptions.values()].filter((x) => x.userId === userId).map((x) => ({ ...x })),
+        freeTrial: m.trials.has(userId) ? { ...m.trials.get(userId)! } : null,
         savedIdeas: [...m.savedIdeas.values()].filter((x) => x.userId === userId).map((x) => ({ ...x })),
         teamMemberships: [...m.members.values()].filter((x) => x.userId === userId).map((x) => ({ exhbtId: x.exhbtId, role: x.role, addedAt: x.addedAt })),
         teammatesOnYourExhbts: [...m.members.values()].filter((x) => mine.has(x.exhbtId)).map((x) => ({ ...x })),
@@ -2885,16 +3095,16 @@ function memoryStore(): Store {
       for (const [k, i] of m.invites) if (gone.has(i.exhbtId) || (address && i.email.toLowerCase() === address)) m.invites.delete(k);
       for (const [k, x] of m.matches) if (x.uploaderId === userId || x.ownerId === userId) m.matches.delete(k);
       for (const e of m.exhbts.values()) if (e.teamOf && gone.has(e.teamOf)) e.teamOf = null;
-      // Referrals: as the database does. Pending ones on this person go; earned or credited ones keep
-      // the referrer's record with the link to this person cleared; their own code and referrals go.
+      // Who sent whom: as the database does. A pending row goes with either side. An earned or paid one stays on record, with
+      // no link to the one who has gone.
       for (const [k, x] of m.referrals) {
-        if (x.referrerId === userId) m.referrals.delete(k);
-        else if (x.referredId === userId) {
-          if (x.status === "pending") m.referrals.delete(k);
-          else x.referredId = null;
-        }
+        if (x.referrerId !== userId && x.referredId !== userId && x.paidBy !== userId) continue;
+        if (x.status === "pending") m.referrals.delete(k);
+        if (x.referrerId === userId) x.referrerId = null;
+        if (x.referredId === userId) x.referredId = null;
+        if (x.paidBy === userId) x.paidBy = null;
       }
-      m.referralCodes.delete(userId);
+      m.affiliates.delete(userId);
       // As the Supabase store does: usage events stay for the counts with no user and without the keys that point back
       // to the person (audit Z4), and AI calls stay for the costs with no user (both user_id on delete set null).
       m.events = m.events.filter((e) => !(e.userId === userId && (JOB_LINK_EVENTS as string[]).includes(e.name)));
@@ -2906,15 +3116,36 @@ function memoryStore(): Store {
       for (const c of m.aiCalls) if (c.userId === userId) c.userId = null;
       m.profiles.delete(userId);
       m.plans.delete(userId);
+      m.trials.delete(userId);
       if (userId.startsWith("dev-") && userId.includes("@")) forgetDevPassword(userId.slice(4));
     },
 
-    async planFor(userId) {
-      // The development override wins, then a live subscription, then free.
+    async planFor(userId, once) {
+      // The development override wins, then a live subscription, then a free trial that is running, then free. Free is no plan to
+      // win with: somebody put back on Free can start a trial as anybody on Free can.
       const dev = m.plans.get(userId);
-      if (dev) return dev;
-      const sub = liveSubscription(userId);
-      return sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub.plan : "free";
+      if (dev && dev !== "free") return dev;
+      const sub = dev ? null : liveSubscription(userId, once?.subscription);
+      if (sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status)) return sub.plan;
+      const trial = (await trialSwitch()) ? m.trials.get(userId) : undefined;
+      return trial && trialRunning(trial, once ? Date.parse(once.at) : Date.now()) ? trial.plan : "free";
+    },
+    async trialStanding(userId) {
+      const dev = m.plans.get(userId), trial = m.trials.get(userId);
+      const mine = [...m.subscriptions.values()].filter((s) => s.userId === userId);
+      const given = dev === "premium" || dev === "max";
+      return {
+        subscribed: given || mine.length > 0,
+        paying: given || (!dev && mine.some((s) => LIVE_SUBSCRIPTION_STATUSES.includes(s.status))),
+        licensed: dev === "institutional",
+        trial: trial ? { ...trial } : null,
+      };
+    },
+    async startTrial(userId, trial) {
+      // No await between the look and the write: one JavaScript thread, so two presses at the same moment take turns.
+      const had = m.trials.get(userId);
+      if (!had) m.trials.set(userId, { ...trial });
+      return { trial: { ...(had ?? trial) }, began: !had };
     },
     async getPortfolioProfile(userId) {
       const p = profile(userId);
@@ -3083,6 +3314,13 @@ function memoryStore(): Store {
         .reverse()
         .map((x) => ({ ...x }));
     },
+    async subscriptionsRenewing(from, before) {
+      const [a, b] = [Date.parse(from), Date.parse(before)];
+      return [...m.subscriptions.values()]
+        .filter((x) => LIVE_SUBSCRIPTION_STATUSES.includes(x.status) && x.subscriptionId.startsWith("sub_") && x.renewsAt && Date.parse(x.renewsAt) >= a && Date.parse(x.renewsAt) < b)
+        .sort((x, y) => Date.parse(x.renewsAt!) - Date.parse(y.renewsAt!))
+        .map((x) => ({ ...x }));
+    },
     /* uploads and drafts */
     async countRecentEventsForUser(name, userId, hours) {
       const after = Date.now() - hours * 3_600_000;
@@ -3171,7 +3409,7 @@ function memoryStore(): Store {
     /* job links */
     async createJobLink(l) {
       const id = crypto.randomUUID();
-      m.jobLinks.set(id, { ...structuredClone(l), picks: l.picks.map(cleanPick), reasons: reasonsAfter({}, l.picks), id, status: l.status ?? "live", viewCount: 0, createdAt: new Date().toISOString() });
+      m.jobLinks.set(id, { ...structuredClone(l), picks: l.picks.map(cleanPick), reasons: reasonsAfter({}, l.picks), ...(l.lines ? { lines: readCards(l.lines) } : {}), id, status: l.status ?? "live", viewCount: 0, createdAt: new Date().toISOString() });
       return id;
     },
     async listJobLinks(userId) {
@@ -3196,6 +3434,7 @@ function memoryStore(): Store {
       const kept = keptAfter(l, changes.picks ?? l.picks);
       for (const [k, v] of Object.entries(changes)) if (v !== undefined) (l as Record<string, unknown>)[k] = structuredClone(v);
       l.picks = l.picks.map(cleanPick);
+      if (changes.lines) l.lines = readCards(changes.lines);
       if (changes.picks) l.reasons = reasonsAfter(before, l.picks);
       if (kept) l.kept = kept;
       else delete l.kept;
@@ -3359,55 +3598,76 @@ function memoryStore(): Store {
         .map((x) => ({ ...x }));
     },
 
-    /* referrals */
-    async getReferralCode(userId) {
-      let code = m.referralCodes.get(userId);
-      if (!code) {
-        const taken = new Set(m.referralCodes.values());
-        do code = newReferralCode();
-        while (taken.has(code));
-        m.referralCodes.set(userId, code);
-      }
-      return code;
+    /* affiliates */
+    async getAffiliate(userId) {
+      // Development's word for a database that hasn't had its change, so its pages can be looked at (e2e/affiliates-pages.spec.ts).
+      if (userId.includes("nocolumns")) throw fault({ message: "column profiles.affiliate_name does not exist", code: "42703" });
+      const a = m.affiliates.get(userId);
+      return a ? { ...a } : null;
     },
-    async findUserByReferralCode(code) {
-      for (const [userId, c] of m.referralCodes) if (c === code) return userId;
-      return null;
+    async findAffiliate(name) {
+      const a = [...m.affiliates.values()].find((x) => x.name === name);
+      return a ? { ...a } : null;
     },
-    async recordReferral(referrerId, referredId) {
-      if (referrerId === referredId) return false;
-      if ([...m.referrals.values()].some((x) => x.referredId === referredId)) return false;
-      const id = crypto.randomUUID();
-      m.referrals.set(id, { id, referrerId, referredId, status: "pending", createdAt: new Date().toISOString(), earnedAt: null, creditedAt: null, creditRef: null });
-      return true;
+    async listAffiliates() {
+      return [...m.affiliates.values()].map((a) => ({ ...a, email: a.userId.replace(/^dev-/, ""), person: profile(a.userId).name }));
     },
-    async getReferralByReferred(referredId) {
+    async joinAffiliates(userId, name, terms) {
+      if (m.affiliates.has(userId)) return "in";
+      if (await this.findAffiliate(name)) return "taken";
+      m.affiliates.set(userId, { userId, name, terms, joinedAt: new Date().toISOString(), closedAt: null, paused: false });
+      return "ok";
+    },
+    async closeAffiliate(userId, how) {
+      const a = m.affiliates.get(userId);
+      if (a) Object.assign(a, { closedAt: how && new Date().toISOString(), paused: how === "paused" });
+    },
+    async getReferral(referredId) {
+      if (referredId.includes("nocolumns")) throw fault({ message: "column referrals.customer_id does not exist", code: "42703" });
       const r = [...m.referrals.values()].find((x) => x.referredId === referredId);
       return r ? { ...r } : null;
     },
-    async markReferralEarned(referredId) {
-      const r = [...m.referrals.values()].find((x) => x.referredId === referredId);
-      if (!r) return null;
-      if (r.status === "pending") {
-        r.status = "earned";
-        r.earnedAt = new Date().toISOString();
-      }
-      return r.status === "earned" ? { ...r } : null;
-    },
-    async listEarnedReferrals(referrerId) {
-      return [...m.referrals.values()].filter((x) => x.referrerId === referrerId && x.status === "earned").map((x) => ({ ...x }));
-    },
-    async markReferralCredited(id, creditRef) {
-      const r = m.referrals.get(id);
-      if (!r || r.status !== "earned") return false;
-      r.status = "credited";
-      r.creditedAt = new Date().toISOString();
-      r.creditRef = creditRef;
+    async setReferrer(referredId, referrerId) {
+      if (referrerId === referredId) return false;
+      const had = await this.getReferral(referredId);
+      if (had && had.status !== "pending") return false;
+      if (had) m.referrals.delete(had.id);
+      if (referrerId === null) return true;
+      const none = { earnedAt: null, creditedAt: null, paidBy: null, creditRef: null, customerId: null, pence: null, reward: null, plan: null, voidedAt: null, voidWhy: null, takenOff: null };
+      const id = had?.id ?? crypto.randomUUID();
+      m.referrals.set(id, { ...none, id, referrerId, referredId, status: "pending", createdAt: had?.createdAt ?? new Date().toISOString() });
       return true;
     },
-    async referralSummary(referrerId) {
-      const mine = [...m.referrals.values()].filter((x) => x.referrerId === referrerId);
-      return { credited: mine.filter((x) => x.status === "credited").length, waiting: mine.filter((x) => x.status !== "credited").length };
+    async earnReferral(referredId, { at, ...sale }) {
+      const r = [...m.referrals.values()].find((x) => x.referredId === referredId && x.status === "pending");
+      if (r) Object.assign(r, sale, { status: "earned", earnedAt: at });
+      return !!r;
+    },
+    async listReferrals(referrerId) {
+      return [...m.referrals.values()].filter((x) => !referrerId || x.referrerId === referrerId).map((x) => ({ ...x }));
+    },
+    async voidReferral(id, why) {
+      const r = m.referrals.get(id);
+      if (r && !r.voidedAt) Object.assign(r, { voidedAt: new Date().toISOString(), voidWhy: why });
+    },
+    async payAffiliates(by, rows, now = new Date()) {
+      // As pay_affiliates does in the database: all of them, or none.
+      const can = ({ id, off }: PaidRow) => {
+        const r = m.referrals.get(id);
+        return off ? r?.status === "credited" && !!r.voidedAt && !r.takenOff : r?.status === "earned";
+      };
+      if (!rows.some((r) => !r.off) || new Set(rows.map((r) => r.id)).size !== rows.length || !rows.every(can)) return false;
+      const at = now.toISOString();
+      for (const { id, ref, off } of rows) Object.assign(m.referrals.get(id)!, off ? { takenOff: ref } : { status: "credited", creditedAt: at, creditRef: ref, paidBy: by });
+      return true;
+    },
+    async unpayAffiliate(ref) {
+      // As unpay_affiliate does in the database.
+      const all = [...m.referrals.values()], made = all.filter((r) => r.creditRef === ref);
+      if (!made.length || made.some((r) => r.takenOff)) return false;
+      for (const r of made) Object.assign(r, { status: "earned", creditedAt: null, creditRef: null, paidBy: null });
+      for (const r of all) if (r.takenOff === ref) r.takenOff = null;
+      return true;
     },
 
     /* admin */
@@ -3455,6 +3715,15 @@ export function setStoredCopiesForDevelopment(id: string, copies: { doc: unknown
   Object.assign(e, { doc: structuredClone(copies.doc), published: structuredClone(copies.published) });
 }
 
+/** Development and tests only: gives somebody a trial with these dates, in place of any they had, or takes it away (app/dev/trial). */
+export function setTrialForDevelopment(userId: string, trial: PlanTrial | null) {
+  if (process.env.NODE_ENV === "production") throw new Error("Development only.");
+  const m = (g.__exhbtMem ??= newMem());
+  m.trials ??= new Map();
+  if (trial) m.trials.set(userId, trial);
+  else m.trials.delete(userId);
+}
+
 /** Read-only view of the in-memory store, for the dev pages and tests. */
 export function memorySnapshot() {
   return g.__exhbtMem;
@@ -3490,10 +3759,11 @@ function memSubs(m: Mem) {
     plan: s.plan,
     status: s.status,
     subscriptionId: s.subscriptionId as string | null,
+    customerId: s.customerId,
     createdAt: s.lastEventAt ?? "1970-01-01T00:00:00.000Z",
   }));
   for (const [userId, plan] of m.plans) {
-    if (plan !== "free") subs.push({ userId, plan, status: "active", subscriptionId: "dev-override", createdAt: new Date().toISOString() });
+    if (plan !== "free") subs.push({ userId, plan, status: "active", subscriptionId: "dev-override", customerId: null, createdAt: new Date().toISOString() });
   }
   return subs;
 }
@@ -3526,6 +3796,7 @@ function memAdminRows(m: Mem, table: AdminTable, since: string | null): AdminRow
             cached: typeof e.props.cached === "boolean" ? e.props.cached : null,
             project: typeof e.props.project === "boolean" ? e.props.project : null,
             reason: typeof e.props.reason === "string" ? e.props.reason : null,
+            subscription: typeof e.props.subscription === "string" ? e.props.subscription : null,
             inputTokens: typeof e.props.inputTokens === "number" ? e.props.inputTokens : null,
             outputTokens: typeof e.props.outputTokens === "number" ? e.props.outputTokens : null,
           }));
@@ -3535,6 +3806,8 @@ function memAdminRows(m: Mem, table: AdminTable, since: string | null): AdminRow
           .map((e) => ({ at: e.at, path: String(e.props.path ?? "/"), referrer: String(e.props.referrer ?? ""), isPortfolio: e.props.is_portfolio === true, from: typeof e.props.from === "string" ? e.props.from : null, via: String(e.props.via ?? ""), missing: e.props.missing === true }));
       case "pagePresses":
         return m.events.filter((e) => e.name === "page_next" && after(e.at)).map((e) => ({ at: e.at, from: String(e.props.from ?? ""), to: String(e.props.to ?? "") }));
+      case "landingSignups":
+        return m.events.filter((e) => e.name === "landing_signup" && after(e.at)).map((e) => ({ at: e.at, page: String(e.props.page ?? "") }));
       case "aiCalls":
         return m.aiCalls
           .filter((c) => after(c.at ?? now))

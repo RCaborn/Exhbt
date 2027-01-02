@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { Browser, Page, Route } from "@playwright/test";
 import { LOGGED_OUT_SAVE } from "../lib/auth-errors";
 import { ENTITLEMENTS, EXHBTS_PER_JOB_LINK, PLAN_NAMES } from "../lib/entitlements";
@@ -584,6 +584,11 @@ test.describe("Saving a job's page, whatever happens", () => {
     await expect(gate).toContainText("Getting the newest copy of this link");
     // It started waiting because the editor was still on the page as it was first drawn, before the editor's last save went.
     await expect(gate).toHaveAttribute("data-gate-start", "editor");
+    // After ten seconds it says so. Try again goes with its banner, and the focus stays on the page.
+    await expect(gate).toHaveAttribute("data-fresh-gate", "failed", { timeout: 15_000 });
+    await gate.getByRole("button", { name: "Try again" }).press("Enter");
+    await expect(page.locator("#main")).toBeFocused();
+    await expect(gate).toHaveAttribute("data-fresh-gate", "waiting");
     for (const r of held.splice(0)) await r.continue();
     // Every save from here goes straight through: Save intro posts the link's id too.
     await page.unroute("**/*");

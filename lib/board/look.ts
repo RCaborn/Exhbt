@@ -1,8 +1,11 @@
 import type { AdminRowMap } from "../admin-types";
+import { PLAN_NAMES } from "../entitlements";
+import { OFF_FOR_PREMIUM } from "../plan-facts";
 import type { View } from "../page-flow";
 import { NO_SUCH_PAGE, PERSONS_PAGE, UNKNOWN_PAGE } from "../page-counts";
 import { pageOf } from "../page-flow";
 import { nameOf, quoted } from "./names";
+import { clockTime, dayOfMonth } from "./period";
 import { list, many, n } from "./say";
 import { siteName } from "./rest";
 
@@ -66,16 +69,18 @@ export const unfinished = (ids: readonly string[]): Say | null =>
       }
     : null;
 
-/** People whose confirmation of a new plan failed in the last thirty days and hasn't been sent since. */
-export function unconfirmedPeople(events: Events, now: number): string[] {
+/** People whose newest event of these two, in the last thirty days, is the one that failed. */
+function missedIt(events: Events, now: number, sent: string, missed: string): string[] {
   const newest = new Map<string, Events[number]>();
   for (const e of events) {
-    if (!e.userId || (e.name !== "plan_confirmation_failed" && e.name !== "plan_confirmation_emailed")) continue;
+    if (!e.userId || (e.name !== missed && e.name !== sent)) continue;
     const old = newest.get(e.userId);
     if (!old || Date.parse(e.at) > Date.parse(old.at)) newest.set(e.userId, e);
   }
-  return [...newest].filter(([, e]) => e.name === "plan_confirmation_failed" && since(e.at, now) < LOOK_BACK_DAYS * DAY).map(([id]) => id);
+  return [...newest].filter(([, e]) => e.name === missed && since(e.at, now) < LOOK_BACK_DAYS * DAY).map(([id]) => id);
 }
+/** People whose confirmation of a new plan failed and hasn't been sent since. */
+export const unconfirmedPeople = (events: Events, now: number) => missedIt(events, now, "plan_confirmation_emailed", "plan_confirmation_failed");
 export const unconfirmed = (ids: readonly string[]): Say | null =>
   ids.length
     ? {
@@ -85,6 +90,72 @@ export const unconfirmed = (ids: readonly string[]): Say | null =>
         href: "/admin/accounts?show=unconfirmed",
       }
     : null;
+
+/** The same for the emails after the first: before a renewal, on the day of one, and when a plan ends (decision 0066). */
+export const untoldPeople = (events: Events, now: number) => missedIt(events, now, "plan_notice_emailed", "plan_notice_failed");
+export const untold = (ids: readonly string[]): Say | null =>
+  ids.length
+    ? {
+        say: `${many(ids.length, "person", "people")} may not have had an email about their plan renewing or ending`,
+        why: "The law asks for each of them. The reminders try again every hour, and Stripe’s event for the others can be sent again.",
+        link: ids.length === 1 ? "Who it is" : "Who they are",
+        href: "/admin/accounts?show=untold",
+      }
+    : null;
+
+/** Everybody Stripe could charge for more than one plan, by Stripe's numbers for them. Two orders can give one person two numbers. */
+export function twoPlans(subs: AdminRowMap["subscriptions"], live: readonly string[]): string[][] {
+  const paid = new Map<string, { plans: Set<string>; numbers: Set<string> }>();
+  for (const s of subs) {
+    // A plan we gave, or one set in development, is nobody's bill.
+    if (!live.includes(s.status) || !s.subscriptionId?.startsWith("sub_")) continue;
+    const p = paid.get(s.userId) ?? { plans: new Set(), numbers: new Set() };
+    p.plans.add(s.subscriptionId);
+    p.numbers.add(s.customerId ?? s.subscriptionId);
+    paid.set(s.userId, p);
+  }
+  return [...paid.values()].filter((p) => p.plans.size > 1).map((p) => [...p.numbers]);
+}
+export const payTwice = (people: readonly (readonly string[])[]): Say | null =>
+  people.length
+    ? {
+        say: `${many(people.length, "person pays", "people pay")} for more than one plan`,
+        why: `Look in Stripe for ${people.map(list).join("; ")}. If they moved to ${PLAN_NAMES.max}, its first invoice takes off “${OFF_FOR_PREMIUM}”: once that invoice is paid, end ${PLAN_NAMES.premium} at once and refund nothing. If they didn’t, ask which plan to keep, end the other at once and refund it.`,
+        link: "Open Stripe",
+        href: "https://dashboard.stripe.com",
+      }
+    : null;
+
+/** Plans paid for once their account had been deleted, by Stripe's number for each. The webhook has ended them already. */
+export function paidWithoutAccount(events: Events, now: number): Say | null {
+  const plans = [...new Set(events.flatMap((e) => (e.name === "paid_without_account" && e.subscription && since(e.at, now) < LOOK_BACK_DAYS * DAY ? [e.subscription] : [])))];
+  if (!plans.length) return null;
+  return {
+    say: `${many(plans.length, "plan was", "plans were")} paid for after the account had been deleted`,
+    why: `${plans.length === 1 ? "It has" : "They have"} been ended. Refund the payment in Stripe: ${list(plans)}. This stays here for ${LOOK_BACK_DAYS} days.`,
+    link: "Open Stripe",
+    href: "https://dashboard.stripe.com",
+  };
+}
+
+/** The job that sends the reminders runs every hour, so with real payments on, three hours without a run is a fault. */
+export function remindersStopped(events: Events, mode: StripeState["mode"], now: number): Say | null {
+  if (mode !== "live" || events.some((e) => e.name === "plan_reminders_ran" && since(e.at, now) < 3 * HOUR)) return null;
+  return { say: "The reminders before a renewal have stopped", why: "The job that sends them runs every hour, and it hasn’t for three. The law asks for two before each renewal.", link: "Open Cloudflare", href: "https://dash.cloudflare.com" };
+}
+
+/** Emails turned away because the day's or the month's are used up (lib/email/send.ts): how many in the last 24 hours, and when last. */
+export function emailsUsedUp(events: Events, now: number): Say | null {
+  const away = events.filter((e) => e.name === "emails_used_up" && since(e.at, now) < DAY).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const [last] = away;
+  if (!last) return null;
+  return {
+    say: `${away.length === 1 ? "1 email wasn’t sent," : `${n(away.length)} emails weren’t sent, the last`} at ${clockTime(last.at)} on ${dayOfMonth(last.at)}`,
+    why: `We had used up the ${last.reason === "monthly" ? "month" : "day"}’s emails at Resend. Until we can send again, nobody gets a log-in link or an invite.`,
+    link: "Open Resend",
+    href: "https://resend.com/emails",
+  };
+}
 
 /** Fewer than this many is somebody's typing. */
 export const MISSING_FROM = 3;
@@ -131,8 +202,8 @@ export function payments(s: StripeState): (Say & { bad: boolean }) | null {
 export const openBucket = (names: readonly string[]): Say | null =>
   names.length ? { say: `Anybody can open the files in ${list(names.map((b) => `“${b}”`))}`, why: "Students’ own files are in there. It has to be private.", link: "Open Supabase", href: "https://supabase.com/dashboard" } : null;
 
-/** Worst first: people's files, then taking money, what the law asks for, what is broken, and who is waiting. */
-export const WORST_FIRST = ["bucket", "payments", "unconfirmed", "ai", "missing", "test-mode", "waiting", "unfinished"] as const;
+/** Worst first: people's files, then taking money, emails that don't go, money to send back, what the law asks for, what is broken, and who is waiting. */
+export const WORST_FIRST = ["bucket", "payments", "emails", "without-account", "two-plans", "reminders", "unconfirmed", "untold", "ai", "missing", "test-mode", "waiting", "unfinished"] as const;
 export function inOrder(found: Partial<Record<(typeof WORST_FIRST)[number], Say | null>>): LookItem[] {
   return WORST_FIRST.flatMap((id) => {
     const s = found[id];

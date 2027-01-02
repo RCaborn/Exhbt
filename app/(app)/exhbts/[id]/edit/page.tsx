@@ -19,10 +19,10 @@ import { folderHere } from "@/lib/folder-here-server";
 import { isDraftHelperFile, loadAiVersion, loadDraftSource } from "@/lib/draft-tools";
 import { signedFileUrl } from "@/lib/files";
 import { parseHost, portfolioHost } from "@/lib/hosts";
-import { storyHere, tilesHere } from "@/lib/pages-here-server";
+import { graphsHere, storyHere, tilesHere } from "@/lib/pages-here-server";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
-import { canPublish, getPlan } from "@/lib/plan";
+import { canPublish, getPlan, visibleOnPortfolio } from "@/lib/plan";
 import { mediaFor, portfolioLook } from "@/lib/portfolio";
 import { themeFor } from "@/lib/every-theme";
 import { rewriteAllowance } from "@/lib/rewriting";
@@ -73,7 +73,10 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
   // The stored reports picked figures came from, so they can be cropped again or swapped for
   // another page (decision 0017). Only the person's own files get a link (signedFileUrl checks).
   const figureSources: Record<string, string | null> = {};
-  for (const sourceId of new Set(imagesOf(record.doc).flatMap((im) => (im.picked?.sourceFileId ? [im.picked.sourceFileId] : [])))) {
+  // A redrawn graph keeps the student's own picture for "Use my picture again" (decision 0058): that picture, and the report it came from, are linked too.
+  const kept = record.doc.sections.flatMap((s) => (s.kind === "graph" && s.mine ? [s.mine] : []));
+  for (const mine of kept) imageUrls[mine.fileId] ??= await signedFileUrl(mine.fileId, user.id);
+  for (const sourceId of new Set([...imagesOf(record.doc), ...kept].flatMap((im) => (im.picked?.sourceFileId ? [im.picked.sourceFileId] : [])))) {
     figureSources[sourceId] = await signedFileUrl(sourceId, user.id);
   }
   // portfolioHref gives the real address (alex.exhbt.co.uk) on any exhbt.co.uk host, www included, and /p/alex in development and previews.
@@ -104,6 +107,7 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
     imageUrls,
     figureSources,
     fileEvidenceUrl: record.doc.evidence?.kind === "file" ? evidenceUrl : null,
+    ...(isPublic && record.status === "published" && !visibleOnPortfolio(plan, all).some((e) => e.id === id) ? { overLimit: true } : {}),
     planBlock: verdict.ok ? null : { reason: verdict.reason, upgradeTo: verdict.upgradeTo },
     updatedAt: record.updatedAt,
     canGoLive: isPublic,
@@ -154,6 +158,8 @@ export default async function EditExhbtPage({ params, searchParams }: Params) {
         adminSwitch={admin}
         // "Mark your steps", for group work, while the folder import is on (decision 0048).
         marks={(await folderHere()) === "on"}
+        // "Draw it in our style" on a graph from their report, for a person who gets the new graphs (decision 0058).
+        redraw={await graphsHere()}
         // The look the person's public pages use (as app/(portfolio)/p/[username]/[slug]/layout.tsx gets it); with no username yet, the one their plan allows.
         theme={profile.username ? await portfolioLook(profile.username) : themeFor(profile, plan)}
         reportFiles={await reportFilesOf(user.id, record.id)}

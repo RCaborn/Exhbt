@@ -6,6 +6,7 @@ import { asChart, isProtected, type Chart } from "./exhbt/charts";
 import { signedFileUrl } from "./files";
 import { checkGraph, newGraphSection, recipeKept, type GraphChecked } from "./graph-check";
 import { GraphAskSchema, rowsFileOf, type GraphAsk } from "./graph-recipe";
+import "./graphs/forms/all";
 import { PLOT_LIMITS, type PlotData, type Recipe } from "./graphs/recipe";
 import { getPlan, limitsFor } from "./plan";
 import type { PortfolioTheme } from "./portfolio-themes";

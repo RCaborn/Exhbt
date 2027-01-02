@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import type { APIRequestContext } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import { LONG_NAME, PORTFOLIO_PAGES, type PortfolioFixture } from "./fixtures/portfolio-pages";

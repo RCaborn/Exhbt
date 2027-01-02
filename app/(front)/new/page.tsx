@@ -1,4 +1,6 @@
 import { HomeTop } from "@/components/front/feed/HomeTop";
+import { PasteAdvert } from "@/components/affiliates/PasteAdvert";
+import { SentBy } from "@/components/affiliates/SentBy";
 import { Frame } from "@/components/front/Frame";
 import { HomeRest } from "@/components/front/home/HomeRest";
 import { HOME_TITLE_NOW, marketingMetadata } from "@/lib/seo";
@@ -9,10 +11,11 @@ export const metadata = marketingMetadata("home", { title: HOME_TITLE_NOW });
 export const dynamic = "force-dynamic";
 
 /** Home. */
-export default function NewHome() {
+export default async function NewHome({ searchParams }: { searchParams: Promise<{ with?: string }> }) {
+  const sender = (await searchParams).with;
   return (
-    <Frame at="/">
-      <HomeTop />
+    <Frame at="/" over={<SentBy sender={sender} />}>
+      <HomeTop under={<PasteAdvert sender={sender} />} />
       <HomeRest />
     </Frame>
   );

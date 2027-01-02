@@ -1,5 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
+import { GO_PAGES } from "../lib/landings";
 import { buildRoadmap, expectStep, uniqueEmail, unlockProjects, waitForResult, withoutFinish } from "./helpers";
 
 /**
@@ -21,6 +22,8 @@ const MISSING = "/no-such-page-a11y-check";
  * it holds back stays in the page for a screen reader. One tied to the scroll anywhere else is waited for, as before.
  */
 async function scanPage(page: Page) {
+  // Next sends a page's title a moment after the page itself. It has to come, and axe looks only once.
+  await expect(page).toHaveTitle(/./);
   await withoutFinish(page);
   await page.waitForFunction(
     () =>
@@ -71,6 +74,7 @@ const PUBLIC = [
   "/login/password",
   "/roadmap/new",
   "/start",
+  ...GO_PAGES.map((l) => l.path),
   "/demo",
   "/demo/small-planets",
   "/demo/power-demand",

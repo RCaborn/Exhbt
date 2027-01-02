@@ -10,10 +10,10 @@ import { openBuckets, stripeState } from "../health";
 import { countingBegan, type Flow } from "../page-flow";
 import { getStore, LIVE_SUBSCRIPTION_STATUSES } from "../store";
 import { aroundPage, leavingTitle, pageRows, type Around, type PageRow } from "./leaving";
-import { failedCalls, inOrder, lookLine, LOOK_BACK_DAYS, missing, openBucket, payments, unconfirmed, unconfirmedPeople, unfinished, unfinishedPeople, waiting, waitingPeople, type LookItem } from "./look";
+import { emailsUsedUp, failedCalls, inOrder, lookLine, LOOK_BACK_DAYS, missing, openBucket, paidWithoutAccount, payments, payTwice, remindersStopped, twoPlans, unconfirmed, unconfirmedPeople, untold, untoldPeople, unfinished, unfinishedPeople, waiting, waitingPeople, type LookItem } from "./look";
 import { londonMidnight, saidAs, sinceOf, daysCovered, dayOfMonth, type BoardRange, type Period } from "./period";
 import { aiLines, cameFrom, makingLines, moneyLines, subsOf, type Line } from "./rest";
-import { starters, startsTitle, weeksOf, type Starter } from "./starts";
+import { accountsSaid, starters, startsTitle, weeksOf, type Starter } from "./starts";
 import { afterEmail, headline, landed, underHeadline, wayOf, type Way } from "./way";
 import type { Weeks } from "./weeks";
 
@@ -29,7 +29,7 @@ export type Board = {
   way: Part<{ way: Way; title: string; under: string }>;
   leaving: Part<{ title: string; pages: PageRow[]; around: Record<string, Around> }>;
   look: { line: string; items: LookItem[]; unread: string[] };
-  starts: Part<{ title: string; starters: Starter[]; weeks: Weeks | null }>;
+  starts: Part<{ title: string; starters: Starter[]; accounts: string | null; weeks: Weeks | null }>;
   from: Part<{ sites: Line[]; links: Line[] }>;
   money: Part<Line[]>;
   ai: Part<Line[]>;
@@ -55,13 +55,14 @@ function part<T, L extends readonly [Read, ...Read[]]>(needs: L, make: (rows: { 
 }
 
 /** The people behind a line of "Needs a look", newest account first. */
-export const LISTS = ["waiting", "unfinished", "unconfirmed"] as const;
+export const LISTS = ["waiting", "unfinished", "unconfirmed", "untold"] as const;
 export type ListName = (typeof LISTS)[number];
 export const isList = (v: unknown): v is ListName => (LISTS as readonly unknown[]).includes(v);
 export const LIST_TITLES: Record<ListName, string> = {
   waiting: "A project drafted over two days ago, and nothing published",
   unfinished: "Signed up in the last 30 days, with no project or roadmap",
   unconfirmed: "Paid, and may not have had the email confirming it",
+  untold: "May not have had an email about their plan renewing or ending",
 };
 const lookBack = (now: number) => new Date(londonMidnight(now, LOOK_BACK_DAYS)).toISOString();
 
@@ -69,7 +70,7 @@ export async function peopleIn(name: ListName, now = Date.now()): Promise<string
   const { id: admin } = await requireAdmin();
   const [profiles, exhbts, roadmaps, events] = await Promise.all([load(admin, "profiles", null), load(admin, "exhbts", null), load(admin, "roadmaps", null), load(admin, "events", lookBack(now))]);
   if (!profiles || !exhbts || !roadmaps || !events) return null;
-  const ids = new Set(name === "waiting" ? waitingPeople(exhbts.rows, now) : name === "unconfirmed" ? unconfirmedPeople(events.rows, now) : unfinishedPeople(profiles.rows, madeSomething(exhbts.rows, roadmaps.rows), now));
+  const ids = new Set(name === "waiting" ? waitingPeople(exhbts.rows, now) : name === "unconfirmed" ? unconfirmedPeople(events.rows, now) : name === "untold" ? untoldPeople(events.rows, now) : unfinishedPeople(profiles.rows, madeSomething(exhbts.rows, roadmaps.rows), now));
   return profiles.rows.filter((p) => ids.has(p.id)).map((p) => p.id);
 }
 const madeSomething = (exhbts: AdminRowMap["exhbts"], roadmaps: AdminRowMap["roadmaps"]): Set<string> => new Set([...exhbts.map((e) => e.userId), ...roadmaps.flatMap((r) => r.userId ?? [])]);
@@ -79,8 +80,8 @@ export async function loadBoard(range: BoardRange, now = Date.now()): Promise<Bo
   const since = sinceOf(range, now);
   const back = lookBack(now);
   const longer = since && since < back ? since : since && back;
-  const [views, presses, events, profiles, subs, exhbts, roadmaps, calls, jobLinks, looks, people, stripe, open] = await Promise.all([
-    load(admin, "pageViews", since), load(admin, "pagePresses", since), load(admin, "events", longer), load(admin, "profiles", null), load(admin, "subscriptions", null),
+  const [views, presses, signups, events, profiles, subs, exhbts, roadmaps, calls, jobLinks, looks, people, stripe, open] = await Promise.all([
+    load(admin, "pageViews", since), load(admin, "pagePresses", since), load(admin, "landingSignups", since), load(admin, "events", longer), load(admin, "profiles", null), load(admin, "subscriptions", null),
     load(admin, "exhbts", null), load(admin, "roadmaps", null), load(admin, "aiCalls", since), load(admin, "jobLinks", null), load(admin, "looks", null),
     getStore().adminAccounts(admin, { q: "", page: 1, pageSize: 12 }).then((p) => p.rows, () => null),
     stripeState().catch(() => null), openBuckets().catch(() => null),
@@ -111,19 +112,24 @@ export async function loadBoard(range: BoardRange, now = Date.now()): Promise<Bo
     const pages = pageRows(flow);
     return { title: leavingTitle(pages), pages, around: Object.fromEntries(pages.map((x) => [x.page, aroundPage(flow, x.page, x)])) };
   });
-  const starts = part([views, presses], ([v, p]) => {
+  const starts = part([views, presses, signups], ([v, p, s]) => {
     const flow = flowOf(v, p);
-    const of = starters(flow);
-    return { title: startsTitle(of), starters: of, weeks: weeksOf(landed(flow), daysCovered(period, countingBegan(flow.views), now)) };
+    const of = starters(flow, s.filter((x) => !read || Date.parse(x.at) >= Date.parse(read)));
+    return { title: startsTitle(of), starters: of, accounts: accountsSaid(of), weeks: weeksOf(landed(flow), daysCovered(period, countingBegan(flow.views), now)) };
   });
 
   const paying = stripe && payments(stripe);
-  const unread = [!events && "failed AI calls and confirmations", !exhbts && "who is waiting", (!profiles || !roadmaps) && "who never finished", !views && "pages that aren’t there", !stripe && "Stripe", !open && "whether files are private"].filter((x): x is string => Boolean(x));
+  const unread = [!events && "failed AI calls, emails that weren’t sent, the emails about plans and payments for deleted accounts", !subs && "who pays for two plans", !exhbts && "who is waiting", (!profiles || !roadmaps) && "who never finished", !views && "pages that aren’t there", !stripe && "Stripe", !open && "whether files are private"].filter((x): x is string => Boolean(x));
   const items = inOrder({
     bucket: open && openBucket(open),
     payments: paying?.bad ? paying : null,
+    emails: events && emailsUsedUp(events.rows, now),
     "test-mode": paying && !paying.bad ? paying : null,
+    "without-account": events && paidWithoutAccount(events.rows, now),
+    "two-plans": subs && payTwice(twoPlans(subs.rows, LIVE_SUBSCRIPTION_STATUSES)),
     unconfirmed: events && unconfirmed(unconfirmedPeople(events.rows, now)),
+    reminders: events && stripe && remindersStopped(events.rows, stripe.mode, now),
+    untold: events && untold(untoldPeople(events.rows, now)),
     ai: events && failedCalls(events.rows, FAILURE_ROWS, FAILURE_WORDS, now),
     missing: views && missing(views.rows, saidAs(period), range),
     waiting: exhbts && waiting(waitingPeople(exhbts.rows, now)),

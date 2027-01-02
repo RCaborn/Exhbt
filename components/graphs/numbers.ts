@@ -1,14 +1,20 @@
+import { formOf } from "@/lib/graphs/forms";
+import { keptWhole } from "@/components/charts/table-letters";
+import { byHand } from "@/lib/graph-as-read";
 import { sizeOf } from "@/lib/graphs/recheck";
-import type { Fact, Recipe } from "@/lib/graphs/recipe";
+import type { Fact, PlotData, Recipe } from "@/lib/graphs/recipe";
+import { whereFrom } from "@/lib/graphs/source";
+import { partsRead, rowsCalled } from "./called";
 import { rowsOf, type Checked } from "./draw";
 import { shareCells } from "./draw/parts";
+import { grouped } from "./draw/rows";
 import { mean, median } from "./draw/scale";
 import { Graph } from "./draw/scene";
 import { conditions, dayOf, type Condition } from "./draw/slice";
 import { asYears, cutAt, date, dateShow, esc, number, unit } from "./draw/text";
 
-/** The most rows the table shows. */
-const MOST = 30;
+/** The most rows the table shows. A form that is a module of its own sets a line for every record up to 60 or so, and says itself how many it leaves out (`more`). */
+const MOST = 30, OWN_MOST = 80;
 
 const KIND: Record<Fact["kind"], string> = {
   rows: "Rows",
@@ -16,6 +22,7 @@ const KIND: Record<Fact["kind"], string> = {
   share: "Share",
   median: "Median",
   mean: "Average",
+  sum: "Total",
   min: "Smallest",
   max: "Largest",
   diff: "Difference",
@@ -55,12 +62,18 @@ export const slicer = (G: Graph) => (cs: Condition[]): string => {
   return out.join(", ");
 };
 
-/** Where the readings behind the graph were: "Time for 10 swings and pendulum length come from pendulum_runs.csv." */
-function source(r: Recipe, cols: string[]): string {
-  const { kind, file, part } = r.from, names = [...new Set(cols.map((c) => c.replace(/ \((?:average|median) [^)]*\)$/, "")))].map((c, i) => (i ? low(c) : c));
-  if (kind === "typed" || (!file && !part) || !names.length) return "These numbers are in the write-up.";
-  const sheets = part?.split(/ and |, /) ?? [], at = [part && kind === "sheet" ? `the ${sheets.length > 1 ? "sheets" : "sheet"} ${sheets.map((s) => `“${s}”`).join(" and ")}` : part, file].filter(Boolean).join(" of ");
-  return `${cap(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!)} ${names.length > 1 ? "come" : "comes"} from ${at}.`;
+/**
+ * Where the readings behind the graph were: "Time for 10 swings and pendulum length come from the data file", and whether any was typed over since. A file's own
+ * name is in no graph, in the editor or on a page: people name a file after themselves, and the editor names it beside the rows.
+ */
+const source = (r: Recipe, cols: string[], data: PlotData): string => `${from(r, cols)}${byHand(r, data) ? ", and some of the rows were changed by hand since" : ""}.`;
+function from(r: Recipe, cols: string[]): string {
+  const names = [...new Set(cols.map((c) => c.replace(/ \((?:average|median) [^)]*\)$/, "")))].map((c, i) => (i ? low(c) : c));
+  if (r.from.kind === "typed") return "These numbers are in the write-up";
+  const at = whereFrom(r.from);
+  // A count of the rows themselves has no measured column to name.
+  if (!names.length) return `${cap(r.names.rows ?? "These numbers")} come from ${at}`;
+  return `${cap(names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!)} ${names.length > 1 ? "come" : "comes"} from ${at}`;
 }
 
 /**
@@ -78,7 +91,11 @@ export function numbers(g: Checked): string {
     if (v === null || v === undefined) return "";
     return c.levels ? G.called(c.levels[c.v![i]!]!, n) : c.say?.[i] ? c.say[i]! : c.type === "date" ? date(v, dateShow(c.v!)) : asYears(c, c.v!) ? String(v) : cell(n, v);
   };
-  if (r.form === "dated" && r.x) {
+  const own = formOf(r.form), sheet = own?.table(G);
+  if (sheet) {
+    heads.push(...sheet.heads);
+    rows.push(...sheet.rows);
+  } else if (r.form === "dated" && r.x) {
     heads.push(r.names.row ?? "Name", short(r.x));
     for (let i = 0; i < data.rows; i++) rows.push([G.label(i) || (r.by ? cased(r.by, i) : "") || String(i + 1), cased(r.x, i)]);
   } else if (r.small && r.form !== "few") {
@@ -90,8 +107,11 @@ export function numbers(g: Checked): string {
       by.levels.forEach((name, k) => rows.push([G.called(name, r.by), ...at.map((v) => { const i = x.findIndex((q, j) => q === v && by.v![j] === k); return i < 0 ? "" : cased(measured[0]!, i); })]));
     } else {
       const names = by ? [r.by!] : [], cols = [...names, ...(r.x && r.x !== r.by ? [r.x] : []), ...measured.filter((n) => n !== r.x)];
-      heads.push(...(r.small === "points" && !by && G.label(0) ? [r.names.row ?? "Name"] : []), ...cols.map(short));
-      for (let i = 0; i < data.rows; i++) rows.push([...(heads.length > cols.length ? [G.label(i)] : []), ...cols.map((n) => cased(n, i))]);
+      const own = r.small === "points" && !by && !!G.label(0);
+      // Where the rows stand in groups with a number of their own, each says which it is in.
+      const sets = r.small === "names" && by?.v ? grouped(G, r.by!, by.v.map((v) => v ?? -1)) : null;
+      heads.push(...(own ? [r.names.row ?? "Name"] : []), ...cols.map(short), ...(sets ? ["Group"] : []));
+      for (let i = 0; i < data.rows; i++) rows.push([...(own ? [G.label(i)] : []), ...cols.map((n) => cased(n, i)), ...(sets ? [sets.find((s) => s.rows.includes(i))?.name ?? ""] : [])]);
     }
   } else if (r.form === "shares" && measured.length === 2) {
     const [part, whole] = measured as [string, string], col = r.by ?? (G.col(r.x)?.levels ? r.x : undefined), by = G.col(col);
@@ -123,7 +143,8 @@ export function numbers(g: Checked): string {
     const ends = [a.filter((p) => !b.some((q) => same(p, q))), b.filter((p) => !a.some((q) => same(p, q)))].map(slice);
     return [slice(a.filter((p) => b.some((q) => same(p, q)))), ends.every(Boolean) ? ends.join(" to ") : ""].filter(Boolean).join(", ");
   };
-  const facts = r.facts.flatMap((f) => {
+  // Every number a form's picture prints is in its own table.
+  const facts = sheet ? [] : r.facts.flatMap((f) => {
     // Where a line or the edge of a stretch stands, and how many rows a count is of, are said beside the numbers themselves.
     // A fall said without its minus is in the row for the fall.
     if (f.kind === "rows" || sizeOf(f, r.facts) || (f.kind === "min" && !f.where && (f.id === r.guide?.at || (r.steps && f.cols[0] === r.x)))) return [];
@@ -134,15 +155,16 @@ export function numbers(g: Checked): string {
     const whole = r.by ? cs.length === 1 && cs[0]!.col === r.by && cs[0]!.op === "=" : !cs.length;
     // Each group's own middle and ends are in the rows above.
     if (rows.length && whole && heads.length > 4 && ["median", "mean", "min", "max"].includes(f.kind) && measured.includes(f.cols[0]!)) return [];
-    const other = f.cols[0] !== undefined && f.cols[0] !== r.y[0] && !G.col(f.cols[0])?.levels && G.col(f.cols[0])?.type !== "date" && !cs.some((c) => c.col === f.cols[0]) ? short(f.cols[0]) : "", where = slice(cs) || (r.small ? between(f) : ""), named = !!r.small && !!G.col(cs[0]?.col)?.levels;
+    const other = f.cols[0] !== undefined && f.cols[0] !== r.y[0] && !G.col(f.cols[0])?.levels && G.col(f.cols[0])?.type !== "date" && !cs.some((c) => c.col === f.cols[0]) ? short(f.cols[0]) : "", where = rowsCalled(G, f.id, cs, slice(cs)) || (r.small ? between(f) : ""), named = !!r.small && !!G.col(cs[0]?.col)?.levels;
     return [[[other, other && !named ? low(where) : where].filter(Boolean).join(", ") || short(f.cols[0] ?? "") || "All", KIND[f.kind], `${f.text}${f.of ? ` of ${number(f.of)}` : ""}`]];
   });
-  const stated = r.form === "few" ? r.y.map((id) => [r.names[id] ?? id, "Written in the project", `${G.value(id)?.text ?? ""}${r.stated.find((s) => s.id === id)?.pm ? ` ± ${r.stated.find((s) => s.id === id)!.pm}` : ""}`]) : [];
+  const stated = sheet ? r.stated.map((s) => [s.name ?? "From the write-up", "Written in the project", s.text]) : r.form === "few" ? r.y.map((id) => [r.names[id] ?? id, "Written in the project", `${G.value(id)?.text ?? ""}${r.stated.find((s) => s.id === id)?.pm ? ` ± ${r.stated.find((s) => s.id === id)!.pm}` : ""}`]) : [];
 
-  const all = heads.length - 1, wide = Math.floor(all / 2), across = (n: number) => (n > 1 ? ` colspan="${n}"` : ""), marked = [...stated, ...facts];
-  const lines = [
-    ...rows.map((q) => `<tr><th scope="row">${esc(cap(q[0]!))}</th>${q.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`),
+  const all = Math.max(2, heads.length - 1), wide = Math.floor(all / 2), across = (n: number) => (n > 1 ? ` colspan="${n}"` : ""), marked = [...stated, ...facts];
+  const most = sheet ? OWN_MOST : MOST, lines = [
+    ...rows.map((q) => `<tr><th scope="row">${esc(cap(q[0]!))}</th>${q.slice(1).map((v) => `<td>${esc(keptWhole(v))}</td>`).join("")}</tr>`),
     ...marked.map(([a, b, c], i) => `${rows.length && !i ? `<tr data-head><th scope="col">Group</th><th scope="col"${across(wide)}>What it is</th><th scope="col"${across(all - wide)}>Value</th></tr>` : ""}<tr><th scope="row">${esc(cap(a!))}</th><td${across(wide)}>${esc(b!)}</td><td${across(all - wide)}>${esc(c!)}</td></tr>`),
   ];
-  return `<table><caption>${esc(G.words(r.title))}</caption><thead><tr>${heads.map((h) => `<th scope="col">${esc(cap(h))}</th>`).join("")}</tr></thead><tbody>${lines.slice(0, MOST).join("")}</tbody></table>${lines.length > MOST ? `<p>The first ${MOST} of ${lines.length} rows.</p>` : ""}<p>${esc(source(r, [...(r.x && !G.col(r.x)?.levels ? [r.x] : []), ...(measured.length ? measured : r.y)].map(short)))}</p>`;
+  const every = lines.length + (sheet?.more ?? 0), left = every - Math.min(lines.length, most);
+  return `<table><caption>${esc(G.words(r.title))}</caption><thead><tr>${heads.map((h) => `<th scope="col">${esc(cap(h))}</th>`).join("")}</tr></thead><tbody>${lines.slice(0, most).join("")}</tbody></table>${left ? `<p>The first ${every - left} of ${number(every)} rows. ${number(left)} more ${left === 1 ? "isn't" : "aren't"} shown.</p>` : ""}<p>${esc(source(r, own ? partsRead(r, data).map((n) => n.replace(/,(?!\d)[^,]*$/, "")) : [...(r.x && !G.col(r.x)?.levels ? [r.x] : []), ...(measured.length ? measured : r.y)].map(short), data))}</p>`;
 }

@@ -25,6 +25,8 @@ export async function hashInput(input: RoadmapInput): Promise<string> {
     norm(input.education),
     norm(input.skills),
     norm(input.cvText),
+    // Only when there is one, so that a roadmap without one keeps the hash it had (decision 0065).
+    ...(input.advert ? [norm(input.advert)] : []),
   ]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");

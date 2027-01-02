@@ -1,0 +1,390 @@
+{
+ "captions": [
+  {
+   "id": "ig-river",
+   "where": "Instagram or TikTok",
+   "with": ["geography", "series"],
+   "words": "Ad. To measure a river you have to get in it. In February, in waders someone else has already had their feet in, shouting numbers at someone dry on the bank.\n\nThen you write “Teamwork” on your CV.\n\nExhbt turns the write-up into a page with what you measured and the graph, so an employer can see it. It’s free to build and {premium} a year to have online, until you cancel. If you pay for a year I get {reward}.\n\nThe link’s in my bio, or type {address}"
+  },
+  {
+   "id": "ig-words",
+   "where": "Instagram or TikTok",
+   "with": ["words"],
+   "words": "Ad. You spent a year on your dissertation and it gets one line on your CV, with the grade at the end.\n\nYou can put what you found on a page instead, {words} words at most, with a graph if you’ve got numbers. Building it costs nothing and only you can see it. Having it online is {premium} a year until you cancel, and {reward} of your first year comes to me.\n\nLink in my bio, or type {address}"
+  },
+  {
+   "id": "ig-filename",
+   "where": "Instagram or TikTok",
+   "with": ["filename"],
+   "words": "Ad. Comment the file name of the best thing you’ve ever handed in, exactly as it is.\n\nI’ll go first: [your file name, no tidying]\n\nWhatever yours is called, Exhbt turns the file into a page you can send to someone. There’s nothing to pay while you build it. Putting it online is {premium} a year until you cancel, and I’m paid {reward} once you’ve paid for a year.\n\nIt’s in my bio, or type {address}"
+  },
+  {
+   "id": "ig-experience",
+   "where": "Instagram or TikTok",
+   "with": ["experience", "product"],
+   "words": "Ad. “Entry level. Two years’ experience required.” Right.\n\nI can’t do anything about whoever wrote that. But you’ve got a folder full of reports, plus a group project you more or less carried, and no employer can see any of it.\n\nAdd one of those files to Exhbt and an AI drafts a page from it, then you check the numbers. You can do all of that for free. If you want the page online it’s {premium} a year until you cancel, and I get {reward} for your first one.\n\nLink’s in my bio, or type {address}"
+  },
+  {
+   "id": "ig-cvlines",
+   "where": "Instagram or TikTok",
+   "with": ["cvlines-1", "cvlines-2", "cvlines-3", "cvlines-4", "cvlines-5", "cvlines-6"],
+   "words": "Ad. The first five slides only need a pen.\n\nFind the line on your CV that would also be true of your flatmate, cross it out, and write down something you did, with the number in it.\n\nThe last slide is where I get paid: {reward} if you pay for a year of Exhbt, which makes a page out of the work behind the line. Building one is free and having it online is {premium} a year until you cancel. It’s in my bio, or type {address}"
+  },
+  {
+   "id": "ig-scone",
+   "where": "Instagram or TikTok",
+   "with": ["linguistics"],
+   "words": "Ad. Imagine recording 30 people saying “scone”, measuring every vowel, plotting the lot, and then putting “Good listener” on your CV.\n\nWhatever your course’s version of that is, you can make a page of it. Making one costs nothing. Keeping it online is {premium} a year until you cancel, and I’m paid {reward} if you go for it. Link in my bio, or type {address}\n\nGone or bone? Keep it civil."
+  },
+  {
+   "id": "ig-advert",
+   "where": "Instagram or TikTok",
+   "with": ["missing", "advert-1", "advert-2", "advert-3", "advert-4", "advert-5", "advert-6"],
+   "words": "Ad. Before you decide you’re not qualified, go through the advert and tick what you’ve done on your course. Lab reports count. So does the spreadsheet you built for five people who never said thank you.\n\nOr open {address} (it’s in my bio too), paste the advert in and add your CV or your modules. You get a list back of the skills you have and the ones you’re missing, and for an email address it suggests projects that would fill the gaps. All of that is free, for {jobs}. Exhbt also puts your projects on a page, which is {premium} a year online until you cancel, and I get {reward} if you pay for that."
+  },
+  {
+   "id": "ig-course",
+   "where": "Instagram or TikTok",
+   "with": ["engineering", "maths", "archaeology", "biology", "psychology", "nursing", "computer-science", "economics", "history", "chemistry", "physics", "business", "fashion", "law", "sport", "architecture", "food", "education", "politics", "film", "ecology", "english", "interview", "sameline"],
+   "words": "Ad. What’s the best thing you’ve handed in, and what does your CV call it? Put both in the comments, word for word.\n\nExhbt makes a page for employers out of the file. Building one costs nothing and only you can see it. If you want it online that’s {premium} a year until you cancel, and I get {reward} if you pay for a year.\n\nThe link’s in my bio, or type {address}"
+  },
+  {
+   "id": "ig-nan",
+   "where": "Instagram or TikTok",
+   "with": ["nan"],
+   "words": "Ad. Explain your dissertation to whoever’s nearest and doesn’t do your course, then get them to say it back to you. What they say is your first draft, because it’s short and nobody has ever said “a novel framework” over a cup of tea.\n\nExhbt does the other half from your file. It drafts a page of {words} words at most, and you check every number in it. It’s free to build and {premium} a year to have online, until you cancel. I’m paid {reward} if you pay for a year.\n\nLink in my bio, or type {address}"
+  },
+  {
+   "id": "ig-name",
+   "where": "Instagram or TikTok",
+   "with": ["name"],
+   "words": "Ad. If somebody else has your name, only one of you can have the address with it in.\n\nReserving yours is free. It goes live when you put a page on it, which is {premium} a year until you cancel, and {reward} of your first year comes to me. Until then it’s kept for you and nobody can open it.\n\nIt’s in my bio, or type {address}"
+  },
+  {
+   "id": "ig-group",
+   "where": "Instagram or TikTok",
+   "with": ["group"],
+   "words": "Ad. Every group report has someone who did the references at two in the morning. Thank yours in the comments.\n\nThen have a look at how your CV describes that project, and whether anyone could tell which part was you. On Exhbt you can mark the steps you did yourself. A page is free to build and {premium} a year to have online until you cancel, and if you pay for a year I get {reward}. Ask your group before you put it up.\n\nLink’s in my bio, or type {address}"
+  },
+  {
+   "id": "ig-silence",
+   "where": "Instagram or TikTok",
+   "with": ["silence", "fivejobs"],
+   "words": "Ad. The worst part of applying is hearing nothing, because you can’t tell whether they hated it or never looked.\n\nOn Exhbt’s {max} a year plan each job gets a page of its own and you can see when that page was opened. It can’t say who opened it, it misses some, and the page tells them you can see it. Building one is free and having it online starts at {premium} a year. Both plans renew until you cancel, and I get {reward} if you pay for a year.\n\nLink in my bio, or type {address}"
+  },
+  {
+   "id": "ig-price",
+   "where": "Instagram or TikTok",
+   "with": ["price"],
+   "words": "Ad. What it costs, since that’s always the first question: nothing to build and {premium} a year to have online, until you cancel. {reward} of your first year is mine.\n\nYou see your finished page before you pay anything, and once you’ve paid you have {days} days to change your mind and get it all back. For the money you get up to {projects} of your projects at your own address, each one made from the file you handed in.\n\nIt’s in my bio, or type {address}"
+  },
+  {
+   "id": "ig-dissertation",
+   "where": "Instagram or TikTok",
+   "with": ["dissertation-1", "dissertation-2", "dissertation-3", "dissertation-4", "dissertation-5", "dissertation-6"],
+   "words": "Ad. Five slides on getting a dissertation down to a page. They work with the file open and a cup of tea, and you don’t have to sign up to anything.\n\nThe sixth is what I’m paid for. Exhbt drafts that page from your file and you check every number before anyone else sees it. Building it is free, it’s {premium} a year to have online until you cancel, and I get {reward} if you pay for a year.\n\nLink’s in my bio, or type {address}"
+  },
+  {
+   "id": "ig-january",
+   "where": "Instagram or TikTok",
+   "with": ["january"],
+   "words": "Ad. If you’ve got a form open that closes this month, look at what you handed in before Christmas. It’s finished, and it says more than the box marked “relevant skills” does.\n\nExhbt turns one piece of it into a page you can link to from the form. You can build it for free. Online it’s {premium} a year until you cancel, and I’m paid {reward} if you pay for a year.\n\nLink in my bio, or type {address}. Check the closing time as well as the date."
+  },
+  {
+   "id": "ig-save",
+   "where": "Instagram or TikTok",
+   "with": ["handin", "login"],
+   "words": "Ad, but do this even if you never press anything. Copy three things to somewhere that belongs to you: the data, the graph, and the sentence that says what you found. Your uni login has an end date, and so does your memory of which file it was.\n\nWhen you want them on a page for an employer, Exhbt makes one from the file. Having it online is {premium} a year until you cancel, and if you pay for a year, {reward} comes to me.\n\nIt’s in my bio, or type {address}"
+  },
+  {
+   "id": "ig-firstyear",
+   "where": "Instagram or TikTok",
+   "with": ["firstyear"],
+   "words": "Ad. First year doesn’t count towards your degree. It’s also all you’ve got when you apply for a summer job in second year, so use it.\n\nPick the thing you’d still explain to someone at a party. Exhbt makes a page for employers out of it, which you can build free. It costs {premium} a year to put online, until you cancel, and {reward} of your first year would come to me.\n\nLink’s in my bio, or type {address}"
+  },
+  {
+   "id": "li-one-line",
+   "where": "LinkedIn",
+   "with": ["poster", "series"],
+   "note": "Only post this if every line is true of you.",
+   "words": "Ad. I’m an affiliate for Exhbt, so I get {reward} if you pay for a year through my link.\n\nMy CV used to say “[the dullest line on it]”.\n\nWhat I’d really done was [the thing itself, with its number: timed 22 sprinters in the rain, read 300 letters from 1916]. It took me [how long], and I left it out because I assumed [what you assumed: that everyone on my course had done the same].\n\nSo I’ve written it up as one page, with the question, what I did, what I found and the bit I’d do differently. The report was [number] words and the page is [number], which hurt.\n\nIt’s here: [the address of your own page]\n\nIf you want to try it with yours, you can build a page for nothing and keep it to yourself. Having it online costs {premium} a year until you cancel: {link}"
+  },
+  {
+   "id": "li-advert",
+   "where": "LinkedIn",
+   "with": ["advert-1", "advert-2", "advert-3", "advert-4", "advert-5", "advert-6"],
+   "note": "Only post this if every line is true of you.",
+   "words": "Ad. I read [number] graduate job adverts this week, and [number] of them wanted someone “passionate”.\n\nCross out every adjective and there’s usually a job underneath. For [the role you’re looking at] it came down to this: [what they’d pay you to do, e.g. a weekly stock report, some SQL, and ringing the warehouse when they disagree].\n\nI’ve done [which of those] in [the module], and I’d never thought to say so. I haven’t done [the gap], so I’m going to do a small project on it before I apply for the next one.\n\nAll of that works with a printout and a pen. If you’d rather paste it in with your CV, Exhbt sorts it into skills you have and skills you’re missing, free for {jobs}. What it charges for is a page of your coursework online, {premium} a year until you cancel, and {reward} of the first year comes to me.\n\n{advert}"
+  },
+  {
+   "id": "li-degree",
+   "where": "LinkedIn",
+   "with": ["nan", "english", "linguistics", "archaeology"],
+   "note": "Only post this if every line is true of you.",
+   "words": "Ad. “So what do you do with a degree in [your subject]?”\n\n[Who asked you last, and where: my uncle, at a wedding, holding a plate.]\n\nI used to answer with a list of modules and watch them nod. Now I tell them about one piece of work: [one or two sentences about yours, the way you’d say it out loud. “I followed the word ‘alone’ through nine novels to see where it turns up. In three of them it’s nearly all at the end.”]\n\nI’ve put that one on a page of its own, so next time I can just send it: [the address of your own page]\n\nI made it with Exhbt. You can build one free and keep it private, and it’s {premium} a year to have it online, until you cancel. I get {reward} if you pay for a year through this link: {link}"
+  },
+  {
+   "id": "li-group",
+   "where": "LinkedIn",
+   "with": ["group"],
+   "note": "Ask everyone you name first, and tell them it’s an advert.",
+   "words": "Ad. There are [five] names on the front of our [module] report, and nobody outside the group could tell you who did what.\n\nFor the record: [name] built the model. [Name] did the references, all [140] of them, and should be allowed to sleep. [Name] rang people who didn’t want to be rung. I did [your part, in plain words].\n\nI’ve asked them all, told them this is an ad, and they’re happy to be in it.\n\nIf you’re putting the same report in an application, say your part in one sentence and leave out “we”. Exhbt lets you mark the steps that were yours as well. It’s free until you want the page online, then {premium} a year until you cancel, and {reward} of the first year comes to me: {link}"
+  },
+  {
+   "id": "li-silence",
+   "where": "LinkedIn",
+   "with": ["silence", "sameline", "fivejobs"],
+   "note": "Only post this if you’re on the {max} a year plan and have sent applications with it.",
+   "words": "Ad. I read back my last [number] applications. [Number] of them had the same opening paragraph, and I couldn’t have told you which job each one was for.\n\nSo I’m sending fewer, and each one has a link to a piece of work that has something to do with the job. For [the role] it’s [your project], because they asked for [what the advert asked for].\n\nI use Exhbt for that, on the {max} a year plan. It gives me a separate page for each job and shows me when one’s been opened, though it can’t say who opened it and it misses some. The page tells them I can see that. Building a page is free and having yours online starts at {premium} a year, and both plans renew until you cancel. I’m paid {reward} if you pay for a year through my link.\n\n{link}"
+  },
+  {
+   "id": "wa-one-person",
+   "where": "WhatsApp or a group chat",
+   "with": ["geography", "engineering", "maths", "archaeology", "biology", "psychology", "nursing", "computer-science", "economics", "history", "chemistry", "physics", "business", "fashion", "law", "sport", "architecture", "food", "education", "politics", "film", "ecology", "english", "linguistics"],
+   "note": "For someone who has asked you about it.",
+   "words": "Ad. Here’s the thing you asked about, for your [project, by name]: {link}\n\nIt turns the file into a page you can send people. Free to make, then {premium} a year if you want it online (renews till you cancel), and I get {reward} if you pay for a year. No worries if not"
+  },
+  {
+   "id": "wa-course",
+   "where": "WhatsApp or a group chat",
+   "with": ["words", "dissertation-1"],
+   "words": "Ad. Now the marks for [module] are back, you can turn the report into one page for employers: {link}\n\nNothing to pay until you want it online, which is {premium} a year till you cancel. I get {reward} if you pay. If you get stuck, message me"
+  },
+  {
+   "id": "wa-house",
+   "where": "WhatsApp or a group chat",
+   "with": ["filename", "price"],
+   "words": "Ad. Housemates. I’ve become an affiliate, please still speak to me\n\nIt’s Exhbt, it makes a page for employers out of your coursework. {premium} a year if you put it online (till you cancel) and nothing if you don’t. {reward} of the first year is mine and [it’s going on washing-up liquid]\n\n{link}"
+  },
+  {
+   "id": "wa-applying",
+   "where": "WhatsApp or a group chat",
+   "with": ["missing"],
+   "words": "Ad. Anyone else applying this week? If you paste the job advert and your CV in here it tells you which of the skills you’ve got and which you haven’t: {advert}\n\nThat bit’s free, {jobs}. They also do pages of your coursework, {premium} a year to have online until you cancel, and I get {reward} if you pay for a year of that"
+  },
+  {
+   "id": "wa-group-project",
+   "where": "WhatsApp or a group chat",
+   "with": ["group"],
+   "words": "Ad. Our report got a mark and then went to live on [name]’s laptop. Is everyone ok with us each writing up our own part? You can mark which steps were yours on this: {link}\n\nIt’s free to write up and {premium} a year to put online, till you cancel. I’d get {reward} for each of you who pays, so say if that’s weird. And say if you’d rather your name wasn’t on it"
+  },
+  {
+   "id": "discord-code",
+   "where": "Discord",
+   "with": ["computer-science"],
+   "words": "Ad, posted with a mod’s ok ([mod’s name]).\n\nYour CV says “Python” and so does everyone else’s in this channel. Exhbt takes the write-up of a project (PDF, Word, slides, a spreadsheet, screenshots) and drafts a page of {words} words at most. An AI does the draft and is told to use only your file. You go through every number before it can go online, so if it’s got one wrong, you’re the one who has to spot it.\n\nFree to build and look at. Publishing is {premium} a year until you cancel, and I get {reward} if you pay for a year.\n\n{link}\n\nQuestions in the thread, including rude ones."
+  },
+  {
+   "id": "discord-guess",
+   "where": "Discord",
+   "with": ["sameline"],
+   "words": "Ad, posted with a mod’s ok ([mod’s name]). A game first: post the dullest line on your CV and we’ll guess your degree from it. Mine is “[yours]”.\n\nThe advert is that {link} makes a page out of the coursework behind the line. Building one costs nothing. Online it’s {premium} a year until you cancel, and I make {reward} if you pay for one. You can play without clicking it."
+  },
+  {
+   "id": "news-society",
+   "where": "A society’s newsletter",
+   "with": ["header", "poster"],
+   "words": "Ad. Turn your best bit of coursework into one page\n\nMost of us have a project we could talk about for an hour and a CV that gives it half a line. Exhbt drafts a page for employers from the file you handed in, with what you did and what you found in {words} words or fewer. You check every number and change whatever you like.\n\nYou can build one for free and look at it in private. Putting it online at your own address is {premium} a year, which renews until you cancel. [Society] gets {reward} for each member who pays for a year through this link, and we’re putting it towards [what it’s for].\n\n{link}\n\nBring a project to [the next meeting, day and room] and we’ll do a few together."
+  },
+  {
+   "id": "news-login",
+   "where": "A society’s newsletter",
+   "with": ["handin", "login"],
+   "words": "Ad. Three things to save before your uni login stops working\n\nIf you’re finishing this year, find your dissertation and copy out the data file, the graph, and the sentence that says what you found. Put them somewhere that belongs to you. In a few months someone may ask what your dissertation was about, and it’s a bad moment to discover that it was all on the university’s drive.\n\nIf you’d like them on a page you can send to employers, Exhbt makes one from the file. You pay nothing to build it and {premium} a year to have it online, until you cancel. [Your name], who wrote this, gets {reward} if you pay for a year. {link}"
+  },
+  {
+   "id": "email-course",
+   "where": "An email list people joined for news like this",
+   "with": ["header", "engineering"],
+   "note": "Only for a list whose members said yes to emails like this one. A course list isn’t that.",
+   "words": "Ad: that project you’ve just had marked\n\nHi all,\n\nYou joined this list for news like this, and [name, who looks after it] said I could send it once. Reply “no” and I won’t write again. I’m paid for it: {reward} if you pay for a year.\n\nIf you’ve had marks back this month, a project of yours is about to be filed for ever. Before it goes, have a look at what your CV says about it. Mine was [what you did, with its number], and my CV said “[your line]”.\n\nExhbt turns the report into a page for employers. You add the file, an AI drafts up to {words} words from it, and you check every number before anyone else can see it. Building one is free. Having it online at your own address is {premium} a year until you cancel, and you have {days} days to change your mind.\n\n{link}\n\nWait until your mark is final, and if it was group work, ask your group. I’m in [room] on [day] if you’d like to do it with someone next to you.\n\n[Your name]"
+  },
+  {
+   "id": "story-dig",
+   "where": "A story",
+   "with": ["archaeology"],
+   "note": "The one line to type on the picture. The address goes on the link sticker.",
+   "words": "Ad. Best thing you’ve ever dug up? (I get {reward} if you pay for a year of this)"
+  },
+  {
+   "id": "story-interview",
+   "where": "A story",
+   "with": ["interview"],
+   "note": "The one line to type on the picture. The address goes on the link sticker.",
+   "words": "Ad. Which project would you pick? (If you pay for a year of it, {reward} goes to me)"
+  },
+  {
+   "id": "story-filename",
+   "where": "A story",
+   "with": ["filename"],
+   "note": "The one line to type on the picture. The address goes on the link sticker.",
+   "words": "Ad. Worst file name you’ve ever handed in? (I’m paid {reward} when someone pays for a year)"
+  }
+ ],
+ "scripts": [
+  {
+   "id": "green-screen",
+   "name": "In front of the beetles",
+   "seconds": 36,
+   "says": "There are 1,204 beetles behind me.",
+   "beats": [
+    { "show": "You, head and shoulders, with the biology picture behind you as a green screen. Swap in your own course’s picture and its number if there is one. “Ad” in a top corner from the first frame to the last.", "say": "There are 1,204 beetles behind me." },
+    { "show": "Look round at them. Take a second over it.", "say": "Someone on a biology course could spend a month counting those, and their CV would say this." },
+    { "show": "Lean out of the way and point at the CV line in the picture.", "say": "Attention to detail." },
+    { "show": "Hold your own coursework up to the camera, open at the best page.", "say": "This one’s mine. I [what you did, with its number], and my CV says “[your line]”." },
+    { "show": "Your page on your phone, held up beside the coursework.", "say": "So I put it on a page of its own. Building one’s free. Online it’s {premium} a year until you cancel, and I get {reward} if you pay for a year." },
+    { "show": "Back to you. Start counting beetles under your breath and let the film stop in the middle.", "say": "One, two, three, four…" }
+   ],
+   "caption": "Ad. I got to [how far you got] and lost my place. If you’d like a page of your own coursework, the link’s in my bio, or type {address}. It costs nothing to build. Online it’s {premium} a year until you cancel, and I’m paid {reward} for anyone who pays for a year."
+  },
+  {
+   "id": "did-said",
+   "name": "What I did, what my CV said",
+   "seconds": 30,
+   "says": "What I did, and what my CV called it.",
+   "beats": [
+    { "show": "Only your hands, filmed from above, on a desk with a pile of your own coursework. “Ad” on a sticky note in the top corner of the shot, there throughout.", "say": "What I did, and what my CV called it." },
+    { "show": "Open the first piece at its best page.", "say": "[What you did, with its number.]" },
+    { "show": "Slap a sticky note on it with the CV line in biro.", "say": "“[The line your CV gave it.]”" },
+    { "show": "The second piece. Go a little faster.", "say": "[What you did in that one, with its number.]" },
+    { "show": "Second sticky note.", "say": "“[Its line.]”" },
+    { "show": "Peel one note off and put your phone down on the page, with that project’s Exhbt page open.", "say": "This one’s got its own page now. You can build one free. Keeping it online is {premium} a year until you cancel, and if you pay for a year, {reward} of that comes to me." }
+   ],
+   "caption": "Ad. Say yours in the comments: what you did, then what your CV called it. The page is from Exhbt, link in my bio or {address}. There’s nothing to pay until you put one online, then it’s {premium} a year until you cancel, and I get {reward} for your first year."
+  },
+  {
+   "id": "the-folder",
+   "name": "Opening the folder",
+   "seconds": 40,
+   "says": "I’m going to open the folder called uni.",
+   "beats": [
+    { "show": "Your laptop over your shoulder, the pointer resting on the real folder. Hide anything with a name, a grade or an address in it that you don’t want seen. “Ad” in the top corner throughout.", "say": "I’m going to open the folder called uni." },
+    { "show": "Open it and scroll slowly. Let people read.", "say": "[Read out three of your file names exactly as they are, flat, like the shipping forecast.]" },
+    { "show": "Stop on one. Open it and go straight to the graph or the best picture.", "say": "Oh, this one. I [what you did]. It took [how long]." },
+    { "show": "Your face, or your hand on the lid of the laptop.", "say": "[As far as I know two people have read it, and one of them was me.]" },
+    { "show": "Cut to the file going into Exhbt, then to the page it drafted once you’ve checked it.", "say": "It’s a page now. It cost nothing to build. Having it online is {premium} a year until I cancel, and I get {reward} if you pay for a year of yours." },
+    { "show": "Close the folder.", "say": "The rest can stay in there." }
+   ],
+   "caption": "Ad. Go and look in yours and tell me the worst file name. Exhbt makes a page out of one of them, and you can build it free. To have it online is {premium} a year until you cancel, and I’m paid {reward} if you buy a year. Link in my bio, or type {address}"
+  },
+  {
+   "id": "old-cv",
+   "name": "Reading my old CV out loud",
+   "seconds": 40,
+   "says": "This is my CV from [first year], and I’m going to read it out.",
+   "beats": [
+    { "show": "You, standing up, holding the printed CV like a speech. Cover your address and phone number with tape. “Ad” in the top corner throughout.", "say": "This is my CV from [first year], and I’m going to read it out." },
+    { "show": "Newsreader voice. Leave a pause after each line.", "say": "“[Hard-working individual with a can-do attitude.]”" },
+    { "show": "Look at the camera, then back at the paper.", "say": "“[Proficient in email.]”" },
+    { "show": "Turn it over. The back is blank, or it’s your hobbies.", "say": "“[Interests: socialising and film.]”" },
+    { "show": "Put it down and pick up a piece of work from the same year.", "say": "That same year I [what you did, with its number]. It isn’t on here. [I didn’t think it counted.]" },
+    { "show": "Your page for it, on your phone.", "say": "It’s on a page now. That was free, it’s {premium} a year to have it online until you cancel, and I’m paid {reward} if you pay for a year. The CV’s going in the bin." }
+   ],
+   "caption": "Ad. Read yours out loud before you send it to anyone. Then dig out what you did that year and make a page of it at {address}, which is in my bio too. You can build it for free; online it’s {premium} a year until you cancel, and {reward} of your first year is mine."
+  },
+  {
+   "id": "one-take",
+   "name": "One file, one take",
+   "seconds": 90,
+   "says": "One file from second year. Let’s see what Exhbt does with it.",
+   "beats": [
+    { "show": "Your hands and your laptop, phone propped on a mug, no cuts except the wait, with “sped up” on the screen while that runs. “Ad” in the top corner throughout.", "say": "One file from second year. Let’s see what Exhbt does with it." },
+    { "show": "Scroll through the real file so people see how long it is.", "say": "It’s [number] pages about [your subject]. [I’ve not looked at it since I handed it in.]" },
+    { "show": "Add the file. This is the wait.", "say": "An AI drafts the page, and it’s told to use only what’s in the file. While that’s going, you should know I get {reward} if you pay for a year of this." },
+    { "show": "The draft comes up. Read the first line out, whatever it says.", "say": "“[The first line it wrote.]” [What you think of it.]" },
+    { "show": "Check two of the numbers on camera with the report open beside it, and say how many more there are.", "say": "It makes me check every number before it can go online. [That one’s right. That one’s from the wrong table, so I’m changing it, and there are four more to do.]" },
+    { "show": "Change a sentence into your own words.", "say": "[I’d never say that, so that’s going.]" },
+    { "show": "Sit back so the whole page is in shot.", "say": "Only I can see this so far, and it’s been free. If I want it online it’s {premium} a year until I cancel." }
+   ],
+   "caption": "Ad. I did this in one take with my own file, so the mistakes are still in there. You’ve probably got a better one: {address}, or the link in my bio. Building a page is free and having it online is {premium} a year until you cancel. I get {reward} if you pay for a year."
+  },
+  {
+   "id": "answer",
+   "name": "Is this cheating?",
+   "seconds": 44,
+   "says": "Someone’s asked me if this is cheating.",
+   "beats": [
+    { "show": "You, with the comment stuck on the screen. Use one that someone really sent you. If nobody has, wait until they do. “Ad” in the top corner throughout.", "say": "Someone’s asked me if this is cheating." },
+    { "show": "Hold up the coursework with the mark covered.", "say": "I handed this in [when], and it’s been marked. This page is for employers, so nobody’s grading it." },
+    { "show": "The draft on your screen, your finger on one of the numbers.", "say": "An AI wrote the first draft from my file, and I had to check every number before it could go online." },
+    { "show": "Change a line while they watch.", "say": "It’s your name at the top. If it says you did something you didn’t, take it out." },
+    { "show": "Back to you.", "say": "If your mark isn’t back yet, wait until it is. Building one’s free, online is {premium} a year until you cancel, and I get {reward} if you pay for a year." },
+    { "show": "Point at the comments.", "say": "Ask me another one." }
+   ],
+   "caption": "Ad. Ask me the awkward ones and I’ll do the next film about yours. The thing itself is at {address}, and in my bio. You build a page free and pay {premium} a year to put it online, until you cancel. If you pay for a year, I get {reward}."
+  }
+ ],
+ "talk": {
+  "ten": "This is an ad. Exhbt turns coursework into a page for employers. It’s free to build and {premium} a year online until you cancel, and I get {reward} if you pay for a year. The code’s on the screen.",
+  "minute": "This is an ad, and I get {reward} if you pay for a year, so bear that in mind.\n\nThink of the best thing you’ve handed in since you got here. Now think of the line it has on your CV. Mine was [what you did, with its number], and my CV said “[your line]”.\n\nWhoever reads that can’t see the work. All they’ve got is that line, and the next CV in the pile has the same one.\n\nExhbt turns the file into one page, {words} words at most. An AI writes the first draft, and you check every number and change what you don’t like before anyone else can see it.\n\nBuilding it is free. Putting it online is {premium} a year, and it renews until you cancel. It won’t get you the job, but you’ll have something to send when they say “tell me about a project”.\n\nThe code’s on the screen, and I’ll be at the back.",
+  "after": "Leave the slide up and go and stand where people walk out, with your own page open on your phone. Ask what they did their project on, and listen to the answer before you say anything about Exhbt. They sign up on their own phones. In a big room tell them to use their own data, because there’s a limit on how many people can start a page or a roadmap from one Wi-Fi network in a day. If they say you can, leave ten flyers by the door. Thank whoever gave you the minute."
+ },
+ "replies": [
+  { "they": "Is it free?", "you": "Building it is. You get a skills roadmap, one project written up that only you can see, and your address reserved for you. Putting it online is {premium} a year until you cancel. If you pay for a year I get {reward}, so I’m not neutral.", "short": "Building it is. Online it’s {premium} a year until you cancel, and if you pay for a year I get {reward}." },
+  { "they": "Can I see one?", "you": "There’s a whole example at exhbt.co.uk/demo. The projects in it are made up, so press whatever you like. Mine is [your page’s address, or: not online yet, but I can show you on my phone].", "short": "There’s one at exhbt.co.uk/demo, with made-up projects in it. Or ask me and I’ll show you mine." },
+  { "they": "Does it write it for me?", "you": "It writes the first draft. You give it your file, and an AI drafts a page of up to {words} words. It’s told to use only what’s in the file, but it can still get things wrong, so you have to check every number before it goes online. You can change any of it, and I’d redo the first line at least, so it sounds like you.", "short": "An AI drafts it from your file. Then you check every number and change what you like before anyone sees it." },
+  { "they": "Isn’t that cheating?", "you": "I don’t think so, if the work’s yours and it’s already been marked. This is a page for employers, so nobody’s grading it. It would be wrong to put up someone else’s work, or to leave in a sentence that says you did more than you did, so read it properly before you publish.", "short": "Not if it’s your own work and it’s been marked. It’s a page for employers, so nobody’s grading it." },
+  { "they": "Will my uni mind?", "you": "Depends what’s in it, so ask your tutor if you’re not sure. Wait until the mark’s back. If a company, a patient or a school is in it, leave them out unless you’ve got permission. If it was group work, tell the others and mark the steps you did.", "short": "Wait for the mark, leave out any company, patient or school, and ask your tutor if you’re not sure." },
+  { "they": "I do English / art / law. I don’t have data.", "you": "You don’t need any. It takes essays, slides and pictures as well as spreadsheets, so an art page can open with the work itself, and an essay can open with the argument. Some of it can be counted if you want to, mind. One of their adverts follows the word “alone” through nine novels.", "short": "You don’t need any. It takes essays, slides and pictures too, so an art page can open with the work itself." },
+  { "they": "I’ve got nothing to show.", "you": "What was the last thing you handed in? Start there, even if it’s a first-year lab report. If you’re sure there’s nothing, paste an advert for a job you’d like into the roadmap. It shows which of the skills you’re missing, and for an email address it suggests small projects that would fill them. That’s free, for {jobs}. You’d only pay to put a page online, which is {premium} a year until you cancel.", "short": "What was the last thing you handed in? Start there, even if it’s a first-year lab report." },
+  { "they": "Isn’t that just a CV builder?", "you": "No, and you’ll still need a CV. This makes the page you link to from it: one project, what you did, what you found, and the graph or the pictures. It’s for the bit that the CV squashes into “analytical skills”.", "short": "No, you’ll still need a CV. This is the page it links to: one project, what you did and what you found." },
+  { "they": "Can’t I make a page with a chatbot for free?", "you": "Yes, and it might be all you need. A chatbot costs you nothing and you can ask it for any layout you like. You’d have to check its numbers and find somewhere to put the page yourself. Exhbt won’t let a page go online until you’ve been through every number, it lives at your own address, and up to {projects} projects sit on it together. That’s {premium} a year until you cancel. Building one is free here too, so make both and see which you’d rather send. You’d only pay if it’s ours.", "short": "You can, and it might do. Here you check every number and it has your own address, {premium} a year until you cancel." },
+  { "they": "Do employers even open these?", "you": "Some will and some won’t, and I can’t promise you either. If you’d like to know, the {max} a year plan (it renews until you cancel) gives you a link for each job and shows you when it was opened. The page tells them that you can see that. It can’t say who opened it, and it misses some. I’d still make one, because you end up with a short version of the project you can talk from.", "short": "Some will and some won’t. I can’t promise you either." },
+  { "they": "What if it’s only a form?", "you": "If the form has a box for links, it goes in there. If it hasn’t, keep the page open while you write your answers: what you did, the number and what you’d change next time are all on it already. Read the form’s rules first, in case they don’t want links.", "short": "If it has a box for links, put it there. If not, write your answers from the page. The facts are all on it." },
+  { "they": "Who sees my grades?", "you": "No visitor does, unless you put them on the page. They see what you publish, and until you pay for a plan nothing is public at all. Once it’s online a search can find it, unless you switch that off. I can’t see your work either. What I get is a count of how many people opened my link, started a page or a roadmap, made an account, paid or got their money back, and the week they paid. It doesn’t say who.", "short": "Nobody, unless you put them on your page. I can’t see your work either, only how many people used my link." },
+  { "they": "Can I cancel?", "you": "Yes, from the Billing page, any time. It renews every year until you do, so put a reminder in your phone. Your page stays up to the end of the year you’ve paid for and then goes private, with everything still in your account. If you change your mind in the first {days} days, email them and you get the whole lot back.", "short": "Yes, any time, on the Billing page. Email them in the first {days} days and you get the whole lot back." },
+  { "they": "What happens to my file?", "you": "It’s kept in private storage with your project. The words in it, and some of its pictures, go to an AI company to make the draft, and that company’s terms say it doesn’t train its models on them. If you delete the project, the file goes with it, and copies in backups clear out later. Don’t upload anything you were given in confidence. The privacy policy has the long version.", "short": "It stays with your project. Its words and some pictures go to an AI company for the draft. Delete the project and the file goes." },
+  { "they": "How much do you get for this?", "you": "{reward}, once, if you pay for a year. I get nothing if you never pay and nothing when you renew. It costs you the same whether you use my link or not." },
+  { "they": "Can we split the {reward}?", "you": "No, I’m not allowed to pay anyone to sign up. Nice try." },
+  { "they": "Is this a pyramid scheme?", "you": "No. I get {reward} when a student pays for a year. I don’t get anything for finding other affiliates, and nobody gets a cut of mine." },
+  { "they": "Can I do it too?", "you": "If you’re 18 or over with a UK bank account, and you’re not here on a Student visa, yes. That visa bars self-employment and this counts as it. It’s all at exhbt.co.uk/affiliates.", "short": "If you’re 18 or over with a UK bank account, and not here on a Student visa, yes: exhbt.co.uk/affiliates" },
+  { "they": "I forgot to use your link.", "you": "If you haven’t paid yet, there’s a box on the Billing page for the name of whoever sent you. Type [the name in your link] in it. It counts if you pay within {paydays} days of making your account. If you’ve already paid, don’t worry about it.", "short": "If you haven’t paid yet, type [the name in your link] in the box on the Billing page." },
+  { "they": "My dissertation isn’t finished.", "you": "Then leave this and finish it. While you’re in there, keep a copy of the data, the graph, and the sentence that says what you found, because they’re harder to find in July. If you need something for an application now, use a module you’ve already had marked.", "short": "Finish it first. Just keep the data, the graph and the sentence that says what you found." }
+ ],
+ "months": [
+  { "month": "September", "on": "New students arrive, final-years come back, and a lot of the big graduate schemes open.", "post": "“First year” for the new ones and “Only one of you” for everyone: reserving an address is free, and {premium} a year puts a page on it. Get the general poster on the noticeboards early, while there’s still a pin going." },
+  { "month": "October", "on": "Careers fairs, and the first graduate-scheme closing dates. People find out how long an application form is.", "post": "The “How to read a job advert” swipe post and “What am I missing?”, because everyone’s reading adverts. Take the stand-up card and a stack of flyers to any fair or society stall you’re on." },
+  { "month": "November", "on": "More schemes close, the first big essays are due, and the first rejections turn up, or nothing does.", "post": "“Did anyone open it?” and the LinkedIn text about your own applications. Go gently and post it once. If someone tells you about a rejection, talk about that and leave the link out of it." },
+  { "month": "December", "on": "Term ends, and everyone goes home to be asked what their degree is for.", "post": "“Explain it to your nan”, the week people travel. Then nothing until after Boxing Day, when they’re bored and tidying their laptops, which is the moment for “final_FINAL_v7”." },
+  { "month": "January", "on": "Exams and January deadlines, with plenty of summer internships and placements closing too.", "post": "“January”, because last term’s work is sitting there finished. “Four lines to cut from your CV” is useful to someone applying tonight. Leave people alone the day before an exam." },
+  { "month": "February", "on": "Exam marks come back, fieldwork and lab projects are under way, and people are looking for placements.", "post": "Your own course’s picture, or “Geography” if anyone you know is about to stand in a river. Marks are back, so last term’s projects can go up, and your society’s newsletter may have room." },
+  { "month": "March", "on": "Dissertations. The library is full by ten and nobody wants to hear from you.", "post": "“One page from 10,000 words”, which helps them write the thing. Put “10,000 words” up as a story and leave it at that." },
+  { "month": "April", "on": "Easter, then final-year projects and dissertations start going in.", "post": "“Hand-in”, which is good advice even if they never sign up. Ask if you can put the tear-off notice by the printers, where people stand about waiting for things to come out." },
+  { "month": "May", "on": "The last hand-ins, exams, and group projects breathing their last.", "post": "“Group project” in your project chats, once the mark’s in. For everyone else wait until the last exam, then film what you did and what your CV calls it." },
+  { "month": "June", "on": "Results, degree shows, and final-years applying properly for the first time.", "post": "“Tell me about a project”, plus the fashion, architecture and film pictures for anyone with work on a wall. If your course has a show, ask whoever runs it about a flyer on the table." },
+  { "month": "July", "on": "Graduation, and university logins with an end date on them.", "post": "“Graduation” and the newsletter text about saving three things. It’s a good week for the LinkedIn text about your own CV line, since half your feed is in a gown." },
+  { "month": "August", "on": "New graduates are applying from home, master’s students are writing up, and next year’s committees are making plans.", "post": "“Experience required” and “Five jobs, five pages” for people sending several applications a week. Message your society’s new committee now and ask for a minute at their first meeting." }
+ ],
+ "firstfive": [
+  { "day": 1, "do": "Build your own page from a piece of coursework that’s been marked, so that you know where people get stuck. Building is free and a screenshot of it will do for now. Having it online is {premium} a year until you cancel, and you don’t need that to be an affiliate." },
+  { "day": 2, "do": "Talk to two people you know, face to face, about one particular thing they made. “Your scone recordings” is easier to answer than “your coursework”. If they’d like the link, send it, with “Ad” at the front even though they’re your friends." },
+  { "day": 3, "do": "Put up a story: the picture for your course, with the link sticker over the white bar. Ask something people can answer in a word or two, such as the worst file name they’ve handed in. When someone replies, offer to look at their file with them." },
+  { "day": 5, "do": "Post in the course chat, once, if its rules allow adverts. Send one short text and one picture together, then stay around for an hour and answer whoever replies. After this it’s one advert a week at most in any one chat, and never the same person twice." },
+  { "day": 7, "do": "Look at your dashboard. It shows how many opened your link, started a page or a roadmap, made an account and paid. If plenty opened it and few started, change the words. You’re paid by bank transfer on the 1st of the month, once your sales come to {least}, which is {sales} of them, and each sale takes {held} days to process first. While a student can still change their mind, their sale can wait for a later 1st. If they get their money back after you’ve been paid, the {reward} comes off your next payment." },
+  { "day": 8, "do": "Print the poster for your course and the tear-off notice, at “fit to page”, and ask at the department office where they can go. Next to the kettle is better than the corridor, because people stand there with nothing to read. Cut between the strips before you pin it up. In the holidays, leave this until term starts." },
+  { "day": 10, "do": "Ask one society for a minute at its next meeting, or a line in its newsletter. Send them the words and the slide so that saying yes is no work." }
+ ],
+ "places": [
+  { "where": "A story", "tip": "Use the tall picture and put the link sticker over the white bar with the address, no taller than the bar, so that the price under it can still be read. If you add a second one of your own, that needs “Ad” on it too." },
+  { "where": "A post", "tip": "Pick the picture for the course your followers are on, even if it isn’t yours. If there isn’t one, “10,000 words” and “final_FINAL_v7” suit any course. A link in a caption usually can’t be tapped, so put it in your bio as well, with “Ad” in front of it." },
+  { "where": "A swipe post", "tip": "Upload the six in order and don’t add a cover of your own. On LinkedIn add the PDF as a document, because six separate pictures turn into a collage there." },
+  { "where": "TikTok or Reels", "tip": "Say the first line before you’ve finished sitting down, and have the coursework in shot by then. Our films have no sound, so talk over them, or pick a sound the app allows on paid posts. Lay your address over the end of the film, because a small account may not get a link in its bio." },
+  { "where": "LinkedIn", "tip": "Fill in every square bracket and cut any line that isn’t true of you. If your page isn’t online, post a screenshot of it in place of the address. Tag a person only if they’ve said you can." },
+  { "where": "A group chat", "tip": "Send the picture with the words as its caption, in one message. Post once and then talk like a person. If someone asks a question, answer it there so the others can read it too." },
+  { "where": "A noticeboard", "tip": "Ask first, use four pins, and hang it at eye level. Go back each week to take down the bare tear-off sheet and put up another." },
+  { "where": "A lecture slide", "tip": "Ask the lecturer for the last minute of the lecture. Keep the code up while people pack, because that’s when the phones come out." },
+  { "where": "A stall", "tip": "Stand in front of the table with your own page open on a tablet or a phone. “What did you do your project on?” is a better opening than anything about Exhbt." }
+ ],
+ "never": [
+  "“Ad” comes first, every time, even to friends. Where an app has its own label for paid posts, switch that on as well.",
+  "“Free” never goes out without “{premium} a year” beside it, and the price never goes out without saying that it renews.",
+  "Don’t promise a job, an interview, a reply or a better grade.",
+  "Say you’ve used it only if you have.",
+  "No messages to strangers, and no mailing lists unless people joined them for news like this.",
+  "If the group’s rules forbid adverts, don’t post. If they don’t say, ask a mod.",
+  "Don’t post it from an account that isn’t yours, such as a society’s, until the people who run it know who gets the {reward} and have said yes.",
+  "Don’t pay anyone to sign up, or split your {reward} with them.",
+  "Don’t ask anyone on a Student visa to become an affiliate. It counts as self-employment, which that visa bars.",
+  "Don’t make up a result, a quote or a number, about Exhbt or about yourself."
+ ]
+}

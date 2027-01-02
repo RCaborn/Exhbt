@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LAYOUT_REFUSED } from "../lib/add-exhbt";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
@@ -10,7 +10,7 @@ import { WHAT_YOUR_EXHBT_IS } from "../lib/exhbt/what-it-is";
 import { portfolioHost } from "../lib/hosts";
 import { ADD, ADD_EXHBT, BUILD_IT_YOURSELF, DRAFT_WITH_AI } from "./add-exhbt";
 import { DRAFT_PROJECT, keepClassic, layoutButton, layoutGroup, openLayoutMenu, SEL, signInAs, waitEditor } from "./editor";
-import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
+import { buildRoadmap, hadTheirTrial, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
 import { finger, freshName, READY } from "./page-editor";
 
 /*
@@ -344,6 +344,16 @@ test.describe("Write it myself", () => {
     expect(await stored(page)).toHaveLength(OFFERED_FORMATS.length);
   });
 
+  test("a double press on a layout makes one empty exhbt", async ({ page }) => {
+    await signInAs(page, freshName("addtwice"), "premium");
+    const before = (await stored(page)).length;
+    await page.goto(BUILD_IT_YOURSELF, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: ADD.layoutButton("gallery") }).dblclick();
+    await page.waitForURL(ADD.editUrl);
+    await waitEditor(page);
+    expect((await stored(page)).length).toBe(before + 1);
+  });
+
   test("the classic editor's three are offered to a person whose editor it is, and the server refuses any other", async ({ page }) => {
     await keepClassic(page);
     await signInAs(page, freshName("addclassic"), "max");
@@ -505,6 +515,7 @@ test.describe("The plan's rules", () => {
 
   test("with no AI drafts left, the first way says so with the form's reason, and Write it myself still works", async ({ page }) => {
     await signInAs(page, freshName("addspent"), "free");
+    await hadTheirTrial(page);
     // Free's AI drafts for the last 30 days, used up; then the drafted exhbts deleted, so the plan has room again.
     for (let i = 0; i < ENTITLEMENTS.free.draftsPer30Days; i++) {
       expect((await page.request.post("/api/exhbts/draft", { data: { text: DRAFT_PROJECT } })).status()).toBe(200);

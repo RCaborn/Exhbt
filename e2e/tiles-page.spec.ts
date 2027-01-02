@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { NEW_THEMES } from "../lib/every-theme";
 import type { ExhbtDoc } from "../lib/exhbt/blocks";
@@ -205,6 +205,8 @@ async function golden(page: Page, name: string) {
     await settle(page);
     if (width === 1280) got.html = await markup(page);
     got.at[width] = await places(page);
+    // A picture of each for a person to look at, before a golden copy is renewed on purpose.
+    if (process.env.EXHBT_SHOTS) await page.screenshot({ path: path.join(process.env.EXHBT_SHOTS, `tiles-${name}-${width}.png`), fullPage: true });
   }
   const [html, at] = [path.join(GOLDEN, `${name}.html`), path.join(GOLDEN, `${name}.places.json`)];
   if (process.env.GOLDEN === "write") {

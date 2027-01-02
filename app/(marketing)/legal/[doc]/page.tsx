@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CONTACT_EMAIL } from "@/lib/business";
+import { affiliatesSwitch } from "@/lib/affiliates-switch-server";
+import { trialSwitch } from "@/lib/trial-switch-server";
+import { PRIVACY as TRIAL_PRIVACY, TERMS as TRIAL_TERMS } from "@/lib/trial-words";
+import { linesSwitch } from "@/lib/lines-switch-server";
+import { CONTACT_EMAIL, sellerSaid } from "@/lib/business";
 import { CHANGE_OF_MIND_DAYS, LEGAL_UPDATED, legalUpdatedLabel, type LegalKey } from "@/lib/legal";
 import { APP_HOST, MARKETING_HOST } from "@/lib/hosts";
 import { marketingMetadata } from "@/lib/seo";
 import { KEEP_MS } from "@/lib/start/keep";
 import { folderSwitch, type FolderSwitch } from "@/lib/folder-switch";
 import { refreshSwitch, tilesSwitch } from "@/lib/pages-switch-server";
+import { REMIND, REMIND_EARLY } from "@/lib/plan-facts";
 import { startForEveryone } from "@/lib/start-everyone-server";
-import { BILLING_PERIODS, PLAN_NAMES, REFERRAL_CREDIT, billedLine, priceEach } from "@/lib/entitlements";
+import { BILLING_PERIODS, PLAN_NAMES, AFFILIATE_REWARD, billedLine, priceEach } from "@/lib/entitlements";
 
 const PAID = `${PLAN_NAMES.premium} and ${PLAN_NAMES.max}`;
 /** The paid plans billed once a year, by name: each renewal of one has its own days to change your mind. */
@@ -38,8 +43,9 @@ const hashedWhen = (start: boolean) =>
  * `folder`: the folder import's switch (lib/folder/switch.ts, decision 0048). Not off, the privacy page says what it reads, sends
  * and keeps; "on", when every AI draft follows the new rules, it also says that every number waits to be checked.
  * `refresh`: "Refresh your page" is on for everyone (decision 0055), so the cookie page names its cookie.
+ * `affiliates`: they are on for everyone (decision 0062), so the privacy page says what a link keeps. It sets no cookie.
  */
-const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean): Record<LegalKey, Doc> => ({
+const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: boolean, affiliates: boolean, lines: boolean, trial: boolean): Record<LegalKey, Doc> => ({
   privacy: {
     title: "Privacy policy",
     updated: legalUpdatedLabel("privacy", start),
@@ -58,9 +64,10 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             you about new features. The unsubscribe link in your roadmap email, or in any of those emails, turns it off.
           </li>
           <li>
-            The text of your CV and what you type into the roadmap form: the job you want, your education and your
-            skills. Your browser reads a CV file itself. If it can&rsquo;t (a scan or a photo) and you choose to send
-            it, Anthropic reads the file to turn it into text. We keep the text, not the file.
+            The text of your CV and what you type into the roadmap form: the job you want, its advert if you paste one,
+            your education and your skills. Your browser reads a CV file itself. If it can&rsquo;t (a scan or a photo) and you choose to send
+            it, Anthropic reads the file to turn it into text. We keep the text, not the file. Until
+            your roadmap is made, what you typed is also kept in the browser tab you typed it in.
           </li>
           <li>Your roadmaps, and the project ideas you save from them. A saved idea is a copy that stays on your list.</li>
           <li>
@@ -91,15 +98,28 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           <li>
             If you pay for a plan: which plan, its status and renewal date, and Stripe&rsquo;s reference for you and
             your subscription. Not your card details. When you tick the box to start a plan straight away and choose
-            it, we keep a record that you asked, with the plan, the price shown and the date of the terms.
+            it, we keep a record that you asked, with the plan, the price shown, the dates of the terms and of the details
+            you read, and Stripe&rsquo;s reference for the payment page. We also keep a
+            record of each email we send you about your plan: which one, the day it is about and when it went.
+            If you move from {PLAN_NAMES.premium} to {PLAN_NAMES.max}, these records also say what came off the price and Stripe&rsquo;s
+            reference for the plan it was for.
           </li>
-          <li>
-            Referrals are not open yet. When they are, each account gets a short referral code. If you follow
-            someone&rsquo;s referral link and sign up, we keep a record that links your new account to theirs, with its
-            status, until your account is deleted. We tell the person who referred you only that a referral was
-            credited, never who you are. If they get {REFERRAL_CREDIT} credit when you first pay, that credit is
-            applied to their own Stripe balance.
-          </li>
+          {trial && <li>{TRIAL_PRIVACY}</li>}
+          {affiliates && (
+            <>
+              <li>
+                If you came by an affiliate&rsquo;s link, or type a name in Billing: who sent you, kept with your account.
+                If you pay for a first year, we also keep the day, the plan, what you paid and Stripe&rsquo;s customer
+                number for you, so that we can pay them {AFFILIATE_REWARD} and see if you got your money back. They see how
+                many students made an account, paid and got their money back, and in which week each one paid, never who.
+              </li>
+              <li>
+                If you become an affiliate: the name in your link, the day you joined, the terms you agreed to, how many
+                times your link was opened and an exhbt or a roadmap started from it, and what we have paid you. Anybody who opens
+                your link sees the name in it. We ask by email which account to pay, and don&rsquo;t keep your bank details on Exhbt.
+              </li>
+            </>
+          )}
           <li>{hashedWhen(start)}</li>
           <li>
             Page-view counts: when a page loads we count one view, with the page address (no search
@@ -108,8 +128,9 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             the step&rsquo;s name and never with your answers. </>}A press that takes you between {MARKETING_HOST} and{" "}
             {APP_HOST} is counted too, with those two pages. We keep the hour and not the minute. We set no cookie, store no
             IP address or browser details, and do not tie a view to your account. If you&rsquo;re logged in, your log-in
-            cookie lets us leave out the Exhbt team&rsquo;s own views, and nothing of it is kept with the count. We skip
-            it if your browser sends Do Not Track or Global Privacy Control.
+            cookie lets us leave out the Exhbt team&rsquo;s own views, and nothing of it is kept with the count. We also
+            count how many new accounts came from each of our landing pages, without who. We skip
+            both if your browser sends Do Not Track or Global Privacy Control.
           </li>
           <li>If you join the waitlist or write to us as a university: your email and what you tell us.</li>
         </ul>
@@ -205,10 +226,16 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>AI</h2>
         <p>We use Anthropic&rsquo;s Claude Haiku model for:</p>
         <ul>
-          <li>writing your roadmap from the job, your CV text and what you told us, and suggesting project ideas;</li>
+          <li>writing your roadmap from the job, its advert if you paste one, your CV text and what you told us, and suggesting project ideas;</li>
           <li>reading a CV scan or photo, only if you choose to send it;</li>
           <li>transcribing a scan or photo of project material, only if you choose to send it;</li>
           <li>drafting a project&rsquo;s write-up from your project material, and rewriting a block when you ask;</li>
+          {lines && (
+            <li>
+              writing short lines to paste into your CV or an employer&rsquo;s form (see &ldquo;Job links&rdquo;): the company, the role, the
+              job description, and every project you have published, with the words of the files and notes each was drafted from, are sent;
+            </li>
+          )}
           <li>
             suggesting an intro for your exhbt when you ask: your name, headline and where you&rsquo;re based, the
             job or industry you want (what you told us when you built your exhbt, or else the job in your newest
@@ -267,11 +294,22 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
               you can see what it was made from.
             </>
           )}{" "}
+          {lines && (
+            <>
+              When you open a job link that isn&rsquo;t live and has no lines yet, and again when you ask, we send Anthropic the company, the role, the
+              description, the words of every project you have published, and the words of the files and notes each was drafted from. It writes short
+              lines from them that answer the description. If a graph in a project protects its real numbers, we send only the words on that
+              project&rsquo;s page. We first take email addresses, UK phone numbers, student numbers that are labelled as one, and lines that look
+              like passwords or keys out of your files and notes. We can miss some, and people&rsquo;s names stay in. Only you
+              see the lines. We keep them, with your changes, until you delete the link or your account, and we keep a record of
+              each time some were written.{" "}
+            </>
+          )}
           A visit to the link
           adds one to a view count. When somebody opens a job link, we keep the time, so that the person who sent it can
           see it was opened. We keep nothing about who opened it: no name, no address and no cookie. If you&rsquo;re
           logged in we use that to leave out your own openings. We also keep the days you press &ldquo;Copy
-          link&rdquo;. We keep the times for a year, and delete them when the link is deleted. We skip an opening if the
+          link&rdquo;{lines && " or copy your lines with the link"}. We keep the times for a year, and delete them when the link is deleted. We skip an opening if the
           browser sends Do Not Track or Global Privacy Control. Search engines are told not to list job links.
         </p>
 
@@ -279,7 +317,9 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <p>
           We process this data to provide the service you asked for (contract). We use usage records, the IP address
           hashes and the page-view counts to run, secure and improve Exhbt, and the times a job link was opened to show
-          them to the person who sent it (legitimate interests). We email you about new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
+          them to the person who sent it (legitimate interests).{affiliates && <> We keep who sent you, and the record of a
+          sale, to pay the affiliate the right amount and to keep our accounts (legitimate interests and the law on
+          business records).</>} We email you about new features only if you ticked the box for it (consent). Exhbt staff can view account-level usage data,
           such as accounts, roadmaps and AI usage, to run the service. If your university licenses Exhbt, it sees
           counts of activity, never the content of your CV or projects.
         </p>
@@ -298,7 +338,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             which sets no cookies.
           </li>
           <li>Anthropic: the AI steps above.</li>
-          <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, one email confirming each new paid plan, and one email when your first project goes live on your exhbt, with a link to the project.</li>
+          <li>Resend: sending sign-in, confirmation and password-reset emails, roadmap emails, teammate invites, one email confirming each new paid plan, emails before and on the day a plan renews and when it ends, and one email when your first project goes live on your exhbt, with a link to the project.</li>
           <li>
             Stripe, when you buy a paid plan: payments. You pay on Stripe&rsquo;s own page, so your card details go
             straight to Stripe and never reach us.
@@ -321,10 +361,13 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           If you pay for a plan, deleting your account cancels the plan with Stripe first, so it won&rsquo;t renew. If
           Stripe can&rsquo;t cancel it, we delete nothing and the Account page tells you what to do. Otherwise,
           deleting your account from the Account page removes your profile, exhbt, projects, roadmaps, teammate records, saved
-          ideas, job links and the times they were opened or copied, subscription records and every stored file from our live systems straight away. Copies in
+          ideas, job links and the times they were opened or copied, subscription {trial && "and trial "}records and every stored file from our live systems straight away. Copies in
           Supabase backups age out afterwards. The usage events recorded under your account stay for our counts,
-          without the link to it and without any IP address hash or any reference to a project, file, roadmap or
-          Stripe subscription. AI usage logs stay, with the link to your account removed. Stripe keeps its own
+          without the link to it and without any IP address hash or any reference to a project, file, roadmap,
+          payment page or Stripe subscription. AI usage logs stay, with the link to your account removed. {affiliates && <>If an
+          affiliate sent you and you paid, we keep the sale after your account has gone: the day, the plan, the amount,
+          Stripe&rsquo;s customer number and who we paid, with no name or email of yours. If you were the affiliate, what
+          we paid stays on record without your name. </>}Stripe keeps its own
           payment records as the law requires.
         </p>
 
@@ -340,7 +383,7 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         </p>
         <p>
           You can object at any time to what we do for our legitimate interests: the usage records, IP address
-          hashes, page-view counts and times a job link was opened, all above. Email us to object.
+          hashes, page-view counts{affiliates ? ", who sent you" : ""} and times a job link was opened, all above. Email us to object.
         </p>
         <p>
           If you ticked &ldquo;Email me about new features&rdquo;, you can withdraw that consent at any time with the
@@ -366,7 +409,8 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>Your content</h2>
         <p>
           You keep ownership of everything you upload and write. You give us a licence to store it, process it to
-          provide the service (including sending it to our AI provider when you ask for a draft or a job match), and
+          provide the service (including sending it to our AI provider when you ask for a draft or a job match
+          {lines && ", ask for lines for a job, or open a job link that isn\u2019t live and has no lines yet"}), and
           show published projects to anyone with the link. The licence ends when you delete the content or your account,
           apart from copies in backups that age out. You can delete your account at any time from the Account page; if
           you pay for a plan, that cancels the plan first, so it won&rsquo;t renew.
@@ -399,9 +443,22 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
         <h2>Paid plans</h2>
         <p>
           {PLAN_NAMES.premium} costs {priceEach("premium")} and {PLAN_NAMES.max} costs {priceEach("max")}.{" "}
-          {billedLine()}, through Stripe. Each renews automatically until you cancel. From the Billing page you can switch between them or
-          change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again.
+          {billedLine()}, through Stripe. Each renews automatically until you cancel. From the Billing page you can move from {PLAN_NAMES.premium} to{" "}
+          {PLAN_NAMES.max} or change your card. If a renewal payment fails, you keep your plan while Stripe tries your card again. We can&rsquo;t change
+          your price, or how often you pay, while your plan goes on. You buy a plan from {sellerSaid()}
         </p>
+        <p>
+          Before you pay, we show you what the plan costs, how it renews and how to end it, and we email you the same when it
+          starts. Before each renewal we email you twice: {REMIND_EARLY.to} to {REMIND_EARLY.from} days before it, and {REMIND.to} to{" "}
+          {REMIND.from} days before it. On the day it renews we email you to say that you can still change your mind, and when you
+          end a plan we email you straight away to say which day it stops.
+        </p>
+        <p>
+          When you move from {PLAN_NAMES.premium} to {PLAN_NAMES.max}, what&rsquo;s left of the year you&rsquo;ve paid for comes off the price of {PLAN_NAMES.max}, counted in whole days.{" "}
+          {PLAN_NAMES.premium} stops when your payment goes through, and a new year starts on the day you pay. To go from {PLAN_NAMES.max} to {PLAN_NAMES.premium}, end {PLAN_NAMES.max}{" "}
+          and choose {PLAN_NAMES.premium} once it has stopped.
+        </p>
+        {trial && <p id="free-trial">{TRIAL_TERMS}</p>}
         <p>
           If you move to a smaller plan, or your plan ends, nothing is deleted. Your exhbt shows as many published
           projects as the new plan allows, in your order, the saved look falls back to the default, and on Free your
@@ -410,19 +467,22 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
 
         <h2 id="cancelling">Cancelling and refunds</h2>
         <p>
-          You can cancel a plan at any time from the Billing page. It stays on until the end of the period you&rsquo;ve
-          paid for, and then your account goes back to {PLAN_NAMES.free}.
+          You can cancel a plan at any time from the Billing page, or by emailing <Email />. You don&rsquo;t have to give notice or a
+          reason. It stays on until the end of the period you&rsquo;ve paid for, and then your account goes back to {PLAN_NAMES.free}.
         </p>
         <p>
           Your plan starts as soon as you pay, because you ask us to start it straight away when you buy. You can still
           change your mind: tell us within {CHANGE_OF_MIND_DAYS} days of the first payment for a plan and we refund what
-          you paid in full, keeping nothing back for the days you&rsquo;ve used.
+          you paid in full, keeping nothing back for the days you&rsquo;ve used. If you moved from {PLAN_NAMES.premium} to{" "}
+          {PLAN_NAMES.max}, we also send back what came off the price for {PLAN_NAMES.premium}.
           {YEARLY.length > 0 && (
             <>
               {" "}The same goes when {YEARLY.join(" or ")} renews each year: tell us within {CHANGE_OF_MIND_DAYS} days
               of the renewal and we refund the renewal in full.
             </>
-          )}
+          )}{" "}
+          The {CHANGE_OF_MIND_DAYS} days run to the end of the {CHANGE_OF_MIND_DAYS}th day after you pay, or after the day it renews. The
+          money goes back the way you paid, within {CHANGE_OF_MIND_DAYS} days of your message.
         </p>
         <p>
           There&rsquo;s no refund button in the app, so email <Email /> to tell us; any message that says clearly
@@ -524,14 +584,6 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
           This is a security cookie that Cloudflare sets as part of running the site, so like our own cookies it is
           strictly necessary.
         </p>
-        <h2>Referral cookie (not in use yet)</h2>
-        <p>
-          Referrals are not open, so we set no referral cookie today. When they open, following a referral link will
-          set one cookie, <strong>exhbt_ref</strong>, for 30 days. It holds the referral code from the link and the
-          time you followed it, signed so it can&rsquo;t be altered, and nothing about you. We use it once, when you
-          sign up, to link your new account to the person who sent you, and then remove it. This page will be updated
-          to say how it is used before that happens.
-        </p>
         <h2>What your browser stores</h2>
         <p>
           The project editor and the exhbt editor (with its job links) keep a copy of your unsaved changes in your
@@ -548,6 +600,10 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
             log out.
           </p>
         )}
+        <p>
+          The roadmap form keeps what you type into it, your CV&rsquo;s text included, in this tab only, until your roadmap
+          is made, you log out or you close the tab.
+        </p>
         <h2>Statistics</h2>
         <p>
           Cloudflare Web Analytics gives us basic visit counts without cookies or fingerprinting your device. Visits to
@@ -565,14 +621,6 @@ const docsFor = (start: boolean, folder: FolderSwitch, tiles: boolean, refresh: 
 
 const isDoc = (doc: string): doc is LegalKey => Object.hasOwn(LEGAL_UPDATED, doc);
 
-// Made with the build and again at most once a minute, because the start's switch and the folder import's are read at runtime
-// (lib/start-everyone-server.ts, lib/folder-switch.ts). On the live site neither reads the request.
-export const revalidate = 60;
-
-export function generateStaticParams() {
-  return Object.keys(LEGAL_UPDATED).map((doc) => ({ doc }));
-}
-
 export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> {
   const { doc } = await params;
   if (!isDoc(doc)) return { title: "Page not found" };
@@ -582,8 +630,8 @@ export async function generateMetadata({ params }: { params: Promise<{ doc: stri
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isDoc(doc)) notFound();
-  const [start, folder, tiles, refresh] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch(), refreshSwitch()]);
-  const d = docsFor(start !== "off", folder, tiles, refresh)[doc];
+  const [start, folder, tiles, refresh, affiliates, lines, trial] = await Promise.all([startForEveryone(), folderSwitch(), tilesSwitch(), refreshSwitch(), affiliatesSwitch(), linesSwitch(), trialSwitch()]);
+  const d = docsFor(start !== "off", folder, tiles, refresh, affiliates, lines, trial)[doc];
   return (
     <>
       {/* The page's top lies on the hero ground (decision 0034), read from the theme's token. */}

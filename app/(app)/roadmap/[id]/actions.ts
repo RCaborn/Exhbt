@@ -13,6 +13,7 @@ import { GATE_MAX, normaliseLinkedin } from "@/lib/cv-contact";
 import { emailRoadmapOnce } from "@/lib/roadmap-service";
 import { ideasAllowed, ideasFor, planDone, projectsUnlocked } from "@/lib/roadmap/ideas";
 import { generateSwap } from "@/lib/ai/projects";
+import { asSender, carry } from "@/lib/with";
 
 type GateField = "name" | "email" | "linkedin";
 export type GateState = { error?: string; fieldErrors?: Partial<Record<GateField, string>> } | undefined;
@@ -32,7 +33,10 @@ async function viewable(roadmapId: string) {
 export async function unlockProjects(roadmapId: string, _prev: GateState, form: FormData): Promise<GateState> {
   const { user, record } = await viewable(roadmapId);
   if (!record) return { error: "We couldn't find that roadmap. Try opening it again." };
-  if (projectsUnlocked(record)) redirect(`/roadmap/${roadmapId}?view=projects`);
+  // Who sent them, from the form's own field (ProjectsGate): the next page and the email's links take the name along.
+  const sender = asSender(form.get("with"));
+  const ideas = carry(`/roadmap/${roadmapId}?view=projects`, sender);
+  if (projectsUnlocked(record)) redirect(ideas);
 
   const name = String(form.get("name") ?? "").trim().replace(/\s+/g, " ");
   const email = z.email().safeParse((user?.email ?? String(form.get("email") ?? "")).trim().toLowerCase());
@@ -60,10 +64,10 @@ export async function unlockProjects(roadmapId: string, _prev: GateState, form: 
   });
   if (user) await store.claimPendingRoadmaps(user.email, user.id);
   const unlocked = await store.getRoadmap(roadmapId);
-  if (unlocked?.output) await emailRoadmapOnce(unlocked, unlocked.output, user?.id ?? null);
+  if (unlocked?.output) await emailRoadmapOnce(unlocked, unlocked.output, user?.id ?? null, sender);
   await store.logEvent("projects_unlocked", user?.id ?? null, { prefilled: form.get("prefilled") === "yes" });
 
-  redirect(`/roadmap/${roadmapId}?view=projects`);
+  redirect(ideas);
 }
 
 /**

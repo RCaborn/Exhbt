@@ -703,9 +703,12 @@ button.start-pill::before {
   width: 100%;
   margin: 28px auto 0;
 }
+/* As tall as this, or as the steps that hang in it. */
 .start-frame {
   position: relative;
-  height: 146px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 146px;
   border-radius: 18px;
 }
 .start-frame::after {
@@ -722,7 +725,7 @@ button.start-pill::before {
 }
 .start-frame[data-frame="main"] {
   grid-column: 1 / -1;
-  height: 234px;
+  min-height: 234px;
 }
 .start-wall[data-alone] .start-frame:not([data-frame="main"]) {
   display: none;
@@ -999,10 +1002,10 @@ button.start-pill::before {
     margin-top: 34px;
   }
   .start-frame {
-    height: 190px;
+    min-height: 190px;
   }
   .start-frame[data-frame="main"] {
-    height: 300px;
+    min-height: 300px;
   }
   .start-sheet:is([data-shape="end"], [data-shape="fold"], [data-shape="wide"]) {
     left: 0;
@@ -1094,12 +1097,12 @@ button.start-pill::before {
   }
   .start-hang {
     grid-template-columns: 1.85fr 1fr;
-    grid-template-rows: repeat(2, clamp(142px, calc((100vh - 500px) / 2), 200px));
+    grid-template-rows: repeat(2, minmax(clamp(142px, calc((100vh - 500px) / 2), 200px), auto));
     gap: 32px 28px;
   }
   .start-frame,
   .start-frame[data-frame="main"] {
-    height: auto;
+    min-height: 0;
   }
   .start-frame[data-frame="main"] {
     grid-column: 1;
@@ -1183,7 +1186,7 @@ button.start-pill::before {
     display: grid;
   }
   .start-frame[data-frame="main"] {
-    height: 226px;
+    min-height: 226px;
   }
   .start-sheet[data-shape="dock"] {
     left: 12px;

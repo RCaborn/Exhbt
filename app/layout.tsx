@@ -22,6 +22,14 @@ export const metadata: Metadata = {
   ...(isPrivatePreview ? { robots: { index: false, follow: false } } : {}),
 };
 
+/**
+ * Every page is drawn as it is asked for, and none is made by the build and kept by Next. The live site has nowhere to keep one, so
+ * Next made such a page again for every visitor, and each time some 0.1 to 0.2 MB stayed in the Worker's memory for good: a fault
+ * in Next (opennextjs/opennextjs-cloudflare issue 1455). That goes for "not found" too. lib/edge-copies.ts keeps finished copies
+ * of the public pages instead (decision 0064).
+ */
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-GB">

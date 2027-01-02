@@ -1,8 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
+import { TrialThenReload } from "@/components/site/FreeTrial";
 import { Button } from "@/components/ui/Button";
 import type { AimLoaded } from "@/lib/aim";
 import type { Plan } from "@/lib/entitlements";
@@ -161,7 +162,18 @@ export function Builder(props: BuilderProps & Known) {
   const statusLine =
     status.kind === "invalid" ? `Not saved yet. ${status.message}` : status.kind === "error" ? `Couldn’t save. ${status.message}` : ((status.kind === "saved" && status.note) || STATUS_TEXT[status.kind]);
 
-  return (
+  // A free trial started from one of the offers here (decision 0069) loads the page anew, once what was typed is saved.
+  const saved = useRef(true);
+  saved.current = status.kind === "saved";
+  const again = useRef(retry);
+  again.current = retry;
+  const allSaved = useCallback(async () => {
+    if (!saved.current) again.current();
+    for (let i = 0; i < 30 && !saved.current; i++) await new Promise((done) => setTimeout(done, 100));
+    return saved.current;
+  }, []);
+
+  const page = (
     <div className="bg-mist" data-ready={ready ? "true" : undefined}>
       <div className="mx-auto max-w-[84rem] px-4 pt-8 pb-16 sm:px-8 lg:pt-10">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -349,4 +361,5 @@ export function Builder(props: BuilderProps & Known) {
       </div>
     </div>
   );
+  return <TrialThenReload settle={allSaved}>{page}</TrialThenReload>;
 }

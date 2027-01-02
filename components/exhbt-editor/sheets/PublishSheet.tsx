@@ -12,12 +12,16 @@ import { freeFinish, liveChecks, liveHeadline, type LiveFinish } from "@/compone
 import { exhbtSummary, type ExhbtDoc } from "@/lib/exhbt/blocks";
 import { headlineFor } from "@/lib/exhbt/headline";
 import { thingsLeft } from "@/lib/exhbt/numbers";
-import { liveLine } from "@/lib/exhbt/publish-words";
+import { liveLine, OVER_LIMIT_WHY } from "@/lib/exhbt/publish-words";
 import { holdsNumber } from "@/lib/exhbt/verify";
 import { parseHost, portfolioHost } from "@/lib/hosts";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
+import { trialStarted } from "@/lib/trial-words";
+import { StartTrial, useTrial } from "@/components/site/FreeTrial";
 import { UpgradePrompt } from "@/components/site/UpgradePrompt";
 import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
+import { handFocus } from "@/components/ui/hand-focus";
 import { CopyLink } from "@/components/ui/CopyLink";
 import type { FieldPath } from "@/components/portfolio/page-ctx";
 import { STALE_EDITOR, useEnv, useIssues, useRuntime, useSave, useUi, type PageEditorProps } from "../context";
@@ -152,6 +156,16 @@ function PublishBody() {
   const published = live.status === "published";
   const first = issues.all[0];
 
+  // A free trial started here (decision 0069): the sheet that offered it is now the one that publishes. The button that was pressed
+  // has gone, so the focus comes to the line that says what happened.
+  const { started } = useTrial();
+  const [couldGoLive] = useState(env.canGoLive);
+  const turned = env.canGoLive && !couldGoLive;
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (turned) top.current?.focus();
+  }, [turned]);
+
   const showMe = useShowMe();
   const router = useRouter();
   // Portfolio first (decision 0031): the way back is to this exhbt's tile on the portfolio.
@@ -219,6 +233,11 @@ function PublishBody() {
 
   return (
     <div className="xe-sheet-stack">
+      {turned && (
+        <div ref={top} tabIndex={-1} className="outline-none" data-trial-started="">
+          {started && <Notice status="success" live="off" title={trialStarted(started)} />}
+        </div>
+      )}
       {/* A first publish ends on the finish, over the page: closing it closes this sheet with it, so the focus goes back to "Review and publish". */}
       {finish && (
         <div className="contents" {...KEEP_CLOSE}>
@@ -253,14 +272,16 @@ function PublishBody() {
         </div>
       ) : (
         liveUrl &&
-        published && (
+        published && (live.over ? (
+          <p>{OVER_LIMIT_WHY}</p>
+        ) : (
           <p className="break-words">
             Live at{" "}
             <a href={liveUrl} className="link font-semibold">
               {shortOf(liveUrl)}
             </a>
           </p>
-        )
+        ))
       )}
       {env.planBlock && <UpgradePrompt reason={env.planBlock.reason} upgradeTo={env.planBlock.upgradeTo} primary={false} />}
       {(!base || (!published && !result?.ok)) && <WhereItGoes liveBase={base} hidden={hidden} className="text-graphite" />}
@@ -374,6 +395,7 @@ function FreeEnding() {
   const issues = useIssues();
   const { setTried } = issues;
   const showMe = useShowMe();
+  const trial = useTrial();
   const first = issues.all[0];
   // A number left, or a draft not read, is something to check before the exhbt could go live, as the bar's "1 number to check" says.
   const flags = useDoc((d) => {
@@ -428,15 +450,23 @@ function FreeEnding() {
           {stale ? (
             <Button onClick={() => window.location.reload()}>Reload</Button>
           ) : (
-            <Button variant="danger" onClick={() => void flush()}>
+            <Button
+              variant="danger"
+              onClick={(e) => {
+                // The button goes as it is pressed, and the focus would leave this sheet with it.
+                handFocus(e, review.current);
+                void flush();
+              }}
+            >
               Retry
             </Button>
           )}
         </div>
       )}
       <p className="text-graphite">{PAYMENTS_NOT_OPEN}</p>
+      {trial.offered && <StartTrial />}
       <div>
-        <Button href="/exhbts" variant="primary">
+        <Button href="/exhbts" variant={trial.offered ? "secondary" : "primary"}>
           Back to your projects
         </Button>
       </div>

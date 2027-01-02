@@ -915,6 +915,15 @@ export function graphPairs(t: PortfolioTheme): Record<"more" | "paper", { strong
 
 /** How wide each face runs against the site's own two, measured on graph labels and figures, so the server leaves room for words it can't measure. */
 const RUNS: Partial<Record<FontKey, number>> = { "inter-tight": 1.02, newsreader: 1.08, "jetbrains-mono": 1.28, "plex-sans": 1.06, nunito: 1.04 };
+/** The least room any figure takes in each face, in hundredths of the letter size. Bricolage has a narrow 1; where every figure stands equally wide, a 1 takes twice as much. */
+const LEAST_FIGURE: Partial<Record<FontKey, number>> = {
+  inter: 41, "inter-tight": 41, "mona-sans": 36, newsreader: 58, "newsreader-italic": 61, "jetbrains-mono": 60, "plex-sans": 60, nunito: 60,
+};
+/** For the drawing, and only where a face needs more than Bricolage and Inter do. */
+export function figureRoom(display: FontKey, note: FontKey): { "--g-one"?: string } {
+  const one = Math.max(LEAST_FIGURE[display] ?? 0, note === "inter" ? 0 : LEAST_FIGURE[note] ?? 0);
+  return one ? { "--g-one": String(one) } : {};
+}
 
 /**
  * The engine's variables for a look (lib/graphs/limits.ts lists them all; the ones left out here keep their
@@ -936,6 +945,7 @@ export function graphVars(t: PortfolioTheme): Record<`--g-${string}`, string> {
     "--g-soft-shape": m.shapes?.soft ?? "disc",
     "--g-quiet-shape": m.shapes?.quiet ?? "disc",
     "--g-wide": String(Math.max(RUNS[t.type.display] ?? 1, RUNS[t.type.body] ?? 1)),
+    ...figureRoom(t.type.display, t.type.body),
     "--g-radius": t.shape.radiusBox,
     "--g-focus": p.ink,
     ...(mono ? { "--g-guide-dash": "6 4", "--g-cap": "butt" } : {}),

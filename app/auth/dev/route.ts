@@ -3,7 +3,7 @@ import { DEV_USER_COOKIE, safeNext } from "@/lib/auth";
 import { landingAfterSignIn } from "@/lib/landing";
 import { portfolioKindForEveryone } from "@/lib/portfolio-kind-server";
 import { isPhase2Enabled } from "@/lib/site";
-import { recordReferralFromCookie } from "@/lib/referrals";
+import { recordSender } from "@/lib/affiliates-server";
 import { getStore, isSupabaseConfigured } from "@/lib/store";
 
 /**
@@ -21,8 +21,8 @@ export async function GET(req: NextRequest) {
   if (!email.includes("@")) return new NextResponse("Bad request", { status: 400 });
 
   await getStore().claimPendingRoadmaps(email, `dev-${email}`);
-  await recordReferralFromCookie(`dev-${email}`, null);
-  const res = NextResponse.redirect(new URL(safeNext(url.searchParams.get("next"), landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled())), url.origin));
+  const next = safeNext(url.searchParams.get("next"), landingAfterSignIn("log-in", await portfolioKindForEveryone(), isPhase2Enabled()));
+  const res = NextResponse.redirect(new URL(await recordSender({ id: `dev-${email}` }, next), url.origin));
   res.cookies.set(DEV_USER_COOKIE, email, { httpOnly: true, sameSite: "lax", path: "/" });
   return res;
 }

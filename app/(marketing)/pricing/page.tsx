@@ -10,6 +10,7 @@ import {
   JOB_LINKS_LIVE,
   PLAN_NAMES,
   PRICES,
+  TRIAL_PLAN,
 } from "@/lib/entitlements";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
@@ -18,6 +19,8 @@ import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { marketingMetadata, pricingDescription } from "@/lib/seo";
 import { isPhase2Enabled } from "@/lib/site";
 import { paymentsOpen } from "@/lib/stripe";
+import { trialSwitch } from "@/lib/trial-switch-server";
+import { PRICING_ANSWER, PRICING_TITLE, pricingLine, TRY_IT } from "@/lib/trial-words";
 
 // Per request: the EXHBT_PHASE2 switch is read at runtime, so the paid plans appear (or go back
 // to the waitlist) without a rebuild.
@@ -89,6 +92,7 @@ export default async function PricingPage(props: Props) {
 /** The page under its top: the plans, who else it is for, and the questions. */
 async function Plans({ offer }: { offer: Offer }) {
   const sell = offer === "selling";
+  const trial = offer !== "waitlist" && (await trialSwitch());
   return (
     <div className="mx-auto max-w-[76rem] px-4 pb-24 sm:px-8">
       <div className="mt-12 grid gap-4 lg:grid-cols-3 lg:items-start">
@@ -121,6 +125,7 @@ async function Plans({ offer }: { offer: Offer }) {
           name={PLAN_NAMES.premium}
           summary="Your best projects on one link you can send to any employer."
           offer={offer}
+          trial={trial && TRIAL_PLAN === "premium"}
         />
         <Tier
           id="max"
@@ -162,6 +167,12 @@ async function Plans({ offer }: { offer: Offer }) {
               fit that job description best.{sell && !JOB_LINKS_LIVE && " The links for each job are coming soon."}
             </dd>
           </div>
+          {trial && (
+            <div>
+              <dt className="font-medium">{PRICING_TITLE}</dt>
+              <dd className="mt-1.5 text-graphite">{PRICING_ANSWER}</dd>
+            </div>
+          )}
           {/* While payments aren't open neither answer is true (one is the waitlist's, the other how to pay), so there is no question about paying. */}
           {offer === "selling" ? (
             <div>
@@ -200,12 +211,15 @@ async function Tier({
   summary,
   featured,
   offer,
+  trial,
 }: {
   id: "premium" | "max";
   name: string;
   summary: string;
   featured?: boolean;
   offer: Offer;
+  /** The free trial is here, and it is of this plan (decision 0069). */
+  trial?: boolean;
 }) {
   return (
     <section id={id} aria-labelledby={`tier-${id}`}>
@@ -220,7 +234,20 @@ async function Tier({
         </p>
         <p className="mt-3 text-graphite">{summary}</p>
         <FeatureList items={await marketingFeatures(id)} className="mt-5" />
-        {offer === "selling" ? (
+        {trial ? (
+          <div className="mt-auto pt-7">
+            {/* Billing starts it for whoever can have one, and has the paid plans. */}
+            <Button href="/account/billing" variant={featured ? "primary" : "secondary"}>{TRY_IT}</Button>
+            <p className="mt-3 text-sm text-graphite" data-trial-line="">
+              {pricingLine(offer === "selling" ? priceEach(id) : undefined)}
+            </p>
+            {offer === "closed" && (
+              <p className="mt-3 font-semibold" data-payments-closed="">
+                {PAYMENTS_NOT_OPEN}
+              </p>
+            )}
+          </div>
+        ) : offer === "selling" ? (
           <div className="mt-auto pt-7">
             {/* Billing sends anyone signed out to sign in first, then back (app/(app)/account/billing). */}
             <Button href="/account/billing" variant={featured ? "primary" : "secondary"}>{`Choose ${name}`}</Button>

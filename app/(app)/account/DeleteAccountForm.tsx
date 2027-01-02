@@ -17,8 +17,9 @@ type Answer = { deleted: boolean; to: string };
  * refused over a plan that couldn't be cancelled, or one that never reached the server, loses no unsent words. The
  * script posts and reads the route's answer: the account and the browser copies live on the app's host, and the page a
  * deletion ends on can be on another. Without script the form posts as it is, and the route redirects.
+ * `owed`: the page has told them what they would lose, so this time the route goes on.
  */
-export function DeleteAccountForm() {
+export function DeleteAccountForm({ owed = false }: { owed?: boolean }) {
   const [state, setState] = useState<"ready" | "deleting" | "unreached" | "failed">("ready");
   // Set once the script is running (lib/use-hydrated.ts), for the tests: a press before then is the plain post, which
   // deletes the account but can't take this browser's copies out.
@@ -63,6 +64,7 @@ export function DeleteAccountForm() {
         }
       }}
     >
+      {owed && <input type="hidden" name="owed" value="yes" />}
       <label className="flex items-start gap-3">
         <input type="checkbox" name="confirm" value="yes" required className="mt-1.5 size-4 accent-error" />
         <span>I understand this deletes everything.</span>

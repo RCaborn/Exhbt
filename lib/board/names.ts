@@ -1,3 +1,4 @@
+import { LANDINGS } from "../landings";
 import { NO_SUCH_PAGE } from "../our-pages";
 import type { Step } from "../start/steps";
 
@@ -22,7 +23,7 @@ const NAMES: Record<string, string> = {
   "/pricing": "Pricing",
   "/universities": "For universities",
   "/unsubscribed": "Unsubscribed",
-  "/start": "The ads page",
+  ...Object.fromEntries(LANDINGS.map((l) => [l.path, l.called])),
   "/demo": "The example",
   "/demo/small-planets": "Example: small planets",
   "/demo/power-demand": "Example: power demand",
@@ -31,6 +32,11 @@ const NAMES: Record<string, string> = {
   "/legal/privacy": "Privacy",
   "/legal/terms": "Terms",
   "/legal/cookies": "Cookies",
+  "/affiliates": "Affiliates",
+  "/affiliates/terms": "Terms for affiliates",
+  "/affiliates/kit": "The affiliate kit",
+  "/affiliates/join": "Get an affiliate link",
+  "/affiliates/dashboard": "An affiliate’s dashboard",
   "/build": "The start",
   "/login": "Log in",
   "/login/new": "Sign up",
@@ -57,6 +63,7 @@ const NAMES: Record<string, string> = {
   "/job-links/:id/preview": "Job link preview",
   "/account": "Account",
   "/account/billing": "Billing",
+  "/account/billing/order": "Check your order",
   "/account/portfolio": "Link and address",
   portfolio: "A student’s page",
   [NO_SUCH_PAGE]: "A page that isn’t there",

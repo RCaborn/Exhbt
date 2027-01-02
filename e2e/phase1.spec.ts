@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Locator } from "@playwright/test";
 import { ROADMAP_INPUT_MAX } from "../lib/ai/schemas";
 import { ENTITLEMENTS, PLAN_NAMES } from "../lib/entitlements";
@@ -154,28 +154,33 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expect(page.getByLabel("At university")).toBeChecked();
   });
 
-  test("each answer stops at the server's limit: a pasted 400-character job keeps its first 300", async ({ page, context }) => {
+  test("nothing pasted is cut: a job longer than its box moves to the advert's, and the other answers keep all of theirs and say how much is over", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/roadmap/new");
     await waitForBuilder(page);
     const role = page.locator("#role");
-    await expect(role).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.targetRole));
-    // A job advert pasted in, as a person pastes it.
+    // A job advert pasted in, as a person pastes it (decision 0065; e2e/roadmap-advert.spec.ts has the rest).
     const advert = "Graduate data analyst in a public health team, working with NHS appointment data. ".repeat(6).slice(0, 400);
     expect(advert).toHaveLength(400);
     await page.evaluate((text) => navigator.clipboard.writeText(text), advert);
     await role.focus();
     await page.keyboard.press("ControlOrMeta+V");
-    await expect(role).toHaveValue(advert.slice(0, ROADMAP_INPUT_MAX.targetRole));
+    await expect(page.locator("#advert")).toHaveValue(advert.trim());
+    await expect(role).toHaveValue("");
+    await role.fill("Graduate data analyst");
 
-    // The other answers have theirs too, from the same place (lib/ai/schemas.ts).
     await page.getByRole("button", { name: /Continue/ }).click();
     await expectStep(page, 2);
     await page.getByRole("button", { name: "Skip for now" }).click();
     await expectStep(page, 3);
-    await expect(page.locator("#situationDetail")).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.situationDetail));
-    await expect(page.locator("#education")).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.education));
-    await expect(page.locator("#skills")).toHaveAttribute("maxlength", String(ROADMAP_INPUT_MAX.skills));
+    for (const field of ["situationDetail", "education", "skills"] as const) {
+      const long = "x".repeat(ROADMAP_INPUT_MAX[field] + 12);
+      await page.evaluate((text) => navigator.clipboard.writeText(text), long);
+      await page.locator(`#${field}`).focus();
+      await page.keyboard.press("ControlOrMeta+V");
+      await expect(page.locator(`#${field}`), field).toHaveValue(long);
+      await expect(page.locator(`#${field}`), field).toHaveAccessibleDescription(/It’s 12 over\./);
+    }
   });
 
   test("an answer over its limit is stopped on its own step, under its own field, in plain words", async ({ page }) => {
@@ -186,9 +191,7 @@ test.describe("Phase 1: from the home page to a roadmap", () => {
     await expectStep(page, 3);
     await page.getByLabel("Recently graduated").check();
     await page.locator("#education").fill("BSc Data Science, University of Example, 2026. Expected 2:1.");
-    // An answer that got past the field's own stop (a browser that ignores it): the step still catches it.
     const skills = page.locator("#skills");
-    await skills.evaluate((el) => el.removeAttribute("maxlength"));
     await skills.fill("Python, SQL, Tableau and Excel, from a placement and two modules. ".repeat(20));
     await page.getByRole("button", { name: /See my roadmap/ }).click();
 

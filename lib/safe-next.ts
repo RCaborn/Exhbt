@@ -20,3 +20,17 @@ export function safeNext(next: string | readonly string[] | null | undefined, fa
     return fallback;
   }
 }
+
+/**
+ * Whether a post came from a page on this host. A browser sends Origin with every post; one from another site, or an
+ * Origin that isn't an address ("null", sent from a sandboxed frame), is refused. A post with no Origin at all is not
+ * from a page in a browser, so there is no other site to refuse.
+ */
+export function postedFromHere(origin: string | null, host: string): boolean {
+  if (origin === null) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}

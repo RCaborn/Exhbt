@@ -44,7 +44,8 @@ export function withoutIt(m: Settled, s: Said, name: string, set: Said[]): Said 
     if (o === s || !same(o, s)) continue;
     const w = told(o).find(
       (k) =>
-        new RegExp("\\b(?:with|after|once|including|counting)\\b", "i").test(k.text) && r.every((x) => alike(roots(k.text.slice(0, Math.max(0, at(o, k)))), x)),
+        new RegExp("\\b(?:with|after|once|including|counting)\\b", "i").test(k.text) &&
+        r.every((x) => alike(roots(k.text.slice(0, Math.max(0, at(o, k)))), x)),
     );
     if (!w) continue;
     // Read back from there to the number before it: "it would be 2.7. With breakdowns it comes to 2.1".
@@ -77,7 +78,9 @@ export function notItsName(m: Settled, s: Said, name: string): boolean {
     ])
     .flatMap(roots);
   if (r.some((x) => alike(mine, x))) return false;
-  return m.said.some((o) => o !== s && o.role === "value" && same(o, s) && told(o).some((w) => !own.includes(w) && r.some((x) => alike(roots(w.text), x))));
+  return m.said.some(
+    (o) => o !== s && o.role === "value" && same(o, s) && told(o).some((w) => !own.includes(w) && r.some((x) => alike(roots(w.text), x))),
+  );
 }
 /** Who gives the number, when the sentence opens by saying so: "The leaflet promises", "Our supplier claims". */
 export function giver(s: Said): string | null {
@@ -149,6 +152,7 @@ export function undrawn(m: Settled, v: View, s: Said, line?: Said, any = false):
   // The gap between two of the marks drawn is something the picture shows.
   if (rows.length <= 40)
     for (const c of cols)
-      if (same2(c!.unit)) for (const i of rows) for (const j of rows) if (i < j && has(c!, i) && has(c!, j) && near(c!.num![i]! - c!.num![j]!)) return false;
+      if (same2(c!.unit))
+        for (const i of rows) for (const j of rows) if (i < j && has(c!, i) && has(c!, j) && near(c!.num![i]! - c!.num![j]!)) return false;
   return true;
 }

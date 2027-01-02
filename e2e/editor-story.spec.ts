@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { devices, expect, test, type Page } from "./editor-test";
 import { KNOWN_FILE } from "../lib/ai/story-stand-in";
 import { publicDoc, SCHEMA_VERSION, text, type ExhbtDoc } from "../lib/exhbt/blocks";
@@ -186,6 +186,34 @@ test.describe("In the editor on the page", () => {
     await turnTool(page, "Remove the turn").click();
     expect((await docNow(page)).flow).toEqual([STORY.flow[0], ...BOXES.flow.slice(1)]);
     await expect(opener(page, 1)).toBeFocused();
+  });
+
+  test("in a column beside a graph the turn's words have the whole width, with its tools under them, and in a wide one the tools stand beside", async ({ page }) => {
+    const chart = { kind: "bar", title: "Minutes in the queue", xTitle: "Week", yTitle: "Minutes", rows: [{ label: "One till", value: 11 }, { label: "Two tills", value: 4 }] } as const;
+    const beside: ExhbtDoc = { ...STORY, format: "research", sections: [{ id: "graph-1", kind: "graph", chart: { ...chart, rows: [...chart.rows] } }, ...STORY.sections] };
+    beside.flow = beside.flow.map((s) => (s.turn ? { ...s, turn: "The second till broke on Monday" } : s));
+    const places = () =>
+      page.evaluate((ready) => {
+        const at = (q: string) => document.querySelector(`${ready} ${q}`)!.getBoundingClientRect(), turn = at(".xe-turn"), words = at(".xe-turn-words textarea, .xe-turn-words [data-path]"), tools = at(".xe-turn-tools");
+        return { turn: turn.width, words: words.width, under: tools.top >= words.bottom - 1, beside: tools.left >= words.right - 1, room: turn.right - words.left };
+      }, READY);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(page, "stnarrow", beside);
+    await page.locator(`${READY} .xe-turn`).hover();
+    const narrow = await places();
+    expect(narrow.turn, "a narrow column").toBeLessThan(272);
+    expect(narrow.words, "the words have all of it").toBeGreaterThan(narrow.room - 2);
+    expect(narrow.under, "the tools are under the words").toBe(true);
+    await expect(turnTool(page, "Move the turn down")).toBeVisible();
+    await turnTool(page, "Move the turn down").click();
+    expect(await turns(page)).toEqual(["", "", "The second till broke on Monday", ""]);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "stwide", STORY);
+    await page.locator(`${READY} .xe-turn`).hover();
+    const wide = await places();
+    expect(wide.turn, "a wide column").toBeGreaterThan(272);
+    expect(wide.beside, "the tools are beside the words").toBe(true);
   });
 
   test("+ adds a step to a story: between two with the turn left on its own step, and before what was found at the end; Undo takes each away", async ({ page }) => {

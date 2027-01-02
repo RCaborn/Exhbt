@@ -37,7 +37,7 @@ Newest last. Add a line here when you add a decision.
 - [0017](0017-auto-figure.md): The figure from the report, picked when the exhbt is drafted
 - [0018](0018-portfolio-looks.md): Portfolio looks: eight looks, one token set, both pages
 - [0019](0019-project-ideas-loading.md): Project ideas are written in the background, and the page never looks empty
-- [0020](0020-referrals.md): Referrals: £5 credit when someone you refer first pays
+- [0020](0020-referrals.md): Referrals: £5 credit when someone you refer first pays (replaced by 0062)
 - [0021](0021-admin-panel.md): Admin panel and anonymous page views
 - [0022](0022-exhbt-page-layout.md): The exhbt page: a sidebar, the title as the question, findings beside the chart
 - [0023](0023-skill-radar.md): One skill radar, with anchored levels
@@ -73,6 +73,17 @@ Newest last. Add a line here when you add a decision.
 - [0054](0054-founders-try-it-first.md): An admin tries a new part first, in their own browser
 - [0055](0055-refresh-your-page.md): A page is offered a new look, and changes only when its owner says so
 - [0056](0056-a-draft-fits-the-page.md): A draft fits the page as it comes
+- [0057](0057-one-graph-four-depths.md): A graph shows how it was done, and whether it could be luck, when a reader asks
+- [0058](0058-is-this-your-graph.md): A graph in the student's report is drawn again in our style, and takes the picture's place on their yes
 - [0059](0059-was-it-opened.md): A job link shows when it was opened
 - [0060](0060-home-opens-on-the-planets.md): Home opens on one project's graph of 12,000 dots, behind a switch
 - [0061](0061-where-people-go.md): Where people go and where they leave, counted without following anybody
+- [0062](0062-affiliates.md): Affiliates: cash for whoever sends a student who pays
+- [0063](0063-affiliate-kit.md): The affiliate kit: everything an affiliate posts, prints or says, with their link on it
+- [0064](0064-copies-at-the-edge.md): Strangers get finished copies of the public pages
+- [0065](0065-the-jobs-advert.md): The roadmap takes the job's advert, and keeps whoever sent the student
+- [0066](0066-plans-that-renew.md): Paid plans keep the subscription law of 1 January 2027
+- [0067](0067-lines-for-a-job.md): Short lines for a CV or a form, from their own projects, over what a job's advert asks for
+- [0068](0068-moving-to-max.md): Moving from Premium to Max is an order of its own, with what is left of Premium off the price
+- [0069](0069-free-trial.md): A free trial of Premium, started with a button and with no card
+- [0070](0070-landing-pages.md): Landing pages at `/go`, each with an angle of its own, and `/go` sends each visitor to one of them

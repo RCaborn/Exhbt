@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { devices, type Page } from "@playwright/test";
 import { BASE_LOOKS, fullFixture, sparseFixture } from "./fixtures/portfolio-pages";
 import { canUseTheme } from "../lib/plan-rules";

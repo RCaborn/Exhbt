@@ -5,10 +5,11 @@ import { countLeaving, countPage } from "@/components/site/count";
 import { PROFILE_LIMITS } from "@/lib/portfolio-profile";
 import { readGiven } from "@/lib/start/given";
 import { inAppBrowser } from "@/lib/start/in-app";
-import { openKeep, seenThisVisit } from "@/lib/start/keep";
+import { clearGraph, openKeep, seenThisVisit } from "@/lib/start/keep";
 import { holdsFiles } from "@/lib/start/keep-files";
 import { backFrom, cleanStart, hasSaid, openStart, questionsFor, screenOf, stepParam, whyNot, type Question, type Screen, type StartAction, type StartState } from "@/lib/start/state";
 import type { StartKnown } from "@/lib/start-types";
+import { carry, senderIn } from "@/lib/with";
 import { countAccount } from "./account-done";
 import { loadRest, useRest } from "./late";
 import { Name } from "./Name";
@@ -28,7 +29,8 @@ const willHold = async () => (await holdsFiles()) || (await new Promise((r) => s
 /** The id of the style that hides the start while a browser's copy waits to be read (WAIT, app/(start)/build/page.tsx). */
 const WAIT_STYLE = "start-waits";
 
-const stepUrl = (step: string) => `${location.pathname}?step=${step}`;
+/** With whoever sent them, who is on the way to being saved with their account (decision 0062). */
+const stepUrl = (step: string) => carry(`${location.pathname}?step=${step}`, senderIn(location.search));
 /**
  * Another step in the same place in the history. Next keeps a note of its own there, which has to stay. Once Next listens
  * to the history (its replaceState is then history's own) it has to hear of the new address too, or its next server
@@ -201,6 +203,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
       pause: () => void stage.dispatch({ do: "aside", aside: "pause" }),
       clear() {
         keep.clear();
+        void clearGraph();
         again();
         say("Your answers and files are cleared.");
       },
@@ -227,7 +230,7 @@ export function Start({ known, waits = false }: { known: StartKnown; waits?: boo
           const said = await fetch("/api/build/state", { cache: "no-store" }).catch(() => null);
           if (said?.status === 401 || (said?.ok && ((await said.json().catch(() => null)) as { id?: string } | null)?.id !== known.account?.id)) break;
         }
-        location.replace(location.pathname);
+        location.replace(carry(location.pathname, senderIn(location.search)));
       },
     };
 

@@ -76,8 +76,8 @@ export function cleanFrom(from: unknown, referrer: unknown, portfolioHost: boole
 export const LINK_NAMES: readonly string[] = ["poster-leeds"];
 export const cleanVia = (raw: unknown): string => (typeof raw === "string" && LINK_NAMES.includes(raw) ? raw : "");
 
-/** Views and presses are kept by the hour, so a time can't be laid beside the moment somebody made an account. Both stores ask here. */
-const BY_THE_HOUR = ["page_view", "page_next"];
+/** Views, presses, the opening of an affiliate's link and a landing page's new account are kept by the hour, so a time can't be laid beside the moment somebody made an account. Both stores ask here. */
+const BY_THE_HOUR = ["page_view", "page_next", "affiliate_opened", "affiliate_started", "landing_signup"];
 export const hourOf = (at: string | number = Date.now()): string => `${new Date(at).toISOString().slice(0, 13)}:00:00.000Z`;
 export const keptAt = (name: string): string | null => (BY_THE_HOUR.includes(name) ? hourOf() : null);
 

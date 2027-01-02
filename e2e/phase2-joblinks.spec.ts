@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { EXHBTS_PER_JOB_LINK } from "../lib/entitlements";
 import { keptReason, nextJobPicks, PICK_ERRORS, rankingOf, reasonsAfter, reasonsOfRanking } from "../lib/job-link-edit";

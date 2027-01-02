@@ -20,17 +20,17 @@ const shown = kept.map((k) => ({ id: k.id, g: (k.show === "every" ? k.every : k.
 const of = (id: string) => shown.find((k) => k.id.startsWith(id))!.g;
 const cells = (html: string) => html.replace(/<\/t[hd]>/g, "|").replace(/<\/tr>/g, "\n").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<");
 
-test("the numbers say which file and which part of it they were read from", () => {
+test("the numbers say what they were read from and which part of it, and never by the file's own name", () => {
   for (const { id, g } of shown) {
     const { from } = g.recipe, said = /<p>([^<]*)<\/p>$/.exec(numbers(g))?.[1] ?? "";
     if (from.kind === "typed") is(`${id} is from the write-up`, said === "These numbers are in the write-up.", said);
-    else is(`${id} names its file`, !!from.file && said.endsWith(`${from.file}.`) && / comes? from /.test(said), said);
+    else is(`${id} names no file`, !!from.file && !said.includes(from.file) && / comes? from \S/.test(said), said);
   }
   const last = (id: string) => /<p>([^<]*)<\/p>$/.exec(numbers(of(id)))![1];
-  expect(last("01")).toBe("Pendulum length and time for 10 swings come from pendulum_runs.csv.");
-  expect(last("04")).toBe("Width and species come from the sheet “Visits” of hedgerow_birds.xlsx.");
-  expect(last("26")).toBe("Autumn and gain in marks come from the sheets “3H” and “3W” of reading_scores_yr3.xlsx.");
-  expect(last("12")).toBe("Distance along the beach from the west end and mean roundness (0–1) come from figure 2 on page 3 of report.pdf.");
+  expect(last("01")).toBe("Pendulum length and time for 10 swings come from the data file.");
+  expect(last("04")).toBe("Width and species come from the sheet “Visits” of the data file.");
+  expect(last("26")).toBe("Autumn and gain in marks come from the sheet “3H and 3W” of the data file.");
+  expect(last("12")).toBe("Distance along the beach from the west end and mean roundness (0–1) come from figure 2 on page 3 of the report.");
 });
 
 test("the numbers hold what the graph prints, and no number that only places a line", () => {

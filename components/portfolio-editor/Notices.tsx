@@ -8,7 +8,7 @@ import { stableJson } from "@/lib/json";
 import { putBackOn } from "@/lib/portfolio-changes";
 import { CustomiseSchema } from "@/lib/portfolio-customise";
 import { ProfileDraftSchema } from "@/lib/portfolio-profile";
-import { sameAsStored } from "./jobs/drafts";
+import { jobDraftsOf, sameAsStored } from "./jobs/drafts";
 import { dropUnsaved, forgetUnsavedJobs, readUnsaved, readUnsavedJobs, type KeptWhy } from "./keep";
 import { hereOf } from "./refresh/here";
 import { usePortfolioApi, usePortfolioData, useRuntime, type JobDrafts } from "./runtime";
@@ -114,14 +114,16 @@ function KeptOffer(): ReactNode {
     const state = theirs && !serverHas(theirs, initial) ? theirs : null;
     // The server has it after all: nothing to offer, now or later.
     if (found && !state) dropUnsaved(owner);
-    const stored = new Map(data.jobPages.links.map((l) => [l.id, { picks: l.picks, intro: l.intro }]));
+    const stored = jobDraftsOf(data.jobPages.links);
     // On a plan without job links the server refuses any change to their pages, so the job links' part is not offered,
     // and it is taken out with any other part that has nothing to offer.
     const jobs: JobDrafts = foundJobs && data.jobLinks
       ? Object.fromEntries(
-          Object.entries(foundJobs.jobs).filter(([id, d]) => {
-            const s = stored.get(id);
-            return s !== undefined && !sameAsStored(d, s);
+          Object.entries(foundJobs.jobs).flatMap(([id, d]) => {
+            const s = stored[id];
+            // Kept without its lines, or by someone who hasn't got them now: the server's stand.
+            const theirs = s && { ...d, lines: (data.jobPages.links.find((l) => l.id === id)?.forLines && d.lines) ?? s.lines };
+            return theirs && !sameAsStored(theirs, s) ? [[id, theirs]] : [];
           }),
         )
       : {};

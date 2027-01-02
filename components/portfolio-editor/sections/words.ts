@@ -1,3 +1,4 @@
+import { OVER_LIMIT, OVER_LIMIT_WHY } from "@/lib/exhbt/publish-words";
 import { HIDDEN_PRIVATE } from "@/lib/link-rules";
 import { SECTION_NAMES, type SectionKey } from "@/lib/portfolio-layout";
 
@@ -89,9 +90,8 @@ export const W = {
 
   /* ---------- What only the owner sees ---------- */
   ownerOnly: "Only you can see this",
-  overLimit: "Over your plan's limit",
-  // Its link is closed as well: visibleOnPortfolio (lib/plan-rules.ts) decides both.
-  overLimitWhy: "Your plan shows fewer, so its link doesn't open. Nothing is deleted.",
+  overLimit: OVER_LIMIT,
+  overLimitWhy: OVER_LIMIT_WHY,
   finish: "Finish and publish",
   openIt: "Open",
   showShort: "Show",

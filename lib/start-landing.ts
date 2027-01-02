@@ -5,6 +5,7 @@ import { isPhase2Enabled } from "./site";
 import { startWaysIn } from "./start-everyone-server";
 import { startOpen } from "./start-switch-server";
 import { getStore } from "./store";
+import { carry, senderIn } from "./with";
 
 /** Signing up and logging in, to and from the start at /build (decision 0045). With its switch off, each answers as it always has. */
 
@@ -29,6 +30,6 @@ export async function afterLogIn(next: string, landing: string, user: { id: stri
 
 /** Where a Google log-in that didn't work goes: back to the start's account screen for someone who left from there, else Log in, whose notice says so. */
 export async function googleFailedPath(next: string): Promise<string> {
-  if (/^\/build(?:[/?#]|$)/.test(next) && (await startOpen())) return "/build?step=make&error=google";
+  if (/^\/build(?:[/?#]|$)/.test(next) && (await startOpen())) return carry("/build?step=make&error=google", senderIn(next));
   return `/login?${new URLSearchParams({ error: "google", next })}`;
 }

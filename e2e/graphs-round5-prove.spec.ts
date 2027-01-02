@@ -85,7 +85,11 @@ test("a title's claim is worked out from the rows", async () => {
         rowsAre: "routes",
       },
       yes: ["Ferry passengers rose until July and then fell"],
-      no: ["Ferry passengers fell until July and then rose", "Ferry passengers kept rising every month", "Ferry passengers rose by the same amount each month"],
+      no: [
+        "Ferry passengers fell until July and then rose",
+        "Ferry passengers kept rising every month",
+        "Ferry passengers rose by the same amount each month",
+      ],
       ask: [],
       notes: [
         ["The busiest month", "Island ferry", "July", true],
@@ -133,7 +137,11 @@ test("a title's claim is worked out from the rows", async () => {
     }
     for (const t of c.no) {
       const { d, again } = run({ title: t });
-      is(`${c.name}: "${t}" goes back, and code's own title takes its place`, say(d) !== t && !!again, JSON.stringify([say(d), d.misses.map((m) => m.what)]));
+      is(
+        `${c.name}: "${t}" goes back, and code's own title takes its place`,
+        say(d) !== t && !!again,
+        JSON.stringify([say(d), d.misses.map((m) => m.what)]),
+      );
     }
     for (const t of c.ask) {
       const { d, again } = run({ title: t });

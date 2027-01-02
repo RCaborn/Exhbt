@@ -16,7 +16,7 @@ import {
   visibleOnPortfolio,
 } from "@/lib/plan";
 import { knewOldNames } from "@/lib/new-names";
-import { openedHere, refreshHere, tilesHere } from "@/lib/pages-here-server";
+import { linesHere, openedHere, refreshHere, tilesHere } from "@/lib/pages-here-server";
 import { FREE_STAYS_PRIVATE } from "@/lib/payments";
 import type { CustomiseState } from "@/lib/portfolio-customise";
 import { folderHere } from "@/lib/folder-here-server";
@@ -112,7 +112,14 @@ export type JobPage = {
   /** The order they were matched in, on a link whose page is one of tiles (JobLink's `matched`). */
   matched?: string[];
   missing?: string;
+  /** The lines for this job as they are stored (JobLink's `lines`, decision 0067). Absent until they are written, and wherever `forLines` is. */
+  lines?: JobLink["lines"];
+  /** Only where this person has the lines for a job: whether the link still has its advert, and whether it is new enough (NEW_DAYS) that they are still at it. */
+  forLines?: { advert: boolean; young: boolean };
 };
+
+/** How many days a job link is new for: the lines for its job stand open that long, live or not (jobs/JobLines.tsx). */
+const NEW_DAYS = 14;
 
 /**
  * The job links the editor draws beside the portfolio (decision 0031: "the job links are all sub portfolios"),
@@ -422,8 +429,9 @@ export async function loadPortfolioData(
   const linkRoom = canMakeJobLinks(plan, activeLinks);
   const linkLimit = limitsFor(plan).jobLinksActive;
   const opened = editor && links.length > 0 && (await openedHere()) ? await openedOf(userId, links) : null;
+  const forLines = editor && links.length > 0 && (await linesHere());
   const jobPages: JobPages = {
-    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, ...(opened ? { opened: { said: saidShort(opened[l.id]!), ever: opened[l.id]!.opened.length > 0 } } : {}), intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.matched ? { matched: l.matched } : {}), ...(l.missing ? { missing: l.missing } : {}) })),
+    links: links.map((l) => ({ id: l.id, company: l.company, roleTitle: l.roleTitle, slug: l.slug, status: l.status, viewCount: l.viewCount, ...(opened ? { opened: { said: saidShort(opened[l.id]!), ever: opened[l.id]!.opened.length > 0 } } : {}), intro: l.intro, picks: l.picks, reasons: l.reasons, ...(l.kept ? { kept: l.kept } : {}), ...(l.matched ? { matched: l.matched } : {}), ...(l.missing ? { missing: l.missing } : {}), ...(forLines ? { ...(l.lines ? { lines: l.lines } : {}), forLines: { advert: Boolean(l.listingText?.trim()), young: Date.now() - Date.parse(l.createdAt) < NEW_DAYS * 86_400_000 } } : {}) })),
     room: linkRoom.ok ? { ok: true } : { ok: false, reason: linkRoom.reason, upgradeTo: linkRoom.upgradeTo },
     left: Math.max(0, linkLimit - activeLinks),
     limit: linkLimit,

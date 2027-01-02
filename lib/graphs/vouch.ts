@@ -1,9 +1,9 @@
-import { unknownName } from "./held";
-import { clash, sameWord, speaksOf, wordsOf, type Word } from "./alike";
+import { telling, unknownName } from "./held";
+import { alike, clash, sameWord, speaksOf, wordsOf, type Word } from "./alike";
 import { linked, naming, placedIn, stacked, type Table } from "./leftout";
 import { MONTH, monthOf, parseDay, squash } from "./num";
 import type { Paper } from "./paper";
-import { equal, type Trace, type Tracer } from "./traced";
+import { equal, type Hit, type Trace, type Tracer } from "./traced";
 import { whenOf } from "./when";
 import { written } from "./written";
 
@@ -12,7 +12,11 @@ import { written } from "./written";
  * it may put the two the wrong way round. No word in the table says so then, and the order of things has to. A number
  * or a month in a name must be one the person gave, like every other number on the page.
  */
-type Run = { at: number[]; sort: "time" | "size" | "number"; /** The numbers are sizes or times, and aren't there to name things: "Room 12". */ sure: boolean };
+type Run = {
+  at: number[];
+  sort: "time" | "size" | "number";
+  /** The numbers are sizes or times, and aren't there to name things: "Room 12". */ sure: boolean;
+};
 const TIME: RegExp[] = [
   /\b(?:before|pre|baseline|old|first|original|start|initial|early|earlier|previous|then)\b/i,
   /\b(?:during|mid|middle|half ?way|interim)\b/i,
@@ -207,7 +211,10 @@ export function unheard(name: string, label: string, paper: Paper): string | nul
       if (w.small || w.n !== undefined || w.nth !== undefined || w.w.length < 2 || EMPTY.has(w.w) || EMPTY.has(t.toLowerCase())) continue;
       const v = written(w.w)[0];
       if (v && n.has(v.v)) continue;
-      if (!words.some((q) => sameWord(w, q) >= 0.6 || like(w.w, q.w)) && !beside.some((q) => sameWord(w, q) >= 0.6 || (q.w.length <= 3 && w.w.startsWith(q.w))))
+      if (
+        !words.some((q) => sameWord(w, q) >= 0.6 || like(w.w, q.w)) &&
+        !beside.some((q) => sameWord(w, q) >= 0.6 || (q.w.length <= 3 && w.w.startsWith(q.w)))
+      )
         return t.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
     }
   return null;
@@ -267,7 +274,9 @@ export function vouch(
     }
     const s = shorn(n, f, paper);
     wrong.push(
-      s && !names.some((x, k) => k !== i && x.toLowerCase() === s.toLowerCase()) ? { i, there: s, foreign: f, cut: true } : { i, there: label(i), foreign: f },
+      s && !names.some((x, k) => k !== i && x.toLowerCase() === s.toLowerCase())
+        ? { i, there: s, foreign: f, cut: true }
+        : { i, there: label(i), foreign: f },
     );
   }
   // One name along the bottom that isn't there: the table's own do for them all, so that they stay of one kind.
@@ -319,7 +328,9 @@ export function vouch(
   // Every table that holds a number is asked, and one that calls it by another of these names speaks louder than one that says nothing.
   const fits = names.map((_, x) =>
       T.found.flatMap((r, i) =>
-        r.flatMap((l, j) => ((dim === "row" ? i : j) === x ? l.flatMap((h) => (h && h.fit[dim === "row" ? "across" : "row"] >= 0 ? [h.fit[dim]] : [])) : [])),
+        r.flatMap((l, j) =>
+          (dim === "row" ? i : j) === x ? l.flatMap((h) => (h && h.fit[dim === "row" ? "across" : "row"] >= 0 ? [h.fit[dim]] : [])) : [],
+        ),
       ),
     ),
     sup = cells.map((l, x) => Math.max(-1, ...fits[x]!, ...l.flatMap((t) => (t.hit ? [t.hit.fit[dim]] : []))));
@@ -330,7 +341,9 @@ export function vouch(
   // The place of the one speaks for the other.
   const meant = (x: number, y: number) =>
     T.found.some((r, i) =>
-      r.some((l, j) => (dim === "row" ? i : j) === x && l.some((h) => h?.spot && T.fit(h.spot, dim === "row" ? y : i, dim === "row" ? j : y)[dim] >= 0.35)),
+      r.some(
+        (l, j) => (dim === "row" ? i : j) === x && l.some((h) => h?.spot && T.fit(h.spot, dim === "row" ? y : i, dim === "row" ? j : y)[dim] >= 0.35),
+      ),
     );
   const against = loose.filter((x) => fits[x]!.filter((f) => f <= -0.15).length >= Math.max(1, cells[x]!.filter((t) => t.hit).length * 0.6));
   if (against.length === 2 && loose.length === 2 && meant(against[0]!, against[1]!) && meant(against[1]!, against[0]!))
@@ -400,29 +413,111 @@ export function onlyNames(T: Tracer, tables: Table[], tr: Trace[][]): Table | nu
     across = T.q.across.length > 1;
   if (
     tr.some((r, i) =>
-      r.some((x, j) => x.is === "swap" && ((rows && there(i, j, true) && (!across || there(i, j, false))) || (!rows && across && there(i, j, false)))),
+      r.some(
+        (x, j) => x.is === "swap" && ((rows && there(i, j, true) && (!across || there(i, j, false))) || (!rows && across && there(i, j, false))),
+      ),
     )
   )
     return null;
-  return line("i", t.things) && line("j", t.points) && t.used.every((u) => T.about(u.p) >= 0.3 && equal(T.q.rows[u.i]!.values[u.j]!, u.p.w[0]!)) ? t : null;
+  return line("i", t.things) && line("j", t.points) && t.used.every((u) => T.about(u.p) >= 0.3 && equal(T.q.rows[u.i]!.values[u.j]!, u.p.w[0]!))
+    ? t
+    : null;
 }
 
 /** Words that name everybody who was asked, or every case there was. */
 const WHOLE =
-  /^(?:(?:all|total|every|everyone|everybody|overall|number of|the)\b.*|n|base|out of|asked|(?:people|students|pupils|patients|adults|children|customers|visitors|participants|respondents|players|users)(?:\s+(?:asked|surveyed|in (?:the )?(?:group|survey|sample|total)))?|cases|claims|decisions|decided|attempts|tries|chances|opportunities|sample(?: size)?|asked)$/i;
-/** The part and the whole of a share under each other's name: "Asked" over 5 and "Found it" over 6. */
-export function turnedShares(across: string[], measure: string): boolean {
+  /^(?:n|base|out of|asked|all|total|overall|everyone\b.*|everybody\b.*|(?:(?:whole|full|entire) )?(?:group|class|sample|set|lot|batch)(?: size)?|(?:people|those|students|pupils|patients|adults|children|customers|visitors|participants|respondents|players|users)(?:\s+(?:asked|surveyed|in (?:the )?(?:group|survey|sample|total)))?|cases|claims|decisions|decided|attempts|tries|chances|opportunities)$/i;
+/** What a name counts, without the words that say it is a count: "Number of misprints" says no more of part or whole than "misprints" does, and "All correct" no more than "correct". */
+const COUNTS =
+  /^(?:the )?(?:(?:total|overall|full) )?(?:(?:number|nr|count)\b|no\.?(?= of\b)|no\.|#) ?(?:of )?(?:the )?(?=\S)|^(?:all|total|every|overall|the) (?:of )?(?:the )?(?=\S)/i;
+/** A name that says it is all of them: "All lids", "Total visits". */
+const ALL = /^(?:the )?(?:all|total|overall|every|whole|full|entire)\b/i;
+/** Whether a name is of things that are counted, "words checked" and "booked slots", and not of what became of them, "came back within two days". */
+const things = (s: string): boolean => {
+  const w = s.split(/\s+(?:a|an|the|its|their|of|in|on|at|to|by|for|from|with|within|after|before|than)\s/i)[0]!.split(/\s+/),
+    many = (x: string) =>
+      x.length > 3 && !/^(?:ones|this|always)$/i.test(x) && /(?:[^su]s|people|children|men|women|mice|teeth|feet|fish|sheep|staff)$/i.test(x);
+  return many(w[0]!) || many(w.at(-1)!);
+};
+/** The words of a name that the other hasn't got: "late" of "Late trains" beside "Trains", and none of "Rides" beside "Riders". Nothing else tells the two apart. */
+const only = (name: string, other: string): Word[] => {
+  const l = wordsOf(other).filter((w) => !w.small);
+  return wordsOf(name).filter((w) => !w.small && !l.some((q) => sameWord(w, q) >= 0.75));
+};
+/** The words that stand nearest a number in a sentence, up to the first small one: "late trains" in "12 late trains were counted". They come after it, or before it where none do. */
+function beside(s: string, at: number, end: number): [after: string, before: string] {
+  const near = (l: Word[]) => {
+    const i = l.findIndex((w) => !w.small),
+      rest = i < 0 ? [] : l.slice(i),
+      j = rest.findIndex((w) => w.small);
+    return (j < 0 ? rest : rest.slice(0, j)).map((w) => w.w);
+  };
+  return [
+    near(wordsOf(/^[^\d.,;:!?()]*/.exec(s.slice(end).replace(/^\s*\([^)]*\)/, ""))![0])).join(" "),
+    near(wordsOf(/[^\d.,;!?()]*$/.exec(s.slice(0, at))![0]).reverse())
+      .reverse()
+      .join(" "),
+  ];
+}
+/** Which of two names the source itself gives a number, 1 for the first and -1 for the second: by what it stands under or, in a sentence, by the words beside it. A heading that is one of the names says so whatever they share. */
+function called(h: Hit | undefined, one: string, two: string): number {
+  const [p, q] = [only(one, two), only(two, one)].map((l) => l.map((w) => w.w).join(" ")) as [string, string],
+    to = (f: (name: string) => number) => {
+      const d = (p ? f(p) : 0) - (q ? f(q) : 0);
+      return Math.abs(d) < 0.3 ? 0 : Math.sign(d);
+    };
+  if (h?.spot) {
+    const l = [...h.spot.heads, ...h.spot.side, h.spot.block ?? ""].filter(Boolean),
+      top = (name: string) => Math.max(0, ...l.map((x) => alike(x, name))),
+      is1 = top(one) >= 0.99;
+    return is1 !== top(two) >= 0.99 ? (is1 ? 1 : -1) : to(top);
+  }
+  const s = h?.place.quote ?? "",
+    { at, end } = h?.w ?? { at: 0, end: 0 };
+  if (!s || !h || !s.slice(at, end).includes(h.w.text)) return 0;
+  const [after, before] = beside(s, at, end),
+    said = to((name) => speaksOf(after, name));
+  return said || telling(after).length ? said : to((name) => speaksOf(before, name));
+}
+/** "12 of the 310 pupils walk": what follows the second number is told of the first as well, the thing before what became of it. So it may bear the names out, and never doubts them. */
+const OUT_OF = /^\s*(?:\([^)]*\)\s*)?(?:out )?of (?:(?:the|these|those|all|my|our|its|their) )*$/i;
+/** How far the source bears out the name over the part and the name over the whole, in one row: 2 for both, and below nothing where it has them the other way round. */
+function borne(a: Hit | undefined, b: Hit | undefined, part: string, whole: string): number {
+  const s = a?.place.quote ?? "";
+  if (!a || !b || a.spot || b.spot || !s || s !== b.place.quote || !OUT_OF.test(s.slice(a.w.end, b.w.at)))
+    return called(a, part, whole) + called(b, whole, part);
+  const l = wordsOf(/^[^\d.,;:!?()]*/.exec(s.slice(b.w.end))![0]),
+    at = (d: Word[]) => l.flatMap((w, i) => (!w.small && d.some((q) => sameWord(w, q) >= 0.75) ? [i] : [])),
+    p = at(only(part, whole)),
+    q = at(only(whole, part)),
+    thing = l.findIndex((w) => !w.small);
+  return (p.length && q.length ? q[0]! < p[0]! : p.length ? p.at(-1)! > thing : q.length ? q.at(-1)! === thing : false) ? 1 : 0;
+}
+/**
+ * The part and the whole of a share under each other's name: "Asked" over 5 and "Found it" over 6. What the source calls the
+ * numbers says so first. Where it has other words for them, the names do: one is of everybody, or of all the things the other
+ * is some of, "All lids" beside "Closed lids", or of things, "Number of lids", and the other of what became of some, "Stayed shut".
+ */
+export function turnedShares(tr: Trace[][], across: string[], measure: string): boolean {
   const [a, b] = across.map((x) => squash(x));
   if (!a || !b) return false;
-  if (WHOLE.test(a) !== WHOLE.test(b)) return WHOLE.test(a);
+  const [A, B] = [a, b].map((x) => squash(x.replace(COUNTS, "")) || x) as [string, string];
+  const said = tr.reduce((n, r) => n + borne(r[0]?.hit, r[1]?.hit, A, B), 0) / Math.max(1, tr.length);
+  if (Math.abs(said) >= 0.6) return said < 0;
+  // Cases of a court are the whole, and cases of an illness the part: beside other things that are counted, the word says neither.
+  const either = (x: string, y: string) => /^(?:cases|claims)$/i.test(x) && things(y);
+  if (WHOLE.test(A) !== WHOLE.test(B) && !either(A, B) && !either(B, A)) return WHOLE.test(A);
+  const near = (x: string, y: string) => {
+      const w = wordsOf(x).filter((z) => !z.small),
+        v = wordsOf(y);
+      return w.length ? w.filter((z) => v.some((k) => k.w === z.w)).length / w.length : 0;
+    },
+    all = ALL.test(a);
+  if (all !== ALL.test(b) && things(all ? A : B) && (all ? near(A, B) : near(B, A)) >= 0.99) return all;
+  if (A !== a && !COUNTS.test(b.replace(/^the /i, "")) && things(A) && !things(B)) return true;
   const q = /^(.*?)[,\s]+(?:out of|as a share of|of (?:all|the))\s+(.*)$/i.exec(measure);
   if (!q) return false;
-  const near = (x: string, y: string) => {
-    const w = wordsOf(x).filter((z) => !z.small),
-      v = wordsOf(y);
-    return w.length ? w.filter((z) => v.some((k) => k.w === z.w)).length / w.length : 0;
-  };
-  return near(a, q[2]!) >= 0.99 && near(b, q[1]!) >= 0.99 && near(a, q[1]!) < 0.5 && near(b, q[2]!) < 0.5;
+  return near(A, q[2]!) >= 0.99 && near(B, q[1]!) >= 0.99 && near(A, q[1]!) < 0.5 && near(B, q[2]!) < 0.5;
 }
 /** The whole of a share under a name its own label says no to: "Non-expert" over all the expert parts. */
 export function deniedWhole(tr: Trace[][], across: string[]): string | null {

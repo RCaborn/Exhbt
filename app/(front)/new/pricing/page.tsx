@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { SentBy } from "@/components/affiliates/SentBy";
 import { BuildButton } from "@/components/front/Action";
 import { ExampleLine } from "@/components/front/Alex";
 import { Frame } from "@/components/front/Frame";
@@ -10,12 +11,14 @@ import { Row, Rows } from "@/components/front/Rows";
 import { SmallGraphs } from "@/components/front/SmallPage";
 import { Title } from "@/components/front/Title";
 import { Button } from "@/components/ui/Button";
-import { BILLING_PERIODS, JOB_LINKS_LIVE, PLAN_NAMES, planLines, priceEach, PRICES } from "@/lib/entitlements";
+import { BILLING_PERIODS, JOB_LINKS_LIVE, PLAN_NAMES, planLines, priceEach, PRICES, TRIAL_PLAN } from "@/lib/entitlements";
 import { openedSwitch } from "@/lib/pages-switch-server";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
 import { marketingMetadata, pricingDescription } from "@/lib/seo";
 import { saysReserved, startWaysIn } from "@/lib/start-everyone-server";
 import { paymentsOpen } from "@/lib/stripe";
+import { trialSwitch } from "@/lib/trial-switch-server";
+import { PRICING_ANSWER, PRICING_TITLE, pricingLine, TRY_IT } from "@/lib/trial-words";
 import "@/components/front/pricing.css";
 
 // Per request, as today's Pricing is: whether the plans can be bought is read at runtime.
@@ -38,18 +41,35 @@ const { premium, max } = PLAN_NAMES;
  * signs a person in first and shows them the plan they have. There is no waitlist here, because the new pages are off
  * while the site is (lib/home-switch.ts).
  */
-export default async function NewPricing() {
-  const [sell, looks, themes, waysIn, reserves, opened] = await Promise.all([paymentsOpen(), planLooks(), frontThemes(), startWaysIn(), saysReserved(), openedSwitch()]);
-  const buy = (id: "premium" | "max") =>
-    sell ? (
+export default async function NewPricing({ searchParams }: { searchParams: Promise<{ with?: string }> }) {
+  const [sell, looks, themes, waysIn, reserves, opened, trial] = await Promise.all([paymentsOpen(), planLooks(), frontThemes(), startWaysIn(), saysReserved(), openedSwitch(), trialSwitch()]);
+  const closed = (
+    <p className="front-closed" data-payments-closed="">
+      {PAYMENTS_NOT_OPEN}
+    </p>
+  );
+  const buy = (id: "premium" | "max") => {
+    // The free trial (decision 0069) goes to Billing as a plan does, where whoever can have one starts it, and the paid plans are.
+    if (trial && id === TRIAL_PLAN)
+      return (
+        <>
+          <Button href="/account/billing" size="lg" variant="primary" className="w-full">
+            {TRY_IT}
+          </Button>
+          <p className="front-plan-trial" data-trial-line="">
+            {pricingLine(sell ? priceEach(id) : undefined)}
+          </p>
+          {!sell && closed}
+        </>
+      );
+    return sell ? (
       <Button href="/account/billing" size="lg" variant={id === "premium" ? "primary" : "secondary"} className="w-full">
         {`Choose ${PLAN_NAMES[id]}`}
       </Button>
     ) : (
-      <p className="front-closed" data-payments-closed="">
-        {PAYMENTS_NOT_OPEN}
-      </p>
+      closed
     );
+  };
   const cover: Record<PlanId, ReactNode> = { free: <FreeCover look={looks.free} />, premium: <PremiumCover look={looks.premium} />, max: <MaxCover look={looks.max} /> };
   const action: Record<PlanId, ReactNode> = {
     // The roadmap is what anyone can start with until the start is open to everyone.
@@ -64,7 +84,7 @@ export default async function NewPricing() {
     max: buy("max"),
   };
   return (
-    <Frame at="/pricing">
+    <Frame at="/pricing" over={<SentBy sender={(await searchParams).with} />}>
       <div className="front-wrap front-page">
         <Title lines={["Free to build.", `${priceEach("premium")} to publish.`]} size="price" />
         {/* The names and prices come first on a phone. On a laptop the plans themselves are in view. */}
@@ -107,6 +127,7 @@ export default async function NewPricing() {
         </div>
         <Questions
           items={[
+            ...(trial ? [{ q: PRICING_TITLE, a: PRICING_ANSWER }] : []),
             ...(sell
               ? [
                   {

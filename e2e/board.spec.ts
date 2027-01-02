@@ -1,5 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import Stripe from "stripe";
 import { uniqueEmail, warm } from "./helpers";
 import { connection, go, ready, switchOn } from "./start";
 
@@ -236,6 +237,31 @@ test("who is waiting, on the board, in their own list and in words", async ({ pa
   await expect(page.getByRole("row", { name: new RegExp(email.replace(/[+.]/g, "\\$&")) })).toContainText("Drafted a project, not published");
   await page.getByRole("link", { name: "Show everyone" }).click();
   await expect(page).toHaveURL(/\/admin\/accounts$/);
+});
+
+test("somebody who pays for two plans, and a plan paid for after its account had gone, are there by Stripe's numbers alone", async ({ page, request }) => {
+  const email = uniqueEmail("board-twice"), now = Math.floor(Date.now() / 1000);
+  // As long as Stripe's own numbers are, for the widths below.
+  const long = (kind: string) => `${kind}_1${crypto.randomUUID().replaceAll("-", "").slice(0, 23)}`;
+  const [first, second, ended] = [long("cus"), long("cus"), long("sub")];
+  const pays = async (customer: string) => {
+    const sub = { id: long("sub"), object: "subscription", customer, status: "active", metadata: { user_id: `dev-${email}`, plan: "premium" }, items: { data: [{ price: { id: "price_test_premium" }, current_period_end: now + 300 * 86_400 }] } };
+    const payload = JSON.stringify({ id: long("evt"), object: "event", type: "customer.subscription.updated", created: now, data: { object: sub } });
+    const res = await request.post("/api/stripe/webhook", { data: payload, headers: { "stripe-signature": Stripe.webhooks.generateTestHeaderString({ payload, secret: "whsec_test" }), "content-type": "application/json" } });
+    expect(res.status()).toBe(200);
+  };
+  await admin(page, "/admin");
+  const twice = page.locator('[data-look="two-plans"]');
+  await pays(first);
+  await page.goto("/admin");
+  await expect(page.locator(".board")).not.toContainText(first);
+  await pays(second);
+  expect((await request.post("/dev/events", { data: { tag: `board${Date.now()}`, events: [{ name: "paid_without_account", props: { plan: "premium", subscription: ended } }] } })).ok()).toBe(true);
+  await page.goto("/admin");
+  await expect(twice).toContainText(/(1 person pays|\d+ people pay) for more than one plan/);
+  await expect(twice).toContainText(`${first} and ${second}`);
+  await expect(page.locator('[data-look="without-account"]')).toContainText(ended);
+  await expect(page.locator("#look")).not.toContainText(email);
 });
 
 test("nothing runs off the side from 320 to 1440 or with the text at twice its size, and nothing fails axe", async ({ page }) => {

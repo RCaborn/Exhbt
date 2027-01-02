@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { asItWas } from "./as-it-was";
 import { expect, test, type Page } from "./editor-test";
 import { ENTITLEMENTS } from "../lib/entitlements";
@@ -638,7 +638,9 @@ test.describe("The drafting screen", () => {
     await expect(page.locator("#notes")).toHaveValue("Two practices over six weeks.");
 
     await page.unroute("**/api/exhbts/draft");
-    await alert.getByRole("button", { name: "Try again" }).click();
+    await alert.getByRole("button", { name: "Try again" }).press("Enter");
+    // The button goes with its notice, and the focus stays on the page.
+    await expect(page.locator("#main")).toBeFocused();
     await page.waitForURL(/\/exhbts\/[0-9a-f-]{36}\/edit$/);
     expect(uploads).toBe(1);
   });

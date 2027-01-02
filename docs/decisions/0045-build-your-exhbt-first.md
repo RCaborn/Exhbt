@@ -30,7 +30,7 @@ Added 24 Dec 2026, after every door and every screen was read against that:
 - "Reserved" is said only of a person's own address. A name nobody can have "isn't available".
 - The sentence and the rule live in `lib/link-rules.ts`. `e2e/reserved-links.spec.ts` holds the screens and what a stranger gets, and `e2e/reserved-rules.spec.ts` the rest.
 - A subscription that Stripe has cancelled is never changed by a message that arrives late, so an address can't open again by accident. Buying again makes a new subscription.
-- Three things wait for a founder: the database rule "published exhbts are public", the look of the "not found" page at a reserved address with the old address's redirect, and a sentence each in the terms and the privacy page.
+- The database rule "published exhbts are public" has gone from the live database (`supabase/migrations/20261215000000_drop_public_exhbts_policy.sql`). Two things wait for a founder: the look of the "not found" page at a reserved address with the old address's redirect, and a sentence each in the terms and the privacy page.
 
 Why Free can have one at all:
 
@@ -46,7 +46,7 @@ They live in one table, `lib/connection-limit.ts`, and count a hash of the netwo
 
 A draft that never came gives its place back when the AI didn't answer at all. When it answered and the answer was no use, the place stays taken, and that person's next tries that day don't take another.
 
-A room of students on one Wi-Fi is one connection. The fourth person in a seminar who asks for a draft on the same day is told to come back tomorrow. For an event, raise the numbers first. We chose the tight ones because each draft costs money and each link is gone once taken.
+A room of students on one Wi-Fi is one connection. Each draft costs money and each link is gone once taken, so both numbers began at three a day, and the fourth person in a seminar would have been told to come back tomorrow. Since 27 Dec 2026 they are forty, because an affiliate may ask a whole lecture to try it (decision 0063). The two limits by the hour rose the same day, because a lecture starts all at once: 120 requests to check a link, from 20, and 60 emails from one connection (`LIMITS` in `lib/login-limits.ts`), from 30. A roadmap has a limit of its own (`lib/roadmap-create.ts`), which went from ten a day to forty, because the affiliates' link for a job advert leads straight there. One inbox still gets three an hour, and the limits on passwords are as they were. `e2e/start-room.spec.ts` takes forty people from one address all the way. For a bigger event, raise all five first.
 
 ## The link check says as little as it can
 

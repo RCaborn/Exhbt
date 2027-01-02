@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { planLines, priceEach } from "../lib/entitlements";
 import { openedOn } from "../lib/opened-switch";
 import { PAYMENTS_NOT_OPEN } from "../lib/payments";
@@ -16,9 +16,11 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const JOBS = ["Graduate data scientist", "Energy analyst", "Volunteer coordinator"];
 const GRAPHS = process.env.EXHBT_GRAPHS === "on";
 
-async function open(page: Page, { pay = true, start = false, themes = false } = {}) {
+async function open(page: Page, { pay = true, start = false, themes = false, trial = true } = {}) {
   for (const to of ["/dev/home?switch=on", `/dev/payments?state=${pay ? "open" : "closed"}`, `/dev/start?switch=${start ? "on" : "off"}`, "/dev/portfolio-kind?kind=page", `/dev/themes?set=${themes ? "on" : "off"}`])
     await page.request.get(to, { maxRedirects: 0 });
+  // With no free trial the plans' own buttons stand where its button does (decision 0069; with it, e2e/trial-pages.spec.ts).
+  if (!trial) expect((await page.request.get(`/dev/pages?set=story.tiles.refresh.opened${GRAPHS ? ".graphs" : ""}`, { maxRedirects: 0 })).status()).toBe(307);
   await page.goto("/pricing");
   await expect(page.locator(".front")).toHaveCount(1);
 }
@@ -58,7 +60,7 @@ test("each plan says its price and its own lines, and the figures are lib/entitl
 });
 
 test("while plans can be bought, each has its button, and Billing asks a stranger to log in and shows a person their plan", async ({ page }) => {
-  await open(page);
+  await open(page, { trial: false });
   for (const name of ["Premium", "Max"]) await expect(plan(page, name).getByRole("link", { name: `Choose ${name}` })).toHaveAttribute("href", "/account/billing");
   await expect(plan(page, "Free").getByRole("link", { name: "Build your roadmap" })).toHaveAttribute("href", "/roadmap/new");
   await expect(page.getByText(PAYMENTS_NOT_OPEN)).toHaveCount(0);
@@ -77,7 +79,7 @@ test("while plans can be bought, each has its button, and Billing asks a strange
 });
 
 test("while nobody can pay, the page says so where the buttons were and offers nothing to buy", async ({ page }) => {
-  await open(page, { pay: false });
+  await open(page, { pay: false, trial: false });
   await expect(page.locator("[data-payments-closed]")).toHaveText([PAYMENTS_NOT_OPEN, PAYMENTS_NOT_OPEN]);
   for (const name of ["Premium", "Max"]) await expect(plan(page, name).getByRole("link")).toHaveCount(0);
   await expect(page.getByRole("main").locator('a[href*="billing"]')).toHaveCount(0);
@@ -224,8 +226,8 @@ test("on paper the plans are whole, and the page is out from under its glass", a
   for (const name of ["Free", "Premium", "Max"]) expect((await lines(page, name)).length).toBeGreaterThan(3);
   // Every answer is printed, though none is open. Asked of the browser: Playwright calls what a closed question holds hidden in Safari.
   const answers = page.locator(".front-qs summary + *");
-  await expect(answers).toHaveCount(3);
-  expect(await answers.evaluateAll((all) => all.map((e) => (e as HTMLElement).checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && e.getBoundingClientRect().height > 20))).toEqual([true, true, true]);
+  await expect(answers).toHaveCount(4);
+  expect(await answers.evaluateAll((all) => all.map((e) => (e as HTMLElement).checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && e.getBoundingClientRect().height > 20))).toEqual([true, true, true, true]);
 });
 
 test("with everything on, axe finds nothing, glass down and up", async ({ page }) => {

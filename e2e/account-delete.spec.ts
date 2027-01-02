@@ -297,9 +297,10 @@ test.describe("What a deleted account leaves in the usage events", () => {
           // Where the user id or a roadmap stands in for the IP hash (app/(app)/portfolio/actions.ts, lib/ai-failures.ts).
           { name: "username_claimed", mine: true, props: { ipHash: userId, changed: false } },
           { name: "roadmap_failed", mine: true, props: { ipHash: "roadmap:r-mine", roadmapId: "r-mine", reason: "timeout" } },
-          // The plan confirmation's events name the Stripe subscription (lib/plan-confirmation.ts).
+          // The plan confirmation's events name the Stripe subscription (lib/plan-notices.ts), and so do the later ones, twice.
           { name: "plan_confirmation_emailed", mine: true, props: { plan: "premium", subscription: "sub_mine", claim: "claim-mine" } },
           { name: "plan_confirmation_failed", mine: true, props: { plan: "max", subscription: "sub_mine_max", reason: "error" } },
+          { name: "plan_notice_emailed", mine: true, props: { notice: "reminder", plan: "premium", subscription: "sub_mine", day: "2027-12-01", noticeKey: "sub_mine reminder 2027-12-01", claim: "claim-two" } },
           // Someone else's events keep their keys.
           { name: "file_uploaded", props: { fileId: "file-other", kind: "source", bytes: 7, mime: "text/csv" } },
           { name: "plan_confirmation_emailed", props: { plan: "premium", subscription: "sub_other", claim: "claim-other" } },
@@ -319,6 +320,7 @@ test.describe("What a deleted account leaves in the usage events", () => {
       { name: "roadmap_failed", userId: null, props: { reason: "timeout", tag }, at: expect.any(String) },
       { name: "plan_confirmation_emailed", userId: null, props: { plan: "premium", claim: "claim-mine", tag }, at: expect.any(String) },
       { name: "plan_confirmation_failed", userId: null, props: { plan: "max", reason: "error", tag }, at: expect.any(String) },
+      { name: "plan_notice_emailed", userId: null, props: { notice: "reminder", plan: "premium", day: "2027-12-01", claim: "claim-two", tag }, at: expect.any(String) },
       { name: "file_uploaded", userId: null, props: { fileId: "file-other", kind: "source", bytes: 7, mime: "text/csv", tag }, at: expect.any(String) },
       { name: "plan_confirmation_emailed", userId: null, props: { plan: "premium", subscription: "sub_other", claim: "claim-other", tag }, at: expect.any(String) },
     ]);

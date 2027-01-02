@@ -1,9 +1,11 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/SiteLink";
 import { createFromIdea, createFromSavedIdea } from "@/app/(app)/exhbts/[id]/actions";
+import { AddIdea } from "@/components/roadmap/AddIdea";
 import { EmailLinkButton } from "@/components/roadmap/EmailLinkButton";
 import { Button } from "@/components/ui/Button";
 import { emailLinkHref } from "@/lib/auth-links";
 import { chosenNext } from "@/lib/roadmap/chosen";
+import { carry } from "@/lib/with";
 
 /**
  * What the Projects view knows about building an idea as an exhbt (null when Phase 2 is off).
@@ -36,6 +38,7 @@ export type BuildState = (
  */
 export function BuildThis({
   build,
+  sender = null,
   roadmapId,
   ideaId,
   savedId,
@@ -43,6 +46,8 @@ export function BuildThis({
   inForm = false,
 }: {
   build: BuildState;
+  /** Who sent the visitor (lib/with.ts), for the link the email brings. */
+  sender?: string | null;
   /** The idea's roadmap and its id there; left out when building from the saved list. */
   roadmapId?: string;
   ideaId?: string;
@@ -53,7 +58,7 @@ export function BuildThis({
 }) {
   if (build.state === "signed-out") {
     const idea = { id: savedId ?? ideaId ?? "", title };
-    const next = chosenNext(idea, savedId ? { saved: true } : { roadmapId: roadmapId ?? "" });
+    const next = carry(chosenNext(idea, savedId ? { saved: true } : { roadmapId: roadmapId ?? "" }), sender);
     // A button keeps to one line and cuts off what doesn't fit. The whole sentence is wider than an idea's card on a
     // phone (about 240px at 360px wide), so a phone shows its start, which fits; the accessible name is the whole
     // sentence and the idea's title, so it holds the words shown at every width (WCAG 2.5.3).
@@ -100,18 +105,10 @@ export function BuildThis({
   const action = savedId ? createFromSavedIdea.bind(null, savedId) : createFromIdea.bind(null, roadmapId ?? "", ideaId ?? "");
   const words = "Add as a project";
   const label = build.portfolioFirst ? `Add as a project to your exhbt: ${title}` : `Add as a project: ${title}`;
-  if (inForm) {
-    return (
-      <Button type="submit" size="sm" formAction={action} label={label}>
-        {words}
-      </Button>
-    );
-  }
-  return (
-    <form action={action}>
-      <Button type="submit" size="sm" label={label}>
-        {words}
-      </Button>
-    </form>
+  const button = (
+    <AddIdea formAction={inForm ? action : undefined} label={label}>
+      {words}
+    </AddIdea>
   );
+  return inForm ? button : <form action={action}>{button}</form>;
 }

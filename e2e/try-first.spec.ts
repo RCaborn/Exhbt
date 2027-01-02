@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { sign } from "../lib/signed";
 import { PASS_SECONDS, startPass, TRY_PARTS, TRY_START_COOKIE } from "../lib/try-first";
@@ -193,7 +193,7 @@ test("once everyone has it the page says so, and has no button", async ({ page }
   // The other parts are still only theirs, until everyone has every one, and come before the one everyone has.
   await expect(page.getByText("Only you see a part you turn on here, in this browser.")).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 }).last()).toHaveText("The new start");
-  for (const part of ["themes?set=on", "folder?set=on", "pages?set=story.tiles.graphs.refresh.opened", "home?switch=on", "home?planets=on"]) await page.request.get(`/dev/${part}`, { maxRedirects: 0 });
+  for (const part of ["themes?set=on", "folder?set=on", "pages?set=story.tiles.graphs.refresh.opened.affiliates.lines", "home?switch=on", "home?planets=on"]) await page.request.get(`/dev/${part}`, { maxRedirects: 0 });
   await page.goto("/admin/try");
   await expect(page.getByText("On for everyone", { exact: true })).toHaveCount(TRY_PARTS.length);
   await expect(page.getByText(/^Only you see/)).toHaveCount(0);

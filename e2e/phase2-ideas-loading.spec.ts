@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { CONTACT_EMAIL } from "../lib/business";
 import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";

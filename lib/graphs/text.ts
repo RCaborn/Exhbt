@@ -169,7 +169,9 @@ export function statedNumbers(all: Sentence[], tables: RawTable[]): Said[] {
         rest = pm ? after.slice(pm[0].length) : after,
         long = m[2] ? undefined : tailAfter(rest);
       const large =
-          m[2] === "£" ? /^\s?(m|k|bn|million|billion)\b/i.exec(rest)?.[1]!.toLowerCase().replace("million", "m").replace("billion", "bn") : undefined,
+          m[2] === "£"
+            ? /^\s?(m|k|bn|million|billion)\b/i.exec(rest)?.[1]!.toLowerCase().replace("million", "m").replace("billion", "bn")
+            : undefined,
         unit = m[2]
           ? m[2] + (large ?? "")
           : /^(%|per ?cent)$/i.test(next) || (pm && /^\s?%/.test(rest))
@@ -293,7 +295,11 @@ const unitIn = (head: string) => {
 };
 function unitAfter(after: string): string | undefined {
   const m = /^\s?([A-Za-zµ°£][A-Za-zµ°/£]*[²³23]?(?:\/[A-Za-z]+[²³23]?)?)(?![\w])/.exec(after);
-  return m && isUnit(m[1]!) && !(m[1] === "p" || m[1] === "A" || m[1] === "K") ? normaliseUnit(m[1]!) : m?.[1] === "p" && /^p\b/.test(after) ? "p" : undefined;
+  return m && isUnit(m[1]!) && !(m[1] === "p" || m[1] === "A" || m[1] === "K")
+    ? normaliseUnit(m[1]!)
+    : m?.[1] === "p" && /^p\b/.test(after)
+      ? "p"
+      : undefined;
 }
 const SYMBOL =
   /^(?:m|cm|mm|km|s|ms|h|g|mg|kg|µg|ng|mol|mmol|µmol|J|kJ|MJ|N|kN|W|kW|V|mV|A|mA|K|Pa|kPa|MPa|Hz|L|l|ml|mL|dm|°C|dB|C|T|eV|S|lx|lm|cd|rad|min|day|yr|ha)[²³23]?$/;
@@ -327,7 +333,9 @@ const quoteAround = (t: string, a: number, b: number, max = 160) => {
   if (t.length <= max) return tame(t);
   const from = Math.max(0, Math.min(a - (max - (b - a)) / 2, t.length - max)),
     cut = t.slice(from, from + max);
-  return tame(cut.replace(from > 0 ? /^\S*\s/ : /^/, from > 0 ? "…" : "").replace(from + max < t.length ? /\s\S*$/ : /$/, from + max < t.length ? "…" : ""));
+  return tame(
+    cut.replace(from > 0 ? /^\S*\s/ : /^/, from > 0 ? "…" : "").replace(from + max < t.length ? /\s\S*$/ : /$/, from + max < t.length ? "…" : ""),
+  );
 };
 
 /** How far the write-up leans on a number: said more than once, in its summary or its conclusion, and not as a warning. */
@@ -340,14 +348,20 @@ function leaning(s: Said, all: Sentence[]): number {
   if (end) w += 1.2;
   if (firstBlock) w += 0.6;
   if (
-    body.some((x) => /\b(result|average|mean|median|fell|rose|dropped|went from|went up|means|found|gives?|faster|slower|higher|lower|more|less)\b/.test(x.low))
+    body.some((x) =>
+      /\b(result|average|mean|median|fell|rose|dropped|went from|went up|means|found|gives?|faster|slower|higher|lower|more|less)\b/.test(x.low),
+    )
   )
     w += 0.5;
   if (!body.length && s.where.some((x) => x.under === "table")) w = Math.min(w, 1.3);
   if (s.where.some((x) => x.wary)) w *= real.length ? 0.5 : 0.25;
   if (s.role !== "value") w *= s.role === "place" ? 0.3 : 0.2;
   // How it was set up is not what was found.
-  if (body.length && body.every((x) => /method|introduction|background|material|design\b|theory|limit/.test(x.under)) && !/result/.test(body[0]!.under))
+  if (
+    body.length &&
+    body.every((x) => /method|introduction|background|material|design\b|theory|limit/.test(x.under)) &&
+    !/result/.test(body[0]!.under)
+  )
     w *= 0.5;
   if (all.length && s.figs <= 1 && !s.of && !(s.unit === "%" && s.value >= 10)) w *= 0.6;
   return w;
@@ -394,7 +408,9 @@ export const trusted = (s: Said, w: Sentence): { way: 1 | -1 | 0 } | null => {
     ).exec(w.text);
   if (!m) return null;
   if (
-    !/\b(?:at least|under|below|less than|smaller than|more than|over|above|bigger than|within)\s\S+$/i.test(m[0].slice(0, m[0].length - m[2]!.length)) &&
+    !/\b(?:at least|under|below|less than|smaller than|more than|over|above|bigger than|within)\s\S+$/i.test(
+      m[0].slice(0, m[0].length - m[2]!.length),
+    ) &&
     !/\bor (?:more|less|over|under|bigger|smaller|above|below|higher|lower)\b/i.test(m[2]!)
   )
     return null;
@@ -440,7 +456,9 @@ export const isAimOf = (s: Said, col: string, unit?: string) =>
         : !s.unit &&
           s.figs > 0 &&
           s.where.some((w) =>
-            new RegExp(`\\b${col.replace(/[^\w ]/g, ".")}\\s+(?:of\\s+)?${s.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d.]*\\d)`, "i").test(w.text),
+            new RegExp(`\\b${col.replace(/[^\w ]/g, ".")}\\s+(?:of\\s+)?${s.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d.]*\\d)`, "i").test(
+              w.text,
+            ),
           ) &&
           aimed(s);
 /** "28 kN the design asks for", "the standard allows 40 dB": a level set by something that isn't called a target. */
@@ -493,7 +511,13 @@ export const aimName = (s: Said) => {
           : undefined;
       if (why) return `Smallest change ${/trust/i.test(why) ? "trusted" : "that matters"}`;
       const name = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase();
-      return /^(Accepted|Expected|Required|True|Published|Target|Claimed|Advertised|Recommended)$/.test(name) && name !== "Target" ? `${name} value` : name;
+      if (!/^(Accepted|Expected|Required|True|Published|Claimed|Advertised|Recommended)$/.test(name)) return name;
+      // "The recommended minimum is 50 cm" is a minimum, and "value" would lose that.
+      const what =
+        /^ ((?:daily |weekly |safe )?(?:minimum|maximum|limit|level|dose|amount|intake|rate|speed|time|distance|depth|height|width|temperature))\b/i.exec(
+          w.text.slice(m.index + m[0].length),
+        )?.[1];
+      return `${name} ${what?.toLowerCase() ?? "value"}`;
     }
   }
   return "Aim";
@@ -609,19 +633,48 @@ export function namesAfter(all: Sentence[]): Map<string, number> {
 /* ---------------- rows left out ---------------- */
 
 const LEFT =
-  /\b(left (?:it|them|him|her|this|these|both|that one|all \d+|\S+(?: \S+)? itself)?\s?out|leave (?:it |them )?out|excluded?|removed|dropped (?:it|them)|threw (?:it|them) out|thrown out|struck (?:it |them )?(?:out|off)|disqualified|discarded|omitted|disregarded|not (?:been )?(?:included|used|counted)|ignored?)\b/i;
+  /\b(left (?:it|them|him|her|this|these|both|that one|all \d+|\S+(?: \S+)? itself)?\s?out|leave (?:it |them )?out|excluded?|removed|dropped (?:it|them)|threw (?:it|them) out|thrown out|struck (?:it |them )?(?:out|off)|t(?:ook|aken?|aking) (?:it|them|him|her|this|these|that|both|that one|this one)\s?out|disqualified|discarded|omitted|disregarded|not (?:been )?(?:included|used|counted)|ignored?)\b/i;
 /** "Nobody was left out", "it was not removed": the words are there and nothing is gone. */
 const STAYS =
   /\b(?:not|never|nobody|nothing|none|no one|weren['\u2019]t|wasn['\u2019]t|isn['\u2019]t|didn['\u2019]t)\b(?: \w+){0,2} (?:left (?:\w+ )?out|leave (?:\w+ )?out|excluded?|removed|dropped|struck|disqualified|discarded|omitted|disregarded|ignored?)\b/i;
 export const saysOut = (s: string) => LEFT.test(s) && !STAYS.test(s);
-/** Whether the write-up says a row it names was left out, in the same sentence or the one after. */
+/** Ways of saying it that mean a row only where a reading is spoken of: "I took out one reading of 5,000", "three cards could not be used". A cannula is taken out too. */
+const DROPPED =
+  /\b(?:t(?:ook|aken?|aking)|left|leaving|cut|threw|thrown) out (?:the |that |those |these |a |an |one |two |three |four |five |\d+ )?(?:[\w-]+ ){0,3}?(?:readings?|values?|results?|rows?|points?|outliers?|scores?|measurements?|answers?|entr(?:y|ies)|figures?|times?|cases?|one|two|three)\b|\b(?:readings?|values?|results?|rows?|points?|outliers?|scores?|measurements?|answers?|entr(?:y|ies)|figures?|ones) (?:was|were|is|are|had been|have been) (?:taken|cut|thrown) out\b|\b(?:could|can)(?: ?not|n['\u2019]t) (?:be )?used?\b|\bgot rid of\b|\bdeleted\b/i;
+export const saysDropped = (s: string) => saysOut(s) || (DROPPED.test(s) && !STAYS.test(s));
+/** A sentence after one of those that goes on to say which and why: "two were typing slips (88,000 and 4,200)", "the other had a loose probe". */
+export const saysWhy = (s: string) =>
+  /\b(?:jokes?|outliers?|errors?|mistakes?|typos?|faults?|faulty|false|wrong|glitch\w*|spikes?|slips?|the (?:other|others|first|second|last)(?: one)?|(?:one|two|three|both) (?:was|were|had|of them)|impossible|maximum|top of|test (?:entry|entries|orders?)|duplicates?)\b/i.test(
+    s,
+  );
+/** What somebody calls the same thing done over again: the repeat, the redo, the second go. */
+const OVER =
+    "(?:repeat(?:ed)?|re-?do(?:ne)?|re-?run|re-?test|re-?measure(?:ment|d)?|duplicate|(?:second|2nd|third|extra|spare) (?:go|run|reading|attempt|try|test|measurement|one))s?",
+  /** "The repeat of T17", "the repeats of T17 and T20": what is spoken of stands before the name. */
+  OVER_OF = new RegExp(`\\b${OVER} (?:of|for|on|from) (?:the )?(?:\\w[\\w-]*(?:, and |, | and | & ))*$`, "i"),
+  /** "T17's repeat", "the T17 redo". */
+  ITS_OVER = new RegExp(`^(?:['\u2019]s)? ${OVER}\\b`, "i"),
+  /** A row named as one: "T17 redo", "T17 (repeat)". */
+  ONE_OVER = new RegExp(`^(.*\\w)[ _-]*\\(?${OVER}\\)?$`, "i");
+/**
+ * Whether the write-up says a row it names was left out, in the same sentence or the one after. Where it speaks of the repeat of T17, that is the row "T17 redo", and T17
+ * itself stays.
+ */
 export function leftOut(label: string, all: Sentence[]): string | null {
-  const re = new RegExp(`(?<![\\w])${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i");
+  const named = (l: string) => new RegExp(`(?<![\\w])${l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`, "i"),
+    first = ONE_OVER.exec(label)?.[1],
+    /** Where the sentence names this very row. */
+    at = (s: string): number => {
+      const own = named(label).exec(s),
+        of = first ? named(first).exec(s) : null,
+        over = (m: RegExpExecArray) => OVER_OF.test(s.slice(0, m.index)) || ITS_OVER.test(s.slice(m.index + m[0].length));
+      return own && !over(own) ? own.index : of && over(of) ? of.index : -1;
+    };
   for (let i = 0; i < all.length; i++)
-    if (re.test(all[i]!.text)) {
+    if (at(all[i]!.text) >= 0) {
       const s = all[i]!.text;
       const same = LEFT.exec(s);
-      if (same && !STAYS.test(s) && !/\b(kept|with(?:out)? it|(?<!not )(?<!not been )included)\b/i.test(s) && Math.abs(same.index - s.search(re)) < 130)
+      if (same && !STAYS.test(s) && !/\b(kept|with(?:out)? it|(?<!not )(?<!not been )included)\b/i.test(s) && Math.abs(same.index - at(s)) < 130)
         return tame(s);
     }
   return null;
@@ -660,7 +713,10 @@ export function references(text: string): Reference[] {
   for (const e of entries.slice(0, 400)) {
     const dated = new RegExp(`\\b\\d{1,2} ${MONTH} (1[4-9]\\d\\d|20\\d\\d)\\b`, "i").exec(e);
     const m =
-      /\((?:c\.?\s?)?(1[4-9]\d\d|20\d\d)[a-z]?\)/.exec(e) ?? dated ?? /\b(1[4-9]\d\d|20\d\d)[a-z]?\)?[.,]?\s*$/.exec(e) ?? /\b(1[4-9]\d\d|20\d\d)\b/.exec(e);
+      /\((?:c\.?\s?)?(1[4-9]\d\d|20\d\d)[a-z]?\)/.exec(e) ??
+      dated ??
+      /\b(1[4-9]\d\d|20\d\d)[a-z]?\)?[.,]?\s*$/.exec(e) ??
+      /\b(1[4-9]\d\d|20\d\d)\b/.exec(e);
     if (!m) continue;
     const year = Number(m[1]);
     const type: Reference["type"] = dated
@@ -686,7 +742,8 @@ export function references(text: string): Reference[] {
       const paper = /['’"”],?\s(?:\w+\s)?(\w+),/.exec(e)?.[1] ?? /(\w+),\s\d{1,2}\s/.exec(e)?.[1] ?? "";
       const day = /(\d{1,2}) (\w{3})\w* (\d{4})/.exec(dated[0])!;
       if (paper) cited = (body.match(new RegExp(`${esc(paper)},? ${day[1]} ${day[2]}\\w* ${day[3]}`, "g")) ?? []).length;
-    } else if (who) cited = (body.match(new RegExp(`\\b${esc(who)}(?:\\s(?:et al\\.?|and\\s\\w+|&\\s\\w+))?,?\\s\\(?(?:c\\.?\\s?)?${year}`, "g")) ?? []).length;
+    } else if (who)
+      cited = (body.match(new RegExp(`\\b${esc(who)}(?:\\s(?:et al\\.?|and\\s\\w+|&\\s\\w+))?,?\\s\\(?(?:c\\.?\\s?)?${year}`, "g")) ?? []).length;
     out.push({ label: tame(who && type !== "newspaper" ? `${who} ${year}` : `${title} ${year}`).slice(0, 40), year, type, cited });
   }
   return out;

@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, type APIRequestContext, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import { cleanStart, newStart, startReducer, whoOf, type KeptStart, type StartAction } from "../lib/start/state";
 import { buildAhead } from "./helpers";

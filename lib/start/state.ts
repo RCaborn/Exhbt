@@ -83,6 +83,8 @@ export type Who = {
   draft: DraftRoom;
   /** The plan's name, the largest file it takes and what is left of its storage. */
   plan: string;
+  /** They can start the free trial (decision 0069). */
+  trial: boolean;
   perFileBytes: number;
   leftBytes: number;
 };
@@ -90,8 +92,8 @@ export type Who = {
 /** What the page knows of the person, from the account the server hands it. With no account yet, Free's limits hold. */
 export const whoOf = (account: StartAccount | null): Who =>
   account
-    ? { signedIn: true, name: !!account.name.trim(), aim: !!account.aim.trim(), studies: account.studies.length > 0, link: account.username, projects: account.projects, draft: account.draft, plan: PLAN_NAMES[account.plan], perFileBytes: account.perFileBytes, leftBytes: account.storageLeftBytes }
-    : { signedIn: false, name: false, aim: false, studies: false, link: null, projects: 0, draft: { ok: true }, plan: PLAN_NAMES.free, perFileBytes: ENTITLEMENTS.free.uploadMbPerFile * MB, leftBytes: ENTITLEMENTS.free.storageMbTotal * MB };
+    ? { signedIn: true, name: !!account.name.trim(), aim: !!account.aim.trim(), studies: account.studies.length > 0, link: account.username, projects: account.projects, draft: account.draft, plan: PLAN_NAMES[account.plan], trial: account.trial, perFileBytes: account.perFileBytes, leftBytes: account.storageLeftBytes }
+    : { signedIn: false, name: false, aim: false, studies: false, link: null, projects: 0, draft: { ok: true }, plan: PLAN_NAMES.free, trial: false, perFileBytes: ENTITLEMENTS.free.uploadMbPerFile * MB, leftBytes: ENTITLEMENTS.free.storageMbTotal * MB };
 
 /** The part kept in the browser. Never an email address. */
 export type KeptStart = {

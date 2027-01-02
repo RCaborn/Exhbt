@@ -32,6 +32,10 @@ const dayWords = new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, day: "numeri
 /** "26 December" */
 export const dayOfMonth = (iso: string): string => dayWords.format(new Date(iso));
 
+const clockWords = new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", minute: "2-digit" });
+/** "14:05", in London. */
+export const clockTime = (iso: string): string => clockWords.format(new Date(iso));
+
 /** How a sentence says the range: "12 started this week." */
 const SAID: Record<BoardRange, string> = { today: "today", "7d": "this week", "30d": "in the last 30 days", "90d": "in the last 90 days", all: "so far" };
 /**

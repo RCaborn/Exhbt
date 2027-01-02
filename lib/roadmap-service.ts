@@ -5,10 +5,12 @@ import { findJobProfile } from "./jobs";
 import { getStore, type RoadmapRecord } from "./store";
 import { siteOrigin, signInLinkFor } from "./auth";
 import { sign } from "./access";
+import { usedUp } from "./email/refused";
 import { sendEmail } from "./email/send";
 import { roadmapReadyEmail } from "./email/templates/roadmap-ready";
 import type { Project, Roadmap } from "./ai/schemas";
 import { startIdeas } from "./roadmap/ideas";
+import { carry } from "./with";
 
 export class GenerationError extends Error {}
 
@@ -29,7 +31,8 @@ export async function ensureRoadmap(record: RoadmapRecord, userId: string | null
       const who = { userId, key: userId ?? `roadmap:${record.id}` };
       if (await tooManyFailures("roadmap", who)) throw new GenerationError("roadmap failed too often today");
       try {
-        const job = await findJobProfile(record.input.targetRole);
+        // An advert says itself what its job asks for.
+        const job = record.input.advert ? null : await findJobProfile(record.input.targetRole);
         const result = await generateRoadmap(record.input, job);
         roadmap = result.roadmap;
         await store.logAICall({
@@ -65,24 +68,26 @@ export async function ensureRoadmap(record: RoadmapRecord, userId: string | null
 /**
  * Sends the roadmap email the first time it's possible: when the roadmap has output and an
  * email. That's straight after generation for someone signed in, and at the project-ideas
- * gate for everyone else (docs/decisions/0004). Safe to call repeatedly.
+ * gate for everyone else (docs/decisions/0004). Safe to call repeatedly. `sender` is who sent them, for the email's links
+ * to take to the account (lib/with.ts); it is only known at the gate.
  */
-export async function emailRoadmapOnce(record: RoadmapRecord, roadmap: Roadmap, userId: string | null) {
+export async function emailRoadmapOnce(record: RoadmapRecord, roadmap: Roadmap, userId: string | null, sender: string | null = null) {
   const store = getStore();
   if (!record.pendingEmail || !(await store.markEmailSent(record.id))) return;
   try {
-    await sendRoadmapEmail(record, roadmap, (await store.listProjectIdeas(record.id)).slice(0, 2));
+    await sendRoadmapEmail(record, roadmap, (await store.listProjectIdeas(record.id)).slice(0, 2), sender);
     await store.logEvent("roadmap_emailed", userId);
   } catch (e) {
     // The roadmap is already on screen; a failed email must not break that.
     console.error("roadmap email failed", (e as Error).message);
+    if (usedUp(e)) await store.unmarkEmailSent(record.id).catch(() => {});
   }
 }
 
-async function sendRoadmapEmail(record: RoadmapRecord, roadmap: Roadmap, projects: Project[]) {
+async function sendRoadmapEmail(record: RoadmapRecord, roadmap: Roadmap, projects: Project[], sender: string | null) {
   const to = record.pendingEmail!;
   const origin = await siteOrigin();
-  const path = `/roadmap/${record.id}`;
+  const path = carry(`/roadmap/${record.id}`, sender);
   const unsubscribeUrl = `${origin}/api/email/unsubscribe?token=${encodeURIComponent(await sign(`unsub:${to}`))}`;
   const content = roadmapReadyEmail({
     roadmap,

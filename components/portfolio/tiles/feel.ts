@@ -1,6 +1,13 @@
 import { readLook, type Checked } from "@/components/graphs/draw";
+import { fetchForm } from "@/lib/graphs/forms/one";
 import { laidAgain } from "./tile-graph";
 import type { GraphView } from "./tile-ctx";
+
+/** `feel`, once the code that draws this graph's form is here. It rejects when that can't be fetched, and the tile stays a picture and a link. */
+export async function ready(data: Checked): Promise<typeof feel> {
+  await fetchForm(data.recipe.form);
+  return feel;
+}
 
 /**
  * Reads a tile's graph under a hand (decision 0050). The drawing on the page is worked out once more, to know where each

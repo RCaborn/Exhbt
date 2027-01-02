@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { devices, expect, test, type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 import { ADD_EXHBT, DRAFT_WITH_AI, START_FROM_FOLDER } from "../lib/add-exhbt";
 import { ENTITLEMENTS } from "../lib/entitlements";

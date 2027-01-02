@@ -13,7 +13,8 @@ const keeper = answerKeeper();
  * What this server last heard from Supabase's own settings about the Google provider: "on", "off", or "no answer" (a
  * failure, kept for KEEP_FAILURE_MS). A server with Supabase not set up never asks, and says "no answer" too. The
  * settings are read as supabaseServer() reads them (lib/auth.ts), on each request, so switching Google on or off in
- * Supabase shows within KEEP_ANSWER_MS, with no deploy. /api/health reports it as `googleAnswer`.
+ * Supabase shows within KEEP_ANSWER_MS, with no deploy. A stranger may be handed a copy of the page up to ten minutes
+ * older than that (decision 0064). /api/health reports it as `googleAnswer`.
  */
 export async function googleLoginAnswer(): Promise<GoogleAnswer> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -28,4 +29,9 @@ export async function googleLoginAnswer(): Promise<GoogleAnswer> {
  */
 export async function googleLoginOffered(): Promise<boolean> {
   return (await googleLoginAnswer()) === "on";
+}
+
+/** Whether Supabase was asked and didn't answer, so a page without the button may be wrong. <NoCopy /> says so on the page. */
+export async function googleLoginUnsure(): Promise<boolean> {
+  return isSupabaseConfigured() && (await googleLoginAnswer()) === "no answer";
 }

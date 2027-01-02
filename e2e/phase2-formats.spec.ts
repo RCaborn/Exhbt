@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
 import { PORTFOLIO_THEMES } from "../lib/portfolio-themes";
 import { cardWords } from "../components/editor/model";

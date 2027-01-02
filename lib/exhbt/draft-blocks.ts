@@ -204,6 +204,13 @@ export function graphsAsDrafted(doc: Pick<ExhbtDoc, "sections">, drafted: Chart[
   return doc.sections.every((s) => s.kind !== "graph" || drewIt(s.chart));
 }
 
+/**
+ * Whether a new graph may take this one's place without a press: the chart the draft drew, as it drew it. A picture cut from the person's own report never goes by
+ * itself. It is theirs, and nothing here can tell whether they have captioned it, described it or said it may be shared.
+ */
+export const givesWay = (old: ExhbtDoc["sections"][number] | undefined, drafted: Parameters<typeof graphsAsDrafted>[1]): boolean =>
+  old?.kind === "graph" && graphsAsDrafted({ sections: [old] }, drafted);
+
 /** Whether the exhbt is still the draft as the AI left it: every graph, and every part kept in the AI version. Nobody has typed in it. */
 export const asDrafted = (doc: ExhbtDoc, ai: Pick<AiVersion, "blocks" | "drafted"> | null): boolean =>
   graphsAsDrafted(doc, ai?.drafted) && DRAFT_BLOCKS.every((k) => ai?.blocks[k] !== undefined && sameBlock(ai.blocks[k], blockValue(doc, k)));

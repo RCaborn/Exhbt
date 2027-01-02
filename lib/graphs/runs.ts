@@ -1,5 +1,7 @@
+import { movedMost } from "./most-moved";
 import { apart, behind } from "./behind";
 import { denied, othersOf } from "./denies";
+import { leadLine } from "@/components/graphs/draw/tells";
 import { date, dateShow, number } from "@/components/graphs/draw/text";
 import { inUnit, named } from "./likeness";
 import { headingUnit, isGap, isUnit, monthOf, normaliseUnit, parseDay, plainName, squash } from "./num";
@@ -11,7 +13,8 @@ import { sorter } from "./reworked";
 import { clausesOf, dirs, fieldOf, masked } from "./said";
 import { several } from "./shapes";
 import type { Col, Table } from "./table";
-import { hourOf, stretchedTimes } from "./times";
+import { hourOf } from "./hour";
+import { stretchedTimes } from "./times";
 import { whenOf } from "./when";
 
 /**
@@ -120,7 +123,8 @@ function along(labels: string[], head: string): Along | null {
   if (kind === "clock") return done(labels.map((l) => hourOf(l)!));
   const [, stem = "", tail = ""] = sort.split("|"),
     last = stem.split(" ").at(-1) ?? "";
-  if (!(stem ? COUNT.test(last) || (SCALE.test(stem) && !!tail) : tail ? isUnit(tail) || SCALE.test(`${head} ${tail}`) : SCALE.test(head))) return null;
+  if (!(stem ? COUNT.test(last) || (SCALE.test(stem) && !!tail) : tail ? isUnit(tail) || SCALE.test(`${head} ${tail}`) : SCALE.test(head)))
+    return null;
   return done(labels.map((l) => val(NUMBER.exec(squash(l))![2]!)));
 }
 const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
@@ -230,9 +234,9 @@ function lined(p: Copied): Lined[] {
   const R = p.rows,
     A = p.across,
     out: Lined[] = [];
-  if (p.kind === "pairs" || p.kind === "lines") {
+  if (p.kind === "pairs" || p.kind === "sides" || p.kind === "lines") {
     out.push({ names: R.map((r) => r.name), steps: A.map((a) => a.name), cell: (i, s) => R[i]!.cells[s] ?? null, down: false });
-    if (p.kind === "pairs" && R.length > 1)
+    if ((p.kind === "pairs" || p.kind === "sides") && R.length > 1)
       out.push({ names: A.map((a) => a.name), steps: R.map((r) => r.name), cell: (i, s) => R[s]!.cells[i] ?? null, down: true });
   }
   if (p.kind === "dots" && R.length > 1) out.push({ names: [""], steps: R.map((r) => r.name), cell: (_, s) => R[s]!.cells[0] ?? null, down: true });
@@ -287,7 +291,9 @@ function wider(t: Table, s: Split | undefined, names: string[], said: string, m:
     if (c.type === "date") {
       const d = byDate(t, names),
         q = d ? along(d.c.levels!, said) : null;
-      return d && q ? { split: { kind: "levels", col: d.c.name, levels: d.c.levels! }, labels: d.c.levels!, q, head: said, title: "", made: d.t } : null;
+      return d && q
+        ? { split: { kind: "levels", col: d.c.name, levels: d.c.levels! }, labels: d.c.levels!, q, head: said, title: "", made: d.t }
+        : null;
     }
     if (s.ranges.some(([a, b]) => a !== b) || seen.length > STEPS[1]) return null;
     const labels = seen.map(String),
@@ -721,21 +727,20 @@ function stepWord(kind: string, name: string): string {
       .find((x) => COUNT.test(x));
   if (/^(?:month|day|week|year|quarter|half term|term|session|round|lap|visit|stage|phase|wave|season|version|draft|iteration)$/.test(k)) return k;
   return w &&
-    /^(?:day|week|month|year|quarter|term|session|lesson|round|lap|visit|stage|phase|wave|season|epoch|version|draft|attempt|cycle|chapter|step)s?$/.test(w)
+    /^(?:day|week|month|year|quarter|term|session|lesson|round|lap|visit|stage|phase|wave|season|epoch|version|draft|attempt|cycle|chapter|step)s?$/.test(
+      w,
+    )
     ? w.replace(/s$/, "")
     : k === "date"
       ? "date"
       : "point";
 }
-/** Which line is drawn strong. Two lines cross, so one of them always is: the one with the note, or the one the title names first. */
+/** Which line is drawn strong: the answer's own, the one the title names first, or the one with the note. Where nothing says, neither. */
 function led(p: Copied, L: Lined, whose: string[]): string[] {
   const own = L.down ? [] : p.strong;
   if (own.length === 1 || whose.length !== 2) return own.length < whose.length ? own : [];
-  const on = L.down ? p.note?.at : p.note?.on;
-  if (on && whose.includes(on)) return [on];
-  const f = fieldOf(p),
-    e = f ? masked(f, p.title).ents.find((x) => x.of === (L.down ? "pt" : "row") && x.ks.length === 1) : undefined;
-  return [whose[e?.ks[0] ?? 0] ?? whose[0]!];
+  const k = leadLine(p.title, whose, own, L.down ? p.note?.at : p.note?.on);
+  return k < 0 ? [] : [whose[k]!];
 }
 function planned(p: Copied, L: Lined, l: Lines, m: Material): Run {
   const given = new Set(l.at),
@@ -854,7 +859,8 @@ function notSteps(said: string[], l: Lines): string[] {
 
 /* ---------------- the title, held against every step ---------------- */
 
-const STEP = "(?:month|week|day|year|quarter|term|session|lesson|round|lap|visit|stage|season|time|step|point|night|morning|weekend|hour|dose|reading)";
+const STEP =
+  "(?:month|week|day|year|quarter|term|session|lesson|round|lap|visit|stage|season|time|step|point|night|morning|weekend|hour|dose|reading)";
 const HIGH =
     /\b(?:peak(?:s|ed|ing)?|highest|busiest|record|maximum|top(?:s|ped)?|high point|the most|most in|hottest|warmest|longest|largest|biggest|fullest|wettest|heaviest|strongest|tallest|crest(?:s|ed|ing)?|(?:reach\w*|at|hit) (?:its|their) (?:height|apex|zenith)|unbeat\w+|unmatched|unrivalled)\b/i,
   LOW =
@@ -884,7 +890,8 @@ function members(s: string, p: Copied): boolean {
     one = m[1]!.toLowerCase();
   return p.rows.some((q) => words(q.name).includes(one)) && !words(p.measure).includes(one);
 }
-const SETTLES = /\b(?:level(?:s|led|ling)? (?:off|out)|plateau\w*|flatten\w*|settl(?:e|es|ed|ing)|stall(?:ed|ing)|slow(?:s|ed|ing)? (?:down|after|from))\b/i,
+const SETTLES =
+    /\b(?:level(?:s|led|ling)? (?:off|out)|plateau\w*|flatten\w*|settl(?:e|es|ed|ing)|stall(?:ed|ing)|slow(?:s|ed|ing)? (?:down|after|from))\b/i,
   SPIKE =
     /\b(?:spik(?:e|es|ed|ing)|surg(?:e|es|ed|ing)|jump(?:s|ed|ing)?|leap(?:s|t|ed)?|soar(?:s|ed|ing)?|shot up|rocket(?:s|ed|ing)?|boom(?:s|ed|ing)?|balloon(?:ed|ing)|explod(?:e|es|ed|ing)|took off|takes off)\b/i,
   SLUMP =
@@ -1018,7 +1025,10 @@ export function against(r: Run, text: string, paper?: Paper, on?: { i: number; j
         )
           return no(w, "isn't so at every step");
       }
-    if ((w = hit(CHANGES)) || (w = hit(SETTLES))) return no(w, "can't be checked at every step");
+    // How far each line went from end to end is what the run shows, so "grew the most" is read off it.
+    const far = s.search(/\b(?:most|least)\b/i),
+      moved = far >= 0 && movedMost({ ...f, V }, c.rows, s, far);
+    if ((!moved && (w = hit(CHANGES))) || (w = hit(SETTLES))) return no(w, "can't be checked at every step");
     if (
       (w = hit(MOST)) &&
       K.length &&
@@ -1237,7 +1247,9 @@ export function runOf(p: Copied, b: Behind | null, m: Material, paper?: Paper): 
     if (L.names.length > LINES || L.steps.length < 2 || L.names.some((_, i) => L.steps.filter((_1, s) => L.cell(i, s)).length < 1)) continue;
     const head = `${said} ${L.down ? p.rowIs : ""} ${L.steps.map((s) => s.replace(/[^A-Za-z\s]/g, " ")).join(" ")} ${p.measure}`;
     if (
-      !L.steps.some((s) => sortOf(s) || /\b(?:start|beginning|end|finish|first|last|baseline|\d|one|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(s))
+      !L.steps.some(
+        (s) => sortOf(s) || /\b(?:start|beginning|end|finish|first|last|baseline|\d|one|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(s),
+      )
     )
       continue;
     // Where the search found no way, it tries again with the dates put into every month, quarter or year they run over: two months out of twelve are too few of the rows for it to look at by themselves.

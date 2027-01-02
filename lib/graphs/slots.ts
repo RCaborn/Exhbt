@@ -1,7 +1,7 @@
 import { fill, number } from "@/components/graphs/draw/text";
 import { cap, printed, type Laid, type Spot } from "./laid";
-import { measured, scaleOf, unitIn } from "./measure";
-import { book, normaliseUnit, squash } from "./num";
+import { afterNumber, measured, scaleOf, unitIn } from "./measure";
+import { between, book, normaliseUnit, squash } from "./num";
 import type { Paper } from "./paper";
 import type { Copied } from "./plan";
 import { PLOT_LIMITS, type Fact, type Stated } from "./recipe";
@@ -118,10 +118,7 @@ const LIMIT = /\b(?:limit|target|threshold|goal|standard|guideline|aim|design|le
   JOIN =
     /^\s*(?:in|from|over|between|by|to|at|since|during|after|as|when|on|and|but|while|off|before|for|or|across|within|if|with|than|until|through|throughout)\b/i;
 /** Days in each, for the time between two dates. */
-const STEP: Record<string, number> = book({ year: 365.25, month: 30.44, week: 7, day: 1 }),
-  year = (d: number) => new Date(d * 864e5).getUTCFullYear();
-/** From one date to another, in years as people count them, or in whole months, weeks or days. */
-export const between = (a: number, b: number, step: number): number => (step > 300 ? year(b) - year(a) : Math.round((b - a) / step));
+const STEP: Record<string, number> = book({ year: 365.25, month: 30.44, week: 7, day: 1 });
 
 type Worked = { a: Spot; b: Spot; kind: "diff" | "percent" | "ratio"; value: number; step: number };
 export class Slots {
@@ -152,8 +149,16 @@ export class Slots {
       cols = [col, ...(g.recipe.small === "run" ? [g.recipe.x!] : []), g.by].slice(0, 3),
       whole = p.rows[s.i]!.cells[1]?.v ?? 0,
       value = share ? (100 * c.v) / whole : c.v,
-      text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : printed(c, this.unit(s.j).unit);
-    return this.add({ kind: share ? "share" : "value", cols, where, value, text, ...(say && say !== text ? { say } : {}), ...(share ? { of: whole } : {}) });
+      text = share ? `${number(value, whole < 200 ? 0 : 1)}%` : p.kind === "dates" ? c.text : printed(c, afterNumber(this.unit(s.j)));
+    return this.add({
+      kind: share ? "share" : "value",
+      cols,
+      where,
+      value,
+      text,
+      ...(say && say !== text ? { say } : {}),
+      ...(share ? { of: whole } : {}),
+    });
   }
   /** The fact for the average of a whole column, as the table prints it. */
   mean(j: number, c: { v: number; text: string }): string {
@@ -178,9 +183,18 @@ export class Slots {
    * The line on how it was tested, which the drawing prints as it stands, so its numbers are typed out again. One that
    * is a drawn cell or a whole column added up keeps a fact of its own ("N1"), for the edit that changes it.
    */
-  apart(text: string): { text: string; bad: Written[] } {
+  apart(
+    text: string,
+    /** How many readings the file has in all, or in each group: nobody has to have written that down. */ sizes: number[] = [],
+  ): { text: string; bad: Written[] } {
     const own = new Slots(this.p, this.g, undefined, this.only);
-    own.source = this.source;
+    own.source =
+      this.source && sizes.length
+        ? {
+            ...this.source,
+            said: new Map([...sizes.map((v): [string, Told[]] => [key(v), [{ v, dp: 0, quote: "", next: "" }]]), ...this.source.said]),
+          }
+        : this.source;
     const t = own.tie(text, { tested: true });
     if (t.bad.length) return t;
     const mine = own.facts
@@ -199,7 +213,8 @@ export class Slots {
   private percent(w: Written): boolean {
     const n = Math.abs(w.v),
       near = (v: number) => Math.abs(v - n) <= 0.5 * 10 ** -w.dp + 1e-9;
-    if (this.p.kind === "shares" && this.p.rows.some((r) => !!r.cells[0] && !!r.cells[1]?.v && near((100 * r.cells[0].v) / r.cells[1].v))) return true;
+    if (this.p.kind === "shares" && this.p.rows.some((r) => !!r.cells[0] && !!r.cells[1]?.v && near((100 * r.cells[0].v) / r.cells[1].v)))
+      return true;
     const text = this.paper?.text ?? "",
       grids = this.paper ? [...this.paper.grids, ...this.paper.long] : [];
     if (written(text).some((x) => stands(w, x) && PER.test(text.slice(x.at, x.end + 9)))) return true;
@@ -223,7 +238,10 @@ export class Slots {
   /** The words with each number tied to what it is. What the material doesn't hold comes back in `bad`. */
   tie(
     text: string,
-    o: { at?: Spot | null; /** The line on how it was tested: its numbers are counts of people and weeks before they are readings. */ tested?: boolean } = {},
+    o: {
+      at?: Spot | null;
+      /** The line on how it was tested: its numbers are counts of people and weeks before they are readings. */ tested?: boolean;
+    } = {},
   ): { text: string; bad: Written[] } {
     const { p, source } = this,
       m: Masked = this.f ? masked(this.f, text) : { raw: text, s: text, ents: [] },
@@ -231,12 +249,19 @@ export class Slots {
       cells =
         p.kind === "dates"
           ? []
-          : p.rows.flatMap((r, i) => r.cells.flatMap((c, j) => (c && (!this.only || this.only.some((q) => q.i === i && q.j === j)) ? [{ i, j, c }] : []))),
-      before = { f: this.facts.length, s: this.stated.length, u: this.used.length };
+          : p.rows.flatMap((r, i) =>
+              r.cells.flatMap((c, j) => (c && (!this.only || this.only.some((q) => q.i === i && q.j === j)) ? [{ i, j, c }] : [])),
+            ),
+      before = { f: this.facts.length, s: this.stated.length, u: this.used.length },
+      was = new Map<string, string>();
     let out = text;
     for (const w of [...written(text)].reverse()) {
       const word = inWords(w);
-      if ((word && w.v < 2) || m.ents.some((e) => e.at <= w.at && e.end > w.at) || (!word && /[A-Za-z]$/.test(text.slice(0, w.at)) && !/[£$€]/.test(w.text)))
+      if (
+        (word && w.v < 2) ||
+        m.ents.some((e) => e.at <= w.at && e.end > w.at) ||
+        (!word && /[A-Za-z]$/.test(text.slice(0, w.at)) && !/[£$€]/.test(w.text))
+      )
         continue;
       const end = endOf(text, w),
         typed = text.slice(w.at, end),
@@ -253,6 +278,7 @@ export class Slots {
           const t = `${out.slice(0, w.at)}{${id}}${out.slice(end)}`;
           if (fill(t, this) !== fill(out, this)) return false;
           out = t;
+          was.set(id, typed);
           return true;
         },
         of = this.kindOf(w, typed, after);
@@ -287,7 +313,8 @@ export class Slots {
             ? (hits[0] ?? null)
             : (hits
                 .filter((h) => (rows.length ? rows.includes(h.i) : firm.includes(h.i)) && (!pts.length || pts.includes(h.j) || h.j < 0))
-                .sort((a, b) => rank(rows, a.i) - rank(rows, b.i) || rank(firm, a.i) - rank(firm, b.i) || rank(pts, a.j) - rank(pts, b.j))[0] ?? null);
+                .sort((a, b) => rank(rows, a.i) - rank(rows, b.i) || rank(firm, a.i) - rank(firm, b.i) || rank(pts, a.j) - rank(pts, b.j))[0] ??
+              null);
       if (word) {
         // "Up from three" is a reading. "Six weeks" and "four plots" are what they say, and stay as they were typed.
         const lead = /\b(?:from|to|at|was|were|only)\s+$/i.test(text.slice(0, w.at)) && /^\s*(?:$|[.,;:)])/.test(after);
@@ -320,7 +347,8 @@ export class Slots {
       if (q && put(this.gap(q, typed))) continue;
       const level = q || hits.length || limit || full ? null : (this.past(text, w, typed, rows, pts) ?? this.sumOf(text, w, typed, rows, pts));
       if (level && put(level)) continue;
-      if (limit && put(this.say(squash(p.limit!.text) === squash(typed) ? p.limit!.text : typed, p.limit!.v, stated[0]?.quote ?? p.limit!.text))) continue;
+      if (limit && put(this.say(squash(p.limit!.text) === squash(typed) ? p.limit!.text : typed, p.limit!.v, stated[0]?.quote ?? p.limit!.text)))
+        continue;
       if (
         pick &&
         !full &&
@@ -340,11 +368,15 @@ export class Slots {
       bad.push(w);
     }
     // Only what the words use is kept.
-    if (bad.length) {
+    if (!bad.length) this.keep(out, before);
+    else {
       this.facts.length = before.f;
       this.stated.length = before.s;
       this.used.length = before.u;
-    } else this.keep(out, before);
+      const there = (id: string) => this.facts.some((q) => q.id === id) || this.stated.some((q) => q.id === id);
+      // A caller may keep the words all the same, so a number whose slot has gone goes back as it was typed: "fell from 410 mg to under 360 mg" printed "fell from to under 360 mg".
+      out = out.replace(/\{([FS]\d+)\}/g, (all, id: string) => (there(id) ? all : (was.get(id) ?? all)));
+    }
     return { text: out, bad: bad.reverse() };
   }
   /** Drops the slots made on the way that the words didn't take. */
@@ -552,7 +584,7 @@ export class Slots {
     if (
       S.length !== 2 ||
       !/\b(?:together|combined|between them|in all|in total|added up)\b/i.test(text) ||
-      (p.kind !== "dots" && !(p.kind === "pairs" && new Set(pts).size === 1))
+      (p.kind !== "dots" && !((p.kind === "pairs" || p.kind === "sides") && new Set(pts).size === 1))
     )
       return null;
     const [a, b] = S.sort((x, y) => x - y).map((i) => p.rows[i]!.cells[j]);
@@ -567,7 +599,7 @@ export class Slots {
     if (
       !l ||
       l.on !== "values" ||
-      !["dots", "lines", "pairs"].includes(p.kind) ||
+      !["dots", "lines", "pairs", "sides"].includes(p.kind) ||
       !/\b(?:within|short of|over|under|above|below|past|off|from|of|beat\w*|missed)\b/i.test(text) ||
       !(
         LIMIT.test(text) ||
@@ -576,7 +608,11 @@ export class Slots {
       )
     )
       return null;
-    const S = rows.length ? [...new Set(rows)] : p.rows.length === 1 ? [0] : p.strong.map((n) => p.rows.findIndex((r) => r.name === n)).filter((i) => i >= 0),
+    const S = rows.length
+        ? [...new Set(rows)]
+        : p.rows.length === 1
+          ? [0]
+          : p.strong.map((n) => p.rows.findIndex((r) => r.name === n)).filter((i) => i >= 0),
       hits = S.flatMap((i) =>
         p.rows[i]!.cells.flatMap((c, j) =>
           c && (!pts.length || pts.includes(j)) && w.v !== 0 && Number(Math.abs(c.v - l.v).toFixed(w.dp)) === Math.abs(w.v) ? [{ i, j }] : [],
@@ -643,7 +679,9 @@ export class Slots {
     return (
       q !== null &&
       p.kind === "shares" &&
-      p.rows.some((r, i) => (!rows.length || rows.includes(i)) && r.cells[0] && r.cells[1]?.v && Math.abs((100 * r.cells[0].v) / r.cells[1].v - q) <= 5)
+      p.rows.some(
+        (r, i) => (!rows.length || rows.includes(i)) && r.cells[0] && r.cells[1]?.v && Math.abs((100 * r.cells[0].v) / r.cells[1].v - q) <= 5,
+      )
     );
   }
   /** Everybody counted: "104 animals taken in" over a column of animals, or "84 people asked" over a line of answers. In the line on the test, a table that isn't drawn will do. */

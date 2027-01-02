@@ -340,7 +340,7 @@ export async function adminOverview(range: Range, now = Date.now()): Promise<Ove
       pending: rs.filter((r) => r.status === "pending").length,
       earned: rs.filter((r) => r.status === "earned").length,
       credited: rs.filter((r) => r.status === "credited").length,
-      list: rs.slice(0, LIST).map((r) => ({ id: r.id, referrer: emailOf.get(r.referrerId) ?? "unknown", referred: r.referredId ? (emailOf.get(r.referredId) ?? "unknown") : "deleted account", status: r.status, createdAt: r.createdAt })),
+      list: rs.slice(0, LIST).map((r) => ({ id: r.id, referrer: r.referrerId ? (emailOf.get(r.referrerId) ?? "unknown") : "deleted account", referred: r.referredId ? (emailOf.get(r.referredId) ?? "unknown") : "deleted account", status: r.status, createdAt: r.createdAt })),
     };
   });
 

@@ -29,28 +29,29 @@ export const saysConfidential = (text: string): boolean =>
 // Every repeat that comes before a fixed character has a limit, so one very long line (a gene, a picture as text) can't hold the worker up.
 const EMAIL = /[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 /**
- * After the words that name one: "Student ID number: 21012345", "Student number (URN): 6543210", "Exam no. 21 012 345". With a
- * plural only long ones go, so "exam numbers 20000 to 30000" stays. A bare run of digits always stays: it may be a result.
+ * After the words that name one: "Student ID number: 21012345", "Student number (URN): 6543210", "Matric no. (8 digits) 21 012 345",
+ * "Student number (21012345)". With a plural only long ones go, so "exam numbers 20000 to 30000" stays. A bare run of digits always stays: it may be a result.
  */
-const ID_WORDS = String.raw`(?:number|no\b\.?|id\b(?:\s*(?:number|no\b\.?))?|#)(?:\s*\([a-z][a-z ]{0,20}\))?`;
-const SAYS = String.raw`\s*(?:is\s*)?[:#=–-]?\s*`;
+const ID_WORDS = String.raw`(?:number|no\b\.?|id\b(?:\s*(?:number|no\b\.?))?|ref(?:erence)?\b\.?|#)(?:\s*\((?:\d{1,2} )?[a-z][a-z ]{0,20}\))?`;
+const SAYS = String.raw`\s*(?:is\s*)?[:#=–(-]?\s*`;
 const ONE = [
-  new RegExp(String.raw`\b((?:student|registration|matriculation|enrolment|exam|library|nhs)\s*(?:card\s*)?${ID_WORDS}${SAYS})[a-z]{0,3}\d(?: ?\d){4,9}[a-z]?\b`, "giu"),
+  new RegExp(String.raw`\b((?:student|registration|matric(?:ulation|\.)?|enrolment|exam|library|nhs|uni(?:versity)?)\s*(?:card\s*)?${ID_WORDS}${SAYS})[a-z]{0,3}\d(?: ?\d){4,9}[a-z]?\b`, "giu"),
   new RegExp(String.raw`\b(candidate\s*${ID_WORDS}${SAYS})[a-z]{0,3}\d(?: ?\d){3,9}[a-z]?\b`, "giu"),
   /\b((?:(?:candidate|urn|sid|banner\s*id)\s*(?:is\s*)?[:#=–-]?|student\s*[:#=])\s*)[a-z]{0,3}\d{5,10}[a-z]?\b/giu,
 ];
-const SEVERAL = /\b((?:student|candidate|registration|matriculation|enrolment|exam)\s*(?:numbers|nos\.?|ids)\s*(?:are\s*)?[:#=–-]?\s*)[a-z]{0,3}\d{7,10}[a-z]?(?:\s*(?:,|and|&|\/)\s*[a-z]{0,3}\d{7,10}[a-z]?)*\b/giu;
+const SEVERAL = /\b((?:student|candidate|registration|matric(?:ulation)?|enrolment|exam)\s*(?:numbers|nos\.?|ids)\s*(?:are\s*)?[:#=–(-]?\s*)[a-z]{0,3}\d{7,10}[a-z]?(?:\s*(?:,|and|&|\/)\s*[a-z]{0,3}\d{7,10}[a-z]?)*\b/giu;
 /** The shape many universities use, a letter and seven or eight digits, in a file that names students. */
 const LETTERED = /\b[a-z]\d{7,8}\b|\b\d{7,8}[a-z]\b/gi;
-const NAMES_STUDENTS = /\b(?:students?|candidates?|matriculation|group|team)\b/i;
+const NAMES_STUDENTS = /\b(?:students?|candidates?|matric(?:ulation)?|group|team)\b/i;
+export const namesStudents = (text: string): boolean => NAMES_STUDENTS.test(text.slice(0, 3000));
 
 /**
  * UK mobiles by their digits, however they are spaced: 07 or +44 7 or 0044 7, then nine more, with a space, a dot, a dash or a
- * bracket between any two. A bare 447 counts only when it is written as one or two runs, and a date ("07-12-2019 100") never.
+ * bracket between any two, but never a tab: the cells of a row are numbers of their own. A bare 447 counts only when it is written as one or two runs, and a date ("07-12-2019 100") never.
  */
 const MOBILE = new RegExp(
   [String.raw`\(?(?:\+|\b00)44\)?GAP(?:\(0\)GAP)?7(?:GAP\d){9}`, String.raw`(?<!\b(?:19|20)\d\d[-–])\(?\b07(?![\s.–-]\d\d?[\s.–-](?:19|20)\d\d\b)(?:GAP\d){9}`, String.raw`\b447\d{3} ?\d{6}`]
-    .map((x) => `${x.replaceAll("GAP", String.raw`(?:\s?[.()–-]\s?|\s)?`)}(?!\\d)`)
+    .map((x) => `${x.replaceAll("GAP", String.raw`(?:[^\S\t]?[.()–-][^\S\t]?|[^\S\t])?`)}(?!\\d)`)
     .join("|"),
   "g",
 );
@@ -107,15 +108,33 @@ function withoutSecrets(code: string): string {
 export function tidyForSending(text: string, code: boolean): string {
   let out = withoutMobiles((code ? withoutSecrets(text) : text).replace(EMAIL, "")).replace(SEVERAL, "$1");
   for (const one of ONE) out = out.replace(one, "$1");
-  return NAMES_STUDENTS.test(text.slice(0, 3000)) ? out.replace(LETTERED, "") : out;
+  return namesStudents(text) ? out.replace(LETTERED, "") : out;
 }
 
-/** A file's name as the AI may see it: no email address, no mobile, no run of seven digits or more. */
-export function tidyName(name: string): string {
+/** A candidate number is often five or six digits: "40213_dissertation.xlsx". Six that read as a day or a month ("010324", "202403") are left. */
+const CANDIDATE = /(?<![\p{L}\d])[a-z]?(?!(?:(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d\d|\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?:19|20)\d\d(?:0[1-9]|1[0-2]))(?!\d))\d{5,6}[a-z]?(?![\p{L}\d])/giu;
+/** `short`: numbers of five or six digits go too. */
+function tidied(name: string, short: boolean): string {
   const dot = name.lastIndexOf(".");
   const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
-  const out = withoutMobiles(stem.replace(EMAIL, "")).replace(/[a-z]?\d{7,}[a-z]?/gi, "").replace(/([ _-])[ _-]+/g, "$1").replace(/\(\s*\)/g, "").replace(/^[ _.-]+|[ _.-]+$/g, "");
+  const out = withoutMobiles(stem.replace(EMAIL, "")).replace(/[a-z]{0,2}\d{7,}[a-z]?/gi, "").replace(short ? CANDIDATE : /(?!)/, "").replace(/([ _-])[ _-]+/g, "$1").replace(/\(\s*\)/g, "").replace(/^[ _.-]+|[ _.-]+$/g, "");
   return `${out || "file"}${ext}`;
+}
+/** A file's name as the AI may see it: no email address, no mobile, no run of seven digits or more. */
+export const tidyName = (name: string): string => tidied(name, false);
+/**
+ * The names of the files a graph is made from. The line under a graph can hold one, so a candidate number of five or six digits goes as well, and each is still a
+ * name of its own: "40213.csv" and "40214.csv" are "file.csv" and "file 2.csv".
+ */
+export function tidyNames(names: readonly string[]): string[] {
+  const had = new Set<string>();
+  return names.map((name) => {
+    const tidy = tidied(name, true), dot = tidy.lastIndexOf(".");
+    let one = tidy;
+    for (let n = 2; had.has(one.toLowerCase()); n++) one = dot > 0 ? `${tidy.slice(0, dot)} ${n}${tidy.slice(dot)}` : `${tidy} ${n}`;
+    had.add(one.toLowerCase());
+    return one;
+  });
 }
 
 /* ------------------------------------------------------------------ data: the headings, never a row */
@@ -148,7 +167,7 @@ const COLUMN_WORD =
   /\b(?:names?|id|no|number|date|time|day|week|month|year|hour|minute|period|age|sex|gender|group|condition|type|kind|category|class|status|stage|level|grade|rank|order|score|mark|result|outcome|value|values|count|total|sum|amount|average|mean|median|min|max|sd|rate|ratio|percent|percentage|share|change|difference|error|price|cost|sales|revenue|spend|budget|income|quantity|units?|weight|height|length|width|depth|area|volume|size|distance|speed|mass|radius|temperature|pressure|energy|power|load|demand|frequency|latitude|longitude|lat|lon|lng|location|place|region|country|city|town|area|site|route|address|postcode|species|sample|subject|participant|patient|ward|respondent|student|staff|team|shift|role|job|department|company|customer|client|product|item|brand|model|method|treatment|dose|test|task|question|answer|response|said|comments?|notes?|description|reason|theme|code|topic|title|source|author|url|link|label|key|tags?|language|planet|star|object|event|game|player|film|song|book|school|store|channel|page|step|run|epoch|fold|feature|variable|metric|parameter|trial|start|end|duration|q\d+)\b/i;
 const saysColumn = (c: string) => c.length <= 40 && COLUMN_WORD.test(c.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " "));
 /** Words that stand for an answer left out. Over a number, they are an answer like it. */
-const NO_ANSWER = /^(?:n\/?a|nan|null|nil|none|missing|unknown|absent|withdrawn|declined|refused|not? .*|prefer not .*|yes|[-–?.x]+)$/i;
+export const NO_ANSWER = /^(?:n\/?a|nan|null|nil|none|missing|unknown|absent|withdrawn|declined|refused|not? .*|prefer not .*|yes|[-–?.x]+)$/i;
 const isFigure = (c: string) => /^[<>~]?\s*[-+−£$€]?\s*\d[\d.,: /-]*\s*[%a-z°]{0,3}$/i.test(c) || /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b/.test(c);
 
 /**

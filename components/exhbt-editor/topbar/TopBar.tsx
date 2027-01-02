@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, IdCard } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { OVER_LIMIT } from "@/lib/exhbt/publish-words";
 import { useEnv, useLive, useUi } from "../context";
 import { flushPending } from "../pending";
 import { FirstDraftNotice } from "./FirstDraftNotice";
@@ -34,7 +35,7 @@ export function TopBar(): ReactNode {
   useDraftedLine();
   // The live status, not the page's props, so publishing and unpublishing change it without a reload.
   const live = useLive();
-  const chip = !env.canGoLive ? "Preview only" : live.status === "published" ? "Live" : "Draft";
+  const chip = !env.canGoLive ? "Preview only" : live.over ? OVER_LIMIT : live.status === "published" ? "Live" : "Draft";
   const router = useRouter();
   // Portfolio first (decision 0031, "Continuity with the exhbt editor"): back to this exhbt's tile on the
   // portfolio, once the last change has landed, so the tile never shows an old title. Without the switch,

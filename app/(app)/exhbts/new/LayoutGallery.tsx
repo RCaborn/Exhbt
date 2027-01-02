@@ -14,6 +14,7 @@ import { FORMAT_RULES, LAYOUT_NOT_OFFERED, type Format } from "@/lib/exhbt/forma
 import { AddFrame, Back } from "./Chooser";
 import { Glyph } from "./glyphs";
 import { LayoutLine, LayoutSketch } from "./layout-parts";
+import { OneAtATime } from "./OneAtATime";
 
 /**
  * "Write it myself": the layouts the person's editor offers, each with the sketch and the line the
@@ -37,8 +38,8 @@ export function LayoutGallery({ offered, refused, canDraft }: { offered: readonl
         </Text>
       </VStack>
       {refused && <Banner status="error" title={LAYOUT_NOT_OFFERED} />}
-      <form action={createFromScratch}>
-        <Grid columns={{ minWidth: 220, max: 4 }} gap={5}>
+      <OneAtATime action={createFromScratch}>
+        <Grid columns={{ minWidth: 220, max: 4 }} gap={5} className="add-layouts">
           {offered.map((f) => {
             const name = FORMAT_RULES[f].name;
             return (
@@ -83,7 +84,7 @@ export function LayoutGallery({ offered, refused, canDraft }: { offered: readonl
             )}
           </VStack>
         </Grid>
-      </form>
+      </OneAtATime>
     </AddFrame>
   );
 }

@@ -1,4 +1,4 @@
-import { graphPairs as pairsOfLook, graphVars as varsOfLook, mix, type PortfolioTheme } from "./portfolio-themes";
+import { figureRoom, graphPairs as pairsOfLook, graphVars as varsOfLook, mix, type PortfolioTheme } from "./portfolio-themes";
 
 /**
  * What the graph engine reads on a person's page (decision 0046; THEME_VARS in lib/graphs/limits.ts says what each name is
@@ -32,6 +32,7 @@ export function graphVars(t: PortfolioTheme): Record<`--g-${string}`, string> {
     "--g-halo": axis === "paper" ? "7.5px" : "5px",
     // Never under 1: until a narrow face has loaded, its words are in Inter and need Inter's room.
     "--g-wide": String(Math.max(1, words.noteWidth)),
+    ...figureRoom(t.type.display, words.note.face),
     "--g-hair": "1px",
     "--g-line": `${v["--pf-result-line-width"]}px`,
     // The readout's glass is the engine's own, over the theme's ground. The theme's edge is drawn as part of its shadow.

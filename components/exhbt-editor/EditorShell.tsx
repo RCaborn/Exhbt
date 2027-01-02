@@ -12,7 +12,9 @@ import { MARKETING_HOST } from "@/lib/hosts";
 import { drawnFlow, keptItems, pageItems } from "@/lib/exhbt/layouts";
 import type { PageCtx } from "@/components/portfolio/page-ctx";
 import { ProjectView, type Owner } from "@/components/portfolio/ProjectView";
+import { graphRows } from "@/app/(app)/exhbts/[id]/graph-actions";
 import { projectDressLazy } from "@/components/exhbt/project-dress-lazy";
+import { RowsFrom, type FetchRows } from "@/components/exhbt/kept-rows";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { formatOf } from "@/lib/exhbt/formats";
 import { useAdapter } from "./adapter";
@@ -29,6 +31,7 @@ import { createFiles, FilesContext, useFiles, useFilesController, useImageUrls, 
 import { ChartSheet } from "./figures/ChartSheet";
 import { DraftedGraph } from "./figures/DraftedGraph";
 import { FigureSheet } from "./figures/FigureSheet";
+import { RedrawSheet } from "./figures/redraw/RedrawSheet";
 import { GraphArriving } from "./figures/GraphArriving";
 import { focusNowhere, useFrameLetsGo } from "./focus";
 import { PageCtxContext } from "./Frame";
@@ -74,7 +77,7 @@ declare global {
 
 const devParam =(key: string) => (process.env.NODE_ENV !== "production" && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get(key) : null);
 
-type Visit = { store: Store; runtime: Runtime; files: FilesController; draft: ReturnType<typeof createDraftTools> };
+type Visit = { store: Store; runtime: Runtime; files: FilesController; draft: ReturnType<typeof createDraftTools>; rows: FetchRows };
 
 function startVisit(props: PageEditorProps): Visit {
   const store = createStore(props.initialDoc, {
@@ -87,13 +90,22 @@ function startVisit(props: PageEditorProps): Visit {
   const runtime = createRuntime(props, (path, ui) => jumpTo(path, ui, store.get()));
   const files = createFiles({ store, exhbtId: props.id, maxFileMb: props.maxFileMb, imageUrls: props.imageUrls, liveFileIds: props.liveFileIds, initialDoc: props.initialDoc });
   const draft = createDraftTools(store, props.id, props.draftTools);
-  return { store, runtime, files, draft };
+  return { store, runtime, files, draft, rows: (file) => graphRows(props.id, file) };
 }
 
 export function PageEditor(props: PageEditorProps) {
   if (devParam("crash") === "render") throw new Error("The new editor was told to fail (?crash=render, development only).");
   const [visit] = useState(() => startVisit(props));
   const [ready, setReady] = useState(false);
+  // What the page was opened with stands for the whole visit, but for what the plan allows: a free trial can start from the publish
+  // sheet (decision 0069), and the page's newer props then say the exhbt can go live. The words live in the store, which is left alone.
+  const { canGoLive, planBlock, liveBase, keptHost } = props;
+  const runtime = useMemo(
+    () => (canGoLive === visit.runtime.env.canGoLive ? visit.runtime : { ...visit.runtime, env: { ...visit.runtime.env, canGoLive, planBlock, liveBase, keptHost } }),
+    // The plan alone decides: the same facts come as new objects each time the page is read again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visit, canGoLive],
+  );
   // An iPhone zooms in on a field under 16px, and the page's own type is mostly under it (phone/noZoom.ts).
   useNoZoomOnFocus();
   // No press on the page ends with the focus on the frame round the editor (#main, AppShell's main region): focus.ts.
@@ -125,39 +137,42 @@ export function PageEditor(props: PageEditorProps) {
 
   return (
     <StoreContext value={visit.store}>
-      <RuntimeContext value={visit.runtime}>
+      <RuntimeContext value={runtime}>
         <FilesContext value={visit.files}>
           <DraftToolsContext value={visit.draft}>
             <GrowContext value={grow}>
-              <div
-                ref={root}
-                data-editor="page"
-                data-ready={ready ? "true" : undefined}
-                className="xe-editor"
-                // Focus leaving the editor saves at once.
-                onBlur={(e) => {
-                  const to = e.relatedTarget as Node | null;
-                  if (!to || !e.currentTarget.contains(to)) void visit.runtime.save.get().flush();
-                }}
-              >
-                <TopBar />
-                <BackupOffer />
-                <Body />
-                <PublishSheet />
-                <CardSheet />
-                <WorkPanel />
-                <ChartSheet />
-                <FigureSheet />
-                <ReorderSheet />
-                <StepsSheet />
-                <PhoneBar />
-                <StatusLine />
-                <LiveRegion />
-                <ImagePicker />
-                <UndoKeys />
-                <Autosave />
-                {devParam("crash") === "change" && <CrashOnChange />}
-              </div>
+              <RowsFrom value={visit.rows}>
+                <div
+                  ref={root}
+                  data-editor="page"
+                  data-ready={ready ? "true" : undefined}
+                  className="xe-editor"
+                  // Focus leaving the editor saves at once.
+                  onBlur={(e) => {
+                    const to = e.relatedTarget as Node | null;
+                    if (!to || !e.currentTarget.contains(to)) void visit.runtime.save.get().flush();
+                  }}
+                >
+                  <TopBar />
+                  <BackupOffer />
+                  <Body />
+                  <PublishSheet />
+                  <CardSheet />
+                  <WorkPanel />
+                  <ChartSheet />
+                  <FigureSheet />
+                  <RedrawSheet />
+                  <ReorderSheet />
+                  <StepsSheet />
+                  <PhoneBar />
+                  <StatusLine />
+                  <LiveRegion />
+                  <ImagePicker />
+                  <UndoKeys />
+                  <Autosave />
+                  {devParam("crash") === "change" && <CrashOnChange />}
+                </div>
+              </RowsFrom>
             </GrowContext>
           </DraftToolsContext>
         </FilesContext>
@@ -251,7 +266,7 @@ function Visitor() {
   const parts = useMemo(() => visitorParts(env, publishedAt), [env, publishedAt]);
   return (
     <>
-      <ProjectView doc={doc} owner={owner} imageUrls={imageUrls} evidenceUrl={evidenceUrl} headingLevel="h2" confirmed={confirmed} dress={projectDressLazy(env.theme)} {...parts} />
+      <ProjectView doc={doc} owner={owner} imageUrls={imageUrls} evidenceUrl={evidenceUrl} headingLevel="h2" confirmed={confirmed} dress={projectDressLazy(env.theme, true)} {...parts} />
       <div data-visitor-signoff>
         <MadeWith startHref={onPortfolioHost(env) ? `https://${MARKETING_HOST}/start` : "/start"} />
       </div>

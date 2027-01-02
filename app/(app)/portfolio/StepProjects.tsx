@@ -228,7 +228,7 @@ export function StepProjects({
         {handle ?? <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center text-jade"><Star size={16} strokeWidth={2} fill="currentColor" /></span>}
         <div className="min-w-0 flex-1 basis-32 px-1">
           <p className="font-semibold leading-snug break-words">{p.title}</p>
-          <p className="text-sm text-graphite">{isFeatured ? "Featured, always first" : p.live ? "Live" : "Draft"}</p>
+          <p className="text-sm text-graphite">{isFeatured ? "Featured, always first" : p.live ? "Live" : p.published ? "Preview only" : "Draft"}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           {at >= 0 && <MoveButtons label={p.title} first={at === 0} last={at === listKeys.length - 1} onMove={(by) => stepTile(key, by)} />}

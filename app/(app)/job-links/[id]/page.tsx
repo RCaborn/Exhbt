@@ -86,7 +86,7 @@ export default async function JobLinkEditPage({ params, searchParams }: Props) {
           <ArrowLeft aria-hidden size={15} strokeWidth={2.25} /> Job links
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="break-words">{name}</h1>
+          <h1 className="min-w-0 break-words">{name}</h1>
           <span className={isLive && canEdit ? "chip" : "chip bg-mist text-graphite"}>{jobLinkState(isLive, canEdit)}</span>
         </div>
         {opened ? (

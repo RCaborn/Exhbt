@@ -2,13 +2,14 @@
    under 48rem with a coarse pointer, the one test used everywhere (phone/usePhone.ts says it in code).
    On the page, every colour and corner is one of the page's --xp-* variables; the bar at the foot of
    the screen and the reorder sheet are app chrome, in the app's own tokens. Nothing here takes room on
-   the page: the grips sit over it, and the room left at the foot is below the exhbt. */
+   the page: the grips sit over it, and the room left at the foot is below the exhbt. What is laid over the page is sized and
+   placed in px: in letters of twice the size it would cover the words under it. */
 @layer components {
   /* On any touch screen the "+" sits at the left of each gap (drag.css), where "Add a finding" sits in
      the gap below the last finding: the chip moves along beside the "+", so the two never overlap. */
   @media (pointer: coarse) {
     [data-editor="page"] .xe-add-finding {
-      left: 3.25rem;
+      left: 52px;
     }
     /* A sheet's close button takes a thumb. */
     .xe-sheet-close {
@@ -40,7 +41,7 @@
        between sections on a phone are 12 to 60px, too small to hold it above the section without
        covering the words of the one before. */
     [data-editor="page"] .xe-frame > .xe-tools {
-      top: -1.375rem;
+      top: -22px;
       bottom: auto;
       right: 0;
       padding: 0;
@@ -48,8 +49,8 @@
     /* The flowchart's boxes carry their own tools down their right edges (flow.css): its grip sits to the
        left of them, and a little higher, over the top of the first box's corner. */
     [data-editor="page"] .xe-frame[data-kind="flow"] > .xe-tools {
-      top: -1.75rem;
-      right: 2.25rem;
+      top: -28px;
+      right: 36px;
     }
     /* A picture's grip sits on the picture's own corner, clear of the caption above it. */
     [data-editor="page"] .xe-frame[data-kind="image"] > .xe-tools {
@@ -59,7 +60,7 @@
     /* The aim or hypothesis switch over the aim's top edge moves along, clear of the grip. (A graph's
        "Edit figures" and a link's "Web address" sit in the middle of the part's foot on touch: figures.css.) */
     [data-editor="page"] .xe-frame .xe-above {
-      right: 3.5rem;
+      right: 56px;
     }
     /* A picked figure's label runs along the picture's top edge (figures.css): the grip sits just under
        it. (Narrowing the label instead wraps it, and then its two 44px presses overlap.) */
@@ -71,13 +72,13 @@
        it sits in the gap's top 32px (drag.css): the first gap, under the context line, is only 32px
        tall, and a 44px "+" there covered the first letters of the heading under it. */
     [data-editor="page"] .xe-insert:not([data-end]) .xe-plus {
-      width: 2rem;
-      height: 2rem;
+      width: 32px;
+      height: 32px;
     }
     [data-editor="page"] .xe-insert:not([data-end]) .xe-plus::before {
       content: "";
       position: absolute;
-      inset: -0.375rem;
+      inset: -6px;
     }
 
     /* Every control in a sheet takes a thumb: the figures' fields and buttons (the classic ChartEditor,

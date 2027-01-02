@@ -279,6 +279,11 @@
     }
   }
 
+  /* Astryx's Grid takes px alone. In large letters a layout needs the same 220px in the reader's own measure, or its button is cut off. */
+  .add-layouts {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(13.75rem, (100% - 3 * var(--spacing-5)) / 4)), 1fr));
+  }
+
   /* A layout's sketch on its stage. On a phone the stage is a small square beside the layout's words. */
   .add-layout-art {
     padding: var(--spacing-6);
@@ -292,7 +297,8 @@
   @media (width < 40rem) {
     .add-layout-art {
       flex: none;
-      inline-size: calc(var(--spacing-12) * 2);
+      /* 96px, and less beside large letters, which need the room. */
+      inline-size: max(48px, 128px - 2rem);
       padding: var(--spacing-3);
       border-radius: var(--radius-inner);
     }

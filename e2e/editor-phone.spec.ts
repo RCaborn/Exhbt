@@ -1,9 +1,10 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { DRAFT_WITH_AI } from "./add-exhbt";
 import { expectHighShadow } from "./helpers";
 import { freeEndingWhileClosed, freshEmail, nameCardWithNoName } from "./payments-closed";
 import { expect, test, type Locator, type Page } from "./editor-test";
 import { plain, text, type ExhbtDoc, type RichText, type Section } from "../lib/exhbt/blocks";
+import { NEW_THEMES } from "../lib/every-theme";
 import { FORMAT_RULES } from "../lib/exhbt/formats";
 import {
   allowEditOnly,
@@ -37,6 +38,7 @@ import {
   typeIn,
   undoLabel,
   waitLive,
+  waitReady,
   waitSaved,
 } from "./page-editor";
 
@@ -767,6 +769,79 @@ for (const width of [360, 390]) {
     expect(row.pageOver).toBeLessThanOrEqual(0);
   });
 }
+
+/* A draft with twenty numbers to check pushed "Review and publish" past the edge of the screen. */
+for (const n of [5, 20, 120]) {
+  test(`with ${n} numbers to check the bar fits from 320px to 412px, while it saves and when a save fails`, async ({ page }) => {
+    const numbers = Array.from({ length: n }, (_, i) => String(1001 + i));
+    const parts = Array.from({ length: Math.ceil(n / 20) }, (_, i): Section => ({ id: `reflection-${i + 1}`, kind: "reflection", text: text(numbers.slice(i * 20, i * 20 + 20).join(" ")) }));
+    const doc: ExhbtDoc = { ...sampleDoc("case-study"), sections: parts, checks: {}, unverified: numbers };
+    await openDoc(page, freshName("phonebar"), doc, { working: doc });
+    // As many figures as the count has. (A page this full has a thing or two to fix as well, and they are in one count.)
+    await expect(page.locator(".xe-topbar .xe-fix-count")).toHaveText(new RegExp(`^\\d{${String(n).length}}$`));
+    // The longer of its two words.
+    await page.locator(".xe-topbar .xe-save").evaluate((el) => (el.firstChild!.textContent = "Saving…"));
+    for (const width of [320, 360, 375, 384, 390, 412]) {
+      await page.setViewportSize({ width, height: 844 });
+      const over = () => page.evaluate(() => {
+        const row = document.querySelector(".xe-topbar-row")!;
+        const end = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
+        return { page: document.documentElement.scrollWidth - innerWidth, out: [...row.children].filter((c) => c.getBoundingClientRect().right > end + 0.5).map((c) => c.className) };
+      });
+      await expect.poll(over, { message: `at ${width}px`, timeout: 2_000 }).toEqual({ page: 0, out: [] });
+    }
+    // A save that fails: Retry is there, and the bar is still one row, with nothing over its buttons.
+    await page.route("**/*", (r) => (r.request().method() === "POST" && r.request().url().includes("/edit") ? r.abort() : r.continue()));
+    await page.evaluate(() => window.__exhbtEditor!.patchDoc((d) => ({ ...d, title: "Another title" })));
+    const retry = page.locator(".xe-topbar").getByRole("button", { name: "Not saved. Retry" });
+    await expect(retry).toBeVisible({ timeout: 15_000 });
+    for (const width of [320, 360, 375, 384, 390, 412]) {
+      await page.setViewportSize({ width, height: 844 });
+      const wrong = () => page.evaluate(() => {
+        const row = document.querySelector(".xe-topbar-row")!.getBoundingClientRect();
+        const out: string[] = document.documentElement.scrollWidth > innerWidth ? ["the page is wider than the screen"] : [];
+        for (const el of document.querySelectorAll<HTMLElement>(".xe-topbar-row :is(.xe-back, .xe-fix-button, .xe-menu > button, .xe-publish, .xe-save-bad .xe-tb)")) {
+          const b = el.getBoundingClientRect();
+          const name = el.getAttribute("aria-label") ?? el.textContent!;
+          if (b.left < 0 || b.right > innerWidth) out.push(`${name}: off the screen`);
+          if (!el.closest(".xe-save-bad") && (b.top < row.top - 0.5 || b.bottom > row.bottom + 0.5)) out.push(`${name}: out of the bar`);
+          for (const y of [b.top + 6, b.bottom - 6]) if (!el.contains(document.elementFromPoint(b.left + b.width / 2, y))) out.push(`${name}: covered`);
+        }
+        return out;
+      });
+      await expect.poll(wrong, { message: `at ${width}px, a save failed`, timeout: 2_000 }).toEqual([]);
+      await expect(retry).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".xe-save-words")).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
+
+/* A new theme's skills come after the last section on a phone, and the "+" there lay over the first of them. */
+test("in every new theme the + after the last section and Add a finding lie clear of the skills", async ({ page }) => {
+  test.setTimeout(240_000);
+  const doc = sampleDoc("case-study");
+  const [skills, findings] = [doc.skills, doc.sections.filter((s) => s.kind === "findings")];
+  for (const { id: look } of NEW_THEMES) {
+    for (const d of [{ ...doc, skills }, { ...doc, skills: [], sections: findings }]) {
+      const username = freshName("phonelast");
+      const res = await page.request.post("/dev/parity", { data: { username, slug: "page-editor", doc: d, look } });
+      const { id } = (await res.json()) as { id: string };
+      await page.goto(`/auth/dev?email=${username}@example.com&next=${encodeURIComponent(`/exhbts/${id}/edit`)}`);
+      await waitReady(page);
+      for (const width of [320, 390, 412]) {
+        await page.setViewportSize({ width, height: 844 });
+        const over = () => page.evaluate((ready) => {
+          const page = document.querySelector(ready)!;
+          const top = Math.min(...[...page.querySelectorAll('[data-path="skills"] .xp-pill, [data-edit-only="add-skill"]')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().top));
+          const last = page.querySelector(".xe-insert[data-end]")!.getBoundingClientRect().top;
+          return [...page.querySelectorAll(".xe-insert[data-end] .xe-plus, .xe-add-finding button")].filter((e) => { const b = e.getBoundingClientRect(); return top > last && b.top < top && b.bottom > top; }).map((e) => e.getAttribute("aria-label") ?? e.textContent);
+        }, READY);
+        await expect.poll(over, { message: `${look} at ${width}px`, timeout: 2_000 }).toEqual([]);
+      }
+      expect(await smallPresses(page, `${READY} .xe-insert[data-end] .xe-plus`)).toEqual([]);
+    }
+  }
+});
 
 for (const f of offered()) {
   test(`${FORMAT_RULES[f].name.toLowerCase()}: a flowchart box's chips, on its top corners, clear its words by 4px and more and take a 44px press; no + covers them or words`, async ({ page }) => {

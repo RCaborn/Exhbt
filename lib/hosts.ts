@@ -51,6 +51,9 @@ export const CLAIM_RESERVED_USERNAMES = new Set([
   // The example portfolio's address, alex-mcneil.exhbt.co.uk (Alex McNeil is real; the portfolio is an example):
   // no stranger's page may sit behind it.
   "alex-mcneil",
+  // The made-up people's addresses in the affiliate kit's pictures and films (decision 0063). They are drawn in, so they
+  // stay out there for good.
+  "ella-marsh", "joshpenrose",
   // Names that look like the service's own log-in, payment or support pages, or its mail (audit Y2).
   "signin", "sign-in", "signup", "sign-up", "log-in", "logout", "log-out", "secure", "verify", "checkout",
   "payments", "password", "reset", "accounts", "official", "contact", "abuse", "report", "info",
@@ -126,9 +129,10 @@ export function toolHostEnabled(): boolean {
  * Paths that belong on the app host: sign-in, roadmaps, exhbts, the portfolio, job links, team invites and the account.
  * /auth is included too: the sign-in cookie is host-only, so a confirm link opened on www
  * would set it there and the next page would open on app without a session.
- * /start stays on www: it is an ad landing page, not the tool.
+ * /start stays on www: it is an ad landing page, not the tool. So does /affiliates itself, which is for a stranger to read
+ * (decision 0062); joining and the dashboard under it need a session.
  */
-const TOOL_PATHS = ["/login", "/roadmap", "/auth", "/account", "/exhbts", "/portfolio", "/job-links", "/team"];
+const TOOL_PATHS = ["/login", "/roadmap", "/auth", "/account", "/exhbts", "/portfolio", "/job-links", "/team", "/affiliates/join", "/affiliates/dashboard"];
 
 /** The start's page, a tool path only while its switch isn't off (lib/start-switch.ts): off, www answers 404 for it as it always has. */
 const START_PATHS = ["/build"];

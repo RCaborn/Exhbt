@@ -7,9 +7,10 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { again } from "@/components/exhbt-editor/again";
 import { notLeaving, watchLeaving } from "@/components/exhbt-editor/leaving";
 import { useThemedReady } from "@/components/portfolio/themes/pages-lazy";
+import { TrialThenReload } from "@/components/site/FreeTrial";
 import { Button } from "@/components/ui/Button";
 import { putAwayHere } from "./bar/strip-cookie";
-import { behind, flushPending, FRESH_MS, isBehind, lastState, MARGIN_STEP_MS, marginLeft, settledSaves } from "./pending";
+import { behind, flushPending, FRESH_MS, hasPending, isBehind, lastState, MARGIN_STEP_MS, marginLeft, settledSaves } from "./pending";
 import type { PortfolioEditorProps } from "./PortfolioEditor";
 import { StandInPage } from "./StandIn";
 
@@ -171,6 +172,8 @@ function useFresh(owner: string, loadedAt: string): { state: "yes" | "wait" | "f
   return {
     state: fresh ? "yes" : failed ? "failed" : "wait",
     retry: () => {
+      // The button goes with its banner, and the focus would go with the button.
+      document.getElementById("main")?.focus({ preventScroll: true });
       setFailed(false);
       setAttempt((n) => n + 1);
     },
@@ -192,6 +195,12 @@ function usePutAway(data: PortfolioEditorProps["data"]): PortfolioEditorProps["d
   return useMemo(() => (away ? { ...data, stripHidden: away.strip, namesNote: data.namesNote && !away.names, ...(away.refresh ? { refresh: null } : {}) } : data), [data, away]);
 }
 
+/** Everything typed is with the server before a free trial starts, since the page is loaded anew on its plan. */
+const allSaved = async () => {
+  await flushPending();
+  return !hasPending();
+};
+
 /** What `/portfolio` draws for the one-page editor: the boundary, and the editor loaded in the browser only. */
 export function PortfolioGate({ data, ...rest }: PortfolioEditorProps) {
   const props = { ...rest, data: usePutAway(data) };
@@ -200,7 +209,9 @@ export function PortfolioGate({ data, ...rest }: PortfolioEditorProps) {
     <GateProps value={props}>
       <CrashFallback>
         {fresh.state === "yes" ? (
-          <WithThemes {...props} />
+          <TrialThenReload settle={allSaved}>
+            <WithThemes {...props} />
+          </TrialThenReload>
         ) : (
           <>
             {fresh.state === "failed" && (

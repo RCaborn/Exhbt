@@ -9,11 +9,13 @@ import { CONTACT_EMAIL, contactMailto } from "@/lib/business";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { Page, PageSection } from "@/components/ui/Page";
-import { ENTITLEMENTS, PLAN_NAMES, REFERRAL_CREDIT } from "@/lib/entitlements";
-import { referralLink, referralsLive } from "@/lib/referrals";
+import { ENTITLEMENTS, PLAN_NAMES } from "@/lib/entitlements";
+import { owedTo } from "@/lib/affiliates-server";
 import { getPlan } from "@/lib/plan";
+import { trialHere } from "@/lib/trial-server";
 import { CopyLink } from "@/components/ui/CopyLink";
 import { portfolioHost } from "@/lib/hosts";
+import { affiliatesHere } from "@/lib/pages-here-server";
 import { portfolioKind } from "@/lib/portfolio-kind-server";
 import { portfolioHref } from "@/lib/portfolio-links";
 import { isPhase2Enabled } from "@/lib/site";
@@ -31,23 +33,18 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   // Stripe has no record of the plan, so trying again can't help; "plan" for any other failure.
   const stopped = (await searchParams).delete;
   const phase2 = isPhase2Enabled();
-  const [plan, admin, profile, host] = await Promise.all([
+  const [plan, admin, profile, host, trial] = await Promise.all([
     getPlan(user.id),
     phase2 ? isAdmin(user) : false,
     phase2 ? getStore().getPortfolioProfile(user.id) : null,
     headers().then((h) => h.get("x-forwarded-host") ?? h.get("host")),
+    phase2 ? trialHere(user.id) : null,
   ]);
   const username = profile?.username ?? null;
-  // Refer a friend: only while referrals are live (lib/referrals.ts).
-  const referral = referralsLive()
-    ? await (async () => {
-        const store = getStore();
-        const [code, summary] = await Promise.all([store.getReferralCode(user.id), store.referralSummary(user.id)]);
-        return { link: referralLink(code, host), credited: summary.credited };
-      })()
-    : null;
+  // Back from a deletion that stopped because they have money to come (lib/affiliates.ts).
+  const owed = stopped === "owed" && (await affiliatesHere()) ? await owedTo(user.id) : 0;
   return (
-    <Page title="Account" lead={`Logged in as ${user.email}. Plan: ${PLAN_NAMES[plan]}.`}>
+    <Page title="Account" lead={`Logged in as ${user.email}. Plan: ${PLAN_NAMES[plan]}${trial?.last ? `, free trial until the end of ${trial.last}` : ""}.`}>
       <p>
         <Link href="/login/password" className="link">Set or change your password</Link>
       </p>
@@ -100,21 +97,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </nav>
       )}
 
-      {referral && (
-        <PageSection id="refer" title="Refer a friend">
-          <p>
-            When someone you send here makes their first payment, you get {REFERRAL_CREDIT} credit towards your next payment.
-          </p>
-          <p className="mt-3 break-all font-mono text-sm" data-testid="referral-link">{referral.link}</p>
-          <div className="mt-3">
-            <CopyLink href={referral.link} size="sm" label="Copy referral link" />
-          </div>
-          <p className="mt-3 text-graphite" data-testid="referral-count">
-            Credited so far: {referral.credited} {referral.credited === 1 ? "friend" : "friends"}.
-          </p>
-        </PageSection>
-      )}
-
       <PageSection id="data" title="Your data">
         <p>
           Download a JSON file with your profile, roadmaps (with the CV text you gave), project ideas, projects, job links, saved
@@ -139,12 +121,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             work, email <a href={contactMailto()} className="link">{CONTACT_EMAIL}</a> and ask us to delete your account.
           </Notice>
         )}
+        {owed > 0 && (
+          <Notice status="error" title={`You have £${owed / 100} to come`}>
+            Your account has not been deleted. That&rsquo;s the money for students you sent, and we can&rsquo;t pay it once your account
+            has gone. To have it first, email <a href={contactMailto()} className="link">{CONTACT_EMAIL}</a>. To delete your
+            account without it, tick the box and press the button again.
+          </Notice>
+        )}
         <p>
           This removes your account, your CV text, your roadmaps, your exhbt, your projects and every file you uploaded straight away. It cannot be undone.
           If you pay for a plan, deleting your account cancels it first, so it won&rsquo;t renew.
           {username && <> Someone else can then take the address {portfolioHost(username)}.</>}
         </p>
-        <DeleteAccountForm />
+        <DeleteAccountForm owed={owed > 0} />
       </PageSection>
     </Page>
   );

@@ -6,13 +6,6 @@ import { ProjectView } from "@/components/portfolio/ProjectView";
 import { demoExhbts, demoNotes, demoOwner } from "@/lib/exhbt";
 import { exampleMetadata } from "@/lib/front/example-project";
 
-/** Made once and kept a minute, as What is an exhbt is, so its button follows the start's switch with no build. */
-export const revalidate = 60;
-
-export function generateStaticParams() {
-  return demoExhbts.map((e) => ({ slug: e.slug }));
-}
-
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return exampleMetadata((await params).slug);
 }

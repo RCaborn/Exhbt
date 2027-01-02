@@ -16,6 +16,9 @@ import { materialWords, unmarked } from "./emphasis";
 /** Thousands with commas first, so "14,200" is one number but "1,25" is two. "r = .62" and "p<.001" have no nought before the point. */
 const NUMBER = /(?<![\w.])[-+−–]?\s?[£$€]?\s?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\s?%)?/g;
 
+/** A time as people write one: "1:03", "14:30", "1:02:03". A ratio of "1:4" isn't one. */
+export const TIME = /(?<![\w.:])\d{1,3}:[0-5]\d(?::[0-5]\d)?(?:\.\d+)?(?![\d:])/g;
+
 /** A number's value as a canonical string, or null if it isn't one. */
 export function normaliseNumber(raw: string): string | null {
   const digits = raw.replace(/[-+−–£$€%,\s]/g, "");
@@ -40,7 +43,7 @@ export function numberSpans(text: string): { at: number; raw: string }[] {
  * role, what I'd do next, the link's label and description, the pull quote). It reads everything
  * kept, shown or not: a flowchart taken off the page and a kind the layout doesn't draw too.
  */
-function docTexts(d: ExhbtDoc): string[] {
+export function docTexts(d: ExhbtDoc): string[] {
   return [
     d.title,
     d.context,

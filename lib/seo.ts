@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { PLAN_NAMES, priceEach } from "./entitlements";
+import { AFFILIATE_REWARD, PLAN_NAMES, priceEach } from "./entitlements";
 import { MARKETING_HOST, portfolioHost } from "./hosts";
-import { LEGAL_UPDATED } from "./legal";
+import { AFFILIATE_TERMS, LEGAL_UPDATED } from "./legal";
 
 /**
  * How the public pages appear in search results and link previews. One table for the marketing
@@ -26,6 +26,8 @@ export type MarketingKey =
   | "legal-privacy"
   | "legal-terms"
   | "legal-cookies";
+/** Pages that are there only while affiliates are on (decision 0062): the sitemap and the link previews ask first. */
+export type AffiliateKey = "affiliates" | "affiliates-terms";
 
 type MarketingPage = {
   path: string;
@@ -111,16 +113,33 @@ export const MARKETING_PAGES: Record<MarketingKey, MarketingPage> = {
   },
 };
 
+export const AFFILIATE_PAGES: Record<AffiliateKey, MarketingPage> = {
+  affiliates: {
+    path: "/affiliates",
+    title: "Affiliates",
+    description: `Share your link. When a new student pays for their first year of Exhbt through it, you get ${AFFILIATE_REWARD}. Free to join.`,
+    card: { headline: `${AFFILIATE_REWARD} for every student who signs up for a year`, sub: "Share your link. Free to join." },
+  },
+  "affiliates-terms": {
+    path: "/affiliates/terms",
+    title: "Terms for affiliates",
+    description: "The terms for sharing an Exhbt link: who can join, what counts, when we pay and what we ask of you.",
+    card: { headline: "Terms for affiliates", sub: "What counts, and when we pay" },
+    lastmod: AFFILIATE_TERMS,
+  },
+};
+const pageOf = (key: MarketingKey | AffiliateKey): MarketingPage => ({ ...MARKETING_PAGES, ...AFFILIATE_PAGES })[key];
+
 /** The absolute address of a marketing path, with no trailing slash on the home page. */
 export const marketingUrl = (path: string) => `${SITE_ORIGIN}${path === "/" ? "" : path}`;
 
 /** The link-preview image for a marketing page (app/(marketing)/og/[key]/route.tsx). */
-export const marketingImage = (key: MarketingKey) => ({
+export const marketingImage = (key: MarketingKey | AffiliateKey) => ({
   url: `${SITE_ORIGIN}/og/${key}.png`,
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: MARKETING_PAGES[key].card.headline,
+  alt: pageOf(key).card.headline,
 });
 
 /** Pricing's description: prices only while the plans are on sale, otherwise the waitlist wording. */
@@ -135,8 +154,8 @@ export function pricingDescription(sell: boolean, maxExtra: string): string {
  * entry kept out of search. `over` replaces the table's words (a dynamic description) or the address (a page under
  * one entry).
  */
-export function marketingMetadata(key: MarketingKey, over: { title?: string; description?: string; path?: string } = {}): Metadata {
-  const page = MARKETING_PAGES[key];
+export function marketingMetadata(key: MarketingKey | AffiliateKey, over: { title?: string; description?: string; path?: string } = {}): Metadata {
+  const page = pageOf(key);
   const url = marketingUrl(over.path ?? page.path);
   const description = over.description ?? page.description;
   const bare = over.title ?? page.title;
@@ -155,8 +174,8 @@ export function marketingMetadata(key: MarketingKey, over: { title?: string; des
 }
 
 /** The sitemap entries for the marketing pages, leaving out those kept out of search (`noindex`). */
-export const marketingSitemapPages = () =>
-  (Object.values(MARKETING_PAGES) as MarketingPage[])
+export const marketingSitemapPages = (affiliates = false) =>
+  ([...Object.values(MARKETING_PAGES), ...(affiliates ? Object.values(AFFILIATE_PAGES) : [])] as MarketingPage[])
     .filter((p) => !p.noindex)
     .map((p) => ({ url: marketingUrl(p.path), ...(p.lastmod ? { lastModified: p.lastmod } : {}) }));
 

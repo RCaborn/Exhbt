@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { NEW_PAGES } from "../lib/home-switch";
 import { PASS_SECONDS, passFor, TRY_HOME_COOKIE } from "../lib/try-first";
 import { AS_IT_WAS } from "./as-it-was";

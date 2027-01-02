@@ -1,9 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "exhbt",
-  "main": ".open-next/worker.js",
+  // The site as OpenNext builds it (.open-next/worker.js), behind a door that hands out finished copies of the public pages
+  // (lib/edge-copies.ts, decision 0064). EXHBT_COPIES set to off in the Worker's dashboard sends everybody to the site.
+  "main": "worker.mjs",
+  // This release's own number, so a copy of an older one is never handed out.
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Once an hour: the reminders before a plan renews (worker.mjs, lib/clock.ts, decision 0066).
+  "triggers": { "crons": ["23 * * * *"] },
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   // Cloudflare's log keeps errors and the lines our own code writes. It writes no line for each request (invocation_logs): that
   // line can hold the visitor's IP address, and the privacy and cookie pages say a page view is kept without one.
@@ -31,7 +37,8 @@
     // (0047), a folder of projects (0048), projects as stories (0053), tiles with a page for each job (0050, 0049), and the
     // new Home and public pages (0051). Since 26 Dec also job links that show when they've been opened (0059) and "Refresh your
     // page" (0055; Rory: "You have approval to put all things live to all when they are done!"). EXHBT_GRAPHS and EXHBT_PLANETS
-    // aren't here, so the new graphs (0046) and Home with 12,000 planets (0060) are off for everyone but an admin trying them (0054). To switch one off in a hurry, set it to off in
+    // aren't here, so the new graphs (0046) and Home with 12,000 planets (0060) are off for everyone but an admin trying them (0054). So are the lines for a
+    // job (0067), whose EXHBT_LINES isn't here either: LAUNCH.md says what goes with it. To switch one off in a hurry, set it to off in
     // the Worker's dashboard: that holds until the next deploy from main, which sets it back to this value.
     // e2e/live-switches.spec.ts pins this list.
     "EXHBT_START": "on",
@@ -42,6 +49,9 @@
     "EXHBT_HOME": "on",
     "EXHBT_OPENED": "on",
     "EXHBT_REFRESH": "on",
+    // The 7-day free trial (Rory, 2 Jan 2027; decision 0069). Its table, plan_trials, goes in before this does (LAUNCH.md); without
+    // it nobody is offered one. Not on the preview below, whose database hasn't the table either.
+    "EXHBT_TRIAL": "on",
     // Stripe price ids for Premium and Max (not secret). Test mode, Dec 2026.
     // Amounts and intervals live in lib/entitlements.ts. Keys stay Worker secrets.
     "STRIPE_PRICE_PREMIUM": "price_1UlT4uC2xhMb0SNGd8uxfIWe",
@@ -57,6 +67,8 @@
     "preview": {
       "name": "exhbt-preview",
       "workers_dev": true,
+      // No reminders from the preview: its plans are test ones.
+      "triggers": { "crons": [] },
       "vars": {
         "NEXT_PUBLIC_SUPABASE_URL": "https://qjoagqlchlmuiojvfpuu.supabase.co",
         // The anon key is public by design: it ships to browsers and Row Level Security guards the data.

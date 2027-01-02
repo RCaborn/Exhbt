@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Address, AlexCard, ExampleLine } from "@/components/front/Alex";
 import { BuildButton } from "@/components/front/Action";
 import { Bars } from "@/components/front/Bars";
@@ -41,13 +42,13 @@ const rota = (graphs: boolean, which = "", Name: "h2" | "h3" = "h2") => (
 /**
  * The top of Home: the opening line, two spreadsheets that come out as Alex's page as the page is scrolled, the one button
  * on the glass, and the row under it. Home only, once: it is that page's picture put together by scrolling (decision 0051).
- * `graphs` is the server's own switch unless a test says otherwise.
+ * `graphs` is the server's own switch unless a test says otherwise. `under` is a line under the button, for some visitors.
  */
-export function HomeTop({ graphs = frontGraphs() }: { graphs?: boolean }) {
+export function HomeTop({ graphs = frontGraphs(), under }: { graphs?: boolean; under?: ReactNode }) {
   return (
     <div className="front-wrap front-top" data-graphs={graphs || undefined}>
       <Title lines={["Turn coursework", ["into a page", "for employers."]]} size="home" />
-      <Feed by="scroll" turns="Turn the spreadsheet into the page" names={[PLANETS, SESSIONS]} action={<BuildButton size="lg" />}>
+      <Feed by="scroll" turns="Turn the spreadsheet into the page" names={[PLANETS, SESSIONS]} action={<><BuildButton size="lg" />{under}</>}>
         <Cut file={{ name: PLANETS, html: planetBook.sheet, heads: planetBook.heads }} label="The page made from the first spreadsheet">
           <Address on="white" />
           <AlexCard />

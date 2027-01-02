@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "./axe";
 import { expect, test } from "@playwright/test";
 import { BILLING_PERIODS, PLAN_NAMES, priceEach } from "../lib/entitlements";
 import { CHANGE_OF_MIND_DAYS, legalUpdatedLabel } from "../lib/legal";
@@ -157,10 +157,10 @@ test.describe("Privacy policy and terms", () => {
     // The webhook's confirmation (lib/email/templates/plan-started.ts), in the list of who processes data for us.
     const resend = page.getByRole("listitem").filter({ hasText: /^Resend: / });
     await expect(resend).toHaveCount(1);
-    await expect(resend).toContainText("one email confirming each new paid plan");
-    // Billing's start_now_requested event (app/(app)/account/billing/actions.ts): plan, price and the terms' date.
+    await expect(resend).toContainText("one email confirming each new paid plan, emails before and on the day a plan renews and when it ends");
+    // Billing's start_now_requested event (app/(app)/account/billing/actions.ts): plan, price and two dates. And checkout_opened (lib/open-payment.ts).
     await expect(
-      page.getByText(/When you tick the box to start a plan straight away and choose it, we keep a record that you asked, with the plan, the price shown and the date of the terms\./),
+      page.getByText(/When you tick the box to start a plan straight away and choose it, we keep a record that you asked, with the plan, the price shown, the dates of the terms and of the details you read, and Stripe’s reference for the payment page\. We also keep a record of each email we send you about your plan/),
     ).toBeVisible();
   });
 
@@ -186,7 +186,7 @@ test.describe("Privacy policy and terms", () => {
     // What deletion takes out of the account's own usage events, which stay (IDENTIFYING_EVENT_KEYS in lib/store.ts). It
     // is said of those alone: events recorded under another account, or none, are not changed (deleteUserData).
     await expect(deletion).toContainText(
-      "The usage events recorded under your account stay for our counts, without the link to it and without any IP address hash or any reference to a project, file, roadmap or Stripe subscription.",
+      "The usage events recorded under your account stay for our counts, without the link to it and without any IP address hash or any reference to a project, file, roadmap, payment page or Stripe subscription.",
     );
     // The download's usage history (exportUserData's usageEvents and aiUsage), in the Account page's words.
     await expect(page.getByText(/You can download your account data/)).toContainText(
