@@ -23,7 +23,7 @@ test("each has a name that fits in an address, a path of its own, and no place i
 test("the split gives every page in it the same chance, whatever the number", () => {
   const counts = new Map<string, number>();
   for (let i = 0; i < 1_000; i++) counts.set(pickLanding(i / 1_000).name, (counts.get(pickLanding(i / 1_000).name) ?? 0) + 1);
-  expect(Object.fromEntries(counts)).toEqual({ roadmap: 250, cv: 250, video: 250, start: 250 });
+  expect(Object.fromEntries(counts)).toEqual({ roadmap: 250, video: 250, final: 250, start: 250 });
   expect([0, 0.9999999999, 1, -1].map((n) => pickLanding(n).name)).toEqual(["roadmap", "start", "start", "roadmap"]);
   const two = LANDINGS.slice(0, 2);
   expect([0, 0.49, 0.5, 0.99].map((n) => pickLanding(n, two).name)).toEqual(["roadmap", "roadmap", "cv", "cv"]);
@@ -31,7 +31,7 @@ test("the split gives every page in it the same chance, whatever the number", ()
 
 test("the split keeps the words of the address, and only the ads page has its name put in", () => {
   expect(splitTo(0, "")).toBe("/go/roadmap");
-  expect(splitTo(0.3, "?utm_source=x&via=poster-leeds")).toBe("/go/cv?utm_source=x&via=poster-leeds");
+  expect(splitTo(0.3, "?utm_source=x&via=poster-leeds")).toBe("/go/video?utm_source=x&via=poster-leeds");
   expect(splitTo(0.9, "")).toBe("/start?with=go-start");
   expect(splitTo(0.9, "?utm_source=x")).toBe("/start?utm_source=x&with=go-start");
   expect(splitTo(0.9, "?with=maya")).toBe("/start?with=maya");

@@ -122,7 +122,7 @@ test.describe("The addresses", () => {
   });
   test("nothing on a new page asks the browser which page it is on", () => {
     const pages = (readdirSync(path.join(ROOT, "app/(front)"), { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx")).map((f) => path.join("app/(front)", f));
-    expect(pages.length).toBe(15);
+    expect(pages.length).toBe(18);
     const asks = pages.flatMap((p) => [...reached(p, "server").keys()].filter((f) => /\busePathname\b/.test(readFileSync(path.join(ROOT, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""))).map((f) => wayTo(reached(p, "server"), f)));
     expect(asks).toEqual([]);
   });

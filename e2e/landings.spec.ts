@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { GO_PAGES } from "../lib/landings";
 import AxeBuilder from "./axe";
 import { expect, test } from "./editor-test";
 import { buildAhead, uniqueEmail, waitForBuilder, warm } from "./helpers";
@@ -8,7 +9,7 @@ import { switchOn } from "./start";
  * The landing pages in a browser (decision 0069): what each asks first and where that leads, with the page's own name in the
  * address all the way to the account, which is counted once. The rules with no page open are e2e/landings-rules.spec.ts.
  */
-const PAGES = ["/go/roadmap", "/go/cv", "/go/video"] as const;
+const PAGES = GO_PAGES.map((l) => l.path);
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const enc = encodeURIComponent;
 const no = { maxRedirects: 0 };
@@ -50,7 +51,7 @@ test("/go sends somebody to one of the four, keeps the words of the address, and
     expect(to.searchParams.get("with")).toBe(to.pathname === "/start" ? "go-start" : null);
     seen.add(to.pathname);
   }
-  expect([...seen].sort()).toEqual([...PAGES, "/start"].sort());
+  expect([...seen].sort()).toEqual(["/go/final", "/go/roadmap", "/go/video", "/start"]);
   // A chat that draws a preview of the link gets a page too.
   const robot = await page.request.get("/go", { headers: { "user-agent": "WhatsApp/2.24" } });
   expect([robot.status(), (await robot.text()).includes('property="og:title"') || robot.url().includes("/start")]).toEqual([200, true]);
@@ -62,7 +63,7 @@ test("the first thing on each leads where it should, with the page's name in the
     await page.setViewportSize(size);
     for (const path of PAGES) {
       await page.goto(path);
-      const act = path === "/go/roadmap" ? page.getByRole("button", { name: "Build your roadmap" }).first() : page.getByRole("link", { name: "Build your exhbt" }).first();
+      const act = path === "/go/roadmap" ? page.getByRole("button", { name: "Build your roadmap" }).first() : page.getByRole(path === "/go/gallery" ? "button" : "link", { name: "Build your exhbt" }).first();
       const box = (await act.boundingBox())!;
       expect(box.y + box.height, `${path} at ${size.width}: in the first screen`).toBeLessThanOrEqual(size.height);
       if (path === "/go/roadmap") await page.locator("#go-job").fill("Data analyst");
@@ -152,13 +153,15 @@ test("a new account from the CV's page is counted once, by the hour and under no
 });
 
 test("each says near its button that a paid plan puts it online, and doesn't sell one while nobody can buy", async ({ page }) => {
-  for (const path of ["/go/cv", "/go/video"]) {
+  for (const path of PAGES.filter((p) => p !== "/go/roadmap")) {
+    const notes = page.locator("main p").filter({ hasText: /^Free to build/ });
     await page.request.get("/dev/payments?state=open", no);
     await page.goto(path);
-    await expect(page.locator(".front-go-note"), path).toHaveText("Free to build, and only you can see it. £9 a year puts it online.");
+    expect(await notes.count(), path).toBeGreaterThan(1);
+    await expect(notes.first(), path).toHaveText("Free to build, and only you can see it. £9 a year puts it online.");
     await page.request.get("/dev/payments?state=closed", no);
     await page.goto(path);
-    for (const note of [".front-go-note", ".front-own-note"]) await expect(page.locator(note), path).toHaveText("Free to build, and only you can see it. Putting it online needs a paid plan, and you can’t buy one yet.");
+    for (const note of await notes.all()) await expect(note, path).toHaveText("Free to build, and only you can see it. Putting it online needs a paid plan, and you can’t buy one yet.");
     await expect(page.getByText("£"), path).toHaveCount(0);
   }
 });

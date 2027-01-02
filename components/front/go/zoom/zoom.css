@@ -1,0 +1,578 @@
+/* /go/zoom: a line of a CV, and the fall into its full stop (Zoom.tsx). Two layouts from one set of parts. The first is a
+   still: the CV, the words, then Alex's page with every dot the server drew. The second, under [data-live], stands the same
+   parts on one sticky stage that the script moves (fall.ts). Print never gets the second. Every class starts with go-zoom. */
+@layer components {
+  .go-zoom {
+    /* The room the header takes above the page: the stage starts under it, at the top of the window. */
+    --zoom-bar: 56px;
+    position: relative;
+  }
+  /* The site gives every paragraph its own face and colour. These take the picture's. */
+  :where(.go-zoom-cv p, .go-zoom-page p) {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* ---- the first screen: the line, the CV it is on, and the button ---- */
+  .go-zoom-top {
+    display: grid;
+    gap: 16px;
+    padding-top: 2px;
+  }
+  .go-zoom-top > * {
+    min-width: 0;
+  }
+  /* On a phone the CV stands straight under the title that points at it, and the button under that. */
+  .go-zoom-say,
+  .go-zoom-say > div:first-child {
+    display: contents;
+  }
+  .go-zoom-say .front-h1 {
+    order: 1;
+    padding-bottom: 2px;
+  }
+  .go-zoom-paper {
+    order: 2;
+  }
+  .go-zoom-say .front-lead {
+    order: 3;
+    font-size: 1.0625rem;
+    line-height: 1.5rem;
+  }
+  .go-zoom-say .front-go-act {
+    order: 4;
+  }
+  /* A sheet of paper: white, flat, in the face a CV is typed in. */
+  .go-zoom-cv {
+    position: relative;
+    padding: 18px 20px 46px 22px;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 1px rgb(14 15 18 / 0.1), 0 22px 36px -26px rgb(14 15 18 / 0.55);
+    font-family: "Times New Roman", Tinos, "Liberation Serif", serif;
+    font-size: 0.9375rem;
+    line-height: 1.3125rem;
+    color: var(--color-graphite);
+  }
+  .go-zoom-cv-name {
+    text-align: center;
+    font-size: 1.375rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+  .go-zoom-cv-head {
+    margin: 10px 0 4px;
+    border-bottom: 1px solid var(--color-slate);
+    font-weight: 700;
+  }
+  .go-zoom-cv-line {
+    color: var(--color-ink);
+  }
+  /* The highlighter runs a little past the full stop, so the dot grows on mint. */
+  .go-zoom .go-zoom-cv mark {
+    margin: 0 0 0 -3px;
+    padding: 3px 0.5em 3px 3px;
+    color: inherit;
+    background: color-mix(in srgb, var(--color-mint) 62%, var(--color-surface));
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  /* The full stop. A shape and not a letter, so that it is the same circle in every face, and the script can measure it. */
+  .go-zoom-dot {
+    display: inline-block;
+    width: 0.2em;
+    height: 0.2em;
+    margin-left: 0.05em;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  /* Only where the scroll goes in. The script stands it under the dot. */
+  .go-zoom-hint {
+    display: none;
+  }
+  .go-zoom-paper .front-fact {
+    padding-top: 10px;
+  }
+
+  /* ---- the still: what the fall says, and the page it ends on ---- */
+  .go-zoom-sky {
+    display: none;
+  }
+  .go-zoom-beats {
+    display: grid;
+    gap: 18px;
+    padding-top: 72px;
+  }
+  .go-zoom-beat b {
+    display: block;
+    font-family: var(--font-display);
+    font-size: clamp(1.625rem, 7.4vw, 2.25rem);
+    line-height: 1.04;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+  }
+  .go-zoom-beat span {
+    display: block;
+    max-width: 30em;
+    margin-top: 6px;
+    font-size: 1.0625rem;
+    line-height: 1.5rem;
+    color: var(--color-graphite);
+  }
+  .go-zoom-fit {
+    padding: 28px 12px 0;
+  }
+  /* Alex's page in its Night look: the look's own ground, words and graph shades (lib/front/go-zoom.ts). */
+  .go-zoom-page {
+    position: relative;
+    max-width: 860px;
+    margin-inline: auto;
+    padding: 12px 16px 18px;
+    border-radius: 22px;
+    background: var(--zoom-ground);
+    color: var(--zoom-ink);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+  .go-zoom-address {
+    width: max-content;
+    max-width: 100%;
+    margin-inline: auto;
+    padding: 9px 18px;
+    border: 1px solid var(--zoom-line);
+    border-radius: 999px;
+    text-align: center;
+    font-size: 0.9375rem;
+    line-height: 1.125rem;
+    color: var(--zoom-soft);
+  }
+  .go-zoom-address b {
+    font-weight: 600;
+    color: var(--zoom-found);
+  }
+  .go-zoom-alex {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .go-zoom-alex > span {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: var(--zoom-found);
+    font-size: 1rem;
+    line-height: 1;
+    font-weight: 700;
+    color: var(--zoom-ground);
+  }
+  .go-zoom-alex p:first-child {
+    font-size: 1.125rem;
+    line-height: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .go-zoom-alex p + p {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--zoom-soft);
+  }
+  .go-zoom-found {
+    margin-top: 12px;
+    font-size: clamp(1.5rem, 6.8vw, 2.5rem);
+    line-height: 1.04;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+  /* The scales stand in the graph's margins, so the plot is its box exactly, and the script's dots land on the server's. */
+  .go-zoom-graph {
+    margin: 10px 0 0 16px;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--zoom-faint);
+  }
+  .go-zoom-up {
+    margin: 0 0 6px -16px;
+  }
+  .go-zoom-plot {
+    position: relative;
+    height: clamp(13rem, 62vw, 26rem);
+  }
+  .go-zoom-plot svg {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke-linecap: round;
+    stroke-width: 2.25px;
+  }
+  .go-zoom-plot [data-kind="both"] {
+    stroke: var(--zoom-many);
+  }
+  .go-zoom-plot [data-kind="neither"] {
+    stroke: var(--zoom-missed);
+  }
+  .go-zoom-plot [data-kind="only"] {
+    stroke: var(--zoom-found);
+    stroke-width: 2.9px;
+  }
+  .go-zoom-half {
+    position: absolute;
+    inset-inline: 0;
+    height: 0;
+    border-top: 1.5px dotted var(--zoom-ink);
+  }
+  .go-zoom-size,
+  .go-zoom-noise,
+  .go-zoom-note {
+    position: absolute;
+    white-space: nowrap;
+  }
+  .go-zoom-size {
+    right: calc(100% + 6px);
+    translate: 0 -50%;
+  }
+  /* A phone has the two ends in words and no room for the figures between them. */
+  .go-zoom-noise {
+    display: none;
+    top: calc(100% + 4px);
+    translate: -50%;
+  }
+  .go-zoom-ends {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .go-zoom-ends b {
+    font-weight: 600;
+    color: var(--zoom-soft);
+  }
+  .go-zoom-ends span {
+    display: none;
+  }
+  /* The dots stop short of the letters. */
+  .go-zoom-note {
+    z-index: 1;
+    padding: 0 0.25em;
+    -webkit-text-stroke: 5px var(--zoom-ground);
+    paint-order: stroke fill;
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+    font-weight: 600;
+    color: var(--zoom-ink);
+  }
+  .go-zoom-note[data-note="half"] {
+    right: 0;
+    translate: 0 calc(-100% - 2px);
+    padding: 0 0 0 0.5em;
+    background: var(--zoom-ground);
+    font-weight: 500;
+  }
+  .go-zoom-note:is([data-note="both"], [data-note="only"]) {
+    max-width: 9em;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  /* Both count small planets, so both stand under the line: this one on the green there, the other on the mint. */
+  .go-zoom-note[data-note="both"] {
+    top: 57%;
+    left: 4%;
+  }
+  .go-zoom-note[data-note="only"] {
+    right: 0;
+    bottom: 9%;
+    max-width: 11.5em;
+    text-align: right;
+    color: var(--zoom-found);
+  }
+  .go-zoom-under {
+    max-width: 38em;
+    margin-top: 10px;
+    color: var(--zoom-soft);
+    text-wrap: pretty;
+  }
+  .go-zoom-end {
+    max-width: 860px;
+    margin-inline: auto;
+    padding-inline: 8px;
+  }
+  .go-zoom-end .front-fact {
+    padding-block: 10px 14px;
+  }
+
+  /* A short phone: the button has to be in the first screen, so the CV keeps its name and the one line. */
+  @media (width < 64rem) and (height < 720px) {
+    .go-zoom-cv-more {
+      display: none;
+    }
+    .go-zoom-cv {
+      padding-bottom: 40px;
+    }
+  }
+  /* A tall phone has room under the button, so the CV is set larger there. */
+  @media (width < 40rem) and (height >= 780px) {
+    .go-zoom-top {
+      gap: 20px;
+    }
+    .go-zoom-cv {
+      padding: 24px 22px 58px 24px;
+      font-size: 1.125rem;
+      line-height: 1.625rem;
+    }
+    .go-zoom-cv-name {
+      font-size: 1.625rem;
+      line-height: 2.125rem;
+    }
+    .go-zoom-cv-head {
+      margin: 14px 0 6px;
+    }
+  }
+  @media (width >= 40rem) {
+    .go-zoom-noise {
+      display: block;
+    }
+    .go-zoom-ends {
+      margin-top: 24px;
+    }
+    .go-zoom-ends span {
+      display: inline;
+    }
+    .go-zoom-page {
+      padding: 14px 28px 24px;
+    }
+  }
+  @media (width >= 64rem) {
+    .go-zoom {
+      --zoom-bar: 80px;
+    }
+    .go-zoom-top {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      align-items: center;
+      gap: 56px;
+      /* The first screen is the whole of the window, with the two of them in the middle of it. */
+      min-height: calc(100svh - var(--zoom-bar));
+      padding-block: 24px 64px;
+    }
+    .go-zoom-say,
+    .go-zoom-say > div:first-child {
+      display: block;
+    }
+    .go-zoom-say .front-h1 {
+      padding-bottom: 28px;
+      font-size: clamp(3.75rem, 6.2vw, 5.875rem);
+    }
+    .go-zoom-say .front-lead {
+      font-size: 1.375rem;
+      line-height: 2rem;
+    }
+    .go-zoom-say .front-go-act {
+      margin-top: 30px;
+    }
+    .go-zoom-cv {
+      padding: 42px 44px 88px 46px;
+      font-size: clamp(1.25rem, 1.75vw, 1.5625rem);
+      line-height: 1.4;
+    }
+    .go-zoom-cv-name {
+      font-size: 2.25rem;
+      line-height: 2.75rem;
+    }
+    .go-zoom-cv-head {
+      margin: 16px 0 6px;
+    }
+    .go-zoom-beats {
+      padding-top: 120px;
+    }
+    .go-zoom-fit {
+      padding-top: 40px;
+    }
+    .go-zoom-alex p:first-child {
+      font-size: 1.3125rem;
+      line-height: 1.625rem;
+    }
+    .go-zoom-under {
+      font-size: 1.0625rem;
+      line-height: 1.5rem;
+    }
+  }
+
+  /* ---- the fall: the same parts on one stage, as high as the window, that stays while four screens go by ---- */
+  @media screen {
+    .go-zoom[data-live] {
+      /* The window at its tallest, so a phone's address bar going away leaves no strip of page under the stage. */
+      height: calc(100lvh + 400svh);
+      margin-top: calc(-1 * var(--zoom-bar));
+    }
+    [data-live] .go-zoom-stage {
+      position: sticky;
+      top: 0;
+      height: 100lvh;
+      overflow: hidden;
+      overflow: clip;
+    }
+    /* What the camera leaves. It is scaled about the dot, as one picture that is never drawn again. */
+    [data-live] .go-zoom-first {
+      position: absolute;
+      inset: 0 0 auto;
+      height: 100svh;
+      padding-top: var(--zoom-bar);
+      transform-origin: 0 0;
+    }
+    /* The script draws the full stop from here on, so that the one that grows is the one that was there. */
+    [data-live] .go-zoom-dot {
+      background: none;
+    }
+    [data-live] .go-zoom-hint {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      width: max-content;
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      line-height: 1rem;
+      font-weight: 600;
+      color: var(--color-jade);
+    }
+    .go-zoom-hint svg {
+      flex: none;
+      width: 24px;
+      height: 24px;
+      margin-bottom: 6px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .go-zoom-hint[data-flip] {
+      flex-direction: row-reverse;
+    }
+    .go-zoom-hint[data-flip] svg {
+      scale: -1 1;
+    }
+    [data-live] .go-zoom-sky {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      pointer-events: none;
+    }
+    [data-live] .go-zoom-beats {
+      position: absolute;
+      inset: 0 0 auto;
+      display: block;
+      padding-top: 0;
+      pointer-events: none;
+    }
+    [data-live] .go-zoom-still {
+      display: none;
+    }
+    /* White on the dark, with the dark drawn round each letter so a star behind one never breaks it. */
+    [data-live] .go-zoom-beat {
+      position: absolute;
+      right: var(--front-edge);
+      left: var(--front-edge);
+      opacity: 0;
+      color: var(--zoom-ink);
+      -webkit-text-stroke: 6px var(--zoom-ground);
+      paint-order: stroke fill;
+    }
+    [data-live] .go-zoom-beat b {
+      font-size: clamp(2.125rem, 10vw, 4rem);
+      line-height: 1;
+    }
+    [data-live] .go-zoom-beat span {
+      margin-top: 12px;
+      font-size: 1.1875rem;
+      line-height: 1.625rem;
+      font-weight: 500;
+      color: var(--zoom-ink);
+    }
+    [data-live] .go-zoom-fit {
+      position: absolute;
+      inset: var(--zoom-bar) 0 auto;
+      display: flex;
+      flex-direction: column;
+      height: calc(100svh - var(--zoom-bar));
+      padding: 6px 12px 12px;
+      pointer-events: none;
+    }
+    /* The page has no ground of its own here: the dark under it is the script's, which was the full stop. */
+    [data-live] .go-zoom-page {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      min-height: 0;
+      background: none;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+    /* The plot takes the room that is left, and never less than it needs to be read. Where it can't have that, the page
+       is taller than its place, which the script takes as no room for the fall. */
+    [data-live] .go-zoom-graph {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+    }
+    [data-live] .go-zoom-plot {
+      flex: 1 1 9rem;
+      height: auto;
+      min-height: 9rem;
+    }
+    [data-live] .go-zoom-plot svg {
+      visibility: hidden;
+    }
+    [data-live] :is([data-part], .go-zoom-end) {
+      opacity: 0;
+    }
+    [data-live] .go-zoom-end {
+      flex: none;
+      width: 100%;
+      visibility: hidden;
+      pointer-events: auto;
+    }
+  }
+  /* A short window: the notes on the graph say what the line under it would. */
+  @media screen and (height < 720px) {
+    [data-live] .go-zoom-under {
+      display: none;
+    }
+  }
+  /* Under a finger the first screen is drawn once and then only scaled, which is what a phone does fastest. Its letters
+     soften as they leave, where a mouse's screen draws them again sharp. */
+  @media screen and (pointer: coarse) {
+    [data-live] .go-zoom-first {
+      will-change: transform;
+    }
+  }
+  @media screen and (width >= 64rem) {
+    [data-live] .go-zoom-beat span {
+      font-size: 1.5rem;
+      line-height: 2rem;
+    }
+    [data-live] .go-zoom-fit {
+      padding-bottom: 44px;
+    }
+    [data-live] .go-zoom-end {
+      margin-top: 8px;
+    }
+    [data-live] .go-zoom-end {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+  }
+}

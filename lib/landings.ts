@@ -10,14 +10,17 @@ import { asSender, carry, LANDING_NAME, senderIn } from "./with";
  *
  *   name    what a count says ("cv"). In an address it is "go-cv" (landingSender), which no affiliate can have
  *   called  what the board calls it
- *   split   whether /go sends people to it
+ *   split   whether /go sends people to it. Four do: with fewer pages in it a split reaches an answer sooner
  *
  * It reads no request, so a browser, the middleware and the tests run it as it ships.
  */
 export const LANDINGS = [
   { name: "roadmap", path: "/go/roadmap", called: "Landing: roadmap", split: true },
-  { name: "cv", path: "/go/cv", called: "Landing: CV", split: true },
+  { name: "cv", path: "/go/cv", called: "Landing: CV", split: false },
   { name: "video", path: "/go/video", called: "Landing: video", split: true },
+  { name: "final", path: "/go/final", called: "Landing: final_FINAL", split: true },
+  { name: "zoom", path: "/go/zoom", called: "Landing: zoom", split: false },
+  { name: "gallery", path: "/go/gallery", called: "Landing: gallery", split: false },
   // The ads page as it was, to hold the others against.
   { name: "start", path: "/start", called: "The ads page", split: true },
 ] as const;

@@ -1,0 +1,551 @@
+/*
+ * /go/final (decision 0069): a heap of badly named files under the mark's viewfinder, and the page one of them becomes.
+ *
+ * The heap is a group of radio buttons (Final.tsx). Here the chosen file goes to the viewfinder and its project shows, so the
+ * picture answers with no script. heap.ts adds the weight: with it, the stage is `data-live` and each file's place is the
+ * script's own transform. `data-dev` is on while a page develops, and everything that moves is under it and under
+ * no-preference, so without the script, with less motion asked for and on paper the page is whole and still.
+ */
+@layer components {
+  /* ---- the page: the title across, then the words beside the heap ---- */
+  .front-go-final .front-h1 {
+    /* The file's name is one word, so the title is as large as leaves it whole. */
+    font-size: min(8.7cqw, 2.75rem);
+    /* Little above the heap on a phone, so that as much of it as can be is in the first screen. */
+    padding-block: 8px 10px;
+  }
+  .front-go-final .front-go-act {
+    gap: 10px 24px;
+    margin-top: 12px;
+  }
+  .front-go-final .front-lead {
+    font-size: 1.0625rem;
+    line-height: 1.5rem;
+  }
+  .front-go-final .front-go-note {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .final {
+    margin-top: 14px;
+    min-width: 0;
+  }
+  @media (width >= 64rem) {
+    .front-go-final {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      /* The last row takes what the heap stands taller than the words by. */
+      grid-template-rows: auto auto 1fr;
+      column-gap: 56px;
+      align-items: start;
+    }
+    .front-go-final .front-h1 {
+      grid-column: 1 / 3;
+      padding-block: clamp(10px, 2.4svh, 26px) clamp(18px, 3svh, 32px);
+      font-size: clamp(3.25rem, 7.2cqw, 5.5rem);
+    }
+    .front-go-final .front-go-act {
+      display: grid;
+      /* The button keeps its own width. */
+      justify-items: start;
+      gap: 16px;
+      margin-top: 28px;
+    }
+    .front-go-final .front-lead {
+      font-size: 1.375rem;
+      line-height: 2rem;
+    }
+    .front-go-final .front-go-note {
+      font-size: 1rem;
+      line-height: 1.5rem;
+    }
+    /* The heap stands beside the words, and the field for a file of their own goes under them. */
+    .final {
+      display: contents;
+    }
+    .final-pic {
+      grid-area: 2 / 2 / 4 / 3;
+    }
+    .final-yours {
+      grid-area: 3 / 1;
+      align-self: start;
+      padding-top: 44px;
+    }
+    /* The wide heap has more files in it, and stands taller. A stage can't ask its own width, so the window's is asked. */
+    .final-stage {
+      --heap: 17rem;
+    }
+  }
+
+  /* ---- the stage: the viewfinder over the floor the files lie on ---- */
+  .final-stage {
+    --heap: 16rem;
+    container: final / inline-size;
+    position: relative;
+    overflow: hidden;
+    padding: 8px 8px var(--heap);
+    border-radius: 24px;
+    background: var(--color-mist);
+  }
+  .final-zone {
+    position: relative;
+    display: grid;
+    min-height: 13.75rem;
+    padding: 8px;
+    border-radius: 18px;
+    background: var(--color-wash);
+  }
+  /* The shutter: the mat goes mint for a moment as a file is taken. */
+  .final-zone::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--color-mint);
+    opacity: 0;
+  }
+  .final-corner {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    fill: none;
+    stroke: var(--color-ink);
+    stroke-width: 5;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+  .final-corner[data-at="b"] {
+    inset: auto 0 0 auto;
+    rotate: 180deg;
+  }
+  .final-idle {
+    grid-area: 1 / 1;
+    place-self: center;
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--color-ink);
+  }
+  .final-idle i {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  .final-stage:has(.final-pick:checked) .final-idle {
+    display: none;
+  }
+
+  /* ---- the page a file becomes ---- */
+  .final-cards {
+    grid-area: 1 / 1;
+    position: relative;
+    display: grid;
+    min-width: 0;
+  }
+  .final-card {
+    display: none;
+    align-content: start;
+    min-width: 0;
+    /* Room at its foot for the file it was made from. */
+    padding: 12px 14px calc(2rem + 20px);
+    border-radius: 12px;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 1px rgb(14 15 18 / 0.06), 0 8px 18px -12px rgb(14 15 18 / 0.3);
+    transform-origin: 2rem calc(100% - 1.5rem);
+  }
+  .final-stage:has(.final-pick[data-makes="small-planets"]:checked) .final-card[data-makes="small-planets"],
+  .final-stage:has(.final-pick[data-makes="power-demand"]:checked) .final-card[data-makes="power-demand"],
+  .final-stage:has(.final-pick[data-makes="galaxy-distances"]:checked) .final-card[data-makes="galaxy-distances"],
+  .final-stage:has(.final-pick[data-makes="volunteer-rota"]:checked) .final-card[data-makes="volunteer-rota"],
+  .final-stage:has(.final-pick[data-makes="yours"]:checked) .final-card[data-makes="yours"] {
+    display: grid;
+  }
+  .final-side,
+  .final-main {
+    min-width: 0;
+  }
+  /* The address is for a page with room. On a phone the question comes first. */
+  .final-addr {
+    display: none;
+    overflow: hidden;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    color: var(--color-graphite);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .final-addr b {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .final-q {
+    margin-bottom: 8px;
+    font-size: 1rem;
+    line-height: 1.16;
+    letter-spacing: -0.015em;
+    text-wrap: wrap;
+  }
+  /* What the work found: the largest words in the page, over its graph. */
+  .final-found {
+    margin-bottom: 9px;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.16;
+    letter-spacing: -0.02em;
+  }
+  .final-chart {
+    --front-chart-bar: 8px;
+    --front-chart-gap: 7px;
+    font-size: 0.75rem;
+  }
+  .final-chart .front-chart-row {
+    gap: 3px 10px;
+  }
+  /* The finding over it says as much, where there is no room for both. */
+  .final-chart .front-chart-title {
+    display: none;
+  }
+  /* The file's name, laid over the title while it is rewritten into the question. The script places it and writes it. */
+  .final-was {
+    position: absolute;
+    z-index: 1;
+    margin: 0;
+    overflow-wrap: anywhere;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .final-stage[data-dev="1"] .final-was {
+    visibility: visible;
+  }
+  .final-stage[data-dev="1"] .final-q {
+    visibility: hidden;
+  }
+  .final-stage[data-dev="1"] .final-main {
+    opacity: 0;
+  }
+  /* Theirs: the question and the graph are still to come, and the button is in it. */
+  .final-graph {
+    display: grid;
+    place-items: center;
+    min-height: 3.25rem;
+    margin-bottom: 10px;
+    border: 1.5px dashed var(--color-field);
+    border-radius: 10px;
+    font-size: 0.8125rem;
+    color: var(--color-graphite);
+  }
+  .final-card[data-makes="yours"] {
+    padding-bottom: calc(2rem + 30px);
+  }
+  /* What a hand can do next, under the viewfinder. It takes no room, and the files lie over it. */
+  .final-hint {
+    height: 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.875rem;
+    color: var(--color-graphite);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .final-stage:not(:has(.final-pick:checked)) .final-hint,
+  .final-stage[data-live]:not([data-invite]) .final-hint {
+    visibility: hidden;
+  }
+
+  /* ---- a file ---- */
+  .final-item {
+    display: contents;
+  }
+  .final-item[data-wide] {
+    display: none;
+  }
+  /* The radio button is there for the keyboard and a screen reader. Its file is what shows. */
+  .final-pick {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .final-file {
+    --px: var(--x);
+    --py: var(--y);
+    --pa: var(--a);
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 2rem;
+    padding: 0 12px 0 9px;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-surface);
+    box-shadow: 0 1px 2px rgb(14 15 18 / 0.08), 0 5px 10px -7px rgb(14 15 18 / 0.35);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--color-ink);
+    white-space: nowrap;
+    /* In a reader's own large text a long name is cut short, so that every file fits between the walls. */
+    max-width: calc(100cqw - 24px);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    transform: translate(calc(-50% + var(--px, 0) * 1px), calc(50% - var(--py, 236) * 1px)) rotate(calc(var(--pa, 0) * 1rad));
+  }
+  .final-file span {
+    overflow: hidden;
+    padding-block: 0.2em;
+    text-overflow: ellipsis;
+  }
+  .final-file svg {
+    flex: none;
+    fill: none;
+    stroke: var(--color-graphite);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .final-file[data-mine] {
+    border-color: var(--color-jade);
+    box-shadow: 0 0 0 1px var(--color-jade), 0 5px 10px -7px rgb(14 15 18 / 0.35);
+  }
+  .final-pick:focus-visible + .final-file {
+    z-index: 4;
+    outline: 3px solid var(--color-jade);
+    outline-offset: 2px;
+  }
+  /* Chosen, with no script to carry it: it lies at the foot of its page. */
+  .final-stage:not([data-live]) .final-pick:checked + .final-file {
+    bottom: calc(var(--heap) + 18px);
+    left: 26px;
+    max-width: calc(100% - 52px);
+    transform: none;
+  }
+  /* With the script, a file is wherever the script's transform puts it, and a finger on it carries it and scrolls nothing. */
+  .final-stage[data-live] .final-file {
+    top: 0;
+    bottom: auto;
+    left: 0;
+    cursor: grab;
+    touch-action: none;
+    will-change: transform;
+  }
+  .final-stage[data-live] .final-file[data-up] {
+    z-index: 3;
+    cursor: grabbing;
+  }
+  .final-stage[data-live] .final-pick:checked + .final-file {
+    cursor: grab;
+  }
+
+  /* ---- a wider heap: more files, and the page's graph beside its title ---- */
+  @container final (width >= 37.5rem) {
+    .final-item[data-wide] {
+      display: contents;
+    }
+    .final-file {
+      --px: var(--wx);
+      --py: var(--wy);
+      --pa: var(--wa);
+    }
+    /* The question stands to one side, and what was found fills the rest, with its graph the largest thing in the page. */
+    .final-zone {
+      min-height: 17rem;
+    }
+    .final-card {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
+      column-gap: 28px;
+      padding: 18px 22px calc(2rem + 26px);
+    }
+    .final-addr {
+      display: block;
+      margin-bottom: 8px;
+    }
+    .final-q {
+      font-size: 1.1875rem;
+      line-height: 1.18;
+    }
+    .final-found {
+      margin-bottom: 16px;
+      font-size: 1.875rem;
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      text-wrap: balance;
+    }
+    .final-chart {
+      --front-chart-bar: 15px;
+      --front-chart-gap: 12px;
+      font-size: 0.9375rem;
+    }
+    .final-chart .front-chart-row {
+      gap: 5px 10px;
+    }
+    .final-chart .front-chart-title {
+      display: block;
+      font-size: 0.875rem;
+    }
+    .final-graph {
+      min-height: 7rem;
+      margin-bottom: 14px;
+    }
+  }
+
+  /* ---- under the stage: what is real, and a file of their own ---- */
+  .final-pic {
+    min-width: 0;
+  }
+  .final-yours {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding-top: 14px;
+  }
+  /* The field is Astryx's own, so only its width and the button's place are said here. */
+  .final-yours > :first-child {
+    max-width: 24rem;
+  }
+  .final-yours > .astryx-button {
+    justify-self: start;
+  }
+
+  /* ---- no script, less motion asked for, or paper: the first file is in, and its page is whole ---- */
+  @media print, (scripting: none), (prefers-reduced-motion: reduce) {
+    .final-stage:not(:has(.final-pick:checked)) .final-card:first-child {
+      display: grid;
+    }
+    .final-stage:not(:has(.final-pick:checked)) .final-idle {
+      display: none;
+    }
+    .final-stage:not(:has(.final-pick:checked)):not([data-live]) .final-hint {
+      visibility: visible;
+    }
+    .final-stage:not(:has(.final-pick:checked)):not([data-live]) .final-item:first-of-type .final-file {
+      bottom: calc(var(--heap) + 18px);
+      left: 26px;
+      transform: none;
+    }
+  }
+  @media print, (scripting: none) {
+    .final-yours {
+      display: none;
+    }
+  }
+
+  /* ---- what moves: a file held over the viewfinder, and a page developing ---- */
+  @media (prefers-reduced-motion: no-preference) {
+    .final-corner {
+      transition: translate var(--duration-fast, 140ms) var(--ease-standard, ease);
+    }
+    .final-stage[data-over] .final-corner[data-at="a"] {
+      translate: 7px 7px;
+    }
+    .final-stage[data-over] .final-corner[data-at="b"] {
+      translate: -7px -7px;
+    }
+    .final-stage[data-dev] .final-zone::before {
+      animation: final-shutter 420ms ease-out both;
+    }
+    .final-stage[data-dev] .final-corner[data-at="a"] {
+      animation: final-focus 420ms ease-out both;
+      --to: 8px;
+    }
+    .final-stage[data-dev] .final-corner[data-at="b"] {
+      animation: final-focus 420ms ease-out both;
+      --to: -8px;
+    }
+    .final-stage[data-dev] .final-card {
+      animation: final-page 340ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+    }
+    .final-stage[data-dev] .final-addr {
+      animation: final-in 260ms 300ms ease-out both;
+    }
+    /* Once the name has been rewritten into the question ("2"): what was found, then the graph, whose bars grow from nothing. */
+    .final-stage[data-dev="2"] .final-main > * {
+      animation: final-in 300ms 80ms ease-out both;
+    }
+    .final-stage[data-dev="2"] .final-main > :nth-child(2) {
+      animation-delay: 240ms;
+    }
+    .final-stage[data-dev="2"] .final-chart > * {
+      animation: final-in 260ms 380ms ease-out both;
+    }
+    .final-stage[data-dev="2"] .final-chart > :nth-child(2) {
+      animation-delay: 470ms;
+    }
+    .final-stage[data-dev="2"] .final-chart > :nth-child(3) {
+      animation-delay: 560ms;
+    }
+    .final-stage[data-dev="2"] .final-chart > :nth-child(4) {
+      animation-delay: 650ms;
+    }
+    .final-stage[data-dev="2"] .final-chart .front-chart-row i,
+    .final-stage[data-dev="2"] .final-chart .front-chart-pair i::before {
+      transform-origin: 0 50%;
+      animation: final-grow 560ms 440ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    .final-stage[data-dev="2"] .final-chart > :nth-child(2) i,
+    .final-stage[data-dev="2"] .final-chart > :nth-child(2) i::before {
+      animation-delay: 530ms;
+    }
+    .final-stage[data-dev="2"] .final-chart > :nth-child(3) i,
+    .final-stage[data-dev="2"] .final-chart > :nth-child(3) i::before {
+      animation-delay: 620ms;
+    }
+    .final-stage[data-dev="2"] .final-chart > :nth-child(4) i,
+    .final-stage[data-dev="2"] .final-chart > :nth-child(4) i::before {
+      animation-delay: 710ms;
+    }
+  }
+  @keyframes final-shutter {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    25% {
+      opacity: 1;
+    }
+  }
+  @keyframes final-focus {
+    30% {
+      translate: var(--to) var(--to);
+    }
+  }
+  @keyframes final-page {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+  }
+  @keyframes final-in {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+  @keyframes final-grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @media print {
+    .final-stage {
+      break-inside: avoid;
+    }
+  }
+}
