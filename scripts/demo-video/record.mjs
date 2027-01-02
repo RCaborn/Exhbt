@@ -1,5 +1,5 @@
 // Records the demo film from the running site: node scripts/demo-video/record.mjs [wide] [tall]
-// What it needs and what it makes is in public/video/README.md.
+// What it needs and what it makes is in scripts/demo-video/README.md.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

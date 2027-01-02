@@ -1,7 +1,7 @@
 import { ExampleLine } from "@/components/front/Alex";
 
 /**
- * The demo, recorded from the site itself (public/video/README.md). Two cuts of one video: a tall one for phones and a wide one.
+ * The demo, recorded from the site itself (scripts/demo-video/README.md). Two cuts of one video: a tall one for phones and a wide one.
  * The stylesheet shows the one that fits, and `preload="none"` asks for neither, so pressing play fetches only the one in view.
  * It never plays by itself and never repeats.
  */

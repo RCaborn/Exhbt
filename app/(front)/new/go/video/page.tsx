@@ -16,7 +16,7 @@ import "@/components/front/go/go.css";
 export const metadata = landingMetadata("/go/video", "Watch coursework become a page", "A short demo of Exhbt, from a finished report to a project on a page of its own.");
 export const dynamic = "force-dynamic";
 
-/** What the video shows, in its own order (public/video/README.md). */
+/** What the video shows, in its own order (scripts/demo-video/README.md). */
 const STEPS = [
   "Alex types a name, says where they’re heading and adds a finished report.",
   "Exhbt reads the report and marks the numbers in it while the AI writes.",
