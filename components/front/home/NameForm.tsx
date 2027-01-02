@@ -25,9 +25,10 @@ function lettersOf(name: string): string {
  * A name typed here is seen as an address and as a page. It stays in this page: nothing is sent and nothing is kept until
  * the button is pressed, and then it goes to the start (lib/start/given.ts). The field has no `name`, so a browser with no
  * script can't put what was typed in an address either: its button opens the start, which asks. `to` is the start,
- * and `example` the address that is Alex's.
+ * and `example` the address that is Alex's. `sender` goes along: with no script as a field of the form, whose own address a
+ * browser would lose.
  */
-export function NameForm({ to, action, example, note, children }: { to: string; action: string; example: string; note?: ReactNode; children: ReactNode }) {
+export function NameForm({ to, action, example, note, sender = null, children }: { to: string; action: string; example: string; note?: ReactNode; sender?: string | null; children: ReactNode }) {
   const field = useRef<HTMLInputElement>(null);
   const shown = useRef<HTMLParagraphElement>(null);
   const [typed, setTyped] = useState("");
@@ -69,7 +70,7 @@ export function NameForm({ to, action, example, note, children }: { to: string; 
     e.preventDefault();
     if (name) {
       countLeaving(to);
-      return location.assign(carry(to, senderIn(location.search)) + givenHash({ name, link: address }));
+      return location.assign(carry(to, sender ?? senderIn(location.search)) + givenHash({ name, link: address }));
     }
     setAsked(true);
     field.current?.focus();
@@ -103,6 +104,7 @@ export function NameForm({ to, action, example, note, children }: { to: string; 
         <Button type="submit" size="lg" variant="ink">
           {action}
         </Button>
+        {sender && <input type="hidden" name="with" value={sender} />}
       </form>
       <p id={`${id}-line`} role="status" className="front-name-line">
         {line}

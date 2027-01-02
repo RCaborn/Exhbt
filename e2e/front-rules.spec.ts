@@ -6,6 +6,7 @@ import { demoExhbts } from "../lib/exhbt";
 import { barsOf, EXAMPLES, foundTitle, graphOf, type GraphKey } from "../lib/front/example-graphs";
 import { foundersPreview, frontGraphs, frontStory, frontTells } from "../lib/front/preview";
 import { adsPageAt, homeSwitchFor, isHomeSwitch, isNewPath, newPageAt, NEW_PAGES } from "../lib/home-switch";
+import { GO_PAGES } from "../lib/landings";
 import { isPersonsPage } from "../lib/hosts";
 import { sign } from "../lib/signed";
 import { isPassPart, PASS_SECONDS, passCookie, passFor, passGood, startPass, startPassGood, TRY_HOME_COOKIE, TRY_START_COOKIE } from "../lib/try-first";
@@ -70,7 +71,7 @@ test.describe("The founders' preview", () => {
 });
 
 test.describe("The addresses", () => {
-  test("seven public addresses have a new page and so have the example's projects, and nothing else under or beside them does", () => {
+  test("seven public addresses have a new page and so have the example's projects and the landing pages, and nothing else under or beside them does", () => {
     expect(Object.keys(NEW_PAGES)).toHaveLength(7);
     for (const [at, page] of Object.entries(NEW_PAGES)) {
       expect(newPageAt(at)).toBe(page);
@@ -87,9 +88,14 @@ test.describe("The addresses", () => {
       expect(newPageAt(`/demo/${slug}`, false)).toBe(`/new/demo/${slug}`);
       expect(newPageAt(`/demo/${slug}`, true)).toBe(`/new/demo/${slug}/graph`);
     }
+    for (const { path: at } of GO_PAGES) {
+      const src = readFileSync(path.join(ROOT, `app/(front)${newPageAt(at)}/page.tsx`), "utf8");
+      expect(src, at).toContain(`<Frame at="${at}" ads`);
+      expect(src, at).toContain(`export const dynamic = "force-dynamic"`);
+    }
     for (const page of ["", "graph/"]) expect(existsSync(path.join(ROOT, `app/(front)/new/demo/[slug]/${page}page.tsx`))).toBe(true);
     for (const own of ["/new/demo/small-planets", "/new/demo/small-planets/graph"]) expect(isNewPath(own)).toBe(true);
-    for (const no of ["", "/demo/", "/demo/small-planets/", "/demo/small-planets/more", "/demo/small-planets/graph", "/demo/Small-Planets", "/demo/%2e%2e", "/demo/..", "/pricing/more", "/pricing/", "/Pricing", "/login", "/legal/privacy", "/new", "/new/pricing", "__proto__", "constructor", "toString"]) expect(newPageAt(no), no).toBeUndefined();
+    for (const no of ["", "/demo/", "/demo/small-planets/", "/demo/small-planets/more", "/go", "/go/", "/go/start", "/go/nothing", "/go/cv/", "/demo/small-planets/graph", "/demo/Small-Planets", "/demo/%2e%2e", "/demo/..", "/pricing/more", "/pricing/", "/Pricing", "/login", "/legal/privacy", "/new", "/new/pricing", "__proto__", "constructor", "toString"]) expect(newPageAt(no), no).toBeUndefined();
   });
   test("the ads page has a second page for when the start is open, drawn for each request, and no other address does", () => {
     const own = adsPageAt(NEW_PAGES["/start"], true);
@@ -116,7 +122,7 @@ test.describe("The addresses", () => {
   });
   test("nothing on a new page asks the browser which page it is on", () => {
     const pages = (readdirSync(path.join(ROOT, "app/(front)"), { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx")).map((f) => path.join("app/(front)", f));
-    expect(pages.length).toBe(12);
+    expect(pages.length).toBe(18);
     const asks = pages.flatMap((p) => [...reached(p, "server").keys()].filter((f) => /\busePathname\b/.test(readFileSync(path.join(ROOT, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""))).map((f) => wayTo(reached(p, "server"), f)));
     expect(asks).toEqual([]);
   });

@@ -71,7 +71,7 @@ Do Not Track, Global Privacy Control, robots and 60 a minute for each connection
 
 **It asks Stripe and Storage** what `/api/health` asks, for four seconds at most, and says so when they don't answer. It shows no key and emails nobody.
 
-**A split test** will be read here: a new first page goes in `lib/our-pages.ts`, `lib/board/names.ts` and `WAYS_IN` in `lib/board/starts.ts`, and is then a line in "Which page gets people started?". Nothing sends visitors to one page or another yet.
+**A split test** will be read here: a new first page goes in `lib/our-pages.ts`, `lib/board/names.ts` and `WAYS_IN` in `lib/board/starts.ts`, and is then a line in "Which page gets people started?". `/go` sends visitors to one page or another since 2 January 2027, and the landing pages have one list for all of this, `lib/landings.ts` (decision 0070).
 
 ## Where it lives
 

@@ -1,3 +1,4 @@
+import { LANDINGS } from "../landings";
 import { NO_SUCH_PAGE } from "../our-pages";
 import type { Step } from "../start/steps";
 
@@ -22,7 +23,7 @@ const NAMES: Record<string, string> = {
   "/pricing": "Pricing",
   "/universities": "For universities",
   "/unsubscribed": "Unsubscribed",
-  "/start": "The ads page",
+  ...Object.fromEntries(LANDINGS.map((l) => [l.path, l.called])),
   "/demo": "The example",
   "/demo/small-planets": "Example: small planets",
   "/demo/power-demand": "Example: power demand",

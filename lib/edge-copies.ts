@@ -1,4 +1,5 @@
 import { APEX, APP_HOST, isPersonsPage, MARKETING_HOST } from "./hosts";
+import { GO_PAGES, landingIn } from "./landings";
 import { inAppBrowser } from "./start/in-app";
 
 /**
@@ -38,7 +39,7 @@ const PAGES: Record<string, RegExp> = {
   [APP_HOST]: /^\/(?:login|login\/new|build)$/,
 };
 /** Whether a public address has a copy, for the two hosts the site itself answers at. A person's own address never has one: what they take down has to be gone at once. */
-export const hasCopy = (host: string, path: string): boolean => !!PAGES[host]?.test(path);
+export const hasCopy = (host: string, path: string): boolean => !!PAGES[host]?.test(path) || (host === MARKETING_HOST && GO_PAGES.some((l) => l.path === path));
 
 /** What may stand behind the "?" on www and has a copy of its own: the look an example is drawn in, and the name in somebody's link. (On app a name is counted as the start is drawn.) */
 const ASKED: Record<string, RegExp> = { look: /^[a-z0-9]{1,20}$/, with: /^[a-z0-9-]{1,30}$/ };
@@ -84,6 +85,8 @@ export async function copyOf(request: Request, release: string | undefined): Pro
   for (const [name, value] of url.searchParams) {
     const known = Object.hasOwn(ASKED, name) ? url.host === MARKETING_HOST && ASKED[name]!.test(value) : part && name === "_rsc";
     if (known && !asked.has(name)) asked.append(name, value);
+    // The start draws the same page whichever landing page somebody came by: its script reads the name (decision 0070).
+    else if (url.pathname === "/build" && !part && name === "with" && landingIn(`?with=${value}`)) continue;
     // A part's address says where the visitor stands, so what else is in it matters.
     else if (known || part || !FOLLOWED.test(name)) return null;
   }

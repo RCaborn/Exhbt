@@ -315,6 +315,8 @@ export type EventName =
   // Under the affiliate, and nothing of the visitor (decision 0062): their link was opened, and the start was opened from it. No props.
   | "affiliate_opened"
   | "affiliate_started"
+  // Under nobody: a new account came by one of our landing pages (decision 0070, lib/landing-signups.ts). props: page, by its name.
+  | "landing_signup"
   // Never under a user: a page view, and a press that leads to our other host (decisions 0021 and 0061, lib/page-counts.ts).
   | "page_view"
   | "page_next"
@@ -3804,6 +3806,8 @@ function memAdminRows(m: Mem, table: AdminTable, since: string | null): AdminRow
           .map((e) => ({ at: e.at, path: String(e.props.path ?? "/"), referrer: String(e.props.referrer ?? ""), isPortfolio: e.props.is_portfolio === true, from: typeof e.props.from === "string" ? e.props.from : null, via: String(e.props.via ?? ""), missing: e.props.missing === true }));
       case "pagePresses":
         return m.events.filter((e) => e.name === "page_next" && after(e.at)).map((e) => ({ at: e.at, from: String(e.props.from ?? ""), to: String(e.props.to ?? "") }));
+      case "landingSignups":
+        return m.events.filter((e) => e.name === "landing_signup" && after(e.at)).map((e) => ({ at: e.at, page: String(e.props.page ?? "") }));
       case "aiCalls":
         return m.aiCalls
           .filter((c) => after(c.at ?? now))

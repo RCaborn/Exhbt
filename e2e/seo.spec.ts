@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { demoExhbts } from "../lib/exhbt";
+import { LEGAL_UPDATED } from "../lib/legal";
 import { MARKETING_HOST, portfolioHost } from "../lib/hosts";
 import { AS_IT_WAS, asItWas } from "./as-it-was";
 import { buildAhead, NO_ONES_ID } from "./helpers";
@@ -162,7 +163,7 @@ test.describe("marketing pages", () => {
     const xml = await (await request.get("/sitemap.xml")).text();
     expect(xml).toContain(`<loc>https://${MARKETING_HOST}</loc>`);
     expect(xml).toContain(`<loc>https://${MARKETING_HOST}/pricing</loc>`);
-    expect(xml).toMatch(new RegExp(`<loc>https://${MARKETING_HOST.replace(/\./g, "\\.")}/legal/privacy</loc>\\s*<lastmod>\\d{4}-\\d\\d-\\d\\d</lastmod>`));
+    expect(xml).toMatch(new RegExp(`<loc>https://${MARKETING_HOST.replace(/\./g, "\\.")}/legal/privacy</loc>\\s*<lastmod>${LEGAL_UPDATED.privacy}</lastmod>`));
     expect(xml).not.toContain("/start");
     expect(xml).not.toContain("/roadmap");
     // The example portfolio is kept out of search (decision 0038).

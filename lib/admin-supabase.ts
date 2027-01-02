@@ -165,6 +165,12 @@ async function read(db: SupabaseClient, table: AdminTable, since: string | null)
       );
       return { truncated: r.truncated, rows: r.rows.map((p) => ({ at: p.created_at, from: p.came_from ?? "", to: p.went_to ?? "" })) };
     }
+    case "landingSignups": {
+      const r = await readAll<{ created_at: string; page: string | null }>((a, b) =>
+        ranged(db.from("events").select("created_at, page:props->>page").eq("name", "landing_signup")).order("created_at", { ascending: false }).order("id").range(a, b),
+      );
+      return { truncated: r.truncated, rows: r.rows.map((s) => ({ at: s.created_at, page: s.page ?? "" })) };
+    }
     case "aiCalls": {
       type R = { user_id: string | null; step: string; model: string; input_tokens: number; output_tokens: number; cost_usd: number | string; created_at: string };
       const r = await readAll<R>((a, b) =>

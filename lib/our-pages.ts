@@ -1,3 +1,4 @@
+import { GO_PAGES } from "./landings";
 import { STEPS } from "./start/steps";
 
 /**
@@ -8,7 +9,7 @@ import { STEPS } from "./start/steps";
  * on purpose: /admin and the routes isCountedPath skips, /lab, and people's own pages, which are only ever "portfolio".
  */
 export const OUR_PAGES: readonly string[] = [
-  "/", "/what-is-an-exhbt", "/how-to-read-an-exhbt", "/pricing", "/universities", "/unsubscribed", "/start",
+  "/", "/what-is-an-exhbt", "/how-to-read-an-exhbt", "/pricing", "/universities", "/unsubscribed", "/start", ...GO_PAGES.map((l) => l.path),
   "/demo", "/demo/small-planets", "/demo/power-demand", "/demo/galaxy-distances", "/demo/volunteer-rota",
   "/legal/privacy", "/legal/terms", "/legal/cookies",
   "/affiliates", "/affiliates/terms", "/affiliates/kit", "/affiliates/join", "/affiliates/dashboard",

@@ -107,11 +107,12 @@ export default async function AdminBoardPage({ searchParams }: { searchParams: P
             {b.look.unread.length > 0 && <p className="board-small">Couldn&rsquo;t check {list(b.look.unread)} just now.</p>}
           </PageSection>
 
-          <PageSection id="starts" title={b.starts.ok ? b.starts.data.title : "Which page gets people started?"} lead={b.starts.ok && b.starts.data.starters.length ? `The dot is the share of a page’s views that went straight to the start. The line is how far luck alone could move it.${b.starts.data.starters.some((s) => s.page === "/start") ? " The ads page’s job field counts as a start." : ""}` : undefined}>
+          <PageSection id="starts" title={b.starts.ok ? b.starts.data.title : "Which page gets people started?"} lead={b.starts.ok && b.starts.data.starters.length ? `The dot is the share of a page’s views that went straight to the start. The line is how far luck alone could move it.${b.starts.data.starters.some((s) => s.page === "/start") ? " The ads page’s job field counts as a start." : ""}${b.starts.data.starters.some((s) => s.page === "/go/roadmap") ? " So does the roadmap landing page’s." : ""}` : undefined}>
             <Read part={b.starts}>
               {(s) => (
                 <>
                   {s.starters.length ? <Starts of={s.starters} /> : <p className="text-graphite">Nobody has opened a page with a start button in this time.</p>}
+                  {s.accounts && <p className="board-small">{s.accounts}{s.starters.some((x) => x.page === "/start" && x.accounts) ? " The ads page’s are only the ones /go sent there, so they can’t be set beside its views." : ""}</p>}
                   {s.weeks ? (
                     <Weeks key={range} {...s.weeks} />
                   ) : (

@@ -13,6 +13,7 @@ import { getStore, isSupabaseConfigured, memorySnapshot, type AICall, type Event
  *   GET  /dev/events?tag=<tag>  what carries the tag now: events (name, userId, props, at), AI calls (userId, step) and
  *                               roadmaps (ipHash, createdAt)
  *   GET  /dev/events?pages=<ISO time>  every page view and press kept since then, whoever's, for e2e/page-counts.spec.ts
+ *   GET  /dev/events?signups=<page>  the new accounts that came by a landing page (landing_signup), for e2e/landings.spec.ts
  */
 
 type Seed = {
@@ -52,7 +53,12 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   if (notHere()) return new NextResponse("Not found", { status: 404 });
-  const since = new URL(req.url).searchParams.get("pages");
+  const ask = new URL(req.url).searchParams, landing = ask.get("signups");
+  if (landing) {
+    getStore();
+    return NextResponse.json(memorySnapshot()!.events.filter((e) => e.name === "landing_signup" && e.props.page === landing));
+  }
+  const since = ask.get("pages");
   if (since) {
     getStore();
     const rows = memorySnapshot()!.events.filter((e) => (e.name === "page_view" || e.name === "page_next") && e.at >= hourOf(since));

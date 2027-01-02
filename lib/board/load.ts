@@ -13,7 +13,7 @@ import { aroundPage, leavingTitle, pageRows, type Around, type PageRow } from ".
 import { emailsUsedUp, failedCalls, inOrder, lookLine, LOOK_BACK_DAYS, missing, openBucket, paidWithoutAccount, payments, payTwice, remindersStopped, twoPlans, unconfirmed, unconfirmedPeople, untold, untoldPeople, unfinished, unfinishedPeople, waiting, waitingPeople, type LookItem } from "./look";
 import { londonMidnight, saidAs, sinceOf, daysCovered, dayOfMonth, type BoardRange, type Period } from "./period";
 import { aiLines, cameFrom, makingLines, moneyLines, subsOf, type Line } from "./rest";
-import { starters, startsTitle, weeksOf, type Starter } from "./starts";
+import { accountsSaid, starters, startsTitle, weeksOf, type Starter } from "./starts";
 import { afterEmail, headline, landed, underHeadline, wayOf, type Way } from "./way";
 import type { Weeks } from "./weeks";
 
@@ -29,7 +29,7 @@ export type Board = {
   way: Part<{ way: Way; title: string; under: string }>;
   leaving: Part<{ title: string; pages: PageRow[]; around: Record<string, Around> }>;
   look: { line: string; items: LookItem[]; unread: string[] };
-  starts: Part<{ title: string; starters: Starter[]; weeks: Weeks | null }>;
+  starts: Part<{ title: string; starters: Starter[]; accounts: string | null; weeks: Weeks | null }>;
   from: Part<{ sites: Line[]; links: Line[] }>;
   money: Part<Line[]>;
   ai: Part<Line[]>;
@@ -80,8 +80,8 @@ export async function loadBoard(range: BoardRange, now = Date.now()): Promise<Bo
   const since = sinceOf(range, now);
   const back = lookBack(now);
   const longer = since && since < back ? since : since && back;
-  const [views, presses, events, profiles, subs, exhbts, roadmaps, calls, jobLinks, looks, people, stripe, open] = await Promise.all([
-    load(admin, "pageViews", since), load(admin, "pagePresses", since), load(admin, "events", longer), load(admin, "profiles", null), load(admin, "subscriptions", null),
+  const [views, presses, signups, events, profiles, subs, exhbts, roadmaps, calls, jobLinks, looks, people, stripe, open] = await Promise.all([
+    load(admin, "pageViews", since), load(admin, "pagePresses", since), load(admin, "landingSignups", since), load(admin, "events", longer), load(admin, "profiles", null), load(admin, "subscriptions", null),
     load(admin, "exhbts", null), load(admin, "roadmaps", null), load(admin, "aiCalls", since), load(admin, "jobLinks", null), load(admin, "looks", null),
     getStore().adminAccounts(admin, { q: "", page: 1, pageSize: 12 }).then((p) => p.rows, () => null),
     stripeState().catch(() => null), openBuckets().catch(() => null),
@@ -112,10 +112,10 @@ export async function loadBoard(range: BoardRange, now = Date.now()): Promise<Bo
     const pages = pageRows(flow);
     return { title: leavingTitle(pages), pages, around: Object.fromEntries(pages.map((x) => [x.page, aroundPage(flow, x.page, x)])) };
   });
-  const starts = part([views, presses], ([v, p]) => {
+  const starts = part([views, presses, signups], ([v, p, s]) => {
     const flow = flowOf(v, p);
-    const of = starters(flow);
-    return { title: startsTitle(of), starters: of, weeks: weeksOf(landed(flow), daysCovered(period, countingBegan(flow.views), now)) };
+    const of = starters(flow, s.filter((x) => !read || Date.parse(x.at) >= Date.parse(read)));
+    return { title: startsTitle(of), starters: of, accounts: accountsSaid(of), weeks: weeksOf(landed(flow), daysCovered(period, countingBegan(flow.views), now)) };
   });
 
   const paying = stripe && payments(stripe);
