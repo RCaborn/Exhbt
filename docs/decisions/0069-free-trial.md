@@ -20,7 +20,7 @@ When it ends they're on Free by the clock. No job has to run. Their projects, ad
 
 A trial is a row in `plan_trials`, and never one in `subscriptions`. Billing, affiliates, `/admin`'s numbers, the reminders and account deletion all read a live row there as somebody who pays. The table's primary key is the person, so two presses at once make one trial, and a second never moves its end.
 
-`planFor` in `lib/store.ts` asks in this order: a live subscription, a university's licence, a running trial, Free. `canStartTrial` in `lib/plan-rules.ts` is the one rule for who can have one, and `startTrialFor` in `lib/trial-server.ts` asks it again on the server.
+`planFor` in `lib/store.ts` asks in this order: a live subscription, a university's licence, a running trial, Free. `canStartTrial` in `lib/trial-rules.ts` is the one rule for who can have one, and `startTrialFor` in `lib/trial-server.ts` asks it again on the server.
 
 If the code arrives before the table does, a plan is worked out as if there were no trials, and the log says so. Nobody's page breaks, and starting one fails with a sentence. The offer isn't made either.
 

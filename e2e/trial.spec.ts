@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { planEndedEmail } from "../lib/email/templates/plan-notices";
 import { PLAN_NAMES, TRIAL_DAYS, TRIAL_PLAN } from "../lib/entitlements";
-import { canStartTrial, trialRunning, type PlanTrial, type TrialStanding } from "../lib/plan-rules";
+import { canStartTrial, trialRunning, type PlanTrial, type TrialStanding } from "../lib/trial-rules";
 import { lastTrialDay, trialEnd } from "../lib/trial";
 import { trialOn } from "../lib/trial-switch";
 import * as words from "../lib/trial-words";

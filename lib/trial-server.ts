@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { countFromConnection, giveBack } from "./connection-limit";
 import { TRIAL_PLAN } from "./entitlements";
-import { canStartTrial, trialRunning, type PlanTrial } from "./plan-rules";
+import { canStartTrial, trialRunning, type PlanTrial } from "./trial-rules";
 import { getStore } from "./store";
 import { lastTrialDay, trialEnd } from "./trial";
 import { trialSwitch } from "./trial-switch-server";

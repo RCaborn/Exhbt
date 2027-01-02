@@ -20,7 +20,7 @@ import { readCards } from "./jobs/cards";
 import type { JobCard } from "./jobs/lines";
 import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
-import { trialRunning, type PlanTrial, type TrialStanding } from "./plan-rules";
+import { trialRunning, type PlanTrial, type TrialStanding } from "./trial-rules";
 import { withRefresh, type RefreshNote } from "./refresh-note";
 import type { Answered } from "./updates";
 import { accountPlan, cleanQuery, VISITORS_EVENTS, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsAsk, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";

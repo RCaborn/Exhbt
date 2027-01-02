@@ -28,7 +28,7 @@ Free, Premium and Max differ by how many projects someone can keep, whether they
 
 Somebody on Free can buy a paid plan at `/account/billing` while Stripe is set up and its keys and prices agree (`paymentsOpen()` in `lib/stripe.ts`). Until then the pages say payments aren't open yet.
 
-Somebody on Free who has never had a plan can try Premium free, once, with no card (decision 0069). The days and the plan are `TRIAL_DAYS` and `TRIAL_PLAN` in `lib/entitlements.ts`, the words `lib/trial-words.ts`, the rule `canStartTrial` in `lib/plan-rules.ts`, and `lib/trial-server.ts` starts one. It is kept in `plan_trials`, never in `subscriptions`, whose live rows are people who pay. The switch is `EXHBT_TRIAL` (`lib/trial-switch.ts`). `/dev/trial` moves one in time for the tests.
+Somebody on Free who has never had a plan can try Premium free, once, with no card (decision 0069). The days and the plan are `TRIAL_DAYS` and `TRIAL_PLAN` in `lib/entitlements.ts`, the words `lib/trial-words.ts`, the rule `canStartTrial` in `lib/trial-rules.ts`, and `lib/trial-server.ts` starts one. It is kept in `plan_trials`, never in `subscriptions`, whose live rows are people who pay. The switch is `EXHBT_TRIAL` (`lib/trial-switch.ts`). `/dev/trial` moves one in time for the tests.
 
 ## What a person does
 

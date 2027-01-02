@@ -20,7 +20,7 @@ import { planStartedEmail } from "./email/templates/plan-started";
 import { TRIAL_PLAN } from "./entitlements";
 import { londonDay, type DetailOptions, type PaidPlanName } from "./plan-facts";
 import type { Move } from "./plan-move";
-import { trialRunning } from "./plan-rules";
+import { trialRunning } from "./trial-rules";
 import type { EventName, Store } from "./store";
 import { withinTime } from "./time-limit";
 import { lastTrialDay } from "./trial";
