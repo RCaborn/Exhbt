@@ -16,13 +16,15 @@ export const askedBy: string[] = [];
 export const failing = { upload: false };
 /** Columns this database hasn't got yet, as "table.column": naming one answers as Postgres and PostgREST do. */
 export const lacking = new Set<string>();
+/** Tables this database hasn't got yet: asked for alone, or along with a profile, each answers as PostgREST does. */
+export const missing = new Set<string>();
 /** What a refusal carries besides its words. */
 class Refused extends Error {
   constructor(message: string, readonly code: string) {
     super(message);
   }
 }
-const UNIQUE: Record<string, string[]> = { referrals: ["referred_id"], profiles: ["affiliate_name"] };
+const UNIQUE: Record<string, string[]> = { referrals: ["referred_id"], profiles: ["affiliate_name"], plan_trials: ["user_id"] };
 
 /** jsonb: keys shortest first, then by their bytes, at every depth. */
 function jsonb(v: unknown): unknown {
@@ -54,7 +56,9 @@ class Query {
   constructor(private readonly table: string) {}
   /** Every column named, but for what is written. */
   private named: string[] = [];
-  select(cols = "") { this.named.push(...cols.split(",").map((c) => c.trim())); return this; }
+  /** What hangs off a profile, asked for with it: "subscriptions(status)". The institution is the one they belong to, a trial is one or none, and the rest are lists. */
+  private along: string[] = [];
+  select(cols = "") { if (this.table === "profiles") this.along = [...cols.matchAll(/(\w+)\(/g)].map((m) => m[1]!); this.named.push(...cols.split(",").map((c) => c.trim())); return this; }
   insert(v: Row) { this.verb = "insert"; this.values = v; return this; }
   upsert(v: Row) { return this.insert(v); }
   update(v: Row) { this.verb = "update"; this.values = v; return this; }
@@ -94,6 +98,8 @@ class Query {
   single() { this.one = "must"; return this; }
   private run() {
     calls.push(`${this.table} ${this.verb}`);
+    if (missing.has(this.table)) throw new Refused(`Could not find the table 'public.${this.table}' in the schema cache`, "PGRST205");
+    for (const t of this.along) if (missing.has(t)) throw new Refused(`Could not find a relationship between '${this.table}' and '${t}' in the schema cache`, "PGRST200");
     for (const c of this.named) if (lacking.has(`${this.table}.${c}`)) throw new Refused(`column ${this.table}.${c} does not exist`, "42703");
     for (const c of Object.keys(this.values)) if (lacking.has(`${this.table}.${c}`)) throw new Refused(`Could not find the '${c}' column of '${this.table}' in the schema cache`, "PGRST204");
     const all = tables.get(this.table) ?? tables.set(this.table, []).get(this.table)!;
@@ -119,7 +125,10 @@ class Query {
     }
     const { by } = this;
     if (by) hit = [...hit].sort((a, b) => (by.up ? 1 : -1) * (a[by.col]! < b[by.col]! ? -1 : a[by.col]! > b[by.col]! ? 1 : 0));
-    return hit.slice(this.skip, this.skip + this.most);
+    const rows = hit.slice(this.skip, this.skip + this.most);
+    if (!this.along.length) return rows;
+    const its = (t: string, r: Row) => (t === "institutions" ? (tables.get(t)?.find((x) => x.id === r.institution_id) ?? null) : t === "plan_trials" ? (tables.get(t)?.find((x) => x.user_id === r.id) ?? null) : (tables.get(t) ?? []).filter((x) => x.user_id === r.id));
+    return rows.map((r) => ({ ...r, ...Object.fromEntries(this.along.map((t) => [t, its(t, r)])) }));
   }
   then(done: (r: { data: unknown; error: { message: string; code?: string } | null; count: number }) => unknown, fail?: (e: unknown) => unknown) {
     return Promise.resolve()
@@ -186,6 +195,7 @@ const rpc = async (name: string, args: Row) => {
 const deleteUser = async (id: string) => {
   tables.set("profiles", (tables.get("profiles") ?? []).filter((r) => r.id !== id));
   tables.set("subscriptions", (tables.get("subscriptions") ?? []).filter((r) => r.user_id !== id));
+  tables.set("plan_trials", (tables.get("plan_trials") ?? []).filter((r) => r.user_id !== id));
   for (const r of tables.get("referrals") ?? []) for (const c of ["referrer_id", "referred_id", "paid_by"]) if (r[c] === id) r[c] = null;
   for (const r of tables.get("events") ?? []) if (r.user_id === id) r.user_id = null;
   return { error: null };

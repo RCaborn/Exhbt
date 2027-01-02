@@ -17,13 +17,16 @@
 import type { PlanEmail, PlanEmailLinks } from "./email/templates/plan-email";
 import { planEndedEmail, planReminderEmail, planRenewedEmail, type EndedWhy } from "./email/templates/plan-notices";
 import { planStartedEmail } from "./email/templates/plan-started";
+import { TRIAL_PLAN } from "./entitlements";
 import { londonDay, type DetailOptions, type PaidPlanName } from "./plan-facts";
 import type { Move } from "./plan-move";
+import { trialRunning } from "./plan-rules";
 import type { EventName, Store } from "./store";
 import { withinTime } from "./time-limit";
+import { lastTrialDay } from "./trial";
 
 export type NoticeDeps = {
-  store: Pick<Store, "emailFor" | "planFor" | "claimEventOnce" | "returnEvent" | "logEvent" | "latestEventWith">;
+  store: Pick<Store, "emailFor" | "planFor" | "claimEventOnce" | "returnEvent" | "logEvent" | "latestEventWith"> & Partial<Pick<Store, "trialStanding">>;
   send: (email: { to: string; key: string } & PlanEmail) => Promise<unknown>;
   /** The site's origin, for the links in the email. */
   origin: () => Promise<string>;
@@ -119,8 +122,12 @@ export const tellRenewed = (deps: NoticeDeps, p: PlanOf & { renewedAt: string; p
 
 /** `once`: which ending this is, so that somebody who undoes one and ends the plan again is told again. */
 export const tellEnded = (deps: NoticeDeps, p: PlanOf & { endsAt: string; stopped: boolean; why: EndedWhy; paidAt: string | null; cameOff?: number; owed?: { until: string | null }; once: string }) =>
-  tell(deps, p.userId, kept(p, "ended", londonDay(p.endsAt), p.once), async (links) =>
-    planEndedEmail({ ...p, next: await deps.store.planFor(p.userId, { subscription: p.subscription, at: p.endsAt }), links }));
+  tell(deps, p.userId, kept(p, "ended", londonDay(p.endsAt), p.once), async (links) => {
+    const next = await deps.store.planFor(p.userId, { subscription: p.subscription, at: p.endsAt });
+    // A plan bought during a free trial and ended before the trial is over gives the trial back (decision 0069), which is no other plan of theirs.
+    const trial = next === TRIAL_PLAN ? (await deps.store.trialStanding?.(p.userId))?.trial : null;
+    return planEndedEmail({ ...p, next, ...(trial?.plan === next && trialRunning(trial, Date.parse(p.endsAt)) && { trial: lastTrialDay(trial.endsAt) }), links });
+  });
 
 /** Whether a reminder for this renewal has gone. */
 export const reminded = async (store: Pick<Store, "latestEventWith">, p: Omit<PlanOf, "plan"> & { early: boolean; renewsAt: string }): Promise<boolean> =>

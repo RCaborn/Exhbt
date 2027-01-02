@@ -20,6 +20,7 @@ import { readCards } from "./jobs/cards";
 import type { JobCard } from "./jobs/lines";
 import type { PickExtras } from "./jobs/pick";
 import { normaliseLayout, publicLayout, type PortfolioLayout, type PublicLayout } from "./portfolio-layout";
+import { trialRunning, type PlanTrial, type TrialStanding } from "./plan-rules";
 import { withRefresh, type RefreshNote } from "./refresh-note";
 import type { Answered } from "./updates";
 import { accountPlan, cleanQuery, VISITORS_EVENTS, type AdminAccountDetail, type AdminPublishNumbers, type AdminAccountRow, type AdminAccountsAsk, type AdminAccountsPage, type AdminRows, type AdminTable } from "./admin-types";
@@ -28,6 +29,7 @@ import { sbAdminAccount, sbAdminAccounts, sbAdminRows, sbIsAdmin, sbPublishNumbe
 import { claimOnce } from "./claim-once";
 import { keptAt } from "./page-counts";
 import { storableFetch } from "./storable";
+import { trialSwitch } from "./trial-switch-server";
 
 export type RoadmapRecord = {
   id: string;
@@ -284,6 +286,11 @@ export type EventName =
   // Stripe's page for that order was made (lib/open-payment.ts), so that a second isn't left open beside it. props: plan, price
   // (Stripe's id), facts (PLAN_FACTS_UPDATED) and session (the page, by Stripe's id); and left and replaces, as above, for a move.
   | "checkout_opened"
+  // A free trial began (decision 0069, lib/trial-server.ts). props: plan, and ends (the moment it does). It is never a sale, and
+  // nothing that counts money reads it. Beside it, with no user so that deleting an account doesn't start the count again, one for each
+  // start from a connection. props: ipHash and claim.
+  | "trial_started"
+  | "trial_counted"
   | "username_claimed"
   /** A name somebody on Free was told they can't have (decision 0045). Counted by person, with no name in it. */
   | "username_refused"
@@ -571,10 +578,21 @@ export interface Store {
 
   /* Phase 2: portfolios and exhbts (docs/phase-2.md) */
   /**
-   * The plan that applies now: an active subscription, else an institution licence, else free. With `once`, the one that will
-   * apply when that subscription (Stripe's id) is over, on the day it stops.
+   * The plan that applies now: an active subscription, else an institution licence, else a free trial that is running (while
+   * lib/trial-switch.ts is on), else free. With `once`, the one that will apply when that subscription (Stripe's id) is over, on
+   * the day it stops. A database without the trials' table has no trials: it is logged, and nobody's page stops for it.
    */
   planFor(userId: string, once?: { subscription: string; at: string }): Promise<Plan>;
+  /**
+   * What decides whether somebody can have the free trial, and the one they've had (decision 0069), in one query. Null when the
+   * database hasn't the trials' table yet, which is logged: then there is no trial to offer.
+   */
+  trialStanding(userId: string): Promise<TrialStanding | null>;
+  /**
+   * Starts their free trial. One for each account, ever: asked twice, or by two tabs at once, it gives back the first with the end
+   * it always had, and `began` is false. It checks nothing else (startTrialFor in lib/trial-server.ts does). Null without the table.
+   */
+  startTrial(userId: string, trial: PlanTrial): Promise<{ trial: PlanTrial; began: boolean } | null>;
   /** A person's profile, for any page. Never their aim: a public page reads this. */
   getPortfolioProfile(userId: string): Promise<PortfolioProfile>;
   /** The same with their aim, for the owner's own builder only. Never call it for a page anyone else can open. */
@@ -964,9 +982,19 @@ const ideaFields = (p: Project) => ({
 });
 
 /** What the database said, with its code, which tells one refusal from another (lib/affiliates-server.ts). */
+/** What Postgres and PostgREST say of the free trials' table while it isn't there: of itself, and asked for along with a profile. */
+const NO_TRIALS_TABLE = ["42P01", "PGRST205", "PGRST200"];
+type TrialRow = { plan: PlanTrial["plan"]; started_at: string; ends_at: string };
+const fromTrialRow = (r: TrialRow): PlanTrial => ({ plan: r.plan, startedAt: r.started_at, endsAt: r.ends_at });
 const fault = ({ message, code }: { message: string; code?: string }) => Object.assign(new Error(message), { code });
 /** Whether a live subscription couldn't be saved because its account has been deleted: the database's own word (23503, no such profile), and no other failure. */
 export const accountGone = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === "23503";
+/** What was read, or undefined while the trials' table isn't there, which is logged. Any other fault is thrown, as `check` throws it. */
+function orNoTrials<T>(res: { data: T; error: { message: string; code?: string } | null }): T | undefined {
+  if (!res.error || !NO_TRIALS_TABLE.includes(res.error.code ?? "")) return check(res);
+  console.error("plan_trials isn't in this database, so there are no free trials: apply supabase/migrations/20270102000000_plan_trials.sql.", res.error.message);
+  return undefined;
+}
 function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
   if (res.error) throw fault(res.error);
   return res.data;
@@ -1375,11 +1403,12 @@ function supabaseStore(): Store {
           .in("outcome", ["asked", "approved", "declined"]),
       ]);
       // Referrals: only this person's side. Who they referred, and who referred them, stays out.
-      const [referralsMade, referredBy, usage, ai] = await Promise.all([
+      const [referralsMade, referredBy, usage, ai, trial] = await Promise.all([
         db.from("referrals").select("*").eq("referrer_id", userId),
         db.from("referrals").select("status, created_at").eq("referred_id", userId).maybeSingle(),
         sbEventsOf(db, userId),
         sbAiUsageOf(db, userId),
+        db.from("plan_trials").select("*").eq("user_id", userId).maybeSingle(),
       ]);
       return {
         exportedAt: new Date().toISOString(),
@@ -1393,6 +1422,7 @@ function supabaseStore(): Store {
         files: files.data,
         curatedLinks: links.data,
         subscriptions: subs.data,
+        freeTrial: trial.data,
         savedIdeas: saved.data,
         teamMemberships: memberships.data,
         teammatesOnYourExhbts: teammates.data,
@@ -1447,9 +1477,41 @@ function supabaseStore(): Store {
       const prof = check(
         await db.from("profiles").select("institution_id, institutions(licence_end)").eq("id", userId).maybeSingle(),
       ) as { institution_id: string | null; institutions: { licence_end: string | null } | null } | null;
+      const at = once ? Date.parse(once.at) : Date.now();
       const end = prof?.institutions?.licence_end;
-      if (prof?.institution_id && (!end || Date.parse(end) >= (once ? Date.parse(once.at) : Date.now()))) return "institutional";
-      return "free";
+      if (prof?.institution_id && (!end || Date.parse(end) >= at)) return "institutional";
+      if (!(await trialSwitch())) return "free";
+      const trial = orNoTrials(await db.from("plan_trials").select("plan, started_at, ends_at").eq("user_id", userId).maybeSingle()) as TrialRow | null;
+      return trial && trialRunning(fromTrialRow(trial), at) ? trial.plan : "free";
+    },
+    async trialStanding(userId) {
+      const row = orNoTrials(
+        await db
+          .from("profiles")
+          .select("institution_id, institutions(licence_end), subscriptions(status), plan_trials(plan, started_at, ends_at)")
+          .eq("id", userId)
+          .maybeSingle(),
+      ) as
+        | { institution_id: string | null; institutions: { licence_end: string | null } | null; subscriptions: { status: string }[]; plan_trials: TrialRow | TrialRow[] | null }
+        | null
+        | undefined;
+      if (row === undefined) return null;
+      const end = row?.institutions?.licence_end;
+      // One for each profile, so PostgREST gives the row itself, and a list from a version that doesn't see that.
+      const [trial] = [row?.plan_trials ?? []].flat();
+      return {
+        subscribed: Boolean(row?.subscriptions.length),
+        paying: Boolean(row?.subscriptions.some((s) => LIVE_SUBSCRIPTION_STATUSES.includes(s.status))),
+        licensed: Boolean(row?.institution_id) && (!end || Date.parse(end) >= Date.now()),
+        trial: trial ? fromTrialRow(trial) : null,
+      };
+    },
+    async startTrial(userId, { plan, startedAt, endsAt }) {
+      // The table has one row for a person, so of two presses at once the database lets one in and refuses the other.
+      const { error } = await db.from("plan_trials").insert({ user_id: userId, plan, started_at: startedAt, ends_at: endsAt });
+      if (error && error.code !== "23505") return orNoTrials({ data: null, error }) ?? null;
+      const row = check(await db.from("plan_trials").select("plan, started_at, ends_at").eq("user_id", userId).single()) as TrialRow;
+      return { trial: fromTrialRow(row), began: !error };
     },
     async getPortfolioProfile(userId) {
       const p = await storedProfile(userId);
@@ -2676,6 +2738,8 @@ type Mem = {
   plans: Map<string, Plan>;
   /** Stripe subscriptions by subscription id (billing). */
   subscriptions: Map<string, SubscriptionRecord>;
+  /** The free trial each person has had, by user id (decision 0069). */
+  trials: Map<string, PlanTrial>;
   jobLinks: Map<string, JobLink>;
   savedIdeas: Map<string, SavedIdea>;
   /** Teammates, keyed `${exhbtId}:${userId}` (decision 0013). */
@@ -2704,6 +2768,7 @@ const newMem = (): Mem => ({
   files: new Map(),
   plans: new Map(),
   subscriptions: new Map(),
+  trials: new Map(),
   jobLinks: new Map(),
   savedIdeas: new Map(),
   members: new Map(),
@@ -2761,6 +2826,7 @@ function memoryStore(): Store {
   m.files ??= new Map();
   m.plans ??= new Map();
   m.subscriptions ??= new Map();
+  m.trials ??= new Map();
   m.jobLinks ??= new Map();
   m.savedIdeas ??= new Map();
   m.members ??= new Map();
@@ -2979,6 +3045,7 @@ function memoryStore(): Store {
         files: [...m.files.values()].filter((f) => f.userId === userId).map((f) => ({ ...f })),
         curatedLinks: [...m.jobLinks.values()].filter((l) => l.userId === userId).map((l) => structuredClone(l)),
         subscriptions: [...m.subscriptions.values()].filter((x) => x.userId === userId).map((x) => ({ ...x })),
+        freeTrial: m.trials.has(userId) ? { ...m.trials.get(userId)! } : null,
         savedIdeas: [...m.savedIdeas.values()].filter((x) => x.userId === userId).map((x) => ({ ...x })),
         teamMemberships: [...m.members.values()].filter((x) => x.userId === userId).map((x) => ({ exhbtId: x.exhbtId, role: x.role, addedAt: x.addedAt })),
         teammatesOnYourExhbts: [...m.members.values()].filter((x) => mine.has(x.exhbtId)).map((x) => ({ ...x })),
@@ -3047,15 +3114,36 @@ function memoryStore(): Store {
       for (const c of m.aiCalls) if (c.userId === userId) c.userId = null;
       m.profiles.delete(userId);
       m.plans.delete(userId);
+      m.trials.delete(userId);
       if (userId.startsWith("dev-") && userId.includes("@")) forgetDevPassword(userId.slice(4));
     },
 
     async planFor(userId, once) {
-      // The development override wins, then a live subscription, then free.
+      // The development override wins, then a live subscription, then a free trial that is running, then free. Free is no plan to
+      // win with: somebody put back on Free can start a trial as anybody on Free can.
       const dev = m.plans.get(userId);
-      if (dev) return dev;
-      const sub = liveSubscription(userId, once?.subscription);
-      return sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub.plan : "free";
+      if (dev && dev !== "free") return dev;
+      const sub = dev ? null : liveSubscription(userId, once?.subscription);
+      if (sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status)) return sub.plan;
+      const trial = (await trialSwitch()) ? m.trials.get(userId) : undefined;
+      return trial && trialRunning(trial, once ? Date.parse(once.at) : Date.now()) ? trial.plan : "free";
+    },
+    async trialStanding(userId) {
+      const dev = m.plans.get(userId), trial = m.trials.get(userId);
+      const mine = [...m.subscriptions.values()].filter((s) => s.userId === userId);
+      const given = dev === "premium" || dev === "max";
+      return {
+        subscribed: given || mine.length > 0,
+        paying: given || (!dev && mine.some((s) => LIVE_SUBSCRIPTION_STATUSES.includes(s.status))),
+        licensed: dev === "institutional",
+        trial: trial ? { ...trial } : null,
+      };
+    },
+    async startTrial(userId, trial) {
+      // No await between the look and the write: one JavaScript thread, so two presses at the same moment take turns.
+      const had = m.trials.get(userId);
+      if (!had) m.trials.set(userId, { ...trial });
+      return { trial: { ...(had ?? trial) }, began: !had };
     },
     async getPortfolioProfile(userId) {
       const p = profile(userId);
@@ -3623,6 +3711,15 @@ export function setStoredCopiesForDevelopment(id: string, copies: { doc: unknown
   const e = g.__exhbtMem?.exhbts.get(id);
   if (!e) throw new Error("No such project.");
   Object.assign(e, { doc: structuredClone(copies.doc), published: structuredClone(copies.published) });
+}
+
+/** Development and tests only: gives somebody a trial with these dates, in place of any they had, or takes it away (app/dev/trial). */
+export function setTrialForDevelopment(userId: string, trial: PlanTrial | null) {
+  if (process.env.NODE_ENV === "production") throw new Error("Development only.");
+  const m = (g.__exhbtMem ??= newMem());
+  m.trials ??= new Map();
+  if (trial) m.trials.set(userId, trial);
+  else m.trials.delete(userId);
 }
 
 /** Read-only view of the in-memory store, for the dev pages and tests. */

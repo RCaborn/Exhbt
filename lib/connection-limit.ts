@@ -4,7 +4,7 @@ import { othersThan } from "./login-limits";
 import { getStore, type EventName } from "./store";
 
 /**
- * The start's limits by connection (decision 0045), each over the hours beside it. A connection is a hash of the network
+ * The start's limits by connection (decision 0045), and the free trial's, each over the hours beside it. A connection is a hash of the network
  * address (callerIpHash), which everyone on one Wi-Fi shares. The counts carry no user, so making another account, or
  * deleting one, doesn't start them again; the hash is cleared after about 48 hours (lib/ip-hashes.ts).
  *
@@ -18,6 +18,11 @@ export const CONNECTION_LIMITS = {
   username_claimed: { most: 40, hours: 24 },
   /** Drafts begun from the start on Free. */
   draft_started: { most: 40, hours: 24 },
+  /**
+   * Free trials begun (decision 0069), since each can put a page online without paying. A campus shares an address or two, so it is for
+   * a few lecture rooms on one day.
+   */
+  trial_counted: { most: 200, hours: 24 },
 } as const satisfies Partial<Record<EventName, { most: number; hours: number }>>;
 
 type Limited = keyof typeof CONNECTION_LIMITS;
