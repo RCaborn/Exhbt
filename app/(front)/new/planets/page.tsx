@@ -8,9 +8,9 @@ import { PlanetsTop } from "@/components/front/planets/PlanetsTop";
 import { Subjects } from "@/components/front/planets/Subjects";
 import { Row, Rows } from "@/components/front/Rows";
 import { frontGraphs } from "@/lib/front/preview";
-import { marketingMetadata } from "@/lib/seo";
+import { HOME_TITLE_NOW, marketingMetadata } from "@/lib/seo";
 
-export const metadata = marketingMetadata("home", { title: "Turn coursework into a page for employers · Exhbt" });
+export const metadata = marketingMetadata("home", { title: HOME_TITLE_NOW });
 
 // Per request, as Home is: the button and the graphs go by switches read at runtime.
 export const dynamic = "force-dynamic";
