@@ -10,7 +10,7 @@ import { buildAhead, warm } from "./helpers";
 import { switchOn } from "./start";
 
 /*
- * The three landing pages that move (decision 0070): /go/final's heap, /go/zoom's fall and /go/gallery's walk. What all six
+ * The three landing pages that move (decision 0070): /go/final's heap, /go/zoom's fall and /go/gallery's walk. What all seven
  * landing pages share, their buttons and the names on their links among it, is in e2e/landings.spec.ts.
  */
 const PAGES = ["/go/final", "/go/zoom", "/go/gallery"] as const;

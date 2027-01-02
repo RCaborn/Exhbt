@@ -1,6 +1,7 @@
 import { APEX, APP_HOST, isPersonsPage, MARKETING_HOST } from "./hosts";
 import { GO_PAGES, landingIn } from "./landings";
 import { inAppBrowser } from "./start/in-app";
+import { trialOn } from "./trial-switch";
 
 /**
  * FINISHED COPIES OF OUR PUBLIC PAGES, kept at Cloudflare's edge (decision 0064). worker.mjs stands in front of the site and does
@@ -125,7 +126,13 @@ export const nobodysPage = (path: string): boolean => /\.(?:php\d?|aspx?|jsp|cgi
 
 type Site = { fetch(request: Request, env: unknown, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> };
 type Shelf = { match(at: string): Promise<Response | undefined>; put(at: string, copy: Response): Promise<void>; delete(at: string): Promise<boolean> };
-type Settings = { CF_VERSION_METADATA?: { id?: string }; EXHBT_COPIES?: string };
+type Settings = { CF_VERSION_METADATA?: { id?: string }; EXHBT_COPIES?: string; EXHBT_TRIAL?: string };
+
+/**
+ * The free trial's landing page while the trial is off (decision 0070). It sends people on, with the words of their address, which a
+ * copy is drawn without. So everybody goes to the site, and a copy from when it was on is handed to nobody.
+ */
+const sentOn = (request: Request, env: Settings): boolean => new URL(request.url).pathname === "/go/trial" && !trialOn(env.EXHBT_TRIAL ?? "");
 
 /** When the copy was drawn, and the page's own headers that the shelf would act on. A visitor gets the page's own back. */
 const MADE = "x-copy-made";
@@ -182,7 +189,7 @@ export function door(site: Site, shelf: () => Shelf, now: () => number = Date.no
 
   return async function answer(request: Request, env: Settings, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     if (nobodysPage(new URL(request.url).pathname)) return new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
-    const copy = env.EXHBT_COPIES === "off" ? null : await copyOf(request, env.CF_VERSION_METADATA?.id);
+    const copy = env.EXHBT_COPIES === "off" || sentOn(request, env) ? null : await copyOf(request, env.CF_VERSION_METADATA?.id);
     if (!copy) return site.fetch(request, env, ctx);
 
     let kept = await look(copy.at);

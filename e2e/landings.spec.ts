@@ -1,5 +1,8 @@
 import type { Page } from "@playwright/test";
+import { priceEach, TRIAL_DAYS, TRIAL_PLAN } from "../lib/entitlements";
 import { GO_PAGES } from "../lib/landings";
+import { NOT_FOUND } from "../lib/not-found-words";
+import { CHARGED_TITLE, chargedAnswer, DAY_AFTER, landingNote, onDay, START_IT, STILL_YOURS } from "../lib/trial-words";
 import AxeBuilder from "./axe";
 import { expect, test } from "./editor-test";
 import { buildAhead, uniqueEmail, waitForBuilder, warm } from "./helpers";
@@ -19,7 +22,7 @@ const withIn = (page: Page) => new URL(page.url()).searchParams.get("with");
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(400_000);
-  await buildAhead(request, [...PAGES, "/start", "/go", "/build", "/roadmap/new", "/auth/dev", "/dev/home", "/dev/events?signups=cv", "/dev/start", "/dev/portfolio-kind", "/dev/payments"]);
+  await buildAhead(request, [...PAGES, "/start", "/go", "/build", "/roadmap/new", "/auth/dev", "/dev/home", "/dev/events?signups=cv", "/dev/start", "/dev/portfolio-kind", "/dev/payments", "/dev/pages?set=off", "/account/billing"]);
   await warm(request, [...PAGES, "/start"]);
 });
 test.beforeEach(async ({ page }) => {
@@ -153,7 +156,7 @@ test("a new account from the CV's page is counted once, by the hour and under no
 });
 
 test("each says near its button that a paid plan puts it online, and doesn't sell one while nobody can buy", async ({ page }) => {
-  for (const path of PAGES.filter((p) => p !== "/go/roadmap")) {
+  for (const path of PAGES.filter((p) => p !== "/go/roadmap" && p !== "/go/trial")) {
     const notes = page.locator("main p").filter({ hasText: /^Free to build/ });
     await page.request.get("/dev/payments?state=open", no);
     await page.goto(path);
@@ -197,4 +200,140 @@ test("nothing runs off the side from 320 pixels up, and axe finds nothing", asyn
       }
     }
   }
+});
+
+/* ---- /go/trial ---- */
+
+const trial = (page: Page, on: boolean) => page.request.get(`/dev/pages?set=${on ? "trial" : "off"}`, no);
+const day = (page: Page, n: number | "after") => page.getByRole("radio", { name: n === "after" ? "After the trial" : `Day ${n}`, exact: true });
+const line = (page: Page) => page.locator(".go-days-line > :visible");
+
+test("trial: each day shows what an employer sees, from the keyboard, and the day after says that the page has stopped opening", async ({ page }) => {
+  await page.goto("/go/trial");
+  const open = page.locator(".go-days-pic .front-mini"), gone = page.locator(".go-days-gone");
+  await expect(page.getByRole("radiogroup", { name: "Day of the trial" }).getByRole("radio")).toHaveCount(TRIAL_DAYS + 1);
+  await expect(day(page, 1)).toBeChecked();
+  // Past the script's own start, so that the arrows are its to answer.
+  await page.waitForLoadState("networkidle");
+  await day(page, 1).focus();
+  for (let n = 1; n <= TRIAL_DAYS; n++) {
+    await expect(day(page, n)).toBeChecked();
+    await expect(line(page)).toHaveText([onDay(n)]);
+    await expect(open).toBeVisible();
+    await expect(gone).toBeHidden();
+    await page.keyboard.press("ArrowRight");
+  }
+  await expect(day(page, "after")).toBeFocused();
+  await expect(day(page, "after")).toBeChecked();
+  await expect(gone).toContainText(NOT_FOUND);
+  await expect(open).toBeHidden();
+  await expect(line(page)).toContainText([DAY_AFTER]);
+  await expect(line(page)).toContainText([STILL_YOURS]);
+  // And by a press on a chip's edge, which is as much the button as its words are.
+  await page.locator(".go-day").nth(2).click({ position: { x: 5, y: 5 } });
+  await expect(line(page)).toHaveText([onDay(3)]);
+});
+
+test("trial: a day pressed before the script has come stays chosen", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/_next/static/**/*.js*", async (route) => (await held, route.continue()));
+  await page.goto("/go/trial", { waitUntil: "commit" });
+  await day(page, "after").check();
+  await expect(line(page)).toContainText([DAY_AFTER]);
+  release();
+  await page.waitForLoadState("networkidle");
+  await expect(day(page, "after")).toBeChecked();
+  await day(page, 2).check();
+  await expect(line(page)).toHaveText([onDay(2)]);
+});
+
+test("trial: the quiet link goes to Billing by way of the log-in, with the page's name or the affiliate's", async ({ page }) => {
+  for (const [words, name] of [["", "go-trial"], ["?utm_source=x", "go-trial"], ["?with=maya-c", "maya-c"]] as const) {
+    await page.goto(`/go/trial${words}`);
+    const link = page.getByRole("link", { name: START_IT });
+    await expect(link).toHaveAttribute("href", `/account/billing?with=${name}`);
+    await expect(page.getByRole("link", { name: "Build your exhbt" }).first()).toHaveAttribute("href", `/build?with=${name}`);
+    await link.click();
+    await expect(page).toHaveURL(/\/login\?/);
+    expect([withIn(page), new URL(page.url()).searchParams.get("next")]).toEqual([name, "/account/billing"]);
+  }
+});
+
+test("trial: it says by each button when the days start and what staying online costs, and sells nothing while nobody can buy", async ({ page }) => {
+  const price = priceEach(TRIAL_PLAN)!;
+  for (const [state, cost] of [["open", price], ["closed", undefined]] as const) {
+    await page.request.get(`/dev/payments?state=${state}`, no);
+    await page.goto("/go/trial");
+    await expect(page.locator("main p").filter({ hasText: /^Free to build/ })).toHaveText([landingNote(cost), landingNote(cost)]);
+    await page.getByText(CHARGED_TITLE).click();
+    await expect(page.getByText(chargedAnswer(cost))).toBeVisible();
+    await expect(page.getByText("£")).toHaveCount(cost ? 3 : 0);
+  }
+});
+
+test("trial: while it is off the address leads to the ads page with its words kept, and it is back as soon as the trial is", async ({ page }) => {
+  await trial(page, false);
+  for (const [words, to] of [["", "/start?with=go-trial"], ["?utm_source=x&with=maya-c", "/start?utm_source=x&with=maya-c"], ["?with=go-cv&via=a%20b", "/start?via=a+b&with=go-trial"]] as const) {
+    const res = await page.request.get(`/go/trial${words}`, no);
+    expect([res.status(), res.headers().location], words).toEqual([307, to]);
+    expect(res.headers()["cache-control"], words).toContain("no-store");
+    expect(await res.text(), words).not.toMatch(/free for|trial of/i);
+  }
+  await page.goto("/go/trial?utm_source=x");
+  await expect(page).toHaveURL(/\/start\?utm_source=x&with=go-trial$/);
+  await expect(page.getByText(/trial/i)).toHaveCount(0);
+  await page.locator(".front-name button").click();
+  await page.locator("#your-name").fill("Maya Clarke");
+  await page.locator(".front-name button").click();
+  await expect(page).toHaveURL(/\/build\?/);
+  expect(withIn(page)).toBe("go-trial");
+  await trial(page, true);
+  expect((await page.request.get("/go/trial", no)).status()).toBe(200);
+});
+
+test("trial: with no script the days can still be pressed, and both links take the name along", async ({ browser, page }) => {
+  const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() });
+  const p = await plain.newPage();
+  await p.goto("/go/trial");
+  await expect(line(p)).toHaveText([onDay(1)]);
+  await p.locator(".go-day").last().click({ position: { x: 5, y: 5 } });
+  await expect(p.locator(".go-days-gone")).toBeVisible();
+  await expect(line(p)).toContainText([DAY_AFTER]);
+  await p.getByRole("link", { name: START_IT }).click();
+  await expect(p).toHaveURL(/\/login\?.*with=go-trial/);
+  await p.goto("/go/trial");
+  await p.getByRole("link", { name: "Build your exhbt" }).first().click();
+  await expect(p).toHaveURL(/\/build\?with=go-trial$/);
+  await plain.close();
+});
+
+test("trial: on a small phone with letters twice the size nothing is cut or pushed off, on any day, and nothing on it moves", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/go/trial");
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  for (const n of [1, TRIAL_DAYS, "after"] as const) {
+    await day(page, n).check();
+    const out = await page.evaluate(() => {
+      const wide = document.documentElement.scrollWidth - innerWidth;
+      // A picture's page runs off its foot on purpose. Words don't.
+      const box = document.querySelector(".go-days-pic")!.getBoundingClientRect();
+      const cut = [...document.querySelectorAll(".go-day, .go-days-gone p, .go-days-line p, .go-days-pic .front-address, .front-go-have a")].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" || r.right > innerWidth || r.left < 0 || (e.closest(".go-days-pic") && r.bottom > box.bottom));
+      });
+      return { wide, cut: cut.map((e) => `${e.className} ${e.textContent}`) };
+    });
+    expect(out, String(n)).toEqual({ wide: 0, cut: [] });
+  }
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/go/trial");
+    await day(page, "after").check();
+    const found = await new AxeBuilder({ page }).include("#go-days").withTags(WCAG).analyze();
+    expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((x) => x.target).join(", ")}`), `${width}`).toEqual([]);
+  }
+  await day(page, 1).check();
+  // The chip's own colour is Astryx's to change. What is shown for the day changes at once.
+  expect(await page.locator(".go-days-see, .go-days-line").evaluateAll((all) => all.flatMap((e) => e.getAnimations({ subtree: true })).length)).toBe(0);
 });

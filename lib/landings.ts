@@ -21,6 +21,8 @@ export const LANDINGS = [
   { name: "final", path: "/go/final", called: "Landing: final_FINAL", split: true },
   { name: "zoom", path: "/go/zoom", called: "Landing: zoom", split: false },
   { name: "gallery", path: "/go/gallery", called: "Landing: gallery", split: false },
+  // Only while the free trial is on (lib/trial-switch.ts). Otherwise it sends people to the ads page (adsPageFor).
+  { name: "trial", path: "/go/trial", called: "Landing: free trial", split: false },
   // The ads page as it was, to hold the others against.
   { name: "start", path: "/start", called: "The ads page", split: true },
 ] as const;
@@ -50,6 +52,13 @@ export function splitTo(at: number, search: string): string {
 export function landingSender(name: GoPage["name"], said: unknown): string {
   const sender = asSender(said);
   return sender && !sender.startsWith(LANDING_NAME) ? sender : LANDING_NAME + name;
+}
+
+/** The ads page, for somebody whose landing page isn't here now: the words of the address are kept, and the name its links would have carried. */
+export function adsPageFor(name: GoPage["name"], asked: Record<string, string | string[] | undefined>): string {
+  const words = new URLSearchParams(Object.entries(asked).flatMap(([k, v]) => (k === "with" ? [] : [v ?? []].flat().map((one) => [k, one]))));
+  words.set("with", landingSender(name, asked.with));
+  return `/start?${words}`;
 }
 
 /** The landing page an address names, or null for an affiliate's name, a name that isn't on the list, and none. */

@@ -69,7 +69,7 @@ test.describe("The words", () => {
       expect(s).not.toMatch(/\b(just|simply|unlock|seamless)\b/i);
     }
     // Wherever somebody could send the page to an employer, it says that it stops opening.
-    for (const s of [words.offerEnds("x"), words.onTrial("x"), words.trialEnds("x"), words.PRICING_ANSWER]) expect(s).toContain("stops opening for other people");
+    for (const s of [words.offerEnds("x"), words.onTrial("x"), words.trialEnds("x"), words.PRICING_ANSWER, words.DAY_AFTER]) expect(s).toContain("stops opening for other people");
   });
   test("a plan ended while the trial runs on isn't said to leave them on another plan", () => {
     const o = { plan: "premium" as const, endsAt: "2027-01-05T10:00:00.000Z", stopped: true, next: "premium" as const, links: { billingUrl: "https://x.test/b", termsUrl: "https://x.test/t", privacyUrl: "https://x.test/p" } };
