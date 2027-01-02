@@ -4,6 +4,7 @@ import { affiliatesSwitch } from "./affiliates-switch-server";
 import { DAYS_HELD, DAYS_TO_PAY, joinProblem, mayWait, nameFrom, nameProblem, nameShown, nextPayment, notASale, paymentsIn, standing, stateOf, stillOpen, TAKEN, voidReason, type Charge, type State } from "./affiliates";
 import { runInBackground } from "./background";
 import { AFFILIATE_PENCE } from "./entitlements";
+import { countLandingSignup } from "./landing-signups";
 import { AFFILIATE_TERMS } from "./legal";
 import { allowView, asksNotToBeCounted, isVisit } from "./page-views";
 import { sign, verify } from "./signed";
@@ -70,10 +71,13 @@ function firstIn(user: SignedIn): number {
   return seen.has(user.id) ? 0 : (seen.add(user.id), Date.now());
 }
 
-/** `next` is where sign-in goes, with the sender in it when there is one. Nothing here may stop anybody signing in. */
+/** `next` is where sign-in goes, with the sender in it when there is one, or the landing page they came by (decision 0070). Nothing here may stop anybody signing in. */
 export async function recordSender(user: SignedIn, next: string): Promise<string> {
+  // Asked once: in development only the first answer says that somebody is new.
+  const newFor = Date.now() - firstIn(user);
+  await countLandingSignup(next, newFor);
   try {
-    if ((await affiliatesSwitch()) && Date.now() - firstIn(user) < NEW_FOR_MS) {
+    if ((await affiliatesSwitch()) && newFor < NEW_FOR_MS) {
       const name = senderIn(next);
       const sender = name && (await findOpen(name));
       const store = getStore();

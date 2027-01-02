@@ -8,7 +8,7 @@ import { lastDid, saysSomething } from "../lib/board/people";
 import { aiLines, cameFrom, makingLines, moneyLines, mostOf, siteName, subsOf } from "../lib/board/rest";
 import { list, share } from "../lib/board/say";
 import { clearlyMost, wilson } from "../lib/board/luck";
-import { axisEnd, starters, startsTitle, weeksOf } from "../lib/board/starts";
+import { accountsSaid, axisEnd, starters, startsTitle, weeksOf } from "../lib/board/starts";
 import { visitsNeeded, weeksSaid } from "../lib/board/weeks";
 import { afterEmail, dotLines, dotNote, dotsOf, dotStandsFor, headline, landed, startedIn, underHeadline, wayOf, type After } from "../lib/board/way";
 import { OUR_PAGES } from "../lib/our-pages";
@@ -344,6 +344,25 @@ test.describe("which page gets people started", () => {
   test("the ads page's two ways in both count, and a roadmap is a start from there alone", () => {
     const of = starters(flow([...walk(40, "/start"), ...walk(40, "/pricing", "/roadmap/new")], [...some(6, () => press("/start", "/build")), ...some(4, () => press("/start", "/roadmap/new"))]));
     expect(of.map((s) => [s.page, s.started, s.views])).toEqual([["/start", 10, 40], ["/pricing", 0, 40]]);
+  });
+
+  test("a job typed on the roadmap's landing page is a start, and a visit that lands on one is a visit", () => {
+    const f = flow([...walk(30, "/go/roadmap"), ...walk(30, "/go/cv", "/roadmap/new"), ...walk(10, "/go/roadmap", "/roadmap/new")], some(5, () => press("/go/roadmap", "/roadmap/new")));
+    expect(starters(f).map((s) => [s.page, s.started, s.views])).toEqual([["/go/roadmap", 15, 40], ["/go/cv", 0, 30]]);
+    expect(landed(f).visits).toBe(70);
+  });
+
+  test("a landing page has its new accounts beside its starts, and none is named until luck can't account for it", () => {
+    const f = flow([...walk(200, "/go/cv"), ...walk(200, "/go/video"), ...walk(200, "/start"), ...walk(200, "/")]);
+    const by = (cv: number, video: number, start = 0) => starters(f, [...some(cv, () => ({ page: "cv" })), ...some(video, () => ({ page: "video" })), ...some(start, () => ({ page: "start" })), { page: "nothing" }]);
+    expect(Object.fromEntries(by(3, 1, 2).map((s) => [s.page, s.accounts]))).toEqual({ "/": undefined, "/go/cv": 3, "/go/video": 1, "/start": 2 });
+    const early = "Too early to say which landing page brings the most new accounts.";
+    expect(accountsSaid(by(3, 1))).toBe(early);
+    expect(accountsSaid(by(0, 0))).toBe(early);
+    expect(accountsSaid(by(40, 5))).toBe("“Landing: CV” makes the largest share of its views into new accounts.");
+    // The ads page's are only some of its visitors', so it is never set beside the others.
+    expect(accountsSaid(by(3, 1, 190))).toBe(early);
+    expect(accountsSaid(starters(flow(walk(30, "/"))))).toBeNull();
   });
 
   test("a split test is worked out from visits, however many pages each saw", () => {

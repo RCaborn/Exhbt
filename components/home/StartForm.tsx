@@ -10,9 +10,9 @@ const BUILDER = "/roadmap/new";
 const letters = (s: string) => s.replace(/\s/g, "");
 
 /** What the address brought that the builder's gets too: an ad's utm_* and whoever sent them (lib/with.ts). */
-function carriedIn(search: string): Record<string, string> {
+function carriedIn(search: string, known: string | null): Record<string, string> {
   const ad = [...new URLSearchParams(search)].filter(([k, v]) => k.startsWith("utm_") && v).map(([k, v]) => [k, v.slice(0, 100)] as const);
-  const sender = senderIn(search);
+  const sender = known ?? senderIn(search);
   return { ...Object.fromEntries(ad), ...(sender ? { with: sender } : {}) };
 }
 
@@ -25,7 +25,8 @@ function carriedIn(search: string): Record<string, string> {
  * rest of an address, and nobody's log has it. The field takes the line breaks out of what is pasted, so the paste is kept as it came.
  *
  * The page is one finished copy for everybody (lib/edge-copies.ts), so what an ad put in its address is read here and not on the
- * server. `sender` is there already, for a press before this script has come: a page from somebody's link has a copy of its own.
+ * server. `sender` is there already, for a press before this script has come: a page from somebody's link has a copy of its own,
+ * and a landing page has its own name for everybody (landingSender, lib/landings.ts).
  *
  * The pill and the button inside it are concentric: the field is the button's height, so the gap
  * round the button is the pill's padding on every side. The field can shrink (min-w-0) and the
@@ -35,7 +36,7 @@ export function StartForm({ id, tone = "white", sender = null }: { id: string; t
   const field = useRef<HTMLInputElement>(null);
   const pasted = useRef("");
   const [carried, setCarried] = useState<Record<string, string>>(sender ? { with: sender } : {});
-  useEffect(() => setCarried(carriedIn(location.search)), []);
+  useEffect(() => setCarried(carriedIn(location.search, sender)), [sender]);
 
   const send = (e: FormEvent) => {
     countLeaving(BUILDER);

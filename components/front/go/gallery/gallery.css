@@ -1,0 +1,695 @@
+/* /go/gallery: the front of a small white gallery with the visitor's name over the door, and the rooms behind it.
+   Every class starts with gal-. The greys are the site's own, mixed: no colour here is new. */
+@layer components {
+  .gal-top,
+  .gal-walk {
+    /* The building's inks. A wall that faces you is the lightest; the walls beside you, the floor and a door's depth are
+       each a step darker, which is all that tells them apart. */
+    --gal-wall: color-mix(in srgb, var(--color-line) 50%, var(--color-mist));
+    --gal-side: color-mix(in srgb, var(--color-field) 14%, var(--color-line));
+    --gal-ceiling: var(--color-mist);
+    --gal-floor-ink: color-mix(in srgb, var(--color-field) 26%, var(--color-line));
+    --gal-edge: color-mix(in srgb, var(--color-field) 62%, var(--color-line));
+    --gal-figure: color-mix(in srgb, var(--color-field) 80%, var(--color-line));
+    --gal-bench: color-mix(in srgb, var(--color-graphite) 78%, var(--color-field));
+  }
+
+  /* ---- the first screen: the line, the building, the name ---- */
+  .gal-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gal-top .front-h1 {
+    padding: 10px 0 10px;
+  }
+  .gal-lead {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    text-wrap: pretty;
+  }
+  /* As wide as leaves the button in view under it. */
+  .gal-front {
+    container-type: inline-size;
+    position: relative;
+    justify-self: center;
+    width: min(100%, (100svh - 27rem) * 1.3);
+    min-width: min(100%, 15rem);
+    aspect-ratio: 100 / 77;
+    margin-top: 14px;
+  }
+  /* The pavement's line. */
+  .gal-front::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 13cqw;
+    height: max(1.5px, 0.3cqw);
+    background: var(--color-ink);
+  }
+  .gal-build {
+    position: absolute;
+    inset: 4.5cqw 18cqw 13cqw 3cqw;
+    border: max(1.5px, 0.3cqw) solid var(--color-ink);
+    border-bottom: 0;
+    background: var(--color-surface);
+    box-shadow: 5cqw 0 0 -0.2cqw var(--color-mist);
+  }
+  /* The coping along the top, a little wider than the wall. */
+  .gal-build::before {
+    content: "";
+    position: absolute;
+    inset: -1.5cqw -1.2cqw auto;
+    height: 1.5cqw;
+    border: max(1.5px, 0.3cqw) solid var(--color-ink);
+    background: var(--color-surface);
+  }
+  /* Somebody outside, for scale, reading the banner. */
+  .gal-front > .gal-visitor {
+    position: absolute;
+    bottom: 13cqw;
+    left: 87.5cqw;
+    display: block;
+    height: 18cqw;
+    fill: var(--color-ink);
+  }
+  .gal-fascia {
+    position: absolute;
+    inset: 0 0 auto;
+    display: grid;
+    place-items: center;
+    height: 27cqw;
+  }
+  /* The face draws wider letters at small sizes, which would change what was measured, so it keeps to the ones for large sizes. */
+  .gal-letters,
+  .gal-banner-name,
+  .gal-plate-words {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-variation-settings: "opsz" 96;
+    letter-spacing: -0.035em;
+    line-height: 0.96;
+    white-space: nowrap;
+  }
+  .gal-letters {
+    font-size: min(12.5cqw, 68cqw / var(--em));
+  }
+  .gal-letters[data-lines="2"] {
+    font-size: min(10.5cqw, 68cqw / var(--em));
+  }
+  /* Nobody's yet: the outlines of where the letters go. */
+  .gal-letters[data-empty] {
+    color: var(--color-line);
+  }
+  .gal-glazing {
+    position: absolute;
+    inset: auto 5cqw 0;
+    display: grid;
+    grid-template-columns: 1fr 19cqw;
+    height: 31cqw;
+    border: max(1.5px, 0.3cqw) solid var(--color-ink);
+    border-bottom: 0;
+  }
+  .gal-window {
+    width: 100%;
+    height: 100%;
+  }
+  .gal-window [data-ink="room"] {
+    fill: var(--gal-wall);
+  }
+  .gal-window [data-ink="floor"] {
+    fill: var(--gal-floor-ink);
+  }
+  .gal-window [data-ink="door"] {
+    fill: var(--gal-side);
+  }
+  .gal-window [data-ink="door-in"] {
+    fill: var(--gal-wall);
+  }
+  .gal-window [data-ink="pool"] {
+    fill: var(--color-surface);
+  }
+  .gal-window [data-ink="frame"] {
+    fill: var(--color-surface);
+    stroke: var(--color-ink);
+    stroke-width: 5;
+  }
+  .gal-window [data-ink="figure"] {
+    fill: var(--gal-edge);
+  }
+  .gal-window [data-ink="label"] {
+    fill: var(--color-surface);
+    stroke: var(--gal-edge);
+    stroke-width: 1.5;
+  }
+  /* Two glass leaves, each with its handle. */
+  .gal-door {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-left: max(1.5px, 0.3cqw) solid var(--color-ink);
+    background: var(--gal-wall);
+  }
+  .gal-door i {
+    position: relative;
+  }
+  .gal-door i + i {
+    border-left: max(1px, 0.22cqw) solid var(--color-ink);
+  }
+  .gal-door i::after {
+    content: "";
+    position: absolute;
+    top: 42%;
+    right: 1.5cqw;
+    width: max(1.5px, 0.45cqw);
+    height: 6cqw;
+    border-radius: 1cqw;
+    background: var(--color-ink);
+  }
+  .gal-door i + i::after {
+    right: auto;
+    left: 1.5cqw;
+  }
+  /* The banner hangs from an arm on the building's side. It is the first screen's one mint thing beside the button. */
+  .gal-banner {
+    position: absolute;
+    top: 9cqw;
+    left: 85cqw;
+    width: 10.5cqw;
+    height: 35cqw;
+    background: var(--color-mint);
+  }
+  .gal-banner::before {
+    content: "";
+    position: absolute;
+    top: -0.9cqw;
+    left: -3cqw;
+    width: 14.5cqw;
+    height: max(1.5px, 0.5cqw);
+    background: var(--color-ink);
+  }
+  .gal-banner-name {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    font-size: min(6cqw, 31cqw / var(--em));
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
+  /* The street's nameplate, on its two posts, with the address on it. */
+  .gal-plate {
+    position: absolute;
+    bottom: 2.6cqw;
+    left: 50%;
+    padding: 1.5cqw 3cqw 1.7cqw;
+    border: max(1.5px, 0.4cqw) solid var(--color-ink);
+    border-radius: 0.9cqw;
+    background: var(--color-surface);
+    transform: translateX(-50%);
+  }
+  .gal-plate::before,
+  .gal-plate::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 12%;
+    width: max(1.5px, 0.5cqw);
+    height: 3cqw;
+    background: var(--color-ink);
+  }
+  .gal-plate::after {
+    right: 12%;
+    left: auto;
+  }
+  .gal-plate-words {
+    font-size: min(5cqw, 82cqw / var(--em));
+    color: var(--color-graphite);
+  }
+  .gal-plate[data-mine] .gal-plate-words {
+    color: var(--color-ink);
+  }
+
+  .gal-act {
+    margin-top: 14px;
+    container-type: inline-size;
+  }
+  /* The field is solid, because people type in it. The button stands in it, as on the start's own field. */
+  .gal-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 560px;
+    min-height: 62px;
+    padding: 0 7px 0 22px;
+    border-radius: 31px;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 1.5px var(--color-ink), 0 14px 30px -18px rgb(14 15 18 / 0.5);
+  }
+  .gal-name:has(input:focus-visible) {
+    outline: 3px solid var(--color-jade);
+    outline-offset: 3px;
+  }
+  .gal-name input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 48px;
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    font-weight: 500;
+    outline: 0;
+  }
+  /* The ring goes round the whole field, so not round this as well. */
+  .gal-name input:focus-visible {
+    box-shadow: none;
+  }
+  .gal-name input::placeholder,
+  .gal-label-field::placeholder {
+    color: var(--color-graphite);
+    opacity: 1;
+  }
+  .gal-name button {
+    flex: none;
+  }
+  /* Too narrow for a name beside the button: the button goes under it. */
+  @container (width < 320px) {
+    .gal-name {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      padding: 6px 7px 7px;
+      border-radius: 28px;
+    }
+    .gal-name input {
+      flex: none;
+      width: 100%;
+      padding-inline: 15px;
+    }
+  }
+  .gal-line {
+    min-height: 1.25rem;
+    margin-top: 10px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    color: var(--color-graphite);
+    overflow-wrap: anywhere;
+  }
+  .gal-note {
+    max-width: 34em;
+    margin-top: 4px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--color-graphite);
+    text-wrap: pretty;
+  }
+  @media (width >= 64rem) {
+    .gal-top {
+      grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+      grid-template-rows: auto auto 1fr;
+      column-gap: 48px;
+      padding-top: 8px;
+    }
+    .gal-top .front-h1 {
+      align-self: end;
+      padding: 28px 0 26px;
+      font-size: clamp(3.75rem, 6.6vw, 6.25rem);
+    }
+    .gal-lead {
+      max-width: 24em;
+      font-size: 1.375rem;
+      line-height: 2rem;
+    }
+    .gal-front {
+      grid-area: 1 / 2 / 4 / 3;
+      align-self: center;
+      width: min(100%, (100svh - 13rem) * 1.3);
+      margin-top: 0;
+    }
+    .gal-act {
+      margin-top: 30px;
+    }
+    .gal-line,
+    .gal-note {
+      font-size: 0.9375rem;
+      line-height: 1.375rem;
+    }
+  }
+
+  /* ---- the rooms, as a list down one wall: with no script, with less motion asked for, and on paper ---- */
+  .gal-walk {
+    --gal-piece: min(100vw - 32px, 440px);
+    margin-top: 40px;
+    padding-block: 64px 72px;
+    border-top: 1.5px solid var(--color-ink);
+    border-bottom: 18px solid var(--gal-floor-ink);
+    background: var(--gal-wall);
+  }
+  .gal-world {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 72px;
+    width: 100%;
+    max-width: calc(var(--front-wide) + 2 * var(--front-edge));
+    margin-inline: auto;
+    padding-inline: var(--front-edge);
+  }
+  .gal-walk canvas,
+  .gal-cue {
+    display: none;
+  }
+  .gal-hang {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    justify-items: start;
+  }
+  .gal-yours-form {
+    display: contents;
+  }
+  /* A thin ink frame round a white mount, and the piece in it. */
+  .gal-frame {
+    width: min(100%, var(--gal-piece));
+    padding: 22px;
+    border: 5px solid var(--color-ink);
+    background: var(--color-surface);
+    box-shadow: 0 1px 0 rgb(14 15 18 / 0.08), 0 26px 30px -22px rgb(14 15 18 / 0.42);
+  }
+  .gal-frame .front-chart {
+    font-size: 0.8125rem;
+  }
+  .gal-joke {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .gal-joke [data-ink="ink"] {
+    fill: var(--color-ink);
+  }
+  .gal-joke [data-ink="line"] {
+    fill: var(--gal-edge);
+  }
+  .gal-joke [data-ink="mist"] {
+    fill: var(--color-mist);
+  }
+  .gal-joke [data-ink="mint"] {
+    fill: var(--color-mint);
+  }
+  .gal-joke [data-ink="wash"] {
+    fill: var(--color-wash);
+  }
+  .gal-joke line {
+    stroke: var(--color-ink);
+    stroke-width: 1;
+  }
+  .gal-joke text {
+    fill: var(--color-surface);
+    font-size: 10px;
+    font-weight: 600;
+  }
+  /* The empty frame is the button: a press anywhere in it is a press on the button. */
+  .gal-frame-empty {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 5 / 4;
+    padding: 12px;
+  }
+  .gal-way::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  /* A museum's label: a small white card beside the piece. */
+  .gal-label {
+    width: min(100%, var(--gal-piece));
+    padding: 12px 14px 13px;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 1px var(--color-line), 0 8px 12px -10px rgb(14 15 18 / 0.35);
+    font-size: 0.8125rem;
+    line-height: 1.1875rem;
+    color: var(--color-graphite);
+  }
+  .gal-label-by {
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .gal-label-title {
+    color: var(--color-ink);
+    text-wrap: pretty;
+  }
+  .gal-label-medium {
+    padding-bottom: 6px;
+  }
+  .gal-label .front-fact {
+    padding-top: 6px;
+    font-size: 0.75rem;
+    line-height: 1.0625rem;
+    color: var(--color-graphite);
+  }
+  .gal-label .gal-note {
+    margin-top: 2px;
+    font-size: 0.8125rem;
+    line-height: 1.1875rem;
+  }
+  /* The name on the last label is a field, set as a label's first line. */
+  .gal-label-field {
+    width: 100%;
+    height: 44px;
+    margin: -4px 0 6px;
+    border-bottom: 1.5px solid var(--color-field);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  /* The words on the first wall, as a gallery letters them straight onto it. */
+  .gal-words {
+    gap: 14px;
+    max-width: 34rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    color: var(--color-graphite);
+  }
+  .gal-words-title {
+    /* In a reader's own large text on a small phone, no larger than leaves "coursework" whole. */
+    font-size: min(clamp(2rem, 9.4vw, 2.75rem), 16vw);
+    line-height: 1;
+    letter-spacing: -0.037em;
+    color: var(--color-ink);
+    text-wrap: balance;
+  }
+  .gal-words-loan {
+    color: var(--color-ink);
+  }
+  .gal-words .front-fact {
+    padding-top: 0;
+    color: var(--color-graphite);
+  }
+  .gal-asked {
+    padding-bottom: 76px;
+  }
+  @media (width >= 64rem) {
+    .gal-walk {
+      --gal-piece: clamp(520px, 50vw, 780px);
+      margin-top: 72px;
+      padding-block: 96px 110px;
+    }
+    .gal-world {
+      gap: 110px;
+    }
+    .gal-hang:not(.gal-words) {
+      grid-template-columns: var(--gal-piece) 17.5rem;
+      gap: 32px;
+      align-items: end;
+    }
+    /* Down a long wall the pieces hang to one side, then the other. */
+    .gal-walk:not([data-walk]) .gal-room:nth-child(odd) > .gal-hang:not(.gal-words) {
+      justify-self: end;
+    }
+    .gal-frame {
+      padding: 48px 44px;
+      border-width: 8px;
+    }
+    .gal-frame .front-chart {
+      font-size: 1.0625rem;
+    }
+    .gal-label {
+      padding: 16px 18px 17px;
+      font-size: 0.9375rem;
+      line-height: 1.375rem;
+    }
+    .gal-label-by {
+      font-size: 1.0625rem;
+      line-height: 1.5rem;
+    }
+    .gal-label .front-fact,
+    .gal-label .gal-note {
+      font-size: 0.8125rem;
+      line-height: 1.1875rem;
+    }
+    .gal-frame-empty {
+      padding: 20px;
+    }
+    .gal-label {
+      width: 100%;
+    }
+    .gal-words-title {
+      font-size: 3.5rem;
+    }
+    .gal-words {
+      font-size: 1.125rem;
+      line-height: 1.6875rem;
+    }
+    .gal-asked {
+      padding-bottom: 120px;
+    }
+  }
+
+  /* ---- the same list stood up as rooms, once Walk.tsx says so. Not on paper. ---- */
+  @media screen {
+    /* The building's measures, which Walk.tsx reads from here: plain pixels, so it can.
+         --gal-p        how far the eye is from a thing drawn at its real size
+         --gal-clear    the height kept clear of a piece and its label, for the bar over them; a window too short for both stands further back
+         --gal-deep     from one facing wall to the next
+         --gal-door-at  a door's middle, from the middle of its wall
+         --gal-per      how much scroll a room takes */
+    .gal-walk[data-walk] {
+      --gal-p: 700px;
+      --gal-clear: 120px;
+      --gal-deep: 2100px;
+      --gal-door-at: 440px;
+      --gal-door-w: 240px;
+      --gal-door-h: 640px;
+      --gal-half: 640px;
+      --gal-floor: 340px;
+      --gal-ceil: 600px;
+      --gal-thick: 44px;
+      --gal-per: min(84svh, 660px);
+      height: calc((var(--gal-rooms) + 0.3) * var(--gal-per) + 100lvh);
+      margin-top: 28px;
+      padding: 0;
+      border: 0;
+    }
+    [data-walk] .gal-stage {
+      position: sticky;
+      top: 0;
+      height: 100lvh;
+      overflow: hidden;
+      background: var(--gal-wall);
+      contain: strict;
+    }
+    [data-walk] canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* Lettered on the wall over the way in, where the first screen's foot shows it. */
+    [data-walk][data-outside] .gal-cue {
+      position: absolute;
+      inset: 66px 0 auto;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 9px;
+      font-size: 0.8125rem;
+      line-height: 1.25rem;
+      font-weight: 600;
+      color: var(--color-graphite);
+    }
+    [data-walk] .gal-cue::after {
+      content: "";
+      width: 8px;
+      height: 8px;
+      margin-top: -5px;
+      border: solid var(--color-graphite);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    /* The point the eye looks at: the middle of the window as it is with the browser's bars showing, so nothing jumps when they hide. */
+    [data-walk] .gal-world {
+      position: absolute;
+      top: 50svh;
+      left: 50%;
+      display: block;
+      width: 0;
+      height: 0;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+    }
+    /* A room is that point, moved and sized by Walk.tsx to where its wall is. Its own layer, kept at the size it was drawn:
+       sharp when it is looked at, and not drawn again for every step on the way. */
+    [data-walk] .gal-room {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+    /* A room out of sight isn't shown. Its words stay for a screen reader, and its field for the keyboard. */
+    [data-walk] .gal-room[data-away] {
+      opacity: 0;
+      pointer-events: none;
+    }
+    /* A piece and its label, on the wall at the height of the eye. */
+    [data-walk] .gal-hang {
+      position: absolute;
+      top: 22px;
+      left: calc(var(--gal-piece) / -2);
+      width: var(--gal-piece);
+      max-width: none;
+      transform: translateY(-50%);
+    }
+  }
+  /* A window wider than a phone's: the door stands further off, so a piece is out of the window before the eye walks on. */
+  @media screen and (width >= 30rem) {
+    .gal-walk[data-walk] {
+      --gal-door-at: 760px;
+      --gal-half: 1000px;
+      --gal-deep: 2400px;
+    }
+  }
+  @media screen and (width >= 64rem) {
+    .gal-walk[data-walk] {
+      --gal-p: 1000px;
+      --gal-clear: 230px;
+      --gal-deep: 3000px;
+      --gal-door-at: 1020px;
+      --gal-door-w: 340px;
+      --gal-door-h: 780px;
+      --gal-half: 1340px;
+      --gal-floor: 440px;
+      --gal-ceil: 720px;
+      --gal-thick: 56px;
+      --gal-per: min(90svh, 800px);
+      margin-top: 40px;
+    }
+    /* The frame hangs in the middle of the wall and its label beside it, on the side away from the door. */
+    [data-walk] .gal-hang:not(.gal-words) {
+      top: -10px;
+      width: calc(var(--gal-piece) + 32px + 17.5rem);
+    }
+    [data-walk] [data-label="left"] > .gal-hang:not(.gal-words) {
+      left: calc(var(--gal-piece) / -2 - 32px - 17.5rem);
+      grid-template-columns: 17.5rem var(--gal-piece);
+    }
+    [data-walk] [data-label="left"] .gal-label {
+      order: -1;
+    }
+    [data-walk] .gal-hang.gal-words {
+      left: -17rem;
+      width: 34rem;
+    }
+  }
+  /* On paper the list is as the server sent it, wherever the walk had got to. */
+  @media print {
+    .gal-room {
+      opacity: 1 !important;
+      transform: none !important;
+      clip-path: none !important;
+    }
+  }
+}

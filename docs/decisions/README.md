@@ -85,3 +85,4 @@ Newest last. Add a line here when you add a decision.
 - [0066](0066-plans-that-renew.md): Paid plans keep the subscription law of 1 January 2027
 - [0067](0067-lines-for-a-job.md): Short lines for a CV or a form, from their own projects, over what a job's advert asks for
 - [0068](0068-moving-to-max.md): Moving from Premium to Max is an order of its own, with what is left of Premium off the price
+- [0070](0070-landing-pages.md): Landing pages at `/go`, each with an angle of its own, and `/go` sends each visitor to one of them

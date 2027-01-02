@@ -56,7 +56,7 @@ test.describe("The name, and joining", () => {
     for (const short of ["", "a", "ab"]) expect(nameProblem(short)).toBe("At least 3 letters");
     expect(nameProblem("a".repeat(31))).toBe("At most 30 letters");
     for (const bad of ["Maya", "ma ya", "maya!", "-maya", "maya-", "ma--ya", "zoë"]) expect(nameProblem(bad), bad).toBe("Letters, numbers and single hyphens only");
-    for (const ours of ["exhbt", "admin", "alex", "rory", "exhbt-help", "support", "google", "affiliates", "example"]) expect(nameProblem(ours), ours).toBe(TAKEN);
+    for (const ours of ["exhbt", "admin", "alex", "rory", "exhbt-help", "support", "google", "affiliates", "example", "go-cv", "go-roadmap", "go-anything"]) expect(nameProblem(ours), ours).toBe(TAKEN);
   });
 
   test("no university's own name and no swear word, for Home prints it; a society's and a person's are free", () => {

@@ -1,5 +1,6 @@
 import AxeBuilder from "./axe";
 import { expect, test, type Page } from "@playwright/test";
+import { GO_PAGES } from "../lib/landings";
 import { buildRoadmap, expectStep, uniqueEmail, unlockProjects, waitForResult, withoutFinish } from "./helpers";
 
 /**
@@ -73,6 +74,7 @@ const PUBLIC = [
   "/login/password",
   "/roadmap/new",
   "/start",
+  ...GO_PAGES.map((l) => l.path),
   "/demo",
   "/demo/small-planets",
   "/demo/power-demand",

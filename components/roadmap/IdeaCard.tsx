@@ -21,6 +21,7 @@ export function IdeaCard({
   chosen = false,
   anchor,
   className = "",
+  as: Heading = "h2",
 }: {
   idea: Project;
   control?: React.ReactNode;
@@ -28,11 +29,13 @@ export function IdeaCard({
   chosen?: boolean;
   anchor?: string;
   className?: string;
+  /** The title's place in the outline: a level down under a section's own heading. */
+  as?: "h2" | "h3";
 }) {
   return (
     <div className={`rounded-[16px] border p-5 sm:p-6 ${chosen ? "border-ink ring-1 ring-ink" : "border-line"} ${className}`.trim()}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="text-[1.375rem]">{idea.title}</h2>
+        <Heading className="text-[1.375rem]">{idea.title}</Heading>
         <div className="flex flex-wrap items-center gap-3">
           <span className="chip font-mono">
             {idea.weeks} {idea.weeks === 1 ? "week" : "weeks"}

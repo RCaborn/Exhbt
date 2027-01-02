@@ -2,7 +2,7 @@ import { AFFILIATE_PENCE, PRICE_PENCE } from "./entitlements";
 import { APEX, usernameClaimProblem } from "./hosts";
 import { CHANGE_OF_MIND_DAYS } from "./legal";
 import type { Affiliate, Referral } from "./store";
-import { NAME_MAX } from "./with";
+import { LANDING_NAME, NAME_MAX } from "./with";
 
 /**
  * AFFILIATES: somebody shares their link, a new student pays for a first year, and the sender gets AFFILIATE_PENCE in their
@@ -57,7 +57,7 @@ const MANY_IN_A_MONTH = 5;
 /* ---------------- The name, and joining ---------------- */
 
 export { NAME_MAX };
-/** Ours, on top of the names an exhbt's address keeps back (lib/hosts.ts). */
+/** Ours, on top of the names an exhbt's address keeps back (lib/hosts.ts). So is every name that starts as a landing page's does (decision 0070). */
 const OURS = ["alex", "rory", "founder", "founders", "affiliate", "affiliates"];
 export const TAKEN = "Somebody has that one";
 /** Home prints the name over our own page: "Leeds Uni sent you" would be the university's word, unless the rest says it's a society. */
@@ -69,7 +69,7 @@ const RUDE = /fuck|nigg(er|a)|faggot|bitch|hitler|(^|-)(shit|cunt|wank|wanker|tw
 export function nameProblem(name: string): string | null {
   if (name.length < 3) return "At least 3 letters";
   if (name.length > NAME_MAX) return `At most ${NAME_MAX} letters`;
-  const no = OURS.includes(name) ? TAKEN : usernameClaimProblem(name);
+  const no = OURS.includes(name) || name.startsWith(LANDING_NAME) ? TAKEN : usernameClaimProblem(name);
   if (!no) return RUDE.test(name) || (A_UNIVERSITY.test(name) && !A_SOCIETY.test(name)) ? "Use your own name, or your society’s" : null;
   return /^[a-z0-9]([a-z0-9]|-(?!-))*[a-z0-9]$/.test(name) ? TAKEN : "Letters, numbers and single hyphens only";
 }

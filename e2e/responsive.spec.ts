@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { emptyDoc } from "../lib/exhbt/blocks";
+import { GO_PAGES } from "../lib/landings";
 import { asItWas } from "./as-it-was";
 import { fullFixture } from "./fixtures/portfolio-pages";
 import { buildRoadmap, uniqueEmail, unlockProjects, waitForResult } from "./helpers";
@@ -15,7 +16,7 @@ test("home: the exhbt button is fully visible without scrolling", async ({ page 
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
 });
 
-const PAGES = ["/", "/what-is-an-exhbt", "/pricing", "/universities", "/how-to-read-an-exhbt", "/roadmap/new", "/demo", "/demo/small-planets"];
+const PAGES = ["/", "/what-is-an-exhbt", "/pricing", "/universities", "/how-to-read-an-exhbt", "/roadmap/new", "/demo", "/demo/small-planets", ...GO_PAGES.map((l) => l.path)];
 
 test("no page scrolls sideways", async ({ page }) => {
   for (const path of PAGES) {

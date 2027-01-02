@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { VISITORS_EVENTS } from "../lib/admin-types";
 import { demoExhbts } from "../lib/exhbt";
+import { GO_PAGES } from "../lib/landings";
 import { LEGAL_UPDATED } from "../lib/legal";
 import { NO_SUCH_PAGE, OUR_PAGES } from "../lib/our-pages";
 import { cleanFrom, cleanPath, cleanVia, hourOf, keptAt, LINK_NAMES, pressFrom, viewFrom } from "../lib/page-counts";
@@ -32,7 +33,8 @@ test.describe("what a row can say", () => {
     expect(counted.length).toBeGreaterThan(30);
     // The example's projects, the legal pages and the start's steps stand in the list by name.
     const named = counted.flatMap((p) => (p === "/demo/*" ? demoExhbts.map((e) => `/demo/${e.slug}`) : p === "/legal/*" ? Object.keys(LEGAL_UPDATED).map((d) => `/legal/${d}`) : [p]));
-    expect([...OUR_PAGES].sort()).toEqual([...named, ...STEPS.map((s) => `/build/${s}`)].sort());
+    // The landing pages are the middleware's too, and have a list of their own (lib/landings.ts).
+    expect([...OUR_PAGES].sort()).toEqual([...named, ...GO_PAGES.map((l) => l.path), ...STEPS.map((s) => `/build/${s}`)].sort());
   });
 
   test("an address keeps no id, no search terms and no word somebody typed", () => {
@@ -100,7 +102,7 @@ test.describe("what a row can say", () => {
   });
 
   test("a view and a press are kept by the hour, and nothing an account does is", () => {
-    for (const name of ["page_view", "page_next"]) expect(keptAt(name), name).toMatch(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/);
+    for (const name of ["page_view", "page_next", "landing_signup"]) expect(keptAt(name), name).toMatch(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/);
     expect([keptAt("signup_completed"), keptAt("job_link_opened")]).toEqual([null, null]);
     expect(hourOf("2027-06-09T23:59:59.999Z")).toBe("2027-06-09T23:00:00.000Z");
   });
@@ -125,7 +127,7 @@ test.describe("what a row can say", () => {
   });
 
   test("neither row is a sign of what an account did", () => {
-    expect(VISITORS_EVENTS).toEqual(["page_view", "page_next", "job_link_opened", "affiliate_opened", "affiliate_started"]);
+    expect(VISITORS_EVENTS).toEqual(["page_view", "page_next", "job_link_opened", "affiliate_opened", "affiliate_started", "landing_signup"]);
   });
 });
 
