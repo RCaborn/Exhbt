@@ -981,11 +981,11 @@ const ideaFields = (p: Project) => ({
   weeks: Math.min(12, Math.max(1, Math.round(p.weeks))),
 });
 
-/** What the database said, with its code, which tells one refusal from another (lib/affiliates-server.ts). */
 /** What Postgres and PostgREST say of the free trials' table while it isn't there: of itself, and asked for along with a profile. */
 const NO_TRIALS_TABLE = ["42P01", "PGRST205", "PGRST200"];
 type TrialRow = { plan: PlanTrial["plan"]; started_at: string; ends_at: string };
 const fromTrialRow = (r: TrialRow): PlanTrial => ({ plan: r.plan, startedAt: r.started_at, endsAt: r.ends_at });
+/** What the database said, with its code, which tells one refusal from another (lib/affiliates-server.ts). */
 const fault = ({ message, code }: { message: string; code?: string }) => Object.assign(new Error(message), { code });
 /** Whether a live subscription couldn't be saved because its account has been deleted: the database's own word (23503, no such profile), and no other failure. */
 export const accountGone = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === "23503";
