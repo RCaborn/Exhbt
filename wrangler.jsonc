@@ -49,6 +49,9 @@
     "EXHBT_HOME": "on",
     "EXHBT_OPENED": "on",
     "EXHBT_REFRESH": "on",
+    // The 7-day free trial (Rory, 2 Jan 2027; decision 0069). Its table, plan_trials, goes in before this does (LAUNCH.md); without
+    // it nobody is offered one. Not on the preview below, whose database hasn't the table either.
+    "EXHBT_TRIAL": "on",
     // Stripe price ids for Premium and Max (not secret). Test mode, Dec 2026.
     // Amounts and intervals live in lib/entitlements.ts. Keys stay Worker secrets.
     "STRIPE_PRICE_PREMIUM": "price_1UlT4uC2xhMb0SNGd8uxfIWe",

@@ -232,6 +232,18 @@ The live site goes public with `EXHBT_PUBLIC` = `1`: it is in `wrangler.jsonc` (
 
 One change came with the new graphs and is not behind the switch, so every student has it. A plain table chart on a public page now breaks a heading or a cell only between words, keeps a number with its unit on one line, is set a little smaller when its words are long, and scrolls in its own box on a phone if it still doesn't fit (`components/charts/TableChart.tsx`, `components/charts/themed/ThemedChart.tsx`). Before, a long word broke in the middle.
 
+## The free trial, in this order
+
+The free trial of Premium (decision 0069) is `on` in `wrangler.jsonc`, so it goes live with the merge.
+
+1. **Apply `supabase/migrations/20270102000000_plan_trials.sql`** to the live database first, in Supabase's SQL Editor. It makes one new table and changes nothing that is there.
+2. **Then merge.** If the merge goes first nobody's page breaks, but the Pricing page offers a trial that nobody can start until the table is there.
+3. **Check it** at `https://www.exhbt.co.uk/api/health?only=trial`, which should say `on`, and start one from Billing with an account on Free that has never had a plan.
+
+The terms and the privacy policy get a paragraph and a line on it while it is on, both dated 2 January 2027.
+
+To stop it, set `EXHBT_TRIAL` to `off` in the Worker's dashboard. That also pauses the trials in progress, so those pages stop opening. The preview site has it off, and needs the same migration before it goes on there.
+
 ## Turning on what is still off
 
 Each of these is a runtime variable. To turn one on for everyone, add it as `on` to the top-level `vars` in `wrangler.jsonc` and merge. Until then a founder can try each at `/admin/try`.
