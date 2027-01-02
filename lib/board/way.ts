@@ -1,3 +1,4 @@
+import { GO_PAGES } from "../landings";
 import { sinceItBegan, type Flow, type View } from "../page-flow";
 import { STEPS, type Step } from "../start/steps";
 import { clearlyMost, wilson } from "./luck";
@@ -23,7 +24,7 @@ const inStart = (page: string): boolean => page === START || page.startsWith(`${
 const ENDS: readonly Step[] = ["build", "done"];
 
 /** Where somebody new can arrive. A visit that begins on another page is somebody who has an account already. */
-const FRONT = new Set(["/", "/what-is-an-exhbt", "/how-to-read-an-exhbt", "/pricing", "/universities", "/start", "/demo", "/legal/privacy", "/legal/terms", "/legal/cookies", "/:other", START]);
+const FRONT = new Set(["/", "/what-is-an-exhbt", "/how-to-read-an-exhbt", "/pricing", "/universities", "/start", ...GO_PAGES.map((l): string => l.path), "/demo", "/legal/privacy", "/legal/terms", "/legal/cookies", "/:other", START]);
 const isFront = (v: View): boolean => !v.isPortfolio && (FRONT.has(v.path) || v.path.startsWith("/demo/"));
 /** The first page of each visit that came to us new: from outside, or from a student's page. */
 export const arrivals = (views: readonly View[]): View[] => views.filter((v) => (v.from === "" || v.from === "portfolio") && isFront(v));
