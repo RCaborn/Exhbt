@@ -5,6 +5,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import type { PortfolioData } from "@/app/(app)/portfolio/load";
 import { lookAttrs, themeStyle } from "@/components/portfolio/themeFonts";
 import { HomePage } from "@/components/portfolio/themes/pages-lazy";
+import { StartTrial, useTrial } from "@/components/site/FreeTrial";
 import { Button } from "@/components/ui/Button";
 import { PLAN_NAMES } from "@/lib/entitlements";
 import { PAYMENTS_NOT_OPEN } from "@/lib/payments";
@@ -42,8 +43,22 @@ export function VisitorView(): ReactNode {
 function NotOnline({ data, home }: { data: PortfolioData; home: Home }): ReactNode {
   const api = usePortfolioApi();
   const plan = data.builder.plan.name;
+  const trial = useTrial();
   if (!data.visitor.publicPlan) {
     const open = data.paymentsOpen === true;
+    // The free trial first, for whoever can have one (decision 0069). Its button says for itself why it didn't start.
+    if (trial.offered)
+      return (
+        <Banner status="info" container="section" data-not-online="plan" title={`Only you can see this page on ${plan}`} description={`Visitors get “not found” until you’re on ${PLAN_NAMES.premium} with a project published.`} collapsible={false}>
+          <StartTrial
+            beside={
+              <Button href={open ? "/account/billing" : "/pricing"} variant="secondary" size="sm">
+                {open ? "See plans" : "Compare plans"}
+              </Button>
+            }
+          />
+        </Banner>
+      );
     return (
       <Banner
         status="info"

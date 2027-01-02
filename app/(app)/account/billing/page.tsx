@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Card } from "@astryxdesign/core/Card";
 import { Sender } from "@/components/affiliates/Sender";
+import { StartTrial } from "@/components/site/FreeTrial";
 import { FeatureList } from "@/components/site/FeatureList";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
@@ -22,6 +23,9 @@ import { isPhase2Enabled } from "@/lib/site";
 import { startOpen } from "@/lib/start-switch-server";
 import { getStore, isSupabaseConfigured, LIVE_SUBSCRIPTION_STATUSES } from "@/lib/store";
 import { isStripeConfigured, PAID_PLANS, paymentsOpen, type PaidPlan } from "@/lib/stripe";
+import { trialEnd, lastTrialDay } from "@/lib/trial";
+import { trialHere } from "@/lib/trial-server";
+import { BUY_ON_TRIAL, OFFER, offerEnds, onTrial, START_IT, TRY_IT } from "@/lib/trial-words";
 import { themesHere } from "@/lib/themes-here-server";
 import { asSender, carry } from "@/lib/with";
 import { openPortal, setDevelopmentPlan } from "./actions";
@@ -54,8 +58,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // Pricing's buttons lead here, so whoever sent them goes on to the log-in (decision 0062).
   if (!user) redirect(carry("/login?next=/account/billing", asSender((await searchParams).with)));
 
-  const [plan, sub, { status, reason, with: said }] = await Promise.all([getPlan(user.id), getStore().getSubscription(user.id), searchParams]);
+  const [plan, sub, trial, { status, reason, with: said }] = await Promise.all([getPlan(user.id), getStore().getSubscription(user.id), trialHere(user.id), searchParams]);
   const live = sub && LIVE_SUBSCRIPTION_STATUSES.includes(sub.status) ? sub : null;
+  // On the free trial (decision 0069) they have the plan and haven't paid, so they can buy one as anybody on Free can.
+  const trialLast = live ? null : trial.last;
+  const unpaid = plan === "free" || trialLast !== null;
   const paidByStripe = Boolean(live) && (plan === "premium" || plan === "max");
   // Manage billing needs only the keys; choosing a plan needs payments open (lib/stripe.ts paymentsOpen).
   const stripeOn = isStripeConfigured();
@@ -77,13 +84,13 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const canMove = open && paidByStripe && plan === "premium" && live!.subscriptionId.startsWith("sub_");
   // Free while anyone can pay: a drawing of their page, at the address reserved for them or one like it. Paid and just back from Stripe: what comes next.
   const store = getStore();
-  const [profile, exhbts] = plan === "free" && open ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
+  const [profile, exhbts] = unpaid && open ? await Promise.all([store.getPortfolioProfile(user.id), store.listExhbts(user.id)]) : [null, []];
   const newThemes = (await themesHere()).on;
   const reserves = await startOpen();
   const opened = await openedSwitch();
   // Who sent them, asked while they can still buy a first plan (decision 0062). Null while affiliates aren't here.
-  const sender = plan === "free" && open && (await affiliatesHere()) ? ((await ifReady(senderOf(user.id, said))) ?? "not ready") : null;
-  const paidNow = status === "success" && (plan === "premium" || plan === "max");
+  const sender = unpaid && open && (await affiliatesHere()) ? ((await ifReady(senderOf(user.id, said))) ?? "not ready") : null;
+  const paidNow = status === "success" && trialLast === null && (plan === "premium" || plan === "max");
   const movedNow = status === "moved" && plan === "max";
   // An address reserved on Free (decision 0045) is theirs already, so nobody is asked to choose one twice.
   const named = profile?.username ?? (paidNow ? (await store.getPortfolioProfile(user.id)).username : null);
@@ -108,6 +115,19 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
   return (
     <Page title="Billing" back={{ href: "/account", label: "Account" }}>
+      {trial.offered && plan === "free" && (
+        // Before anything that is paid for: it is what somebody here can have today, whether or not anyone can pay.
+        <Card padding={5}>
+          <section aria-labelledby="trial" data-trial-card="">
+            <h2 id="trial">{TRY_IT}</h2>
+            <p className="mt-2">{OFFER}</p>
+            <p className="mt-2 text-graphite">{offerEnds(lastTrialDay(trialEnd(Date.now())))}</p>
+            <div className="mt-4">
+              <StartTrial label={START_IT} size="md" hint={null} />
+            </div>
+          </section>
+        </Card>
+      )}
       {freeClosed && (
         // The first thing under the heading. Before, a Free page opened on "Put your portfolio online" and a mock of a page
         // at an address, and said this two screens down under "Upgrade" (shot 078).
@@ -119,7 +139,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             {FREE_STAYS_PRIVATE} See what each plan includes on the <Link href="/pricing" className="link">pricing page</Link>.
           </p>
           <div className="mt-4">
-            <Button href={back.href} variant="primary">
+            <Button href={back.href} variant={trial.offered ? "secondary" : "primary"}>
               {back.label}
             </Button>
           </div>
@@ -150,6 +170,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
       <PageSection id="current" title={<>Your plan: <span data-testid="current-plan">{PLAN_NAMES[plan]}</span></>}>
         <FeatureList items={planFeatures(plan === "institutional" ? "max" : plan, { newThemes, reserves, opened })} />
+        {trialLast && (
+          <p className="mt-4" data-on-trial="">
+            {onTrial(trialLast)}
+          </p>
+        )}
         {plan === "institutional" && <p className="mt-4 text-graphite">Your university&rsquo;s licence covers this, so there&rsquo;s nothing to pay.</p>}
         {/* True whether or not they've cancelled: a plan cancelled in Stripe's billing page stays live to the period's end,
             and nothing stored here says it was cancelled (audit L21). */}
@@ -164,7 +189,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
       {/* Free while nobody can pay has said all of this at the top, so there is no Upgrade with nothing to choose. */}
       {plan !== "institutional" && !freeClosed && (
-        <PageSection id="change" title={paidByStripe ? "Change or cancel" : plan === "free" ? "Upgrade" : "Change plan"}>
+        <PageSection id="change" title={paidByStripe ? "Change or cancel" : trialLast ? "Choose a plan" : plan === "free" ? "Upgrade" : "Change plan"}>
           {!(paidByStripe && stripeOn) && !open ? (
             <>
               <p>
@@ -205,17 +230,21 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           ) : (
             // Each plan's button leads to the page with its key facts, its tick and the way to pay (./order, decision 0066).
             <>
+              {trialLast && <p className="mb-4">{BUY_ON_TRIAL}</p>}
             {sender === "not ready" ? <p className="hint mb-4">{NOT_READY}</p> : sender && <Sender key={sender.is.name} {...sender.is} />}
               <ul className="grid gap-4 sm:grid-cols-2">
-                {PAID_PLANS.map((p) => card(p, `Choose ${PLAN_NAMES[p]}`, p === "premium" ? "primary" : "secondary"))}
+                {PAID_PLANS.map((p) => card(p, `Choose ${PLAN_NAMES[p]}`, p === "premium" && !trial.offered ? "primary" : "secondary"))}
               </ul>
             </>
           )}
-          <p className="mt-6 text-sm text-graphite">
-            {plan === "max" && paidByStripe ? "On a smaller plan, your" : "If you move to a smaller plan, nothing is deleted. Your"} exhbt shows as many published projects as that plan
-            allows, in your order. On {PLAN_NAMES.free} it isn&rsquo;t public, so your address stops opening until
-            you&rsquo;re back on {PLAN_NAMES.premium} or {PLAN_NAMES.max}.
-          </p>
+          {/* What the trial leaves behind is said above, with its day. */}
+          {!trialLast && (
+            <p className="mt-6 text-sm text-graphite">
+              {plan === "max" && paidByStripe ? "On a smaller plan, your" : "If you move to a smaller plan, nothing is deleted. Your"} exhbt shows as many published projects as that plan
+              allows, in your order. On {PLAN_NAMES.free} it isn&rsquo;t public, so your address stops opening until
+              you&rsquo;re back on {PLAN_NAMES.premium} or {PLAN_NAMES.max}.
+            </p>
+          )}
         </PageSection>
       )}
 

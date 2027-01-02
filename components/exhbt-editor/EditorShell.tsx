@@ -97,6 +97,15 @@ export function PageEditor(props: PageEditorProps) {
   if (devParam("crash") === "render") throw new Error("The new editor was told to fail (?crash=render, development only).");
   const [visit] = useState(() => startVisit(props));
   const [ready, setReady] = useState(false);
+  // What the page was opened with stands for the whole visit, but for what the plan allows: a free trial can start from the publish
+  // sheet (decision 0069), and the page's newer props then say the exhbt can go live. The words live in the store, which is left alone.
+  const { canGoLive, planBlock, liveBase, keptHost } = props;
+  const runtime = useMemo(
+    () => (canGoLive === visit.runtime.env.canGoLive ? visit.runtime : { ...visit.runtime, env: { ...visit.runtime.env, canGoLive, planBlock, liveBase, keptHost } }),
+    // The plan alone decides: the same facts come as new objects each time the page is read again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visit, canGoLive],
+  );
   // An iPhone zooms in on a field under 16px, and the page's own type is mostly under it (phone/noZoom.ts).
   useNoZoomOnFocus();
   // No press on the page ends with the focus on the frame round the editor (#main, AppShell's main region): focus.ts.
@@ -128,7 +137,7 @@ export function PageEditor(props: PageEditorProps) {
 
   return (
     <StoreContext value={visit.store}>
-      <RuntimeContext value={visit.runtime}>
+      <RuntimeContext value={runtime}>
         <FilesContext value={visit.files}>
           <DraftToolsContext value={visit.draft}>
             <GrowContext value={grow}>

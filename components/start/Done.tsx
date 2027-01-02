@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { portfolioHost } from "@/lib/hosts";
-import { PLAN_NAMES, priceEach } from "@/lib/entitlements";
+import { PLAN_NAMES, priceEach, TRIAL_DAYS } from "@/lib/entitlements";
 import { curly } from "@/lib/start/build-words";
 import { dropKept } from "@/lib/start/keep-files";
 import { firstName } from "@/lib/start/state";
+import { TRIAL_OF_IT } from "@/lib/trial-words";
 import { count } from "./build-run";
 import { JadeTick } from "./Choices";
 import { Panel } from "./Panel";
@@ -125,6 +126,14 @@ export function Done({ s, look, stage }: ScreenProps) {
   if (online) {
     const host = link && portfolioHost(link);
     const price = priceEach("premium");
+    if (s.who.trial)
+      return (
+        <Panel level={2} shape="end" glass="solid" q="Your exhbt is private on Free" go="Put it online" onNext={() => stage.leave("/account/billing")} ways={[{ label: "Not now", onClick: () => fold(true) }]}>
+          <p className="start-hint">
+            <Whole>{`Only you can see your exhbt for now. ${host ? `${host} is reserved for you, and you can put your exhbt online there with ${TRIAL_OF_IT}.` : `You can put it online with ${TRIAL_OF_IT}.`}`}</Whole>
+          </p>
+        </Panel>
+      );
     if (!stage.known.paymentsOpen || !price) {
       return (
         <Panel level={2} shape="end" glass="solid" q="Your exhbt is private on Free" go="OK" onNext={() => fold(true)}>
@@ -175,7 +184,7 @@ export function Done({ s, look, stage }: ScreenProps) {
         <Next title={look.photo ? "Photo added" : "Add a photo"} small={busy ? "Saving your photo" : look.photo ? "Press to change it." : "Your initials show until you do."} done={!!look.photo} onClick={pick} />
         <Next
           title="Put it online"
-          small={!free ? (flagged ? "Check the numbers first." : "On its own link, for anyone you send it to.") : stage.known.paymentsOpen ? "With Premium." : "With Premium, once payments open."}
+          small={!free ? (flagged ? "Check the numbers first." : "On its own link, for anyone you send it to.") : s.who.trial ? `Free for ${TRIAL_DAYS} days.` : stage.known.paymentsOpen ? "With Premium." : "With Premium, once payments open."}
           onClick={() => {
             if (!free) return edit("online");
             count({ name: "build_next", to: "online" });

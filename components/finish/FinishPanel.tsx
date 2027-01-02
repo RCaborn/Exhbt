@@ -8,6 +8,7 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { Text } from "@astryxdesign/core/Text";
 import { MediaTheme } from "@astryxdesign/core/theme";
 import { AddressLine } from "@/components/brand/AddressLine";
+import { StartTrial, useTrial } from "@/components/site/FreeTrial";
 import { Button } from "@/components/ui/Button";
 import { handFocus } from "@/components/ui/hand-focus";
 import { Tick } from "@/components/ui/Tick";
@@ -179,13 +180,28 @@ function LivePanel({ words, onClose }: { words: LiveFinish; onClose?: () => void
  * On Free an exhbt can't go out, so nothing here says it has: no ink, no ticks, no address of the person's, no
  * link preview. It says plainly that the exhbt is saved and only they can see it, and offers the upgrade once:
  * the one green button, with the way back to the portfolio as the quiet second. While payments aren't open there is
- * no upgrade: it says so, and the way back is the one button. With `save`, the heading and the status line say Saved
+ * no upgrade: it says so, and the way back is the one button. Whoever can have the free trial is offered that before either. With `save`, the heading and the status line say Saved
  * only once the server has the last change (FinishSave).
  */
 function FreePanel({ words, onClose, save }: { words: FreeFinish; onClose?: () => void; save?: FinishSave }) {
   const title = useTitleFocus();
   const [said, setSaid] = useState("");
   const saved = !save || save.saved;
+  // Somebody who can have the free trial (decision 0069) is offered that first, and the upgrade steps down.
+  const trial = useTrial();
+  const first = trial.offered ? "secondary" : "primary";
+  const ways = (
+    <>
+      {words.upgrade && (
+        <Button variant={first} size="lg" href={words.upgrade.href}>
+          {words.upgrade.label}
+        </Button>
+      )}
+      <Button variant={words.upgrade ? "secondary" : first} size="lg" href={words.portfolioHref}>
+        Back to your exhbt
+      </Button>
+    </>
+  );
   const heading = saved ? "Saved to your exhbt" : save.heading;
   useEffect(() => setSaid(saved ? "Saved to your exhbt as a draft. Only you can see it." : heading), [saved, heading]);
   return (
@@ -225,15 +241,8 @@ function FreePanel({ words, onClose, save }: { words: FreeFinish; onClose?: () =
             {PAYMENTS_NOT_OPEN}
           </Text>
         )}
-        <div className="mt-auto flex flex-wrap items-center gap-3 pt-2">
-          {words.upgrade && (
-            <Button variant="primary" size="lg" href={words.upgrade.href}>
-              {words.upgrade.label}
-            </Button>
-          )}
-          <Button variant={words.upgrade ? "secondary" : "primary"} size="lg" href={words.portfolioHref}>
-            Back to your exhbt
-          </Button>
+        <div className="mt-auto pt-2">
+          {trial.offered ? <StartTrial size="lg" beside={ways} /> : <div className="flex flex-wrap items-center gap-3">{ways}</div>}
         </div>
       </div>
       {words.page && <div data-finish-page>{words.page}</div>}
