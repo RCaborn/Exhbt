@@ -6,6 +6,7 @@ import { planStartedEmail } from "../lib/email/templates/plan-started";
 import { PLAN_NAMES, PRICE_CURRENCY, PRICE_PENCE, PRICES, billingPeriod } from "../lib/entitlements";
 import { CONTACT_EMAIL } from "../lib/business";
 import { priceAgreement } from "../lib/payments";
+import { hadTheirTrial } from "./helpers";
 import { withinTime } from "../lib/time-limit";
 
 // Must match the webServer env in playwright.config.ts.
@@ -207,6 +208,8 @@ test.describe("Billing (Phase 2)", () => {
 
   test("Free opens on putting the portfolio online, with their own page at the address; paid and back from Stripe says what is next", async ({ page }) => {
     await signIn(page, "billing-online@example.com");
+    await hadTheirTrial(page);
+    await page.reload();
     await expect(page.getByRole("heading", { level: 2, name: "Put your exhbt online" })).toBeVisible();
     const preview = page.getByTestId("portfolio-preview");
     await expect(preview.getByText("name.exhbt.co.uk", { exact: true })).toBeVisible();

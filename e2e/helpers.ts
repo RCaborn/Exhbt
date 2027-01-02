@@ -8,6 +8,14 @@ export const SAMPLE_CV =
  * A new address, with a "+" in it as many have. The unique part comes before the "+": the log-in pages count emails to
  * an inbox, and read sam+1@ and sam+2@ as one (lib/login-limits.ts, inbox), so two tests' addresses must differ before it.
  */
+/**
+ * The person signed in here has had their free trial (decision 0069), so they're on Free with nothing but the paid plans ahead of them.
+ * For a test of what Free is told then; somebody who can still have one is e2e/trial-pages.spec.ts's.
+ */
+export async function hadTheirTrial(page: Page) {
+  expect((await page.request.get("/dev/trial?state=ended", { maxRedirects: 0 })).status()).toBe(307);
+}
+
 export const uniqueEmail = (tag = "test") => `${tag}${Date.now()}${Math.floor(Math.random() * 1e4)}+e2e@example.com`;
 
 /** The builder's three steps, as its stepper names them (app/(app)/roadmap/new/RoadmapWizard.tsx). */

@@ -86,5 +86,5 @@ test("forty people on one Wi-Fi get from the check of their link to a draft and 
 
 test("the room's numbers, written out here on purpose", () => {
   expect(LIMITS).toMatchObject({ emailsPerConnection: 60, emailsPerAddress: 3 });
-  expect(CONNECTION_LIMITS).toEqual({ build_link_checked: { most: 120, hours: 1 }, username_claimed: { most: 40, hours: 24 }, draft_started: { most: 40, hours: 24 } });
+  expect(CONNECTION_LIMITS).toEqual({ build_link_checked: { most: 120, hours: 1 }, username_claimed: { most: 40, hours: 24 }, draft_started: { most: 40, hours: 24 }, trial_counted: { most: 200, hours: 24 } });
 });

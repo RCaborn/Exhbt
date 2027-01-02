@@ -127,7 +127,7 @@ class Query {
     if (by) hit = [...hit].sort((a, b) => (by.up ? 1 : -1) * (a[by.col]! < b[by.col]! ? -1 : a[by.col]! > b[by.col]! ? 1 : 0));
     const rows = hit.slice(this.skip, this.skip + this.most);
     if (!this.along.length) return rows;
-    const its = (t: string, r: Row) => (t === "institutions" ? (tables.get(t)?.find((x) => x.id === r.institution_id) ?? null) : t === "plan_trials" ? (tables.get(t)?.find((x) => x.user_id === r.id) ?? null) : (tables.get(t) ?? []).filter((x) => x.user_id === r.id));
+    const its = (t: string, r: Row) => (t === "institutions" ? (r.institutions ?? tables.get(t)?.find((x) => x.id === r.institution_id) ?? null) : t === "plan_trials" ? (tables.get(t)?.find((x) => x.user_id === r.id) ?? null) : (tables.get(t) ?? []).filter((x) => x.user_id === r.id));
     return rows.map((r) => ({ ...r, ...Object.fromEntries(this.along.map((t) => [t, its(t, r)])) }));
   }
   then(done: (r: { data: unknown; error: { message: string; code?: string } | null; count: number }) => unknown, fail?: (e: unknown) => unknown) {

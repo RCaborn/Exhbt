@@ -162,7 +162,7 @@ test.describe("marketing pages", () => {
     const xml = await (await request.get("/sitemap.xml")).text();
     expect(xml).toContain(`<loc>https://${MARKETING_HOST}</loc>`);
     expect(xml).toContain(`<loc>https://${MARKETING_HOST}/pricing</loc>`);
-    expect(xml).toMatch(new RegExp(`<loc>https://${MARKETING_HOST.replace(/\./g, "\\.")}/legal/privacy</loc>\\s*<lastmod>2026-\\d\\d-\\d\\d</lastmod>`));
+    expect(xml).toMatch(new RegExp(`<loc>https://${MARKETING_HOST.replace(/\./g, "\\.")}/legal/privacy</loc>\\s*<lastmod>\\d{4}-\\d\\d-\\d\\d</lastmod>`));
     expect(xml).not.toContain("/start");
     expect(xml).not.toContain("/roadmap");
     // The example portfolio is kept out of search (decision 0038).

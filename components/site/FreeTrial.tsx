@@ -82,7 +82,11 @@ export function StartTrial({ label = TRY_IT, variant = "primary", size = "sm", b
         {beside}
       </div>
       {hint && <p className="mt-2 text-sm text-graphite">{hint}</p>}
-      <div role="alert">{problem && <p className="mt-2 text-error">{problem}</p>}</div>
+      {problem && (
+        <p role="alert" className="mt-2 text-error">
+          {problem}
+        </p>
+      )}
     </div>
   );
 }

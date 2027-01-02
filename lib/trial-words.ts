@@ -11,7 +11,7 @@ const DAYS = `${TRIAL_DAYS} days`;
 export const TRY_IT = `Try ${PLAN} free for ${DAYS}`;
 export const START_IT = "Start your free trial";
 /** Under the button, wherever it stands. */
-export const NO_CARD = "You don’t need a card, and nothing is charged when it ends.";
+export const NO_CARD = "You don’t need a card for the trial, and nothing is charged when it ends.";
 /** What being back on Free means for somebody whose page was online. */
 const BACK_TO_FREE = `you go back to ${PLAN_NAMES.free}. Your page stops opening for other people until you’re on a plan, and nothing is deleted.`;
 
