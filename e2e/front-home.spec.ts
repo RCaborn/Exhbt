@@ -76,7 +76,7 @@ test("Home says what the drawing says, in its order, and its rows lead where the
 for (const [on, viewport] of [["a phone", PHONE], ["a small phone", { width: 320, height: 640 }], ["a laptop", { width: 1280, height: 800 }]] as const) {
   test(`with the text at twice its size on ${on}, nothing is cut, broken in two or laid over anything else`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    for (const path of ["/", "/dev/front/top", PARTS, "/pricing", "/universities", "/demo", "/start"]) {
+    for (const path of ["/", "/dev/front/top", PARTS, "/pricing", "/universities", "/demo", "/start", "/go/roadmap", "/go/cv", "/go/video"]) {
       await page.goto(path);
       await page.addStyleTag({ content: "html { font-size: 200% !important }" });
       await page.locator("[data-feed][data-ready], .front-looks, .front-main:not(:has([data-feed])) h1").first().waitFor();

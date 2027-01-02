@@ -5,6 +5,7 @@ import { COPY_HEADER, copyOf, door, DRAW_EVERY_MS, FRESH_MS, hasCopy, keepable, 
 import { demoExhbts } from "../lib/exhbt";
 import { APP_HOST, isPersonsPage, MARKETING_HOST, portfolioHost } from "../lib/hosts";
 import { NEW_PAGES } from "../lib/home-switch";
+import { GO_PAGES, LANDINGS } from "../lib/landings";
 import { LEGAL_UPDATED } from "../lib/legal";
 import { marketingSitemapPages } from "../lib/seo";
 import { NEW_THEMES } from "../lib/every-theme";
@@ -27,6 +28,8 @@ test.describe("which requests get a copy", () => {
       ...marketingSitemapPages(true).map((p) => new URL(p.url).pathname),
       "/affiliates/kit",
       ...Object.keys(NEW_PAGES),
+      ...GO_PAGES.map((l) => l.path),
+      "/go/cv?with=maya",
       ...Object.keys(LEGAL_UPDATED).map((d) => `/legal/${d}`),
       ...demoExhbts.flatMap((e) => NEW_THEMES.map(({ id }) => `/demo/${e.slug}?look=${id}`)),
       ...NEW_THEMES.map(({ id }) => `/demo?look=${id}`),
@@ -53,7 +56,7 @@ test.describe("which requests get a copy", () => {
     for (const host of [portfolioHost("maya-clarke"), portfolioHost("alex-mcneil"), "exhbt.co.uk", "exhbt.example.workers.dev", "localhost:3100"]) {
       for (const path of ["/", "/pricing", "/robots.txt", "/legal/privacy", "/a-project"]) expect(hasCopy(host, path), host + path).toBe(false);
     }
-    for (const path of ["/new", "/new/pricing", "/api/health", "/api/pv", "/unsubscribed", "/portfolio", "/login", "/p/maya", "/demo/", "/demo/a/b", "/legal/privacy/x", "/og/home.svg", "/pricing/"]) {
+    for (const path of ["/new", "/new/pricing", "/go", "/go/nothing", "/go/cv/", "/new/go/cv", "/api/health", "/api/pv", "/unsubscribed", "/portfolio", "/login", "/p/maya", "/demo/", "/demo/a/b", "/legal/privacy/x", "/og/home.svg", "/pricing/"]) {
       expect(await at(WWW + path), path).toBeNull();
     }
     for (const path of ["/", "/portfolio", "/exhbts", "/exhbts/new", "/account", "/account/billing", "/admin", "/login/reset", "/auth/confirm", "/api/exhbts/1/graph", "/affiliates/dashboard", "/build/x"]) {
@@ -74,6 +77,12 @@ test.describe("which requests get a copy", () => {
     }
     // The start counts each visit that comes by somebody's link, as it is drawn.
     for (const path of ["/build?with=maya", "/login/new?with=maya", "/login?with=maya", "/build?look=plate", "/build?step=aim"]) expect(await at(APP + path), path).toBeNull();
+    // A landing page's own name changes nothing the start draws, and only a name on our list is taken for one.
+    for (const { name } of LANDINGS) expect(await at(`${APP}/build?with=go-${name}&utm_source=x`), name).toBe(await at(`${APP}/build`));
+    for (const words of ["with=go-nothing", "with=go-", "with=go-cv&with=maya", "with=go-cv&step=aim"]) expect(await at(`${APP}/build?${words}`), words).toBeNull();
+    for (const path of ["/login", "/login/new"]) expect(await at(`${APP}${path}?with=go-cv`), path).toBeNull();
+    expect(await at(`${WWW}/start?with=go-start`), "its form has the name in it").not.toBe(await at(`${WWW}/start`));
+    expect(await at(`${WWW}/go?utm_source=x`)).toBeNull();
     expect(await at(`${APP}/build?utm_source=tiktok`)).toBe(await at(`${APP}/build`));
   });
 

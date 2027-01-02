@@ -1,4 +1,5 @@
 import { frontGraphs } from "@/lib/front/preview";
+import { GO_PAGES } from "@/lib/landings";
 
 /**
  * THE SWITCH for the new Home and public pages (decision 0051), and the addresses they stand at. This file is the rule and
@@ -38,7 +39,8 @@ export function homeSwitchFor({ variable, production, phase2, devCookie, pass }:
 /**
  * Each public address, and the new page that stands in for it (app/(front)/new). The middleware rewrites the first to the
  * second and the address stays as it was. Nobody can type the second (isNewPath). The example's projects have one too, which
- * newPageAt adds. Everything else under these addresses is today's.
+ * newPageAt adds, as it does the landing pages (lib/landings.ts), which have no page while the switch is off. Everything else
+ * under these addresses is today's.
  */
 export const NEW_PAGES = {
   "/": "/new",
@@ -56,6 +58,7 @@ const EXAMPLE_PROJECT = /^\/demo\/[a-z0-9-]+$/;
 /** A project's page is one of two. The one with the graph engine's script is sent only while those graphs are on. */
 export function newPageAt(pathname: string, graphs = frontGraphs()): string | undefined {
   if (Object.hasOwn(NEW_PAGES, pathname)) return NEW_PAGES[pathname as keyof typeof NEW_PAGES];
+  if (GO_PAGES.some((l) => l.path === pathname)) return `/new${pathname}`;
   return EXAMPLE_PROJECT.test(pathname) ? `/new${pathname}${graphs ? "/graph" : ""}` : undefined;
 }
 

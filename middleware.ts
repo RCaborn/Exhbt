@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { graphsOn } from "@/lib/graphs-switch";
 import { APEX, appRootRedirectUrl, canonicalRedirectUrl, isPersonsPage, parseHost, toolHostEnabled, toolRedirectUrl } from "@/lib/hosts";
 import { adsPageAt, HOME_COOKIE, homeSwitchFor, isNewPath, newPageAt } from "@/lib/home-switch";
+import { SPLIT, splitTo } from "@/lib/landings";
 import { PLANETS_COOKIE, PLANETS_PAGE, planetsOn } from "@/lib/planets-switch";
 import { PORTFOLIO_KIND_COOKIE, portfolioForEveryone } from "@/lib/portfolio-kind";
 import { isPhase2Enabled as phase2 } from "@/lib/site";
@@ -17,6 +18,7 @@ import { passCookie, passGood, startPassGood, TRY_HOME_COOKIE, TRY_PLANETS_COOKI
  * 2. The new Home and public pages (decision 0051) are rewritten to at today's addresses while their switch is on, or in
  *    a browser that holds a pass (lib/home-switch.ts). Their own addresses, under /new, 404. Home has a second page that
  *    opens on 12,000 planets, with a switch and a pass of its own (lib/planets-switch.ts, decision 0060).
+ *    /go sends each visitor to one of the landing pages by chance, and keeps nothing (lib/landings.ts, decision 0069).
  * 3. Keeps the Supabase session cookie fresh on the routes that read it. A no-op when
  *    Supabase is not configured (local dev).
  */
@@ -98,8 +100,8 @@ export async function middleware(req: NextRequest) {
 
   // What an address that isn't there answers: Next's own page for one, from an address no file has.
   if (isNewPath(pathname)) return NextResponse.rewrite(new URL("/not-here", req.url));
-  const newPage = newPageAt(pathname);
-  if (newPage) {
+  const newPage = newPageAt(pathname), split = pathname === SPLIT;
+  if (newPage || split) {
     // A pass in the address goes into its own cookie. The planets' is for Home alone (decision 0060).
     const given = req.nextUrl.searchParams.get("pass");
     const part = (await passGood("home", given)) ? "home" : pathname === "/" && (await passGood("planets", given)) ? "planets" : undefined;
@@ -119,9 +121,15 @@ export async function middleware(req: NextRequest) {
     };
     let everyone = homeSwitchFor(facts) === "on", page: string | undefined;
     if (everyone || homeSwitchFor({ ...facts, pass: await passGood("home", req.cookies.get(TRY_HOME_COOKIE)?.value) }) === "on") {
+      if (split) {
+        const res = NextResponse.redirect(new URL(splitTo(Math.random(), req.nextUrl.search), req.nextUrl), 307);
+        res.headers.set("Cache-Control", "private, no-store");
+        res.headers.set("X-Robots-Tag", "noindex");
+        return res;
+      }
       // startWaysIn (lib/start-everyone-server.ts), which reads the request in a way this file can't.
       const portfolio = portfolioForEveryone({ variable: process.env.EXHBT_PORTFOLIO, production: startFacts.production, devCookie: req.cookies.get(PORTFOLIO_KIND_COOKIE)?.value });
-      page = adsPageAt(newPage, startSwitchFor(startFacts) === "on" && portfolio === "page", isPersonsPage(req.headers.get("referer")));
+      page = newPage && adsPageAt(newPage, startSwitchFor(startFacts) === "on" && portfolio === "page", isPersonsPage(req.headers.get("referer")));
     }
     if (pathname === "/") {
       const planets = { ...facts, variable: process.env.EXHBT_PLANETS, home: everyone, graphs: graphsOn(), devCookie: req.cookies.get(PLANETS_COOKIE)?.value };

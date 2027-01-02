@@ -3,6 +3,8 @@
  * No cookie and nothing kept in the browser. Its own file, and this short, because every page's links read it
  * (components/site/SiteLink.tsx).
  *
+ * Our own landing pages go the same way, as go-<page> (decision 0069, lib/landings.ts). No affiliate can have such a name.
+ *
  *   NAME_MAX     the most letters a name has: as many as an exhbt's own address (lib/hosts.ts, USERNAME_RE)
  *   senderIn     the name in an address, or null
  *   asSender     the same, from the value by itself: a page's own query, a form's field
@@ -10,6 +12,8 @@
  *   dropSender   an address without it
  */
 export const NAME_MAX = 30;
+/** What the name of a landing page of ours starts with. */
+export const LANDING_NAME = "go-";
 const WITH = new RegExp(`([?&])with=([a-z0-9-]{3,${NAME_MAX}})(?=[&#]|$)&?`);
 
 export const senderIn = (address: string | null | undefined): string | null => WITH.exec(address ?? "")?.[2] ?? null;
